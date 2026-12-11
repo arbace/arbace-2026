@@ -12,6 +12,8 @@
 # iteration did (built-ins/Array/fromAsync, AsyncFromSyncIteratorPrototype's three methods, AsyncGeneratorFunction and its
 # prototype, AsyncGeneratorPrototype and its three methods, AsyncIteratorPrototype/Symbol.asyncIterator, the async generators'
 # expressions and statements, statements/for-await-of) and its controls' subjects.
+# JS5.3 (private names) brought no family its first passing run (every family of its 8,487 freed rows had one), so it
+# added only its controls' subjects.
 own:call-depth
 own:classes
 own:closures
@@ -735,6 +737,8 @@ test262:test/language/statements/async-generator/return-undefined-implicit-and-e
 test262:test/language/statements/block/12.1-1.js
 test262:test/language/statements/break/12.8-1.js
 test262:test/language/statements/class/accessor-name-inst/computed-err-evaluation.js
+test262:test/language/statements/class/elements/privatefieldget-typeerror-1.js
+test262:test/language/statements/class/elements/syntax/early-errors/grammar-privatemeth-duplicate-meth-field.js
 test262:test/language/statements/const/block-local-closure-get-before-initialization.js
 test262:test/language/statements/continue/12.7-1.js
 test262:test/language/statements/debugger/expression.js

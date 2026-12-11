@@ -22,8 +22,8 @@
 # (below: the core built-ins', test/annexB/language and test/annexB/built-ins' Array, Function, Object, String, escape and
 # unescape, and RegExp's, its RegExpStringIteratorPrototype and Annex B's RegExp, made ahead without the matcher). Each
 # file's runs planned from its metadata (bin/repr-js corpus list's test262.tsv, the includes from its front matter) as §11.7.1 and
-# §11.7.4 say: out of scope (test/js/features.edn) not recorded; module, private names, a JS5 or JS6 built-in's
-# feature a :skip row (async iteration runs since JS5.2b); else its runs (both modes, onlyStrict, noStrict,
+# §11.7.4 say: out of scope (test/js/features.edn) not recorded; module, a JS5 or JS6 built-in's feature a :skip row
+# (async iteration runs since JS5.2b, private names since JS5.3); else its runs (both modes, onlyStrict, noStrict,
 # raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
 # $DONE printed).
 # QuickJS's test_language.js, test_closure.js and test_loop.js (quickjs:tests/FILE) read in place from Go's module cache at
@@ -91,7 +91,6 @@ jsi_check_plan() {
       if (g == "module" || fl ~ /(^|,)module(,|$)/ || dir ~ /^test\/language\/(module-code|import|export)\//) reason = "JS5: modules"
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] == "dynamic-import" || fs[i] == "import.meta" || fs[i] == "top-level-await") reason = "JS5: modules (" fs[i] ")"
       async = ($6 != "-" || fl ~ /(^|,)async(,|$)/) ? ",async" : ""
-      for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ /^class-.*private/) reason = "JS5: private names (" fs[i] ")"
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js5) reason = "JS5: " fs[i]
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js6) reason = "JS6: " fs[i]
       if (ntype == "-") ntype = ""

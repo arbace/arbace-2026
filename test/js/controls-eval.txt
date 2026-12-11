@@ -33,3 +33,7 @@ _control/asyncgen-no-done test262:test/language/statements/async-generator/retur
 _check/asyncgen-done test262:test/language/statements/async-generator/return-undefined-implicit-and-explicit.js self
 _control/from-async-without-async-helpers test262:test/built-ins/Array/fromAsync/async-iterable-input.js no-include asyncHelpers.js
 _check/from-async-helpers test262:test/built-ins/Array/fromAsync/async-iterable-input.js self
+_control/private-early-error-as-positive test262:test/language/statements/class/elements/syntax/early-errors/grammar-privatemeth-duplicate-meth-field.js positive
+_check/private-early-error test262:test/language/statements/class/elements/syntax/early-errors/grammar-privatemeth-duplicate-meth-field.js self
+_control/private-typeerror-other-type test262:test/language/statements/class/elements/privatefieldget-typeerror-1.js meta test262:test/language/statements/class/elements/syntax/early-errors/grammar-privatemeth-duplicate-meth-field.js
+_check/private-typeerror test262:test/language/statements/class/elements/privatefieldget-typeerror-1.js self
