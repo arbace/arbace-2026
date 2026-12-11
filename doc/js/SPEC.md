@@ -2625,3 +2625,99 @@ each a fraction of that), its runs about 17 s of CPU: about one minute cold and 
   nightly) holds eval's 8-9 minutes and AOT's 10-12 whole. Blocks nothing before JS12.
 
 JSS58 blocks the order of JS9 and JS6T, not JS9.1-JS9.3, which neither order changes; JSS59 blocks JS9.4, JSS61 JS9.5.
+
+## 15. JS6T: Temporal (write-ahead)
+
+**Write-ahead** (queue 663, 2026-12-11, before any of JS6T's code; its place before or after JS9 is JSS58's, §14.6): Temporal as
+ECMA-262 has it at test262's pin (stage 4; `test/built-ins/Temporal`, `:pending` in `test/js/features.edn` by JSS35 (b)), without
+ECMA-402 (JSS8 (a)): the ISO 8601 calendar alone, no locale, `toLocaleString` the `toString` forms as Date's are (§13's "As built:
+JS6.4"). Its slices, each with what it adds, what it brings into the eval plan, its controls and its estimate; the census of what
+the files need; the design decisions and the questions. The design around them is §11's (the values, the protocol, the cases'
+shape, the records) and JS5.5's BigInt (`math/big`). Each slice lands as JS6's did, the seven keys unchanged.
+
+### 15.1 What the files need (measured at the pin, 2026-12-11)
+
+`test/built-ins/Temporal` holds 4,627 files, every one run in both modes (no flag): 10 also name `Intl.Era-monthcode` (stage 3,
+out of scope: not recorded), so **4,617 files, 9,234 rows**; with `built-ins/Date/prototype/toTemporalInstant`'s 8 files (16
+rows, held out of JS6.4's record as pending) **9,250 rows**. intl402's 2,066 Temporal files stay out with ECMA-402 (JSS8 (a)),
+`staging/Temporal`'s 2 with staging (JSS56 (a)). By the counts of `grep` over the 4,627 files:
+
+| need | files | what it takes |
+|---|---:|---|
+| the ISO 8601 calendar | all; `iso8601` named in 503; no other calendar's id in any file | ISO date arithmetic in the proleptic Gregorian calendar (the ISO date records, balancing, days from the epoch, week and day-of-year numbers), CalendarResolveFields with no era |
+| a time zone: UTC | 694 (`"UTC"`) | GetNamedTimeZoneOffsetNanoseconds for UTC alone: 0 |
+| a time zone: an offset | 214 (`"+01:00"`, `"-08"` ...) | offset time zones: parsed, normalized, a fixed offset |
+| a named IANA zone | 2, both `America/Nonexistent` beside `Mars/Olympus_Mons` in `timezone-string-unknown.js` (a RangeError expected) | none: an unknown name is a RangeError; no zone data |
+| BigInt nanoseconds | 1,218 use a BigInt literal or `BigInt` (all 934 of Instant and ZonedDateTime with a literal) | epoch nanoseconds as BigInt values at the API, JS5.5's `*BigInt` |
+| ISO strings parsed | about 1,470 with a date, time or duration string (ZonedDateTime 333, PlainDate 232, PlainDateTime 214, Instant 186, PlainYearMonth 166, PlainTime 155, Duration 120, PlainMonthDay 48, Now 17) | Temporal's ISO 8601 and RFC 9557 grammar: dates with expanded years, times, offsets, the bracketed time zone and annotations (`[u-ca=iso8601]`, `[!...]`), durations |
+| property bags | 993 name a field (`year:`, `monthCode:`, `hours:`, `days:` ...) | PrepareCalendarFields, ToTemporalTimeRecord, ToTemporalDurationRecord with their orders of reads |
+| test262's helper | 1,494 include `temporalHelpers.js` (1,292 lines) | the harness file run as any other |
+| the host's clock and zone | 66 (`Temporal.Now`) | the clock Date reads; the system time zone UTC in every check (JSS54 (b)) |
+
+By directory (rows): ZonedDateTime 1,806, PlainDateTime 1,552, PlainDate 1,304, PlainYearMonth 1,022, PlainTime 986, Instant 934,
+Duration 1,090, PlainMonthDay 398, Now 132, the namespace's own 10; Date's `toTemporalInstant` 16.
+
+**Time zones**: the files need UTC and offset zones only; JS6.4's zone code (dtZone, its two own zones) is Date's LocalTZA, not
+Temporal's, and serves only Now's identifier in `jsi run` (JSS63). No tzdata pin is needed for test262's built-ins; named zones
+are intl402's (its Temporal files name them) and need IANA's tzdata, a fetch the user's word would allow (JSS63 (c)).
+
+### 15.2 The slices
+
+| slice | adds | brings into the eval plan | controls | estimate |
+|---|---|---|---|---:|
+| **JS6T.1** the foundations | the `Temporal` namespace and its `@@toStringTag`; the ISO date and time records and their arithmetic (ISODateToEpochDays, BalanceISODate, AddISODate, CompareISODate, the week and day-of-year numbers, DifferenceISODate), epoch nanoseconds (§15.4), the time records' rounding (RoundNumberToIncrement and the seven rounding modes), the options' getters (`overflow`, `disambiguation`, `offset`, `roundingMode`, `roundingIncrement`, `smallestUnit`, `largestUnit`, `fractionalSecondDigits`, `calendarName`, `timeZoneName`, `offset`) in their orders of reads; the ISO strings' parser (§15.4); the calendar `iso8601` (CalendarResolveFields, CalendarDateFromFields, the month codes); offset time zones and UTC; the plan's Temporal rows as `:skip` with the reason `JS6T: Temporal.TYPE` (the class `:js6t`, `:pending`), so the record holds all 9,250 from the first slice | the namespace's 10 rows; `temporalHelpers.js` evaluated as a harness file (test/harness holds no test of it at the pin) | own verdicts `test/js/jsi/temporal.txt` (the parser's accepted and rejected strings, the ISO arithmetic at the range's ends, each rounding mode at a tie, the options' read order) with about 6 controls | 3-4 |
+| **JS6T.2** the plain types | Temporal.PlainDate, PlainTime, PlainDateTime, PlainYearMonth, PlainMonthDay: constructors, `from` (a string, a property bag, another Temporal object), `compare`, `with`, `add`, `subtract`, `until`, `since`, `round`, `equals`, `toString` (with its options), `toJSON`, `toLocaleString`, `valueOf`'s TypeError, the conversions among them | 5,262 rows (PlainDate 1,304, PlainDateTime 1,552, PlainTime 986, PlainYearMonth 1,022, PlainMonthDay 398) | a date's overflow `constrain` judged as `reject` (must fail); a property bag read in another order (must fail) | 3-4 |
+| **JS6T.3** Duration | Temporal.Duration: the record's validity, balancing, `add`, `subtract`, `round` and `total` with `relativeTo` (a PlainDate or a ZonedDateTime: JS6T.4's for the latter, its rows aborting `JS6T: ZonedDateTime (JS6T.4)` until then), `toString`'s fractional seconds, `compare` | 1,090 rows | a duration balanced across days without `relativeTo` (must fail); a rounding increment's tie the other way (must fail) | 2-3 |
+| **JS6T.4** Instant, ZonedDateTime, Now | Temporal.Instant (epoch nanoseconds, its BigInt API, rounding, `toString` with a time zone), Temporal.ZonedDateTime over UTC and offset zones (GetPossibleEpochNanoseconds, the disambiguation and offset options, `startOfDay`, `withTimeZone`, `getTimeZoneTransition`: none for a fixed offset), Temporal.Now (the host's clock, the agent's zone), Date.prototype.toTemporalInstant | 2,888 rows (ZonedDateTime 1,806, Instant 934, Now 132, Date's 16) | an offset zone's offset applied with its sign reversed (must fail); `epochNanoseconds` rounded to milliseconds (must fail) | 2-4 |
+| **JS6T.5** JS6T's exit | `Temporal` removed from `test/js/features.edn`'s `:pending` and the census's `pending-Temporal` rule; `:js6t` removed from `divergences-eval.edn`; the essential subset again by JS4.6's rule; `test/staging` revisited (JSS56 (a)); with JSS58 (b) the 9,250 rows at AOT too (§15.5); JS7's re-estimate | every row passing or in a design or n/a class | all of the above held together | under 1 |
+
+**JS6T, estimated**: 10-16 working days (JS6.5's re-estimate), the slices' sum: the census confirms its scope (no calendar but
+ISO's, no zone data, BigInt already built), and its size is the spec's: Temporal's abstract operations are about as many as
+Date's, RegExp's and the typed arrays' together.
+
+### 15.3 How the 4,627 files become rows
+
+The census (`test/js/census.bash`) holds today every file of `built-ins/Temporal` out by its rule `pending-Temporal` (and the 8 of
+`built-ins/Date`). JS6T.1 adds `built-ins/Temporal` to the plan's directories (`bin/lib/jsi/check.bash`'s list) and replaces the
+plan's pending rule for Temporal with a skip rule by directory, `JS6T: Temporal.TYPE (JS6T.N)`, as JS6's `js6` rule was (§13.2):
+the record holds the 9,250 rows from that slice on, each `:skip` in the class `:js6t` (`:pending`, matching `^JS6T: `) until its
+slice turns it into a run; a run that reaches a later slice's type aborts with that slice's reason (`JS6T: ZonedDateTime
+(JS6T.4)`). The 10 `Intl.Era-monthcode` files stay out by `:out-of-scope` (not recorded). At JS6T.5 the pending entry leaves
+`features.edn` and the census's rule goes; the read and print levels already read and print all 4,627 (JS1).
+
+### 15.4 Decided here (design choices, each argued)
+
+- **Epoch nanoseconds**: a fixed 128-bit integer of rt's own (two words, `hi int64` and `lo uint64`, with add, subtract, multiply
+  by a small integer, divide with Temporal's floor and rounding), since every value is within ±8.64 × 10^21 ns (73 bits); a
+  `*BigInt` only at the API (`epochNanoseconds`, `fromEpochNanoseconds`). Rejected: `*big.Int` throughout (an allocation an
+  operation in the arithmetic every type shares), float64 (53 bits: wrong past ±104 days in nanoseconds).
+- **The ISO strings**: one parser of rt's own for Temporal's grammar (the date, time, offset, time zone and annotation
+  productions of Temporal at the pin; RFC 9557's critical flag; expanded years; `-000000` rejected),
+  separate from Date.parse's (§13.4), whose forms are not Temporal's; the parse returns a record ParseTemporal*String's callers
+  pick from, as the spec's ParseISODateTime does.
+- **The calendar**: `iso8601` alone, its operations direct functions (the pin has no Temporal.Calendar: custom calendars are gone);
+  any other identifier a RangeError, as ECMA-262 without ECMA-402 requires (CanonicalizeCalendar over AvailableCalendars, which is
+  `iso8601` alone).
+- **Time zones**: AvailableNamedTimeZoneIdentifiers (implementation-defined) is `UTC` alone, offset zones by their
+  identifiers; SystemTimeZoneIdentifier is UTC in every check (JSS54 (b)'s agent zone), and in `jsi run` as JSS63 rules.
+- **`toLocaleString`**: the `toString` forms, as Date's toLocale*String at JS6.4 (no ECMA-402).
+
+### 15.5 Its AOT verdicts (if JSS58 (b))
+
+With JS9 first, JS6T's rows enter the AOT record as they enter the eval record: the AOT check runs the plan, so each slice's
+runs are built and judged at AOT with no slice of their own, and JS6T.5's exit requires its rows to agree at both levels (the AOT
+check's list of IDs whose result differs from eval's empty). Cost (§14.2): about 12% more files to build, 1-3 more minutes of the
+AOT check by shape. Under JSS58 (a) JS9's exit covers them; under (c) they wait for JS6T after the tag.
+
+### 15.6 Questions for the user
+
+- **JSS63 Temporal's time zones** (§15.1). (a) UTC and offset zones only, no zone data: test262's built-ins need nothing more,
+  and `jsi run`'s Temporal.Now.timeZoneId() is the host zone's current offset as an offset identifier (`+01:00`) unless it is
+  UTC; (b) as (a), with `jsi run` reading the host's named zone through Go's `time` and the system's zoneinfo (not a pin: only
+  `jsi run`, never a check); (c) every IANA zone from tzdata pinned by SHA-256 (a fetch, the user's word; intl402's Temporal files
+  would need it, which JSS8 (a) leaves out). *Recommended: (a)*: the scope JSS8 (a) set, no fetch, every record host-free.
+  Blocks only JS6T.4's Now in `jsi run`.
+- **JSS64 test/staging at JS6T's exit** (JSS56 (a) put its revisit there). (a) Still out, revisited at JS12 with the row; (b)
+  the 86 files outside `staging/sm` (by `find` at the pin, `staging/Temporal`'s 2 among them) recorded, classed where they
+  need a proposal; (c) all 1,487 with a shim for SpiderMonkey's shell functions. *Recommended:
+  (a)*: staging is test262's waiting room, nothing in it is ECMA-262's yet. Blocks only JS6T.5.
