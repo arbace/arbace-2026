@@ -63,6 +63,8 @@
 # run to (built-ins/Temporal, its toStringTag): 4 IDs; its controls are the selfcheck's.
 # JS6T.2 (the plain types) added, by the same rule, the runs of the five families its types brought a first passing run to
 # (built-ins/Temporal/PlainDate, PlainDateTime, PlainTime, PlainYearMonth, PlainMonthDay): 10 IDs; its controls are the selfcheck's.
+# JS6T.3 (Duration's arithmetic) added, by the same rule, the runs of the family it brought a first passing run to
+# (built-ins/Temporal/Duration): 2 IDs; its controls are the selfcheck's.
 own:call-depth
 own:classes
 own:closures
@@ -388,6 +390,7 @@ test262-strict:test/built-ins/Symbol/split/cross-realm.js
 test262-strict:test/built-ins/Symbol/toPrimitive/cross-realm.js
 test262-strict:test/built-ins/Symbol/toStringTag/cross-realm.js
 test262-strict:test/built-ins/Symbol/unscopables/cross-realm.js
+test262-strict:test/built-ins/Temporal/Duration/basic.js
 test262-strict:test/built-ins/Temporal/PlainDate/argument-convert.js
 test262-strict:test/built-ins/Temporal/PlainDateTime/argument-convert.js
 test262-strict:test/built-ins/Temporal/PlainMonthDay/argument-convert.js
@@ -876,6 +879,7 @@ test262:test/built-ins/Symbol/split/cross-realm.js
 test262:test/built-ins/Symbol/toPrimitive/cross-realm.js
 test262:test/built-ins/Symbol/toStringTag/cross-realm.js
 test262:test/built-ins/Symbol/unscopables/cross-realm.js
+test262:test/built-ins/Temporal/Duration/basic.js
 test262:test/built-ins/Temporal/PlainDate/argument-convert.js
 test262:test/built-ins/Temporal/PlainDateTime/argument-convert.js
 test262:test/built-ins/Temporal/PlainMonthDay/argument-convert.js

@@ -1,0 +1,89 @@
+(in-ns 'go.arbace.js.rt) ^{:go/comments [[3 1 "// Temporal's time zones without zone data (doc/js/SPEC.md §15.4, JS6T.3): ToTemporalTimeZoneIdentifier over UTC (the one"] [4 1 "// available named zone, AvailableNamedTimeZoneIdentifiers) and the offset zones, ParseTemporalTimeZoneString,"] [5 1 "// and ToOffsetString for the offset property of a property bag."] [12 1 "// tpZoneOf is a ZonedDateTime's time zone identifier, set by JS6T.4's ZonedDateTime; false for any other object."] [15 1 "// tpZoneFromIdentifier is a parsed TimeZoneIdentifier's available identifier: an offset zone, or UTC (any case); a"] [16 1 "// RangeError for another name."] [28 1 "// tpParseTimeZoneString is ParseTemporalTimeZoneString then the identifier made available: a TimeZoneIdentifier, else an"] [29 1 "// ISO string's time zone annotation, its Z (UTC) or its offset (whole minutes); a RangeError otherwise."] [57 1 "// tpToTimeZone is ToTemporalTimeZoneIdentifier."] [72 1 "// tpToOffset is ToOffsetString then ParseDateTimeUTCOffset: ToPrimitive (string), a TypeError for a non-string, a"] [73 1 "// RangeError for a string that is not an offset."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[31 33] [59 24] [60 26]]} (go/file "tpzone.go" :imports [
+
+    ;; Temporal's time zones without zone data (doc/js/SPEC.md §15.4, JS6T.3): ToTemporalTimeZoneIdentifier over UTC (the one
+    ;; available named zone, AvailableNamedTimeZoneIdentifiers) and the offset zones, ParseTemporalTimeZoneString,
+    ;; and ToOffsetString for the offset property of a property bag.
+
+
+    ^{:go/apos {1 [8 2]} :go/pos {:lparen [7 8] :rparen [10 1] :tok-pos [7 1]}} [strconv "strconv"]
+    ^{:go/apos {1 [9 2]}} [strings "strings"]])
+
+
+
+^{:go/pos {:doc [12 1] :tok-pos [13 1]}} (go/var ^{:doc "tpZoneOf is a ZonedDateTime's time zone identifier, set by JS6T.4's ZonedDateTime; false for any other object.\n" :go/pos {:name-pos [13 5]}} tpZoneOf ^{:go/pos {:func [13 16] :lbrace [13 46] :rbrace [13 65]}} (fn ^{:go/pos {:closing [13 29] :opening [13 20]}} [^{:tag ^{:go/pos {:name-pos [13 23]}} Object :go/pos {:name-pos [13 21]}} o] :results ^{:go/pos {:closing [13 44] :opening [13 31]}} [^{:go/pos {:name-pos [13 32]}} string ^{:go/pos {:name-pos [13 40]}} bool] ^{:go/apos {1 [13 55] 2 [13 59]} :go/pos {:return [13 48]}} (return "" false)))
+
+
+
+^{:go/pos {:doc [15 1] :func [17 1] :lbrace [17 85] :rbrace [26 1]}} (go/func ^{:go/pos {:name-pos [17 6]}} tpZoneFromIdentifier "tpZoneFromIdentifier is a parsed TimeZoneIdentifier's available identifier: an offset zone, or UTC (any case); a\nRangeError for another name.\n" ^{:go/pos {:closing [17 68] :opening [17 26]}} [^{:tag ^{:go/pos {:star [17 30]}} (* ^{:go/pos {:name-pos [17 31]}} Agent) :go/pos {:name-pos [17 27]}} ag ^{:tag ^{:go/pos {:name-pos [17 41]}} tpTZIdentifier :go/pos {:name-pos [17 38]}} id ^{:tag ^{:go/pos {:name-pos [17 62]}} string :go/pos {:name-pos [17 57]}} text] :results ^{:go/pos {:closing [17 83] :opening [17 70]}} [^{:go/pos {:name-pos [17 71]}} string ^{:go/pos {:name-pos [17 79]}} bool]
+  ^{:go/pos {:if [18 2] :lbrace [18 19] :rbrace [20 2]}} (when ^{:go/apos {2 [18 16]} :go/pos {:op-pos [18 13]}} (== ^{:go/pos {:dot [18 7] :name-pos [18 8]}} (.-name ^{:go/pos {:name-pos [18 5]}} id) "")
+    ^{:go/apos {2 [19 44]} :go/pos {:return [19 3]}} (return ^{:go/pos {:lparen [19 31] :rparen [19 41]}} (^{:go/pos {:name-pos [19 10]}} tpOffsetMinutesString ^{:go/pos {:dot [19 34] :name-pos [19 35]}} (.-offset ^{:go/pos {:name-pos [19 32]}} id)) true))
+
+  ^{:go/pos {:if [21 2] :lbrace [21 59] :rbrace [23 2]}} (when ^{:go/pos {:op-pos [21 39]}} (and ^{:go/apos {2 [21 32]} :go/pos {:lparen [21 22] :rparen [21 37]}} (^{:go/pos {:dot [21 12] :name-pos [21 13] :x-pos [21 5]}} strings/EqualFold ^{:go/pos {:dot [21 25] :name-pos [21 26]}} (.-name ^{:go/pos {:name-pos [21 23]}} id) "UTC") ^{:go/pos {:lparen [21 49] :rparen [21 57]}} (^{:go/pos {:name-pos [21 42]}} tpASCII ^{:go/pos {:dot [21 52] :name-pos [21 53]}} (.-name ^{:go/pos {:name-pos [21 50]}} id)))
+    ^{:go/apos {1 [22 10] 2 [22 17]} :go/pos {:return [22 3]}} (return "UTC" true))
+
+  ^{:go/pos {:dot [24 4] :lparen [24 10] :name-pos [24 5] :rparen [24 63]}} (.Throw ^{:go/pos {:name-pos [24 2]}} ag ^{:go/pos {:name-pos [24 11]}} RangeError ^{:go/apos {1 [24 23]} :go/pos {:op-pos [24 43]}} (+ "unknown time zone " ^{:go/pos {:lparen [24 57] :rparen [24 62]}} (^{:go/pos {:dot [24 51] :name-pos [24 52] :x-pos [24 44]}} strconv/Quote ^{:go/pos {:name-pos [24 58]}} text)))
+  ^{:go/apos {1 [25 9] 2 [25 13]} :go/pos {:return [25 2]}} (return "" false))
+
+
+
+
+^{:go/pos {:doc [28 1] :func [30 1] :lbrace [30 64] :rbrace [55 1]}} (go/func ^{:go/pos {:name-pos [30 6]}} tpParseTimeZoneString "tpParseTimeZoneString is ParseTemporalTimeZoneString then the identifier made available: a TimeZoneIdentifier, else an\nISO string's time zone annotation, its Z (UTC) or its offset (whole minutes); a RangeError otherwise.\n" ^{:go/pos {:closing [30 47] :opening [30 27]}} [^{:tag ^{:go/pos {:star [30 31]}} (* ^{:go/pos {:name-pos [30 32]}} Agent) :go/pos {:name-pos [30 28]}} ag ^{:tag ^{:go/pos {:name-pos [30 41]}} string :go/pos {:name-pos [30 39]}} s] :results ^{:go/pos {:closing [30 62] :opening [30 49]}} [^{:go/pos {:name-pos [30 50]}} string ^{:go/pos {:name-pos [30 58]}} bool]
+  ^{:go/pos {:if [31 2] :lbrace [31 46] :rbrace [33 2]}} (when [^{:go/pos {:name-pos [31 5] :tok-pos [31 8]}} id ^{:go/pos {:lparen [31 30] :rparen [31 32]}} (^{:go/pos {:name-pos [31 11]}} tpParseTZIdentifier ^{:go/pos {:name-pos [31 31]}} s)] ^{:go/pos {:dot [31 37] :name-pos [31 38]}} (.-isValid ^{:go/pos {:name-pos [31 35]}} id)
+    ^{:go/pos {:return [32 3]}} (return ^{:go/pos {:lparen [32 30] :rparen [32 40]}} (^{:go/pos {:name-pos [32 10]}} tpZoneFromIdentifier ^{:go/pos {:name-pos [32 31]}} ag ^{:go/pos {:name-pos [32 35]}} id ^{:go/pos {:name-pos [32 39]}} s)))
+
+  ^{:go/pos {:for [34 2] :lbrace [34 118] :range [34 14] :rbrace [52 2] :tok-pos [34 11]}} (range [^{:go/pos {:name-pos [34 6]}} _ ^{:go/pos {:name-pos [34 9]}} k ^{:go/pos {:lbrace [34 28] :rbrace [34 116]}} (lit ^{:go/pos {:lbrack [34 20]}} (slice ^{:go/pos {:name-pos [34 22]}} tpKind) ^{:go/pos {:name-pos [34 29]}} tpKindZoned ^{:go/pos {:name-pos [34 42]}} tpKindDateTime ^{:go/pos {:name-pos [34 58]}} tpKindInstant ^{:go/pos {:name-pos [34 73]}} tpKindTime ^{:go/pos {:name-pos [34 85]}} tpKindMonthDay ^{:go/pos {:name-pos [34 101]}} tpKindYearMonth)]
+    (let [^{:go/pos {:tok-pos [35 10]}} (values ^{:go/pos {:name-pos [35 3]}} r ^{:go/pos {:name-pos [35 6]}} msg) ^{:go/pos {:lparen [35 23] :rparen [35 28]}} (^{:go/pos {:name-pos [35 13]}} tpParseISO ^{:go/pos {:name-pos [35 24]}} s ^{:go/pos {:name-pos [35 27]}} k)]
+      ^{:go/pos {:if [36 3] :lbrace [36 16] :rbrace [38 3]}} (when ^{:go/apos {2 [36 13]} :go/pos {:op-pos [36 10]}} (!= ^{:go/pos {:name-pos [36 6]}} msg "")
+        ^{:go/pos {:tok-pos [37 4]}} (continue))
+
+      ^{:go/pos {:lbrace [39 10] :rbrace [50 3] :switch [39 3]}} (switch
+        ^{:go/pos {:case [40 3] :colon [40 15]}} (case [^{:go/pos {:dot [40 9] :name-pos [40 10]}} (.-hasTZ ^{:go/pos {:name-pos [40 8]}} r)]
+          ^{:go/pos {:return [41 4]}} (return ^{:go/pos {:lparen [41 31] :rparen [41 67]}} (^{:go/pos {:name-pos [41 11]}} tpZoneFromIdentifier ^{:go/pos {:name-pos [41 32]}} ag ^{:go/pos {:lparen [41 55] :rparen [41 60]}} (^{:go/pos {:name-pos [41 36]}} tpParseTZIdentifier ^{:go/pos {:dot [41 57] :name-pos [41 58]}} (.-tz ^{:go/pos {:name-pos [41 56]}} r)) ^{:go/pos {:dot [41 64] :name-pos [41 65]}} (.-tz ^{:go/pos {:name-pos [41 63]}} r))))
+        ^{:go/pos {:case [42 3] :colon [42 11]}} (case [^{:go/pos {:dot [42 9] :name-pos [42 10]}} (.-z ^{:go/pos {:name-pos [42 8]}} r)]
+          ^{:go/apos {1 [43 11] 2 [43 18]} :go/pos {:return [43 4]}} (return "UTC" true))
+        ^{:go/pos {:case [44 3] :colon [44 19]}} (case [^{:go/pos {:dot [44 9] :name-pos [44 10]}} (.-hasOffset ^{:go/pos {:name-pos [44 8]}} r)]
+          ^{:go/pos {:if [45 4] :lbrace [45 58] :rbrace [48 4]}} (when ^{:go/pos {:op-pos [45 25]}} (or ^{:go/pos {:dot [45 8] :name-pos [45 9]}} (.-offsetSubMinute ^{:go/pos {:name-pos [45 7]}} r) ^{:go/apos {2 [45 56]} :go/pos {:op-pos [45 53]}} (!= ^{:go/pos {:op-pos [45 38]}} (% ^{:go/pos {:dot [45 29] :name-pos [45 30]}} (.-offsetNs ^{:go/pos {:name-pos [45 28]}} r) ^{:go/pos {:name-pos [45 39]}} tpNsPerMinute) 0))
+            ^{:go/pos {:dot [46 7] :lparen [46 13] :name-pos [46 8] :rparen [46 89]}} (.Throw ^{:go/pos {:name-pos [46 5]}} ag ^{:go/pos {:name-pos [46 14]}} RangeError ^{:go/apos {1 [46 26]} :go/pos {:op-pos [46 72]}} (+ "a time zone's offset must be whole minutes: " ^{:go/pos {:lparen [46 86] :rparen [46 88]}} (^{:go/pos {:dot [46 80] :name-pos [46 81] :x-pos [46 73]}} strconv/Quote ^{:go/pos {:name-pos [46 87]}} s)))
+            ^{:go/apos {1 [47 12] 2 [47 16]} :go/pos {:return [47 5]}} (return "" false))
+
+          ^{:go/apos {2 [49 62]} :go/pos {:return [49 4]}} (return ^{:go/pos {:lparen [49 32] :rparen [49 59]}} (^{:go/pos {:name-pos [49 11]}} tpOffsetMinutesString ^{:go/pos {:op-pos [49 44]}} (/ ^{:go/pos {:dot [49 34] :name-pos [49 35]}} (.-offsetNs ^{:go/pos {:name-pos [49 33]}} r) ^{:go/pos {:name-pos [49 46]}} tpNsPerMinute)) true)))
+
+      ^{:go/pos {:tok-pos [51 3]}} (break)))
+
+  ^{:go/pos {:dot [53 4] :lparen [53 10] :name-pos [53 5] :rparen [53 60]}} (.Throw ^{:go/pos {:name-pos [53 2]}} ag ^{:go/pos {:name-pos [53 11]}} RangeError ^{:go/apos {1 [53 23]} :go/pos {:op-pos [53 43]}} (+ "invalid time zone " ^{:go/pos {:lparen [53 57] :rparen [53 59]}} (^{:go/pos {:dot [53 51] :name-pos [53 52] :x-pos [53 44]}} strconv/Quote ^{:go/pos {:name-pos [53 58]}} s)))
+  ^{:go/apos {1 [54 9] 2 [54 13]} :go/pos {:return [54 2]}} (return "" false))
+
+
+
+^{:go/pos {:doc [57 1] :func [58 1] :lbrace [58 54] :rbrace [70 1] :return [69 2]}} (go/func ^{:go/pos {:name-pos [58 6]}} tpToTimeZone "tpToTimeZone is ToTemporalTimeZoneIdentifier.\n" ^{:go/pos {:closing [58 37] :opening [58 18]}} [^{:tag ^{:go/pos {:star [58 22]}} (* ^{:go/pos {:name-pos [58 23]}} Agent) :go/pos {:name-pos [58 19]}} ag ^{:tag ^{:go/pos {:name-pos [58 32]}} Value :go/pos {:name-pos [58 30]}} v] :results ^{:go/pos {:closing [58 52] :opening [58 39]}} [^{:go/pos {:name-pos [58 40]}} string ^{:go/pos {:name-pos [58 48]}} bool]
+  ^{:go/pos {:if [59 2] :lbrace [59 29] :rbrace [63 2]}} (when [^{:go/pos {:tok-pos [59 11]}} (values ^{:go/pos {:name-pos [59 5]}} o ^{:go/pos {:name-pos [59 8]}} ok) ^{:go/pos {:dot [59 15] :lparen [59 16] :rparen [59 23]}} (assert ^{:go/pos {:name-pos [59 17]}} Object ^{:go/pos {:name-pos [59 14]}} v)] ^{:go/pos {:name-pos [59 26]}} ok
+    ^{:go/pos {:if [60 3] :lbrace [60 31] :rbrace [62 3]}} (when [^{:go/pos {:tok-pos [60 12]}} (values ^{:go/pos {:name-pos [60 6]}} z ^{:go/pos {:name-pos [60 9]}} ok) ^{:go/pos {:lparen [60 23] :rparen [60 25]}} (^{:go/pos {:name-pos [60 15]}} tpZoneOf ^{:go/pos {:name-pos [60 24]}} o)] ^{:go/pos {:name-pos [60 28]}} ok
+      ^{:go/apos {2 [61 14]} :go/pos {:return [61 4]}} (return ^{:go/pos {:name-pos [61 11]}} z true)))
+
+
+  (let [^{:go/pos {:tok-pos [64 8]}} (values ^{:go/pos {:name-pos [64 2]}} s ^{:go/pos {:name-pos [64 5]}} ok) ^{:go/pos {:dot [64 12] :lparen [64 13] :rparen [64 21]}} (assert ^{:go/pos {:star [64 14]}} (* ^{:go/pos {:name-pos [64 15]}} String) ^{:go/pos {:name-pos [64 11]}} v)]
+    ^{:go/pos {:if [65 2] :lbrace [65 9] :rbrace [68 2]}} (when ^{:go/pos {:op-pos [65 5]}} (not ^{:go/pos {:name-pos [65 6]}} ok)
+      ^{:go/apos {3 [66 23]} :go/pos {:dot [66 5] :lparen [66 11] :name-pos [66 6] :rparen [66 53]}} (.Throw ^{:go/pos {:name-pos [66 3]}} ag ^{:go/pos {:name-pos [66 12]}} TypeError "a time zone must be a string")
+      ^{:go/apos {1 [67 10] 2 [67 14]} :go/pos {:return [67 3]}} (return "" false))
+
+    ^{:go/pos {:lparen [69 30] :rparen [69 47]}} (^{:go/pos {:name-pos [69 9]}} tpParseTimeZoneString ^{:go/pos {:name-pos [69 31]}} ag ^{:go/pos {:dot [69 36] :lparen [69 45] :name-pos [69 37] :rparen [69 46]}} (.GoString ^{:go/pos {:name-pos [69 35]}} s))))
+
+
+
+
+^{:go/pos {:doc [72 1] :func [74 1] :lbrace [74 51] :rbrace [90 1]}} (go/func ^{:go/pos {:name-pos [74 6]}} tpToOffset "tpToOffset is ToOffsetString then ParseDateTimeUTCOffset: ToPrimitive (string), a TypeError for a non-string, a\nRangeError for a string that is not an offset.\n" ^{:go/pos {:closing [74 35] :opening [74 16]}} [^{:tag ^{:go/pos {:star [74 20]}} (* ^{:go/pos {:name-pos [74 21]}} Agent) :go/pos {:name-pos [74 17]}} ag ^{:tag ^{:go/pos {:name-pos [74 30]}} Value :go/pos {:name-pos [74 28]}} v] :results ^{:go/pos {:closing [74 49] :opening [74 37]}} [^{:go/pos {:name-pos [74 38]}} int64 ^{:go/pos {:name-pos [74 45]}} bool]
+  (let [^{:go/pos {:name-pos [75 2] :tok-pos [75 4]}} p ^{:go/pos {:lparen [75 18] :rparen [75 36]}} (^{:go/pos {:name-pos [75 7]}} ToPrimitive ^{:go/pos {:name-pos [75 19]}} ag ^{:go/pos {:name-pos [75 23]}} v ^{:go/pos {:name-pos [75 26]}} HintString)]
+    ^{:go/pos {:if [76 2] :lbrace [76 17] :rbrace [78 2]}} (when ^{:go/pos {:dot [76 7] :lparen [76 14] :name-pos [76 8] :rparen [76 15]}} (.Abrupt ^{:go/pos {:name-pos [76 5]}} ag)
+      ^{:go/apos {1 [77 10] 2 [77 13]} :go/pos {:return [77 3]}} (return 0 false))
+
+    (let [^{:go/pos {:tok-pos [79 8]}} (values ^{:go/pos {:name-pos [79 2]}} s ^{:go/pos {:name-pos [79 5]}} ok) ^{:go/pos {:dot [79 12] :lparen [79 13] :rparen [79 21]}} (assert ^{:go/pos {:star [79 14]}} (* ^{:go/pos {:name-pos [79 15]}} String) ^{:go/pos {:name-pos [79 11]}} p)]
+      ^{:go/pos {:if [80 2] :lbrace [80 9] :rbrace [83 2]}} (when ^{:go/pos {:op-pos [80 5]}} (not ^{:go/pos {:name-pos [80 6]}} ok)
+        ^{:go/apos {3 [81 23]} :go/pos {:dot [81 5] :lparen [81 11] :name-pos [81 6] :rparen [81 48]}} (.Throw ^{:go/pos {:name-pos [81 3]}} ag ^{:go/pos {:name-pos [81 12]}} TypeError "offset must be a string")
+        ^{:go/apos {1 [82 10] 2 [82 13]} :go/pos {:return [82 3]}} (return 0 false))
+
+      (let [^{:go/pos {:tok-pos [84 9]}} (values ^{:go/pos {:name-pos [84 2]}} ns ^:assign ^{:go/pos {:name-pos [84 6]}} ok) ^{:go/pos {:lparen [84 31] :rparen [84 44]}} (^{:go/pos {:name-pos [84 12]}} tpParseOffsetString ^{:go/pos {:dot [84 33] :lparen [84 42] :name-pos [84 34] :rparen [84 43]}} (.GoString ^{:go/pos {:name-pos [84 32]}} s))]
+        ^{:go/pos {:if [85 2] :lbrace [85 9] :rbrace [88 2]}} (when ^{:go/pos {:op-pos [85 5]}} (not ^{:go/pos {:name-pos [85 6]}} ok)
+          ^{:go/pos {:dot [86 5] :lparen [86 11] :name-pos [86 6] :rparen [86 69]}} (.Throw ^{:go/pos {:name-pos [86 3]}} ag ^{:go/pos {:name-pos [86 12]}} RangeError ^{:go/apos {1 [86 24]} :go/pos {:op-pos [86 41]}} (+ "invalid offset " ^{:go/pos {:lparen [86 55] :rparen [86 68]}} (^{:go/pos {:dot [86 49] :name-pos [86 50] :x-pos [86 42]}} strconv/Quote ^{:go/pos {:dot [86 57] :lparen [86 66] :name-pos [86 58] :rparen [86 67]}} (.GoString ^{:go/pos {:name-pos [86 56]}} s))))
+          ^{:go/apos {1 [87 10] 2 [87 13]} :go/pos {:return [87 3]}} (return 0 false))
+
+        ^{:go/apos {2 [89 13]} :go/pos {:return [89 2]}} (return ^{:go/pos {:name-pos [89 9]}} ns true)))))

@@ -589,3 +589,13 @@ _check/tp-constrain temporal-plain:pd-from-constrain self
 _check/tp-bag-order temporal-plain:pd-from-order self
 _check/tp-borrowed-day temporal-plain:pdt-until-backwards self
 _check/tp-window temporal-plain:pd-until-exact-month self
+# Temporal.Duration's arithmetic (JS6T.3, doc/js/SPEC.md §15.2; test/js/jsi/temporal-duration.txt): hours balanced into days
+# without relativeTo, a rounding increment's tie the other way, a total truncated to whole months, February's month compared
+# as 30 days
+_control/tp-days-balanced temporal-duration:dua-add-hours-largest expect "P1DT1H"
+_control/tp-tie-other-way temporal-duration:dur-round-increment-tie expect "P10D"
+_control/tp-total-truncated temporal-duration:dur-total-months expect 1
+_control/tp-month-as-30-days temporal-duration:dur-compare-february expect 0
+_check/tp-hours-kept temporal-duration:dua-add-hours-largest self
+_check/tp-tie temporal-duration:dur-round-increment-tie self
+_check/tp-total temporal-duration:dur-total-months self
