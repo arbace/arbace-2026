@@ -21,6 +21,11 @@
 # JS5.5 (BigInt) added, by the same rule, the runs of the 6 families its BigInt brought a first passing run to
 # (built-ins/BigInt with its asIntN, asUintN, parseInt and prototype, language/literals/bigint): 12 IDs, and
 # test_bigint.js; its controls are the selfcheck's.
+# JS5.6a (the buffers and typed arrays) added, by the same rule, the runs of the 33 families its built-ins brought a first
+# passing run to (built-ins/ArrayBuffer with its Symbol.species, isView and prototype, DataView and its prototype, TypedArray
+# with its Symbol.species, from, of and prototype, TypedArrayConstructors' twelve constructors, ctors, ctors-bigint, from,
+# internals, of and prototype, Uint8Array's fromBase64, fromHex and prototype, Annex B's TypedArrayConstructors, and
+# Math/f16round, skipped for Float16Array until then): 66 IDs; its controls are the selfcheck's.
 own:call-depth
 own:classes
 own:closures
@@ -41,6 +46,7 @@ test262-strict:test/annexB/built-ins/Function/createdynfn-html-close-comment-bod
 test262-strict:test/annexB/built-ins/Object/is/emulates-undefined.js
 test262-strict:test/annexB/built-ins/RegExp/RegExp-leading-escape.js
 test262-strict:test/annexB/built-ins/String/prototype/anchor/B.2.3.2.js
+test262-strict:test/annexB/built-ins/TypedArrayConstructors/from/iterator-method-emulates-undefined.js
 test262-strict:test/annexB/built-ins/escape/argument_types.js
 test262-strict:test/annexB/built-ins/unescape/argument_types.js
 test262-strict:test/annexB/language/comments/multi-line-html-close.js
@@ -57,6 +63,10 @@ test262-strict:test/built-ins/Array/isArray/15.4.3.2-0-1.js
 test262-strict:test/built-ins/Array/length/15.4.5.1-3.d-1.js
 test262-strict:test/built-ins/Array/of/construct-this-with-the-number-of-arguments.js
 test262-strict:test/built-ins/Array/prototype/Symbol.iterator.js
+test262-strict:test/built-ins/ArrayBuffer/Symbol.species/length.js
+test262-strict:test/built-ins/ArrayBuffer/allocation-limit.js
+test262-strict:test/built-ins/ArrayBuffer/isView/arg-has-no-viewedarraybuffer.js
+test262-strict:test/built-ins/ArrayBuffer/prototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/ArrayIteratorPrototype/Symbol.toStringTag/property-descriptor.js
 test262-strict:test/built-ins/ArrayIteratorPrototype/next/iteration-mutable.js
 test262-strict:test/built-ins/AsyncFromSyncIteratorPrototype/next/absent-value-not-passed.js
@@ -77,6 +87,8 @@ test262-strict:test/built-ins/BigInt/parseInt/nonexistent.js
 test262-strict:test/built-ins/BigInt/prototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/Boolean/S15.6.1.1_A1_T1.js
 test262-strict:test/built-ins/Boolean/prototype/S15.6.3.1_A1.js
+test262-strict:test/built-ins/DataView/buffer-does-not-have-arraybuffer-data-throws.js
+test262-strict:test/built-ins/DataView/prototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/Error/cause_abrupt.js
 test262-strict:test/built-ins/Error/isError/error-subclass.js
 test262-strict:test/built-ins/Error/prototype/S15.11.3.1_A1_T1.js
@@ -128,6 +140,7 @@ test262-strict:test/built-ins/Math/cos/S15.8.2.7_A1.js
 test262-strict:test/built-ins/Math/cosh/cosh-specialVals.js
 test262-strict:test/built-ins/Math/exp/S15.8.2.8_A1.js
 test262-strict:test/built-ins/Math/expm1/expm1-specialVals.js
+test262-strict:test/built-ins/Math/f16round/length.js
 test262-strict:test/built-ins/Math/floor/S15.8.2.9_A1.js
 test262-strict:test/built-ins/Math/fround/Math.fround_Infinity.js
 test262-strict:test/built-ins/Math/hypot/Math.hypot_Infinity.js
@@ -273,6 +286,31 @@ test262-strict:test/built-ins/Symbol/toPrimitive/cross-realm.js
 test262-strict:test/built-ins/Symbol/toStringTag/cross-realm.js
 test262-strict:test/built-ins/Symbol/unscopables/cross-realm.js
 test262-strict:test/built-ins/ThrowTypeError/distinct-cross-realm.js
+test262-strict:test/built-ins/TypedArray/Symbol.species/length.js
+test262-strict:test/built-ins/TypedArray/from/arylk-get-length-error.js
+test262-strict:test/built-ins/TypedArray/invoked.js
+test262-strict:test/built-ins/TypedArray/of/invoked-as-func.js
+test262-strict:test/built-ins/TypedArray/prototype/Symbol.iterator.js
+test262-strict:test/built-ins/TypedArrayConstructors/BigInt64Array/BYTES_PER_ELEMENT.js
+test262-strict:test/built-ins/TypedArrayConstructors/BigUint64Array/BYTES_PER_ELEMENT.js
+test262-strict:test/built-ins/TypedArrayConstructors/Float32Array/BYTES_PER_ELEMENT.js
+test262-strict:test/built-ins/TypedArrayConstructors/Float64Array/BYTES_PER_ELEMENT.js
+test262-strict:test/built-ins/TypedArrayConstructors/Int16Array/BYTES_PER_ELEMENT.js
+test262-strict:test/built-ins/TypedArrayConstructors/Int32Array/BYTES_PER_ELEMENT.js
+test262-strict:test/built-ins/TypedArrayConstructors/Int8Array/BYTES_PER_ELEMENT.js
+test262-strict:test/built-ins/TypedArrayConstructors/Uint16Array/BYTES_PER_ELEMENT.js
+test262-strict:test/built-ins/TypedArrayConstructors/Uint32Array/BYTES_PER_ELEMENT.js
+test262-strict:test/built-ins/TypedArrayConstructors/Uint8Array/BYTES_PER_ELEMENT.js
+test262-strict:test/built-ins/TypedArrayConstructors/Uint8ClampedArray/BYTES_PER_ELEMENT.js
+test262-strict:test/built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size.js
+test262-strict:test/built-ins/TypedArrayConstructors/ctors/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size.js
+test262-strict:test/built-ins/TypedArrayConstructors/from/BigInt/arylk-get-length-error.js
+test262-strict:test/built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/desc-value-throws.js
+test262-strict:test/built-ins/TypedArrayConstructors/of/BigInt/argument-is-symbol-throws.js
+test262-strict:test/built-ins/TypedArrayConstructors/prototype/Symbol.iterator.js
+test262-strict:test/built-ins/Uint8Array/fromBase64/alphabet.js
+test262-strict:test/built-ins/Uint8Array/fromHex/descriptor.js
+test262-strict:test/built-ins/Uint8Array/prototype/setFromBase64/alphabet.js
 test262-strict:test/built-ins/WeakMap/constructor.js
 test262-strict:test/built-ins/WeakMap/prototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/WeakRef/constructor.js
@@ -432,6 +470,7 @@ test262:test/annexB/built-ins/Function/createdynfn-html-close-comment-body.js
 test262:test/annexB/built-ins/Object/is/emulates-undefined.js
 test262:test/annexB/built-ins/RegExp/RegExp-leading-escape.js
 test262:test/annexB/built-ins/String/prototype/anchor/B.2.3.2.js
+test262:test/annexB/built-ins/TypedArrayConstructors/from/iterator-method-emulates-undefined.js
 test262:test/annexB/built-ins/escape/argument_types.js
 test262:test/annexB/built-ins/unescape/argument_types.js
 test262:test/annexB/language/comments/multi-line-html-close.js
@@ -451,6 +490,10 @@ test262:test/built-ins/Array/isArray/15.4.3.2-0-1.js
 test262:test/built-ins/Array/length/15.4.5.1-3.d-1.js
 test262:test/built-ins/Array/of/construct-this-with-the-number-of-arguments.js
 test262:test/built-ins/Array/prototype/Symbol.iterator.js
+test262:test/built-ins/ArrayBuffer/Symbol.species/length.js
+test262:test/built-ins/ArrayBuffer/allocation-limit.js
+test262:test/built-ins/ArrayBuffer/isView/arg-has-no-viewedarraybuffer.js
+test262:test/built-ins/ArrayBuffer/prototype/Symbol.toStringTag.js
 test262:test/built-ins/ArrayIteratorPrototype/Symbol.toStringTag/property-descriptor.js
 test262:test/built-ins/ArrayIteratorPrototype/next/args-mapped-expansion-after-exhaustion.js
 test262:test/built-ins/AsyncFromSyncIteratorPrototype/next/absent-value-not-passed.js
@@ -471,6 +514,8 @@ test262:test/built-ins/BigInt/parseInt/nonexistent.js
 test262:test/built-ins/BigInt/prototype/Symbol.toStringTag.js
 test262:test/built-ins/Boolean/S15.6.1.1_A1_T1.js
 test262:test/built-ins/Boolean/prototype/S15.6.3.1_A1.js
+test262:test/built-ins/DataView/buffer-does-not-have-arraybuffer-data-throws.js
+test262:test/built-ins/DataView/prototype/Symbol.toStringTag.js
 test262:test/built-ins/Error/cause_abrupt.js
 test262:test/built-ins/Error/isError/error-subclass.js
 test262:test/built-ins/Error/prototype/S15.11.3.1_A1_T1.js
@@ -522,6 +567,7 @@ test262:test/built-ins/Math/cos/S15.8.2.7_A1.js
 test262:test/built-ins/Math/cosh/cosh-specialVals.js
 test262:test/built-ins/Math/exp/S15.8.2.8_A1.js
 test262:test/built-ins/Math/expm1/expm1-specialVals.js
+test262:test/built-ins/Math/f16round/length.js
 test262:test/built-ins/Math/floor/S15.8.2.9_A1.js
 test262:test/built-ins/Math/fround/Math.fround_Infinity.js
 test262:test/built-ins/Math/hypot/Math.hypot_Infinity.js
@@ -667,6 +713,31 @@ test262:test/built-ins/Symbol/toPrimitive/cross-realm.js
 test262:test/built-ins/Symbol/toStringTag/cross-realm.js
 test262:test/built-ins/Symbol/unscopables/cross-realm.js
 test262:test/built-ins/ThrowTypeError/distinct-cross-realm.js
+test262:test/built-ins/TypedArray/Symbol.species/length.js
+test262:test/built-ins/TypedArray/from/arylk-get-length-error.js
+test262:test/built-ins/TypedArray/invoked.js
+test262:test/built-ins/TypedArray/of/invoked-as-func.js
+test262:test/built-ins/TypedArray/prototype/Symbol.iterator.js
+test262:test/built-ins/TypedArrayConstructors/BigInt64Array/BYTES_PER_ELEMENT.js
+test262:test/built-ins/TypedArrayConstructors/BigUint64Array/BYTES_PER_ELEMENT.js
+test262:test/built-ins/TypedArrayConstructors/Float32Array/BYTES_PER_ELEMENT.js
+test262:test/built-ins/TypedArrayConstructors/Float64Array/BYTES_PER_ELEMENT.js
+test262:test/built-ins/TypedArrayConstructors/Int16Array/BYTES_PER_ELEMENT.js
+test262:test/built-ins/TypedArrayConstructors/Int32Array/BYTES_PER_ELEMENT.js
+test262:test/built-ins/TypedArrayConstructors/Int8Array/BYTES_PER_ELEMENT.js
+test262:test/built-ins/TypedArrayConstructors/Uint16Array/BYTES_PER_ELEMENT.js
+test262:test/built-ins/TypedArrayConstructors/Uint32Array/BYTES_PER_ELEMENT.js
+test262:test/built-ins/TypedArrayConstructors/Uint8Array/BYTES_PER_ELEMENT.js
+test262:test/built-ins/TypedArrayConstructors/Uint8ClampedArray/BYTES_PER_ELEMENT.js
+test262:test/built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size.js
+test262:test/built-ins/TypedArrayConstructors/ctors/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size.js
+test262:test/built-ins/TypedArrayConstructors/from/BigInt/arylk-get-length-error.js
+test262:test/built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/desc-value-throws.js
+test262:test/built-ins/TypedArrayConstructors/of/BigInt/argument-is-symbol-throws.js
+test262:test/built-ins/TypedArrayConstructors/prototype/Symbol.iterator.js
+test262:test/built-ins/Uint8Array/fromBase64/alphabet.js
+test262:test/built-ins/Uint8Array/fromHex/descriptor.js
+test262:test/built-ins/Uint8Array/prototype/setFromBase64/alphabet.js
 test262:test/built-ins/WeakMap/constructor.js
 test262:test/built-ins/WeakMap/prototype/Symbol.toStringTag.js
 test262:test/built-ins/WeakRef/constructor.js
