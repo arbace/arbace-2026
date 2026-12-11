@@ -24,8 +24,8 @@
 # file's runs planned from its metadata (bin/repr-js corpus list's test262.tsv, the includes from its front matter) as §11.7.1 and
 # §11.7.4 say: out of scope (test/js/features.edn) not recorded; module, a JS5 or JS6 built-in's feature a :skip row
 # (async iteration runs since JS5.2b, private names since JS5.3, BigInt since JS5.5, the buffers and typed arrays since
-# JS5.6a: SharedArrayBuffer and Atomics stay JS5.6b's, a file that names one skipped by it); else its runs (both modes,
-# onlyStrict, noStrict, raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
+# JS5.6a, SharedArrayBuffer since JS5.6b: Atomics stays JS5.6b's agents' step, a file that names it skipped by it);
+# else its runs (both modes, onlyStrict, noStrict, raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
 # $DONE printed).
 # QuickJS's test_language.js, test_closure.js, test_loop.js and test_bigint.js (quickjs:tests/FILE) read in place from Go's
 # module cache at the C crop's pin (jscorp_quickjs_root). The work (default .tmp/jsi/check): plan.tsv, JOBS shards of the runs
@@ -50,7 +50,8 @@ jsi_check_excluded=""
 # Annex B's Array, String, escape and unescape, the rest of §11.7.4's, and Annex B's RegExp beside built-ins/RegExp; not
 # built-ins/Iterator, the iterator helpers, JS5's, nor annexB/built-ins/Date, JS6's; JS5.1:
 # GeneratorFunction and GeneratorPrototype; JS5.2a: Promise and AsyncFunction; JS5.4: the keyed collections and managed
-# memory; JS5.5: BigInt; JS5.6a: ArrayBuffer, DataView, %TypedArray% and its constructors with Annex B's, Uint8Array's base64)
+# memory; JS5.5: BigInt; JS5.6a: ArrayBuffer, DataView, %TypedArray% and its constructors with Annex B's, Uint8Array's base64;
+# JS5.6b: SharedArrayBuffer)
 jsi_check_builtins="built-ins/Object built-ins/Function built-ins/Error built-ins/NativeErrors built-ins/AggregateError
 built-ins/ThrowTypeError built-ins/Boolean built-ins/Symbol built-ins/Reflect annexB/built-ins/Object annexB/built-ins/Function
 annexB/language built-ins/eval built-ins/Array built-ins/ArrayIteratorPrototype built-ins/String built-ins/StringIteratorPrototype
@@ -61,7 +62,7 @@ annexB/built-ins/Array annexB/built-ins/String annexB/built-ins/escape annexB/bu
 built-ins/GeneratorFunction built-ins/GeneratorPrototype built-ins/Promise built-ins/AsyncFunction built-ins/AsyncGeneratorFunction built-ins/AsyncGeneratorPrototype built-ins/AsyncIteratorPrototype built-ins/AsyncFromSyncIteratorPrototype
 built-ins/Map built-ins/MapIteratorPrototype built-ins/Set built-ins/SetIteratorPrototype built-ins/WeakMap built-ins/WeakSet
 built-ins/WeakRef built-ins/FinalizationRegistry built-ins/BigInt built-ins/ArrayBuffer built-ins/DataView built-ins/TypedArray
-built-ins/TypedArrayConstructors annexB/built-ins/TypedArrayConstructors built-ins/Uint8Array"
+built-ins/TypedArrayConstructors annexB/built-ins/TypedArrayConstructors built-ins/Uint8Array built-ins/SharedArrayBuffer"
 # QuickJS's tests the record runs (§11.7.2), quickjs:tests/FILE
 jsi_check_quickjs="test_closure.js test_language.js test_loop.js test_bigint.js"
 
@@ -76,7 +77,7 @@ jsi_check_plan() {
             k = split(bi, bs, " "); for (i = 1; i <= k; i++) BI["test/" bs[i] "/"] = 1
             m = split(ex, e, " "); for (i = 1; i <= m; i++) EX["test/language/" e[i] "/"] = 1
             js5 = "^(explicit-resource-management|iterator-helpers|iterator-sequencing|joint-iteration)$"
-            js5shared = "^(SharedArrayBuffer|Atomics|Atomics\\..*)$"
+            js5shared = "^(Atomics|Atomics\\..*)$"
             js6 = "^(regexp-.*|RegExp.*|String.prototype.matchAll|Date.*|Intl.*|Temporal)$" }
     /^#/ { next }
     $2 != "test" { next }

@@ -42,7 +42,7 @@
   ^{:go/pos {:if [42 2] :lbrace [42 23] :rbrace [44 2]}} (when ^{:go/pos {:dot [42 13] :name-pos [42 14]}} (.-detached ^{:go/pos {:dot [42 6] :name-pos [42 7]}} (.-buffer ^{:go/pos {:name-pos [42 5]}} o))
     ^{:go/pos {:return [43 3]}} (return ^{:go/apos {3 [43 22]} :go/pos {:lbrace [43 18] :rbrace [43 24]}} (lit ^{:go/pos {:name-pos [43 10]}} taRecord ^{:go/pos {:name-pos [43 19]}} o -1)))
 
-  ^{:go/pos {:lbrace [45 17] :rbrace [45 39]}} (lit ^{:go/pos {:name-pos [45 9]}} taRecord ^{:go/pos {:name-pos [45 18]}} o ^{:go/pos {:lparen [45 24] :rparen [45 38]}} (^{:go/pos {:name-pos [45 21]}} len ^{:go/pos {:dot [45 33] :name-pos [45 34]}} (.-data ^{:go/pos {:dot [45 26] :name-pos [45 27]}} (.-buffer ^{:go/pos {:name-pos [45 25]}} o)))))
+  ^{:go/pos {:lbrace [45 17] :rbrace [45 38]}} (lit ^{:go/pos {:name-pos [45 9]}} taRecord ^{:go/pos {:name-pos [45 18]}} o ^{:go/pos {:dot [45 29] :lparen [45 36] :name-pos [45 30] :rparen [45 37]}} (.bufLen ^{:go/pos {:dot [45 22] :name-pos [45 23]}} (.-buffer ^{:go/pos {:name-pos [45 21]}} o))))
 
 
 
@@ -84,7 +84,7 @@
 
 
 ^{:go/pos {:doc [85 1] :func [86 1] :lbrace [86 40] :rbrace [88 1] :return [87 2]}} (go/func ^{:go/pos {:name-pos [86 6]}} taFixedLength "IsTypedArrayFixedLength is ECMA-262's.\n" ^{:tag ^{:go/pos {:name-pos [86 35]}} bool :go/pos {:closing [86 33] :opening [86 19]}} [^{:tag ^{:go/pos {:star [86 22]}} (* ^{:go/pos {:name-pos [86 23]}} TypedArray) :go/pos {:name-pos [86 20]}} o]
-  ^{:go/pos {:op-pos [87 23]}} (and ^{:go/apos {2 [87 21]} :go/pos {:op-pos [87 18]}} (>= ^{:go/pos {:dot [87 10] :name-pos [87 11]}} (.-length ^{:go/pos {:name-pos [87 9]}} o) 0) ^{:go/pos {:op-pos [87 26]}} (not ^{:go/pos {:dot [87 35] :name-pos [87 36]}} (.-resizable ^{:go/pos {:dot [87 28] :name-pos [87 29]}} (.-buffer ^{:go/pos {:name-pos [87 27]}} o)))))
+  ^{:go/pos {:op-pos [87 23]}} (and ^{:go/apos {2 [87 21]} :go/pos {:op-pos [87 18]}} (>= ^{:go/pos {:dot [87 10] :name-pos [87 11]}} (.-length ^{:go/pos {:name-pos [87 9]}} o) 0) ^:go/paren ^{:go/parens [[[87 26] [87 72]]] :go/pos {:op-pos [87 47]}} (or ^{:go/pos {:op-pos [87 27]}} (not ^{:go/pos {:dot [87 36] :name-pos [87 37]}} (.-resizable ^{:go/pos {:dot [87 29] :name-pos [87 30]}} (.-buffer ^{:go/pos {:name-pos [87 28]}} o))) ^{:go/apos {2 [87 69]} :go/pos {:op-pos [87 66]}} (!= ^{:go/pos {:dot [87 58] :name-pos [87 59]}} (.-shared ^{:go/pos {:dot [87 51] :name-pos [87 52]}} (.-buffer ^{:go/pos {:name-pos [87 50]}} o)) nil))))
 
 
 

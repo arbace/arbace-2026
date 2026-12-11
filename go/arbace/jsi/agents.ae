@@ -1,0 +1,14 @@
+(in-ns 'go.arbace.jsi) ^{:go/comments [[3 1 "// Shared memory's host side (doc/js/SPEC.md §12; JS5.6b): a run's end with its cluster."] [7 1 "// endShared is the run's end for shared memory: the main agent's cluster stopped and its part left (rt's EndShared)."] [12 1 "// endCaseShared is a selfcheck case's end for shared memory, as a run's (its agents stopped and joined)."]] :go/pos {:name [1 9] :package [1 1]} :go/semis []} (go/file "agents.go" :imports [
+
+    ;; Shared memory's host side (doc/js/SPEC.md §12; JS5.6b): a run's end with its cluster.
+
+    ^{:go/apos {1 [5 8]} :go/pos {:tok-pos [5 1]}} [rt "arbace/js/rt"]])
+
+
+^{:go/pos {:doc [7 1] :func [8 1] :lbrace [8 40] :rbrace [10 1]}} (go/method ^{:go/pos {:name-pos [8 16]}} endShared "endShared is the run's end for shared memory: the main agent's cluster stopped and its part left (rt's EndShared).\n" ^{:go/pos {:closing [8 38] :opening [8 25] :recv-closing [8 14] :recv-opening [8 6]}} [^{:tag ^{:go/pos {:star [8 9]}} (* ^{:go/pos {:name-pos [8 10]}} host) :go/pos {:name-pos [8 7]}} h ^{:tag ^{:go/pos {:star [8 29]}} (* ^{:go/pos {:dot [8 32] :name-pos [8 33] :x-pos [8 30]}} rt/Agent) :go/pos {:name-pos [8 26]}} ag]
+  ^{:go/pos {:dot [9 4] :lparen [9 14] :name-pos [9 5] :rparen [9 15]}} (.EndShared ^{:go/pos {:name-pos [9 2]}} ag))
+
+
+
+^{:go/pos {:doc [12 1] :func [13 1] :lbrace [13 34] :rbrace [15 1]}} (go/func ^{:go/pos {:name-pos [13 6]}} endCaseShared "endCaseShared is a selfcheck case's end for shared memory, as a run's (its agents stopped and joined).\n" ^{:go/pos {:closing [13 32] :opening [13 19]}} [^{:tag ^{:go/pos {:star [13 23]}} (* ^{:go/pos {:dot [13 26] :name-pos [13 27] :x-pos [13 24]}} rt/Agent) :go/pos {:name-pos [13 20]}} ag]
+  ^{:go/pos {:dot [14 11] :lparen [14 21] :name-pos [14 12] :rparen [14 24]}} (.endShared ^{:go/parens [[[14 2] [14 10]]] :go/pos {:op-pos [14 3]}} (addr ^{:go/pos {:lbrace [14 8] :rbrace [14 9]}} (lit ^{:go/pos {:name-pos [14 4]}} host)) ^{:go/pos {:name-pos [14 22]}} ag))

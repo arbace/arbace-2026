@@ -35,7 +35,7 @@
   ^{:go/pos {:if [35 2] :lbrace [35 23] :rbrace [37 2]}} (when ^{:go/pos {:dot [35 13] :name-pos [35 14]}} (.-detached ^{:go/pos {:dot [35 6] :name-pos [35 7]}} (.-buffer ^{:go/pos {:name-pos [35 5]}} v))
     ^{:go/apos {1 [36 10]} :go/pos {:return [36 3]}} (return -1))
 
-  ^{:go/pos {:lparen [38 12] :rparen [38 26]}} (^{:go/pos {:name-pos [38 9]}} len ^{:go/pos {:dot [38 21] :name-pos [38 22]}} (.-data ^{:go/pos {:dot [38 14] :name-pos [38 15]}} (.-buffer ^{:go/pos {:name-pos [38 13]}} v))))
+  ^{:go/pos {:dot [38 17] :lparen [38 24] :name-pos [38 18] :rparen [38 25]}} (.bufLen ^{:go/pos {:dot [38 10] :name-pos [38 11]}} (.-buffer ^{:go/pos {:name-pos [38 9]}} v)))
 
 
 
@@ -62,7 +62,7 @@
       ^{:go/pos {:if [62 2] :lbrace [62 16] :rbrace [64 2]}} (when ^{:go/pos {:dot [62 6] :name-pos [62 7]}} (.-detached ^{:go/pos {:name-pos [62 5]}} b)
         ^{:go/pos {:return [63 3]}} (return ^{:go/apos {3 [63 30]} :go/pos {:dot [63 12] :lparen [63 18] :name-pos [63 13] :rparen [63 69]}} (.Throw ^{:go/pos {:name-pos [63 10]}} ag ^{:go/pos {:name-pos [63 19]}} TypeError "DataView: the ArrayBuffer is detached")))
 
-      (let [^{:go/pos {:name-pos [65 2] :tok-pos [65 9]}} bufLen ^{:go/pos {:lparen [65 19] :rparen [65 31]}} (conv ^{:go/pos {:name-pos [65 12]}} float64 ^{:go/pos {:lparen [65 23] :rparen [65 30]}} (^{:go/pos {:name-pos [65 20]}} len ^{:go/pos {:dot [65 25] :name-pos [65 26]}} (.-data ^{:go/pos {:name-pos [65 24]}} b)))]
+      (let [^{:go/pos {:name-pos [65 2] :tok-pos [65 9]}} bufLen ^{:go/pos {:lparen [65 19] :rparen [65 30]}} (conv ^{:go/pos {:name-pos [65 12]}} float64 ^{:go/pos {:dot [65 21] :lparen [65 28] :name-pos [65 22] :rparen [65 29]}} (.bufLen ^{:go/pos {:name-pos [65 20]}} b))]
         ^{:go/pos {:if [66 2] :lbrace [66 21] :rbrace [68 2]}} (when ^{:go/pos {:op-pos [66 12]}} (> ^{:go/pos {:name-pos [66 5]}} offset ^{:go/pos {:name-pos [66 14]}} bufLen)
           ^{:go/pos {:return [67 3]}} (return ^{:go/apos {3 [67 31]} :go/pos {:dot [67 12] :lparen [67 18] :name-pos [67 13] :rparen [67 83]}} (.Throw ^{:go/pos {:name-pos [67 10]}} ag ^{:go/pos {:name-pos [67 19]}} RangeError "DataView: the offset is past the ArrayBuffer's end")))
 
@@ -87,7 +87,7 @@
             ^{:go/pos {:if [87 2] :lbrace [87 16] :rbrace [89 2]}} (when ^{:go/pos {:dot [87 6] :name-pos [87 7]}} (.-detached ^{:go/pos {:name-pos [87 5]}} b)
               ^{:go/pos {:return [88 3]}} (return ^{:go/apos {3 [88 30]} :go/pos {:dot [88 12] :lparen [88 18] :name-pos [88 13] :rparen [88 69]}} (.Throw ^{:go/pos {:name-pos [88 10]}} ag ^{:go/pos {:name-pos [88 19]}} TypeError "DataView: the ArrayBuffer is detached")))
 
-            ^{:go/pos {:tok-pos [90 9]}} (set! ^{:go/pos {:name-pos [90 2]}} bufLen ^{:go/pos {:lparen [90 18] :rparen [90 30]}} (conv ^{:go/pos {:name-pos [90 11]}} float64 ^{:go/pos {:lparen [90 22] :rparen [90 29]}} (^{:go/pos {:name-pos [90 19]}} len ^{:go/pos {:dot [90 24] :name-pos [90 25]}} (.-data ^{:go/pos {:name-pos [90 23]}} b))))
+            ^{:go/pos {:tok-pos [90 9]}} (set! ^{:go/pos {:name-pos [90 2]}} bufLen ^{:go/pos {:lparen [90 18] :rparen [90 29]}} (conv ^{:go/pos {:name-pos [90 11]}} float64 ^{:go/pos {:dot [90 20] :lparen [90 27] :name-pos [90 21] :rparen [90 28]}} (.bufLen ^{:go/pos {:name-pos [90 19]}} b)))
             ^{:go/pos {:if [91 2] :lbrace [91 21] :rbrace [93 2]}} (when ^{:go/pos {:op-pos [91 12]}} (> ^{:go/pos {:name-pos [91 5]}} offset ^{:go/pos {:name-pos [91 14]}} bufLen)
               ^{:go/pos {:return [92 3]}} (return ^{:go/apos {3 [92 31]} :go/pos {:dot [92 12] :lparen [92 18] :name-pos [92 13] :rparen [92 83]}} (.Throw ^{:go/pos {:name-pos [92 10]}} ag ^{:go/pos {:name-pos [92 19]}} RangeError "DataView: the offset is past the ArrayBuffer's end")))
 

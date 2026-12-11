@@ -29,7 +29,7 @@
     ^{:go/apos {1 [29 10]} :go/pos {:lparen [29 9] :rparen [30 49]}} (^{:go/pos {:name-pos [29 2]}} globals "JS4.5c" ^{:go/apos {1 [29 20] 2 [30 3]} :go/pos {:op-pos [29 117]}} (+ "String JSON RegExp Number Math parseInt parseFloat isNaN isFinite decodeURI decodeURIComponent "
         "encodeURI encodeURIComponent escape unescape"))
     ^{:go/apos {1 [31 10] 2 [31 20]} :go/pos {:lparen [31 9] :rparen [31 27]}} (^{:go/pos {:name-pos [31 2]}} globals "JS4.5d" "Proxy")
-    ^{:go/apos {1 [32 10]} :go/pos {:lparen [32 9] :rparen [33 20]}} (^{:go/pos {:name-pos [32 2]}} globals "JS5" ^{:go/apos {1 [32 17] 2 [33 3]} :go/pos {:op-pos [32 113]}} (+ "Promise SharedArrayBuffer Atomics Iterator AsyncIterator DisposableStack AsyncDisposableStack "
+    ^{:go/apos {1 [32 10]} :go/pos {:lparen [32 9] :rparen [33 20]}} (^{:go/pos {:name-pos [32 2]}} globals "JS5" ^{:go/apos {1 [32 17] 2 [33 3]} :go/pos {:op-pos [32 87]}} (+ "Promise Iterator AsyncIterator DisposableStack AsyncDisposableStack "
         "SuppressedError"))
     ^{:go/apos {1 [34 10] 2 [34 17]} :go/pos {:lparen [34 9] :rparen [34 28]}} (^{:go/pos {:name-pos [34 2]}} globals "JS6" "Date Intl")
     (let [^{:go/pos {:name-pos [35 2] :tok-pos [35 8]}} props ^{:go/pos {:func [35 11] :lbrace [35 43] :rbrace [44 2]}} (fn ^{:go/pos {:closing [35 41] :opening [35 15]}} [^{:tag ^{:go/pos {:name-pos [35 35]}} string :go/pos {:name-pos [35 16]}} path ^{:tag ^{:go/pos {:name-pos [35 35]}} string :go/pos {:name-pos [35 22]}} slice ^{:tag ^{:go/pos {:name-pos [35 35]}} string :go/pos {:name-pos [35 29]}} names]

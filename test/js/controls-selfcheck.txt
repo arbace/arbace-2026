@@ -400,3 +400,15 @@ _check/buf-set-clones typedarrays:m-set-same-buffer-forward self
 _check/buf-float16-rounds buffers:sv-float16-odd-up self
 _check/buf-max-not-allocated buffers:rs-max-not-allocated self
 _check/buf-base64-padding base64:dec-one-padding-short self
+_control/sab-shared-detached shared:detach-shared-keeps expect 0
+_control/sab-tracking-not-following-grow shared:gr-ta-tracks expect 1
+_control/sab-grow-shrinks shared:gr-grow-shrink-keeps expect 3
+_control/sab-slice-shares-block shared:sl-copy-not-shared-block expect 9
+_control/sab-ab-getter-accepts-shared shared:ab-bytelength expect 1
+_control/sab-fixed-view-tracks shared:gr-ta-fixed expect 16
+_check/sab-shared-not-detached shared:detach-shared-keeps self
+_check/sab-tracking-follows-grow shared:gr-ta-tracks self
+_check/sab-grow-never-shrinks shared:gr-grow-shrink-keeps self
+_check/sab-slice-copies shared:sl-copy-not-shared-block self
+_check/sab-ab-getter-refuses-shared shared:ab-bytelength self
+_check/sab-fixed-view-fixed shared:gr-ta-fixed self
