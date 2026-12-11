@@ -557,3 +557,21 @@ _check/dt-make-date-rounded date:utc-fp-make-date self
 _check/dt-gap-before-offset date:zone-rule-gap self
 _check/dt-overlap-earlier-offset date:zone-rule-overlap-first self
 _check/dt-zone-offset-sign date:zone-fixed-hours self
+# Temporal's foundations (JS6T.1, doc/js/SPEC.md §15.2; test/js/jsi/temporal.txt): each judged against the outcome of a
+# plausible mistake, which must fail: the year -000000 accepted, a leap second kept as 60, a critical unknown annotation
+# ignored, halfEven's tie rounded away from zero, the options read out of their alphabetical order, DifferenceISODate's base
+# day regulated before it is compared (the surpass test), ISODateTimeWithinLimits' lower bound inclusive, an offset's sign
+# lost, the ISO week of a year's first days taken from the calendar year
+_control/tp-minus-zero-year-accepted temporal:p-minus-zero expect "0 1 1"
+_control/tp-leap-second-kept temporal:p-leap-second expect "2020 1 1 T23:59:60"
+_control/tp-critical-annotation-ignored temporal:p-unknown-critical expect "2020 1 1"
+_control/tp-half-even-away temporal:r-half-even-25 expect 30n
+_control/tp-options-order-changed temporal:opt-difference-order expect "i,l,m,s"
+_control/tp-surpass-regulated temporal:diff-mar31-apr30 expect "0,1,0,0"
+_control/tp-datetime-limit-inclusive temporal:lim-datetime-min-midnight expect true
+_control/tp-offset-sign-lost temporal:str-offset-negative expect "+01:30"
+_control/tp-week-calendar-year temporal:wk-2021-01-01 expect "1/2021 5 1"
+_check/tp-minus-zero-year temporal:p-minus-zero self
+_check/tp-half-even temporal:r-half-even-25 self
+_check/tp-options-order temporal:opt-difference-order self
+_check/tp-surpass temporal:diff-mar31-apr30 self

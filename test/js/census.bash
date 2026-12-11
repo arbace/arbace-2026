@@ -10,7 +10,9 @@
 #                    user's ruling JSS52 (a), as test262's own runners leave it)
 #   fixture          a *_FIXTURE.js file (input to its tests)
 #   out-of-scope     a feature of test/js/features.edn's :out-of-scope (stage 3, JSS7 (a))
-#   pending-Temporal a feature of its :pending (Temporal, JS6T's, JSS35 (b))
+#   pending-NAME     a feature of its :pending but Temporal (JS6T's, JSS35 (b)), whose files are rows since JS6T.1 (doc/js/SPEC.md
+#                    §15.3: :skip rows of the class :js6t until their slice runs them; the rule pending-Temporal went then and
+#                    Temporal leaves :pending at JS6T.5); none is left
 #   CanBlockIsFalse  the flag (jsi's main agent can block, JSS39 (a))
 # (JS6.4 retired the rule Date, built-ins/Date and annexB/built-ins/Date outside until Date was built: their files are rows.)
 # test/intl402 and test/staging are outside whole (§12.3, JSS36 (a)) and counted. Its front matter read by its own reader
@@ -67,7 +69,7 @@ cd "$t262"
       if (why == "") {
         fm(p); nf = split(FEAT, fs, ",")
         for (i = 1; i <= nf && why == ""; i++) if (fs[i] in OOS) why = "out-of-scope"
-        for (i = 1; i <= nf && why == ""; i++) if (fs[i] in PEND) why = "pending-" fs[i]
+        for (i = 1; i <= nf && why == ""; i++) if ((fs[i] in PEND) && fs[i] != "Temporal") why = "pending-" fs[i]
         if (why == "" && has(FLAGS, "CanBlockIsFalse")) why = "CanBlockIsFalse"
       }
       if (why != "") { OUT[d, why]++; if (why == "not-a-test" && p !~ /_FIXTURE/ && p ~ /\/[^\/.]+js$/) print "census: not a .js file, out by JSS52 (a) (test262 runs only *.js): " p > "/dev/stderr"; next }
