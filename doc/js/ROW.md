@@ -158,13 +158,24 @@ Then after JSS47-JSS49 (only the three classes' kinds changed): read 100 (113,46
 137 n/a); completeness 73.6 (read 100, eval 94.5, AOT 0, print 100), maturity 79.2, independence 80.0. What is left: eval's 404
 `:js5` (JS5.8) and 4,012 `:js6` (JS6), the AOT cell (JS9), and maturity's recorded cells (AOT) and gate steps (JS12).
 
+Then after JS5.8 (iterator helpers, explicit resource management, QuickJS's `test_builtin` a row per function): eval 95.07 (77,817 /
+2 / 4,037; 23 n/a), `:js5` empty, `:js6` 4,037, and two `:design` rows awaiting the user's rulings, JSS50 (`test_json` reads
+QuickJS's `e.stack`, `:quickjs-error-stack`) and JSS51 (`test_weak_ref` asserts QuickJS's reference counting, which ECMA-262's
+KeepDuringJob forbids, `:quickjs-refcount`), both recommended (a), n/a; completeness 73.77, maturity 79.2, independence 80.0.
+
 ## 5. Questions
 
 JSS43-JSS46 answered this file's questions of queue 663, and JSS47-JSS49 the three they left (the user, 2026-12-11): `:accept-regex`
 (14) n/a (JSS47 (a), the port follows typescript-go), `:manual` (6) n/a (JSS48 (a)), `:strip-module-emit` (2) n/a (JSS49 (a)). The read
-and print cells are at 100; the row's remaining points are the eval cell's `:js5` (JS5.8) and `:js6` (JS6) and the AOT cell (JS9).
+and print cells are at 100; the row's remaining points are the eval cell's `:js6` (JS6) and the AOT cell (JS9); `:js5` is empty since
+JS5.8.
 
 Left:
+
+- JSS50 and JSS51 (doc/js/SPEC.md §12.5): QuickJS's `test_json` reads `e.stack` (QuickJS's host property; ECMA-262 has none and
+  `error-stack-accessor` is stage 3, out of scope) and `test_weak_ref` asserts `deref()` undefined right after `o = null` (QuickJS's
+  reference counting; ECMA-262's KeepDuringJob forbids it). Each is one `:design` row of the eval cell. (a) n/a; (b) built (a stack in
+  QuickJS's format) or kept by design. Recommended (a) for both.
 
 - CLAUDE.md: `test/docs/claude-md-test.bash` counts the rows and crops from `cells.edn` and `crops.edn`, and requires CLAUDE.md to
   say "seventeen rows, 68 cells since" and "each of the seventeen crops'". This branch does not edit CLAUDE.md, so the test fails on

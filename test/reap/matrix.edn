@@ -506,11 +506,11 @@
     :classes []}
    {:name "bin/repr-js check typescript (TypeScript's compiler and conformance cases by unit, judged by their error baselines' verdict, JSS41 (a): read and round tripped, or rejected with a parse code), as bin/repr-js reap-rows gives it" :pass 14410 :not 71
     :classes [[:accept-grammar 49] [:accept-regex 14] [:jsdoc-type 2] [:manual 6]]}]}
- {:cell [:js :eval] :checked true :pass 75649 :design 0 :deferred 4416 :na 23 :budget 0 :pending 0
+ {:cell [:js :eval] :checked true :pass 77817 :design 2 :deferred 4037 :na 23 :budget 0 :pending 0
   :sources
-  [{:name "bin/jsi check (test262's tests at eval in their goals, judged by their own metadata and harness asserts; QuickJS's tests by their own asserts; jsi's run cases; a later milestone's file planned and not run)" :pass 75649 :not 4439
-    :classes [[:caller-extension 23] [:js5 404] [:js6 4012]]}
-   {:name "jsi selfcheck (rt's values, conversions, object protocol and realm, each case judged by its own EXPECTED, written from ECMA-262)" :pass 8826 :not 0
+  [{:name "bin/jsi check (test262's tests at eval in their goals, judged by their own metadata and harness asserts; QuickJS's tests by their own asserts; jsi's run cases; a later milestone's file planned and not run)" :pass 77817 :not 4062
+    :classes [[:caller-extension 23] [:js6 4037] [:quickjs-error-stack 1] [:quickjs-refcount 1]]}
+   {:name "jsi selfcheck (rt's values, conversions, object protocol and realm, each case judged by its own EXPECTED, written from ECMA-262)" :pass 9221 :not 0
     :classes []}]}
  {:cell [:js :aot] :checked false :pass 0 :design 0 :deferred 0 :na 0 :budget 0 :pending 0
   :sources
