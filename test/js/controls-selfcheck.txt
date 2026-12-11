@@ -281,3 +281,21 @@ _check/async-wrapped-ticks async:tick-await-wrapped-promise self
 _check/async-await-realm async:realm-await-other-promise self
 _check/async-collected async:coro-collected self
 _check/async-release-no-finally async:coro-release-no-finally self
+_control/asyncgen-yield-not-awaited asyncgen:next-yield-suspends-at-await expect "s,m,e"
+_control/asyncgen-queue-order asyncgen:next-from-inside expect "inner2,outer1"
+_control/asyncgen-bare-return-awaited asyncgen:next-tick-implicit-return expect "t1,g1,t2,g2,g3"
+_control/asyncgen-drain-throw-fulfilled asyncgen:drain-results expect "1,false|undefined,true|3,true|undefined,true|undefined,true"
+_control/asyncgen-star-value-awaited asyncgen:star-value-not-awaited expect false
+_control/asyncgen-yield-result-caller-realm asyncgen:next-yield-result-realm expect false
+_control/asyncgen-sync-rejection-not-closed asyncgen:fa-sync-rejection-closes expect "caught rj"
+_control/asyncgen-close-error-replaces asyncgen:fa-throw-return-rejected-ignored expect "r"
+_control/asyncgen-from-mapper-no-close asyncgen:from-mapper-throw-closes expect "caught m"
+_check/asyncgen-yield-awaited asyncgen:next-yield-suspends-at-await self
+_check/asyncgen-queue-order asyncgen:next-from-inside self
+_check/asyncgen-bare-return asyncgen:next-tick-implicit-return self
+_check/asyncgen-drain asyncgen:drain-results self
+_check/asyncgen-star-value asyncgen:star-value-not-awaited self
+_check/asyncgen-yield-result-realm asyncgen:next-yield-result-realm self
+_check/asyncgen-sync-rejection-closed asyncgen:fa-sync-rejection-closes self
+_check/asyncgen-close-error-kept asyncgen:fa-throw-return-rejected-ignored self
+_check/asyncgen-from-mapper-closes asyncgen:from-mapper-throw-closes self

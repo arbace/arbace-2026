@@ -17,7 +17,7 @@ inst-prototype gopd %Array% "prototype" => {value: %Array.prototype%, writable: 
 inst-proto-of-array getProto %Array% => %Function.prototype%
 inst-is-constructor isConstructor %Array% => true
 inst-constructor-link gopd %Array.prototype% "constructor" => {value: %Array%, writable: true, enumerable: false, configurable: true}
-inst-statics-keys keys %Array% => ["length" "name" "from" "isArray" "of" "prototype" @species]
+inst-statics-keys keys %Array% => ["length" "name" "from" "fromAsync" "isArray" "of" "prototype" @species]
 inst-species-desc gopd %Array% @species => {get: <Function>, set: undefined, enumerable: false, configurable: true}
 inst-species-name d = fromDescriptor %Array% @species ; get (get d "get") "name" => "get [Symbol.species]"
 inst-species-length d = fromDescriptor %Array% @species ; get (get d "get") "length" => 0
@@ -29,7 +29,7 @@ inst-isarray-length get (get %Array% "isArray") "length" => 1
 inst-of-length get (get %Array% "of") "length" => 0
 inst-from-not-constructor isConstructor (get %Array% "from") => false
 inst-from-desc gopd %Array% "from" => {value: <Function>, writable: true, enumerable: false, configurable: true}
-inst-no-fromasync hasOwn %Array% "fromAsync" => false
+inst-fromasync hasOwn %Array% "fromAsync" => true
 inst-proto-is-array isArray %Array.prototype% => true
 inst-proto-length get %Array.prototype% "length" => 0
 inst-proto-proto getProto %Array.prototype% => %Object.prototype%

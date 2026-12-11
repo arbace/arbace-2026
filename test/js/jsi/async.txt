@@ -102,7 +102,7 @@ coro-kept-then-resumed-runs slRun "var rs = [], n = 0; for (var i = 0; i < 20; i
 coro-release-count slRun "var keep = []; for (var i = 0; i < 7; i++) (async function () { var p = new Promise(function () {}); keep.push(p); await p; })(); 0" ; genRelease => 7
 coro-release-no-finally slRun "var keep; (async function () { try { keep = new Promise(function () {}); await keep; } finally { globalThis.ran = 1; } })(); 0" ; genRelease ; slRun "typeof ran" => "undefined"
 coro-release-goroutines slRun "(async function () { await new Promise(function () {}); })(); 0" ; genRelease ; genBase ; slRun "var keep = []; for (var i = 0; i < 50; i++) (async function () { var p = new Promise(function () {}); keep.push(p); await p; })(); 0" ; genRelease ; genGoroutines => 0
-coro-abort-in-job slRun "(async function () { await 1; (async function* () {})(); })(); 0" => aborted: JS5: async generators (JS5.2b)
+coro-abort-in-job slRun "(async function () { await 1; 1n + 2n; })(); 0" => aborted: JS5: BigInt arithmetic
 
 # async arrows (§15.9) and async methods (§15.8): this, arguments and super from the enclosing code, no prototype
 arrow-returns-promise slRun "var f = async () => 1; f() instanceof Promise" => true
