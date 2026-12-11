@@ -440,3 +440,33 @@ _check/mod-link-error modules:mod-link-missing-name self
 _check/mod-load-error modules:mod-load-missing self
 _check/mod-ns-keys modules:mod-ns-keys-sorted self
 _check/mod-cycle-tdz modules:mod-cycle-let-tdz self
+# the iterator helpers (JS5.8's cases, test/js/jsi/iterhelpers.txt): IteratorCloseAll's order, flatMap's inner-then-outer
+# close, take's close at its limit and an argument's validation closing the receiver, each judged against a changed expected
+# value (the iterators closed in list order, the outer before the inner, the limit's step taken as a next, the receiver left
+# open): each must fail, so the case's EXPECTED is what the check compares.
+_control/itr-zip-close-order-changed iterhelpers:itr-zip-return-start-reverse expect "1,2,3"
+_control/itr-flatmap-close-order-changed iterhelpers:itr-flatmap-return-inner-then-outer expect "outer,inner"
+_control/itr-take-limit-as-next iterhelpers:itr-take-closes-at-limit expect "next,next,true"
+_control/itr-validation-left-open iterhelpers:itr-map-not-callable-closes expect "TypeError0"
+_check/itr-zip-close-order iterhelpers:itr-zip-return-start-reverse self
+_check/itr-flatmap-close-order iterhelpers:itr-flatmap-return-inner-then-outer self
+_check/itr-take-limit iterhelpers:itr-take-closes-at-limit self
+_check/itr-validation-closes iterhelpers:itr-map-not-callable-closes self
+# explicit resource management (JS5.8's cases, test/js/jsi/erm.txt): DisposeResources' reverse order, the SuppressedError
+# chain's nesting, for-of's disposal before the iterator's return, a for head's disposal after the whole loop, the await an
+# await using of null still takes, and move's transfer, each judged against a changed expected value (the resources disposed
+# in the order they were added, the chain built outward the other way, return called first, the head disposed each
+# iteration, no await, the moved resource disposed by the original): each must fail, so the case's EXPECTED is what the check
+# compares.
+_control/erm-disposal-order-reversed erm:erm-using-block-order expect "body,a,b"
+_control/erm-suppressed-nesting-changed erm:erm-dispose-three-throws expect "x,b,a"
+_control/erm-for-of-return-first erm:erm-for-of-break-before-return expect "b,ret,0"
+_control/erm-for-head-per-iteration erm:erm-for-head expect "l,h,l"
+_control/erm-await-using-null-no-await erm:erm-await-using-null-awaits expect "in,out,sync"
+_control/erm-move-left-in-original erm:erm-ds-move expect "true,false|d,mid"
+_check/erm-disposal-order erm:erm-using-block-order self
+_check/erm-suppressed-nesting erm:erm-dispose-three-throws self
+_check/erm-for-of-return-after erm:erm-for-of-break-before-return self
+_check/erm-for-head-after-loop erm:erm-for-head self
+_check/erm-await-using-null-awaits erm:erm-await-using-null-awaits self
+_check/erm-move erm:erm-ds-move self

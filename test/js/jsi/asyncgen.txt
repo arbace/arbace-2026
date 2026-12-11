@@ -23,7 +23,7 @@ agp-methods slRun "var AGP = Object.getPrototypeOf(async function* () {}).protot
 agp-method-desc slRun "var AGP = Object.getPrototypeOf(async function* () {}).prototype; var d = Object.getOwnPropertyDescriptor(AGP, 'throw'); [d.writable, d.enumerable, d.configurable].join()" => "true,false,true"
 agp-own-keys slRun "var AGP = Object.getPrototypeOf(async function* () {}).prototype; Reflect.ownKeys(AGP).map(String).join()" => "constructor,next,return,throw,Symbol(Symbol.toStringTag)"
 aip-of-agp slRun "var AIP = Object.getPrototypeOf(Object.getPrototypeOf(async function* () {}).prototype); [Object.getPrototypeOf(AIP) === Object.prototype, typeof AIP[Symbol.asyncIterator]].join()" => "true,function"
-aip-own-keys slRun "var AIP = Object.getPrototypeOf(Object.getPrototypeOf(async function* () {}).prototype); Reflect.ownKeys(AIP).map(String).join()" => "Symbol(Symbol.asyncIterator)"
+aip-own-keys slRun "var AIP = Object.getPrototypeOf(Object.getPrototypeOf(async function* () {}).prototype); Reflect.ownKeys(AIP).map(String).join()" => "Symbol(Symbol.asyncIterator),Symbol(Symbol.asyncDispose)"
 aip-returns-this slRun "var AIP = Object.getPrototypeOf(Object.getPrototypeOf(async function* () {}).prototype); var o = {}; AIP[Symbol.asyncIterator].call(o) === o" => true
 aip-name-length slRun "var AIP = Object.getPrototypeOf(Object.getPrototypeOf(async function* () {}).prototype); var f = AIP[Symbol.asyncIterator]; f.name + f.length" => "[Symbol.asyncIterator]0"
 aip-primitive-this slRun "var AIP = Object.getPrototypeOf(Object.getPrototypeOf(async function* () {}).prototype); AIP[Symbol.asyncIterator].call(3)" => 3

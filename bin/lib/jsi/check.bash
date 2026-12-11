@@ -51,10 +51,11 @@ jsi_check_excluded=""
 # eval; the built-ins made ahead of their slices: JS4.5b's Array and its iterator, JS4.5c's String and its iterator, JSON,
 # Number, Math, the global functions and values, RegExp without its matcher and its string iterator, JS4.5d's Proxy; JS4.6:
 # Annex B's Array, String, escape and unescape, the rest of §11.7.4's, and Annex B's RegExp beside built-ins/RegExp; not
-# built-ins/Iterator, the iterator helpers, JS5's, nor annexB/built-ins/Date, JS6's; JS5.1:
+# annexB/built-ins/Date, JS6's; JS5.1:
 # GeneratorFunction and GeneratorPrototype; JS5.2a: Promise and AsyncFunction; JS5.4: the keyed collections and managed
 # memory; JS5.5: BigInt; JS5.6a: ArrayBuffer, DataView, %TypedArray% and its constructors with Annex B's, Uint8Array's base64;
-# JS5.6b: SharedArrayBuffer and Atomics)
+# JS5.6b: SharedArrayBuffer and Atomics; JS5.8: Iterator, its helpers, iterator-sequencing and joint-iteration, and
+# explicit resource management: SuppressedError, DisposableStack and AsyncDisposableStack)
 jsi_check_builtins="built-ins/Object built-ins/Function built-ins/Error built-ins/NativeErrors built-ins/AggregateError
 built-ins/ThrowTypeError built-ins/Boolean built-ins/Symbol built-ins/Reflect annexB/built-ins/Object annexB/built-ins/Function
 annexB/language built-ins/eval built-ins/Array built-ins/ArrayIteratorPrototype built-ins/String built-ins/StringIteratorPrototype
@@ -65,7 +66,8 @@ annexB/built-ins/Array annexB/built-ins/String annexB/built-ins/escape annexB/bu
 built-ins/GeneratorFunction built-ins/GeneratorPrototype built-ins/Promise built-ins/AsyncFunction built-ins/AsyncGeneratorFunction built-ins/AsyncGeneratorPrototype built-ins/AsyncIteratorPrototype built-ins/AsyncFromSyncIteratorPrototype
 built-ins/Map built-ins/MapIteratorPrototype built-ins/Set built-ins/SetIteratorPrototype built-ins/WeakMap built-ins/WeakSet
 built-ins/WeakRef built-ins/FinalizationRegistry built-ins/BigInt built-ins/ArrayBuffer built-ins/DataView built-ins/TypedArray
-built-ins/TypedArrayConstructors annexB/built-ins/TypedArrayConstructors built-ins/Uint8Array built-ins/SharedArrayBuffer built-ins/Atomics"
+built-ins/TypedArrayConstructors annexB/built-ins/TypedArrayConstructors built-ins/Uint8Array built-ins/SharedArrayBuffer built-ins/Atomics
+built-ins/Iterator built-ins/SuppressedError built-ins/DisposableStack built-ins/AsyncDisposableStack"
 # QuickJS's tests the record runs (§11.7.2), quickjs:tests/FILE
 jsi_check_quickjs="test_closure.js test_language.js test_loop.js test_bigint.js"
 # QuickJS's module tests (JS5.7), run as modules
@@ -81,7 +83,6 @@ jsi_check_plan() {
     BEGIN { n = split(oos, o, ","); for (i = 1; i <= n; i++) OOS[o[i]] = 1
             k = split(bi, bs, " "); for (i = 1; i <= k; i++) BI["test/" bs[i] "/"] = 1
             m = split(ex, e, " "); for (i = 1; i <= m; i++) EX["test/language/" e[i] "/"] = 1
-            js5 = "^(explicit-resource-management|iterator-helpers|iterator-sequencing|joint-iteration)$"
             js6 = "^(regexp-.*|RegExp.*|String.prototype.matchAll|Date.*|Intl.*|Temporal)$" }
     /^#/ { next }
     $2 != "test" { next }
@@ -96,7 +97,6 @@ jsi_check_plan() {
       if (fl ~ /(^|,)CanBlockIsFalse(,|$)/) next
       reason = ""
       async = ($6 != "-" || fl ~ /(^|,)async(,|$)/) ? ",async" : ""
-      for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js5) reason = "JS5: " fs[i]
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js6) reason = "JS6: " fs[i]
       if (ntype == "-") ntype = ""
       if (neg == "-") neg = ""
@@ -119,6 +119,19 @@ jsi_check_plan() {
   for f in $jsi_check_quickjs; do
     [ -f "$qjs/tests/$f" ] || { echo "jsi check: no $qjs/tests/$f (QuickJS at the C crop's pin: GOMODCACHE)" >&2; return 1; }
     printf 'quickjs:tests/%s\trun\t%s/tests/%s\tquickjs\t-\t\t\t\n' "$f" "$qjs" "$f"
+  done >> "$work/plan0.tsv"
+  # QuickJS's test_builtin.js (JSS37 (b), JS5.8): a row a test function, quickjs:tests/test_builtin.js:NAME, NAME taken from the
+  # file's top-level calls; each run is a copy made here, in the work, never committed: the file without those calls, then
+  # the QuickJS host shim (qjs --std's std.gc as $262.gc, os.setTimeout a job on the queue, JSS37; Arbace's own lines) and the
+  # one call, judged by its own asserts as the other QuickJS tests
+  local fn copy
+  mkdir -p "$work/qjs-fn"
+  [ -f "$qjs/tests/test_builtin.js" ] || { echo "jsi check: no $qjs/tests/test_builtin.js" >&2; return 1; }
+  for fn in $(sed -n 's/^\(test[A-Za-z0-9_]*\)();$/\1/p' "$qjs/tests/test_builtin.js"); do
+    copy=$work/qjs-fn/test_builtin.$fn.js
+    { grep -v '^test[A-Za-z0-9_]*();$' "$qjs/tests/test_builtin.js"
+      printf '%s\n' 'var std = { gc: function () { $262.gc(); } }, os = { setTimeout: function (f) { Promise.resolve().then(f); } };' "$fn();"; } > "$copy"
+    printf 'quickjs:tests/test_builtin.js:%s\trun\t%s\tquickjs\t-\t\t\t\n' "$fn" "$copy"
   done >> "$work/plan0.tsv"
   # QuickJS's module test (JSS38 (a)): run as a module (mode quickjs-module), judged by ECMA-262: it passes when it completes
   # (its front matter's negative, QuickJS's divergence, a design class of test/js/divergences-eval.edn)
@@ -223,9 +236,10 @@ jsi_check() {
   # the controls' runs that need a run of their own (a file without an include it has, a noStrict file run strict, a run
   # after another test in its realm, a QuickJS test whose first assert's expected value is changed: a copy made here, in the
   # work, never committed; JS5.2a: an async test whose $DONE prints nothing, a file of the work evaluated before it, and one
-  # whose job queue is never drained; JS5.7: a module test run as a sloppy script)
+  # whose job queue is never drained; JS5.7: a module test run as a sloppy script; JS5.8: a test run with DisposeResources in
+  # the order the resources were added)
   : > "$work/ctl-runs.tsv"
-  awk '!/^#/ && NF >= 3 && ($3 == "no-include" || $3 == "strict" || $3 == "shared" || $3 == "assert-changed" || $3 == "nodone" || $3 == "nodrain" || $3 == "script") { print $1 "\t" $2 "\t" $3 "\t" $4 }' \
+  awk '!/^#/ && NF >= 3 && ($3 == "no-include" || $3 == "strict" || $3 == "shared" || $3 == "assert-changed" || $3 == "nodone" || $3 == "nodrain" || $3 == "dispose-forward" || $3 == "script") { print $1 "\t" $2 "\t" $3 "\t" $4 }' \
     "$root/test/js/controls-eval.txt" 2>/dev/null |
     while IFS=$'\t' read -r cid subj mode arg; do
       if [ "$mode" = assert-changed ]; then
@@ -253,6 +267,7 @@ jsi_check() {
           else if (m == "shared") print c, $4, R "/" $3, inc, R "/" a
           else if (m == "nodone") print c, $4, R "/" $3, inc, a
           else if (m == "nodrain") print c, $4 ",nodrain", R "/" $3, inc
+          else if (m == "dispose-forward") print c, $4 ",dispose-forward", R "/" $3, inc
           else if (m == "script") { md = $4; sub(/^module/, "sloppy", md); print c, md, R "/" $3, inc }
           else print c, "strict", R "/" $3, inc }' "$work/plan.tsv"
     done > "$work/ctl-runs.tsv"

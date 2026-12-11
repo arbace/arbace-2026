@@ -190,6 +190,10 @@
    :core [control.region cell.new]}
   {:name js.try :evaluation :strict :control :unwind :memory :none :typing :dynamic :dispatch :none :modules :none :numerics :none :strings :none :concurrency :none
    :core [control.handle]}
+  {:name js.dispose-scope :evaluation :strict :control :unwind :memory :frame-slot :typing :dynamic :dispatch :protocol :modules :none :numerics :none :strings :none :concurrency :job-queue
+   :core [control.handle frame.store managed.call control.prompt]}
+  {:name js.using :evaluation :strict :control :throws :memory :frame-slot :typing :check :dispatch :protocol :modules :none :numerics :none :strings :none :concurrency :none
+   :core [frame.load managed.get-property control.raise]}
   {:name js.throw :evaluation :strict :control :unwind :memory :none :typing :dynamic :dispatch :none :modules :none :numerics :none :strings :none :concurrency :none
    :core [control.raise]}
   {:name js.throw-error :evaluation :strict :control :unwind :memory :managed-object :typing :dynamic :dispatch :none :modules :none :numerics :none :strings :utf16 :concurrency :none
