@@ -1826,6 +1826,10 @@ typescript-go (no `u` entry, no ES5 target). **JSS48 (a)**: the 4 TS2880 units n
 user, 2026-12-11, through main): **JSS50 (a)**: QuickJS's `test_json` row n/a (`stack` is outside ECMA-262, `error-stack-accessor`
 stage 3 as the decorators). **JSS51 (a)**: QuickJS's `test_weak_ref` row n/a (it asserts what KeepDuringJob forbids; it holds only
 under QuickJS's reference counting). Both classes, `:quickjs-error-stack` and `:quickjs-refcount`, are `:na`, citing the ruling.
+Then on JS5.9's two (the user, 2026-12-11, through main): **JSS52 (a)**: the `using` test without its `.js` extension stays out, as
+test262's own runners leave it; `test/js/census.bash` names the ruling. **JSS53 (a)**: QuickJS's `test_line_column_numbers` row n/a,
+as JSS50 (a) (`lineNumber`, `columnNumber` and `stack` are outside ECMA-262), not built at JS6: its class `:quickjs-line-column`,
+`:na`, cites the ruling, and `:js6` no longer holds it.
 
 **As built: JSS43-JSS46** (queue 663, 2026-12-11). JSS43 (a) needed nothing: the strip's 39 `invalid-ts` refusals were verdict
 agreements since JSS42. JSS44 (a): the 4 refusals whose tsc emit is invalid JavaScript stay `:strip-known`, their reasons citing the
