@@ -1749,6 +1749,34 @@ name declared twice, `with (1) return;`, `export * from` a name inside a namespa
 module detection makes the file sloppy or a module where the strip's import-or-export rule does not), so they stay `:strip-known` with
 their reasons. The negative controls are `test/js/controls-read.txt` and `controls-print.txt` (§9.6).
 
+The read level's last classes (queue 663's row, doc/js/ROW.md on its branch line), raised after JSS39-JSS42 were built and ruled the
+same day:
+
+- **JSS43 the strip's `invalid-ts`** (39 refusals of both strippers where tsc itself reports the construct, §9.6). (a) Verdict
+  agreements, as `invalid-js`'s are: the unit passes; (b) failures until the strip lowers them. *Recommended: (a)*.
+- **JSS44 the 4 refusals in `:strip-known` whose tsc emit is invalid JavaScript** (`'use strict'` over non-simple parameters at tsc's
+  target ES2015, two units; `import()` and `import('0', {}, {})`, which tsc reports only as a message, TS1450, two units). (a) n/a:
+  tsc accepts them and emits them unchanged, invalid JavaScript, so there is no lowering to copy; (b) refusals kept as failures.
+  *Recommended: (a)*.
+- **JSS45 the strip's 7 other `:strip-known` units** (its stripped print JavaScript rejects where tsc reports nothing). (a) Built:
+  the strip chooses script or module as tsc does; (b) n/a, early errors tsc does not report; (c) split: the 3 that depend on the
+  module options (`@module`, module detection: `topLevelVarHoistingCommonJS.ts`, `usingDeclarationsTopLevelOfModule.2.ts`,
+  `usingDeclarations.14.ts`) built, the strip reading the case's module options and emitting a script or a module as tsc does; the 4
+  early errors tsc does not report (a `catch` pattern redeclared by `var`, a name declared twice, `with (1) return;`, `export * from`
+  a namespace's name) n/a. *Recommended: (c)*.
+- **JSS46 TypeScript's cases at their options** (`test/js/ts-known.edn`'s accept-regex, 15: TS1501 and TS1503, a regular expression's
+  flag or construct not available at the case's `@target`; manual, 6: a unit outside the program, `ignoreDeprecations`; and
+  reject-stricter's `function*f(yield)`, read as sloppy where the baseline's tsc reads the file as strict; reject-stricter's 2 JSDoc
+  types, `foo<?>` and `function(new: T)`, which typescript-go's parser at the pin rejects too). (a) Built: the judge reads each
+  case's `@target` (and the other options TS1501 and TS1503 depend on) and `@strict`, the reader runs at them, and every
+  option-driven judgment has a control (the same case judged at ESNext, or without `@strict`, must disagree where tsc's option
+  diagnostic applies); the 2 JSDoc types n/a (the port follows typescript-go); (b) all n/a as option errors. *Recommended: (a)*.
+
+**Ruled** (the user, 2026-12-11): **JSS43 (a)**: the strip's `invalid-ts` units are verdict agreements, as `invalid-js`'s are (so
+built since JSS42). **JSS44 (a)**: the 4 refusals whose tsc emit is invalid JavaScript are n/a (`:strip-tsc-emit`). **JSS45 (c)**:
+the 3 module-option units built, the 4 early errors tsc does not report n/a. **JSS46 (a)**: TypeScript's cases judged and read at
+their options, `@target` and `@strict`, each option-driven judgment with a control; the 2 JSDoc types n/a.
+
 **As built: JS5.1** (queue 663, 2026-12-11). Generators run on a one-shot coroutine (rt's `coro.ae` over Go's `iter.Pull`): [[Call]]
 of a generator function starts its whole body on it, FunctionDeclarationInstantiation included, and `js.generator-start` makes the
 generator object (OrdinaryCreateFromConstructor with %GeneratorPrototype%), hands it out and suspends in suspended-start; `js.yield`

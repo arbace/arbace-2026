@@ -17,7 +17,11 @@ JSS34 (a) and JSS35 (b), as recommended: eval and AOT go route (c), a core-shape
 JSS39 (a) (`CanBlockIsFalse` files not recorded: jsi's main agent can block), JSS40 (a) (test262's fixtures that read in neither goal
 are input to their tests, not read cases), JSS41 (a) (TypeScript's read judged by the verdict, accept or reject; accept-grammar n/a;
 the strip's invalid-js units count as passes) and JSS42 ((i) the strip's 127 decorator units n/a; (ii) its 49 other refusals built as a
-transform, those TypeScript itself rejects verdict agreements), as recommended.
+transform, those TypeScript itself rejects verdict agreements), as recommended. Then on the read level's last classes JSS43 (a) (the
+strip's invalid-ts refusals verdict agreements), JSS44 (a) (the 4 refusals whose tsc emit is invalid JavaScript n/a), JSS45 (c) (of
+the strip's 7 other known units, the 3 that depend on the module options built, the 4 early errors tsc does not report n/a) and JSS46
+(a) (TypeScript's cases judged and read at their options, `@target` and `@strict`, each option-driven judgment with a control; the 2
+JSDoc types typescript-go's parser rejects too n/a), as recommended.
 
 The user's scope (2026-12-01, condensed in the brief): "Javascript is a mixed bag: the browser side is a markup mess imho, while it
 is a thriving ecosystem for visually attractive pitches, supporting as a crop may yield funding. The server side is a dangerous
