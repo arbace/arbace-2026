@@ -54,6 +54,9 @@
 # brought a first passing run to (built-ins/RegExp/property-escapes): 2 IDs; its controls are the selfcheck's.
 # JS6.4 (Date) added, by the same rule, the runs of the six families Date brought a first passing run to (built-ins/Date,
 # its UTC, now, parse and prototype, annexB/built-ins/Date/prototype): 12 IDs; its controls are the selfcheck's.
+# JS6.3b (Script_Extensions, Changes_When_NFKC_Casefolded and the properties of strings) brought no family its first passing
+# run (its 444 rows are built-ins/RegExp/property-escapes', which JS6.3a's IDs cover), so it added none; its controls are the
+# selfcheck's.
 own:call-depth
 own:classes
 own:closures

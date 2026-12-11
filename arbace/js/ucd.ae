@@ -5,34 +5,38 @@
   Cased and Case_Ignorable for the Final_Sigma condition), the space separators (Zs) of trim's WhiteSpace and the simple case
   folding of RegExp's Canonicalize (CaseFolding.txt's C and S lines, JS6.1), from the Unicode
   Character Database 17.0.0 as jdk26u carries it at the repository's pin (bin/lib/jdk26u.bash's JDK26U_COMMIT,
-  src/java.base/share/data/unicodedata/). jdk26u's set has no DerivedNormalizationProps.txt: Full_Composition_Exclusion is UCD
-  16.0.0's (si's pinned file, test/scheme/ucd.edn, read where bin/repr-scheme's ARBACE_SCHEME_UCD default resolves) with the
-  singletons and non-starter decompositions of 17.0.0's UnicodeData.txt (UAX #15's definitions, derived for every character; those
-  16.0.0 lacks are the characters new in 17.0.0). Since JS6.3a also RegExp's Unicode property escapes' names and code points
-  (ECMA-262 §22.2.2.9, tables 67-69): General_Category from UnicodeData.txt, Script from Scripts.txt, the binary properties from
-  PropList.txt, DerivedCoreProperties.txt, emoji/emoji-data.txt and UnicodeData.txt's Bidi_Mirrored, their names from
+  src/java.base/share/data/unicodedata/) and the four UCD 17.0.0 files jdk26u lacks, fetched by their pins in test/js/ucd.edn
+  (JS6.3b; the main checkout's .tmp/jsi/ucd-17.0.0, bin/lib/jsi/ucd.bash): Full_Composition_Exclusion from their
+  DerivedNormalizationProps.txt (until JS6.3b UCD 16.0.0's with 17.0.0's derived exclusions; the generation is the same), checked
+  to hold the singletons and non-starter decompositions of 17.0.0's UnicodeData.txt (UAX #15's definitions). Since JS6.3a also
+  RegExp's Unicode property escapes' names, code points and sequences (ECMA-262 §22.2.2.9, tables 67-69): General_Category from
+  UnicodeData.txt, Script from Scripts.txt, Script_Extensions from ScriptExtensions.txt (UAX #24: a code point it does not list has
+  its Script value alone), the binary properties from PropList.txt, DerivedCoreProperties.txt, emoji/emoji-data.txt,
+  DerivedNormalizationProps.txt (Changes_When_NFKC_Casefolded) and UnicodeData.txt's Bidi_Mirrored, the properties of strings from
+  emoji-sequences.txt and emoji-zwj-sequences.txt (RGI_Emoji their union, UTS #51's ED-27), their names from
   PropertyValueAliases.txt and ECMA-262's tables 68 and 69, checked equal to the front end's validator's
-  (go/arbace/js/unicodeprops.ae); Script_Extensions, Changes_When_NFKC_Casefolded and the properties of strings are named without
-  ranges until their UCD 17.0.0 files are fetched (JS6.3b: each then a source of prop-tables and a ranges line, nothing else
-  changes). It writes two files:
+  (go/arbace/js/unicodeprops.ae). It writes two files:
 
     go/arbace/js/rt/lib_unicode_data.ae   Go forms of nine string constants, a table a constant, one entry a line, parsed once
                                           at first use by lib_string_unicode.ae: the forms repr/go's reader gives the Go text
                                           this namespace lays out (positions and comments as `read --full` writes them), so
                                           the file prints and reads back to itself
-    go/arbace/js/rt/lib_unicode_props.ae  likewise three constants, the property names, the General_Category groups and the
-                                          ranges, parsed at first use by rxprops.ae (JS6.3a)
+    go/arbace/js/rt/lib_unicode_props.ae  likewise four constants, the property names, the General_Category groups, the
+                                          ranges and the properties of strings' sequences, parsed at first use by rxprops.ae
+                                          and rxstrings.ae (JS6.3a, JS6.3b)
 
-    -m arbace.js.ucd gen UCD17-DIR UCD16-DIR ROOT          the files written
-    -m arbace.js.ucd check UCD17-DIR UCD16-DIR ROOT OUT    written into OUT and compared byte for byte with the checkout's;
+    -m arbace.js.ucd gen UCD17-DIR FETCHED-DIR ROOT        the files written
+    -m arbace.js.ucd check UCD17-DIR FETCHED-DIR ROOT OUT  written into OUT and compared byte for byte with the checkout's;
                                                            its negative controls: UnicodeData.txt's 00C0 line with its
                                                            decomposition 0041 0300 made 0041 0301 must make the generation
                                                            differ from the checkout's, and PropList.txt's ASCII_Hex_Digit
-                                                           line 0030..0039 made 0030..0038 the props file's, else the check
+                                                           line 0030..0039 made 0030..0038, and ScriptExtensions.txt's 02C7
+                                                           line `Bopo Latn` made `Bopo`, the props file's, else the check
                                                            fails
 
-  bin/jsi ucd gen|check (bin/lib/jsi/ucd.bash) runs it on stage 0; check then runs jsi's `ucd-check`, NormalizationTest.txt's every
-  line against the tables, and its control (the tables with one entry changed must fail it). Data only: nothing of the UCD is run."
+  bin/jsi ucd gen|check (bin/lib/jsi/ucd.bash) runs it on stage 0, the four fetched files checked against their pins first;
+  check then runs jsi's `ucd-check`, NormalizationTest.txt's every line against the tables, and its control (the tables with one
+  entry changed must fail it). Data only: nothing of the UCD is run."
   (:require [arbace.string :as str]))
 
 (set! *warn-on-reflection* true)
@@ -195,11 +199,11 @@
 ;; ---- the tables
 
 (defn tables
-  "The generated tables from the 17.0.0 set in dir17 and UCD 16.0.0's DerivedNormalizationProps.txt in dir16: {:consts [[NAME DOC
-  TEXT] ...] :counts {...} :sources [[FILE VERSION-LINE SHA-256] ...]}. With mutate (the check's negative control) UnicodeData.txt's
-  lines are (mutate lines)."
-  ([dir17 dir16] (tables dir17 dir16 identity))
-  ([^String dir17 ^String dir16 mutate]
+  "The generated tables from the 17.0.0 set in dir17 and the fetched UCD 17.0.0 files in dirx (test/js/ucd.edn; its
+  DerivedNormalizationProps.txt's Full_Composition_Exclusion, JS6.3b): {:consts [[NAME DOC TEXT] ...] :counts {...} :sources
+  [[FILE VERSION-LINE SHA-256] ...]}. With mutate (the check's negative control) UnicodeData.txt's lines are (mutate lines)."
+  ([dir17 dirx] (tables dir17 dirx identity))
+  ([^String dir17 ^String dirx mutate]
    (let [ud-bytes (read-bytes (str dir17 "/UnicodeData.txt"))
          ud (unicode-rows (mutate (str/split-lines (String. ud-bytes java.nio.charset.StandardCharsets/UTF_8))))
          readme (read-text (str dir17 "/ReadMe.txt"))
@@ -210,25 +214,18 @@
          cf-text (read-text (str dir17 "/CaseFolding.txt"))
          folds (case-folding cf-text)
          _ (when (empty? folds) (throw (ex-info "CaseFolding.txt: no C or S lines" {})))
-         dnp-text (read-text (str dir16 "/DerivedNormalizationProps.txt"))
-         ud16 (unicode-rows (str/split-lines (read-text (str dir16 "/UnicodeData.txt"))))
-         fce16 (expand (get (range-lines dnp-text) "Full_Composition_Exclusion"))
-         _ (when (empty? fce16) (throw (ex-info "DerivedNormalizationProps.txt: no Full_Composition_Exclusion lines" {})))
-         derived16 (derived-exclusions ud16)
-         _ (when-let [x (seq (remove fce16 derived16))]
-             (throw (ex-info (str "arbace.js.ucd: 16.0.0's singletons and non-starter decompositions not all excluded: " (pr-str (take 10 x))) {})))
-         derived17 (derived-exclusions ud)
-         added (sort (remove fce16 derived17))
-         _ (when-let [x (seq (filter (:cps ud16) added))]
-             (throw (ex-info (str "arbace.js.ucd: a 16.0.0 character newly derived as excluded: " (pr-str (take 10 x))) {})))
-         fce (into fce16 derived17)
+         dnp-text (read-text (str dirx "/ucd/DerivedNormalizationProps.txt"))
+         fce (expand (get (range-lines dnp-text) "Full_Composition_Exclusion"))
+         _ (when (empty? fce) (throw (ex-info "DerivedNormalizationProps.txt: no Full_Composition_Exclusion lines" {})))
+         derived (derived-exclusions ud)
+         _ (when-let [x (seq (remove fce derived))]
+             (throw (ex-info (str "arbace.js.ucd: singletons and non-starter decompositions not excluded: " (pr-str (take 10 x))) {})))
          {:keys [ccc dec]} ud
          cps (sort (keys dec))
          canon (into {} (for [c cps] [c (canonical-order ccc (full-decomposition dec c false))]))
          ds (for [c cps :let [d (canon c)] :when (not= d [c])] [c d])
          ks (for [c cps :let [k (canonical-order ccc (full-decomposition dec c true))] :when (not= k (canon c))] [c k])
          cs (for [c cps :let [[k xs] (dec c)] :when (and (not k) (== 2 (count xs)) (not (contains? fce c)))] [c xs])
-         new-composites (vec (for [[c _] cs :when (not ((:cps ud16) c))] c))
          dset (set (map first ds))
          ns (sort-by key (group-by #(get ccc %) (remove dset (keys ccc))))
          sc (special-casing sc-text)
@@ -275,12 +272,11 @@
         (apply str (for [[c x] folds] (cp-line nil c [x])))]]
       :counts {:decompositions (count ds) :compatibility (count ks) :compositions (count cs) :classes (count ns)
                :uppercase (count upper) :lowercase (count lower) :cased (count cased) :case-ignorable (count ignorable)
-               :zs (count zs) :case-folding (count folds) :excluded-16 (count fce16) :excluded (count fce)
-               :excluded-added (mapv hex-up added) :new-composites (mapv hex-up new-composites)}
+               :zs (count zs) :case-folding (count folds) :excluded (count fce) :derived (count derived)}
       :sources [["UnicodeData.txt" "no version line; ReadMe.txt: for Version 17.0.0" (sha256 ud-bytes)]
                 ["SpecialCasing.txt" (version-line sc-text "17.0.0") (sha256 (.getBytes sc-text "UTF-8"))]
                 ["DerivedCoreProperties.txt" (version-line dcp-text "17.0.0") (sha256 (.getBytes dcp-text "UTF-8"))]
-                ["DerivedNormalizationProps.txt" (version-line dnp-text "16.0.0") (sha256 (.getBytes dnp-text "UTF-8"))]
+                ["ucd/DerivedNormalizationProps.txt" (version-line dnp-text "17.0.0") (sha256 (.getBytes dnp-text "UTF-8"))]
                 ["CaseFolding.txt" (version-line cf-text "17.0.0") (sha256 (.getBytes cf-text "UTF-8"))]]})))
 
 ;; ---- RegExp's Unicode properties (JS6.3a): ECMA-262 §22.2.2.9's tables 67-69 over UCD 17.0.0
@@ -350,23 +346,60 @@
                [v (set (map second (re-seq #"\[\"([A-Za-z0-9_]+)\" true\]"
                                            (subs t (nth at i) (if (< (inc i) (count at)) (nth at (inc i)) (count t))))))]))))
 
+(defn- intersect-ranges
+  "The code points both merged range lists a and b hold, as merged ranges."
+  [a b]
+  (loop [a (seq a) b (seq b) acc []]
+    (if (or (nil? a) (nil? b)) acc
+        (let [[alo ahi] (first a) [blo bhi] (first b)
+              lo (max (long alo) (long blo)) hi (min (long ahi) (long bhi))
+              acc (if (<= lo hi) (conj acc [lo hi]) acc)]
+          (if (< (long ahi) (long bhi)) (recur (next a) b acc) (recur a (next b) acc))))))
+
+(defn- sequence-lines
+  "emoji-sequences.txt's or emoji-zwj-sequences.txt's lines (`CODE POINTS ; PROPERTY ; DESCRIPTION # ...`) as
+  {PROPERTY [[cp ...] ...]}, a `LO..HI` field each of its code points a sequence of one."
+  [^String text]
+  (reduce (fn [m l]
+            (let [l (str/trim (first (str/split l #"#" 2)))]
+              (if (empty? l) m
+                  (let [[f nm] (map str/trim (str/split l #";"))
+                        seqs (if (.contains ^String f "..")
+                               (let [[lo hi] (str/split f #"\.\.")] (map vector (range (hex lo) (inc (hex hi)))))
+                               [(mapv hex (str/split f #" +"))])]
+                    (update m nm (fnil into []) seqs)))))
+          {} (str/split-lines text)))
+
+(defn- emoji-version
+  "text, checked to be an emoji file of Version 17.0 (its `# Version: 17.0` line): that line."
+  ^String [^String text ^String file]
+  (when-not (re-find #"(?m)^# Version: 17\.0$" text) (throw (ex-info (str "arbace.js.ucd: " file " is not Version 17.0") {})))
+  "# Version: 17.0")
+
 (defn prop-tables
-  "RegExp's property tables (JS6.3a) from the 17.0.0 set in dir17: {:consts [[NAME DOC TEXT] ...] :counts {...} :sources [...]}.
-  The names come from PropertyValueAliases.txt (gc, sc) and ECMA-262's tables 68 and 69, and must be the front end's
-  validator's (root's go/arbace/js/unicodeprops.ae); the ranges from UnicodeData.txt, Scripts.txt, PropList.txt,
-  DerivedCoreProperties.txt and emoji-data.txt. A name whose data jdk26u lacks (Script_Extensions, Changes_When_NFKC_Casefolded,
-  the properties of strings: JS6.3b) has no ranges line. With mutate (the check's negative control) PropList.txt's text is
-  (mutate text)."
-  ([dir17 root] (prop-tables dir17 root identity))
-  ([^String dir17 ^String root mutate]
+  "RegExp's property tables (JS6.3a, JS6.3b) from the 17.0.0 set in dir17 and the four fetched UCD 17.0.0 files in dirx
+  (test/js/ucd.edn): {:consts [[NAME DOC TEXT] ...] :counts {...} :sources [...]}. The names come from PropertyValueAliases.txt
+  (gc, sc) and ECMA-262's tables 68 and 69, and must be the front end's validator's (root's go/arbace/js/unicodeprops.ae); the
+  ranges from UnicodeData.txt, Scripts.txt, ScriptExtensions.txt (UAX #24: a code point it does not list has its Script value as
+  its one extension), PropList.txt, DerivedCoreProperties.txt, DerivedNormalizationProps.txt and emoji-data.txt; the properties
+  of strings from emoji-sequences.txt and emoji-zwj-sequences.txt, RGI_Emoji the union of the six others (UTS #51, ED-27). With
+  mutate (the check's negative controls) PropList.txt's and ScriptExtensions.txt's texts are (mutate FILE text)."
+  ([dir17 dirx root] (prop-tables dir17 dirx root (fn [_ text] text)))
+  ([^String dir17 ^String dirx ^String root mutate]
    (let [ud-bytes (read-bytes (str dir17 "/UnicodeData.txt"))
          uds (unicode-ranges (str/split-lines (String. ud-bytes java.nio.charset.StandardCharsets/UTF_8)))
          pva-text (read-text (str dir17 "/PropertyValueAliases.txt"))
          sc-text (read-text (str dir17 "/Scripts.txt"))
-         pl-text (mutate (read-text (str dir17 "/PropList.txt")))
+         pl-text (mutate "PropList.txt" (read-text (str dir17 "/PropList.txt")))
          dcp-text (read-text (str dir17 "/DerivedCoreProperties.txt"))
          em-text (read-text (str dir17 "/emoji/emoji-data.txt"))
-         _ (when-not (re-find #"(?m)^# Version: 17\.0$" em-text) (throw (ex-info "arbace.js.ucd: emoji-data.txt is not Version 17.0" {})))
+         _ (emoji-version em-text "emoji-data.txt")
+         sx-text (mutate "ScriptExtensions.txt" (read-text (str dirx "/ucd/ScriptExtensions.txt")))
+         dnp-text (read-text (str dirx "/ucd/DerivedNormalizationProps.txt"))
+         es-text (read-text (str dirx "/emoji/emoji-sequences.txt"))
+         ez-text (read-text (str dirx "/emoji/emoji-zwj-sequences.txt"))
+         _ (emoji-version es-text "emoji-sequences.txt")
+         _ (emoji-version ez-text "emoji-zwj-sequences.txt")
          gcs (value-aliases pva-text "gc")
          scs (value-aliases pva-text "sc")
          _ (when (or (empty? gcs) (empty? scs)) (throw (ex-info "PropertyValueAliases.txt: no gc or sc lines" {})))
@@ -382,8 +415,20 @@
                  [short (if (= short "Zzzz") (complement-ranges (merged (mapcat val by-sc))) (merged (get by-sc long [])))])
          _ (when-let [x (seq (remove (set (map #(second (:names %)) scs)) (keys by-sc)))]
              (throw (ex-info (str "arbace.js.ucd: Scripts.txt's scripts PropertyValueAliases.txt lacks: " (pr-str x)) {})))
-         files {:proplist (range-lines pl-text) :dcp (range-lines dcp-text) :emoji (range-lines em-text)}
-         bin-rs (for [[nm _ src] binary-properties :when (not= src :dnp)]
+         ;; Script_Extensions: ScriptExtensions.txt's lines give a code point's extensions (short names); one it does not
+         ;; list has {its Script value}
+         by-sx (range-lines sx-text)
+         _ (when (empty? by-sx) (throw (ex-info "ScriptExtensions.txt: no lines" {})))
+         sx-of (for [[v rs] by-sx, s (str/split v #" +")] [s rs])
+         _ (when-let [x (seq (remove (set (map first sc-rs)) (map first sx-of)))]
+             (throw (ex-info (str "arbace.js.ucd: ScriptExtensions.txt's scripts PropertyValueAliases.txt lacks: " (pr-str (distinct x))) {})))
+         listed (merged (mapcat val by-sx))
+         unlisted (complement-ranges listed)
+         extra (reduce (fn [m [s rs]] (update m s (fnil into []) rs)) {} sx-of)
+         scx-rs (for [[short rs] sc-rs] [short (merged (concat (intersect-ranges rs unlisted) (get extra short)))])
+         files {:proplist (range-lines pl-text) :dcp (range-lines dcp-text) :emoji (range-lines em-text)
+                :dnp (range-lines dnp-text)}
+         bin-rs (for [[nm _ src] binary-properties]
                   [nm (case src
                         :ascii [[0 0x7F]]
                         :any [[0 0x10FFFF]]
@@ -392,6 +437,17 @@
                         (let [rs (get (files src) nm)]
                           (when (empty? rs) (throw (ex-info (str "arbace.js.ucd: no " nm " lines in " (name src)) {})))
                           (merged rs)))])
+         ;; the properties of strings: each of the six files' properties its sequences, RGI_Emoji their union
+         seqs (merge-with into (sequence-lines es-text) (sequence-lines ez-text))
+         members (vec (remove #{"RGI_Emoji"} string-properties))
+         _ (when (not= (set (keys seqs)) (set members))
+             (throw (ex-info (str "arbace.js.ucd: the emoji sequence files' properties are not table 69's but RGI_Emoji: "
+                                  (pr-str (sort (keys seqs)))) {})))
+         _ (doseq [[nm ss] seqs]
+             (when (not= (count ss) (count (distinct ss)))
+               (throw (ex-info (str "arbace.js.ucd: " nm " lists a sequence twice") {}))))
+         str-rs (for [nm members] [nm (ranges-of (sort (for [s (seqs nm) :when (== 1 (count s))] (first s))))])
+         str-seqs (for [nm members] [nm (sort (for [s (seqs nm) :when (< 1 (count s))] (str/join "_" (map hex-up s))))])
          names (concat (for [{:keys [names]} gcs] (str/join " " (cons "gc" names)))
                        (for [{:keys [names]} scs] (str/join " " (cons "sc" names)))
                        (for [[nm al _] binary-properties] (str/join " " (remove nil? ["bin" nm al])))
@@ -413,18 +469,28 @@
         "the General_Category groups: `GROUP MEMBER...` (PropertyValueAliases.txt's comments)"
         (apply str (for [{:keys [names group]} gcs :when group] (str (str/join " " (cons (first names) group)) "\n")))]
        ["ucdPropertyRanges"
-        "the properties' code points: `KIND NAME RANGES`, gc's values but the groups, sc's (Zzzz the code points Scripts.txt leaves out), bin's; a name of ucdPropertyNames without a line here waits for its UCD file (JS6.3b)"
+        "the properties' code points: `KIND NAME RANGES`, gc's values but the groups, sc's (Zzzz the code points Scripts.txt leaves out), scx's (Script_Extensions: ScriptExtensions.txt's, else the Script value), bin's, and str's single code points (a property of strings' sequences of one; RGI_Emoji's the union of its members')"
         (apply str (concat (for [[nm rs] gc-base] (rline "gc" nm rs)) (for [[nm rs] sc-rs] (rline "sc" nm rs))
-                           (for [[nm rs] bin-rs] (rline "bin" nm rs))))]]
-      :counts {:gc (count gc-base) :gc-groups (count (filter :group gcs)) :sc (count sc-rs) :bin (count bin-rs)
-               :waiting (vec (concat ["Script_Extensions"] (for [[nm _ src] binary-properties :when (= src :dnp)] nm) string-properties))
-               :ranges (reduce + (map (comp count second) (concat gc-base sc-rs bin-rs)))}
+                           (for [[nm rs] scx-rs] (rline "scx" nm rs)) (for [[nm rs] bin-rs] (rline "bin" nm rs))
+                           (for [[nm rs] str-rs] (rline "str" nm rs))))]
+       ["ucdPropertyStrings"
+        "the properties of strings' sequences of two or more code points: `NAME SEQ...`, SEQ its code points joined by `_`; RGI_Emoji `RGI_Emoji = MEMBER...`, the union of its members (UTS #51, ED-27)"
+        (apply str (concat (for [[nm ss] str-seqs] (str (str/join " " (cons nm ss)) "\n"))
+                           [(str (str/join " " (concat ["RGI_Emoji" "="] members)) "\n")]))]]
+      :counts {:gc (count gc-base) :gc-groups (count (filter :group gcs)) :sc (count sc-rs) :scx (count scx-rs)
+               :bin (count bin-rs) :str-singles (into (sorted-map) (for [[nm rs] str-rs] [nm (count (expand rs))]))
+               :str-sequences (into (sorted-map) (for [[nm ss] str-seqs] [nm (count ss)]))
+               :ranges (reduce + (map (comp count second) (concat gc-base sc-rs scx-rs bin-rs str-rs)))}
       :sources [["UnicodeData.txt" "no version line; ReadMe.txt: for Version 17.0.0" (sha256 ud-bytes)]
                 ["PropertyValueAliases.txt" (version-line pva-text "17.0.0") (sha256 (.getBytes pva-text "UTF-8"))]
                 ["Scripts.txt" (version-line sc-text "17.0.0") (sha256 (.getBytes sc-text "UTF-8"))]
                 ["PropList.txt" (version-line pl-text "17.0.0") (sha256 (.getBytes ^String pl-text "UTF-8"))]
                 ["DerivedCoreProperties.txt" (version-line dcp-text "17.0.0") (sha256 (.getBytes dcp-text "UTF-8"))]
-                ["emoji/emoji-data.txt" "# Version: 17.0" (sha256 (.getBytes em-text "UTF-8"))]]})))
+                ["emoji/emoji-data.txt" "# Version: 17.0" (sha256 (.getBytes em-text "UTF-8"))]
+                ["ucd/ScriptExtensions.txt" (version-line sx-text "17.0.0") (sha256 (.getBytes ^String sx-text "UTF-8"))]
+                ["ucd/DerivedNormalizationProps.txt" (version-line dnp-text "17.0.0") (sha256 (.getBytes dnp-text "UTF-8"))]
+                ["emoji/emoji-sequences.txt" "# Version: 17.0" (sha256 (.getBytes es-text "UTF-8"))]
+                ["emoji/emoji-zwj-sequences.txt" "# Version: 17.0" (sha256 (.getBytes ez-text "UTF-8"))]]})))
 
 ;; ---- the file: the Go text's layout stated once, its forms as repr/go's `read --full` gives them
 
@@ -443,11 +509,11 @@
       "at the repository's pin, commit"
       (str jdk-commit ", src/java.base/share/data/unicodedata/:")
       (src ud) (src sc) (src dcp) (src cf)
-      "and Full_Composition_Exclusion from UCD 16.0.0's DerivedNormalizationProps.txt as test/scheme/ucd.edn pins it:"
+      "and Full_Composition_Exclusion from UCD 17.0.0's DerivedNormalizationProps.txt as test/js/ucd.edn pins it (JS6.3b):"
       (src dnp)
-      "with the singletons and non-starter decompositions of 17.0.0's UnicodeData.txt (UAX #15's definitions). `bin/jsi ucd check`"
-      "regenerates it and compares byte for byte, and checks the tables against NormalizationTest.txt (17.0.0) every line. Do not"
-      "edit."])))
+      "which holds the singletons and non-starter decompositions of 17.0.0's UnicodeData.txt (UAX #15's definitions; checked)."
+      "`bin/jsi ucd check` regenerates it and compares byte for byte, and checks the tables against NormalizationTest.txt (17.0.0)"
+      "every line. Do not edit."])))
 
 (defn- clj-str
   "A Go string's text as a Clojure string literal (the tables are ASCII without quotes or backslashes but the line ends)."
@@ -486,15 +552,16 @@
   "lib_unicode_props.go's header comment lines (each after `// `)."
   [{:keys [sources]}]
   (concat
-   ["RegExp's Unicode property escapes (doc/js/SPEC.md §13, JS6.3a): the names \\p{...} and \\P{...} take (ECMA-262 §22.2.2.9, tables"
-    "67-69) and their code points, parsed once at first use (rxprops.go). Generated by `bin/jsi ucd gen` (arbace.js.ucd) from the"
-    "Unicode Character Database 17.0.0 as jdk26u carries it at the repository's pin, commit"
+   ["RegExp's Unicode property escapes (doc/js/SPEC.md §13, JS6.3a, JS6.3b): the names \\p{...} and \\P{...} take (ECMA-262"
+    "§22.2.2.9, tables 67-69), their code points and the properties of strings' sequences, parsed once at first use (rxprops.go,"
+    "rxstrings.go). Generated by `bin/jsi ucd gen` (arbace.js.ucd) from the Unicode Character Database 17.0.0 as jdk26u carries"
+    "it at the repository's pin, commit"
     (str jdk-commit ", src/java.base/share/data/unicodedata/:")]
-   (for [[f v h] sources] (str "  " f " (" v "), sha256 " h))
-   ["and ECMA-262's tables 68 and 69 for the binary properties' names. jdk26u lacks ScriptExtensions.txt, DerivedNormalizationProps.txt"
-    "(17.0.0), emoji-sequences.txt and emoji-zwj-sequences.txt: their properties wait for the fetch (JS6.3b), named here without"
-    "ranges: Script_Extensions, Changes_When_NFKC_Casefolded and the seven properties of strings (ECMA-262's table 69)."
-    "`bin/jsi ucd check` regenerates it and compares byte for byte. Do not edit."]))
+   (for [[f v h] (take 6 sources)] (str "  " f " (" v "), sha256 " h))
+   ["and the four UCD 17.0.0 files jdk26u lacks, fetched by their pins in test/js/ucd.edn (JS6.3b):"]
+   (for [[f v h] (drop 6 sources)] (str "  " f " (" v "), sha256 " h))
+   ["and ECMA-262's tables 68 and 69 for the binary properties' names. `bin/jsi ucd check` regenerates it and compares byte for"
+    "byte. Do not edit."]))
 
 (defn props-file
   "The forms of lib_unicode_props.go."
@@ -504,14 +571,21 @@
 (def output "go/arbace/js/rt/lib_unicode_data.ae")
 (def props-output "go/arbace/js/rt/lib_unicode_props.ae")
 
-;; the props check's negative control: PropList.txt's ASCII_Hex_Digit line 0030..0039 made 0030..0038 must make the generated
-;; file differ from the checkout's (its bin ASCII_Hex_Digit line)
-(def ^:private props-control-from "0030..0039    ; ASCII_Hex_Digit")
-(def ^:private props-control-to "0030..0038    ; ASCII_Hex_Digit")
+;; the props check's negative controls: PropList.txt's ASCII_Hex_Digit line 0030..0039 made 0030..0038 must make the generated
+;; file differ from the checkout's (its bin ASCII_Hex_Digit line), and ScriptExtensions.txt's U+02C7 line `Bopo Latn` made
+;; `Bopo` likewise (its scx Latn line: the caron is Latin's by its extensions alone)
+(def ^:private props-controls
+  [["PropList.txt" "0030..0039    ; ASCII_Hex_Digit" "0030..0038    ; ASCII_Hex_Digit"]
+   ["ScriptExtensions.txt" "02C7          ; Bopo Latn " "02C7          ; Bopo      "]])
 
-(defn- props-control-mutate [^String text]
-  (when-not (.contains text props-control-from) (throw (ex-info "arbace.js.ucd: PropList.txt lacks the control's line" {})))
-  (str/replace text props-control-from props-control-to))
+(defn- props-control-mutate
+  "The mutation of the props control [FILE FROM TO]: FILE's text with FROM made TO."
+  [[file from to]]
+  (fn [f ^String text]
+    (if (= f file)
+      (do (when-not (.contains text ^String from) (throw (ex-info (str "arbace.js.ucd: " file " lacks the control's line") {})))
+          (str/replace text ^String from ^String to))
+      text)))
 
 ;; the check's negative control: UnicodeData.txt's U+00C0 line with its canonical decomposition 0041 0300 made 0041 0301 must make
 ;; the generated file differ from the checkout's (its D and composition lines of U+00C0)
@@ -525,11 +599,11 @@
 (defn- summary [t]
   (str "ucd: " (str/join "; " (for [[f v h] (:sources t)] (str f " (" v ") " (subs h 0 12)))) "\nucd: " (pr-str (:counts t))))
 
-(defn -main [& [verb dir17 dir16 root out]]
+(defn -main [& [verb dir17 dirx root out]]
   (let [status
         (case verb
-          "gen" (let [t (tables dir17 dir16)
-                      p (prop-tables dir17 root)]
+          "gen" (let [t (tables dir17 dirx)
+                      p (prop-tables dir17 dirx root)]
                   (println (summary t))
                   (println (summary p))
                   (spit-text (str root "/" output) (data-file t))
@@ -537,35 +611,37 @@
                   (spit-text (str root "/" props-output) (props-file p))
                   (println (str "wrote " props-output))
                   0)
-          "check" (let [t (tables dir17 dir16)
-                        p (prop-tables dir17 root)
+          "check" (let [t (tables dir17 dirx)
+                        p (prop-tables dir17 dirx root)
                         committed (fn [f] (let [cf (java.io.File. (str root "/" f))] (if (.exists cf) (read-text (str root "/" f)) "")))
                         text (data-file t)
                         checked (committed output)
                         same (= text checked)
-                        ctl (data-file (tables dir17 dir16 control-mutate))
+                        ctl (data-file (tables dir17 dirx control-mutate))
                         held (not= ctl checked)
                         ptext (props-file p)
                         pchecked (committed props-output)
                         psame (= ptext pchecked)
-                        pctl (props-file (prop-tables dir17 root props-control-mutate))
-                        pheld (not= pctl pchecked)]
+                        pheld (vec (for [[i c] (map-indexed vector props-controls)]
+                                     (let [pctl (props-file (prop-tables dir17 dirx root (props-control-mutate c)))]
+                                       (spit-text (str out "/lib_unicode_props.control" (inc i) ".ae") pctl)
+                                       (not= pctl pchecked))))]
                     (println (summary t))
                     (println (summary p))
                     (spit-text (str out "/lib_unicode_data.ae") text)
                     (spit-text (str out "/lib_unicode_data.control.ae") ctl)
                     (spit-text (str out "/lib_unicode_props.ae") ptext)
-                    (spit-text (str out "/lib_unicode_props.control.ae") pctl)
                     (println (str "ucd check: " output (if same " equal to its generation, byte for byte" " DIFFERS from its generation (bin/jsi ucd gen)")))
                     (println (str "ucd check: the control (UnicodeData.txt's " control-cp " line, " (subs control-from 1 (dec (count control-from)))
                                   " made " (subs control-to 1 (dec (count control-to))) "): "
                                   (if held "the generation differs from the checkout's, as it must"
                                       "the generation EQUAL to the checkout's: the check does not see UnicodeData.txt's decompositions")))
                     (println (str "ucd check: " props-output (if psame " equal to its generation, byte for byte" " DIFFERS from its generation (bin/jsi ucd gen)")))
-                    (println (str "ucd check: the props control (PropList.txt's `" props-control-from "` made `" props-control-to "`): "
-                                  (if pheld "the generation differs from the checkout's, as it must"
-                                      "the generation EQUAL to the checkout's: the check does not see PropList.txt's ranges")))
-                    (if (and same held psame pheld) 0 1))
-          (do (println "usage: -m arbace.js.ucd gen UCD17-DIR UCD16-DIR ROOT | check UCD17-DIR UCD16-DIR ROOT OUT") 2))]
+                    (doseq [[[file from to] h] (map vector props-controls pheld)]
+                      (println (str "ucd check: the props control (" file "'s `" (str/trim from) "` made `" (str/trim to) "`): "
+                                    (if h "the generation differs from the checkout's, as it must"
+                                        (str "the generation EQUAL to the checkout's: the check does not see " file)))))
+                    (if (and same held psame (every? true? pheld)) 0 1))
+          (do (println "usage: -m arbace.js.ucd gen UCD17-DIR UCD17-FETCHED-DIR ROOT | check UCD17-DIR UCD17-FETCHED-DIR ROOT OUT") 2))]
     (flush)
     (System/exit status)))

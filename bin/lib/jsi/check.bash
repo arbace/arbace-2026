@@ -27,8 +27,8 @@
 # file's runs planned from its metadata (bin/repr-js corpus list's test262.tsv, the includes from its front matter) as §11.7.1 and
 # §11.7.4 say: out of scope (test/js/features.edn) not recorded; a :pending feature's (Temporal, JS6T's,
 # JSS35 (b)) not recorded, as test/js/census.bash leaves its files out (since JS6.4, which brought Date's directories in: 8 of
-# their files are Temporal's); a JS6 feature's (Intl's; RegExp's none since JS6.3a, whose property escapes that wait for the
-# UCD 17.0.0 fetch run and abort with JS6.3b's reason; Date's none since JS6.4) a :skip row (no JS5
+# their files are Temporal's); a JS6 feature's (Intl's; RegExp's none since JS6.3a, whose property escapes run, every one
+# built since JS6.3b; Date's none since JS6.4) a :skip row (no JS5
 # rule is left: each slice retired its own, JS5.9 the plan's last notes; a module file runs in mode module, its includes as
 # scripts first, a resolution negative judged by its load's or link's error; a CanBlockIsFalse file not recorded: jsi's
 # main agent can block, JSS39 (a)); else its runs (both modes, onlyStrict, noStrict, raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
