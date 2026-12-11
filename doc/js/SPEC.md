@@ -1119,7 +1119,10 @@ arrows, so `test_language` passes with JS5 (queue 663's item 19, ruled 2026-12-1
 - `test/js/divergences-eval.edn`: the classes, goi's format (`:id`, `:title`, `:kind`, `:why`, `:decided`, `:match` on the REASON):
   `:js5` and `:js6` (kind `:pending`, matching `^JS5: ` and `^JS6: `, the later milestones' rows, run or planned), `:js4-later`
   (kind `:pending`, matching `^JS4\.[0-9]`: a JS4 slice not yet built, **empty at JS4's exit**), and design classes as they are met,
-  each with its reason and where it was decided (an implementation-defined result, ECMA-262's clause named).
+  each with its reason and where it was decided (an implementation-defined result, ECMA-262's clause named). `:caller-extension`
+  is kind `:na` by the user's ruling (2026-12-11, queue 663's item 10): a sloppy function's own "caller" is the optional extension
+  ECMA-262 §17.1 allows and Arbace does not provide, so its rows (23) leave the completeness denominator; test262's `features.txt`
+  lists `caller` among its standard features nonetheless.
 - `test/js/check-lower.edn`: the lower level's record (§11.7.5), a census, not a row a unit (queue 663, after JS4.2a: 57,601 rows
   all `:pass` were 5.5 MB): `:units`, `:results`, `:digest` (the sha256 of every unit's `ID<TAB>RESULT` line sorted by ID, which
   any unit added, gone or changed moves), `:dirs` (`[DIR UNITS PASSES]` by the ID's kind and its path's first three parts, where a
@@ -1636,8 +1639,8 @@ files of `language/` and of the built-ins' directories already planned (their `:
 directories of §12.1's table; JS5.9 `test/harness`. **JS5's exit** (the survey's §15 row): test262 whole but `built-ins/RegExp`,
 `built-ins/Date`, `intl402` and the parked features (`test/js/features.edn`'s `:out-of-scope`, and `:pending` Temporal, JS6T's):
 each case passes or is classed; QuickJS's `test_builtin`, `test_bigint` and `test_cyclic_import` pass. "Whole" is read as
-`test/language`, `test/built-ins`, `test/annexB` and `test/harness`; `test/staging` is JSS36's. RegExp's and Date's own rows stay
-`:js6`.
+`test/language`, `test/built-ins`, `test/annexB` and `test/harness`; `test/staging` is out (JSS36 (a)). RegExp's and Date's own
+rows stay `:js6`.
 
 ### 12.4 Decided here (design choices, each argued where it is built)
 
@@ -1667,6 +1670,12 @@ each case passes or is classed; QuickJS's `test_builtin`, `test_bigint` and `tes
   (b) judged by its front matter (jsi would have to reproduce the bug); (c) left out of the exit. *Recommended: (a)*.
 
 None of the three blocks JS5.1-JS5.6; each slice continues with what does not depend on them.
+
+**Ruled** (the user, 2026-12-11): **JSS36 (a)**: `test/staging` stays out of JS5's record, revisited at JS6's exit. **JSS37 (b)**:
+QuickJS's `test_builtin` is judged a row per test function from JS5.8, every function but `test_date`, `test_regexp` and
+`test_line_column_numbers` passing at JS5's exit. **JSS38 (a)**: `test_cyclic_import` is judged by ECMA-262, passing when it
+completes, its front matter's negative recorded as QuickJS's divergence in a design class. Ruled with them, queue 663's item 10:
+`:caller-extension` is n/a (§11.7.3).
 
 **As built: JS5.1** (queue 663, 2026-12-11). Generators run on a one-shot coroutine (rt's `coro.ae` over Go's `iter.Pull`): [[Call]]
 of a generator function starts its whole body on it, FunctionDeclarationInstantiation included, and `js.generator-start` makes the
