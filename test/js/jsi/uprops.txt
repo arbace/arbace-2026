@@ -732,7 +732,7 @@ bin-xid-continue-edges upHas "\\p{XID_Continue}" "u" ["2F" "30" "39" "3A" "E01EF
 bin-xid-start-count upCount "\\p{XIDS}" "u" 0 "10FFFF" => 145893
 bin-xid-start-edges upHas "\\p{XID_Start}" "u" ["40" "41" "5A" "5B" "33479" "3347A"] => [false true true false true false]
 
-# Intl's absence (JS6.5): Intl is ECMA-402's, which jsi does not build (§12.3, JSS36 (a)); ECMA-262's global object has no
+# Intl's absence (JS6.5): Intl is ECMA-402's, which jsi does not build (§12.3, JSS8 (a)); ECMA-262's global object has no
 # such property (§19), so the name is unresolved as any other, and String.prototype.localeCompare and the toLocale methods
 # are ECMA-262's own (§22.1.3.12, §21.1.3.4)
 intl-typeof slRun "typeof Intl" => "undefined"

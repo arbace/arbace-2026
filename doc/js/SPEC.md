@@ -2402,3 +2402,31 @@ test_date passes. The setters read [[DateValue]] first, then convert only the ar
 ECMA-402). Object.prototype.toString tags a DateObject "Date"; missing.ae's JS6 globals keep Intl alone. The plan takes
 built-ins/Date and annexB/built-ins/Date and leaves :pending features out as the census does (Temporal's 8 files there); js6 keeps
 Intl.*; the census's Date rule retired.
+
+**As built: JS6.3b** (queue 663, 2026-12-11; ab0a44ac8). The four UCD 17.0.0 files test/js/ucd.edn pins are read by `bin/jsi ucd
+gen|check` from the main checkout's `.tmp/jsi/ucd-17.0.0` (ARBACE_JS_UCD another), each checked against its pin and size first;
+`bin/jsi ucd fetch` fetches them from the pins' URLs keeping only what matches, `pins` checks them without the network.
+arbace.js.ucd generates Script_Extensions as each script's `scx` ranges (a listed code point under each script of its line, any
+other under its Script value, UAX #24), Changes_When_NFKC_Casefolded as a `bin` line (10,583 code points), and the seven
+properties of strings: their single code points as `str` ranges, their sequences in `ucdPropertyStrings` (Basic_Emoji 1,193 and
+207, Emoji_Keycap_Sequence 12, the flags 259, the modifiers 665, the tags 3, the ZWJ sequences 1,614; RGI_Emoji the union of the
+six, UTS #51's ED-27); `ucd check` adds a ScriptExtensions.txt control. rt/rxstrings.ae makes a property of strings a `v`
+operand and a class's strings one node: a trie walked to every string's end, the successor tried from the longest end, so the
+longest first holds with shared prefixes, backward in lookbehind and under `/i` (each string canonicalized as characters).
+rxStrKey kept lone surrogates apart (they had become U+FFFD). normalize's Full_Composition_Exclusion is the 17.0.0
+DerivedNormalizationProps.txt's: the table the same byte for byte, NormalizationTest.txt 17.0.0 held; UCD 16.0.0 and
+test/scheme/ucd.edn no longer needed. The 444 rows that aborted pass (Script_Extensions 350, CWKCF 2, strings 14, unicodeSets 78):
+83,316 of 83,365, `:js6` 467 -> 23. Cases: uprops.txt 269 more (674), op upSeqHas; 4 controls (scx judged as sc, strings
+shortest first, a prefix taken, /i over strings unfolded); 10,988 cases, 450 controls. The eval level's wall 186 s -> about
+250 s (the Script_Extensions rows at 0.88 s each, as Script's). No family gained its first passing run.
+
+**As built: JS6.5** (queue 663, 2026-12-11; 54f9df1ca). JS6's exit. missing.ae no longer names Intl, ECMA-402's (§12.3, JSS8
+(a)): an unresolved name as any other, never noted, so its 22 rows pass (wellKnownIntrinsicObjects.js and the tests that include
+it); the property tables' impossible lookups abort "internal: ...". `:js6` is removed from test/js/divergences-eval.edn and the
+plan's last skip rule (Intl's features, which no file of the four directories names) retired; own:later retired, own:missing
+checks Intl's absence. QuickJS's test_regexp is n/a by JSS57 (a), `:quickjs-lastindex-trail`, as JSS51 (a)'s test_weak_ref: its
+last assert expects index 0, the pair's lead, where RegExpBuiltinExec's [[StartIndex]] is lastIndex, 1; jsi and
+u-lastindex-on-trail unchanged. The eval level: 83,364 rows, 83,337 pass, 27 in n/a classes (caller-extension 23, QuickJS's
+four), no reason "JS6: ", 52 controls held; dtoa's and normalize's corners: none left. The essential subset by JS4.6's rule:
+1,014 IDs (no new family; own:later out). Selfcheck 10,995 cases (7 of Intl's absence), 452 controls (Intl judged present). JS6T
+re-estimated at 10-16 working days, JS7 at 6-10.
