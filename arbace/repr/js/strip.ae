@@ -735,6 +735,27 @@
   (or (module-syntax? (second (rest prog)))
       (boolean (some #(and (seq? %) (= "MetaProperty" (ty %)) (= "import" (p (p % 0) 0))) (tree-seq coll? seq prog)))))
 
+(defn external-module-syntax?
+  "whether a TypeScript program's top level makes it an external module for tsc: typescript-go's isFileProbablyExternalModule's
+  isAnExternalModuleIndicatorNode (internal/ast/parseoptions.go at the pin): an export modifier, an import or export declaration,
+  `export =`, or `import x = require(...)` (import.meta is module?'s)"
+  [prog]
+  (boolean (some #(case (ty %)
+                    ("ImportDeclaration" "ExportNamedDeclaration" "ExportDefaultDeclaration" "ExportAllDeclaration" "TSExportAssignment") true
+                    "TSImportEqualsDeclaration" (boolean (or (kv % :isExport) (= "TSExternalModuleReference" (ty (p % 1)))))
+                    false)
+                 (second (rest prog)))))
+
+(defn goal
+  "the goal a TypeScript unit's stripped forms are read in, as tsc emits the unit (JSS45 (c), the user 2026-12-11): \"module\" when
+  tsc takes the unit for an external module, typescript-go's getExternalModuleIndicator (internal/ast/parseoptions.go at the pin:
+  the source's indicator, external-module-syntax?, or the case's module options forcing it, force: moduleDetection force, or
+  auto with a .mts or .cts unit), or when the stripped forms hold an import, an export or import.meta (module?), else
+  \"script\". A unit tsc emits as CommonJS, AMD, UMD or System is code in a function (the module wrapper), strict (tsc's
+  \"use strict\" for an external module): JavaScript's module goal is the reader's goal closest to it"
+  [src stripped force]
+  (if (or (module? stripped) force (external-module-syntax? src)) "module" "script"))
+
 (defn strip
   "a TypeScript program's forms (jsi dump --ts --lines) stripped to JavaScript's, as jsi strip strips them; a module whose
   imports and exports were all types stays a module, as tsc emits it (`export {};`)"

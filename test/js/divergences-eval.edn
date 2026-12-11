@@ -7,7 +7,7 @@
  {:id :js5
   :title "JS5's constructs and built-ins"
   :kind :pending
-  :why "modules and JS5's built-ins (explicit resource management, the iterator helpers, ...) run at JS5 (generators since JS5.1, promises and async functions since JS5.2a, async iteration since JS5.2b, private names since JS5.3, the keyed collections and managed memory since JS5.4, BigInt since JS5.5, the buffers and typed arrays since JS5.6a, shared memory and Atomics since JS5.6b): a file whose metadata names one is planned and not run, and a run that reaches one aborts with its reason or completes with the note of the built-in it missed"
+  :why "JS5's built-ins (explicit resource management, the iterator helpers, ...) run at JS5 (generators since JS5.1, promises and async functions since JS5.2a, async iteration since JS5.2b, private names since JS5.3, the keyed collections and managed memory since JS5.4, BigInt since JS5.5, the buffers and typed arrays since JS5.6a, shared memory and Atomics since JS5.6b, modules since JS5.7): a file whose metadata names one is planned and not run, and a run that reaches one aborts with its reason or completes with the note of the built-in it missed"
   :decided "§11.1, §11.7.4"
   :match [#"^JS5: "]}
  {:id :js6
@@ -22,4 +22,10 @@
   :why "ECMA-262 gives no function an own \"caller\": %Function.prototype%'s accessor is %ThrowTypeError% both ways (§10.2.4, AddRestrictedFunctionProperties), and §17.1 lets an implementation add one to a sloppy function only as an extension, never to a strict one; test262's feature `caller` files (15.3.5.4_2-*gs) read `f.caller` of a sloppy function and expect the extension's null; jsi follows the specification, so the accessor throws its TypeError"
   :decided "the user's ruling, 2026-12-11 (queue 663, report item 10; raised at JS4.5a): n/a, out of the completeness denominator: an own \"caller\" on a sloppy function is the optional extension ECMA-262 §17.1 allows, which Arbace does not provide (§10.2.4, AddRestrictedFunctionProperties); the caveat: test262's features.txt lists `caller` among its standard features"
   :match [#"^expected completed, threw TypeError: 'caller', 'callee', and 'arguments' properties may not be ac"]}
+ {:id :quickjs-front-matter
+  :title "QuickJS's test_cyclic_import: its front matter's resolution negative, QuickJS's divergence from ECMA-262"
+  :kind :design
+  :why "tests/test_cyclic_import.js says `negative: phase: resolution, type: SyntaxError`, with a FIXME that the SyntaxError is QuickJS's bug (quickjs-ng issue 567); by ECMA-262 the cycle links (the fixture's namespace import of the test, the test's indirect export of the fixture's f) and the module's assert passes: jsi runs it as a module (mode quickjs-module) and judges it by its own asserts, so its row passes; judged by its front matter it would fail with this reason (the control _control/quickjs-cyclic-front-matter shows it does)"
+  :decided "the user's ruling JSS38 (a), 2026-12-11 (doc/js/SPEC.md §12.5): judged by ECMA-262, passing when it completes, its front matter's negative recorded as QuickJS's divergence in a design class; JS5.7"
+  :match [#"^expected unresolved SyntaxError, completed"]}
 ]

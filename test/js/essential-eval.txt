@@ -30,6 +30,10 @@
 # passing run to (built-ins/SharedArrayBuffer and its prototype, Atomics and its fourteen functions' directories), never a run
 # of agents or one that sleeps or waits on a timer ($262.agent, atomicsHelper.js, setTimeout): 34 IDs; its controls are the
 # selfcheck's.
+# JS5.7 (modules) added, by the same rule, the runs of the 10 families its modules brought a first passing run to (language/
+# export, import, import/import-attributes, expressions/dynamic-import, expressions/import.meta, module-code and its
+# ambiguous-export-bindings, import-attributes, namespace and top-level-await): 13 IDs, and its controls' subjects (5 more,
+# test_cyclic_import.js among them).
 own:call-depth
 own:classes
 own:closures
@@ -43,6 +47,7 @@ own:tail-calls
 own:templates
 quickjs:tests/test_bigint.js
 quickjs:tests/test_closure.js
+quickjs:tests/test_cyclic_import.js
 quickjs:tests/test_language.js
 quickjs:tests/test_loop.js
 test262-strict:test/annexB/built-ins/Array/from/iterator-method-emulates-undefined.js
@@ -388,6 +393,7 @@ test262-strict:test/language/expressions/conditional/S11.12_A1.js
 test262-strict:test/language/expressions/delete/11.4.1-2-2.js
 test262-strict:test/language/expressions/division/S11.5.2_A1.js
 test262-strict:test/language/expressions/does-not-equals/S11.9.2_A1.js
+test262-strict:test/language/expressions/dynamic-import/always-create-new-promise.js
 test262-strict:test/language/expressions/equals/S11.9.1_A1.js
 test262-strict:test/language/expressions/exponentiation/applying-the-exp-operator_A1.js
 test262-strict:test/language/expressions/function/S10.1.1_A1_T2.js
@@ -395,6 +401,7 @@ test262-strict:test/language/expressions/generators/array-destructuring-param-st
 test262-strict:test/language/expressions/greater-than-or-equal/S11.8.4_A1.js
 test262-strict:test/language/expressions/greater-than/11.8.2-1.js
 test262-strict:test/language/expressions/grouping/S11.1.6_A1.js
+test262-strict:test/language/expressions/import.meta/syntax/goal-async-function-params-or-body.js
 test262-strict:test/language/expressions/in/S11.8.7_A1.js
 test262-strict:test/language/expressions/instanceof/S11.8.6_A1.js
 test262-strict:test/language/expressions/left-shift/S11.7.1_A1.js
@@ -444,6 +451,7 @@ test262-strict:test/language/literals/null/S7.8.1_A1_T1.js
 test262-strict:test/language/literals/numeric/S7.8.3_A1.1_T1.js
 test262-strict:test/language/literals/regexp/7.8.5-1.js
 test262-strict:test/language/literals/string/S7.8.4_A1.1_T1.js
+test262-strict:test/language/module-code/top-level-await/dynamic-import-of-waiting-module.js
 test262-strict:test/language/punctuators/S7.7_A1.js
 test262-strict:test/language/reserved-words/await-script.js
 test262-strict:test/language/rest-parameters/array-pattern.js
@@ -811,6 +819,7 @@ test262:test/language/destructuring/binding/initialization-requires-object-coerc
 test262:test/language/directive-prologue/10.1.1-1-s.js
 test262:test/language/eval-code/direct/arrow-fn-a-following-parameter-is-named-arguments-arrow-func-declare-arguments-assign-incl-def-param-arrow-arguments.js
 test262:test/language/eval-code/indirect/always-non-strict.js
+test262:test/language/export/escaped-as-export-specifier.js
 test262:test/language/expressions/addition/S11.6.1_A1.js
 test262:test/language/expressions/array/11.1.4-0.js
 test262:test/language/expressions/arrow-function/ArrowFunction_restricted-properties.js
@@ -837,6 +846,7 @@ test262:test/language/expressions/conditional/S11.12_A1.js
 test262:test/language/expressions/delete/11.4.1-0-1.js
 test262:test/language/expressions/division/S11.5.2_A1.js
 test262:test/language/expressions/does-not-equals/S11.9.2_A1.js
+test262:test/language/expressions/dynamic-import/always-create-new-promise.js
 test262:test/language/expressions/equals/S11.9.1_A1.js
 test262:test/language/expressions/exponentiation/applying-the-exp-operator_A1.js
 test262:test/language/expressions/function/S10.1.1_A1_T2.js
@@ -844,6 +854,7 @@ test262:test/language/expressions/generators/arguments-with-arguments-fn.js
 test262:test/language/expressions/greater-than-or-equal/S11.8.4_A1.js
 test262:test/language/expressions/greater-than/11.8.2-1.js
 test262:test/language/expressions/grouping/S11.1.6_A1.js
+test262:test/language/expressions/import.meta/distinct-for-each-module.js
 test262:test/language/expressions/in/S11.8.7_A1.js
 test262:test/language/expressions/instanceof/S11.8.6_A1.js
 test262:test/language/expressions/left-shift/S11.7.1_A1.js
@@ -885,6 +896,9 @@ test262:test/language/future-reserved-words/_implements.js
 test262:test/language/global-code/S10.1.7_A1_T1.js
 test262:test/language/identifier-resolution/S10.2.2_A1_T1.js
 test262:test/language/identifiers/other_id_continue-escaped.js
+test262:test/language/import/dup-bound-names.js
+test262:test/language/import/import-attributes/json-extensibility-array.js
+test262:test/language/import/import-attributes/json-invalid.js
 test262:test/language/keywords/ident-ref-break.js
 test262:test/language/line-terminators/7.3-15.js
 test262:test/language/literals/bigint/binary-invalid-digit.js
@@ -893,6 +907,14 @@ test262:test/language/literals/null/S7.8.1_A1_T1.js
 test262:test/language/literals/numeric/7.8.3-1gs.js
 test262:test/language/literals/regexp/7.8.5-1.js
 test262:test/language/literals/string/S7.8.4_A1.1_T1.js
+test262:test/language/module-code/ambiguous-export-bindings/error-export-from-named-as.js
+test262:test/language/module-code/comment-multi-line-html-close.js
+test262:test/language/module-code/eval-rqstd-abrupt.js
+test262:test/language/module-code/import-attributes/allow-nlt-before-with.js
+test262:test/language/module-code/instn-named-bndng-dflt-fun-anon.js
+test262:test/language/module-code/namespace/Symbol.iterator.js
+test262:test/language/module-code/top-level-await/async-module-does-not-block-sibling-modules.js
+test262:test/language/module-code/top-level-await/rejection-order.js
 test262:test/language/punctuators/S7.7_A1.js
 test262:test/language/reserved-words/await-script.js
 test262:test/language/rest-parameters/array-pattern.js

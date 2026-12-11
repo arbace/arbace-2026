@@ -40,9 +40,10 @@ check_run() {
   # shards: round-robin over the cases (the files of a directory are alike in size)
   awk -F'\t' -v n="$jobs" -v w="$work/shards" '{ print > (w "/s" (NR % n)) }' "$work/cases.tsv"
   for s in "$work"/shards/s*; do
-    awk -F'\t' -v w="$work" '{ printf "%s\t%s\t%s/dump/%s.dump\n", $4, $5, w, $1 }' "$s" > "$s.dumps"
+    # a TypeScript unit read at its case's options (column 8, jsi's goal options after a comma: JSS46 (a))
+    awk -F'\t' -v w="$work" '{ printf "%s%s\t%s\t%s/dump/%s.dump\n", $4, ($8 != "" ? "," $8 : ""), $5, w, $1 }' "$s" > "$s.dumps"
     # TypeScript's units (not .d.ts) stripped by jsi too (§9.5), against the mirror in pass a
-    awk -F'\t' -v w="$work" '$4 == "ts" { printf "ts\t%s\t%s/strip/%s.dump\n", $5, w, $1 }' "$s" > "$s.strips"
+    awk -F'\t' -v w="$work" '$4 == "ts" { printf "ts%s\t%s\t%s/strip/%s.dump\n", ($8 != "" ? "," $8 : ""), $5, w, $1 }' "$s" > "$s.strips"
   done
   for s in "$work"/shards/s*[0-9]; do
     { "$exe" dump --batch "$s.dumps"; [ ! -s "$s.strips" ] || "$exe" strip --batch "$s.strips"; } &
@@ -50,7 +51,7 @@ check_run() {
   for s in "$work"/shards/s*[0-9]; do (cd "$root" && arbace_tool -m arbace.repr.js.check a "$s" "$work") & done; wait
   for s in "$work"/shards/s*[0-9]; do
     n=$(basename "$s")
-    awk -F'\t' 'NR == FNR { g[$1] = $4; next } $2 == "printed" { printf "%s\t%s/lines/%s.js\t%s/relines/%s.dump\tlines\n", g[$1], w, $1, w, $1 }' \
+    awk -F'\t' 'NR == FNR { g[$1] = $4 ($8 != "" ? "," $8 : ""); next } $2 == "printed" { printf "%s\t%s/lines/%s.js\t%s/relines/%s.dump\tlines\n", g[$1], w, $1, w, $1 }' \
       w="$work" "$s" "$work/a/$n.tsv" > "$s.relines"
     awk -F'\t' '$2 == "stripped" { printf "%s\t%s/stripped/%s.js\t%s/restrip/%s.dump\tlines\n", $5, w, $1, w, $1 }' \
       w="$work" "$work/s/$n.tsv" >> "$s.relines"

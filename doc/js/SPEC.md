@@ -240,7 +240,8 @@ parser (§5's declarations', contexts', classes' and most cover grammars'), are 
 
 A TypeScript case is one test file of `tests/cases/compiler` or `tests/cases/conformance`, split as TypeScript's harness splits it into
 units at its `// @filename:` lines; each unit is read alone, to a `js/Program` of its own. The options of the harness (`// @target:`,
-`// @module:` and the rest) are a case's and a unit's data, kept beside the forms in the units listing (`test/js/`'s), not in them. A
+`// @module:` and the rest) are a case's and a unit's data, kept beside the forms in the units listing (`test/js/`'s), not in them; a `.ts` unit is read at the
+ones its parser's verdict depends on (JSS46 (a), §9.4): `Options.Target` and `Options.Strict`. A
 unit's goal is its extension's: `.ts`, `.mts`, `.cts` TypeScript (`Options{TS}`), `.d.ts`, `.d.mts`, `.d.cts` a declaration file
 (`Options{TS, DTS}`: an ambient context throughout, read and printed only, never stripped), `.js` and its kin TypeScript's
 JavaScript units, out of JS2's check (their verdicts are `checkJSSyntax`'s, 8xxx, the checker's; JS1 reads JavaScript); `.json`,
@@ -347,9 +348,19 @@ assignment takes as its target (TS2501, TS2701 the checker's), isNextTokenOpenPa
 statement), nextIsParenthesizedArrowFunctionExpression and parseArrowFunctionExpressionBody's allowReturnTypeInArrowFunction (`a ? (b)
 => (c): d => e`), `yield` as a binding name in a generator in strict code (the binder's TS1212, TS1213), and scanEscapeSequence's TS1538
 (`\u{...}` in a pattern without the u or v flag); the two pretty baselines' units are rejections. The rest of reject-stricter, 3: two
-JSDoc types (`foo<?>`, `function(new: T)`) the baselines' parser read and typescript-go's at the pin does not, and `function*f(yield)`
-in a file the baseline's tsc reads as strict (alwaysStrict by default), JS2 as sloppy. Their stripped prints JavaScript rejects pass by
-four pairs of `test/js/ts-invalid-js.edn` (§9.6).
+JSDoc types (`foo<?>`, `function(new: T)`) the baselines' parser read and typescript-go's at the pin does not (n/a, JSS46 (a)), and
+`function*f(yield)` in a file the baseline's tsc reads as strict (alwaysStrict by default), JS2 as sloppy until JSS46 (a). Their stripped
+prints JavaScript rejects pass by four pairs of `test/js/ts-invalid-js.edn` (§9.6).
+
+A `.ts` unit is read at its case's options (JSS46 (a), the user 2026-12-11), jsi's goal `ts,OPTION...` (`jsi dump --batch`, `strip
+--batch`): `target=NAME`, the case's `@target` as typescript-go's `core.ScriptTarget`, against which the scanner checks a regular
+expression's flags (TS1501: `d` ES2022, `s` ES2018, `v` ES2024, typescript-go's `regExpFlagToFirstAvailableLanguageVersion`, which has
+no `u` or `y`) and named groups (TS1503, ES2018), its `checkRegularExpressionFlagAvailability` and `scanGroupName`'s check ported; and
+`strict`, tsc's alwaysStrict (`@alwaysStrict`, else `@strict`, else true, the baselines' default), the unit read as strict code from
+its start (`Options.Strict` with `TS`; a declaration file never). A case's option with variants (`@target: es5, es2015`) is read at
+the variant with the most parse errors, as the expectation joins every variant's baseline: its lowest target, and sloppy when a
+variant is. Each option-driven judgment has a control (`test/js/controls-read.txt`'s mode `options`): the unit read without the
+option must disagree with its expectation.
 
 ### 9.5 Stripping
 
@@ -360,8 +371,12 @@ expressions and type assertions removed; enums (numeric with their reverse mappi
 isolatedModules), namespaces with values, parameter properties and legacy decorators lowered; class fields with useDefineForClassFields'
 define semantics. Every TypeScript field of a kept node goes (§9.2's keywords, `:asi`, `:optional` but optional chaining's). The two
 strippers give equal forms on every TypeScript unit, and the stripped forms print as JavaScript JS1's reader reads back to the same
-forms (in the Module goal when they hold an import, an export or `import.meta`, else the Script goal). A declaration file is not
-stripped. The shapes, those tsc emits for its ESNext target where it lowers:
+forms (in the goal `arbace.repr.js.strip/goal` gives, as tsc emits the unit, JSS45 (c): the Module goal when tsc takes the
+unit for an external module, typescript-go's getExternalModuleIndicator: an import or export declaration, an export modifier, `export
+=`, `import x = require(...)`, `import.meta`, or the case's module options forcing it, `@moduleDetection: force` or auto with a `.mts`
+or `.cts` unit, or when the stripped forms hold an import or an export; else the Script goal; a unit tsc emits as CommonJS, AMD, UMD
+or System runs in a function, strict, and the Module goal is the reader's goal closest to it; the control `goal-syntax` of
+`test/js/controls-print.txt` reads one by the stripped forms' own import or export). A declaration file is not stripped. The shapes, those tsc emits for its ESNext target where it lowers:
 
 - An assertion's removal (`<T>`, `as`, `satisfies`, `!`, an instantiation's type arguments) parenthesizes the object, function or
   class expression at the head of what it leaves, walked to as TypeScript's getLeftmostExpression walks (a member's object, a
@@ -423,7 +438,7 @@ proposal (`import defer`, `import.defer`; features.edn's import-defer, outside t
 recorded (§6's rule for an excluded feature). The negative controls are data (queue 663): `test/js/controls-read.txt` (the read level's: a mutated original, a
 unit that reads presented as rejected, a fixture judged without JSS40's rule, a unit that passes by its rejection judged as if its
 baselines had none) and `test/js/controls-print.txt` (the print level's: the strip against a perturbed mirror, against the mirror without
-a transform, an `invalid-js` or `invalid-ts` unit judged without its pair's code), `ID SUBJECT MODE [ARG]` a line, as the other crops';
+a transform, an `invalid-js` or `invalid-ts` unit judged without its pair's code, a stripped print read in the goal of its own import or export), `ID SUBJECT MODE [ARG]` a line, as the other crops';
 the check runs or judges each line whose subject is one of its cases, a `_control/` line must be caught and a `_check/` line pass, and
 a line whose subject is not a case of a planned corpus fails it. The counts, the strip's among them, are `test/js/ts-results.edn`'s;
 `--record` also writes `test/js/ts-strip-errors.edn`, the units of `strip-error` and `invalid-ts` with their messages (the REAP
@@ -1749,6 +1764,59 @@ name declared twice, `with (1) return;`, `export * from` a name inside a namespa
 module detection makes the file sloppy or a module where the strip's import-or-export rule does not), so they stay `:strip-known` with
 their reasons. The negative controls are `test/js/controls-read.txt` and `controls-print.txt` (§9.6).
 
+The read level's last classes (queue 663's row, doc/js/ROW.md on its branch line), raised after JSS39-JSS42 were built and ruled the
+same day:
+
+- **JSS43 the strip's `invalid-ts`** (39 refusals of both strippers where tsc itself reports the construct, §9.6). (a) Verdict
+  agreements, as `invalid-js`'s are: the unit passes; (b) failures until the strip lowers them. *Recommended: (a)*.
+- **JSS44 the 4 refusals in `:strip-known` whose tsc emit is invalid JavaScript** (`'use strict'` over non-simple parameters at tsc's
+  target ES2015, two units; `import()` and `import('0', {}, {})`, which tsc reports only as a message, TS1450, two units). (a) n/a:
+  tsc accepts them and emits them unchanged, invalid JavaScript, so there is no lowering to copy; (b) refusals kept as failures.
+  *Recommended: (a)*.
+- **JSS45 the strip's 7 other `:strip-known` units** (its stripped print JavaScript rejects where tsc reports nothing). (a) Built:
+  the strip chooses script or module as tsc does; (b) n/a, early errors tsc does not report; (c) split: the 3 that depend on the
+  module options (`@module`, module detection: `topLevelVarHoistingCommonJS.ts`, `usingDeclarationsTopLevelOfModule.2.ts`,
+  `usingDeclarations.14.ts`) built, the strip reading the case's module options and emitting a script or a module as tsc does; the 4
+  early errors tsc does not report (a `catch` pattern redeclared by `var`, a name declared twice, `with (1) return;`, `export * from`
+  a namespace's name) n/a. *Recommended: (c)*.
+- **JSS46 TypeScript's cases at their options** (`test/js/ts-known.edn`'s accept-regex, 15: TS1501 and TS1503, a regular expression's
+  flag or construct not available at the case's `@target`; manual, 6: a unit outside the program, `ignoreDeprecations`; and
+  reject-stricter's `function*f(yield)`, read as sloppy where the baseline's tsc reads the file as strict; reject-stricter's 2 JSDoc
+  types, `foo<?>` and `function(new: T)`, which typescript-go's parser at the pin rejects too). (a) Built: the judge reads each
+  case's `@target` (and the other options TS1501 and TS1503 depend on) and `@strict`, the reader runs at them, and every
+  option-driven judgment has a control (the same case judged at ESNext, or without `@strict`, must disagree where tsc's option
+  diagnostic applies); the 2 JSDoc types n/a (the port follows typescript-go); (b) all n/a as option errors. *Recommended: (a)*.
+
+**Ruled** (the user, 2026-12-11): **JSS43 (a)**: the strip's `invalid-ts` units are verdict agreements, as `invalid-js`'s are (so
+built since JSS42). **JSS44 (a)**: the 4 refusals whose tsc emit is invalid JavaScript are n/a (`:strip-tsc-emit`). **JSS45 (c)**:
+the 3 module-option units built, the 4 early errors tsc does not report n/a. **JSS46 (a)**: TypeScript's cases judged and read at
+their options, `@target` and `@strict`, each option-driven judgment with a control; the 2 JSDoc types n/a.
+
+**As built: JSS43-JSS46** (queue 663, 2026-12-11). JSS43 (a) needed nothing: the strip's 39 `invalid-ts` refusals were verdict
+agreements since JSS42. JSS44 (a): the 4 refusals whose tsc emit is invalid JavaScript stay `:strip-known`, their reasons citing the
+ruling (the row's `:strip-tsc-emit`, n/a). JSS46 (a): a `.ts` unit is read at its case's `@target` and strictness (§9.4): typescript-go's
+`checkRegularExpressionFlagAvailability` and the named group's target check ported into the pattern's validator (go/arbace/js's
+`regexp.go`, `Options.Target`), `Options.Strict` now honoured with `TS` (alwaysStrict), jsi's batch goals `ts,strict,target=NAME`
+(`goalOpts`), the plan's options from the case's settings (`arbace.repr.js.check`'s `ts-read-options`). Of the 22 units the ruling
+names, 2 pass: `doYouNeedToChangeYourTargetLibraryES2016Plus.ts` (TS1503, named groups at es2015, rejected now as its baseline is) and
+`FunctionDeclaration5_es6.ts` (`function*foo(yield)` read as strict, accepted as tsc's parser accepts it; its stripped print is
+`invalid-js` with TS1212); no other unit's verdict changed (pass/read 13,660 to 13,661, pass/rejected 748 to 749, known 73 to 71). The
+2 JSDoc types are n/a (their reasons begin `n/a (JSS46 (a)`). The other 20 are not reached by the options as typescript-go's parser
+takes them, which the port follows: the 14 `unicodeExtendedEscapesInRegularExpressions` units' only error is TS1501 on the `u` flag at
+es5, which the baselines' tsc checks and typescript-go's scanner at the pin does not (its table holds `d`, `s` and `v`; typescript-go
+has no ES5 target, TS5108); the 4 TS2880 units (`ignoreDeprecations: 6.0`): typescript-go's parser raises TS2880 on `assert` whatever
+the options; the 2 `duplicatePackage` units are outside the program by module resolution, no option of the reader's. Their reasons
+say so and end "needs a ruling". The controls: `_control/ts-at-esnext` (doYouNeed... read with no options, accepted) and
+`_control/ts-sloppy` (FunctionDeclaration5_es6 read without `strict`, TS1359), each held, with their `_check/` lines. JSS45 (c): the 4
+early errors are n/a (their reasons begin `n/a (JSS45 (c)`); the strip's goal is `strip/goal` (§9.5: tsc's external-module indicator
+and the module options' force, `ts-module-force?`), and of the 3 units `usingDeclarationsTopLevelOfModule.2.ts` passes (`export =`
+makes it an external module, read in the module goal; control `_control/goal-syntax`, held). The other 2 are tsc's own emit invalid
+JavaScript under their module options, as JSS44 (a)'s 4: `topLevelVarHoistingCommonJS.ts` is an external module tsc emits as
+strict CommonJS (its transform's `"use strict"`, outside the pinned trees) holding `with`; `usingDeclarations.14.ts` is a script for
+typescript-go's module detection (`@module: esnext`, auto, a `.ts` unit) and tsc emits its top-level `using` unchanged. Their reasons
+begin "module options built (JSS45 (c)), tsc's own emit invalid JavaScript" and end "needs a ruling". The record: strip known 11 to
+10, invalid-js 455 to 456; test262's read record unchanged; jsi's selfcheck, eval record and lower-check held.
+
 **As built: JS5.1** (queue 663, 2026-12-11). Generators run on a one-shot coroutine (rt's `coro.ae` over Go's `iter.Pull`): [[Call]]
 of a generator function starts its whole body on it, FunctionDeclarationInstantiation included, and `js.generator-start` makes the
 generator object (OrdinaryCreateFromConstructor with %GeneratorPrototype%), hands it out and suspends in suspended-start; `js.yield`
@@ -1977,3 +2045,28 @@ atmCannotBlock), 8,517 cases, 354 controls held (13 new controls with their 13 c
 families by JS4.6's rule (909 IDs), no run with an agent, a sleep or a timer among them. At review, on all eight cores: the
 selfcheck (8,517 cases, 354 controls held), the eval level twice (each the record row for row), the essential subset (909) and
 lower-check passed.
+
+**As built: JS5.7** (queue 663, 2026-12-11). ECMAScript modules, whole. rt's Module Records (`module.ae`): Source Text, Cyclic and
+synthetic ones (a JSON module, CreateDefaultExportSyntheticModule over the realm's JSON.parse); LoadRequestedModules with
+InnerModuleLoading and ContinueModuleLoading (an unsupported attribute key a SyntaxError before the host is asked), Link with
+InnerModuleLinking and InitializeEnvironment, Evaluate with InnerModuleEvaluation, ExecuteModule and top-level await's
+ExecuteAsyncModule (the body on a coroutine as AsyncBlockStart runs one), GatherAvailableAncestors and AsyncModuleExecutionFulfilled
+and Rejected; GetExportedNames and ResolveExport (cycles, ambiguity, indirect entries, `export * as ns`, a re-exported namespace
+import an indirect entry of import name all); GetModuleNamespace and the module namespace exotic object (`namespace.ae`: every
+internal method, a null [[Prototype]], never extensible, @@toStringTag "Module", the exports sorted by code units, [[Get]] of a
+binding in its TDZ a ReferenceError). Lower reads ParseModule's entries into js.module-body's attributes (`lower/module.ae`) and
+keeps every binding of the module scope in a cell that rt makes, in its TDZ, with the record, so that an importer linked first in a
+cycle binds to it: InitializeEnvironment gives each import slot its exporter's own cell (live, immutable, its TDZ the exporter's),
+runs the vars' and the functions' instantiation and stops at js.module-body, whose region ExecuteModule runs; a module a direct eval
+may reach runs both halves in a js.scope-record whose bindings are those cells (`:cell-slots`, PerformEval's module Environment
+Record). import() is EvaluateImportCall with its options' `with` read in order and ContinueDynamicImport, every phase's error a
+rejection; import.meta one object a module with a null prototype (HostGetImportMetaProperties: none). jsi's host (`modhost.ae`):
+HostLoadImportedModule resolves a relative specifier against its referrer's file within the test's directory, one record a file and
+type a realm, `type: "json"` the one type, a missing file, another type or a bare specifier a TypeError; test262's module files run
+in the module goal (their harness as scripts first), a resolution negative judged as a load or link error (`unresolved TYPE`),
+QuickJS's test_cyclic_import.js judged by ECMA-262 (it completes) and its front matter's negative a design class (JSS38 (a)). The
+eval level: 1,845 module rows run, 1,831 pass, two wait for Date, 12 are explicit resource management's; pass 73,817 to 75,649. The
+selfcheck: `test/js/jsi/modules.txt` (309 cases, ops modSrc, modRun, modLoad, modLink, modEval, modState); 10 selfcheck and 13 eval
+controls; the essential subset 909 to 927 IDs. The eval level's wall at `--jobs 6` went from 51 s to 52-53 s. At review: the
+selfcheck (8,826 cases, 364 controls held), the eval level (the record row for row, 44 controls held), the essential subset (927)
+and lower-check passed on all eight cores.

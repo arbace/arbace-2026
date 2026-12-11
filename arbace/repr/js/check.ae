@@ -106,6 +106,47 @@
   {"tsx" "tsx: JSX parked (JSS1)" "jsx" "jsx: JSX parked (JSS1)" "json" "json: not a program"
    "js" "js: TypeScript's JavaScript units (checkJS syntax), not in JS2" "other" "other: no TypeScript or JavaScript extension"})
 
+
+;; a TypeScript unit's options (JSS46 (a), JSS45 (c), the user 2026-12-11): the case's settings, jsi ts-units' CASE-SETTINGS column
+;; (every `// @name: value` line of the case, names lowercased, `;` between them, a value's variants by commas)
+
+(defn ts-settings
+  "a case's settings: option name -> its values (variants), lowercased and trimmed"
+  [^String s]
+  (into {} (for [^String kv (.split s ";")
+                 :let [[k v] (vec (.split kv "=" 2))]
+                 :when v]
+             [(.toLowerCase ^String k) (mapv #(.toLowerCase (.trim ^String %)) (.split ^String v ","))])))
+
+(def ^:private ts-targets
+  "typescript-go's core.ScriptTarget by @target's names (internal/core/compileroptions.go at the pin), with the name jsi reads"
+  {"es5" [1 "es5"] "es6" [2 "es2015"] "es2015" [2 "es2015"] "es2016" [3 "es2016"] "es2017" [4 "es2017"] "es2018" [5 "es2018"]
+   "es2019" [6 "es2019"] "es2020" [7 "es2020"] "es2021" [8 "es2021"] "es2022" [9 "es2022"] "es2023" [10 "es2023"]
+   "es2024" [11 "es2024"] "es2025" [12 "es2025"] "esnext" [99 "esnext"]})
+
+(defn ts-read-options
+  "a .ts unit's reader options, jsi's goal options (goalOpts): strict when tsc reads the unit as strict code, alwaysStrict (the
+  case's @alwaysStrict, else its @strict, else true: the baselines' tsc's default), and target=NAME, its @target (none when the
+  target checks nothing, ES2025 and later). The expectation joins every variant's baseline (§9.4), so a setting with variants is
+  read at the variant with the most parse errors: the lowest target, sloppy when a variant is (the parser's TS1359 for `yield`
+  in a generator is sloppy code's alone); `*` and unknown names count as no target"
+  ^String [settings]
+  (let [sv (or (settings "alwaysstrict") (settings "strict") ["true"])
+        strict? (every? #(= "true" %) sv)
+        ts (keep ts-targets (settings "target"))
+        [rank nm] (when (seq ts) (apply min-key first ts))]
+    (apply str (interpose "," (concat (when strict? ["strict"]) (when (and rank (< rank 12)) [(str "target=" nm)]))))))
+
+(defn ts-module-force?
+  "whether the case's module options make the unit an external module whatever it holds, typescript-go's
+  GetExternalModuleIndicatorOptions (internal/ast/parseoptions.go at the pin): moduleDetection force, or auto (the default) and a
+  .mts or .cts unit (isFileForcedToBeModuleByFormat's extensions; the implied format of a .ts unit under node16 to nodenext
+  needs its package.json, which the reader does not resolve)"
+  [settings ^String unit]
+  (let [md (settings "moduledetection")]
+    (boolean (or (and md (every? #(= "force" %) md))
+                 (and (or (nil? md) (every? #(= "auto" %) md))
+                      (or (.endsWith unit ".mts") (.endsWith unit ".cts")))))))
 ;; ---------------------------------------------------------------------------------------------------------------
 ;; plan
 
@@ -135,7 +176,7 @@
         cases (java.util.ArrayList.)
         classed (StringBuilder.)
         ts-errors (StringBuilder.)
-        add (fn [corpus path goal file expect group] (.add cases [corpus path goal file expect group]))]
+        add (fn [corpus path goal file expect group & [opts force]] (.add cases [corpus path goal file expect group (or opts "") (or force "")]))]
     (doseq [^String spec specs
             :when (.startsWith spec "typescript=")]
       ;; typescript=BASELINES=UNITS: the units jsi ts-units wrote, each case's baselines its expectations
@@ -148,13 +189,15 @@
                 names (map #(nth % 2) us)
                 exp (ts-expected (idx (baseline-key (base-name case-path))) names codes)
                 all-errors (ts-expected (idx (baseline-key (base-name case-path))) names (constantly true))]
-            (doseq [[_ i nm kind file] us
+            (doseq [[_ i nm kind file _ settings] us
                     :let [path (str case-path "|" nm)]]
               (if-let [why (ts-out-of-scope kind)]
                 (.append classed (row corpus path "out-of-scope" why))
                 (let [cs (exp nm)]
                   (when-let [es (seq (all-errors nm))] (.append ts-errors (row path (apply str (interpose "," es)))))
-                  (add corpus path kind file (if (seq cs) (str "TS" (apply str (interpose "," cs))) "ok") ""))))))))
+                  (add corpus path kind file (if (seq cs) (str "TS" (apply str (interpose "," cs))) "ok") ""
+                       (when (= kind "ts") (ts-read-options (ts-settings (or settings ""))))
+                       (when (and (= kind "ts") (ts-module-force? (ts-settings (or settings "")) nm)) "force")))))))))
     (doseq [^String spec specs
             :when (not (.startsWith spec "typescript="))]
       (let [[corpus root lst] (vec (.split spec "=" 3))]
@@ -187,21 +230,26 @@
                 (test-case)
                 (do (add corpus path "script" file "either" path) (add corpus path "module" file "either" path))))))))
     ;; the negative controls, test/js/controls-read.txt's and controls-print.txt's lines whose subject is a planned case: those
-    ;; that run are cases of the corpus control (mutated: the subject's :full print compared with a mutated copy of its text;
-    ;; negative: the subject, which reads, presented as a negative test; strip-perturbed: its strip against a perturbed mirror;
-    ;; without T: against the mirror without its transform T), the others the judge's (control-lines)
-    (let [by-subject (into {} (for [[c p g f] cases] [(str c ":" p) [g f]]))]
+    ;; that run are cases of the corpus control, read at the subject's options (mutated: the subject's :full print compared with a
+    ;; mutated copy of its text; negative: the subject, which reads, presented as a negative test; options OPTS: the subject read at
+    ;; the options OPTS, `-` none, against its own expectation, JSS46 (a); strip-perturbed: its strip against a perturbed mirror;
+    ;; without T: against the mirror without its transform T; goal-syntax: its stripped print read in the goal its own import or
+    ;; export gives, without tsc's external-module indicator and the case's module options, JSS45 (c)), the others the judge's
+    ;; (control-lines)
+    (let [by-subject (into {} (for [[c p g f e _ o m] cases] [(str c ":" p) [g f e o m]]))]
       (doseq [[id subject mode arg] (control-lines)
-              :let [[g f] (by-subject subject)]
+              :let [[g f e o m] (by-subject subject)]
               :when g]
         (case mode
-          "mutated" (add "control" id g f "control-mutated" subject)
-          "negative" (add "control" id g f (if (#{"ts" "dts"} g) "TS1005" "SyntaxError") subject)
-          "strip-perturbed" (add "control" id g f "control-strip" subject)
-          "without" (add "control" id g f (str "control-without:" arg) subject)
+          "mutated" (add "control" id g f "control-mutated" subject o m)
+          "negative" (add "control" id g f (if (#{"ts" "dts"} g) "TS1005" "SyntaxError") subject o m)
+          "options" (add "control" id g f e subject (if (= arg "-") "" arg) m)
+          "strip-perturbed" (add "control" id g f "control-strip" subject o m)
+          "without" (add "control" id g f (str "control-without:" arg) subject o m)
+          "goal-syntax" (add "control" id g f "control-goal" subject o m)
           nil)))
     (js/spit-text (str work "/cases.tsv")
-                  (apply str (map-indexed (fn [i [c p g f e gr]] (row i c p g f e gr)) cases)))
+                  (apply str (map-indexed (fn [i [c p g f e gr o m]] (row i c p g f e gr o m)) cases)))
     (js/spit-text (str work "/classed.tsv") (str classed))
     (js/spit-text (str work "/ts-errors.tsv") (str ts-errors))
     (println (str "repr-js check: " (count cases) " cases planned"))))
@@ -220,9 +268,11 @@
 (defn- strip-case
   "a TypeScript case's strip (§9.5): jsi's (WORK/strip/ID.dump) against the mirror's, arbace.repr.js.strip, on the read forms
   f: [STATUS DETAIL DIGEST GOAL], STATUS stripped (the two equal, their :lines print in WORK/stripped/ID.js, DIGEST the
-  canonical text's, GOAL the one JavaScript reads it in: module with an import or an export, else script), strip-error (both refuse it, DETAIL the message), differ or crash; a control's mirror perturbed (an empty statement
+  canonical text's, GOAL the one JavaScript reads it in, strip/goal's: module when tsc takes the unit for an external module, its
+  source's indicator or force, the case's module options forcing it, or when the stripped forms hold an import or an export, else
+  script; a control-goal control the stripped forms' own import or export alone), strip-error (both refuse it, DETAIL the message), differ or crash; a control's mirror perturbed (an empty statement
   appended to the program, expect control-strip; or the mirror without a transform, control-without:T, binding strip's *without*)"
-  [work id f expect]
+  [work id f expect force]
   (try
     (let [g (js/read-dump (js/slurp-text (str work "/strip/" id ".dump")))
           without (when (.startsWith ^String expect "control-without:") #{(keyword (subs expect 16))})
@@ -237,7 +287,9 @@
             (js/error? m) ["differ" (str "mirror: " (nth m 2) "; jsi strips it") ""]
             :else (let [cg (js/canonical g)]
                     (if (= cg (js/canonical m))
-                      (let [goal (if (strip/module? g) "module" "script")]
+                      (let [goal (if (= expect "control-goal")
+                                   (if (strip/module? g) "module" "script")
+                                   (strip/goal f g force))]
                         (js/spit-text (str work "/stripped/" id ".js") (js/lines-text g))
                         ;; the forms JavaScript's read must give: the program's goal the one it reads in
                         ["stripped" "" (sha256 (js/canonical (apply list (first g) (keyword goal) (drop 2 g)))) goal])
@@ -252,11 +304,11 @@
   (let [sb (StringBuilder.)
         ss (StringBuilder.)]
     (doseq [l (lines-of shard)]
-      (let [[id _ _ goal file expect] (tsv l)
+      (let [[id _ _ goal file expect _ _ force] (tsv l)
             r (try
                 (let [f (js/read-dump (js/slurp-text (str work "/dump/" id ".dump")))]
                   (when (and (= goal "ts") (not (js/error? f)))
-                    (let [[s d g gl] (strip-case work id f expect)]
+                    (let [[s d g gl] (strip-case work id f expect (= force "force"))]
                       (.append ss (row id s (.replace ^String d "\n" " ") g (or gl "")))))
                   (if (js/error? f)
                     ["rejected" (str (second f) (when-let [c (js/opt f :code)] (str " TS" c)) ": " (nth f 2)) ""]
@@ -412,10 +464,13 @@
         verdict (fn [[id c p g _ e gr]]
                   (let [[k x y] (outs id)]
                     (case e
-                      "ok" (if (= k :read) :pass :fail)
+                      ;; (a control of mode options whose subject must read: read at its options, it must be rejected without them)
+                      "ok" (if (= k :read) (if (= c "control") :control-passed :pass) (if (= c "control") :control-held :fail))
                       "control-mutated" (if (= k :read) :control-passed :control-held)
                       "control-strip" (if (= "differ" (first (strip-out id))) :control-held :control-passed)
                       ("control-without:ns-patterns") (if (= "differ" (first (strip-out id))) :control-held :control-passed)
+                      ;; the goal by the stripped forms' own import or export: its print must be rejected in it
+                      "control-goal" (if (= "reread" (first (strip-out id))) :control-held :control-passed)
                       "either" :either
                       (if (= k :rejected)
                         (if (expected-rejection? e x) (if (= c "control") :control-passed :pass) :fail)

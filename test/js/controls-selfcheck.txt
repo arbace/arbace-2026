@@ -426,3 +426,17 @@ _check/atm-wait-shared-only atomics:wt-non-shared self
 _check/atm-report-once atomics:ag-getreport-once self
 _check/atm-cannot-block-throws atomics:wt-cannot-block self
 _check/atm-notify-wakes atomics:ag-wait-notified self
+# modules (JS5.7's cases, test/js/jsi/modules.txt): an evaluation order, a phase and a namespace's key order judged against a
+# changed expected value (the TLA sibling's order as if the importer waited for every dependency at once, a link error as
+# the evaluation's throw, a load error as a link error, the keys in source order): each must fail, so the case's EXPECTED is
+# what the check compares.
+_control/mod-tla-order-changed modules:mod-tla-sibling-runs-first expect "a1,a2,b,main"
+_control/mod-link-error-as-throw modules:mod-link-missing-name expect throws SyntaxError
+_control/mod-load-error-as-link modules:mod-load-missing expect unresolved SyntaxError
+_control/mod-ns-keys-source-order modules:mod-ns-keys-sorted expect "c,a,b"
+_control/mod-cycle-tdz-as-undefined modules:mod-cycle-let-tdz expect completed
+_check/mod-tla-order modules:mod-tla-sibling-runs-first self
+_check/mod-link-error modules:mod-link-missing-name self
+_check/mod-load-error modules:mod-load-missing self
+_check/mod-ns-keys modules:mod-ns-keys-sorted self
+_check/mod-cycle-tdz modules:mod-cycle-let-tdz self
