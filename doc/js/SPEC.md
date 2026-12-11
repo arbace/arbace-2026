@@ -1567,3 +1567,96 @@ scope); Annex B's `language/` and core built-ins in JS4's record (§11.7.4: slop
 JS6's files as planned `:skip` rows rather than unrecorded (§11.7.3: "each case passes or is classed", and JS5 flips them in place);
 the inventory in `test/js/` until CRS22 places inventories (§11.2.5); the dialect's spelling ahead of CR1 (§11.2.6, JSS29 (c)'s
 mitigation, the user's ruling). The survey's §15 row for JS4 ("values (wai's moved)", 15-25 days) is read through §11.5.5 and §11.8.
+
+## 12. JS5: the language (write-ahead)
+
+**Write-ahead** (queue 663, 2026-12-11, before any of JS5's code): JS5's slices in the order of JS4.6's re-estimate (§11.8, "As
+built: JS4.6"), each with what it adds, what it brings into the eval level's plan, its controls and its estimate. The design is
+§11's: a generator's, async function's and async generator's body on a one-shot coroutine (§11.4.4), the job queue and the host's
+hooks (§11.4.4, §11.5.4), the cases' shape (§11.6), the records and the classes (§11.7.3). Each slice lands as JS4's did
+(§11.8's opening): its check green against its record, every row passing or in a class, its controls failing as they must, this
+section brought in step with an "As built" paragraph, the seven keys unchanged. The order is JS4.6's: suspension first (async needs
+the coroutine and Promise needs nothing else), then the language's last construct (private names), then the built-ins from the
+smallest to the largest, BigInt before the buffers (BigInt64Array and Atomics on them need it), modules after them (a module's tests
+use every other construct).
+
+### 12.1 The slices
+
+| slice | adds | brings into the eval plan | controls | estimate |
+|---|---|---|---|---:|
+| **JS5.1** generators | `js.generator-start` and `js.yield` on the coroutine (§11.4.4), GeneratorStart, GeneratorResume, GeneratorResumeAbrupt and GeneratorValidate (§27.5), `yield*` with IteratorClose, %GeneratorFunction%, %GeneratorFunction.prototype%, %GeneratorPrototype%, CreateDynamicFunction's generator kind, generator methods; a suspended coroutine released at a run's end and when its generator is collected | `built-ins/GeneratorFunction` 23, `built-ins/GeneratorPrototype` 61; the `:js5` "generators" rows (4,905) and "generator function objects" rows (188) run; QuickJS's `test_language` (its async parts JS5.2's) | own verdicts `test/js/jsi/generators.txt` (resumption order, each state's `return` and `throw`, `yield*` logged, `finally` on `return()`, re-entrancy, another realm's GeneratorFunction) with about 8 controls | 2-3 |
+| **JS5.2** Promise and async | Promise (§27.2) with the job queue drained by the host (HostEnqueuePromiseJob, JSS12 (a)), `js.await` on the coroutine, async functions, async arrows and methods, async generators with their queue (§27.6), `for await`, %AsyncFromSyncIteratorPrototype%, %AsyncIteratorPrototype%, `Array.fromAsync`; test262's async harness (the `async` flag: `doneprintHandle.js`'s `$DONE` and its printed `Test262:AsyncTestComplete`, `asyncHelpers.js`) | `built-ins/{Promise 732, AsyncFunction 18, AsyncGeneratorFunction 23, AsyncGeneratorPrototype 48, AsyncIteratorPrototype 13, AsyncFromSyncIteratorPrototype 38}`: 872; the "async" rows (11,554) and "async function objects" (30) | a `$DONE`-less async run judged as passing (must fail); a job queue left undrained (must fail) | 4-6 |
+| **JS5.3** private names and static blocks | `#x` fields, methods and accessors, static ones, `#x in o`, the brand checks, PrivateEnvironment records in lower and the machine (the `js.pending` of JS4 replaced by ops), static blocks' corners | the "private names" rows (5,741) | a private name read through another class's instance (must fail) | 2-3 |
+| **JS5.4** collections and weak references | Map, Set (with `set-methods`), WeakMap, WeakSet, their iterators, `upsert`, WeakRef, FinalizationRegistry with its cleanup job, `symbols-as-weakmap-keys`, `$262.gc` live | `built-ins/{Map 204, MapIteratorPrototype 11, Set 383, SetIteratorPrototype 11, WeakMap 141, WeakSet 85, WeakRef 29, FinalizationRegistry 47}`: 911; the features' rows elsewhere | a WeakRef kept alive across `gc` (must fail) | 2-3 |
+| **JS5.5** BigInt | BigInt's operations (§6.1.6.2, `math/big`), the constructor and prototype, BigInt literals' and mixed operators' TypeErrors, `asIntN`, `asUintN` | `built-ins/BigInt` 77; the "BigInt" rows (476); QuickJS's `test_bigint` | a mixed `1n + 1` judged as completing (must fail) | 1-2 |
+| **JS5.6** buffers, typed arrays, Atomics | ArrayBuffer (resizable, `transfer`), SharedArrayBuffer, DataView, %TypedArray% and its eleven constructors with Float16Array, the integer-indexed exotic object, `uint8array-base64`, Atomics with agents (`$262.agent` on goroutines, one agent each, a SharedArrayBuffer's memory shared; `Atomics.wait` and `notify`), `$262.detachArrayBuffer` | `built-ins/{ArrayBuffer 221, SharedArrayBuffer 104, DataView 560, TypedArray 1,453, TypedArrayConstructors 744, Uint8Array 70, Atomics 389}`, `annexB/built-ins/TypedArrayConstructors` 1: 3,542; the "TypedArray" (136) and "resizable-arraybuffer" (168) rows; `CanBlockIsTrue` (jsi's main agent can block) | a detached buffer read as attached (must fail); an agent's report judged against another's | 5-7 |
+| **JS5.7** modules | Module Records (§16.2: Source Text, Cyclic, the linking and evaluation with top-level await), `import()`, `import.meta`, JSON modules and import attributes, HostLoadImportedModule over the test's directory, the `module` flag's runs, `resolution` negatives | the "modules" rows (1,845: `language/{module-code, import, export}`, `dynamic-import`, `import.meta`, `top-level-await`); QuickJS's `test_cyclic_import` (JSS38) | a module run as a script (must fail); a `resolution` negative judged as `parse` | 2-4 |
+| **JS5.8** iterator helpers and the rest | %Iterator% and its helpers (§27.1), `iterator-sequencing`, `joint-iteration`, explicit resource management (`using`, `await using`, DisposableStack, AsyncDisposableStack, SuppressedError), every other `:js5` row left; QuickJS's `test_builtin` (JSS37) | `built-ins/{Iterator 684, DisposableStack 93, AsyncDisposableStack 104, SuppressedError 22}`: 903; the "explicit-resource-management" rows (223) | a disposal order reversed (must fail) | 2-3 |
+| **JS5.9** JS5's exit | the record over test262 whole in JS5's scope (§12.3), `test/harness` (117 files) among it; `:js5` removed from `test/js/divergences-eval.edn`; the essential subset again; JS6's re-estimate | every row passing or in a design class | all of the above held together | under 1 |
+
+**JS5, estimated**: 20-31 working days (JS4.6's), the slices' sum; the directories not yet in the plan add about 6,400 files (the
+built-ins' above: 84 + 872 + 911 + 77 + 3,542 + 903 = 6,389).
+
+### 12.2 How `:js5` shrinks
+
+The `:js5` rows by reason at JS4's exit, and the slice that turns each into runs:
+
+| reason (the plan's or a run's) | rows | slice |
+|---|---:|---|
+| async (the flag, the features, the directories) | 11,554 | JS5.2 |
+| private names | 5,741 | JS5.3 |
+| generators (the feature, `generators/` and `yield/`) | 4,905 | JS5.1 |
+| modules | 1,845 | JS5.7 |
+| BigInt | 476 | JS5.5 |
+| explicit-resource-management | 223 | JS5.8 |
+| generator function objects (a run that made one) | 188 | JS5.1 |
+| resizable-arraybuffer | 168 | JS5.6 |
+| TypedArray | 136 | JS5.6 |
+| async function objects | 30 | JS5.2 |
+| Map, Set, the weak ones, Promise, the arrays (a few each) | about 170 | JS5.2, JS5.4, JS5.6 |
+
+A slice removes its rule from `bin/lib/jsi/check.bash`'s plan (the rules run in order, modules, async, private names, generators,
+the built-ins' features, so a file of two later features keeps the first rule's reason: an async generator stays JS5.2's after
+JS5.1) and its `JS5` notes and aborts from rt (`ops_later`, `makeFunction`'s note, `missing`'s entries for its built-ins); its rows
+then run, each passing, or failing with a reason a class holds (a design class with its decision, or `:js5`/`:js6` when the run
+reaches a later slice's construct or built-in, which the reason names). JS5.9 removes `:js5` as JS4.6 removed `:js4-later`: a JS5
+reason is then a row no class holds.
+
+### 12.3 What the record covers
+
+§11.7.4's directories, then each slice's: JS5.1 `built-ins/GeneratorFunction` and `built-ins/GeneratorPrototype`, and the generator
+files of `language/` and of the built-ins' directories already planned (their `:skip` rows become runs in place); JS5.2-JS5.8 the
+directories of §12.1's table; JS5.9 `test/harness`. **JS5's exit** (the survey's §15 row): test262 whole but `built-ins/RegExp`,
+`built-ins/Date`, `intl402` and the parked features (`test/js/features.edn`'s `:out-of-scope`, and `:pending` Temporal, JS6T's):
+each case passes or is classed; QuickJS's `test_builtin`, `test_bigint` and `test_cyclic_import` pass. "Whole" is read as
+`test/language`, `test/built-ins`, `test/annexB` and `test/harness`; `test/staging` is JSS36's. RegExp's and Date's own rows stay
+`:js6`.
+
+### 12.4 Decided here (design choices, each argued where it is built)
+
+- A generator's whole body runs on its coroutine, its prologue (FunctionDeclarationInstantiation) included: `js.generator-start` is
+  the first suspension and [[Call]] returns the object it makes, so lower and the dialect stay as JS4.2a made them (§11.2.3).
+- A suspended coroutine whose generator is unreachable is stopped (its stack unwound without running a `finally`, as ECMA-262 never
+  resumes it) at the agent's next safe point, and every one left is stopped when the run ends: no goroutine outlives its run.
+- Agents (JS5.6) are goroutines over one shared memory, each with its own realm and register; jsi's main agent can block
+  (`CanBlockIsTrue` runs, `CanBlockIsFalse` a design class: the host's choice, §9.7's [[CanBlock]]).
+- `test/harness`'s 117 tests (the harness's own) join at JS5.9, as part of "test262 whole".
+
+### 12.5 Questions for the user
+
+- **JSS36 `test/staging`** (1,487 files: SpiderMonkey's `staging/sm` 1,406 with its own shell harness, the rest proposals' tests not
+  yet reviewed into `test/`). (a) Out of JS5's record; revisited at JS6's exit; (b) in JS5's record, classed where its shell
+  functions are missing; (c) `staging/sm` out, the other 81 in. *Recommended: (a)*: staging is test262's waiting room, its tests
+  move into `test/` as they are reviewed, and `staging/sm` needs a SpiderMonkey shell's host.
+- **JSS37 QuickJS's `test_builtin`** at JS5's exit: it calls `test_date` and `test_regexp` (Date and RegExp's matcher, JS6's),
+  QuickJS's host globals (`qjs --std`) `std` (`std.gc`) and `os` (`os.setTimeout`, `os.platform`) and reads `e.stack` (no standard
+  property). (a) Its row passes at JS6's exit, with a QuickJS host shim (`std.gc`, `os.setTimeout` on the job queue, `os.platform`)
+  at JS5.8 and `stack` classed; until then `:js6`, its reason the function that reached Date; (b) judged a row per test function at
+  JS5.8, every function but `test_date`, `test_regexp` and `test_line_column_numbers` passing at JS5's exit; (c) Date pulled into
+  JS5. *Recommended: (b)*: it keeps the survey's exit measurable at JS5 and needs no JS6 work early.
+- **JSS38 QuickJS's `test_cyclic_import`**: its front matter says `negative: phase: resolution, type: SyntaxError`, with a FIXME
+  that the SyntaxError is QuickJS's bug (quickjs-ng issue 567); by ECMA-262 the cycle links and the module's assert passes. (a)
+  Judged by ECMA-262: it passes when it completes, its front matter's negative recorded as QuickJS's divergence in a design class;
+  (b) judged by its front matter (jsi would have to reproduce the bug); (c) left out of the exit. *Recommended: (a)*.
+
+None of the three blocks JS5.1-JS5.6; each slice continues with what does not depend on them.
