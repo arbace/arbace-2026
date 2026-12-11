@@ -1,6 +1,7 @@
-# jsi selfcheck uprops (doc/js/SPEC.md §13, JS6.3a, JS6.3b): RegExp's Unicode property escapes, ECMA-262 2026 §22.2.2.9
-# (CompileToCharSet of UnicodePropertyValueExpression, UnicodeMatchProperty, UnicodeMatchPropertyValue, CharacterComplement,
-# MaybeSimpleCaseFolding), the v flag's properties of strings and class strings, and §22.2.1.1's early errors, a case a line,
+# jsi selfcheck uprops (doc/js/SPEC.md §13, JS6.3a, JS6.3b, JS6.5): RegExp's Unicode property escapes and Intl's absence,
+# ECMA-262 2026 §22.2.2.9 (CompileToCharSet of UnicodePropertyValueExpression, UnicodeMatchProperty, UnicodeMatchPropertyValue,
+# CharacterComplement, MaybeSimpleCaseFolding), the v flag's properties of strings and class strings, and §22.2.1.1's early errors,
+# a case a line,
 # `ID STATEMENT ; STATEMENT ... => EXPECTED` (the notation: go/arbace/jsi/selfcheck.ae's header; the ops upHas and upCount:
 # selfcheckuprops.ae's, upSeqHas: selfcheckupseqs.ae's; rxm and rxCreate: selfcheckrxmatch.ae's and selfcheckregexp.ae's). A
 # pattern is the string the RegExp constructor takes (so `\\p` is the pattern's `\p`); a code point is written in hexadecimal
@@ -730,3 +731,14 @@ bin-xid-continue-count upCount "\\p{XID_Continue}" "u" 0 "10FFFF" => 149221
 bin-xid-continue-edges upHas "\\p{XID_Continue}" "u" ["2F" "30" "39" "3A" "E01EF" "E01F0"] => [false true true false true false]
 bin-xid-start-count upCount "\\p{XIDS}" "u" 0 "10FFFF" => 145893
 bin-xid-start-edges upHas "\\p{XID_Start}" "u" ["40" "41" "5A" "5B" "33479" "3347A"] => [false true true false true false]
+
+# Intl's absence (JS6.5): Intl is ECMA-402's, which jsi does not build (§12.3, JSS36 (a)); ECMA-262's global object has no
+# such property (§19), so the name is unresolved as any other, and String.prototype.localeCompare and the toLocale methods
+# are ECMA-262's own (§22.1.3.12, §21.1.3.4)
+intl-typeof slRun "typeof Intl" => "undefined"
+intl-not-in-global slRun "'Intl' in globalThis" => false
+intl-not-own slRun "Object.getOwnPropertyNames(globalThis).indexOf('Intl')" => -1
+intl-reference-error slRun "try { Intl; 'no throw' } catch (e) { e.constructor.name }" => "ReferenceError"
+intl-property-read slRun "try { Intl.DateTimeFormat; 'no throw' } catch (e) { e instanceof ReferenceError }" => true
+intl-global-this-undefined slRun "globalThis.Intl" => undefined
+intl-locale-compare slRun "typeof ''.localeCompare" => "function"

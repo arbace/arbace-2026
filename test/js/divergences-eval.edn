@@ -1,17 +1,10 @@
 ;; The eval level's classes (doc/js/SPEC.md §11.7.3; JS4.2b, queue 663): every row of test/js/check-eval.edn that does not pass
-;; falls into one, the first whose :match finds its REASON. :js6 the later milestone's rows (planned and :skip, or run and
-;; aborted at a construct of its); the design classes as they are met, each with where it was decided. JS4.6 removed
-;; :js4-later (a JS4 slice not yet built), empty at JS4's exit, and JS5.9 removed :js5 likewise, empty at JS5's exit: a JS4
-;; or JS5 slice's reason is now a row no class holds. Read with the Clojure reader.
+;; falls into one, the first whose :match finds its REASON: the design and n/a classes as they are met, each with where it was
+;; decided. JS4.6 removed :js4-later (a JS4 slice not yet built), empty at JS4's exit, JS5.9 removed :js5 likewise, and JS6.5
+;; removed :js6 (JS6's RegExp, Date and Intl: Intl's 22 rows pass since rt no longer notes the absent global, and
+;; test_regexp's last assert is n/a by JSS57 (a), :quickjs-lastindex-trail): a JS4, JS5 or JS6 slice's reason is now a row no
+;; class holds. Read with the Clojure reader.
 [
- {:id :js6
-  :title "JS6's RegExp and Date"
-  :kind :pending
-  :why "RegExp's matcher and Date run at JS6 (since JS6.4 Date is built and since JS6.3b every Unicode property escape, and what is left of JS6 is JS6.5's Intl: a run that reads every global, as wellKnownIntrinsicObjects.js, is noted at Intl); QuickJS's test_builtin.js:test_regexp, by JSS37 (b) (test_regexp since JS6.3a only at its last assert: indices[0][0] of /\\u{10000}/vgd run from lastIndex 1, a pair's trail, which QuickJS expects at the pair's lead, 0, and ECMA-262's RegExpBuiltinExec gives as lastIndex, 1: [[StartIndex]] lastIndex, §22.2.7.2; JSS57, open; test_date passes since JS6.4, by JSS55 (b)'s forms); a run whose harness file reaches RegExp's matcher or Date before the test (JS5.9: test/harness's testIntl-getLocaleBaseName.js, testIntl.js's regular expressions)"
-  :decided "§11.1, §11.7.4; QuickJS's test_date and test_regexp: the user's ruling JSS37 (b), 2026-12-11 (doc/js/SPEC.md §12.5)"
-  :match [#"^JS6: "
-          #"^expected completed, harness [^ ]+ aborted: JS6: "
-          #"^expected completed, threw Error: assertion failed: got number:\|1\|, expected numbe\.\.\., in test_regexp$"]}
  {:id :caller-extension
   :title "a sloppy function's own \"caller\", an extension Arbace does not make"
   :kind :na
@@ -42,4 +35,10 @@
   :why "test_line_column_numbers asserts e.lineNumber and e.columnNumber of errors from eval'd code, function definitions and operators, and check_error_pos splits e.stack for \":LINE:COLUMN\"; ECMA-262 defines none of the three on errors or functions (the error-stacks proposal is stage 1), so jsi's errors have none and the first read of one throws a TypeError"
   :decided "the user's ruling JSS53 (a), 2026-12-11 (doc/js/SPEC.md §12.5): n/a, out of the completeness denominator, as JSS50 (a)'s test_json: lineNumber, columnNumber and stack are outside ECMA-262; not built at JS6; raised at JS5.9, where JSS37 (b) had put it with JS6's test_date and test_regexp"
   :match [#", in test_line_column_numbers$"]}
+ {:id :quickjs-lastindex-trail
+  :title "QuickJS's test_builtin.js:test_regexp: a match's index from lastIndex on a pair's trail, the engines' reading"
+  :kind :na
+  :why "test_regexp's last assert runs /\\u{10000}/vgd from lastIndex 1, the trail of \"\\u{10000}\"'s surrogate pair, and expects indices[0][0] to be 0, the pair's lead, as engines give. ECMA-262's RegExpBuiltinExec (§22.2.7.2) starts the matcher at the character element lastIndex belongs to, the lead, but makes the Match Record's [[StartIndex]] lastIndex itself, 1; the two differ because the engines report where the matcher started and the text reports lastIndex. jsi follows the text where it decides (test/js/jsi/regexp.txt's u-lastindex-on-trail); test_regexp's other asserts pass"
+  :decided "the user's ruling JSS57 (a), 2026-12-11 (doc/js/SPEC.md §13.5): n/a, out of the completeness denominator, as JSS51 (a)'s test_weak_ref: the assert holds the engines' reading against ECMA-262's text"
+  :match [#"^expected completed, threw Error: assertion failed: got number:\|1\|, expected numbe\.\.\., in test_regexp$"]}
 ]

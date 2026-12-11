@@ -106,10 +106,10 @@
 
 
     ^{:go/pos {:if [108 2] :lbrace [108 15] :rbrace [110 2]}} (when ^{:go/apos {2 [108 12]} :go/pos {:op-pos [108 9]}} (== ^{:go/pos {:name-pos [108 5]}} key "")
-      ^{:go/apos {1 [109 10]} :go/pos {:return [109 3]}} (return nil ^{:go/apos {1 [109 15] 3 [109 36]} :go/ops [[109 27] [109 34]] :go/pos {:op-pos [109 34]}} (+ "JS6: \\p{" ^{:go/pos {:name-pos [109 29]}} prop "} not in the property tables (lib_unicode_props.go)")))
+      ^{:go/apos {1 [109 10]} :go/pos {:return [109 3]}} (return nil ^{:go/apos {1 [109 15] 3 [109 41]} :go/ops [[109 32] [109 39]] :go/pos {:op-pos [109 39]}} (+ "internal: \\p{" ^{:go/pos {:name-pos [109 34]}} prop "} not in the property tables (lib_unicode_props.go)")))
 
     (let [^{:go/pos {:tok-pos [111 8]}} (values ^{:go/pos {:name-pos [111 2]}} r ^{:go/pos {:name-pos [111 5]}} ok) ^{:go/pos {:dot [111 12] :lparen [111 23] :name-pos [111 13] :rparen [111 27]}} (.upRangesOf ^{:go/pos {:name-pos [111 11]}} t ^{:go/pos {:name-pos [111 24]}} key)]
       ^{:go/pos {:if [112 2] :lbrace [112 9] :rbrace [114 2]}} (when ^{:go/pos {:op-pos [112 5]}} (not ^{:go/pos {:name-pos [112 6]}} ok)
-        ^{:go/apos {1 [113 10]} :go/pos {:return [113 3]}} (return nil ^{:go/apos {1 [113 15] 3 [113 36]} :go/ops [[113 27] [113 34]] :go/pos {:op-pos [113 34]}} (+ "JS6: \\p{" ^{:go/pos {:name-pos [113 29]}} prop "} has no ranges in the property tables (lib_unicode_props.go)")))
+        ^{:go/apos {1 [113 10]} :go/pos {:return [113 3]}} (return nil ^{:go/apos {1 [113 15] 3 [113 41]} :go/ops [[113 32] [113 39]] :go/pos {:op-pos [113 39]}} (+ "internal: \\p{" ^{:go/pos {:name-pos [113 34]}} prop "} has no ranges in the property tables (lib_unicode_props.go)")))
 
       ^{:go/apos {2 [115 38]} :go/pos {:return [115 2]}} (return ^{:go/pos {:ellipsis [115 32] :lparen [115 15] :rparen [115 35]}} (^{:go/pos {:name-pos [115 9]}} append ^{:go/apos {2 [115 25]} :go/pos {:lparen [115 24] :rparen [115 28]}} (conv ^{:go/pos {:name-pos [115 16]}} rxRanges nil) (spread ^{:go/pos {:name-pos [115 31]}} r)) ""))))

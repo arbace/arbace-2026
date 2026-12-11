@@ -499,8 +499,8 @@ _check/rxm-duplicate-name-matched regexp:grp-duplicate-second self
 # judged as \p, a General_Category group without one member, UnicodeData.txt's First/Last pairs read as their two ends, \P
 # with v and i complemented within every code point unfolded, [^ ] with u and i taken as \P, /i's set tested by the input
 # alone, Script_Extensions answered by Script, a class's strings tried shortest first, a property of strings that takes a
-# prefix of its sequence, /i over class strings without their folding): each must fail. The `_check/` lines: the subjects
-# judged against their own EXPECTED.
+# prefix of its sequence, /i over class strings without their folding; JS6.5: Intl judged present): each must fail. The
+# `_check/` lines: the subjects judged against their own EXPECTED.
 _control/up-table-one-range-short uprops:bin-ascii-hex-digit-count expect 16
 _control/up-P-as-p uprops:sem-P-run expect [0 "ab"]
 _control/up-group-member-left-out uprops:gc-l-count expect 145641
@@ -523,6 +523,8 @@ _check/up-scx-extensions uprops:sx-listed-grek self
 _check/up-strings-longest-first uprops:str-longest-family self
 _check/up-string-whole uprops:str-keycap self
 _check/up-strings-ic-folded uprops:str-ic-q self
+_control/up-intl-present uprops:intl-not-in-global expect true
+_check/up-intl-absent uprops:intl-not-in-global self
 # Date (JS6.4, test/js/jsi/date.txt; SPEC §13's controls and more): each judged against the value a departure from ECMA-262
 # or from a ruling gives (a local field in another zone, the setters' order reversed, year -1 not a leap year, TimeClip past
 # its bound, two-digit years left unmapped, a year past 9999 unexpanded, a fraction rounded where JSS55 (b) truncates,
