@@ -1778,3 +1778,33 @@ arguments object, which only a direct eval sees. The eval level: 71,216 rows, 64
 which 4 are now BigInt's), :js5 3,178, :js6 3,966, :caller-extension 23; no row regressed; 31 controls held. The selfcheck:
 `test/js/jsi/private.txt` (311 cases), 6,793 cases, 274 controls held. No family gained its first passing run, so the essential
 subset adds only the two new controls' subjects.
+
+**As built: JS5.4** (queue 663, 2026-12-11). Keyed collections and managed memory are ECMA-262's Map, Set, WeakMap, WeakSet, WeakRef
+and FinalizationRegistry with %MapIteratorPrototype%, %SetIteratorPrototype%, `Map.groupBy`, the set methods (GetSetRecord; `union`,
+`intersection`, `difference`, `symmetricDifference`, `isSubsetOf`, `isSupersetOf`, `isDisjointFrom`) and upsert (`getOrInsert`,
+`getOrInsertComputed` on Map and WeakMap), in rt's `coll.ae`, `lib_map.ae`, `lib_set.ae`, `weak.ae` and `lib_weak.ae`. Map and Set
+are one type, `Collection`: [[MapData]] and [[SetData]] are the List in insertion order (a deleted entry's key empty) with a hash
+index by SameValueZero's classes (NaN one key, +0 and -0 one key, Strings by their code units, BigInts by value, the rest by
+identity; CanonicalizeKeyedCollectionKey stores -0 as +0). Every walk (the iterators, `forEach`, the set methods' walks of the
+receiver) goes by index and rereads the List's length, so an entry added during it is visited and one deleted before it is reached
+is not; the List is compacted once its empty entries are more than 16 and more than the live ones, each live walk's cursor (held
+weakly by its collection) moved back by the empty entries before it, and `clear` resets the cursors, observably ECMA-262's clear. Go
+has weak pointers but no ephemerons, so a weak collection's entries live on their keys: every object (a field of Ordinary and of
+Proxy) and every symbol CanBeHeldWeakly accepts has slots, nil until first held, each entry a weak pointer to its collection and the
+value; the key reaches the value and the collection reaches nothing, so a dead key frees its values (those that reach it too), and a
+dead collection's entries are dropped at the key's next lookup or by the agent's collection. The well-known symbols' slots are the
+agent's own. The one leak kept: a value that reaches its own WeakMap keeps that map alive while the value's key lives. A WeakRef's
+target and a registry cell's target and unregister token are weak pointers to the target's slots; AddToKeptObjects is called by the
+WeakRef constructor and WeakRefDeref, ClearKeptObjects at the start of the host's drain (RunJobs) and after each job. `$262.gc` is
+the agent's collection (`Agent.Collect`): Go's full collection, then the suspended coroutines whose generator or awaited waiter was
+collected stopped at once and dead collections' entries dropped, repeated while a cycle releases something (at most 8 cycles), then
+HostEnqueueFinalizationRegistryCleanupJob for each live registry with an empty target: a job of the agent's queue, in the registry's
+realm, running CleanupFinalizationRegistry, the callback's throw the drain's outcome. Cleanup is queued only there, so no outcome
+depends on when Go collects by itself; `cleanupSome`, not ECMA-262's, is not built. A stopped coroutine now drops its pull
+functions, which held the body's closure (before, a value held only by a dead generator's frame survived `$262.gc` in 8 of 20 runs).
+The plan runs built-ins/{Map, MapIteratorPrototype, Set, SetIteratorPrototype, WeakMap, WeakSet, WeakRef, FinalizationRegistry} (911
+files) and no longer skips the features Map, Set, WeakMap, WeakSet, WeakRef, FinalizationRegistry, set-methods, upsert and
+symbols-as-weakmap-keys. The eval level: 73,032 rows (+1,816), 65,931 pass (+1,882: 1,808 of the new rows and 74 elsewhere), :js5
+3,112 (8 new rows with BigInt keys among them), :js6 3,966, :caller-extension 23; no row regressed; the eval level ran six times
+(four by the agent, two at review), each the record row for row; 31 controls held. The selfcheck: `test/js/jsi/collections.txt` (213
+cases) and `weak.txt` (124), 7,130 cases, 294 controls held (10 new). The essential subset adds 38 IDs by JS4.6's rule (796 IDs).
