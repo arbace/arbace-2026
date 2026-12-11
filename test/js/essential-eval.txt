@@ -4,9 +4,11 @@
 # family (test262's path to its fourth part, test/language/expressions/addition or test/built-ins/Array/prototype, the
 # directory itself when shallower) with a passing run, the first passing run of each kind (test262: and test262-strict:, by
 # ID) whose run took at most 20 ms; every control's subject; jsi's own run cases; QuickJS's passing tests (test_language.js
-# is :js5's: it makes an async function and async arrows). JS5.1 added, by the same rule, the runs of the families its
-# generators brought a first passing run to (built-ins/GeneratorFunction, built-ins/GeneratorPrototype, the generators'
-# expressions and statements, expressions/yield).
+# was :js5's until JS5.2a: it makes an async function and async arrows). JS5.1 added, by the same rule, the runs of the families
+# its generators brought a first passing run to (built-ins/GeneratorFunction, built-ins/GeneratorPrototype, the generators'
+# expressions and statements, expressions/yield); JS5.2a those its promises and async functions did (built-ins/Promise and its
+# nine methods' directories, built-ins/Promise/Symbol.species and prototype, built-ins/AsyncFunction, the async functions' and
+# arrows' expressions and statements, expressions/await), its controls' subjects and test_language.js.
 own:call-depth
 own:classes
 own:closures
@@ -19,6 +21,7 @@ own:missing
 own:tail-calls
 own:templates
 quickjs:tests/test_closure.js
+quickjs:tests/test_language.js
 quickjs:tests/test_loop.js
 test262-strict:test/annexB/built-ins/Array/from/iterator-method-emulates-undefined.js
 test262-strict:test/annexB/built-ins/Function/createdynfn-html-close-comment-body.js
@@ -42,6 +45,7 @@ test262-strict:test/built-ins/Array/of/construct-this-with-the-number-of-argumen
 test262-strict:test/built-ins/Array/prototype/Symbol.iterator.js
 test262-strict:test/built-ins/ArrayIteratorPrototype/Symbol.toStringTag/property-descriptor.js
 test262-strict:test/built-ins/ArrayIteratorPrototype/next/iteration-mutable.js
+test262-strict:test/built-ins/AsyncFunction/AsyncFunction-construct.js
 test262-strict:test/built-ins/Boolean/S15.6.1.1_A1_T1.js
 test262-strict:test/built-ins/Boolean/prototype/S15.6.3.1_A1.js
 test262-strict:test/built-ins/Error/cause_abrupt.js
@@ -155,6 +159,17 @@ test262-strict:test/built-ins/Object/prototype/15.2.3.1.js
 test262-strict:test/built-ins/Object/seal/abrupt-completion.js
 test262-strict:test/built-ins/Object/setPrototypeOf/length.js
 test262-strict:test/built-ins/Object/values/exception-during-enumeration.js
+test262-strict:test/built-ins/Promise/Symbol.species/length.js
+test262-strict:test/built-ins/Promise/all/S25.4.4.1_A1.1_T1.js
+test262-strict:test/built-ins/Promise/allSettled/call-resolve-element-after-return.js
+test262-strict:test/built-ins/Promise/any/call-reject-element-after-return.js
+test262-strict:test/built-ins/Promise/constructor.js
+test262-strict:test/built-ins/Promise/prototype/S25.4.4.2_A1.1_T1.js
+test262-strict:test/built-ins/Promise/race/S25.4.4.3_A1.1_T1.js
+test262-strict:test/built-ins/Promise/reject/S25.4.4.4_A1.1_T1.js
+test262-strict:test/built-ins/Promise/resolve/S25.4.4.5_A1.1_T1.js
+test262-strict:test/built-ins/Promise/try/args.js
+test262-strict:test/built-ins/Promise/withResolvers/ctx-ctor.js
 test262-strict:test/built-ins/Proxy/apply/arguments-realm.js
 test262-strict:test/built-ins/Proxy/construct/arguments-realm.js
 test262-strict:test/built-ins/Proxy/constructor.js
@@ -248,6 +263,9 @@ test262-strict:test/language/expressions/array/11.1.4-0.js
 test262-strict:test/language/expressions/arrow-function/ArrowFunction_restricted-properties.js
 test262-strict:test/language/expressions/assignment/11.13.1-1-6-s.js
 test262-strict:test/language/expressions/assignmenttargettype/direct-additiveexpression-minus-multiplicativeexpression-0.js
+test262-strict:test/language/expressions/async-arrow-function/array-destructuring-param-strict-body.js
+test262-strict:test/language/expressions/async-function/await-as-binding-identifier-escaped.js
+test262-strict:test/language/expressions/await/async-await-interleaved.js
 test262-strict:test/language/expressions/bitwise-and/S11.10.1_A1.js
 test262-strict:test/language/expressions/bitwise-not/S11.4.8_A1.js
 test262-strict:test/language/expressions/bitwise-or/S11.10.3_A1.js
@@ -322,6 +340,7 @@ test262-strict:test/language/reserved-words/await-script.js
 test262-strict:test/language/rest-parameters/array-pattern.js
 test262-strict:test/language/source-text/6.1.js
 test262-strict:test/language/statementList/block-array-literal-with-item.js
+test262-strict:test/language/statements/async-function/array-destructuring-param-strict-body.js
 test262-strict:test/language/statements/block/12.1-1.js
 test262-strict:test/language/statements/break/12.8-1.js
 test262-strict:test/language/statements/class/accessor-name-inst/computed-err-evaluation.js
@@ -380,6 +399,7 @@ test262:test/built-ins/Array/of/construct-this-with-the-number-of-arguments.js
 test262:test/built-ins/Array/prototype/Symbol.iterator.js
 test262:test/built-ins/ArrayIteratorPrototype/Symbol.toStringTag/property-descriptor.js
 test262:test/built-ins/ArrayIteratorPrototype/next/args-mapped-expansion-after-exhaustion.js
+test262:test/built-ins/AsyncFunction/AsyncFunction-construct.js
 test262:test/built-ins/Boolean/S15.6.1.1_A1_T1.js
 test262:test/built-ins/Boolean/prototype/S15.6.3.1_A1.js
 test262:test/built-ins/Error/cause_abrupt.js
@@ -492,6 +512,18 @@ test262:test/built-ins/Object/prototype/15.2.3.1.js
 test262:test/built-ins/Object/seal/abrupt-completion.js
 test262:test/built-ins/Object/setPrototypeOf/length.js
 test262:test/built-ins/Object/values/exception-during-enumeration.js
+test262:test/built-ins/Promise/Symbol.species/length.js
+test262:test/built-ins/Promise/all/S25.4.4.1_A1.1_T1.js
+test262:test/built-ins/Promise/allSettled/call-resolve-element-after-return.js
+test262:test/built-ins/Promise/any/call-reject-element-after-return.js
+test262:test/built-ins/Promise/constructor.js
+test262:test/built-ins/Promise/prototype/S25.4.4.2_A1.1_T1.js
+test262:test/built-ins/Promise/prototype/then/rxn-handler-fulfilled-invoke-nonstrict.js
+test262:test/built-ins/Promise/race/S25.4.4.3_A1.1_T1.js
+test262:test/built-ins/Promise/reject/S25.4.4.4_A1.1_T1.js
+test262:test/built-ins/Promise/resolve/S25.4.4.5_A1.1_T1.js
+test262:test/built-ins/Promise/try/args.js
+test262:test/built-ins/Promise/withResolvers/ctx-ctor.js
 test262:test/built-ins/Proxy/apply/arguments-realm.js
 test262:test/built-ins/Proxy/construct/arguments-realm.js
 test262:test/built-ins/Proxy/constructor.js
@@ -588,6 +620,10 @@ test262:test/language/expressions/arrow-function/ArrowFunction_restricted-proper
 test262:test/language/expressions/arrow-function/syntax/arrowparameters-bindingidentifier-arguments.js
 test262:test/language/expressions/assignment/11.13.1-1-6-s.js
 test262:test/language/expressions/assignmenttargettype/direct-additiveexpression-minus-multiplicativeexpression-0.js
+test262:test/language/expressions/async-arrow-function/array-destructuring-param-strict-body.js
+test262:test/language/expressions/async-function/await-as-binding-identifier-escaped.js
+test262:test/language/expressions/await/async-await-interleaved.js
+test262:test/language/expressions/await/await-awaits-thenables.js
 test262:test/language/expressions/bitwise-and/S11.10.1_A1.js
 test262:test/language/expressions/bitwise-not/S11.4.8_A1.js
 test262:test/language/expressions/bitwise-or/S11.10.3_A1.js
@@ -663,6 +699,7 @@ test262:test/language/reserved-words/await-script.js
 test262:test/language/rest-parameters/array-pattern.js
 test262:test/language/source-text/6.1.js
 test262:test/language/statementList/block-array-literal-with-item.js
+test262:test/language/statements/async-function/array-destructuring-param-strict-body.js
 test262:test/language/statements/block/12.1-1.js
 test262:test/language/statements/break/12.8-1.js
 test262:test/language/statements/class/accessor-name-inst/computed-err-evaluation.js

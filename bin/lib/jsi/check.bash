@@ -22,12 +22,14 @@
 # (below: the core built-ins', test/annexB/language and test/annexB/built-ins' Array, Function, Object, String, escape and
 # unescape, and RegExp's, its RegExpStringIteratorPrototype and Annex B's RegExp, made ahead without the matcher). Each
 # file's runs planned from its metadata (bin/repr-js corpus list's test262.tsv, the includes from its front matter) as §11.7.1 and
-# §11.7.4 say: out of scope (test/js/features.edn) not recorded; module, async, private names, a JS5 or JS6 built-in's
-# feature a :skip row; else its runs (both modes, onlyStrict, noStrict, raw). QuickJS's test_language.js, test_closure.js and
-# test_loop.js (quickjs:tests/FILE) read in place from Go's module cache at the C crop's pin (jscorp_quickjs_root). The work
-# (default .tmp/jsi/check): plan.tsv, JOBS shards of the runs (default 2) each one jsi run-batch (fresh agent and realm a run)
-# under ulimit -v 4 GiB and a CPU limit (JSI_CHECK_SHARD_CPU, 1200 s; the runs a stopped shard left each retried alone under
-# JSI_CHECK_RUN_CPU, 60 s), out.tsv, results.edn, summary.txt. Out of every key: bin/lib/jsi/ is the crop's script library.
+# §11.7.4 say: out of scope (test/js/features.edn) not recorded; module, async iteration (JS5.2b), private names, a JS5 or
+# JS6 built-in's feature a :skip row; else its runs (both modes, onlyStrict, noStrict, raw; an async file's mode with
+# ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line $DONE printed).
+# QuickJS's test_language.js, test_closure.js and test_loop.js (quickjs:tests/FILE) read in place from Go's module cache at
+# the C crop's pin (jscorp_quickjs_root). The work (default .tmp/jsi/check): plan.tsv, JOBS shards of the runs (default 2)
+# each one jsi run-batch (fresh agent and realm a run) under ulimit -v 4 GiB and a CPU limit (JSI_CHECK_SHARD_CPU, 1200 s;
+# the runs a stopped shard left each retried alone under JSI_CHECK_RUN_CPU, 60 s), out.tsv, results.edn, summary.txt. Out of
+# every key: bin/lib/jsi/ is the crop's script library.
 
 jsi_check_usage() { sed -n '4,21p' "$root/bin/lib/jsi/check.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
@@ -45,7 +47,7 @@ jsi_check_excluded=""
 # Number, Math, the global functions and values, RegExp without its matcher and its string iterator, JS4.5d's Proxy; JS4.6:
 # Annex B's Array, String, escape and unescape, the rest of §11.7.4's, and Annex B's RegExp beside built-ins/RegExp; not
 # built-ins/Iterator, the iterator helpers, JS5's, nor annexB/built-ins/Date and TypedArrayConstructors, JS6's and JS5's; JS5.1:
-# GeneratorFunction and GeneratorPrototype)
+# GeneratorFunction and GeneratorPrototype; JS5.2a: Promise and AsyncFunction)
 jsi_check_builtins="built-ins/Object built-ins/Function built-ins/Error built-ins/NativeErrors built-ins/AggregateError
 built-ins/ThrowTypeError built-ins/Boolean built-ins/Symbol built-ins/Reflect annexB/built-ins/Object annexB/built-ins/Function
 annexB/language built-ins/eval built-ins/Array built-ins/ArrayIteratorPrototype built-ins/String built-ins/StringIteratorPrototype
@@ -53,7 +55,7 @@ built-ins/JSON built-ins/Number built-ins/Math built-ins/parseInt built-ins/pars
 built-ins/encodeURI built-ins/encodeURIComponent built-ins/decodeURI built-ins/decodeURIComponent built-ins/global
 built-ins/Infinity built-ins/NaN built-ins/undefined built-ins/RegExp built-ins/RegExpStringIteratorPrototype built-ins/Proxy
 annexB/built-ins/Array annexB/built-ins/String annexB/built-ins/escape annexB/built-ins/unescape annexB/built-ins/RegExp
-built-ins/GeneratorFunction built-ins/GeneratorPrototype"
+built-ins/GeneratorFunction built-ins/GeneratorPrototype built-ins/Promise built-ins/AsyncFunction"
 # QuickJS's tests the record runs (§11.7.2), quickjs:tests/FILE
 jsi_check_quickjs="test_closure.js test_language.js test_loop.js"
 
@@ -68,9 +70,9 @@ jsi_check_plan() {
             k = split(bi, bs, " "); for (i = 1; i <= k; i++) BI["test/" bs[i] "/"] = 1
             m = split(ex, e, " "); for (i = 1; i <= m; i++) EX["test/language/" e[i] "/"] = 1
             js5 = "^(BigInt|explicit-resource-management|TypedArray|resizable-arraybuffer|Set|Map|WeakSet|WeakMap|WeakRef|" \
-                  "FinalizationRegistry|Promise|promise-with-resolvers|SharedArrayBuffer|DataView|ArrayBuffer|Atomics|" \
+                  "FinalizationRegistry|SharedArrayBuffer|DataView|ArrayBuffer|Atomics|" \
                   "Float16Array|(Big)?(Ui|I)nt(8|16|32|64)(Clamped)?Array|Float(16|32|64)Array|iterator-helpers|set-methods|" \
-                  "symbols-as-weakmap-keys|Array.fromAsync|upsert|iterator-sequencing|joint-iteration|Atomics\\..*|" \
+                  "symbols-as-weakmap-keys|upsert|iterator-sequencing|joint-iteration|Atomics\\..*|" \
                   "arraybuffer-transfer|uint8array-base64)$"
             js6 = "^(regexp-.*|RegExp.*|String.prototype.matchAll|Date.*|Intl.*|Temporal)$" }
     /^#/ { next }
@@ -87,9 +89,9 @@ jsi_check_plan() {
       reason = ""
       if (g == "module" || fl ~ /(^|,)module(,|$)/ || dir ~ /^test\/language\/(module-code|import|export)\//) reason = "JS5: modules"
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] == "dynamic-import" || fs[i] == "import.meta" || fs[i] == "top-level-await") reason = "JS5: modules (" fs[i] ")"
-      if (reason == "" && ($6 != "-" || fl ~ /(^|,)async(,|$)/)) reason = "JS5: async (the async flag)"
-      for (i = 1; i <= nf && reason == ""; i++) if (fs[i] == "async-functions" || fs[i] == "async-iteration") reason = "JS5: async (" fs[i] ")"
-      if (reason == "" && dir ~ /\/(async-[^\/]*|for-await-of|await)\//) reason = "JS5: async (its directory)"
+      for (i = 1; i <= nf && reason == ""; i++) if (fs[i] == "async-iteration" || fs[i] == "Array.fromAsync") reason = "JS5: async iteration (JS5.2b: " fs[i] ")"
+      if (reason == "" && dir ~ /\/(async-generator|for-await-of|AsyncGenerator[^\/]*)\//) reason = "JS5: async iteration (JS5.2b: its directory)"
+      async = ($6 != "-" || fl ~ /(^|,)async(,|$)/) ? ",async" : ""
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ /^class-.*private/) reason = "JS5: private names (" fs[i] ")"
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js5) reason = "JS5: " fs[i]
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js6) reason = "JS6: " fs[i]
@@ -100,11 +102,11 @@ jsi_check_plan() {
         if (g == "sloppy,strict" || g == "?") print "test262-strict:" p "\tskip\t" p "\t-\t-\t" neg "\t" ntype "\t" reason
         next
       }
-      if (g == "sloppy,strict" || g == "?") { print "test262:" p "\trun\t" p "\tsloppy\t?\t" neg "\t" ntype "\t"
-                                               print "test262-strict:" p "\trun\t" p "\tstrict\t?\t" neg "\t" ntype "\t" }
-      else if (g == "strict") print "test262:" p "\trun\t" p "\tstrict\t?\t" neg "\t" ntype "\t"
-      else if (g == "raw") print "test262:" p "\trun\t" p "\traw\t?\t" neg "\t" ntype "\t"
-      else print "test262:" p "\trun\t" p "\tsloppy\t?\t" neg "\t" ntype "\t"
+      if (g == "sloppy,strict" || g == "?") { print "test262:" p "\trun\t" p "\tsloppy" async "\t?\t" neg "\t" ntype "\t"
+                                               print "test262-strict:" p "\trun\t" p "\tstrict" async "\t?\t" neg "\t" ntype "\t" }
+      else if (g == "strict") print "test262:" p "\trun\t" p "\tstrict" async "\t?\t" neg "\t" ntype "\t"
+      else if (g == "raw") print "test262:" p "\trun\t" p "\traw" async "\t?\t" neg "\t" ntype "\t"
+      else print "test262:" p "\trun\t" p "\tsloppy" async "\t?\t" neg "\t" ntype "\t"
     }' "$list" | LC_ALL=C sort > "$work/plan0.tsv"
   # QuickJS's three tests (§11.7.2), read in place at the C crop's pin in Go's module cache: one run each, judged by their
   # own asserts (mode quickjs: no harness, sloppy; the outcome names the top-level call the exception left through)
@@ -204,9 +206,10 @@ jsi_check() {
   cat "$work"/s/*.out | LC_ALL=C sort > "$work/out.tsv"
   # the controls' runs that need a run of their own (a file without an include it has, a noStrict file run strict, a run
   # after another test in its realm, a QuickJS test whose first assert's expected value is changed: a copy made here, in the
-  # work, never committed)
+  # work, never committed; JS5.2a: an async test whose $DONE prints nothing, a file of the work evaluated before it, and one
+  # whose job queue is never drained)
   : > "$work/ctl-runs.tsv"
-  awk '!/^#/ && NF >= 3 && ($3 == "no-include" || $3 == "strict" || $3 == "shared" || $3 == "assert-changed") { print $1 "\t" $2 "\t" $3 "\t" $4 }' \
+  awk '!/^#/ && NF >= 3 && ($3 == "no-include" || $3 == "strict" || $3 == "shared" || $3 == "assert-changed" || $3 == "nodone" || $3 == "nodrain") { print $1 "\t" $2 "\t" $3 "\t" $4 }' \
     "$root/test/js/controls-eval.txt" 2>/dev/null |
     while IFS=$'\t' read -r cid subj mode arg; do
       if [ "$mode" = assert-changed ]; then
@@ -222,11 +225,18 @@ jsi_check() {
         printf '%s\tquickjs\t%s\t-\n' "$cid" "$copy"
         continue
       fi
+      if [ "$mode" = nodone ]; then
+        mkdir -p "$work/ctl"
+        printf 'function $DONE(error) {}\n' > "$work/ctl/nodone.js"
+        arg=$work/ctl/nodone.js
+      fi
       awk -F'\t' -v s="$subj" -v c="$cid" -v m="$mode" -v a="$arg" -v R="$t262" -v OFS='\t' '$1 == s {
           inc = $5
           if (m == "no-include") { n = split(inc, x, ","); inc = ""; for (i = 1; i <= n; i++) if (x[i] != a) inc = inc (inc == "" ? "" : ",") x[i]
                                    if (inc == "") inc = "-"; print c, $4, R "/" $3, inc }
           else if (m == "shared") print c, $4, R "/" $3, inc, R "/" a
+          else if (m == "nodone") print c, $4, R "/" $3, inc, a
+          else if (m == "nodrain") print c, $4 ",nodrain", R "/" $3, inc
           else print c, "strict", R "/" $3, inc }' "$work/plan.tsv"
     done > "$work/ctl-runs.tsv"
   if [ -s "$work/ctl-runs.tsv" ]; then

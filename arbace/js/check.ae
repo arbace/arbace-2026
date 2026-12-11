@@ -173,10 +173,31 @@
             base (if (> (count reason) room) (str (subs reason 0 (- room 3)) "...") reason)]
         [id result (str base suffix)]))))
 
+(defn async-mode?
+  "a plan MODE of test262's async flag (JS5.2a: `sloppy,async`, `strict,async`)"
+  [^String mode] (boolean (re-find #",async(,|$)" (str mode))))
+
+(defn judge-async
+  "an async test's row (JS5.2a; test262's INTERPRETING.md, the async flag): a negative by its metadata as any; a positive
+  passes when the script and the drained job queue completed with nothing uncaught and the last line `print` wrote that begins
+  with Test262:AsyncTest (OUT's fifth field, from doneprintHandle.js's $DONE) is Test262:AsyncTestComplete; a failure's
+  REASON names $DONE's error, or no completion line"
+  [id neg ntype out]
+  (let [[_ result :as row] (judge-run id neg ntype out)
+        ^String line (nth out 4 "-")]
+    (cond (or (seq neg) (not= result :pass)) row
+          (= line "Test262:AsyncTestComplete") row
+          (.startsWith line "Test262:AsyncTestFailure:")
+          [id :fail (short-reason (str "async failure: " (subs line (count "Test262:AsyncTestFailure:"))))]
+          :else [id :fail "completed without Test262:AsyncTestComplete"])))
+
 (defn- judge-planned
-  "a planned run's row by its mode: a QuickJS test's by its asserts, else test262's judge"
+  "a planned run's row by its mode: a QuickJS test's by its asserts, an async test's by its printed completion, else
+  test262's judge"
   [id mode neg ntype out]
-  (if (= mode "quickjs") (judge-quickjs id out) (judge-run id neg ntype out)))
+  (cond (= mode "quickjs") (judge-quickjs id out)
+        (async-mode? mode) (judge-async id neg ntype out)
+        :else (judge-run id neg ntype out)))
 
 (defn- classes-of [path]
   (let [cs (read-string (slurp-text path))]
@@ -192,7 +213,8 @@
   (judged against OTHER's metadata), type TYPE (judged with that negative type), strict and no-include FILE (its own run, the
   file run strict or without that include, judged against the subject's metadata), shared PRIOR (its run in the realm PRIOR's
   run left), assert-changed (a QuickJS test's copy whose first assert expects another value, its own run, judged by its
-  asserts)"
+  asserts), nodone and nodrain (JS5.2a: an async test's own run with a $DONE that prints nothing, or with its job queue never
+  drained, judged by the async judge)"
   [path plan outs ctl-outs]
   (for [^String l (lines-of path)]
     (let [[id subject mode arg] (vec (.split (str/trim l) " +"))
@@ -208,7 +230,7 @@
                   "meta" (let [[_ _ _ _ _ n2 t2] (plan arg)] (judge-run subject n2 t2 (outs subject)))
                   "type" (judge-run subject neg arg (outs subject))
                   ("strict" "no-include" "shared") (judge-run subject neg ntype (ctl-outs id))
-                  "assert-changed" (judge-planned subject pmode neg ntype (ctl-outs id))
+                  ("assert-changed" "nodone" "nodrain") (judge-planned subject pmode neg ntype (ctl-outs id))
                   [id :none (str "unknown mode " mode)]))]
       [id (= verdict want) (str subject " " mode (when arg (str " " arg)) " judged " (name verdict)
                                (when (seq reason) (str ": " reason)) ", must " (name want))])))
