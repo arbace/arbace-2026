@@ -595,9 +595,10 @@ attribute never changes what an op's operands are.
 | literals | `js.object`, `js.define-field` (CreateDataPropertyOrThrow), `js.define-method` (`:kind` `:method`, `:get` or `:set`, `:enumerable`, `:func`, `:home`), `js.set-prototype` (a literal's `__proto__:`), `js.copy-data-properties` (spread and rest, `:excluded` count), `js.array` (`:holes`), `js.array-append`, `js.array-spread` |
 | iteration | `js.get-iterator` (two results), `js.iterator-step` (two results: done and value), `js.iterator-close`, `js.for-in-keys` (EnumerateObjectProperties' iterator) |
 | control | `js.if`, `js.loop` (`:kind`, `:id`, `:per-iteration`: regions test, body, update), `js.for-in`, `js.for-of` (regions head and body: the binding's step and the iterator's close on an abrupt exit), `js.switch`, `js.label` (`:id`, `:name`, region), `js.break`, `js.continue` (`:target` an enclosing `js.label` or `js.loop` id), `js.block` (a scope: `:holes` slots set to the TDZ's hole, `:fresh` cells made at entry), `js.try` (regions body, catch with its block's argument, finally; an empty region for an absent part), `js.throw`, `js.return`, `js.result`, `js.completion` (`:empty`: a script's or eval's completion value, UpdateEmpty's rules applied by lower), `js.debugger` |
-| functions | `js.func` (a definition, at the unit's top level, its body a region), `js.closure` (`:func`, `:captures`), `js.call` (`:spread`, `:tail`), `js.new`, `js.super-call`, `js.this`, `js.new-target`, `js.arguments` (`:mapped`), `js.rest` (`:from`), `js.eval` (a direct eval: `:strict` and the contexts §11.3.5 names), `js.class` (two results, the constructor and its prototype: `:func`, `:heritage`), `js.class-fields` (`:func`: the instance fields' initializer, ClassFieldDefinition records), `js.import-call` and `js.import-meta` (JS5) |
+| functions | `js.func` (a definition, at the unit's top level, its body a region), `js.closure` (`:func`, `:captures`), `js.call` (`:spread`, `:tail`), `js.new`, `js.super-call`, `js.this`, `js.new-target`, `js.arguments` (`:mapped`), `js.rest` (`:from`), `js.eval` (a direct eval: `:strict` and the contexts §11.3.5 names), `js.class` (two results, the constructor and its prototype: `:func`, `:heritage`), `js.class-fields` (`:func`: the instance fields' initializer, ClassFieldDefinition records), `js.eval`'s `:privates` (the private names a direct eval's code may use, JS5.3), `js.import-call` and `js.import-meta` (JS5) |
 | suspension | `js.generator-start` (a generator's or async function's entry: the object made, the first suspension), `js.yield` (`:delegate`: its operand out, its result the value sent in), `js.await` (its operand awaited, its result the value) |
-| later | `js.pending` (`:what`, `:milestone`: a construct whose ops come with a later milestone, private names at JS4; it aborts the run when executed, never when lowered) |
+| private names | `js.private-name` (`:description`: a new Private Name, each evaluation of a class body its own), `js.private-get`, `js.private-set` (PrivateGet, PrivateSet), `js.private-in` (`#x in o`), `js.private-field-add` (PrivateFieldAdd), `js.private-method-add`, `js.private-accessor-add` (PrivateMethodOrAccessorAdd: the brand; the absent half of an accessor undefined) (JS5.3) |
+| later | `js.pending` (`:what`, `:milestone`: a construct whose ops come with a later milestone, private names at JS4 until JS5.3; it aborts the run when executed, never when lowered) |
 
 Size, an estimate: about 100 ops; the measured count is `test/js/dialect.edn`'s at JS4.2a.
 
@@ -834,7 +835,13 @@ frame's or the realm's (the global this, undefined).
 Object literals become `js.object` and a `js.define-*` an element in order; classes ClassDefinitionEvaluation's order of steps as ops:
 the heritage, `js.class`, each element's key (computed keys in order) and `js.define-method` on the constructor or its prototype with
 the home object, the instance fields' initializer as a `js.func` of kind `:class-fields` named by `js.class-fields`, static fields and
-static blocks as such functions called once. Private names (JS5's) lower to `js.pending`.
+static blocks as such functions called once. Private names (JS5's) lower to `js.pending` until JS5.3, which lowers them: a class body's
+private names are bindings of a scope of their own inside the class's (its PrivateEnvironment, beside the heritage, which sees only
+the outer names), each made by `js.private-name` when the body is evaluated; an instance private method or accessor is kept in a slot
+the instance initializer reads and adds to `this` by `js.private-method-add` or `js.private-accessor-add` before the fields (the
+brand, InitializeInstanceElements), a private field by `js.private-field-add` in its place among the fields, a static one added to
+the constructor once the class binding is initialized and before the static fields and blocks; `o.#x` is `js.private-get`, an
+assignment `js.private-set`, `#x in o` `js.private-in`, a direct eval's `js.eval` names the private names around it (`:privates`).
 
 *As built (JS4.2a)*: `js.class` (or `js.class-extends` with the heritage, evaluated in the class's scope) gives the constructor and
 its prototype; each method is `js.method` with its home object (the prototype, or the constructor for a static one) and
