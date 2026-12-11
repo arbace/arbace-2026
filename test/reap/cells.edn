@@ -88,12 +88,12 @@
 ;; here already, by the paths their plans name); then bin/reap --record, the matrix's record
 ;; test/reap/matrix.edn. Read with the Clojure reader.
 {:languages [:clojure :java :go :c :cpp
-             :scheme :ocaml :python :llvm :rust :haskell :asm-amd64 :asm-arm64 :asm-riscv64 :wasm :mlir]
+             :scheme :ocaml :python :llvm :rust :haskell :asm-amd64 :asm-arm64 :asm-riscv64 :wasm :mlir :js]
  :levels [:read :eval :aot :print]
  :names {:clojure "Clojure" :java "Java" :go "Go" :c "C" :cpp "C++" :read "read" :eval "eval" :aot "AOT" :print "print"
          :scheme "Scheme" :ocaml "OCaml" :python "Python" :llvm "LLVM" :rust "Rust" :haskell "Haskell"
          :asm-amd64 "x86-64 asm" :asm-arm64 "arm64 asm" :asm-riscv64 "riscv64 asm" :wasm "WebAssembly"
-         :mlir "MLIR"}
+         :mlir "MLIR" :js "JavaScript"}
  :cells
  {[:clojure :read]
   {:classes "test/clojure/divergences-read.edn"
@@ -813,4 +813,34 @@
               :classes ["test/mlir/divergences-oracle.edn" "test/mlir/divergences-oracle-expected.edn"]}
              {:name "bin/repr-mlir oracle judge --bytecode (the by-hand oracle's bytecode level, queue 633 L6-L11: each section's bytecode as the user's Homebrew mlir-opt 23.1.7 wrote it at each version, read by ours and written back byte for byte; the oracle tier's record, test/mlir/oracle-pin.edn; beside since L11 read its :not-read rows, 633-D21 (a))" :unit "checks" :role :beside
               :reader :results :file "test/mlir/oracle-bytecode-results.edn"
-              :classes ["test/mlir/divergences-oracle-bytecode.edn" "test/mlir/divergences-oracle-expected.edn"]}]}}}
+              :classes ["test/mlir/divergences-oracle-bytecode.edn" "test/mlir/divergences-oracle-expected.edn"]}]}
+  ;; ---- JavaScript's row (doc/js/ROW.md; doc/js/JS-SURVEY.md §13.3, §14): on its branch line, scored apart with bin/crops-score --ref
+  ;; until JS12 (JSS2 (a), the user 2026-12-10), the newest row last. Every judge is the input's own: test262's negative metadata and
+  ;; harness asserts, QuickJS's own asserts, a case's :full print byte for byte and its forms read back, TypeScript's error baselines
+  ;; by the verdict (JSS41 (a)); no engine and no tool at check time. The read records are counts by corpus, which no reader takes:
+  ;; the read and print cells read them through the adapter bin/repr-js reap-rows (test/js/{read,print}-reap.edn, :asm-counts, each
+  ;; known entry in its class), as MLIR's runner programs are read (no new reader). Out-of-scope cases (test/js/features.edn) are not
+  ;; recorded, so not counted (§14). The AOT cell waits for js2g (JS9): "no check yet"
+  [:js :read]
+  {:classes "test/js/divergences-read.edn"
+   :sources [{:name "bin/repr-js check (test262's files in the goals their flags name, its harness, QuickJS's files and Arbace's own cases: read and round tripped, a negative test rejected with its type; test262's fixtures n/a, JSS40 (a)), as bin/repr-js reap-rows gives it" :unit "runs"
+              :reader :asm-counts :include #"^(test262|quickjs|arbace-own)" :file "test/js/read-reap.edn" :classes "test/js/divergences-read.edn"}
+             {:name "bin/repr-js check typescript (TypeScript's compiler and conformance cases by unit, judged by their error baselines' verdict, JSS41 (a): read and round tripped, or rejected with a parse code), as bin/repr-js reap-rows gives it" :unit "units"
+              :reader :asm-counts :include #"^typescript" :file "test/js/read-reap.edn" :classes "test/js/divergences-read.edn"}]}
+  ;; (the :pending classes, :js5 and :js6, are later milestones' constructs and built-ins: planned work, so :deferred)
+  [:js :eval]
+  {:classes "test/js/divergences-eval.edn" :kind-map {:pending :deferred}
+   :sources [{:name "bin/jsi check (test262's tests at eval in their goals, judged by their own metadata and harness asserts; QuickJS's tests by their own asserts; jsi's run cases; a later milestone's file planned and not run)" :unit "runs"
+              :reader :asm-rows :class-of :reason :file "test/js/check-eval.edn" :classes "test/js/divergences-eval.edn"}
+             {:name "jsi selfcheck (rt's values, conversions, object protocol and realm, each case judged by its own EXPECTED, written from ECMA-262)" :unit "cases" :role :beside
+              :reader :asm-rows :class-of :reason :file "test/js/check-selfcheck.edn" :classes "test/js/divergences-eval.edn"}]}
+  [:js :aot]
+  {:classes "test/js/divergences-aot.edn"
+   :sources [{:name "bin/jsi check --aot (JS9: test262 at AOT, js2g's Go built by TamaGo's go, the same verdicts as eval case for case)" :unit "runs"
+              :reader :asm-rows :class-of :reason :file "test/js/check-aot.edn" :classes "test/js/divergences-aot.edn" :until "JS9"}]}
+  [:js :print]
+  {:classes "test/js/divergences-print.edn"
+   :sources [{:name "bin/repr-js check's print side (every case read, test262's, QuickJS's, Arbace's own and TypeScript's, printed :full byte for byte and :lines read back to the same forms), as bin/repr-js reap-rows gives it" :unit "files"
+              :reader :asm-counts :include #"^roundtrip/" :file "test/js/print-reap.edn" :classes "test/js/divergences-print.edn"}
+             {:name "bin/repr-js check typescript's strip (each .ts unit stripped to JavaScript by jsi and the mirror alike, printed and read back by JS1 to the same forms; a print JavaScript rejects where tsc reports a paired code a pass, JSS41 (a)), as bin/repr-js reap-rows gives it" :unit "units"
+              :reader :asm-counts :include #"^strip/" :file "test/js/print-reap.edn" :classes "test/js/divergences-print.edn"}]}}}

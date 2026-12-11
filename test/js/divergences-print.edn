@@ -1,0 +1,34 @@
+;; The print level's classes (doc/js/ROW.md; doc/js/SPEC.md §8, §9.5, §9.6): every non-pass of the REAP row's print cell, as bin/repr-js
+;; reap-rows (test/js/reap_rows.ae) derives it from the read records (test/js/read-results.edn, ts-results.edn) and their known
+;; files: the round trips' print side (every case read is printed :full byte for byte and :lines read back to the same forms; none
+;; fails) and the strip (TypeScript printed as JavaScript). A class takes the entries of its :known file under its :key whose reason
+;; one of its :match finds, the first class that does; the adapter writes each entry's class into test/js/print-reap.edn, which
+;; bin/reap reads (:asm-counts, the class the record names). A stripped print JavaScript rejects where tsc reports a code that
+;; test/js/ts-invalid-js.edn pairs with the rejection (the check's invalid-js) is a pass (JSS41 (a), the user 2026-12-11). Read with
+;; the Clojure reader.
+[
+ {:id :strip-decorator
+  :title "a decorator or an auto-accessor the legacy __decorate emit cannot express"
+  :kind :na
+  :known "test/js/ts-strip-errors.edn"
+  :key :strip-errors
+  :why "the strip lowers decorators as experimentalDecorators' legacy emit (__decorate after the class, doc/js/SPEC.md §9.5); TC39's decorators on class expressions, anonymous classes, private members, static blocks and auto-accessors (accessor, which JS1 does not read) have no form in it: both strippers refuse them with a StripError"
+  :decided "JSS42, the user 2026-12-11: of the strip's 176 strip-errors, the 127 decorator units (auto-accessors and decorators the legacy __decorate emit cannot express) are :na"
+  :match [#"^an auto-accessor \(accessor\)" #"^decorators (on|in) " #"^a decorated private member" #"^a decorator that names a private member"]}
+ {:id :strip-transform
+  :title "a construct the strip does not lower yet"
+  :kind :deferred
+  :known "test/js/ts-strip-errors.edn"
+  :key :strip-errors
+  :why "parameter properties with patterns, destructuring or specifier exports and export = in a namespace, an export of an import declaration, an enum member's computed name, a 'use strict' directive over non-simple parameters, an import call with other arguments, an accessor without a body: tsc lowers each, the strip refuses it with a StripError"
+  :decided "JSS42, the user 2026-12-11: the strip's other 49 strip-errors will be built as a transform, :deferred"
+  :match [#"."]}
+ {:id :strip-known
+  :title "a stripped print JavaScript rejects where tsc reports no paired code"
+  :kind :deferred
+  :known "test/js/ts-known.edn"
+  :key :strip-known
+  :why "the unit's stripped print holds an ECMAScript early error (a redeclared catch binding, a with or a top-level using in what the strip leaves a strict module or a script, import defer, ...) and tsc's baseline reports nothing for it, or another construct, so the invalid-js judge cannot pass it (doc/js/SPEC.md §9.6)"
+  :decided "doc/js/SPEC.md §9.6 (test/js/ts-known.edn's :strip-known); not named by JSS41 (a) or JSS42: :deferred (doc/js/ROW.md, the questions)"
+  :match [#"."]}
+]
