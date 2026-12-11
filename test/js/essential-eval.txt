@@ -39,6 +39,11 @@
 # SuppressedError and its prototype, DisposableStack and AsyncDisposableStack with their prototypes, AsyncIteratorPrototype/
 # Symbol.asyncDispose, Symbol/dispose and asyncDispose, statements/using and await-using): 34 IDs, its controls' subjects (4
 # more), and test_builtin.js's 16 passing functions (JSS37 (b), quickjs:tests/test_builtin.js:NAME).
+# JS5.9 (JS5's exit) made the subset again by the same rule over the whole record, test/harness's runs among it: in every
+# family with a passing run the first passing run of each kind that took at most 20 ms (never a run of agents, an include of
+# atomicsHelper.js, nor one that calls $262.agent or setTimeout), every control's subject, jsi's own run cases and QuickJS's
+# passing tests: 983 IDs (981 before; test/harness's 2 added, and in 29 families an earlier file that JS5 made pass, or one
+# under 20 ms in that run, in place of the slices' picks).
 own:call-depth
 own:classes
 own:closures
@@ -77,8 +82,8 @@ test262-strict:test/annexB/built-ins/Object/is/emulates-undefined.js
 test262-strict:test/annexB/built-ins/RegExp/RegExp-leading-escape.js
 test262-strict:test/annexB/built-ins/String/prototype/anchor/B.2.3.2.js
 test262-strict:test/annexB/built-ins/TypedArrayConstructors/from/iterator-method-emulates-undefined.js
-test262-strict:test/annexB/built-ins/escape/argument_types.js
-test262-strict:test/annexB/built-ins/unescape/argument_types.js
+test262-strict:test/annexB/built-ins/escape/argument_bigint.js
+test262-strict:test/annexB/built-ins/unescape/argument_bigint.js
 test262-strict:test/annexB/language/comments/multi-line-html-close.js
 test262-strict:test/annexB/language/eval-code/direct/script-decl-lex-no-collision.js
 test262-strict:test/annexB/language/expressions/assignment/dstr/array-pattern-emulates-undefined.js
@@ -98,7 +103,7 @@ test262-strict:test/built-ins/ArrayBuffer/allocation-limit.js
 test262-strict:test/built-ins/ArrayBuffer/isView/arg-has-no-viewedarraybuffer.js
 test262-strict:test/built-ins/ArrayBuffer/prototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/ArrayIteratorPrototype/Symbol.toStringTag/property-descriptor.js
-test262-strict:test/built-ins/ArrayIteratorPrototype/next/iteration-mutable.js
+test262-strict:test/built-ins/ArrayIteratorPrototype/next/Float32Array.js
 test262-strict:test/built-ins/AsyncDisposableStack/constructor.js
 test262-strict:test/built-ins/AsyncDisposableStack/prototype/Symbol.asyncDispose.js
 test262-strict:test/built-ins/AsyncDisposableStack/prototype/disposeAsync/disposes-resources-in-reverse-order.js
@@ -136,13 +141,13 @@ test262-strict:test/built-ins/BigInt/parseInt/nonexistent.js
 test262-strict:test/built-ins/BigInt/prototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/Boolean/S15.6.1.1_A1_T1.js
 test262-strict:test/built-ins/Boolean/prototype/S15.6.3.1_A1.js
-test262-strict:test/built-ins/DataView/buffer-does-not-have-arraybuffer-data-throws.js
+test262-strict:test/built-ins/DataView/buffer-does-not-have-arraybuffer-data-throws-sab.js
 test262-strict:test/built-ins/DataView/prototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/DisposableStack/constructor.js
 test262-strict:test/built-ins/DisposableStack/prototype/Symbol.dispose.js
 test262-strict:test/built-ins/DisposableStack/prototype/dispose/disposes-resources-in-reverse-order.js
 test262-strict:test/built-ins/Error/cause_abrupt.js
-test262-strict:test/built-ins/Error/isError/error-subclass.js
+test262-strict:test/built-ins/Error/isError/bigints.js
 test262-strict:test/built-ins/Error/prototype/S15.11.3.1_A1_T1.js
 test262-strict:test/built-ins/FinalizationRegistry/constructor.js
 test262-strict:test/built-ins/FinalizationRegistry/prototype/Symbol.toStringTag.js
@@ -169,7 +174,7 @@ test262-strict:test/built-ins/JSON/parse/15.12.1.1-0-1.js
 test262-strict:test/built-ins/JSON/rawJSON/basic.js
 test262-strict:test/built-ins/JSON/stringify/builtin.js
 test262-strict:test/built-ins/Map/Symbol.species/length.js
-test262-strict:test/built-ins/Map/constructor.js
+test262-strict:test/built-ins/Map/bigint-number-same-value.js
 test262-strict:test/built-ins/Map/groupBy/callback-arg.js
 test262-strict:test/built-ins/Map/prototype/Symbol.iterator.js
 test262-strict:test/built-ins/MapIteratorPrototype/Symbol.toStringTag.js
@@ -265,7 +270,7 @@ test262-strict:test/built-ins/Object/keys/name.js
 test262-strict:test/built-ins/Object/preventExtensions/15.2.3.10-0-1.js
 test262-strict:test/built-ins/Object/prototype/15.2.3.1.js
 test262-strict:test/built-ins/Object/seal/abrupt-completion.js
-test262-strict:test/built-ins/Object/setPrototypeOf/length.js
+test262-strict:test/built-ins/Object/setPrototypeOf/bigint.js
 test262-strict:test/built-ins/Object/values/exception-during-enumeration.js
 test262-strict:test/built-ins/Promise/Symbol.species/length.js
 test262-strict:test/built-ins/Promise/all/S25.4.4.1_A1.1_T1.js
@@ -315,7 +320,7 @@ test262-strict:test/built-ins/RegExp/prototype/15.10.6.js
 test262-strict:test/built-ins/RegExpStringIteratorPrototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/RegExpStringIteratorPrototype/next/custom-regexpexec-call-throws.js
 test262-strict:test/built-ins/Set/Symbol.species/length.js
-test262-strict:test/built-ins/Set/constructor.js
+test262-strict:test/built-ins/Set/bigint-number-same-value.js
 test262-strict:test/built-ins/Set/prototype/Symbol.iterator.js
 test262-strict:test/built-ins/SetIteratorPrototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/SetIteratorPrototype/next/does-not-have-mapiterator-internal-slots-set.js
@@ -366,8 +371,8 @@ test262-strict:test/built-ins/TypedArrayConstructors/Uint16Array/BYTES_PER_ELEME
 test262-strict:test/built-ins/TypedArrayConstructors/Uint32Array/BYTES_PER_ELEMENT.js
 test262-strict:test/built-ins/TypedArrayConstructors/Uint8Array/BYTES_PER_ELEMENT.js
 test262-strict:test/built-ins/TypedArrayConstructors/Uint8ClampedArray/BYTES_PER_ELEMENT.js
-test262-strict:test/built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size.js
-test262-strict:test/built-ins/TypedArrayConstructors/ctors/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size.js
+test262-strict:test/built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size-sab.js
+test262-strict:test/built-ins/TypedArrayConstructors/ctors/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size-sab.js
 test262-strict:test/built-ins/TypedArrayConstructors/from/BigInt/arylk-get-length-error.js
 test262-strict:test/built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/desc-value-throws.js
 test262-strict:test/built-ins/TypedArrayConstructors/of/BigInt/argument-is-symbol-throws.js
@@ -382,7 +387,7 @@ test262-strict:test/built-ins/WeakRef/prototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/WeakSet/add-not-callable-throws.js
 test262-strict:test/built-ins/WeakSet/prototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/decodeURI/S15.1.3.1_A1.13_T1.js
-test262-strict:test/built-ins/decodeURIComponent/S15.1.3.2_A1.13_T1.js
+test262-strict:test/built-ins/decodeURIComponent/S15.1.3.2_A1.13_T2.js
 test262-strict:test/built-ins/encodeURI/S15.1.3.3_A1.1_T1.js
 test262-strict:test/built-ins/encodeURIComponent/S15.1.3.4_A1.1_T1.js
 test262-strict:test/built-ins/eval/length-enumerable.js
@@ -392,6 +397,7 @@ test262-strict:test/built-ins/isNaN/S15.1.2.4_A2.6.js
 test262-strict:test/built-ins/parseFloat/15.1.2.3-2-1.js
 test262-strict:test/built-ins/parseInt/15.1.2.2-2-1.js
 test262-strict:test/built-ins/undefined/15.1.1.3-0.js
+test262-strict:test/harness/assert-false.js
 test262-strict:test/language/arguments-object/10.5-7-b-2-s.js
 test262-strict:test/language/arguments-object/unmapped/via-params-dflt.js
 test262-strict:test/language/asi/S7.9.2_A1_T1.js
@@ -446,7 +452,7 @@ test262-strict:test/language/expressions/left-shift/S11.7.1_A1.js
 test262-strict:test/language/expressions/less-than-or-equal/11.8.3-1.js
 test262-strict:test/language/expressions/less-than/S11.8.1_A1.js
 test262-strict:test/language/expressions/logical-and/S11.11.1_A1.js
-test262-strict:test/language/expressions/logical-assignment/lgcl-and-assignment-operator-lhs-before-rhs.js
+test262-strict:test/language/expressions/logical-assignment/left-hand-side-private-reference-accessor-property-and.js
 test262-strict:test/language/expressions/logical-not/S11.4.9_A1.js
 test262-strict:test/language/expressions/logical-or/S11.11.2_A1.js
 test262-strict:test/language/expressions/member-expression/computed-reference-null-or-undefined.js
@@ -470,7 +476,7 @@ test262-strict:test/language/expressions/super/call-arg-evaluation-err.js
 test262-strict:test/language/expressions/tagged-template/cache-different-functions-same-site.js
 test262-strict:test/language/expressions/template-literal/division-after-no-substitution-template.js
 test262-strict:test/language/expressions/this/11.1.1-1.js
-test262-strict:test/language/expressions/typeof/boolean.js
+test262-strict:test/language/expressions/typeof/bigint.js
 test262-strict:test/language/expressions/unary-minus/11.4.7-4-1.js
 test262-strict:test/language/expressions/unary-plus/11.4.6-2-1.js
 test262-strict:test/language/expressions/unsigned-right-shift/S11.7.3_A1.js
@@ -500,7 +506,7 @@ test262-strict:test/language/statements/async-generator/array-destructuring-para
 test262-strict:test/language/statements/await-using/Symbol.asyncDispose-getter.js
 test262-strict:test/language/statements/block/12.1-1.js
 test262-strict:test/language/statements/break/12.8-1.js
-test262-strict:test/language/statements/class/accessor-name-inst/computed-err-evaluation.js
+test262-strict:test/language/statements/class/accessor-name-inst-computed-yield-expr.js
 test262-strict:test/language/statements/const/block-local-closure-get-before-initialization.js
 test262-strict:test/language/statements/const/global-use-before-initialization-in-declaration-statement.js
 test262-strict:test/language/statements/continue/12.7-1.js
@@ -540,8 +546,8 @@ test262:test/annexB/built-ins/Object/is/emulates-undefined.js
 test262:test/annexB/built-ins/RegExp/RegExp-leading-escape.js
 test262:test/annexB/built-ins/String/prototype/anchor/B.2.3.2.js
 test262:test/annexB/built-ins/TypedArrayConstructors/from/iterator-method-emulates-undefined.js
-test262:test/annexB/built-ins/escape/argument_types.js
-test262:test/annexB/built-ins/unescape/argument_types.js
+test262:test/annexB/built-ins/escape/argument_bigint.js
+test262:test/annexB/built-ins/unescape/argument_bigint.js
 test262:test/annexB/language/comments/multi-line-html-close.js
 test262:test/annexB/language/eval-code/direct/block-decl-nostrict.js
 test262:test/annexB/language/expressions/assignment/dstr/array-pattern-emulates-undefined.js
@@ -564,7 +570,7 @@ test262:test/built-ins/ArrayBuffer/allocation-limit.js
 test262:test/built-ins/ArrayBuffer/isView/arg-has-no-viewedarraybuffer.js
 test262:test/built-ins/ArrayBuffer/prototype/Symbol.toStringTag.js
 test262:test/built-ins/ArrayIteratorPrototype/Symbol.toStringTag/property-descriptor.js
-test262:test/built-ins/ArrayIteratorPrototype/next/args-mapped-expansion-after-exhaustion.js
+test262:test/built-ins/ArrayIteratorPrototype/next/Float32Array.js
 test262:test/built-ins/AsyncDisposableStack/constructor.js
 test262:test/built-ins/AsyncDisposableStack/prototype/Symbol.asyncDispose.js
 test262:test/built-ins/AsyncFromSyncIteratorPrototype/next/absent-value-not-passed.js
@@ -601,12 +607,12 @@ test262:test/built-ins/BigInt/parseInt/nonexistent.js
 test262:test/built-ins/BigInt/prototype/Symbol.toStringTag.js
 test262:test/built-ins/Boolean/S15.6.1.1_A1_T1.js
 test262:test/built-ins/Boolean/prototype/S15.6.3.1_A1.js
-test262:test/built-ins/DataView/buffer-does-not-have-arraybuffer-data-throws.js
+test262:test/built-ins/DataView/buffer-does-not-have-arraybuffer-data-throws-sab.js
 test262:test/built-ins/DataView/prototype/Symbol.toStringTag.js
 test262:test/built-ins/DisposableStack/constructor.js
 test262:test/built-ins/DisposableStack/prototype/Symbol.dispose.js
 test262:test/built-ins/Error/cause_abrupt.js
-test262:test/built-ins/Error/isError/error-subclass.js
+test262:test/built-ins/Error/isError/bigints.js
 test262:test/built-ins/Error/prototype/S15.11.3.1_A1_T1.js
 test262:test/built-ins/FinalizationRegistry/constructor.js
 test262:test/built-ins/FinalizationRegistry/prototype/Symbol.toStringTag.js
@@ -633,7 +639,7 @@ test262:test/built-ins/JSON/parse/15.12.1.1-0-1.js
 test262:test/built-ins/JSON/rawJSON/basic.js
 test262:test/built-ins/JSON/stringify/builtin.js
 test262:test/built-ins/Map/Symbol.species/length.js
-test262:test/built-ins/Map/constructor.js
+test262:test/built-ins/Map/bigint-number-same-value.js
 test262:test/built-ins/Map/groupBy/callback-arg.js
 test262:test/built-ins/Map/prototype/Symbol.iterator.js
 test262:test/built-ins/MapIteratorPrototype/Symbol.toStringTag.js
@@ -728,7 +734,7 @@ test262:test/built-ins/Object/keys/15.2.3.14-0-1.js
 test262:test/built-ins/Object/preventExtensions/15.2.3.10-0-1.js
 test262:test/built-ins/Object/prototype/15.2.3.1.js
 test262:test/built-ins/Object/seal/abrupt-completion.js
-test262:test/built-ins/Object/setPrototypeOf/length.js
+test262:test/built-ins/Object/setPrototypeOf/bigint.js
 test262:test/built-ins/Object/values/exception-during-enumeration.js
 test262:test/built-ins/Promise/Symbol.species/length.js
 test262:test/built-ins/Promise/all/S25.4.4.1_A1.1_T1.js
@@ -779,7 +785,7 @@ test262:test/built-ins/RegExp/prototype/15.10.6.js
 test262:test/built-ins/RegExpStringIteratorPrototype/Symbol.toStringTag.js
 test262:test/built-ins/RegExpStringIteratorPrototype/next/custom-regexpexec-call-throws.js
 test262:test/built-ins/Set/Symbol.species/length.js
-test262:test/built-ins/Set/constructor.js
+test262:test/built-ins/Set/bigint-number-same-value.js
 test262:test/built-ins/Set/prototype/Symbol.iterator.js
 test262:test/built-ins/SetIteratorPrototype/Symbol.toStringTag.js
 test262:test/built-ins/SetIteratorPrototype/next/does-not-have-mapiterator-internal-slots-set.js
@@ -830,8 +836,8 @@ test262:test/built-ins/TypedArrayConstructors/Uint16Array/BYTES_PER_ELEMENT.js
 test262:test/built-ins/TypedArrayConstructors/Uint32Array/BYTES_PER_ELEMENT.js
 test262:test/built-ins/TypedArrayConstructors/Uint8Array/BYTES_PER_ELEMENT.js
 test262:test/built-ins/TypedArrayConstructors/Uint8ClampedArray/BYTES_PER_ELEMENT.js
-test262:test/built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size.js
-test262:test/built-ins/TypedArrayConstructors/ctors/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size.js
+test262:test/built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size-sab.js
+test262:test/built-ins/TypedArrayConstructors/ctors/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size-sab.js
 test262:test/built-ins/TypedArrayConstructors/from/BigInt/arylk-get-length-error.js
 test262:test/built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/desc-value-throws.js
 test262:test/built-ins/TypedArrayConstructors/of/BigInt/argument-is-symbol-throws.js
@@ -846,7 +852,7 @@ test262:test/built-ins/WeakRef/prototype/Symbol.toStringTag.js
 test262:test/built-ins/WeakSet/add-not-callable-throws.js
 test262:test/built-ins/WeakSet/prototype/Symbol.toStringTag.js
 test262:test/built-ins/decodeURI/S15.1.3.1_A1.13_T1.js
-test262:test/built-ins/decodeURIComponent/S15.1.3.2_A1.13_T1.js
+test262:test/built-ins/decodeURIComponent/S15.1.3.2_A1.13_T2.js
 test262:test/built-ins/encodeURI/S15.1.3.3_A1.1_T1.js
 test262:test/built-ins/encodeURIComponent/S15.1.3.4_A1.1_T1.js
 test262:test/built-ins/eval/length-enumerable.js
@@ -856,6 +862,7 @@ test262:test/built-ins/isNaN/S15.1.2.4_A2.6.js
 test262:test/built-ins/parseFloat/15.1.2.3-2-1.js
 test262:test/built-ins/parseInt/15.1.2.2-2-1.js
 test262:test/built-ins/undefined/15.1.1.3-0.js
+test262:test/harness/assert-false.js
 test262:test/language/arguments-object/10.5-1-s.js
 test262:test/language/arguments-object/mapped/Symbol.iterator.js
 test262:test/language/arguments-object/unmapped/Symbol.iterator.js
@@ -916,7 +923,7 @@ test262:test/language/expressions/left-shift/S11.7.1_A1.js
 test262:test/language/expressions/less-than-or-equal/11.8.3-1.js
 test262:test/language/expressions/less-than/S11.8.1_A1.js
 test262:test/language/expressions/logical-and/S11.11.1_A1.js
-test262:test/language/expressions/logical-assignment/lgcl-and-arguments-strict.js
+test262:test/language/expressions/logical-assignment/left-hand-side-private-reference-accessor-property-and.js
 test262:test/language/expressions/logical-not/S11.4.9_A1.js
 test262:test/language/expressions/logical-or/S11.11.2_A1.js
 test262:test/language/expressions/member-expression/computed-reference-null-or-undefined.js
@@ -940,7 +947,7 @@ test262:test/language/expressions/super/call-arg-evaluation-err.js
 test262:test/language/expressions/tagged-template/cache-different-functions-same-site.js
 test262:test/language/expressions/template-literal/division-after-no-substitution-template.js
 test262:test/language/expressions/this/11.1.1-1.js
-test262:test/language/expressions/typeof/boolean.js
+test262:test/language/expressions/typeof/bigint.js
 test262:test/language/expressions/unary-minus/11.4.7-4-1.js
 test262:test/language/expressions/unary-plus/11.4.6-2-1.js
 test262:test/language/expressions/unsigned-right-shift/S11.7.3_A1.js
@@ -971,7 +978,7 @@ test262:test/language/module-code/namespace/Symbol.iterator.js
 test262:test/language/module-code/top-level-await/async-module-does-not-block-sibling-modules.js
 test262:test/language/module-code/top-level-await/rejection-order.js
 test262:test/language/punctuators/S7.7_A1.js
-test262:test/language/reserved-words/await-script.js
+test262:test/language/reserved-words/await-module.js
 test262:test/language/rest-parameters/array-pattern.js
 test262:test/language/source-text/6.1.js
 test262:test/language/statementList/block-array-literal-with-item.js
@@ -982,7 +989,7 @@ test262:test/language/statements/await-using/Symbol.asyncDispose-getter.js
 test262:test/language/statements/await-using/multiple-resources-disposed-in-reverse-order.js
 test262:test/language/statements/block/12.1-1.js
 test262:test/language/statements/break/12.8-1.js
-test262:test/language/statements/class/accessor-name-inst/computed-err-evaluation.js
+test262:test/language/statements/class/accessor-name-inst-computed-yield-expr.js
 test262:test/language/statements/class/elements/privatefieldget-typeerror-1.js
 test262:test/language/statements/class/elements/syntax/early-errors/grammar-privatemeth-duplicate-meth-field.js
 test262:test/language/statements/const/block-local-closure-get-before-initialization.js

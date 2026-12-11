@@ -1,21 +1,16 @@
 ;; The eval level's classes (doc/js/SPEC.md §11.7.3; JS4.2b, queue 663): every row of test/js/check-eval.edn that does not pass
-;; falls into one, the first whose :match finds its REASON. :js5 and :js6 the later milestones' rows (planned and :skip, or run
-;; and aborted at a construct of theirs); the design classes as they are met, each with where it was decided. JS4.6 removed
-;; :js4-later (a JS4 slice not yet built), empty at JS4's exit: a JS4 slice's reason is now a row no class holds. Read with
-;; the Clojure reader.
+;; falls into one, the first whose :match finds its REASON. :js6 the later milestone's rows (planned and :skip, or run and
+;; aborted at a construct of its); the design classes as they are met, each with where it was decided. JS4.6 removed
+;; :js4-later (a JS4 slice not yet built), empty at JS4's exit, and JS5.9 removed :js5 likewise, empty at JS5's exit: a JS4
+;; or JS5 slice's reason is now a row no class holds. Read with the Clojure reader.
 [
- {:id :js5
-  :title "JS5's constructs and built-ins"
-  :kind :pending
-  :why "JS5's built-ins (explicit resource management, the iterator helpers, ...) run at JS5 (generators since JS5.1, promises and async functions since JS5.2a, async iteration since JS5.2b, private names since JS5.3, the keyed collections and managed memory since JS5.4, BigInt since JS5.5, the buffers and typed arrays since JS5.6a, shared memory and Atomics since JS5.6b, modules since JS5.7): a file whose metadata names one is planned and not run, and a run that reaches one aborts with its reason or completes with the note of the built-in it missed"
-  :decided "§11.1, §11.7.4"
-  :match [#"^JS5: "]}
  {:id :js6
   :title "JS6's RegExp and Date"
   :kind :pending
-  :why "RegExp's matcher and Date run at JS6 (typeof/native-call.js reads typeof Date, an unresolvable global until then: \"undefined\", no note); QuickJS's test_builtin.js:test_line_column_numbers, by JSS37 (b), with test_date and test_regexp: it reads its errors' lineNumber, columnNumber and stack, QuickJS's own properties, none of ECMA-262's"
+  :why "RegExp's matcher and Date run at JS6 (typeof/native-call.js reads typeof Date, an unresolvable global until then: \"undefined\", no note); QuickJS's test_builtin.js:test_line_column_numbers, by JSS37 (b), with test_date and test_regexp: it reads its errors' lineNumber, columnNumber and stack, QuickJS's own properties, none of ECMA-262's; a run whose harness file reaches RegExp's matcher or Date before the test (JS5.9: test/harness's testIntl-getLocaleBaseName.js, testIntl.js's regular expressions)"
   :decided "§11.1, §11.7.4; test_line_column_numbers: the user's ruling JSS37 (b), 2026-12-11 (doc/js/SPEC.md §12.5)"
-  :match [#"^JS6: " #"^expected completed, threw Test262Error: typeof Date === \"function\" " #", in test_line_column_numbers$"]}
+  :match [#"^JS6: " #"^expected completed, threw Test262Error: typeof Date === \"function\" " #", in test_line_column_numbers$"
+          #"^expected completed, harness [^ ]+ aborted: JS6: "]}
  {:id :caller-extension
   :title "a sloppy function's own \"caller\", an extension Arbace does not make"
   :kind :na

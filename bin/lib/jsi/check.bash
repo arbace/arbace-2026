@@ -21,13 +21,14 @@
 #
 # The directories (§11.7.4's, every one since JS4.6, and RegExp's beside them): test262's test/language, the built-ins'
 # (below: the core built-ins', test/annexB/language and test/annexB/built-ins' Array, Function, Object, String, escape and
-# unescape, and RegExp's, its RegExpStringIteratorPrototype and Annex B's RegExp, made ahead without the matcher). Each
+# unescape, and RegExp's, its RegExpStringIteratorPrototype and Annex B's RegExp, made ahead without the matcher; JS5's
+# directories; since JS5.9 test/harness, the harness's own tests: every file of the four in a row or out by a rule,
+# test/js/census.bash). Each
 # file's runs planned from its metadata (bin/repr-js corpus list's test262.tsv, the includes from its front matter) as §11.7.1 and
-# §11.7.4 say: out of scope (test/js/features.edn) not recorded; a JS5 or JS6 built-in's feature a :skip row
-# (modules run since JS5.7: a module file in mode module, its includes as scripts first, a resolution negative judged by
-# its load's or link's error; async iteration runs since JS5.2b, private names since JS5.3, BigInt since JS5.5, the
-# buffers and typed arrays since JS5.6a, SharedArrayBuffer and Atomics since JS5.6b; a CanBlockIsFalse file not recorded:
-# jsi's main agent can block, JSS39 (a)); else its runs (both modes, onlyStrict, noStrict, raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
+# §11.7.4 say: out of scope (test/js/features.edn) not recorded; a JS6 feature's (RegExp's and Date's) a :skip row (no JS5
+# rule is left: each slice retired its own, JS5.9 the plan's last notes; a module file runs in mode module, its includes as
+# scripts first, a resolution negative judged by its load's or link's error; a CanBlockIsFalse file not recorded: jsi's
+# main agent can block, JSS39 (a)); else its runs (both modes, onlyStrict, noStrict, raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
 # $DONE printed).
 # QuickJS's test_language.js, test_closure.js, test_loop.js, test_bigint.js and test_cyclic_import.js (quickjs:tests/FILE)
 # read in place from Go's module cache at the C crop's pin (jscorp_quickjs_root). The work (default .tmp/jsi/check):
@@ -55,7 +56,8 @@ jsi_check_excluded=""
 # GeneratorFunction and GeneratorPrototype; JS5.2a: Promise and AsyncFunction; JS5.4: the keyed collections and managed
 # memory; JS5.5: BigInt; JS5.6a: ArrayBuffer, DataView, %TypedArray% and its constructors with Annex B's, Uint8Array's base64;
 # JS5.6b: SharedArrayBuffer and Atomics; JS5.8: Iterator, its helpers, iterator-sequencing and joint-iteration, and
-# explicit resource management: SuppressedError, DisposableStack and AsyncDisposableStack)
+# explicit resource management: SuppressedError, DisposableStack and AsyncDisposableStack; JS5.9: test/harness, the
+# harness's own tests, test262 whole in JS5's scope, test/js/census.bash)
 jsi_check_builtins="built-ins/Object built-ins/Function built-ins/Error built-ins/NativeErrors built-ins/AggregateError
 built-ins/ThrowTypeError built-ins/Boolean built-ins/Symbol built-ins/Reflect annexB/built-ins/Object annexB/built-ins/Function
 annexB/language built-ins/eval built-ins/Array built-ins/ArrayIteratorPrototype built-ins/String built-ins/StringIteratorPrototype
@@ -67,7 +69,8 @@ built-ins/GeneratorFunction built-ins/GeneratorPrototype built-ins/Promise built
 built-ins/Map built-ins/MapIteratorPrototype built-ins/Set built-ins/SetIteratorPrototype built-ins/WeakMap built-ins/WeakSet
 built-ins/WeakRef built-ins/FinalizationRegistry built-ins/BigInt built-ins/ArrayBuffer built-ins/DataView built-ins/TypedArray
 built-ins/TypedArrayConstructors annexB/built-ins/TypedArrayConstructors built-ins/Uint8Array built-ins/SharedArrayBuffer built-ins/Atomics
-built-ins/Iterator built-ins/SuppressedError built-ins/DisposableStack built-ins/AsyncDisposableStack"
+built-ins/Iterator built-ins/SuppressedError built-ins/DisposableStack built-ins/AsyncDisposableStack
+harness"
 # QuickJS's tests the record runs (§11.7.2), quickjs:tests/FILE
 jsi_check_quickjs="test_closure.js test_language.js test_loop.js test_bigint.js"
 # QuickJS's module tests (JS5.7), run as modules
@@ -168,6 +171,7 @@ jsi_check() {
     esac
     shift
   done
+  case $work in /*) ;; *) work=$PWD/$work ;; esac
   [ -z "$only$essential" ] || [ $record = 0 ] || { echo "jsi check: --only and --essential do not record" >&2; return 2; }
   [ -z "$only" ] || [ -z "$essential" ] || { echo "jsi check: --only or --essential, not both" >&2; return 2; }
   t0=$(date -u +%s)
