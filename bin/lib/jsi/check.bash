@@ -56,7 +56,9 @@ built-ins/JSON built-ins/Number built-ins/Math built-ins/parseInt built-ins/pars
 built-ins/encodeURI built-ins/encodeURIComponent built-ins/decodeURI built-ins/decodeURIComponent built-ins/global
 built-ins/Infinity built-ins/NaN built-ins/undefined built-ins/RegExp built-ins/RegExpStringIteratorPrototype built-ins/Proxy
 annexB/built-ins/Array annexB/built-ins/String annexB/built-ins/escape annexB/built-ins/unescape annexB/built-ins/RegExp
-built-ins/GeneratorFunction built-ins/GeneratorPrototype built-ins/Promise built-ins/AsyncFunction built-ins/AsyncGeneratorFunction built-ins/AsyncGeneratorPrototype built-ins/AsyncIteratorPrototype built-ins/AsyncFromSyncIteratorPrototype"
+built-ins/GeneratorFunction built-ins/GeneratorPrototype built-ins/Promise built-ins/AsyncFunction built-ins/AsyncGeneratorFunction built-ins/AsyncGeneratorPrototype built-ins/AsyncIteratorPrototype built-ins/AsyncFromSyncIteratorPrototype
+built-ins/Map built-ins/MapIteratorPrototype built-ins/Set built-ins/SetIteratorPrototype built-ins/WeakMap built-ins/WeakSet
+built-ins/WeakRef built-ins/FinalizationRegistry"
 # QuickJS's tests the record runs (§11.7.2), quickjs:tests/FILE
 jsi_check_quickjs="test_closure.js test_language.js test_loop.js"
 
@@ -70,10 +72,10 @@ jsi_check_plan() {
     BEGIN { n = split(oos, o, ","); for (i = 1; i <= n; i++) OOS[o[i]] = 1
             k = split(bi, bs, " "); for (i = 1; i <= k; i++) BI["test/" bs[i] "/"] = 1
             m = split(ex, e, " "); for (i = 1; i <= m; i++) EX["test/language/" e[i] "/"] = 1
-            js5 = "^(BigInt|explicit-resource-management|TypedArray|resizable-arraybuffer|Set|Map|WeakSet|WeakMap|WeakRef|" \
-                  "FinalizationRegistry|SharedArrayBuffer|DataView|ArrayBuffer|Atomics|" \
-                  "Float16Array|(Big)?(Ui|I)nt(8|16|32|64)(Clamped)?Array|Float(16|32|64)Array|iterator-helpers|set-methods|" \
-                  "symbols-as-weakmap-keys|upsert|iterator-sequencing|joint-iteration|Atomics\\..*|" \
+            js5 = "^(BigInt|explicit-resource-management|TypedArray|resizable-arraybuffer|" \
+                  "SharedArrayBuffer|DataView|ArrayBuffer|Atomics|" \
+                  "Float16Array|(Big)?(Ui|I)nt(8|16|32|64)(Clamped)?Array|Float(16|32|64)Array|iterator-helpers|" \
+                  "iterator-sequencing|joint-iteration|Atomics\\..*|" \
                   "arraybuffer-transfer|uint8array-base64)$"
             js6 = "^(regexp-.*|RegExp.*|String.prototype.matchAll|Date.*|Intl.*|Temporal)$" }
     /^#/ { next }
