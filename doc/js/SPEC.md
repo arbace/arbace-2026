@@ -1686,3 +1686,55 @@ row stays `:js5` for "JS5: async function objects" (`test_parse_semicolon`'s `as
 arrows), JS5.2's. `test/js/jsi/generators.txt` holds 239 own-verdict cases, among them the coroutines counted, collected and
 released (`selfcheckgen.ae`'s `genLive`, `genCollect`, `genRelease`, `genGoroutines`), with 9 controls: 5,962 cases pass and 214
 controls hold. The essential subset adds 18 runs by JS4.6's rule (691 IDs); realm.txt's census counts 54 intrinsics.
+
+**As built: JS5.2a** (queue 663, 2026-12-11). Promise is ECMA-262 §27.2 whole: rt's `promise.ae` (the Promise object with its
+state, result and reaction lists, capabilities, the resolving functions, PerformPromiseThen, PromiseResolve, the two job kinds) and
+`lib_promise.ae` (%Promise% with all, allSettled, any, race, reject, resolve, try, withResolvers and @@species, %Promise.prototype%
+with then, catch, finally and @@toStringTag; `Promise.try` returns a callback's result that is a promise of C as it is, the draft
+test262 tests at its pin). The agent's job queue is `jobs.ae`'s: HostEnqueuePromiseJob appends, and the host drains it after each
+script's evaluation (`jsi run`'s files, `run-batch`'s harness files, prior file and test, the selfcheck's slRun and hostRun; never
+inside `$262.evalScript`, whose caller's script is still on the stack, §9.5), each job in its realm (the handler's or `then`'s
+function realm, the await's realm for await's reactions; a null realm runs in the current one), each a step; a job's throw or abort
+ends the drain as the run's outcome, and HostPromiseRejectionTracker is a hook jsi leaves unset. Async functions, arrows and methods
+run on JS5.1's coroutine (`async.ae`; `coro.ae` gains the field `async`): [[Call]] makes the promise of the function's realm, runs
+the whole body (instantiation included; `js.generator-start` is nothing in an async body) to its first await, and the body's
+completion settles the promise; `js.await` resolves its operand by %Promise%, gives the promise two reactions that resume the
+coroutine (the value, or the reason thrown) and suspends. A suspended body is held by the awaited promise's reactions alone (a
+waiter object; js.await's node clears its operand's register): when they are collected unsettled the coroutine is stopped as a
+collected generator's is, no `finally` run, the promise left pending. %AsyncFunction% and %AsyncFunction.prototype% are
+`lib_async.ae`'s, with CreateDynamicFunction's async kind; async functions have %AsyncFunction.prototype% as [[Prototype]] and no
+"prototype". Lower and the dialect are unchanged. test262's async harness: an async file's runs have mode `BASE,async`,
+doneprintHandle.js is evaluated after sta.js, and the run passes only when it completed (the script and the drained queue, nothing
+uncaught) and the last line `print` wrote that begins with `Test262:AsyncTest` is `Test262:AsyncTestComplete` (`arbace.js.check`'s
+`judge-async`), with controls for a `$DONE` that prints nothing (`nodone`) and an undrained queue (`nodrain`).
+`bin/lib/jsi/check.bash` plans `built-ins/Promise` and `built-ins/AsyncFunction`, and its async rules keep only async iteration,
+JS5.2b's ("JS5: async iteration (JS5.2b: ...)": the feature async-iteration or Array.fromAsync, the directories async-generator,
+for-await-of and AsyncGenerator*). The record: 70,972 rows, 47,694 pass (45,270 at JS5.1), every other row classed (`:js5` 19,305,
+`:js6` 3,950, `:caller-extension` 23), 22 controls held; built-ins/Promise's 1,280 runs all pass, built-ins/AsyncFunction 34 of 36
+(2 make an async generator); QuickJS's `test_language.js` passes. `test/js/jsi/promise.txt` (207) and `async.txt` (140) hold
+own-verdict cases (the jobs' order and realms logged by `selfcheckasync.ae`'s `asyncJobs`, the coroutines of suspended bodies
+collected, kept and released), with 9 controls: 6,309 cases pass and 232 controls hold. The essential subset adds 35 IDs by JS4.6's
+rule (726 IDs); realm.txt's census counts 58 intrinsics.
+
+**As built: JS5.2b** (queue 663, 2026-12-11). Async iteration is ECMA-262 §27.1.3-§27.1.6, §27.4, §27.6, §14.7.5 (for await)
+and §15.5.5 (yield and yield* in async generators) whole, with Array.fromAsync (§23.1.2.2). An async generator's body runs on
+JS5.1's coroutine with JS5.2a's async state (`asyncgen.ae`; `async.ae`'s state gains the generator): js.generator-start makes the
+object from the function's "prototype" (fallback %AsyncGeneratorPrototype% of its realm) and suspends; next, return and throw
+enqueue a request with a capability and resume the body only when it is suspended at its start or a yield; a yield awaits its
+operand, completes the first request with a result of the generator's realm, and suspends only when the queue is empty (else it
+continues with the next request's completion, a return's value awaited and its rejection thrown at the yield); the body's end
+settles the first request in the resumer's realm and drains the queue, each return awaited. yield* drives GetIterator(async) with
+each inner result awaited and its value yielded unawaited; for await awaits each next result and closes the iterator by
+AsyncIteratorClose (return() awaited, its rejection or non-object result an error unless the body's own throw is pending); a sync
+iterable is wrapped by CreateAsyncFromSyncIterator, whose continuation closes the sync iterator on a value's rejection when not
+done. Lower awaits `return expr;` in an async generator (js.await before js.return), never `return;`. %AsyncIteratorPrototype%,
+%AsyncFromSyncIteratorPrototype%, %AsyncGeneratorFunction% (CreateDynamicFunction's async-generator kind), its prototype and
+%AsyncGeneratorPrototype% are `lib_async.ae`'s `InstallAsyncGenerator`; Array.fromAsync (`lib_array_from_async.ae`) runs its async
+closure as continuations over promise reactions. A suspended async generator lives until it completes or the run ends; one awaiting
+a promise collected unsettled is stopped as an async function is. `bin/lib/jsi/check.bash` plans the four directories and no async
+rule remains. The record: 71,216 rows, 55,562 pass (47,694 at JS5.2a), every other row classed (`:js5` 11,665, `:js6` 3,966,
+`:caller-extension` 23; Array.fromAsync's thisarg-primitive-sloppy.js `:js5` by its own match, BigInt's valueOf through a wrapper),
+27 controls held; every async iteration file naming no other later feature passes. `test/js/jsi/asyncgen.txt` (173) holds
+own-verdict cases (the queue under concurrent next, return and throw, the realms of the results, yield*'s forwarding, for await over
+sync iterables, rejections during AsyncIteratorClose, Array.fromAsync), with 9 controls: 6,482 cases pass and 250 controls hold. The
+essential subset adds 30 IDs by JS4.6's rule (756 IDs); realm.txt's census counts 63 intrinsics.
