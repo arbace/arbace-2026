@@ -1,0 +1,403 @@
+(in-ns 'go.arbace.js.rt) ^{:go/comments [[3 1 "// Temporal's calendar fields over iso8601 (doc/js/SPEC.md §15, JS6T.2): PrepareCalendarFields (the properties read in"] [4 1 "// code-unit order, each converted as it is read: ToIntegerWithTruncation, ToPositiveIntegerWithTruncation, ToMonthCode),"] [5 1 "// ToTemporalTimeRecord, CalendarMergeFields, CalendarResolveFields and CalendarDateFromFields, CalendarYearMonthFromFields and"] [6 1 "// CalendarMonthDayFromFields with RegulateISODate and RegulateTime, the calendar identifiers (ToTemporalCalendarIdentifier,"] [7 1 "// GetTemporalCalendarIdentifierWithISODefault, ParseTemporalCalendarString) and RejectTemporalLikeObject."] [14 1 "// the fields, by bit"] [33 1 "// tpFields is a Calendar Fields Record: has the fields present; the time fields in t (hour .. nanosecond)."] [37 25 "// the month code's month (its syntax checked as read; a leap month 0)"] [42 1 "// tpFieldProps are the properties in code-unit order with their bits."] [50 1 "// tpTimeBits are the time fields' bits by index in t."] [53 1 "// tpToMonthCode is ToMonthCode: ToPrimitive (string), a TypeError for a non-string, a RangeError for a string that is not"] [54 1 "// a month code's syntax (M, two digits, an optional L; M00 not)."] [80 1 "// tpPrepareFields is PrepareCalendarFields over the fields of mask: each property read and converted in order; partial: a"] [81 1 "// TypeError when none is present."] [124 1 "// tpDateFields is ISODateToFields: year, month, monthCode and day of a date (kind's fields: date all, year-month without"] [125 1 "// the day, month-day without the year and the month)."] [131 1 "// tpMergeFields is CalendarMergeFields for iso8601: month and monthCode replace each other."] [158 1 "// the calendar types of CalendarResolveFields"] [165 1 "// tpResolveFields is CalendarResolveFields for iso8601: the required fields (a TypeError), the month code valid for the"] [166 1 "// calendar and agreeing with the month (a RangeError), the month from the month code."] [196 1 "// tpYearInt is a year as an int64 for the regulation: a year past ±10^12 (outside every limit) brought into range by 400-year"] [197 1 "// cycles, which keep its leap years."] [205 1 "// tpRegulateDate is RegulateISODate: reject a RangeError for an invalid date, constrain the month and the day clamped."] [220 1 "// tpDateFromFields is CalendarDateFromFields: a RangeError outside the dates' limits."] [236 1 "// tpYearMonthFromFields is CalendarYearMonthFromFields: the day 1, a RangeError outside the year-months' limits."] [252 1 "// tpMonthDayFromFields is CalendarMonthDayFromFields: the year (if any) used for the regulation alone, the reference year"] [253 1 "// 1972."] [269 1 "// tpRegulateTime is RegulateTime: reject a RangeError for a field out of range, constrain each clamped."] [286 1 "// tpTimeRecord is ToTemporalTimeRecord: hour, microsecond, millisecond, minute, nanosecond and second read in that order,"] [287 1 "// each ToIntegerWithTruncation; a TypeError when none is present. set marks them."] [296 1 "// tpCalendared is a Temporal object with a [[Calendar]] (iso8601 alone)."] [299 1 "// tpTemporalLike is an object RejectTemporalLikeObject rejects: a PlainDate, PlainDateTime, PlainMonthDay, PlainTime,"] [300 1 "// PlainYearMonth or ZonedDateTime."] [303 1 "// tpCalendarFromString is ParseTemporalCalendarString then CanonicalizeCalendar: an ISO string's calendar annotation"] [304 1 "// (iso8601 when none), else the string itself when it is an annotation value; a RangeError otherwise."] [331 1 "// tpToCalendar is ToTemporalCalendarIdentifier."] [344 1 "// tpCalendarWithDefault is GetTemporalCalendarIdentifierWithISODefault."] [359 1 "// tpRejectLike is RejectTemporalLikeObject: a TypeError for a Temporal object, or for an object whose calendar or timeZone"] [360 1 "// property is not undefined."] [379 1 "// tpCalendarString is FormatCalendarAnnotation for iso8601 by the calendarName option."] [390 1 "// tpParseCal is ParseISODateTime for a kind with the calendar canonicalized: a RangeError for either."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[92 27] [308 32] [333 30] [346 30] [353 26] [362 32] [371 27] [398 42]]} (go/file "tpfields.go" :imports [
+
+    ;; Temporal's calendar fields over iso8601 (doc/js/SPEC.md §15, JS6T.2): PrepareCalendarFields (the properties read in
+    ;; code-unit order, each converted as it is read: ToIntegerWithTruncation, ToPositiveIntegerWithTruncation, ToMonthCode),
+    ;; ToTemporalTimeRecord, CalendarMergeFields, CalendarResolveFields and CalendarDateFromFields, CalendarYearMonthFromFields and
+    ;; CalendarMonthDayFromFields with RegulateISODate and RegulateTime, the calendar identifiers (ToTemporalCalendarIdentifier,
+    ;; GetTemporalCalendarIdentifierWithISODefault, ParseTemporalCalendarString) and RejectTemporalLikeObject.
+
+
+    ^{:go/apos {1 [10 2]} :go/pos {:lparen [9 8] :rparen [12 1] :tok-pos [9 1]}} [math "math"]
+    ^{:go/apos {1 [11 2]}} [strconv "strconv"]])
+
+
+
+^{:go/pos {:doc [14 1] :lparen [15 7] :rparen [26 1] :tok-pos [15 1]}} (go/const "the fields, by bit\n"
+  [^{:tag ^{:go/pos {:name-pos [16 10]}} uint16 :val 1 :go/pos {:name-pos [16 2]}} tpFYear ^{:go/apos {1 [16 19]} :go/pos {:op-pos [16 21]}} (<< 1 ^{:go/pos {:name-pos [16 24]}} iota)]
+  [^{:val 2 :go/pos {:name-pos [17 2]}} tpFMonth]
+  [^{:val 4 :go/pos {:name-pos [18 2]}} tpFMonthCode]
+  [^{:val 8 :go/pos {:name-pos [19 2]}} tpFDay]
+  [^{:val 16 :go/pos {:name-pos [20 2]}} tpFHour]
+  [^{:val 32 :go/pos {:name-pos [21 2]}} tpFMinute]
+  [^{:val 64 :go/pos {:name-pos [22 2]}} tpFSecond]
+  [^{:val 128 :go/pos {:name-pos [23 2]}} tpFMillisecond]
+  [^{:val 256 :go/pos {:name-pos [24 2]}} tpFMicrosecond]
+  [^{:val 512 :go/pos {:name-pos [25 2]}} tpFNanosecond])
+
+
+^{:go/pos {:lparen [28 7] :rparen [31 1] :tok-pos [28 1]}} (go/const
+  [^{:val 15 :go/pos {:name-pos [29 2]}} tpFDate ^{:go/ops [[29 20] [29 31] [29 46]] :go/pos {:op-pos [29 46]}} (bit-or ^{:go/pos {:name-pos [29 12]}} tpFYear ^{:go/pos {:name-pos [29 22]}} tpFMonth ^{:go/pos {:name-pos [29 33]}} tpFMonthCode ^{:go/pos {:name-pos [29 48]}} tpFDay)]
+  [^{:val 1008 :go/pos {:name-pos [30 2]}} tpFTime ^{:go/ops [[30 20] [30 32] [30 44] [30 61] [30 78]] :go/pos {:op-pos [30 78]}} (bit-or ^{:go/pos {:name-pos [30 12]}} tpFHour ^{:go/pos {:name-pos [30 22]}} tpFMinute ^{:go/pos {:name-pos [30 34]}} tpFSecond ^{:go/pos {:name-pos [30 46]}} tpFMillisecond ^{:go/pos {:name-pos [30 63]}} tpFMicrosecond ^{:go/pos {:name-pos [30 80]}} tpFNanosecond)])
+
+
+
+^{:go/pos {:doc [33 1] :tok-pos [34 1]}} (go/type ^{:go/pos {:name-pos [34 6]}} tpFields "tpFields is a Calendar Fields Record: has the fields present; the time fields in t (hour .. nanosecond).\n" ^{:go/pos {:lbrace [34 22] :rbrace [40 1] :struct [34 15]}} (struct
+    ^{:tag ^{:go/pos {:name-pos [35 19]}} uint16 :go/pos {:name-pos [35 2]}} has
+    ^{:tag ^{:go/pos {:name-pos [36 19]}} float64 :go/pos {:name-pos [36 2]}} year ^{:tag ^{:go/pos {:name-pos [36 19]}} float64 :go/pos {:name-pos [36 8]}} month ^{:tag ^{:go/pos {:name-pos [36 19]}} float64 :go/pos {:name-pos [36 15]}} day
+    ^{:tag ^{:go/pos {:name-pos [37 19]}} int64 :go/pos {:name-pos [37 2]}} monthCode ; the month code's month (its syntax checked as read; a leap month 0)
+    ^{:tag ^{:go/pos {:name-pos [38 19]}} bool :go/pos {:name-pos [38 2]}} monthCodeLeap
+    ^{:tag ^{:go/apos {1 [39 20]} :go/pos {:lbrack [39 19]}} (array 6 ^{:go/pos {:name-pos [39 22]}} float64) :go/pos {:name-pos [39 2]}} t))
+
+
+
+^{:go/pos {:doc [42 1] :tok-pos [43 1]}} (go/var ^{:doc "tpFieldProps are the properties in code-unit order with their bits.\n" :go/pos {:name-pos [43 5]}} tpFieldProps ^{:go/pos {:lbrace [46 2] :rbrace [48 42]}} (lit ^{:go/pos {:lbrack [43 20]}} (slice ^{:go/pos {:lbrace [43 29] :rbrace [46 1] :struct [43 22]}} (struct
+        ^{:tag ^{:go/pos {:name-pos [44 7]}} string :go/pos {:name-pos [44 2]}} name
+        ^{:tag ^{:go/pos {:name-pos [45 7]}} uint16 :go/pos {:name-pos [45 2]}} bit))
+    ^{:go/apos {2 [46 4]} :go/pos {:lbrace [46 3] :rbrace [46 17]}} (lit _ "day" ^{:go/pos {:name-pos [46 11]}} tpFDay) ^{:go/apos {2 [46 21]} :go/pos {:lbrace [46 20] :rbrace [46 36]}} (lit _ "hour" ^{:go/pos {:name-pos [46 29]}} tpFHour) ^{:go/apos {2 [46 40]} :go/pos {:lbrace [46 39] :rbrace [46 69]}} (lit _ "microsecond" ^{:go/pos {:name-pos [46 55]}} tpFMicrosecond) ^{:go/apos {2 [46 73]} :go/pos {:lbrace [46 72] :rbrace [46 102]}} (lit _ "millisecond" ^{:go/pos {:name-pos [46 88]}} tpFMillisecond)
+    ^{:go/apos {2 [47 3]} :go/pos {:lbrace [47 2] :rbrace [47 22]}} (lit _ "minute" ^{:go/pos {:name-pos [47 13]}} tpFMinute) ^{:go/apos {2 [47 26]} :go/pos {:lbrace [47 25] :rbrace [47 43]}} (lit _ "month" ^{:go/pos {:name-pos [47 35]}} tpFMonth) ^{:go/apos {2 [47 47]} :go/pos {:lbrace [47 46] :rbrace [47 72]}} (lit _ "monthCode" ^{:go/pos {:name-pos [47 60]}} tpFMonthCode) ^{:go/apos {2 [47 76]} :go/pos {:lbrace [47 75] :rbrace [47 103]}} (lit _ "nanosecond" ^{:go/pos {:name-pos [47 90]}} tpFNanosecond)
+    ^{:go/apos {2 [48 3]} :go/pos {:lbrace [48 2] :rbrace [48 22]}} (lit _ "second" ^{:go/pos {:name-pos [48 13]}} tpFSecond) ^{:go/apos {2 [48 26]} :go/pos {:lbrace [48 25] :rbrace [48 41]}} (lit _ "year" ^{:go/pos {:name-pos [48 34]}} tpFYear)))
+
+
+^{:go/pos {:doc [50 1] :tok-pos [51 1]}} (go/var ^{:doc "tpTimeBits are the time fields' bits by index in t.\n" :go/pos {:name-pos [51 5]}} tpTimeBits ^{:go/pos {:lbrace [51 27] :rbrace [51 104]}} (lit ^{:go/apos {1 [51 19]} :go/pos {:lbrack [51 18]}} (array 6 ^{:go/pos {:name-pos [51 21]}} uint16) ^{:go/pos {:name-pos [51 28]}} tpFHour ^{:go/pos {:name-pos [51 37]}} tpFMinute ^{:go/pos {:name-pos [51 48]}} tpFSecond ^{:go/pos {:name-pos [51 59]}} tpFMillisecond ^{:go/pos {:name-pos [51 75]}} tpFMicrosecond ^{:go/pos {:name-pos [51 91]}} tpFNanosecond))
+
+
+
+^{:go/pos {:doc [53 1] :func [55 1] :lbrace [55 60] :rbrace [78 1]}} (go/func ^{:go/pos {:name-pos [55 6]}} tpToMonthCode "tpToMonthCode is ToMonthCode: ToPrimitive (string), a TypeError for a non-string, a RangeError for a string that is not\na month code's syntax (M, two digits, an optional L; M00 not).\n" ^{:go/pos {:closing [55 38] :opening [55 19]}} [^{:tag ^{:go/pos {:star [55 23]}} (* ^{:go/pos {:name-pos [55 24]}} Agent) :go/pos {:name-pos [55 20]}} ag ^{:tag ^{:go/pos {:name-pos [55 33]}} Value :go/pos {:name-pos [55 31]}} v] :results ^{:go/pos {:closing [55 58] :opening [55 40]}} [^{:go/pos {:name-pos [55 41]}} int64 ^{:go/pos {:name-pos [55 48]}} bool ^{:go/pos {:name-pos [55 54]}} bool]
+  (let [^{:go/pos {:name-pos [56 2] :tok-pos [56 4]}} p ^{:go/pos {:lparen [56 18] :rparen [56 36]}} (^{:go/pos {:name-pos [56 7]}} ToPrimitive ^{:go/pos {:name-pos [56 19]}} ag ^{:go/pos {:name-pos [56 23]}} v ^{:go/pos {:name-pos [56 26]}} HintString)]
+    ^{:go/pos {:if [57 2] :lbrace [57 17] :rbrace [59 2]}} (when ^{:go/pos {:dot [57 7] :lparen [57 14] :name-pos [57 8] :rparen [57 15]}} (.Abrupt ^{:go/pos {:name-pos [57 5]}} ag)
+      ^{:go/apos {1 [58 10] 2 [58 13] 3 [58 20]} :go/pos {:return [58 3]}} (return 0 false false))
+
+    (let [^{:go/pos {:tok-pos [60 8]}} (values ^{:go/pos {:name-pos [60 2]}} s ^{:go/pos {:name-pos [60 5]}} ok) ^{:go/pos {:dot [60 12] :lparen [60 13] :rparen [60 21]}} (assert ^{:go/pos {:star [60 14]}} (* ^{:go/pos {:name-pos [60 15]}} String) ^{:go/pos {:name-pos [60 11]}} p)]
+      ^{:go/pos {:if [61 2] :lbrace [61 9] :rbrace [64 2]}} (when ^{:go/pos {:op-pos [61 5]}} (not ^{:go/pos {:name-pos [61 6]}} ok)
+        ^{:go/apos {3 [62 23]} :go/pos {:dot [62 5] :lparen [62 11] :name-pos [62 6] :rparen [62 51]}} (.Throw ^{:go/pos {:name-pos [62 3]}} ag ^{:go/pos {:name-pos [62 12]}} TypeError "monthCode must be a string")
+        ^{:go/apos {1 [63 10] 2 [63 13] 3 [63 20]} :go/pos {:return [63 3]}} (return 0 false false))
+
+      (let [^{:go/pos {:name-pos [65 2] :tok-pos [65 4]}} g ^{:go/pos {:dot [65 8] :lparen [65 17] :name-pos [65 9] :rparen [65 18]}} (.GoString ^{:go/pos {:name-pos [65 7]}} s)
+          ^{:go/pos {:name-pos [66 2] :tok-pos [66 6]}} bad ^{:go/ops [[66 36] [66 51] [66 71] [66 91]] :go/pos {:op-pos [66 91]}} (or ^{:go/pos {:op-pos [66 21]}} (and ^{:go/apos {2 [66 19]} :go/pos {:op-pos [66 16]}} (!= ^{:go/pos {:lparen [66 12] :rparen [66 14]}} (^{:go/pos {:name-pos [66 9]}} len ^{:go/pos {:name-pos [66 13]}} g) 3) ^{:go/apos {2 [66 34]} :go/pos {:op-pos [66 31]}} (!= ^{:go/pos {:lparen [66 27] :rparen [66 29]}} (^{:go/pos {:name-pos [66 24]}} len ^{:go/pos {:name-pos [66 28]}} g) 4)) ^{:go/apos {2 [66 47]} :go/pos {:op-pos [66 44]}} (!= ^{:go/apos {2 [66 41]} :go/pos {:lbrack [66 40] :rbrack [66 42]}} (aget ^{:go/pos {:name-pos [66 39]}} g 0) \M) ^{:go/pos {:op-pos [66 54]}} (not ^{:go/pos {:lparen [66 64] :rparen [66 69]}} (^{:go/pos {:name-pos [66 55]}} tpIsDigit ^{:go/apos {2 [66 67]} :go/pos {:lbrack [66 66] :rbrack [66 68]}} (aget ^{:go/pos {:name-pos [66 65]}} g 1))) ^{:go/pos {:op-pos [66 74]}} (not ^{:go/pos {:lparen [66 84] :rparen [66 89]}} (^{:go/pos {:name-pos [66 75]}} tpIsDigit ^{:go/apos {2 [66 87]} :go/pos {:lbrack [66 86] :rbrack [66 88]}} (aget ^{:go/pos {:name-pos [66 85]}} g 2)))
+            ^{:go/pos {:op-pos [67 15]}} (and ^{:go/apos {2 [67 13]} :go/pos {:op-pos [67 10]}} (== ^{:go/pos {:lparen [67 6] :rparen [67 8]}} (^{:go/pos {:name-pos [67 3]}} len ^{:go/pos {:name-pos [67 7]}} g) 4) ^{:go/apos {2 [67 26]} :go/pos {:op-pos [67 23]}} (!= ^{:go/apos {2 [67 20]} :go/pos {:lbrack [67 19] :rbrack [67 21]}} (aget ^{:go/pos {:name-pos [67 18]}} g 3) \L)))]
+        ^{:go/pos {:if [68 2] :lbrace [68 10] :rbrace [75 2]}} (when ^{:go/pos {:op-pos [68 5]}} (not ^{:go/pos {:name-pos [68 6]}} bad)
+          (let [^{:go/pos {:name-pos [69 3] :tok-pos [69 5]}} n ^{:go/pos {:op-pos [69 27]}} (+ ^{:go/apos {2 [69 24]} :go/pos {:op-pos [69 23]}} (* ^{:go/pos {:lparen [69 13] :rparen [69 22]}} (conv ^{:go/pos {:name-pos [69 8]}} int64 ^{:go/apos {2 [69 19]} :go/pos {:op-pos [69 18]}} (- ^{:go/apos {2 [69 16]} :go/pos {:lbrack [69 15] :rbrack [69 17]}} (aget ^{:go/pos {:name-pos [69 14]}} g 1) \0)) 10) ^{:go/pos {:lparen [69 34] :rparen [69 43]}} (conv ^{:go/pos {:name-pos [69 29]}} int64 ^{:go/apos {2 [69 40]} :go/pos {:op-pos [69 39]}} (- ^{:go/apos {2 [69 37]} :go/pos {:lbrack [69 36] :rbrack [69 38]}} (aget ^{:go/pos {:name-pos [69 35]}} g 2) \0)))]
+            ^{:go/pos {:else-lbrace [72 10] :else-rbrace [74 3] :if [70 3] :lbrace [70 28] :rbrace [72 3]}} (if ^{:go/pos {:op-pos [70 13]}} (and ^{:go/apos {2 [70 11]} :go/pos {:op-pos [70 8]}} (== ^{:go/pos {:name-pos [70 6]}} n 0) ^{:go/apos {2 [70 26]} :go/pos {:op-pos [70 23]}} (== ^{:go/pos {:lparen [70 19] :rparen [70 21]}} (^{:go/pos {:name-pos [70 16]}} len ^{:go/pos {:name-pos [70 20]}} g) 3))
+              ^{:go/apos {2 [71 10]} :go/pos {:tok-pos [71 8]}} (set! ^{:go/pos {:name-pos [71 4]}} bad true)
+
+              ^{:go/apos {3 [73 27]} :go/pos {:return [73 4]}} (return ^{:go/pos {:name-pos [73 11]}} n ^{:go/apos {2 [73 24]} :go/pos {:op-pos [73 21]}} (== ^{:go/pos {:lparen [73 17] :rparen [73 19]}} (^{:go/pos {:name-pos [73 14]}} len ^{:go/pos {:name-pos [73 18]}} g) 4) true))))
+
+
+        ^{:go/pos {:dot [76 4] :lparen [76 10] :name-pos [76 5] :rparen [76 60]}} (.Throw ^{:go/pos {:name-pos [76 2]}} ag ^{:go/pos {:name-pos [76 11]}} RangeError ^{:go/apos {1 [76 23]} :go/pos {:op-pos [76 43]}} (+ "invalid monthCode " ^{:go/pos {:lparen [76 57] :rparen [76 59]}} (^{:go/pos {:dot [76 51] :name-pos [76 52] :x-pos [76 44]}} strconv/Quote ^{:go/pos {:name-pos [76 58]}} g)))
+        ^{:go/apos {1 [77 9] 2 [77 12] 3 [77 19]} :go/pos {:return [77 2]}} (return 0 false false)))))
+
+
+
+
+^{:go/pos {:doc [80 1] :func [82 1] :lbrace [82 87] :rbrace [122 1]}} (go/func ^{:go/pos {:name-pos [82 6]}} tpPrepareFields "tpPrepareFields is PrepareCalendarFields over the fields of mask: each property read and converted in order; partial: a\nTypeError when none is present.\n" ^{:go/pos {:closing [82 68] :opening [82 21]}} [^{:tag ^{:go/pos {:star [82 25]}} (* ^{:go/pos {:name-pos [82 26]}} Agent) :go/pos {:name-pos [82 22]}} ag ^{:tag ^{:go/pos {:name-pos [82 35]}} Object :go/pos {:name-pos [82 33]}} o ^{:tag ^{:go/pos {:name-pos [82 48]}} uint16 :go/pos {:name-pos [82 43]}} mask ^{:tag ^{:go/pos {:name-pos [82 64]}} bool :go/pos {:name-pos [82 56]}} partial] :results ^{:go/pos {:closing [82 85] :opening [82 70]}} [^{:go/pos {:name-pos [82 71]}} tpFields ^{:go/pos {:name-pos [82 81]}} bool]
+  (let [^{:tag ^{:go/pos {:name-pos [83 8]}} tpFields :go/pos {:name-pos [83 6] :tok-pos [83 2]}} f (zero ^{:go/pos {:name-pos [83 8]}} tpFields)]
+    ^{:go/pos {:for [84 2] :lbrace [84 33] :range [84 14] :rbrace [116 2] :tok-pos [84 11]}} (range [^{:go/pos {:name-pos [84 6]}} _ ^{:go/pos {:name-pos [84 9]}} p ^{:go/pos {:name-pos [84 20]}} tpFieldProps]
+      ^{:go/pos {:if [85 3] :lbrace [85 22] :rbrace [87 3]}} (when ^{:go/apos {2 [85 20]} :go/pos {:op-pos [85 17]}} (== ^{:go/pos {:op-pos [85 10]}} (bit-and ^{:go/pos {:name-pos [85 6]}} mask ^{:go/pos {:dot [85 12] :name-pos [85 13]}} (.-bit ^{:go/pos {:name-pos [85 11]}} p)) 0)
+        ^{:go/pos {:tok-pos [86 4]}} (continue))
+
+      (let [^{:go/pos {:name-pos [88 3] :tok-pos [88 5]}} v ^{:go/pos {:lparen [88 11] :rparen [88 32]}} (^{:go/pos {:name-pos [88 8]}} Get ^{:go/pos {:name-pos [88 12]}} ag ^{:go/pos {:name-pos [88 16]}} o ^{:go/pos {:lparen [88 24] :rparen [88 31]}} (^{:go/pos {:name-pos [88 19]}} KeyOf ^{:go/pos {:dot [88 26] :name-pos [88 27]}} (.-name ^{:go/pos {:name-pos [88 25]}} p)))]
+        ^{:go/pos {:if [89 3] :lbrace [89 18] :rbrace [91 3]}} (when ^{:go/pos {:dot [89 8] :lparen [89 15] :name-pos [89 9] :rparen [89 16]}} (.Abrupt ^{:go/pos {:name-pos [89 6]}} ag)
+          ^{:go/apos {2 [90 14]} :go/pos {:return [90 4]}} (return ^{:go/pos {:name-pos [90 11]}} f false))
+
+        ^{:go/pos {:if [92 3] :lbrace [92 31] :rbrace [94 3]}} (when [^{:go/pos {:tok-pos [92 11]}} (values ^{:go/pos {:name-pos [92 6]}} _ ^{:go/pos {:name-pos [92 9]}} u) ^{:go/pos {:dot [92 15] :lparen [92 16] :rparen [92 26]}} (assert ^{:go/pos {:name-pos [92 17]}} Undefined ^{:go/pos {:name-pos [92 14]}} v)] ^{:go/pos {:name-pos [92 29]}} u
+          ^{:go/pos {:tok-pos [93 4]}} (continue))
+
+        (let [^{:tag ^{:go/pos {:name-pos [95 10]}} bool :go/pos {:name-pos [95 7] :tok-pos [95 3]}} ok (zero ^{:go/pos {:name-pos [95 10]}} bool)]
+          ^{:go/pos {:lbrace [96 16] :rbrace [111 3] :switch [96 3]}} (switch ^{:go/pos {:dot [96 11] :name-pos [96 12]}} (.-bit ^{:go/pos {:name-pos [96 10]}} p)
+            ^{:go/pos {:case [97 3] :colon [97 14]}} (case [^{:go/pos {:name-pos [97 8]}} tpFDay]
+              ^{:go/pos {:tok-pos [98 14]}} (set! (values ^{:go/pos {:dot [98 5] :name-pos [98 6]}} (.-day ^{:go/pos {:name-pos [98 4]}} f) ^{:go/pos {:name-pos [98 11]}} ok) ^{:go/pos {:lparen [98 49] :rparen [98 55]}} (^{:go/pos {:name-pos [98 16]}} tpToPositiveIntegerWithTruncation ^{:go/pos {:name-pos [98 50]}} ag ^{:go/pos {:name-pos [98 54]}} v)))
+            ^{:go/pos {:case [99 3] :colon [99 16]}} (case [^{:go/pos {:name-pos [99 8]}} tpFMonth]
+              ^{:go/pos {:tok-pos [100 16]}} (set! (values ^{:go/pos {:dot [100 5] :name-pos [100 6]}} (.-month ^{:go/pos {:name-pos [100 4]}} f) ^{:go/pos {:name-pos [100 13]}} ok) ^{:go/pos {:lparen [100 51] :rparen [100 57]}} (^{:go/pos {:name-pos [100 18]}} tpToPositiveIntegerWithTruncation ^{:go/pos {:name-pos [100 52]}} ag ^{:go/pos {:name-pos [100 56]}} v)))
+            ^{:go/pos {:case [101 3] :colon [101 20]}} (case [^{:go/pos {:name-pos [101 8]}} tpFMonthCode]
+              ^{:go/pos {:tok-pos [102 37]}} (set! (values ^{:go/pos {:dot [102 5] :name-pos [102 6]}} (.-monthCode ^{:go/pos {:name-pos [102 4]}} f) ^{:go/pos {:dot [102 18] :name-pos [102 19]}} (.-monthCodeLeap ^{:go/pos {:name-pos [102 17]}} f) ^{:go/pos {:name-pos [102 34]}} ok) ^{:go/pos {:lparen [102 52] :rparen [102 58]}} (^{:go/pos {:name-pos [102 39]}} tpToMonthCode ^{:go/pos {:name-pos [102 53]}} ag ^{:go/pos {:name-pos [102 57]}} v)))
+            ^{:go/pos {:case [103 3] :colon [103 15]}} (case [^{:go/pos {:name-pos [103 8]}} tpFYear]
+              ^{:go/pos {:tok-pos [104 15]}} (set! (values ^{:go/pos {:dot [104 5] :name-pos [104 6]}} (.-year ^{:go/pos {:name-pos [104 4]}} f) ^{:go/pos {:name-pos [104 12]}} ok) ^{:go/pos {:lparen [104 42] :rparen [104 48]}} (^{:go/pos {:name-pos [104 17]}} tpToIntegerWithTruncation ^{:go/pos {:name-pos [104 43]}} ag ^{:go/pos {:name-pos [104 47]}} v)))
+            ^{:go/pos {:case [105 3] :colon [105 10]}} (default
+              ^{:go/pos {:for [106 4] :lbrace [106 33] :range [106 16] :rbrace [110 4] :tok-pos [106 13]}} (range [^{:go/pos {:name-pos [106 8]}} i ^{:go/pos {:name-pos [106 11]}} b ^{:go/pos {:name-pos [106 22]}} tpTimeBits]
+                ^{:go/pos {:if [107 5] :lbrace [107 19] :rbrace [109 5]}} (when ^{:go/pos {:op-pos [107 10]}} (== ^{:go/pos {:name-pos [107 8]}} b ^{:go/pos {:dot [107 14] :name-pos [107 15]}} (.-bit ^{:go/pos {:name-pos [107 13]}} p))
+                  ^{:go/pos {:tok-pos [108 17]}} (set! (values ^{:go/pos {:lbrack [108 9] :rbrack [108 11]}} (aget ^{:go/pos {:dot [108 7] :name-pos [108 8]}} (.-t ^{:go/pos {:name-pos [108 6]}} f) ^{:go/pos {:name-pos [108 10]}} i) ^{:go/pos {:name-pos [108 14]}} ok) ^{:go/pos {:lparen [108 44] :rparen [108 50]}} (^{:go/pos {:name-pos [108 19]}} tpToIntegerWithTruncation ^{:go/pos {:name-pos [108 45]}} ag ^{:go/pos {:name-pos [108 49]}} v))))))
+
+
+
+          ^{:go/pos {:if [112 3] :lbrace [112 10] :rbrace [114 3]}} (when ^{:go/pos {:op-pos [112 6]}} (not ^{:go/pos {:name-pos [112 7]}} ok)
+            ^{:go/apos {2 [113 14]} :go/pos {:return [113 4]}} (return ^{:go/pos {:name-pos [113 11]}} f false))
+
+          ^{:go/pos {:tok-pos [115 9]}} (set! ^{:go/pos {:dot [115 4] :name-pos [115 5]}} (.-has ^{:go/pos {:name-pos [115 3]}} f) bit-or ^{:go/pos {:dot [115 13] :name-pos [115 14]}} (.-bit ^{:go/pos {:name-pos [115 12]}} p)))))
+
+    ^{:go/pos {:if [117 2] :lbrace [117 27] :rbrace [120 2]}} (when ^{:go/pos {:op-pos [117 13]}} (and ^{:go/pos {:name-pos [117 5]}} partial ^{:go/apos {2 [117 25]} :go/pos {:op-pos [117 22]}} (== ^{:go/pos {:dot [117 17] :name-pos [117 18]}} (.-has ^{:go/pos {:name-pos [117 16]}} f) 0))
+      ^{:go/apos {3 [118 23]} :go/pos {:dot [118 5] :lparen [118 11] :name-pos [118 6] :rparen [118 69]}} (.Throw ^{:go/pos {:name-pos [118 3]}} ag ^{:go/pos {:name-pos [118 12]}} TypeError "at least one recognized property is required")
+      ^{:go/apos {2 [119 13]} :go/pos {:return [119 3]}} (return ^{:go/pos {:name-pos [119 10]}} f false))
+
+    ^{:go/apos {2 [121 12]} :go/pos {:return [121 2]}} (return ^{:go/pos {:name-pos [121 9]}} f true)))
+
+
+
+
+^{:go/pos {:doc [124 1] :func [126 1] :lbrace [126 51] :rbrace [129 1] :return [128 2]}} (go/func ^{:go/pos {:name-pos [126 6]}} tpDateFields "tpDateFields is ISODateToFields: year, month, monthCode and day of a date (kind's fields: date all, year-month without\nthe day, month-day without the year and the month).\n" ^{:tag ^{:go/pos {:name-pos [126 42]}} tpFields :go/pos {:closing [126 40] :opening [126 18]}} [^{:tag ^{:go/pos {:name-pos [126 21]}} tpDate :go/pos {:name-pos [126 19]}} d ^{:tag ^{:go/pos {:name-pos [126 34]}} uint16 :go/pos {:name-pos [126 29]}} mask]
+  (let [^{:go/pos {:name-pos [127 2] :tok-pos [127 4]}} f ^{:go/acolon {2 [127 19] 4 [127 31] 6 [127 52] 8 [127 71] 10 [127 96]} :go/apos {2 [127 16] 4 [127 27] 6 [127 47] 8 [127 68] 10 [127 87]} :go/pos {:lbrace [127 15] :rbrace [127 101]}} (lit ^{:go/pos {:name-pos [127 7]}} tpFields :has ^{:go/pos {:name-pos [127 21]}} mask :year ^{:go/pos {:lparen [127 40] :rparen [127 44]}} (conv ^{:go/pos {:name-pos [127 33]}} float64 ^{:go/pos {:dot [127 42] :name-pos [127 43]}} (.-y ^{:go/pos {:name-pos [127 41]}} d)) :month ^{:go/pos {:lparen [127 61] :rparen [127 65]}} (conv ^{:go/pos {:name-pos [127 54]}} float64 ^{:go/pos {:dot [127 63] :name-pos [127 64]}} (.-m ^{:go/pos {:name-pos [127 62]}} d)) :day ^{:go/pos {:lparen [127 80] :rparen [127 84]}} (conv ^{:go/pos {:name-pos [127 73]}} float64 ^{:go/pos {:dot [127 82] :name-pos [127 83]}} (.-d ^{:go/pos {:name-pos [127 81]}} d)) :monthCode ^{:go/pos {:dot [127 99] :name-pos [127 100]}} (.-m ^{:go/pos {:name-pos [127 98]}} d))]
+    ^{:go/pos {:name-pos [128 9]}} f))
+
+
+
+^{:go/pos {:doc [131 1] :func [132 1] :lbrace [132 49] :rbrace [156 1] :return [155 2]}} (go/func ^{:go/pos {:name-pos [132 6]}} tpMergeFields "tpMergeFields is CalendarMergeFields for iso8601: month and monthCode replace each other.\n" ^{:tag ^{:go/pos {:name-pos [132 40]}} tpFields :go/pos {:closing [132 38] :opening [132 19]}} [^{:tag ^{:go/pos {:name-pos [132 30]}} tpFields :go/pos {:name-pos [132 20]}} base ^{:tag ^{:go/pos {:name-pos [132 30]}} tpFields :go/pos {:name-pos [132 26]}} add]
+  (let [^{:go/pos {:name-pos [133 2] :tok-pos [133 4]}} r ^{:go/pos {:name-pos [133 7]}} base]
+    ^{:go/pos {:if [134 2] :lbrace [134 42] :rbrace [136 2]}} (when ^{:go/apos {2 [134 40]} :go/pos {:op-pos [134 37]}} (!= ^{:go/pos {:op-pos [134 12]}} (bit-and ^{:go/pos {:dot [134 8] :name-pos [134 9]}} (.-has ^{:go/pos {:name-pos [134 5]}} add) ^{:go/parens [[[134 13] [134 35]]] :go/pos {:op-pos [134 22]}} (bit-or ^{:go/pos {:name-pos [134 14]}} tpFMonth ^{:go/pos {:name-pos [134 23]}} tpFMonthCode)) 0)
+      ^{:go/pos {:tok-pos [135 9]}} (set! ^{:go/pos {:dot [135 4] :name-pos [135 5]}} (.-has ^{:go/pos {:name-pos [135 3]}} r) bit-and-not ^{:go/pos {:op-pos [135 22]}} (bit-or ^{:go/pos {:name-pos [135 13]}} tpFMonth ^{:go/pos {:name-pos [135 24]}} tpFMonthCode)))
+
+    ^{:go/pos {:if [137 2] :lbrace [137 26] :rbrace [139 2]}} (when ^{:go/apos {2 [137 24]} :go/pos {:op-pos [137 21]}} (!= ^{:go/pos {:op-pos [137 12]}} (bit-and ^{:go/pos {:dot [137 8] :name-pos [137 9]}} (.-has ^{:go/pos {:name-pos [137 5]}} add) ^{:go/pos {:name-pos [137 13]}} tpFYear) 0)
+      ^{:go/pos {:tok-pos [138 10]}} (set! ^{:go/pos {:dot [138 4] :name-pos [138 5]}} (.-year ^{:go/pos {:name-pos [138 3]}} r) ^{:go/pos {:dot [138 15] :name-pos [138 16]}} (.-year ^{:go/pos {:name-pos [138 12]}} add)))
+
+    ^{:go/pos {:if [140 2] :lbrace [140 27] :rbrace [142 2]}} (when ^{:go/apos {2 [140 25]} :go/pos {:op-pos [140 22]}} (!= ^{:go/pos {:op-pos [140 12]}} (bit-and ^{:go/pos {:dot [140 8] :name-pos [140 9]}} (.-has ^{:go/pos {:name-pos [140 5]}} add) ^{:go/pos {:name-pos [140 13]}} tpFMonth) 0)
+      ^{:go/pos {:tok-pos [141 11]}} (set! ^{:go/pos {:dot [141 4] :name-pos [141 5]}} (.-month ^{:go/pos {:name-pos [141 3]}} r) ^{:go/pos {:dot [141 16] :name-pos [141 17]}} (.-month ^{:go/pos {:name-pos [141 13]}} add)))
+
+    ^{:go/pos {:if [143 2] :lbrace [143 31] :rbrace [145 2]}} (when ^{:go/apos {2 [143 29]} :go/pos {:op-pos [143 26]}} (!= ^{:go/pos {:op-pos [143 12]}} (bit-and ^{:go/pos {:dot [143 8] :name-pos [143 9]}} (.-has ^{:go/pos {:name-pos [143 5]}} add) ^{:go/pos {:name-pos [143 13]}} tpFMonthCode) 0)
+      ^{:go/pos {:tok-pos [144 32]}} (set! (values ^{:go/pos {:dot [144 4] :name-pos [144 5]}} (.-monthCode ^{:go/pos {:name-pos [144 3]}} r) ^{:go/pos {:dot [144 17] :name-pos [144 18]}} (.-monthCodeLeap ^{:go/pos {:name-pos [144 16]}} r)) (values ^{:go/pos {:dot [144 37] :name-pos [144 38]}} (.-monthCode ^{:go/pos {:name-pos [144 34]}} add) ^{:go/pos {:dot [144 52] :name-pos [144 53]}} (.-monthCodeLeap ^{:go/pos {:name-pos [144 49]}} add))))
+
+    ^{:go/pos {:if [146 2] :lbrace [146 25] :rbrace [148 2]}} (when ^{:go/apos {2 [146 23]} :go/pos {:op-pos [146 20]}} (!= ^{:go/pos {:op-pos [146 12]}} (bit-and ^{:go/pos {:dot [146 8] :name-pos [146 9]}} (.-has ^{:go/pos {:name-pos [146 5]}} add) ^{:go/pos {:name-pos [146 13]}} tpFDay) 0)
+      ^{:go/pos {:tok-pos [147 9]}} (set! ^{:go/pos {:dot [147 4] :name-pos [147 5]}} (.-day ^{:go/pos {:name-pos [147 3]}} r) ^{:go/pos {:dot [147 14] :name-pos [147 15]}} (.-day ^{:go/pos {:name-pos [147 11]}} add)))
+
+    ^{:go/pos {:for [149 2] :lbrace [149 31] :range [149 14] :rbrace [153 2] :tok-pos [149 11]}} (range [^{:go/pos {:name-pos [149 6]}} i ^{:go/pos {:name-pos [149 9]}} b ^{:go/pos {:name-pos [149 20]}} tpTimeBits]
+      ^{:go/pos {:if [150 3] :lbrace [150 21] :rbrace [152 3]}} (when ^{:go/apos {2 [150 19]} :go/pos {:op-pos [150 16]}} (!= ^{:go/pos {:op-pos [150 13]}} (bit-and ^{:go/pos {:dot [150 9] :name-pos [150 10]}} (.-has ^{:go/pos {:name-pos [150 6]}} add) ^{:go/pos {:name-pos [150 14]}} b) 0)
+        ^{:go/pos {:lbrack [151 7] :rbrack [151 9] :tok-pos [151 11]}} (aset ^{:go/pos {:dot [151 5] :name-pos [151 6]}} (.-t ^{:go/pos {:name-pos [151 4]}} r) ^{:go/pos {:name-pos [151 8]}} i ^{:go/pos {:lbrack [151 18] :rbrack [151 20]}} (aget ^{:go/pos {:dot [151 16] :name-pos [151 17]}} (.-t ^{:go/pos {:name-pos [151 13]}} add) ^{:go/pos {:name-pos [151 19]}} i))))
+
+
+    ^{:go/pos {:tok-pos [154 8]}} (set! ^{:go/pos {:dot [154 3] :name-pos [154 4]}} (.-has ^{:go/pos {:name-pos [154 2]}} r) bit-or ^{:go/pos {:dot [154 14] :name-pos [154 15]}} (.-has ^{:go/pos {:name-pos [154 11]}} add))
+    ^{:go/pos {:name-pos [155 9]}} r))
+
+
+
+^{:go/pos {:doc [158 1] :lparen [159 7] :rparen [163 1] :tok-pos [159 1]}} (go/const "the calendar types of CalendarResolveFields\n"
+  [^{:val 0 :go/pos {:name-pos [160 2]}} tpTypeDate ^{:go/pos {:name-pos [160 15]}} iota]
+  [^{:val 1 :go/pos {:name-pos [161 2]}} tpTypeYearMonth]
+  [^{:val 2 :go/pos {:name-pos [162 2]}} tpTypeMonthDay])
+
+
+
+
+^{:go/apos {11 [193 9]} :go/pos {:doc [165 1] :func [167 1] :lbrace [167 60] :rbrace [194 1] :return [193 2]}} (go/func ^{:go/pos {:name-pos [167 6]}} tpResolveFields "tpResolveFields is CalendarResolveFields for iso8601: the required fields (a TypeError), the month code valid for the\ncalendar and agreeing with the month (a RangeError), the month from the month code.\n" ^{:tag ^{:go/pos {:name-pos [167 55]}} bool :go/pos {:closing [167 53] :opening [167 21]}} [^{:tag ^{:go/pos {:star [167 25]}} (* ^{:go/pos {:name-pos [167 26]}} Agent) :go/pos {:name-pos [167 22]}} ag ^{:tag ^{:go/pos {:star [167 35]}} (* ^{:go/pos {:name-pos [167 36]}} tpFields) :go/pos {:name-pos [167 33]}} f ^{:tag ^{:go/pos {:name-pos [167 50]}} int :go/pos {:name-pos [167 46]}} typ]
+  ^{:go/pos {:if [168 2] :lbrace [168 49] :rbrace [171 2]}} (when ^{:go/pos {:op-pos [168 27]}} (and ^{:go/pos {:op-pos [168 9]}} (!= ^{:go/pos {:name-pos [168 5]}} typ ^{:go/pos {:name-pos [168 12]}} tpTypeMonthDay) ^{:go/apos {2 [168 47]} :go/pos {:op-pos [168 44]}} (== ^{:go/pos {:op-pos [168 35]}} (bit-and ^{:go/pos {:dot [168 31] :name-pos [168 32]}} (.-has ^{:go/pos {:name-pos [168 30]}} f) ^{:go/pos {:name-pos [168 36]}} tpFYear) 0))
+    ^{:go/apos {3 [169 23]} :go/pos {:dot [169 5] :lparen [169 11] :name-pos [169 6] :rparen [169 41]}} (.Throw ^{:go/pos {:name-pos [169 3]}} ag ^{:go/pos {:name-pos [169 12]}} TypeError "year is required")
+    ^{:go/apos {1 [170 10]} :go/pos {:return [170 3]}} (return false))
+
+  ^{:go/pos {:if [172 2] :lbrace [172 49] :rbrace [175 2]}} (when ^{:go/pos {:op-pos [172 28]}} (and ^{:go/pos {:op-pos [172 9]}} (!= ^{:go/pos {:name-pos [172 5]}} typ ^{:go/pos {:name-pos [172 12]}} tpTypeYearMonth) ^{:go/apos {2 [172 47]} :go/pos {:op-pos [172 44]}} (== ^{:go/pos {:op-pos [172 36]}} (bit-and ^{:go/pos {:dot [172 32] :name-pos [172 33]}} (.-has ^{:go/pos {:name-pos [172 31]}} f) ^{:go/pos {:name-pos [172 37]}} tpFDay) 0))
+    ^{:go/apos {3 [173 23]} :go/pos {:dot [173 5] :lparen [173 11] :name-pos [173 6] :rparen [173 40]}} (.Throw ^{:go/pos {:name-pos [173 3]}} ag ^{:go/pos {:name-pos [173 12]}} TypeError "day is required")
+    ^{:go/apos {1 [174 10]} :go/pos {:return [174 3]}} (return false))
+
+  ^{:go/pos {:if [176 2] :lbrace [176 29] :rbrace [182 2]}} (when ^{:go/apos {2 [176 27]} :go/pos {:op-pos [176 24]}} (== ^{:go/pos {:op-pos [176 10]}} (bit-and ^{:go/pos {:dot [176 6] :name-pos [176 7]}} (.-has ^{:go/pos {:name-pos [176 5]}} f) ^{:go/pos {:name-pos [176 11]}} tpFMonthCode) 0)
+    ^{:go/pos {:if [177 3] :lbrace [177 26] :rbrace [180 3]}} (when ^{:go/apos {2 [177 24]} :go/pos {:op-pos [177 21]}} (== ^{:go/pos {:op-pos [177 11]}} (bit-and ^{:go/pos {:dot [177 7] :name-pos [177 8]}} (.-has ^{:go/pos {:name-pos [177 6]}} f) ^{:go/pos {:name-pos [177 12]}} tpFMonth) 0)
+      ^{:go/apos {3 [178 24]} :go/pos {:dot [178 6] :lparen [178 12] :name-pos [178 7] :rparen [178 56]}} (.Throw ^{:go/pos {:name-pos [178 4]}} ag ^{:go/pos {:name-pos [178 13]}} TypeError "month or monthCode is required")
+      ^{:go/apos {1 [179 11]} :go/pos {:return [179 4]}} (return false))
+
+    ^{:go/apos {1 [181 10]} :go/pos {:return [181 3]}} (return true))
+
+  ^{:go/pos {:if [183 2] :lbrace [183 60] :rbrace [186 2]}} (when ^{:go/ops [[183 21] [183 40]] :go/pos {:op-pos [183 40]}} (or ^{:go/pos {:dot [183 6] :name-pos [183 7]}} (.-monthCodeLeap ^{:go/pos {:name-pos [183 5]}} f) ^{:go/apos {2 [183 38]} :go/pos {:op-pos [183 36]}} (< ^{:go/pos {:dot [183 25] :name-pos [183 26]}} (.-monthCode ^{:go/pos {:name-pos [183 24]}} f) 1) ^{:go/apos {2 [183 57]} :go/pos {:op-pos [183 55]}} (> ^{:go/pos {:dot [183 44] :name-pos [183 45]}} (.-monthCode ^{:go/pos {:name-pos [183 43]}} f) 12))
+    ^{:go/apos {3 [184 24]} :go/pos {:dot [184 5] :lparen [184 11] :name-pos [184 6] :rparen [184 77]}} (.Throw ^{:go/pos {:name-pos [184 3]}} ag ^{:go/pos {:name-pos [184 12]}} RangeError "the monthCode is not valid for the iso8601 calendar")
+    ^{:go/apos {1 [185 10]} :go/pos {:return [185 3]}} (return false))
+
+  ^{:go/pos {:if [187 2] :lbrace [187 60] :rbrace [190 2]}} (when ^{:go/pos {:op-pos [187 25]}} (and ^{:go/apos {2 [187 23]} :go/pos {:op-pos [187 20]}} (!= ^{:go/pos {:op-pos [187 10]}} (bit-and ^{:go/pos {:dot [187 6] :name-pos [187 7]}} (.-has ^{:go/pos {:name-pos [187 5]}} f) ^{:go/pos {:name-pos [187 11]}} tpFMonth) 0) ^{:go/pos {:op-pos [187 36]}} (!= ^{:go/pos {:dot [187 29] :name-pos [187 30]}} (.-month ^{:go/pos {:name-pos [187 28]}} f) ^{:go/pos {:lparen [187 46] :rparen [187 58]}} (conv ^{:go/pos {:name-pos [187 39]}} float64 ^{:go/pos {:dot [187 48] :name-pos [187 49]}} (.-monthCode ^{:go/pos {:name-pos [187 47]}} f))))
+    ^{:go/apos {3 [188 24]} :go/pos {:dot [188 5] :lparen [188 11] :name-pos [188 6] :rparen [188 54]}} (.Throw ^{:go/pos {:name-pos [188 3]}} ag ^{:go/pos {:name-pos [188 12]}} RangeError "month and monthCode conflict")
+    ^{:go/apos {1 [189 10]} :go/pos {:return [189 3]}} (return false))
+
+  ^{:go/pos {:tok-pos [191 10]}} (set! ^{:go/pos {:dot [191 3] :name-pos [191 4]}} (.-month ^{:go/pos {:name-pos [191 2]}} f) ^{:go/pos {:lparen [191 19] :rparen [191 31]}} (conv ^{:go/pos {:name-pos [191 12]}} float64 ^{:go/pos {:dot [191 21] :name-pos [191 22]}} (.-monthCode ^{:go/pos {:name-pos [191 20]}} f)))
+  ^{:go/pos {:tok-pos [192 8]}} (set! ^{:go/pos {:dot [192 3] :name-pos [192 4]}} (.-has ^{:go/pos {:name-pos [192 2]}} f) bit-or ^{:go/pos {:name-pos [192 11]}} tpFMonth)
+  true)
+
+
+
+
+^{:go/pos {:doc [196 1] :func [198 1] :lbrace [198 33] :rbrace [203 1] :return [202 2]}} (go/func ^{:go/pos {:name-pos [198 6]}} tpYearInt "tpYearInt is a year as an int64 for the regulation: a year past ±10^12 (outside every limit) brought into range by 400-year\ncycles, which keep its leap years.\n" ^{:tag ^{:go/pos {:name-pos [198 27]}} int64 :go/pos {:closing [198 25] :opening [198 15]}} [^{:tag ^{:go/pos {:name-pos [198 18]}} float64 :go/pos {:name-pos [198 16]}} y]
+  ^{:go/pos {:if [199 2] :lbrace [199 24] :rbrace [201 2]}} (when ^{:go/apos {2 [199 19]} :go/atext {2 "1e12"} :go/pos {:op-pos [199 17]}} (> ^{:go/pos {:lparen [199 13] :rparen [199 15]}} (^{:go/pos {:dot [199 9] :name-pos [199 10] :x-pos [199 5]}} math/Abs ^{:go/pos {:name-pos [199 14]}} y) 1.0E12)
+    ^{:go/pos {:return [200 3]}} (return ^{:go/apos {2 [200 36]} :go/atext {2 "400_000_000_000"} :go/pos {:op-pos [200 34]}} (+ ^{:go/pos {:lparen [200 15] :rparen [200 32]}} (conv ^{:go/pos {:name-pos [200 10]}} int64 ^{:go/apos {2 [200 28]} :go/pos {:lparen [200 24] :rparen [200 31]}} (^{:go/pos {:dot [200 20] :name-pos [200 21] :x-pos [200 16]}} math/Mod ^{:go/pos {:name-pos [200 25]}} y 400)) 400000000000)))
+
+  ^{:go/pos {:lparen [202 14] :rparen [202 16]}} (conv ^{:go/pos {:name-pos [202 9]}} int64 ^{:go/pos {:name-pos [202 15]}} y))
+
+
+
+^{:go/pos {:doc [205 1] :func [206 1] :lbrace [206 77] :rbrace [218 1]}} (go/func ^{:go/pos {:name-pos [206 6]}} tpRegulateDate "tpRegulateDate is RegulateISODate: reject a RangeError for an invalid date, constrain the month and the day clamped.\n" ^{:go/pos {:closing [206 60] :opening [206 20]}} [^{:tag ^{:go/pos {:star [206 24]}} (* ^{:go/pos {:name-pos [206 25]}} Agent) :go/pos {:name-pos [206 21]}} ag ^{:tag ^{:go/pos {:name-pos [206 40]}} float64 :go/pos {:name-pos [206 32]}} y ^{:tag ^{:go/pos {:name-pos [206 40]}} float64 :go/pos {:name-pos [206 35]}} m ^{:tag ^{:go/pos {:name-pos [206 40]}} float64 :go/pos {:name-pos [206 38]}} d ^{:tag ^{:go/pos {:name-pos [206 56]}} bool :go/pos {:name-pos [206 49]}} reject] :results ^{:go/pos {:closing [206 75] :opening [206 62]}} [^{:go/pos {:name-pos [206 63]}} tpDate ^{:go/pos {:name-pos [206 71]}} bool]
+  (let [^{:go/pos {:name-pos [207 2] :tok-pos [207 5]}} yi ^{:go/pos {:lparen [207 17] :rparen [207 19]}} (^{:go/pos {:name-pos [207 8]}} tpYearInt ^{:go/pos {:name-pos [207 18]}} y)]
+    ^{:go/pos {:if [208 2] :lbrace [208 12] :rbrace [214 2]}} (when ^{:go/pos {:name-pos [208 5]}} reject
+      ^{:go/pos {:if [209 3] :lbrace [209 75] :rbrace [212 3]}} (when ^{:go/ops [[209 12] [209 22] [209 31]] :go/pos {:op-pos [209 31]}} (or ^{:go/apos {2 [209 10]} :go/pos {:op-pos [209 8]}} (< ^{:go/pos {:name-pos [209 6]}} m 1) ^{:go/apos {2 [209 19]} :go/pos {:op-pos [209 17]}} (> ^{:go/pos {:name-pos [209 15]}} m 12) ^{:go/apos {2 [209 29]} :go/pos {:op-pos [209 27]}} (< ^{:go/pos {:name-pos [209 25]}} d 1) ^{:go/pos {:op-pos [209 36]}} (> ^{:go/pos {:name-pos [209 34]}} d ^{:go/pos {:lparen [209 45] :rparen [209 73]}} (conv ^{:go/pos {:name-pos [209 38]}} float64 ^{:go/pos {:lparen [209 59] :rparen [209 72]}} (^{:go/pos {:name-pos [209 46]}} tpDaysInMonth ^{:go/pos {:name-pos [209 60]}} yi ^{:go/pos {:lparen [209 69] :rparen [209 71]}} (conv ^{:go/pos {:name-pos [209 64]}} int64 ^{:go/pos {:name-pos [209 70]}} m)))))
+        ^{:go/apos {3 [210 25]} :go/pos {:dot [210 6] :lparen [210 12] :name-pos [210 7] :rparen [210 79]}} (.Throw ^{:go/pos {:name-pos [210 4]}} ag ^{:go/pos {:name-pos [210 13]}} RangeError "date is out of range for the month (overflow reject)")
+        ^{:go/apos {2 [211 21]} :go/pos {:return [211 4]}} (return ^{:go/pos {:lbrace [211 17] :rbrace [211 18]}} (lit ^{:go/pos {:name-pos [211 11]}} tpDate) false))
+
+      ^{:go/apos {2 [213 42]} :go/pos {:return [213 3]}} (return ^{:go/pos {:lbrace [213 16] :rbrace [213 39]}} (lit ^{:go/pos {:name-pos [213 10]}} tpDate ^{:go/pos {:name-pos [213 17]}} yi ^{:go/pos {:lparen [213 26] :rparen [213 28]}} (conv ^{:go/pos {:name-pos [213 21]}} int64 ^{:go/pos {:name-pos [213 27]}} m) ^{:go/pos {:lparen [213 36] :rparen [213 38]}} (conv ^{:go/pos {:name-pos [213 31]}} int64 ^{:go/pos {:name-pos [213 37]}} d)) true))
+
+    (let [^{:go/pos {:name-pos [215 2] :tok-pos [215 5]}} mi ^{:go/pos {:lparen [215 13] :rparen [215 42]}} (conv ^{:go/pos {:name-pos [215 8]}} int64 ^{:go/apos {1 [215 23]} :go/pos {:lparen [215 22] :rparen [215 41]}} (^{:go/pos {:dot [215 18] :name-pos [215 19] :x-pos [215 14]}} math/Max 1 ^{:go/apos {1 [215 35]} :go/pos {:lparen [215 34] :rparen [215 40]}} (^{:go/pos {:dot [215 30] :name-pos [215 31] :x-pos [215 26]}} math/Min 12 ^{:go/pos {:name-pos [215 39]}} m)))
+        ^{:go/pos {:name-pos [216 2] :tok-pos [216 5]}} di ^{:go/pos {:lparen [216 13] :rparen [216 70]}} (conv ^{:go/pos {:name-pos [216 8]}} int64 ^{:go/apos {1 [216 23]} :go/pos {:lparen [216 22] :rparen [216 69]}} (^{:go/pos {:dot [216 18] :name-pos [216 19] :x-pos [216 14]}} math/Max 1 ^{:go/pos {:lparen [216 34] :rparen [216 68]}} (^{:go/pos {:dot [216 30] :name-pos [216 31] :x-pos [216 26]}} math/Min ^{:go/pos {:lparen [216 42] :rparen [216 64]}} (conv ^{:go/pos {:name-pos [216 35]}} float64 ^{:go/pos {:lparen [216 56] :rparen [216 63]}} (^{:go/pos {:name-pos [216 43]}} tpDaysInMonth ^{:go/pos {:name-pos [216 57]}} yi ^{:go/pos {:name-pos [216 61]}} mi)) ^{:go/pos {:name-pos [216 67]}} d)))]
+      ^{:go/apos {2 [217 29]} :go/pos {:return [217 2]}} (return ^{:go/pos {:lbrace [217 15] :rbrace [217 26]}} (lit ^{:go/pos {:name-pos [217 9]}} tpDate ^{:go/pos {:name-pos [217 16]}} yi ^{:go/pos {:name-pos [217 20]}} mi ^{:go/pos {:name-pos [217 24]}} di) true))))
+
+
+
+^{:go/pos {:doc [220 1] :func [221 1] :lbrace [221 74] :rbrace [234 1]}} (go/func ^{:go/pos {:name-pos [221 6]}} tpDateFromFields "tpDateFromFields is CalendarDateFromFields: a RangeError outside the dates' limits.\n" ^{:go/pos {:closing [221 57] :opening [221 22]}} [^{:tag ^{:go/pos {:star [221 26]}} (* ^{:go/pos {:name-pos [221 27]}} Agent) :go/pos {:name-pos [221 23]}} ag ^{:tag ^{:go/pos {:name-pos [221 36]}} tpFields :go/pos {:name-pos [221 34]}} f ^{:tag ^{:go/pos {:name-pos [221 53]}} bool :go/pos {:name-pos [221 46]}} reject] :results ^{:go/pos {:closing [221 72] :opening [221 59]}} [^{:go/pos {:name-pos [221 60]}} tpDate ^{:go/pos {:name-pos [221 68]}} bool]
+  ^{:go/pos {:if [222 2] :lbrace [222 42] :rbrace [224 2]}} (when ^{:go/pos {:op-pos [222 5]}} (not ^{:go/pos {:lparen [222 21] :rparen [222 40]}} (^{:go/pos {:name-pos [222 6]}} tpResolveFields ^{:go/pos {:name-pos [222 22]}} ag ^{:go/pos {:op-pos [222 26]}} (addr ^{:go/pos {:name-pos [222 27]}} f) ^{:go/pos {:name-pos [222 30]}} tpTypeDate))
+    ^{:go/apos {2 [223 20]} :go/pos {:return [223 3]}} (return ^{:go/pos {:lbrace [223 16] :rbrace [223 17]}} (lit ^{:go/pos {:name-pos [223 10]}} tpDate) false))
+
+  (let [^{:go/pos {:tok-pos [225 8]}} (values ^{:go/pos {:name-pos [225 2]}} d ^{:go/pos {:name-pos [225 5]}} ok) ^{:go/pos {:lparen [225 25] :rparen [225 60]}} (^{:go/pos {:name-pos [225 11]}} tpRegulateDate ^{:go/pos {:name-pos [225 26]}} ag ^{:go/pos {:dot [225 31] :name-pos [225 32]}} (.-year ^{:go/pos {:name-pos [225 30]}} f) ^{:go/pos {:dot [225 39] :name-pos [225 40]}} (.-month ^{:go/pos {:name-pos [225 38]}} f) ^{:go/pos {:dot [225 48] :name-pos [225 49]}} (.-day ^{:go/pos {:name-pos [225 47]}} f) ^{:go/pos {:name-pos [225 54]}} reject)]
+    ^{:go/pos {:if [226 2] :lbrace [226 9] :rbrace [228 2]}} (when ^{:go/pos {:op-pos [226 5]}} (not ^{:go/pos {:name-pos [226 6]}} ok)
+      ^{:go/apos {2 [227 13]} :go/pos {:return [227 3]}} (return ^{:go/pos {:name-pos [227 10]}} d false))
+
+    ^{:go/pos {:if [229 2] :lbrace [229 55] :rbrace [232 2]}} (when ^{:go/pos {:op-pos [229 29]}} (or ^{:go/apos {2 [229 24]} :go/atext {2 "1e12"} :go/pos {:op-pos [229 22]}} (> ^{:go/pos {:lparen [229 13] :rparen [229 20]}} (^{:go/pos {:dot [229 9] :name-pos [229 10] :x-pos [229 5]}} math/Abs ^{:go/pos {:dot [229 15] :name-pos [229 16]}} (.-year ^{:go/pos {:name-pos [229 14]}} f)) 1.0E12) ^{:go/pos {:op-pos [229 32]}} (not ^{:go/pos {:lparen [229 51] :rparen [229 53]}} (^{:go/pos {:name-pos [229 33]}} tpDateWithinLimits ^{:go/pos {:name-pos [229 52]}} d)))
+      ^{:go/apos {3 [230 24]} :go/pos {:dot [230 5] :lparen [230 11] :name-pos [230 6] :rparen [230 58]}} (.Throw ^{:go/pos {:name-pos [230 3]}} ag ^{:go/pos {:name-pos [230 12]}} RangeError "date outside the supported range")
+      ^{:go/apos {2 [231 13]} :go/pos {:return [231 3]}} (return ^{:go/pos {:name-pos [231 10]}} d false))
+
+    ^{:go/apos {2 [233 12]} :go/pos {:return [233 2]}} (return ^{:go/pos {:name-pos [233 9]}} d true)))
+
+
+
+^{:go/pos {:doc [236 1] :func [237 1] :lbrace [237 79] :rbrace [250 1]}} (go/func ^{:go/pos {:name-pos [237 6]}} tpYearMonthFromFields "tpYearMonthFromFields is CalendarYearMonthFromFields: the day 1, a RangeError outside the year-months' limits.\n" ^{:go/pos {:closing [237 62] :opening [237 27]}} [^{:tag ^{:go/pos {:star [237 31]}} (* ^{:go/pos {:name-pos [237 32]}} Agent) :go/pos {:name-pos [237 28]}} ag ^{:tag ^{:go/pos {:name-pos [237 41]}} tpFields :go/pos {:name-pos [237 39]}} f ^{:tag ^{:go/pos {:name-pos [237 58]}} bool :go/pos {:name-pos [237 51]}} reject] :results ^{:go/pos {:closing [237 77] :opening [237 64]}} [^{:go/pos {:name-pos [237 65]}} tpDate ^{:go/pos {:name-pos [237 73]}} bool]
+  ^{:go/pos {:if [238 2] :lbrace [238 47] :rbrace [240 2]}} (when ^{:go/pos {:op-pos [238 5]}} (not ^{:go/pos {:lparen [238 21] :rparen [238 45]}} (^{:go/pos {:name-pos [238 6]}} tpResolveFields ^{:go/pos {:name-pos [238 22]}} ag ^{:go/pos {:op-pos [238 26]}} (addr ^{:go/pos {:name-pos [238 27]}} f) ^{:go/pos {:name-pos [238 30]}} tpTypeYearMonth))
+    ^{:go/apos {2 [239 20]} :go/pos {:return [239 3]}} (return ^{:go/pos {:lbrace [239 16] :rbrace [239 17]}} (lit ^{:go/pos {:name-pos [239 10]}} tpDate) false))
+
+  (let [^{:go/pos {:tok-pos [241 8]}} (values ^{:go/pos {:name-pos [241 2]}} d ^{:go/pos {:name-pos [241 5]}} ok) ^{:go/apos {4 [241 47]} :go/pos {:lparen [241 25] :rparen [241 56]}} (^{:go/pos {:name-pos [241 11]}} tpRegulateDate ^{:go/pos {:name-pos [241 26]}} ag ^{:go/pos {:dot [241 31] :name-pos [241 32]}} (.-year ^{:go/pos {:name-pos [241 30]}} f) ^{:go/pos {:dot [241 39] :name-pos [241 40]}} (.-month ^{:go/pos {:name-pos [241 38]}} f) 1 ^{:go/pos {:name-pos [241 50]}} reject)]
+    ^{:go/pos {:if [242 2] :lbrace [242 9] :rbrace [244 2]}} (when ^{:go/pos {:op-pos [242 5]}} (not ^{:go/pos {:name-pos [242 6]}} ok)
+      ^{:go/apos {2 [243 13]} :go/pos {:return [243 3]}} (return ^{:go/pos {:name-pos [243 10]}} d false))
+
+    ^{:go/pos {:if [245 2] :lbrace [245 67] :rbrace [248 2]}} (when ^{:go/pos {:op-pos [245 29]}} (or ^{:go/apos {2 [245 24]} :go/atext {2 "1e12"} :go/pos {:op-pos [245 22]}} (> ^{:go/pos {:lparen [245 13] :rparen [245 20]}} (^{:go/pos {:dot [245 9] :name-pos [245 10] :x-pos [245 5]}} math/Abs ^{:go/pos {:dot [245 15] :name-pos [245 16]}} (.-year ^{:go/pos {:name-pos [245 14]}} f)) 1.0E12) ^{:go/pos {:op-pos [245 32]}} (not ^{:go/pos {:lparen [245 56] :rparen [245 65]}} (^{:go/pos {:name-pos [245 33]}} tpYearMonthWithinLimits ^{:go/pos {:dot [245 58] :name-pos [245 59]}} (.-y ^{:go/pos {:name-pos [245 57]}} d) ^{:go/pos {:dot [245 63] :name-pos [245 64]}} (.-m ^{:go/pos {:name-pos [245 62]}} d))))
+      ^{:go/apos {3 [246 24]} :go/pos {:dot [246 5] :lparen [246 11] :name-pos [246 6] :rparen [246 64]}} (.Throw ^{:go/pos {:name-pos [246 3]}} ag ^{:go/pos {:name-pos [246 12]}} RangeError "year-month outside the supported range")
+      ^{:go/apos {2 [247 13]} :go/pos {:return [247 3]}} (return ^{:go/pos {:name-pos [247 10]}} d false))
+
+    ^{:go/apos {2 [249 12]} :go/pos {:return [249 2]}} (return ^{:go/pos {:name-pos [249 9]}} d true)))
+
+
+
+
+^{:go/pos {:doc [252 1] :func [254 1] :lbrace [254 78] :rbrace [267 1]}} (go/func ^{:go/pos {:name-pos [254 6]}} tpMonthDayFromFields "tpMonthDayFromFields is CalendarMonthDayFromFields: the year (if any) used for the regulation alone, the reference year\n1972.\n" ^{:go/pos {:closing [254 61] :opening [254 26]}} [^{:tag ^{:go/pos {:star [254 30]}} (* ^{:go/pos {:name-pos [254 31]}} Agent) :go/pos {:name-pos [254 27]}} ag ^{:tag ^{:go/pos {:name-pos [254 40]}} tpFields :go/pos {:name-pos [254 38]}} f ^{:tag ^{:go/pos {:name-pos [254 57]}} bool :go/pos {:name-pos [254 50]}} reject] :results ^{:go/pos {:closing [254 76] :opening [254 63]}} [^{:go/pos {:name-pos [254 64]}} tpDate ^{:go/pos {:name-pos [254 72]}} bool]
+  ^{:go/pos {:if [255 2] :lbrace [255 46] :rbrace [257 2]}} (when ^{:go/pos {:op-pos [255 5]}} (not ^{:go/pos {:lparen [255 21] :rparen [255 44]}} (^{:go/pos {:name-pos [255 6]}} tpResolveFields ^{:go/pos {:name-pos [255 22]}} ag ^{:go/pos {:op-pos [255 26]}} (addr ^{:go/pos {:name-pos [255 27]}} f) ^{:go/pos {:name-pos [255 30]}} tpTypeMonthDay))
+    ^{:go/apos {2 [256 20]} :go/pos {:return [256 3]}} (return ^{:go/pos {:lbrace [256 16] :rbrace [256 17]}} (lit ^{:go/pos {:name-pos [256 10]}} tpDate) false))
+
+  (let ^{:go/apos {1 [258 7]}} [^{:go/pos {:name-pos [258 2] :tok-pos [258 4]}} y 1972.0]
+    ^{:go/pos {:if [259 2] :lbrace [259 24] :rbrace [261 2]}} (when ^{:go/apos {2 [259 22]} :go/pos {:op-pos [259 19]}} (!= ^{:go/pos {:op-pos [259 10]}} (bit-and ^{:go/pos {:dot [259 6] :name-pos [259 7]}} (.-has ^{:go/pos {:name-pos [259 5]}} f) ^{:go/pos {:name-pos [259 11]}} tpFYear) 0)
+      ^{:go/pos {:tok-pos [260 5]}} (set! ^{:go/pos {:name-pos [260 3]}} y ^{:go/pos {:dot [260 8] :name-pos [260 9]}} (.-year ^{:go/pos {:name-pos [260 7]}} f)))
+
+    (let [^{:go/pos {:tok-pos [262 8]}} (values ^{:go/pos {:name-pos [262 2]}} d ^{:go/pos {:name-pos [262 5]}} ok) ^{:go/pos {:lparen [262 25] :rparen [262 55]}} (^{:go/pos {:name-pos [262 11]}} tpRegulateDate ^{:go/pos {:name-pos [262 26]}} ag ^{:go/pos {:name-pos [262 30]}} y ^{:go/pos {:dot [262 34] :name-pos [262 35]}} (.-month ^{:go/pos {:name-pos [262 33]}} f) ^{:go/pos {:dot [262 43] :name-pos [262 44]}} (.-day ^{:go/pos {:name-pos [262 42]}} f) ^{:go/pos {:name-pos [262 49]}} reject)]
+      ^{:go/pos {:if [263 2] :lbrace [263 9] :rbrace [265 2]}} (when ^{:go/pos {:op-pos [263 5]}} (not ^{:go/pos {:name-pos [263 6]}} ok)
+        ^{:go/apos {2 [264 13]} :go/pos {:return [264 3]}} (return ^{:go/pos {:name-pos [264 10]}} d false))
+
+      ^{:go/apos {2 [266 33]} :go/pos {:return [266 2]}} (return ^{:go/apos {2 [266 16]} :go/pos {:lbrace [266 15] :rbrace [266 30]}} (lit ^{:go/pos {:name-pos [266 9]}} tpDate 1972 ^{:go/pos {:dot [266 23] :name-pos [266 24]}} (.-m ^{:go/pos {:name-pos [266 22]}} d) ^{:go/pos {:dot [266 28] :name-pos [266 29]}} (.-d ^{:go/pos {:name-pos [266 27]}} d)) true))))
+
+
+
+^{:go/pos {:doc [269 1] :func [270 1] :lbrace [270 74] :rbrace [284 1]}} (go/func ^{:go/pos {:name-pos [270 6]}} tpRegulateTime "tpRegulateTime is RegulateTime: reject a RangeError for a field out of range, constrain each clamped.\n" ^{:go/pos {:closing [270 57] :opening [270 20]}} [^{:tag ^{:go/pos {:star [270 24]}} (* ^{:go/pos {:name-pos [270 25]}} Agent) :go/pos {:name-pos [270 21]}} ag ^{:tag ^{:go/apos {1 [270 35]} :go/pos {:lbrack [270 34]}} (array 6 ^{:go/pos {:name-pos [270 37]}} float64) :go/pos {:name-pos [270 32]}} t ^{:tag ^{:go/pos {:name-pos [270 53]}} bool :go/pos {:name-pos [270 46]}} reject] :results ^{:go/pos {:closing [270 72] :opening [270 59]}} [^{:go/pos {:name-pos [270 60]}} tpTime ^{:go/pos {:name-pos [270 68]}} bool]
+  (let [^{:go/pos {:name-pos [271 2] :tok-pos [271 6]}} max ^{:go/apos {2 [271 20] 3 [271 24] 4 [271 28] 5 [271 32] 6 [271 37] 7 [271 42]} :go/pos {:lbrace [271 19] :rbrace [271 45]}} (lit ^{:go/apos {1 [271 10]} :go/pos {:lbrack [271 9]}} (array 6 ^{:go/pos {:name-pos [271 12]}} float64) 23 59 59 999 999 999)
+      ^{:tag ^{:go/apos {1 [272 9]} :go/pos {:lbrack [272 8]}} (array 6 ^{:go/pos {:name-pos [272 11]}} int64) :go/pos {:name-pos [272 6] :tok-pos [272 2]}} r (zero ^{:go/apos {1 [272 9]} :go/pos {:lbrack [272 8]}} (array 6 ^{:go/pos {:name-pos [272 11]}} int64))]
+    ^{:go/pos {:for [273 2] :lbrace [273 22] :range [273 14] :rbrace [282 2] :tok-pos [273 11]}} (range [^{:go/pos {:name-pos [273 6]}} i ^{:go/pos {:name-pos [273 9]}} v ^{:go/pos {:name-pos [273 20]}} t]
+      ^{:go/pos {:if [274 3] :lbrace [274 26] :rbrace [280 3]}} (when ^{:go/pos {:op-pos [274 12]}} (or ^{:go/apos {2 [274 10]} :go/pos {:op-pos [274 8]}} (< ^{:go/pos {:name-pos [274 6]}} v 0) ^{:go/pos {:op-pos [274 17]}} (> ^{:go/pos {:name-pos [274 15]}} v ^{:go/pos {:lbrack [274 22] :rbrack [274 24]}} (aget ^{:go/pos {:name-pos [274 19]}} max ^{:go/pos {:name-pos [274 23]}} i)))
+        ^{:go/pos {:if [275 4] :lbrace [275 14] :rbrace [278 4]}} (when ^{:go/pos {:name-pos [275 7]}} reject
+          ^{:go/apos {3 [276 26]} :go/pos {:dot [276 7] :lparen [276 13] :name-pos [276 8] :rparen [276 66]}} (.Throw ^{:go/pos {:name-pos [276 5]}} ag ^{:go/pos {:name-pos [276 14]}} RangeError "time is out of range (overflow reject)")
+          ^{:go/apos {2 [277 22]} :go/pos {:return [277 5]}} (return ^{:go/pos {:lbrace [277 18] :rbrace [277 19]}} (lit ^{:go/pos {:name-pos [277 12]}} tpTime) false))
+
+        ^{:go/pos {:tok-pos [279 6]}} (set! ^{:go/pos {:name-pos [279 4]}} v ^{:go/apos {1 [279 17]} :go/pos {:lparen [279 16] :rparen [279 39]}} (^{:go/pos {:dot [279 12] :name-pos [279 13] :x-pos [279 8]}} math/Max 0 ^{:go/pos {:lparen [279 28] :rparen [279 38]}} (^{:go/pos {:dot [279 24] :name-pos [279 25] :x-pos [279 20]}} math/Min ^{:go/pos {:lbrack [279 32] :rbrack [279 34]}} (aget ^{:go/pos {:name-pos [279 29]}} max ^{:go/pos {:name-pos [279 33]}} i) ^{:go/pos {:name-pos [279 37]}} v))))
+
+      ^{:go/pos {:lbrack [281 4] :rbrack [281 6] :tok-pos [281 8]}} (aset ^{:go/pos {:name-pos [281 3]}} r ^{:go/pos {:name-pos [281 5]}} i ^{:go/pos {:lparen [281 15] :rparen [281 17]}} (conv ^{:go/pos {:name-pos [281 10]}} int64 ^{:go/pos {:name-pos [281 16]}} v)))
+
+    ^{:go/apos {2 [283 53]} :go/pos {:return [283 2]}} (return ^{:go/pos {:lbrace [283 15] :rbrace [283 50]}} (lit ^{:go/pos {:name-pos [283 9]}} tpTime ^{:go/apos {2 [283 18]} :go/pos {:lbrack [283 17] :rbrack [283 19]}} (aget ^{:go/pos {:name-pos [283 16]}} r 0) ^{:go/apos {2 [283 24]} :go/pos {:lbrack [283 23] :rbrack [283 25]}} (aget ^{:go/pos {:name-pos [283 22]}} r 1) ^{:go/apos {2 [283 30]} :go/pos {:lbrack [283 29] :rbrack [283 31]}} (aget ^{:go/pos {:name-pos [283 28]}} r 2) ^{:go/apos {2 [283 36]} :go/pos {:lbrack [283 35] :rbrack [283 37]}} (aget ^{:go/pos {:name-pos [283 34]}} r 3) ^{:go/apos {2 [283 42]} :go/pos {:lbrack [283 41] :rbrack [283 43]}} (aget ^{:go/pos {:name-pos [283 40]}} r 4) ^{:go/apos {2 [283 48]} :go/pos {:lbrack [283 47] :rbrack [283 49]}} (aget ^{:go/pos {:name-pos [283 46]}} r 5)) true)))
+
+
+
+
+^{:go/pos {:doc [286 1] :func [288 1] :lbrace [288 67] :rbrace [294 1]}} (go/func ^{:go/pos {:name-pos [288 6]}} tpTimeRecord "tpTimeRecord is ToTemporalTimeRecord: hour, microsecond, millisecond, minute, nanosecond and second read in that order,\neach ToIntegerWithTruncation; a TypeError when none is present. set marks them.\n" ^{:go/pos {:closing [288 38] :opening [288 18]}} [^{:tag ^{:go/pos {:star [288 22]}} (* ^{:go/pos {:name-pos [288 23]}} Agent) :go/pos {:name-pos [288 19]}} ag ^{:tag ^{:go/pos {:name-pos [288 32]}} Object :go/pos {:name-pos [288 30]}} o] :results ^{:go/pos {:closing [288 65] :opening [288 40]}} [^{:go/apos {1 [288 42]} :go/pos {:lbrack [288 41]}} (array 6 ^{:go/pos {:name-pos [288 44]}} float64) ^{:go/pos {:name-pos [288 53]}} uint16 ^{:go/pos {:name-pos [288 61]}} bool]
+  (let [^{:go/pos {:tok-pos [289 8]}} (values ^{:go/pos {:name-pos [289 2]}} f ^{:go/pos {:name-pos [289 5]}} ok) ^{:go/apos {4 [289 43]} :go/pos {:lparen [289 26] :rparen [289 47]}} (^{:go/pos {:name-pos [289 11]}} tpPrepareFields ^{:go/pos {:name-pos [289 27]}} ag ^{:go/pos {:name-pos [289 31]}} o ^{:go/pos {:name-pos [289 34]}} tpFTime true)]
+    ^{:go/pos {:if [290 2] :lbrace [290 9] :rbrace [292 2]}} (when ^{:go/pos {:op-pos [290 5]}} (not ^{:go/pos {:name-pos [290 6]}} ok)
+      ^{:go/apos {2 [291 15] 3 [291 18]} :go/pos {:return [291 3]}} (return ^{:go/pos {:dot [291 11] :name-pos [291 12]}} (.-t ^{:go/pos {:name-pos [291 10]}} f) 0 false))
+
+    ^{:go/apos {3 [293 21]} :go/pos {:return [293 2]}} (return ^{:go/pos {:dot [293 10] :name-pos [293 11]}} (.-t ^{:go/pos {:name-pos [293 9]}} f) ^{:go/pos {:dot [293 15] :name-pos [293 16]}} (.-has ^{:go/pos {:name-pos [293 14]}} f) true)))
+
+
+
+^{:go/pos {:doc [296 1] :tok-pos [297 1]}} (go/type ^{:go/pos {:name-pos [297 6]}} tpCalendared "tpCalendared is a Temporal object with a [[Calendar]] (iso8601 alone).\n" ^{:go/pos {:interface [297 19] :lbrace [297 28] :rbrace [297 50]}} (interface (^{:go/pos {:name-pos [297 30]}} tpCalendar ^{:tag ^{:go/pos {:name-pos [297 43]}} string :go/pos {:closing [297 41] :opening [297 40]}} [])))
+
+
+
+^{:go/pos {:doc [299 1] :tok-pos [301 1]}} (go/type ^{:go/pos {:name-pos [301 6]}} tpTemporalLike "tpTemporalLike is an object RejectTemporalLikeObject rejects: a PlainDate, PlainDateTime, PlainMonthDay, PlainTime,\nPlainYearMonth or ZonedDateTime.\n" ^{:go/pos {:interface [301 21] :lbrace [301 30] :rbrace [301 41]}} (interface (^{:go/pos {:name-pos [301 32]}} tpLike ^{:go/pos {:closing [301 39] :opening [301 38]}} [])))
+
+
+
+^{:go/pos {:doc [303 1] :func [305 1] :lbrace [305 63] :rbrace [329 1]}} (go/func ^{:go/pos {:name-pos [305 6]}} tpCalendarFromString "tpCalendarFromString is ParseTemporalCalendarString then CanonicalizeCalendar: an ISO string's calendar annotation\n(iso8601 when none), else the string itself when it is an annotation value; a RangeError otherwise.\n" ^{:go/pos {:closing [305 46] :opening [305 26]}} [^{:tag ^{:go/pos {:star [305 30]}} (* ^{:go/pos {:name-pos [305 31]}} Agent) :go/pos {:name-pos [305 27]}} ag ^{:tag ^{:go/pos {:name-pos [305 40]}} string :go/pos {:name-pos [305 38]}} s] :results ^{:go/pos {:closing [305 61] :opening [305 48]}} [^{:go/pos {:name-pos [305 49]}} string ^{:go/pos {:name-pos [305 57]}} bool]
+  (let ^{:go/apos {1 [306 8]}} [^{:go/pos {:name-pos [306 2] :tok-pos [306 5]}} id ""]
+    ^{:go/pos {:for [307 2] :lbrace [307 118] :range [307 14] :rbrace [315 2] :tok-pos [307 11]}} (range [^{:go/pos {:name-pos [307 6]}} _ ^{:go/pos {:name-pos [307 9]}} k ^{:go/pos {:lbrace [307 28] :rbrace [307 116]}} (lit ^{:go/pos {:lbrack [307 20]}} (slice ^{:go/pos {:name-pos [307 22]}} tpKind) ^{:go/pos {:name-pos [307 29]}} tpKindZoned ^{:go/pos {:name-pos [307 42]}} tpKindDateTime ^{:go/pos {:name-pos [307 58]}} tpKindInstant ^{:go/pos {:name-pos [307 73]}} tpKindTime ^{:go/pos {:name-pos [307 85]}} tpKindMonthDay ^{:go/pos {:name-pos [307 101]}} tpKindYearMonth)]
+      ^{:go/pos {:if [308 3] :lbrace [308 44] :rbrace [314 3]}} (when [^{:go/pos {:tok-pos [308 13]}} (values ^{:go/pos {:name-pos [308 6]}} r ^{:go/pos {:name-pos [308 9]}} msg) ^{:go/pos {:lparen [308 26] :rparen [308 31]}} (^{:go/pos {:name-pos [308 16]}} tpParseISO ^{:go/pos {:name-pos [308 27]}} s ^{:go/pos {:name-pos [308 30]}} k)] ^{:go/apos {2 [308 41]} :go/pos {:op-pos [308 38]}} (== ^{:go/pos {:name-pos [308 34]}} msg "")
+        ^{:go/pos {:tok-pos [309 7]}} (set! ^{:go/pos {:name-pos [309 4]}} id ^{:go/pos {:dot [309 10] :name-pos [309 11]}} (.-calendar ^{:go/pos {:name-pos [309 9]}} r))
+        ^{:go/pos {:if [310 4] :lbrace [310 16] :rbrace [312 4]}} (when ^{:go/apos {2 [310 13]} :go/pos {:op-pos [310 10]}} (== ^{:go/pos {:name-pos [310 7]}} id "")
+          ^{:go/apos {2 [311 10]} :go/pos {:tok-pos [311 8]}} (set! ^{:go/pos {:name-pos [311 5]}} id "iso8601"))
+
+        ^{:go/pos {:tok-pos [313 4]}} (break)))
+
+
+    ^{:go/pos {:if [316 2] :lbrace [316 14] :rbrace [322 2]}} (when ^{:go/apos {2 [316 11]} :go/pos {:op-pos [316 8]}} (== ^{:go/pos {:name-pos [316 5]}} id "")
+      ^{:go/pos {:if [317 3] :lbrace [317 28] :rbrace [320 3]}} (when ^{:go/pos {:op-pos [317 6]}} (not ^{:go/pos {:lparen [317 24] :rparen [317 26]}} (^{:go/pos {:name-pos [317 7]}} tpAnnotationValue ^{:go/pos {:name-pos [317 25]}} s))
+        ^{:go/pos {:dot [318 6] :lparen [318 12] :name-pos [318 7] :rparen [318 61]}} (.Throw ^{:go/pos {:name-pos [318 4]}} ag ^{:go/pos {:name-pos [318 13]}} RangeError ^{:go/apos {1 [318 25]} :go/pos {:op-pos [318 44]}} (+ "invalid calendar " ^{:go/pos {:lparen [318 58] :rparen [318 60]}} (^{:go/pos {:dot [318 52] :name-pos [318 53] :x-pos [318 45]}} strconv/Quote ^{:go/pos {:name-pos [318 59]}} s)))
+        ^{:go/apos {1 [319 11] 2 [319 15]} :go/pos {:return [319 4]}} (return "" false))
+
+      ^{:go/pos {:tok-pos [321 6]}} (set! ^{:go/pos {:name-pos [321 3]}} id ^{:go/pos {:name-pos [321 8]}} s))
+
+    (let [^{:go/pos {:tok-pos [323 8]}} (values ^{:go/pos {:name-pos [323 2]}} c ^{:go/pos {:name-pos [323 5]}} ok) ^{:go/pos {:lparen [323 26] :rparen [323 29]}} (^{:go/pos {:name-pos [323 11]}} tpCanonCalendar ^{:go/pos {:name-pos [323 27]}} id)]
+      ^{:go/pos {:if [324 2] :lbrace [324 9] :rbrace [327 2]}} (when ^{:go/pos {:op-pos [324 5]}} (not ^{:go/pos {:name-pos [324 6]}} ok)
+        ^{:go/pos {:dot [325 5] :lparen [325 11] :name-pos [325 6] :rparen [325 61]}} (.Throw ^{:go/pos {:name-pos [325 3]}} ag ^{:go/pos {:name-pos [325 12]}} RangeError ^{:go/apos {1 [325 24]} :go/pos {:op-pos [325 43]}} (+ "unknown calendar " ^{:go/pos {:lparen [325 57] :rparen [325 60]}} (^{:go/pos {:dot [325 51] :name-pos [325 52] :x-pos [325 44]}} strconv/Quote ^{:go/pos {:name-pos [325 58]}} id)))
+        ^{:go/apos {1 [326 10] 2 [326 14]} :go/pos {:return [326 3]}} (return "" false))
+
+      ^{:go/apos {2 [328 12]} :go/pos {:return [328 2]}} (return ^{:go/pos {:name-pos [328 9]}} c true))))
+
+
+
+^{:go/pos {:doc [331 1] :func [332 1] :lbrace [332 54] :rbrace [342 1] :return [341 2]}} (go/func ^{:go/pos {:name-pos [332 6]}} tpToCalendar "tpToCalendar is ToTemporalCalendarIdentifier.\n" ^{:go/pos {:closing [332 37] :opening [332 18]}} [^{:tag ^{:go/pos {:star [332 22]}} (* ^{:go/pos {:name-pos [332 23]}} Agent) :go/pos {:name-pos [332 19]}} ag ^{:tag ^{:go/pos {:name-pos [332 32]}} Value :go/pos {:name-pos [332 30]}} v] :results ^{:go/pos {:closing [332 52] :opening [332 39]}} [^{:go/pos {:name-pos [332 40]}} string ^{:go/pos {:name-pos [332 48]}} bool]
+  ^{:go/pos {:if [333 2] :lbrace [333 35] :rbrace [335 2]}} (when [^{:go/pos {:tok-pos [333 11]}} (values ^{:go/pos {:name-pos [333 5]}} c ^{:go/pos {:name-pos [333 8]}} ok) ^{:go/pos {:dot [333 15] :lparen [333 16] :rparen [333 29]}} (assert ^{:go/pos {:name-pos [333 17]}} tpCalendared ^{:go/pos {:name-pos [333 14]}} v)] ^{:go/pos {:name-pos [333 32]}} ok
+    ^{:go/apos {2 [334 26]} :go/pos {:return [334 3]}} (return ^{:go/pos {:dot [334 11] :lparen [334 22] :name-pos [334 12] :rparen [334 23]}} (.tpCalendar ^{:go/pos {:name-pos [334 10]}} c) true))
+
+  (let [^{:go/pos {:tok-pos [336 8]}} (values ^{:go/pos {:name-pos [336 2]}} s ^{:go/pos {:name-pos [336 5]}} ok) ^{:go/pos {:dot [336 12] :lparen [336 13] :rparen [336 21]}} (assert ^{:go/pos {:star [336 14]}} (* ^{:go/pos {:name-pos [336 15]}} String) ^{:go/pos {:name-pos [336 11]}} v)]
+    ^{:go/pos {:if [337 2] :lbrace [337 9] :rbrace [340 2]}} (when ^{:go/pos {:op-pos [337 5]}} (not ^{:go/pos {:name-pos [337 6]}} ok)
+      ^{:go/apos {3 [338 23]} :go/pos {:dot [338 5] :lparen [338 11] :name-pos [338 6] :rparen [338 52]}} (.Throw ^{:go/pos {:name-pos [338 3]}} ag ^{:go/pos {:name-pos [338 12]}} TypeError "a calendar must be a string")
+      ^{:go/apos {1 [339 10] 2 [339 14]} :go/pos {:return [339 3]}} (return "" false))
+
+    ^{:go/pos {:lparen [341 29] :rparen [341 46]}} (^{:go/pos {:name-pos [341 9]}} tpCalendarFromString ^{:go/pos {:name-pos [341 30]}} ag ^{:go/pos {:dot [341 35] :lparen [341 44] :name-pos [341 36] :rparen [341 45]}} (.GoString ^{:go/pos {:name-pos [341 34]}} s))))
+
+
+
+^{:go/pos {:doc [344 1] :func [345 1] :lbrace [345 64] :rbrace [357 1] :return [356 2]}} (go/func ^{:go/pos {:name-pos [345 6]}} tpCalendarWithDefault "tpCalendarWithDefault is GetTemporalCalendarIdentifierWithISODefault.\n" ^{:go/pos {:closing [345 47] :opening [345 27]}} [^{:tag ^{:go/pos {:star [345 31]}} (* ^{:go/pos {:name-pos [345 32]}} Agent) :go/pos {:name-pos [345 28]}} ag ^{:tag ^{:go/pos {:name-pos [345 41]}} Object :go/pos {:name-pos [345 39]}} o] :results ^{:go/pos {:closing [345 62] :opening [345 49]}} [^{:go/pos {:name-pos [345 50]}} string ^{:go/pos {:name-pos [345 58]}} bool]
+  ^{:go/pos {:if [346 2] :lbrace [346 35] :rbrace [348 2]}} (when [^{:go/pos {:tok-pos [346 11]}} (values ^{:go/pos {:name-pos [346 5]}} c ^{:go/pos {:name-pos [346 8]}} ok) ^{:go/pos {:dot [346 15] :lparen [346 16] :rparen [346 29]}} (assert ^{:go/pos {:name-pos [346 17]}} tpCalendared ^{:go/pos {:name-pos [346 14]}} o)] ^{:go/pos {:name-pos [346 32]}} ok
+    ^{:go/apos {2 [347 26]} :go/pos {:return [347 3]}} (return ^{:go/pos {:dot [347 11] :lparen [347 22] :name-pos [347 12] :rparen [347 23]}} (.tpCalendar ^{:go/pos {:name-pos [347 10]}} c) true))
+
+  (let [^{:go/pos {:name-pos [349 2] :tok-pos [349 4]}} v ^{:go/pos {:lparen [349 10] :rparen [349 35]}} (^{:go/pos {:name-pos [349 7]}} Get ^{:go/pos {:name-pos [349 11]}} ag ^{:go/pos {:name-pos [349 15]}} o ^{:go/apos {1 [349 24]} :go/pos {:lparen [349 23] :rparen [349 34]}} (^{:go/pos {:name-pos [349 18]}} KeyOf "calendar"))]
+    ^{:go/pos {:if [350 2] :lbrace [350 17] :rbrace [352 2]}} (when ^{:go/pos {:dot [350 7] :lparen [350 14] :name-pos [350 8] :rparen [350 15]}} (.Abrupt ^{:go/pos {:name-pos [350 5]}} ag)
+      ^{:go/apos {1 [351 10] 2 [351 14]} :go/pos {:return [351 3]}} (return "" false))
+
+    ^{:go/pos {:if [353 2] :lbrace [353 30] :rbrace [355 2]}} (when [^{:go/pos {:tok-pos [353 10]}} (values ^{:go/pos {:name-pos [353 5]}} _ ^{:go/pos {:name-pos [353 8]}} u) ^{:go/pos {:dot [353 14] :lparen [353 15] :rparen [353 25]}} (assert ^{:go/pos {:name-pos [353 16]}} Undefined ^{:go/pos {:name-pos [353 13]}} v)] ^{:go/pos {:name-pos [353 28]}} u
+      ^{:go/apos {1 [354 10] 2 [354 21]} :go/pos {:return [354 3]}} (return "iso8601" true))
+
+    ^{:go/pos {:lparen [356 21] :rparen [356 27]}} (^{:go/pos {:name-pos [356 9]}} tpToCalendar ^{:go/pos {:name-pos [356 22]}} ag ^{:go/pos {:name-pos [356 26]}} v)))
+
+
+
+
+^{:go/apos {6 [376 9]} :go/pos {:doc [359 1] :func [361 1] :lbrace [361 45] :rbrace [377 1] :return [376 2]}} (go/func ^{:go/pos {:name-pos [361 6]}} tpRejectLike "tpRejectLike is RejectTemporalLikeObject: a TypeError for a Temporal object, or for an object whose calendar or timeZone\nproperty is not undefined.\n" ^{:tag ^{:go/pos {:name-pos [361 40]}} bool :go/pos {:closing [361 38] :opening [361 18]}} [^{:tag ^{:go/pos {:star [361 22]}} (* ^{:go/pos {:name-pos [361 23]}} Agent) :go/pos {:name-pos [361 19]}} ag ^{:tag ^{:go/pos {:name-pos [361 32]}} Object :go/pos {:name-pos [361 30]}} o]
+  ^{:go/pos {:if [362 2] :lbrace [362 37] :rbrace [365 2]}} (when [^{:go/pos {:tok-pos [362 11]}} (values ^{:go/pos {:name-pos [362 5]}} _ ^{:go/pos {:name-pos [362 8]}} ok) ^{:go/pos {:dot [362 15] :lparen [362 16] :rparen [362 31]}} (assert ^{:go/pos {:name-pos [362 17]}} tpTemporalLike ^{:go/pos {:name-pos [362 14]}} o)] ^{:go/pos {:name-pos [362 34]}} ok
+    ^{:go/apos {3 [363 23]} :go/pos {:dot [363 5] :lparen [363 11] :name-pos [363 6] :rparen [363 72]}} (.Throw ^{:go/pos {:name-pos [363 3]}} ag ^{:go/pos {:name-pos [363 12]}} TypeError "a Temporal object is not a partial property bag")
+    ^{:go/apos {1 [364 10]} :go/pos {:return [364 3]}} (return false))
+
+  ^{:go/pos {:for [366 2] :lbrace [366 53] :range [366 14] :rbrace [375 2] :tok-pos [366 11]}} (range [^{:go/pos {:name-pos [366 6]}} _ ^{:go/pos {:name-pos [366 9]}} k ^{:go/apos {2 [366 29] 3 [366 41]} :go/pos {:lbrace [366 28] :rbrace [366 51]}} (lit ^{:go/pos {:lbrack [366 20]}} (slice ^{:go/pos {:name-pos [366 22]}} string) "calendar" "timeZone")]
+    (let [^{:go/pos {:name-pos [367 3] :tok-pos [367 5]}} v ^{:go/pos {:lparen [367 11] :rparen [367 27]}} (^{:go/pos {:name-pos [367 8]}} Get ^{:go/pos {:name-pos [367 12]}} ag ^{:go/pos {:name-pos [367 16]}} o ^{:go/pos {:lparen [367 24] :rparen [367 26]}} (^{:go/pos {:name-pos [367 19]}} KeyOf ^{:go/pos {:name-pos [367 25]}} k))]
+      ^{:go/pos {:if [368 3] :lbrace [368 18] :rbrace [370 3]}} (when ^{:go/pos {:dot [368 8] :lparen [368 15] :name-pos [368 9] :rparen [368 16]}} (.Abrupt ^{:go/pos {:name-pos [368 6]}} ag)
+        ^{:go/apos {1 [369 11]} :go/pos {:return [369 4]}} (return false))
+
+      ^{:go/pos {:if [371 3] :lbrace [371 32] :rbrace [374 3]}} (when [^{:go/pos {:tok-pos [371 11]}} (values ^{:go/pos {:name-pos [371 6]}} _ ^{:go/pos {:name-pos [371 9]}} u) ^{:go/pos {:dot [371 15] :lparen [371 16] :rparen [371 26]}} (assert ^{:go/pos {:name-pos [371 17]}} Undefined ^{:go/pos {:name-pos [371 14]}} v)] ^{:go/pos {:op-pos [371 29]}} (not ^{:go/pos {:name-pos [371 30]}} u)
+        ^{:go/pos {:dot [372 6] :lparen [372 12] :name-pos [372 7] :rparen [372 69]}} (.Throw ^{:go/pos {:name-pos [372 4]}} ag ^{:go/pos {:name-pos [372 13]}} TypeError ^{:go/apos {2 [372 26]} :go/pos {:op-pos [372 25]}} (+ ^{:go/pos {:name-pos [372 24]}} k " is not allowed in a partial property bag"))
+        ^{:go/apos {1 [373 11]} :go/pos {:return [373 4]}} (return false))))
+
+
+  true)
+
+
+
+^{:go/apos {5 [387 9]} :go/pos {:doc [379 1] :func [380 1] :lbrace [380 43] :rbrace [388 1] :return [387 2]}} (go/func ^{:go/pos {:name-pos [380 6]}} tpCalendarString "tpCalendarString is FormatCalendarAnnotation for iso8601 by the calendarName option.\n" ^{:tag ^{:go/pos {:name-pos [380 36]}} string :go/pos {:closing [380 34] :opening [380 22]}} [^{:tag ^{:go/pos {:name-pos [380 28]}} string :go/pos {:name-pos [380 23]}} show]
+  ^{:go/pos {:lbrace [381 14] :rbrace [386 2] :switch [381 2]}} (switch ^{:go/pos {:name-pos [381 9]}} show
+    ^{:go/pos {:case [382 2] :colon [382 15]}} (case ^{:go/apos {0 [382 7]}} ["always"]
+      ^{:go/apos {1 [383 10]} :go/pos {:return [383 3]}} (return "[u-ca=iso8601]"))
+    ^{:go/pos {:case [384 2] :colon [384 17]}} (case ^{:go/apos {0 [384 7]}} ["critical"]
+      ^{:go/apos {1 [385 10]} :go/pos {:return [385 3]}} (return "[!u-ca=iso8601]")))
+
+  "")
+
+
+
+^{:go/pos {:doc [390 1] :func [391 1] :lbrace [391 68] :rbrace [404 1]}} (go/func ^{:go/pos {:name-pos [391 6]}} tpParseCal "tpParseCal is ParseISODateTime for a kind with the calendar canonicalized: a RangeError for either.\n" ^{:go/pos {:closing [391 49] :opening [391 16]}} [^{:tag ^{:go/pos {:star [391 20]}} (* ^{:go/pos {:name-pos [391 21]}} Agent) :go/pos {:name-pos [391 17]}} ag ^{:tag ^{:go/pos {:name-pos [391 30]}} string :go/pos {:name-pos [391 28]}} s ^{:tag ^{:go/pos {:name-pos [391 43]}} tpKind :go/pos {:name-pos [391 38]}} kind] :results ^{:go/pos {:closing [391 66] :opening [391 51]}} [^{:go/pos {:name-pos [391 52]}} tpParsed ^{:go/pos {:name-pos [391 62]}} bool]
+  (let [^{:go/pos {:tok-pos [392 9]}} (values ^{:go/pos {:name-pos [392 2]}} r ^{:go/pos {:name-pos [392 5]}} msg) ^{:go/pos {:lparen [392 22] :rparen [392 30]}} (^{:go/pos {:name-pos [392 12]}} tpParseISO ^{:go/pos {:name-pos [392 23]}} s ^{:go/pos {:name-pos [392 26]}} kind)]
+    ^{:go/pos {:if [393 2] :lbrace [393 15] :rbrace [396 2]}} (when ^{:go/apos {2 [393 12]} :go/pos {:op-pos [393 9]}} (!= ^{:go/pos {:name-pos [393 5]}} msg "")
+      ^{:go/pos {:dot [394 5] :lparen [394 11] :name-pos [394 6] :rparen [394 27]}} (.Throw ^{:go/pos {:name-pos [394 3]}} ag ^{:go/pos {:name-pos [394 12]}} RangeError ^{:go/pos {:name-pos [394 24]}} msg)
+      ^{:go/apos {2 [395 13]} :go/pos {:return [395 3]}} (return ^{:go/pos {:name-pos [395 10]}} r false))
+
+    ^{:go/pos {:if [397 2] :lbrace [397 22] :rbrace [402 2]}} (when ^{:go/apos {2 [397 19]} :go/pos {:op-pos [397 16]}} (!= ^{:go/pos {:dot [397 6] :name-pos [397 7]}} (.-calendar ^{:go/pos {:name-pos [397 5]}} r) "")
+      ^{:go/pos {:if [398 3] :lbrace [398 48] :rbrace [401 3]}} (when [^{:go/pos {:tok-pos [398 12]}} (values ^{:go/pos {:name-pos [398 6]}} _ ^{:go/pos {:name-pos [398 9]}} ok) ^{:go/pos {:lparen [398 30] :rparen [398 41]}} (^{:go/pos {:name-pos [398 15]}} tpCanonCalendar ^{:go/pos {:dot [398 32] :name-pos [398 33]}} (.-calendar ^{:go/pos {:name-pos [398 31]}} r))] ^{:go/pos {:op-pos [398 44]}} (not ^{:go/pos {:name-pos [398 45]}} ok)
+        ^{:go/pos {:dot [399 6] :lparen [399 12] :name-pos [399 7] :rparen [399 70]}} (.Throw ^{:go/pos {:name-pos [399 4]}} ag ^{:go/pos {:name-pos [399 13]}} RangeError ^{:go/apos {1 [399 25]} :go/pos {:op-pos [399 44]}} (+ "unknown calendar " ^{:go/pos {:lparen [399 58] :rparen [399 69]}} (^{:go/pos {:dot [399 52] :name-pos [399 53] :x-pos [399 45]}} strconv/Quote ^{:go/pos {:dot [399 60] :name-pos [399 61]}} (.-calendar ^{:go/pos {:name-pos [399 59]}} r))))
+        ^{:go/apos {2 [400 14]} :go/pos {:return [400 4]}} (return ^{:go/pos {:name-pos [400 11]}} r false)))
+
+
+    ^{:go/apos {2 [403 12]} :go/pos {:return [403 2]}} (return ^{:go/pos {:name-pos [403 9]}} r true)))

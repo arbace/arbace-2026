@@ -61,6 +61,8 @@
 # had one) and retired own:later (no construct of a later milestone is left to note), so the subset has one ID fewer.
 # JS6T.1 (Temporal's foundations) added, by the same rule, the runs of the two families its namespace brought a first passing
 # run to (built-ins/Temporal, its toStringTag): 4 IDs; its controls are the selfcheck's.
+# JS6T.2 (the plain types) added, by the same rule, the runs of the five families its types brought a first passing run to
+# (built-ins/Temporal/PlainDate, PlainDateTime, PlainTime, PlainYearMonth, PlainMonthDay): 10 IDs; its controls are the selfcheck's.
 own:call-depth
 own:classes
 own:closures
@@ -386,6 +388,11 @@ test262-strict:test/built-ins/Symbol/split/cross-realm.js
 test262-strict:test/built-ins/Symbol/toPrimitive/cross-realm.js
 test262-strict:test/built-ins/Symbol/toStringTag/cross-realm.js
 test262-strict:test/built-ins/Symbol/unscopables/cross-realm.js
+test262-strict:test/built-ins/Temporal/PlainDate/argument-convert.js
+test262-strict:test/built-ins/Temporal/PlainDateTime/argument-convert.js
+test262-strict:test/built-ins/Temporal/PlainMonthDay/argument-convert.js
+test262-strict:test/built-ins/Temporal/PlainTime/argument-convert.js
+test262-strict:test/built-ins/Temporal/PlainYearMonth/argument-convert.js
 test262-strict:test/built-ins/Temporal/getOwnPropertyNames.js
 test262-strict:test/built-ins/Temporal/toStringTag/prop-desc.js
 test262-strict:test/built-ins/ThrowTypeError/distinct-cross-realm.js
@@ -869,6 +876,11 @@ test262:test/built-ins/Symbol/split/cross-realm.js
 test262:test/built-ins/Symbol/toPrimitive/cross-realm.js
 test262:test/built-ins/Symbol/toStringTag/cross-realm.js
 test262:test/built-ins/Symbol/unscopables/cross-realm.js
+test262:test/built-ins/Temporal/PlainDate/argument-convert.js
+test262:test/built-ins/Temporal/PlainDateTime/argument-convert.js
+test262:test/built-ins/Temporal/PlainMonthDay/argument-convert.js
+test262:test/built-ins/Temporal/PlainTime/argument-convert.js
+test262:test/built-ins/Temporal/PlainYearMonth/argument-convert.js
 test262:test/built-ins/Temporal/getOwnPropertyNames.js
 test262:test/built-ins/Temporal/toStringTag/prop-desc.js
 test262:test/built-ins/ThrowTypeError/distinct-cross-realm.js

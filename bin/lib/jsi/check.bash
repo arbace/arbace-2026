@@ -76,9 +76,10 @@ built-ins/WeakRef built-ins/FinalizationRegistry built-ins/BigInt built-ins/Arra
 built-ins/TypedArrayConstructors annexB/built-ins/TypedArrayConstructors built-ins/Uint8Array built-ins/SharedArrayBuffer built-ins/Atomics
 built-ins/Iterator built-ins/SuppressedError built-ins/DisposableStack built-ins/AsyncDisposableStack
 built-ins/Date annexB/built-ins/Date harness built-ins/Temporal"
-# Temporal's types whose files run (JS6T, doc/js/SPEC.md §15.3): Temporal (the namespace's own files) since JS6T.1; a type
-# not listed is planned as :skip rows "JS6T: Temporal.TYPE (JS6T.N)" (Date.prototype.toTemporalInstant's as JS6T.4's)
-jsi_check_temporal_run="Temporal"
+# Temporal's types whose files run (JS6T, doc/js/SPEC.md §15.3): Temporal (the namespace's own files) since JS6T.1, the plain
+# types since JS6T.2; a type not listed is planned as :skip rows "JS6T: Temporal.TYPE (JS6T.N)" (Date.prototype.toTemporalInstant's
+# as JS6T.4's)
+jsi_check_temporal_run="Temporal PlainDate PlainDateTime PlainTime PlainYearMonth PlainMonthDay"
 # QuickJS's tests the record runs (§11.7.2), quickjs:tests/FILE
 jsi_check_quickjs="test_closure.js test_language.js test_loop.js test_bigint.js"
 # QuickJS's module tests (JS5.7), run as modules

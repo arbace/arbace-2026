@@ -113,7 +113,8 @@ p-instant-date-only tpProbe "parse" "instant" "2020-01-01Z" => throws RangeError
 p-time-alone tpProbe "parse" "time" "12:34" => "T12:34:00"
 p-time-designator tpProbe "parse" "time" "T1214" => "T12:14:00"
 p-time-ambiguous-month-day tpProbe "parse" "time" "1214" => throws RangeError
-p-time-ambiguous-feb-30 tpProbe "parse" "time" "0230" => throws RangeError
+p-time-feb-30-not-month-day tpProbe "parse" "time" "0230" => "T02:30:00"
+p-time-ambiguous-feb-29 tpProbe "parse" "time" "0229" => throws RangeError
 p-time-ambiguous-year-month tpProbe "parse" "time" "2021-12" => throws RangeError
 p-time-not-month-day tpProbe "parse" "time" "1234" => "T12:34:00"
 p-time-annotation tpProbe "parse" "time" "12:34:56[u-ca=iso8601]" => "T12:34:56 u-ca=iso8601"

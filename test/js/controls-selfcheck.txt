@@ -575,3 +575,17 @@ _check/tp-minus-zero-year temporal:p-minus-zero self
 _check/tp-half-even temporal:r-half-even-25 self
 _check/tp-options-order temporal:opt-difference-order self
 _check/tp-surpass temporal:diff-mar31-apr30 self
+# Temporal's plain types (JS6T.2, doc/js/SPEC.md §15.2; test/js/jsi/temporal-plain.txt): a date's overflow constrain judged
+# as reject, a property bag read in another order, DifferenceISODateTime without its borrowed day, a year-month that adds
+# days, the nudge window starting at the origin when its count is 0 (a whole month taken for weeks), since's rounding mode
+# not negated
+_control/tp-constrain-as-reject temporal-plain:pd-from-constrain expect throws RangeError
+_control/tp-bag-order-other temporal-plain:pd-from-order expect "calendar,year,month,monthCode,day"
+_control/tp-no-borrowed-day temporal-plain:pdt-until-backwards expect "-P2M14DT6H"
+_control/tp-year-month-adds-days temporal-plain:pym-add-days expect "2019-11"
+_control/tp-window-from-origin temporal-plain:pd-until-exact-month expect "P1M1W"
+_control/tp-since-mode-kept temporal-plain:pt-since-mode-negated expect "PT1H"
+_check/tp-constrain temporal-plain:pd-from-constrain self
+_check/tp-bag-order temporal-plain:pd-from-order self
+_check/tp-borrowed-day temporal-plain:pdt-until-backwards self
+_check/tp-window temporal-plain:pd-until-exact-month self
