@@ -41,8 +41,8 @@
    :doc "typeof of a global reference: \"undefined\" when unresolvable"}
   {:name js.global-init :operands 1 :results 0 :attrs [[:name :string true]] :regions [] :traits []
    :doc "a global lexical binding initialized"}
-  {:name js.scope-record :operands 0 :results 0 :attrs [[:vars :strings false] [:lets :strings false] [:consts :strings false] [:callee :string false] [:var-scope :bool false] [:catch :bool false] [:params :bool false]] :regions [[:body :statement]] :traits [:scope]
-   :doc "a declarative record around its region: :vars made undefined, :lets and :consts uninitialized, :callee the active function's immutable name; :var-scope: a variable environment (sloppy eval's declarations go to the innermost); :catch: a Catch clause's; :params: a sloppy function's parameters with expressions (their evals' vars beside, the parameters a conflict)"}
+  {:name js.scope-record :operands 0 :results 0 :attrs [[:vars :strings false] [:lets :strings false] [:consts :strings false] [:callee :string false] [:var-scope :bool false] [:catch :bool false] [:params :bool false] [:cell-slots :slots false]] :regions [[:body :statement]] :traits [:scope]
+   :doc "a declarative record around its region: :vars made undefined, :lets and :consts uninitialized, :callee the active function's immutable name; :var-scope: a variable environment (sloppy eval's declarations go to the innermost); :catch: a Catch clause's; :params: a sloppy function's parameters with expressions (their evals' vars beside, the parameters a conflict); :cell-slots: a module's record (JS5.7), each name's binding the cell its slot holds, in the order :vars, :lets, :consts"}
   {:name js.with :operands 1 :results 0 :attrs [] :regions [[:body :statement]] :traits [:throws :scope]
    :doc "an object record of ToObject(operand) around its region"}
   {:name js.name-get :operands 0 :results 1 :attrs [[:name :string true]] :regions [] :traits [:throws]

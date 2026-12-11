@@ -324,6 +324,27 @@ mod-meta-no-properties modRun "globalThis.r = Reflect.ownKeys(import.meta).lengt
 mod-meta-script-rejected slRun "import.meta" => rejected SyntaxError
 mod-meta-not-assignable modRun "import.meta = 1" => rejected SyntaxError
 
+# direct eval in module code (PerformEval: the running code's LexicalEnvironment, the module Environment Record, its outer
+# the global one; module code strict, so the eval's own var declarations stay in its own variable environment)
+mod-eval-sees-let modRun "let x = 5; globalThis.r = eval('x')" ; slRun "r" => 5
+mod-eval-sees-var-function-class modRun "var v = 1; function f() { return 2; } class C {} globalThis.r = eval('v + f() + typeof C')" ; slRun "r" => "3function"
+mod-eval-sees-import modRun "import {x} from './a.js'; globalThis.r = eval('x')" "a.js" "export let x = 7" ; slRun "r" => 7
+mod-eval-sees-namespace modRun "import * as ns from './a.js'; globalThis.r = eval('ns.x')" "a.js" "export let x = 8" ; slRun "r" => 8
+mod-eval-import-live modRun "import {x, inc} from './a.js'; inc(); globalThis.r = eval('x')" "a.js" "export let x = 1; export function inc() { x++; }" ; slRun "r" => 2
+mod-eval-assigns-let modRun "let x = 1; eval('x = 4'); globalThis.r = x" ; slRun "r" => 4
+mod-eval-assign-seen-by-importer modRun "import {x} from './a.js'; globalThis.r = x" "a.js" "export let x = 1; eval('x = 6')" ; slRun "r" => 6
+mod-eval-assign-const modRun "const k = 1; eval('k = 2')" => throws TypeError
+mod-eval-assign-import modRun "import {x} from './a.js'; eval('x = 2')" "a.js" "export let x = 1" => throws TypeError
+mod-eval-tdz modRun "eval('x'); let x = 1" => throws ReferenceError
+mod-eval-tdz-import modRun "import './a.js'" "a.js" "import './b.js'; export let x = 1" "b.js" "import {x} from './a.js'; eval('x')" => throws ReferenceError
+mod-eval-var-own modRun "eval('var w0 = 1'); globalThis.r = typeof w0" ; slRun "r" => "undefined"
+mod-eval-this modRun "globalThis.r = eval('this') === undefined" ; slRun "r" => true
+mod-eval-in-function modRun "let x = 2; function f() { return eval('x * 10'); } globalThis.r = f()" ; slRun "r" => 20
+mod-eval-in-arrow-later modRun "const g = () => eval('later'); let later = 3; globalThis.r = g()" ; slRun "r" => 3
+mod-eval-after-await modRun "let x = 1; await 0; x = 4; globalThis.r = eval('x')" ; slRun "r" => 4
+mod-eval-global-beyond slRun "var g1 = 'g'" ; modRun "globalThis.r = eval('g1')" ; slRun "r" => "g"
+mod-eval-indirect-global modRun "let x = 'module'; globalThis.x = 'global'; globalThis.r = (0, eval)('x')" ; slRun "r" => "global"
+
 # JSON modules (ParseJSONModule, CreateDefaultExportSyntheticModule: one export, "default", the parsed value; with { type:
 # "json" }); a JSON file imported without the type is a module's source text
 mod-json-object modRun "import j from './d.json' with {type: 'json'}; globalThis.r = j.a.join()" "d.json" "{\"a\": [1, 2]}" ; slRun "r" => "1,2"
