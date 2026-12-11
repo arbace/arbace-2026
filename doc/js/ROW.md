@@ -166,6 +166,10 @@ KeepDuringJob forbids, `:quickjs-refcount`), both recommended (a), n/a; complete
 Then after JSS50 (a) and JSS51 (a) (the user, 2026-12-11: both classes `:na`): eval 95.07 (77,817 / 0 / 4,037; 25 n/a), every eval
 row not passing in `:js6`; completeness 73.77, maturity 79.2, independence 80.0.
 
+Then after JS5.9 (JS5's exit: `test/harness` in the plan, `:js5` removed, `test/js/census.bash` proving every in-scope file of
+test262 a row): eval 95.06 (78,033 / 0 / 4,055; 25 n/a), `test/harness`'s 234 rows 216 passing and 18 `:js6`; completeness 73.77,
+maturity 79.2, independence 80.0. Open: JSS52 (the `using` test upstream left without its `.js` extension, recommended (a), out).
+
 ## 5. Questions
 
 JSS43-JSS46 answered this file's questions of queue 663, JSS47-JSS49 the three they left, and JSS50-JSS51 JS5.8's two (the user,
