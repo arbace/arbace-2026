@@ -2626,6 +2626,38 @@ each a fraction of that), its runs about 17 s of CPU: about one minute cold and 
 
 JSS58 blocks the order of JS9 and JS6T, not JS9.1-JS9.3, which neither order changes; JSS59 blocks JS9.4, JSS61 JS9.5.
 
+### 14.7 JS12's fragment as JS9 leaves it
+
+A plan, no file: `test/gate/crops/js.edn` is JS12's (GT9's form, as `mlir.edn` and `wasm.edn`), spliced by `gate.crops splice`.
+Every step on `[:stage0 :go]` (jsi and the programs built by TamaGo's go, the judges on stage 0; no engine), `:never-loads
+[arbace.j2g]`, the pins `test/js/corpora.edn` (and `test/js/ucd.edn` for the UCD step), its inputs the groups `:js` (bin/repr-js,
+bin/lib/repr-js/, arbace/repr/js*, test/js/) and `:jsi` (bin/jsi, bin/lib/jsi/, arbace/js/, go/arbace/js*, go/arbace/jsi*).
+`gate.crops check` requires of a new crop's step a `:mem-gib` (GTS216), an essential check at most 3 GiB, not heavy and with
+`:essential-when-changed :js` (the crops tier), and a negative control file among its inputs, or `{:waived "WHY"}`, per check
+(GTS218). MEASURED on the Mac VM (aarch64), 4 CPUs, 2026-12-11, 21:30-21:49 UTC, at this commit's parent's code (b440065c4),
+each command alone under busybox's `time -v` (wall, peak RSS of the largest process), jsi already built; `:mem-gib` the peak
+rounded up to the next half GiB with at least 10% above it:
+
+| step | phase | command | wall | peak | `:mem-gib` | controls |
+|---|---|---|---:|---:|---:|---|
+| `js-essential` | essential, crops tier | `bin/jsi check --essential` (1,004 runs), and from JS9 `bin/jsi check --aot --essential` | 10.2 s (the AOT part about 1 min, §14.5) | 0.60 GB (the AOT part under 3 GiB) | 1 (3 with the AOT part, until measured) | `test/js/controls-eval.txt`, `controls-aot.txt` |
+| `jsi-selfcheck` | full (nightly), chain `js-full` | `bin/jsi selfcheck` (10,995 cases, 452 controls) | 263 s | 0.97 GB | 1.5 | `test/js/controls-selfcheck.txt` |
+| `jsi-lower` | full | `bin/jsi lower-check` | 115 s | 1.61 GB | 2 | `test/js/controls-lower.txt`, `controls-cases.txt` |
+| `jsi-check` | full | `bin/jsi check` (83,364 rows) | 468 s | 2.95 GB | 3.5 | `test/js/controls-eval.txt` |
+| `jsi-aot` | full | `bin/jsi check --aot` (JS9) | 10-12 min by shape, 20-25 by shards (§14.2) | 2.7 GB (a large unit cut) | 6 (two builds at once, until measured) | `test/js/controls-aot.txt` |
+| `js-read` | full | `bin/repr-js check` (99,056 cases) | 195 s | 1.38 GB | 1.5 | `test/js/controls-read.txt`, `controls-print.txt` |
+| `js-ts` | full | `bin/repr-js check typescript` (14,503 units) | 71 s | 1.19 GB | 1.5 | the same two files (its controls held: 12) |
+| `jsi-ucd` | weekly | `bin/jsi ucd check` | 4.3 s | 0.93 GB | 1 | `{:waived "its control is built in: the tables with U+00C0's decomposition changed must fail NormalizationTest"}`, or the control made a file at JS12 |
+| `js-page` | full | `bin/repr-js check page` | not measured here | | | the page's digests (`expected.sha256`) |
+| `js-reap-rows` | essential beside `reap` | `bin/repr-js reap-rows --check` (the row branch's: not on this branch, exit 2 here) | | | | `test/js/controls-reap-rows.edn` (the row branch's) |
+
+The nightly chain `js-full`, one after another: about 19 minutes today on 4 cores (263 + 115 + 468 + 195 + 71 s), with `jsi-aot`
+about 29-31 minutes by shape (JSS62 (a)), within the crop share JSS25 (a) gives (about 35 minutes nightly); on 8 cores about
+half. The records are host-free already (IDs and outcomes, no path: `check-eval.edn`'s rows, `check-lower.edn`'s census); the
+AOT record keeps them so (the programs' paths never enter a row). The four facts crops-score calls "unverified" (read, eval,
+print, judge) become verified when their stages' `:steps` name `js-essential`, `js-read`, `jsi-check` and `jsi-selfcheck`, and
+the AOT stage's `jsi-aot`.
+
 ## 15. JS6T: Temporal (write-ahead)
 
 **Write-ahead** (queue 663, 2026-12-11, before any of JS6T's code; its place before or after JS9 is JSS58's, §14.6): Temporal as
