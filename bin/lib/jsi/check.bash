@@ -25,11 +25,10 @@
 # directories; since JS5.9 test/harness, the harness's own tests: every file of the four in a row or out by a rule,
 # test/js/census.bash). Each
 # file's runs planned from its metadata (bin/repr-js corpus list's test262.tsv, the includes from its front matter) as §11.7.1 and
-# §11.7.4 say: out of scope (test/js/features.edn) not recorded; a JS5 or JS6 built-in's feature a :skip row
-# (modules run since JS5.7: a module file in mode module, its includes as scripts first, a resolution negative judged by
-# its load's or link's error; async iteration runs since JS5.2b, private names since JS5.3, BigInt since JS5.5, the
-# buffers and typed arrays since JS5.6a, SharedArrayBuffer and Atomics since JS5.6b; a CanBlockIsFalse file not recorded:
-# jsi's main agent can block, JSS39 (a)); else its runs (both modes, onlyStrict, noStrict, raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
+# §11.7.4 say: out of scope (test/js/features.edn) not recorded; a JS6 feature's (RegExp's and Date's) a :skip row (no JS5
+# rule is left: each slice retired its own, JS5.9 the plan's last notes; a module file runs in mode module, its includes as
+# scripts first, a resolution negative judged by its load's or link's error; a CanBlockIsFalse file not recorded: jsi's
+# main agent can block, JSS39 (a)); else its runs (both modes, onlyStrict, noStrict, raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
 # $DONE printed).
 # QuickJS's test_language.js, test_closure.js, test_loop.js, test_bigint.js and test_cyclic_import.js (quickjs:tests/FILE)
 # read in place from Go's module cache at the C crop's pin (jscorp_quickjs_root). The work (default .tmp/jsi/check):
