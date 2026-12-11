@@ -379,6 +379,9 @@ stripped. The shapes, those tsc emits for its ESNext target where it lowers:
   `N.a`, an exported function's or class's `N.f = f;` after it, a nested one's argument `N.B || (N.B = {})`, `A.B.C` nested
   namespaces; a namespace with no values is removed (a type's name). When the body declares the namespace's own name (`namespace m1 {
   export class m1 {} }`) the object is the first of `m1_1`, `m1_2`, ... no identifier of the stripped body spells, as tsc names it.
+  A destructuring export (`export var [a, b] = init`, `export const {a: x} = init`) is its pattern assigned, as tsc emits it at
+  ES2015 and later: `[N.a, N.b] = init;`, `({a: N.x} = init);` (JSS42 (ii), queue 663; the check's control strips without it,
+  test/js/controls-print.txt).
 - A leading string-literal statement left first in a body (a removed declaration before it; a namespace's block become a function's
   body) is a directive, as JavaScript reads it.
 - `constructor(private x, public y = 1)` → fields `x; y;` first in the class body and `this.x = x; this.y = y;` after the body's
@@ -396,7 +399,7 @@ Its divergences, by design: names are not resolved, so a shadowing local is rewr
 enum's member, and an import used only by a shadowed name stays; `assert` import attributes print as `with`. What it does not lower is
 a `(js/error StripError "message")`, the same from both strippers: auto-accessors (`accessor`, which JS1 does not read), decorators on
 class expressions, anonymous classes, private or computed-private members and static blocks, a decorator naming a private member,
-parameter properties with patterns, destructuring or specifier exports and `export =` in a namespace, an enum member's computed name, a
+parameter properties with patterns, specifier exports and `export =` in a namespace, an enum member's computed name, a
 `'use strict'` directive in a function whose parameters are not simple (ES2016's early error; tsc lowers the parameters), an import
 call with other arguments than an ImportExpression holds, and an export of what cannot be exported.
 

@@ -101,6 +101,9 @@
 ;; declarations
 
 (def ^:dynamic ^:private *nsp* nil)     ; the namespace being stripped: {:id IDENTIFIER :exports #{NAME}}
+(def ^:dynamic *without*
+  "the transforms a control strips without (the check's negative controls, test/js/controls-print.txt): #{:ns-patterns}"
+  #{})
 (def ^:dynamic ^:private *types* nil)  ; an atom: the top-level names that name only types
 
 (defn- declared? [f] (boolean (or (kv f :declare) (some #{"declare"} (kv f :modifiers)))))
@@ -209,10 +212,15 @@
       (let [n (node f)]
         (case mode
           :top [(sexport n)]
+          ;; a destructuring export: the pattern assigned, as tsc emits it at ES2015 and later (`[N.a, N.b] = init;`, `({a: N.a} =
+          ;; init);`), its names made N's members by namespace-decl's rewrite-refs (jsi's decl)
           :ns (vec (for [d (p n 1)
-                         :let [_ (when-not (= "Identifier" (ty (p d 0))) (fail "a destructuring export in a namespace"))]
-                         :when (> (count (ps d)) 1)]
-                     (sexpr (sassign (smember (:id *nsp*) (sid (p (p d 0) 0))) (p d 1)))))
+                         :when (> (count (ps d)) 1)
+                         :let [pat (p d 0)]]
+                     (if (= "Identifier" (ty pat))
+                       (sexpr (sassign (smember (:id *nsp*) (sid (p pat 0))) (p d 1)))
+                       (do (when (*without* :ns-patterns) (fail "a destructuring export in a namespace"))
+                           (sexpr (cond-> (sassign pat (p d 1)) (= "ObjectPattern" (ty pat)) sparen))))))
           [n])))
     "ClassDeclaration" (if (declared? f) [] (class-decl f mode scope nil))
     "FunctionDeclaration" (let [n (node f) nm (p (p n 0) 0)] (swap! scope conj nm) (exported n nm mode))
@@ -541,7 +549,9 @@
         "MemberExpression" (keep-kvs [(rw (pp 0)) (if (kv f :computed) (rw (pp 1)) (pp 1))])
         "Property"
         (let [kvs (second (split f))
-              kvs (if (and (kv f :shorthand) (= "Identifier" (ty (pp 2))) (names (p (pp 2) 0)))
+              kvs (if (and (kv f :shorthand)
+                           (or (and (= "Identifier" (ty (pp 2))) (names (p (pp 2) 0)))
+                               (and (= "AssignmentPattern" (ty (pp 2))) (= "Identifier" (ty (p (pp 2) 0))) (names (p (p (pp 2) 0) 0)))))
                     (vec (remove #(= :shorthand (first %)) kvs))
                     kvs)]
           (form t [(pp 0) (if (kv f :computed) (rw (pp 1)) (pp 1)) (rw (pp 2))] kvs))
