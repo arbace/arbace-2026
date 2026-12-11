@@ -1836,3 +1836,40 @@ selfcheck: `test/js/jsi/bigint.txt` (481 cases; `selfcheckbig.ae`'s bigToBigInt,
 and bigMaxBits), 7,611 cases, 308 controls held (7 new: a mixed `1n + 1` judged as completing, a rounding division, a modulo
 remainder, a `>>>` that completes, -0n distinct from 0n, `new BigInt(1)` that does not throw, `asUintN` leaving a negative value).
 The essential subset adds 13 IDs by JS4.6's rule (809 IDs); realm.txt's census counts 78 intrinsics.
+
+**As built: JS5.6a** (queue 663, 2026-12-11). JS5.6 split in two: JS5.6a the buffers without shared memory, JS5.6b
+SharedArrayBuffer, Atomics and `$262.agent`. rt's `buffer.ae` holds the ArrayBuffer object ([[ArrayBufferData]] a Go byte slice
+whose length is the byte length; a detached buffer a flag with a nil slice; DetachArrayBuffer with its key), AllocateArrayBuffer,
+CreateByteDataBlock, ArrayBufferCopyAndDetach, the element types' table and the conversions RawBytesToNumeric, NumericToRawBytes,
+GetValueFromBuffer and SetValueInBuffer (ToInt8 to ToBigUint64 over the modular value, ToUint8Clamp rounding half to even, Float16
+through f16round's roundTiesToEven); `typedarray.ae` the TypedArray exotic object ([[GetOwnProperty]], [[HasProperty]],
+[[DefineOwnProperty]], [[Get]], [[Set]] with its receiver rule, [[Delete]], [[OwnPropertyKeys]], [[PreventExtensions]] over
+CanonicalNumericIndexString, IsValidIntegerIndex, TypedArrayGetElement and TypedArraySetElement), the TypedArray With Buffer
+Witness Records with IsTypedArrayOutOfBounds, TypedArrayLength and TypedArrayByteLength, AllocateTypedArray, ValidateTypedArray,
+TypedArraySpeciesCreate, TypedArrayCreateFromConstructor and TypedArrayCreateSameType; `lib_arraybuffer.ae` the ArrayBuffer
+constructor (the options' maxByteLength), isView, @@species, the getters byteLength, maxByteLength, resizable and detached, slice
+(SpeciesConstructor's checks), resize, transfer and transferToFixedLength; `lib_dataview.ae` DataView (its getters +0 when the view
+is out of bounds, as test262's pin has it, GetViewValue and SetViewValue for the eleven element types in both byte orders);
+`lib_typedarray.ae` %TypedArray% (from, of, @@species), %TypedArray.prototype% whole (toString Array.prototype's, @@iterator
+values, toReversed, toSorted and with among the rest) and the twelve constructors (InitializeTypedArrayFromTypedArray,
+FromArrayBuffer, FromList, FromArrayLike); `lib_base64.ae` Uint8Array's fromBase64, fromHex, setFromBase64, setFromHex, toBase64
+and toHex (FromBase64 and FromHex as ECMA-262 writes them, RFC 4648's alphabets). Typed array accesses use the agent's byte order,
+little-endian (both hosts'); a NaN stored is the canonical quiet NaN of its format (0x7E00, 0x7FC00000, 0x7FF8000000000000).
+ECMA-262 bounds no buffer; jsi bounds a data block and a maxByteLength at 2^28 bytes (`BufferMaxByteLength`, 256 MiB), a larger
+request a RangeError before anything is allocated; a resizable buffer's maxByteLength reserves nothing (its slice grows by append
+within the maximum, a shrink keeps the capacity, regrown bytes zeroed). Witness records are made where ECMA-262 makes them; with no
+shared buffer they read the current length. The array iterator follows a typed array through its record (a TypeError once out of
+bounds), and `$262` gains `detachArrayBuffer`. No edit to ordinary.ae, object.ae, exotic.ae, machine.ae, conv.ae or lib_array.ae,
+nor to lex, parser, scope or fn: lower-check is unchanged. `missing.ae` names SharedArrayBuffer and Atomics still; the run case
+`missing.js` reaches SharedArrayBuffer. The plan runs built-ins/ArrayBuffer, DataView, TypedArray, TypedArrayConstructors,
+Uint8Array and Annex B's TypedArrayConstructors (2,991 files recorded, 5,936 rows; the 58 immutable-arraybuffer files are out of
+scope) and no longer skips the buffer features, SharedArrayBuffer and Atomics kept. The eval level: 79,123 rows (+5,936), 72,649
+pass (+6,084: the new directories' 5,718 of 5,936 rows, their other 218 skipped for SharedArrayBuffer, and 366 rows elsewhere that
+waited on the buffers), fail 1,611 (-44), :js5 2,475 (-148), :js6 3,976, :caller-extension 23; every "JS5: TypedArray",
+"resizable-arraybuffer", "Float16Array", "Int32Array" and "NAME (not built yet)" row of a buffer passes but 16 that now reach
+Atomics or AsyncDisposableStack; no row regressed; 31 controls held. The selfcheck: `test/js/jsi/buffers.txt` (247 cases),
+`typedarrays.txt` (240) and `base64.txt` (96; `selfcheckbuf.ae`'s bufCapacity and bufMaxByteLength), 8,194 cases, 328 controls held
+(10 new controls with their 10 checks: a detached buffer read as attached, its byteLength and an element, a length-tracking view
+that does not follow, Uint8Clamped truncating, "-0" an ordinary key, a DataView read in the wrong order, `set` within one buffer
+copying forward, Float16 truncating, maxByteLength allocated, a short base64 padding accepted). The essential subset adds 66 IDs by
+JS4.6's rule (875 IDs), Math/f16round among its 33 families; realm.txt's census counts 108 intrinsics.
