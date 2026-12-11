@@ -24,16 +24,16 @@
   :match [#"^n/a \(JSS46 \(a\)"]}
  {:id :accept-regex
   :title "accepted where the baseline reports only TS1501 on the u flag at the case's @target es5, which typescript-go's scanner does not check"
-  :kind :deferred
+  :kind :na
   :known "test/js/ts-known.edn"
   :why "read at its options since JSS46 (a) (the unit's lowest @target, es5), JS2 accepts the pattern as typescript-go's scanner does at the pin: its checkRegularExpressionFlagAvailability's table holds d, s and v and no u, and typescript-go has no ES5 target (TS5108); the baselines' tsc checks u against es5. Of the 16: TS1538 fixed by a port of scanEscapeSequence, TS1503 (named groups at es2015) passing since JSS46 (a); these 14 are the unicodeExtendedEscapesInRegularExpressions cases"
-  :decided "JSS46 (a), the user 2026-12-11, asks the cases read at their options; the options as typescript-go takes them do not reach these 14 (doc/js/SPEC.md §12.5, As built: JSS43-JSS46): :deferred until a ruling (doc/js/ROW.md, the questions)"
+  :decided "the user's ruling JSS47 (a), 2026-12-11 (doc/js/SPEC.md §12.5): n/a, out of the completeness denominator: the port follows typescript-go, whose flag table has no u entry and which has no ES5 target (TS5108)"
   :match [#"^accepted: an option's error, the baseline's only"]}
  {:id :manual
   :title "a unit outside the program, or TS2880 that typescript-go's parser raises whatever the options"
-  :kind :deferred
+  :kind :na
   :known "test/js/ts-known.edn"
   :why "2 units tsc never reads (a duplicate package's file redirected by module resolution, which no reader's option reaches) and 4 import assertions (TS2880) under ignoreDeprecations 6.0, which silences the baselines' tsc but not typescript-go's parser at the pin (it raises TS2880 on `assert` unconditionally)"
-  :decided "JSS41 (a) and JSS46 (a), the user 2026-12-11: the 6 to be fixed or classed by the cases' options, which as typescript-go takes them do not reach them (doc/js/SPEC.md §12.5, As built: JSS43-JSS46): :deferred until a ruling (doc/js/ROW.md, the questions)"
+  :decided "the user's ruling JSS48 (a), 2026-12-11 (doc/js/SPEC.md §12.5): n/a, out of the completeness denominator: the 4 TS2880 units as JSS47 (a) (typescript-go's parser raises it whatever ignoreDeprecations says), the 2 duplicatePackage units because module resolution is outside a reader's scope"
   :match [#"^a unit outside the program: " #"^an option's error: "]}
 ]

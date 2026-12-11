@@ -108,6 +108,9 @@ JSS43-JSS46"), merged from `js5-options-1211`:
 | | `function*f(yield)` | passes (read as strict) | - | 1 deferred -> 1 pass |
 | | accept-regex 15 | 1 passes (TS1503 at es2015); 14 `:accept-regex` (read): TS1501 on `u` at es5, which typescript-go's scanner does not check | `:deferred` | 15 deferred -> 14 deferred |
 | | manual 6 | `:manual` (read): 4 TS2880 typescript-go's parser raises whatever the options, 2 outside the program | `:deferred` | 6 deferred -> 6 deferred |
+| JSS47 (a): accept-regex's 14 n/a, the port follows typescript-go | 14 | `:accept-regex` (read) | `:na` | 14 deferred -> 14 n/a |
+| JSS48 (a): manual's 6 n/a | 6 | `:manual` (read) | `:na` | 6 deferred -> 6 n/a |
+| JSS49 (a): the 2 module-emit units n/a, as JSS44 (a) | 2 | `:strip-module-emit` (print) | `:na` | 2 deferred -> 2 n/a |
 
 `:reject-stricter` and `:strip-known` held nothing after it and are gone. The record's other change, `FunctionDeclaration5_es6`'s
 stripped print, is a pass by the invalid-js rule (TS1212), the strip's invalid-js 455 -> 456.
@@ -151,23 +154,19 @@ commit):
 | maturity | 79.2 | 79.2 | unchanged |
 | independence | 80.0 | 80.0 | unchanged |
 
+Then after JSS47-JSS49 (only the three classes' kinds changed): read 100 (113,462 / 0 / 0; 71 n/a) and print 100 (116,773 / 0 / 0;
+137 n/a); completeness 73.6 (read 100, eval 94.5, AOT 0, print 100), maturity 79.2, independence 80.0. What is left: eval's 404
+`:js5` (JS5.8) and 4,012 `:js6` (JS6), the AOT cell (JS9), and maturity's recorded cells (AOT) and gate steps (JS12).
+
 ## 5. Questions
 
-JSS43-JSS46 answered this file's questions of queue 663 (the user, 2026-12-11). Left:
+JSS43-JSS46 answered this file's questions of queue 663, and JSS47-JSS49 the three they left (the user, 2026-12-11): `:accept-regex`
+(14) n/a (JSS47 (a), the port follows typescript-go), `:manual` (6) n/a (JSS48 (a)), `:strip-module-emit` (2) n/a (JSS49 (a)). The read
+and print cells are at 100; the row's remaining points are the eval cell's `:js5` (JS5.8) and `:js6` (JS6) and the AOT cell (JS9).
 
-- `:accept-regex` (14): read at their options, the units' lowest `@target` es5; their only baseline error is TS1501 on the `u` flag,
-  which the baselines' tsc checks and typescript-go's scanner at the pin does not (its table has no `u`; typescript-go has no ES5
-  target, TS5108). (a) `:na`, the port follows typescript-go, as JSS46 (a)'s JSDoc types; (b) port Strada's `u` entry beside
-  typescript-go's. Recommended (a).
-- `:manual` (6): 4 import assertions under `ignoreDeprecations: 6.0`, where typescript-go's parser raises TS2880 whatever the options,
-  and 2 `duplicatePackage` units no tsc program reads (module resolution). (a) `:na`, the port follows typescript-go for the 4 and the
-  2 are no unit of a program (as JSS40 (a)'s fixtures); (b) the reader takes `ignoreDeprecations` beyond typescript-go and the check
-  models module resolution. Recommended (a).
-- `:strip-module-emit` (2): `topLevelVarHoistingCommonJS` (strict CommonJS holding `with`, its TS1101 hidden by `@ts-ignore`) and
-  `usingDeclarations.14` (a script's top-level `using`, emitted unchanged): read in tsc's own goal, tsc's emit is invalid JavaScript.
-  (a) `:na`, as JSS44 (a)'s 4; (b) `:deferred`. Recommended (a).
+Left:
+
 - CLAUDE.md: `test/docs/claude-md-test.bash` counts the rows and crops from `cells.edn` and `crops.edn`, and requires CLAUDE.md to
-  say "seventeen rows, 68 cells since" and "each of the seventeen crops'". This branch may not edit CLAUDE.md, so the test fails on
-  those two lines alone. (a) The main session changes the two phrases on this branch line. (b) The test counts the rows of a branch
-  line that holds a write-ahead row apart. (c) It stays failing until JS12's landing. Recommended (a): one line, no other check
-  affected.
+  say "seventeen rows, 68 cells since" and "each of the seventeen crops'". This branch does not edit CLAUDE.md, so the test fails on
+  those two lines alone, until JS12, when the row enters main in one commit and main changes CLAUDE.md's counts with it (main's ruling
+  on Q1 (a), 2026-12-11).

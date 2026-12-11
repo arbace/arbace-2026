@@ -34,10 +34,10 @@
   :match [#"^n/a \(JSS45 \(c\)"]}
  {:id :strip-module-emit
   :title "a module option's unit whose tsc emit is itself invalid JavaScript"
-  :kind :deferred
+  :kind :na
   :known "test/js/ts-known.edn"
   :key :strip-known
   :why "the strip's goal is tsc's since JSS45 (c) (its external-module indicator and the module options' force); of the 3 units it names, usingDeclarationsTopLevelOfModule.2 passes, and these 2 are rejected in tsc's own goal: topLevelVarHoistingCommonJS, an external module tsc emits as strict CommonJS holding a with statement, and usingDeclarations.14, a script for typescript-go's module detection whose top-level using tsc emits unchanged"
-  :decided "JSS45 (c), the user 2026-12-11, builds the 3 module-option units; these 2 are built (read in tsc's goal) and still rejected, tsc's own emit invalid JavaScript as JSS44 (a)'s (doc/js/SPEC.md §12.5, As built: JSS43-JSS46): :deferred until a ruling (doc/js/ROW.md, the questions)"
+  :decided "the user's ruling JSS49 (a), 2026-12-11 (doc/js/SPEC.md §12.5): n/a, out of the completeness denominator: tsc's own emit in its goal is invalid JavaScript, as JSS44 (a)"
   :match [#"^module options built \(JSS45 \(c\)\)"]}
 ]
