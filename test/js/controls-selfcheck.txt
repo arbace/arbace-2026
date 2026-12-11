@@ -240,3 +240,26 @@ _control/host-evalscript-error-caller-realm host:es-syntax-other-realm expect "f
 _control/host-let-over-var-allowed host:es-let-over-var expect "none"
 _check/host-evalscript-error-realm host:es-syntax-other-realm self
 _check/host-let-over-var host:es-let-over-var self
+# generators (JS5.1's cases, test/js/jsi/generators.txt): each the outcome a wrong machine would give, judged against the
+# case's run: the first next's value seen, a return at the start running the body, finally skipped by return(), re-entrancy
+# allowed, yield*'s inner value read before done, throw() into an iterator without throw not closing it, a done result made
+# in the generator's realm, a collected generator's coroutine kept, a released one running its finally. The `_check/` lines:
+# the subjects judged against their own EXPECTED.
+_control/gen-first-value-seen generators:next-first-value-lost expect "lost"
+_control/gen-return-at-start-runs-body generators:return-at-start expect "4,true,1"
+_control/gen-return-skips-finally generators:return-runs-finally expect "4,true"
+_control/gen-reentrant-allowed generators:reentrant-next expect "no throw"
+_control/gen-delegate-value-read generators:delegate-value-not-read-when-not-done expect "done,value"
+_control/gen-throw-missing-not-closed generators:delegate-throw-missing-closes expect "TypeError"
+_control/gen-done-result-generator-realm generators:realm-done-result expect false
+_control/gen-collected-kept generators:coro-collected expect 200
+_control/gen-release-runs-finally generators:coro-release-no-finally expect "number"
+_check/gen-first-value generators:next-first-value-lost self
+_check/gen-return-at-start generators:return-at-start self
+_check/gen-return-finally generators:return-runs-finally self
+_check/gen-reentrant generators:reentrant-next self
+_check/gen-delegate-value generators:delegate-value-not-read-when-not-done self
+_check/gen-throw-missing generators:delegate-throw-missing-closes self
+_check/gen-done-result-realm generators:realm-done-result self
+_check/gen-collected generators:coro-collected self
+_check/gen-release-no-finally generators:coro-release-no-finally self
