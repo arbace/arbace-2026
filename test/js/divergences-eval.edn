@@ -13,9 +13,10 @@
  {:id :js6
   :title "JS6's RegExp and Date"
   :kind :pending
-  :why "RegExp's matcher and Date run at JS6 (typeof/native-call.js reads typeof Date, an unresolvable global until then: \"undefined\", no note); QuickJS's test_builtin.js:test_line_column_numbers, by JSS37 (b), with test_date and test_regexp: it reads its errors' lineNumber, columnNumber and stack, QuickJS's own properties, none of ECMA-262's"
+  :why "RegExp's matcher and Date run at JS6 (typeof/native-call.js reads typeof Date, an unresolvable global until then: \"undefined\", no note); QuickJS's test_builtin.js:test_line_column_numbers, by JSS37 (b), with test_date and test_regexp: it reads its errors' lineNumber, columnNumber and stack, QuickJS's own properties, none of ECMA-262's; a run whose harness file reaches RegExp's matcher or Date before the test (JS5.9: test/harness's testIntl-getLocaleBaseName.js, testIntl.js's regular expressions)"
   :decided "§11.1, §11.7.4; test_line_column_numbers: the user's ruling JSS37 (b), 2026-12-11 (doc/js/SPEC.md §12.5)"
-  :match [#"^JS6: " #"^expected completed, threw Test262Error: typeof Date === \"function\" " #", in test_line_column_numbers$"]}
+  :match [#"^JS6: " #"^expected completed, threw Test262Error: typeof Date === \"function\" " #", in test_line_column_numbers$"
+          #"^expected completed, harness [^ ]+ aborted: JS6: "]}
  {:id :caller-extension
   :title "a sloppy function's own \"caller\", an extension Arbace does not make"
   :kind :na
