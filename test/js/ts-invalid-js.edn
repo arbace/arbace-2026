@@ -10,11 +10,16 @@
 ;; Made by hand from the 463 rows of the run at js-1210 c32162278: every pair is used by a row; a pair that was seen and does not
 ;; describe the same construct is under :refused, with the reason. A unit with no pair is in test/js/ts-known.edn's :strip-known.
 ;; The judge is the unit's, not the line's: the stripped print's lines are not the original's, so a code on another line of the
-;; unit satisfies it; the pairs keep that to the codes of the same construct.
+;; unit satisfies it; the pairs keep that to the codes of the same construct. The four pairs marked JS2 (queue 663) came with JS2's
+;; binding rests and `import<T>` as typescript-go's parser reads them (doc/js/SPEC.md §9.4): their checker's errors.
 {:pairs
  [{:js "'import' and 'export' may appear only at the top level of a module"
    :codes {1184 ["Modifiers cannot appear here." "an export modifier on a statement inside a block or namespace"]
            1319 ["A default export can only be used in an ECMAScript-style module." "export default inside a namespace"]}}
+  ;; JS2 (queue 663)
+  {:js "'import' and 'export' may appear only at the top level of a module"
+   :near "^(const [\\w$]+ = )?import;$"
+   :codes {1326 ["This use of 'import' is invalid. 'import()' calls can be written, but they must have parentheses and cannot have type arguments." "import with type arguments and no call, import<T>"]}}
   {:js "'new.target' can only be used in functions and class static blocks"
    :codes {17013 ["Meta-property '{0}' is only allowed in the body of a function declaration, function expression, or constructor." "the meta-property new.target outside a function"]}}
   {:js "'return' outside of function"
@@ -184,6 +189,19 @@
   {:js "using declarations are not allowed in for-in"
    :codes {1493 ["The left-hand side of a 'for...in' statement cannot be a 'using' declaration." "a using declaration as the for-in left side"]
            1494 ["The left-hand side of a 'for...in' statement cannot be an 'await using' declaration." "an await using declaration as the for-in left side"]}}
+  ;; JS2 (queue 663)
+  {:js "Unexpected token"
+   :near "\\.\\.\\.[\\w$]+\\s*:"
+   :codes {2566 ["A rest element cannot have a property name." "an object binding rest with a property name, ...a: b"]}}
+  ;; JS2 (queue 663)
+  {:js "Unexpected token"
+   :near "\\.\\.\\.[\\w$]+\\s*="
+   :codes {1186 ["A rest element cannot have an initializer." "a binding rest element with an initializer, ...x = a"]}}
+  ;; JS2 (queue 663)
+  {:js "Unexpected token"
+   :near "\\{\\s*\\.\\.\\.\\s*[\\[{(]"
+   :codes {2501 ["A rest element cannot contain a binding pattern." "an object rest whose target is a pattern, {...{}} = x"]
+           2701 ["The target of an object rest assignment must be a variable or a property access." "an object rest assignment whose target is a pattern"]}}
   {:js "Unexpected token"
    :near "\\bfor await\\b"
    :codes {1103 ["'for await' loops are only allowed within async functions and at the top levels of modules." "for await outside an async function or module top level"]

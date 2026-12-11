@@ -339,6 +339,17 @@ named), accept-regex (only regular expressions' errors, which typescript-go's sc
 (rejected where the baseline has no parse error: JS2's grammar stricter than typescript-go's parser, the error the checker's) and manual
 (a unit outside the program; an option's error). `bin/repr-js check typescript` holds every unit to its expectation or its known
 entry, a known entry that passes or does not run reported, and the counts to `test/js/ts-results.edn`.
+The baselines' errors are read in both formats, `NAME(L,C): error TSN: ...` and the `--pretty` one (`NAME:L:C - error TSN: ...` in ANSI
+colours, 14 baselines). Queue 663 fixed 9 of reject-stricter's 12 (2 by those errors read) and one of accept-regex's 16 by porting typescript-go's parser where
+JS2 was stricter (internal/parser/parser.go at the pin): parseArrayBindingElement and parseObjectBindingElement (a binding rest's
+initializer and an object rest's property name, `...a: b`, the checker's TS1186 and TS2566), the object literal an object rest
+assignment takes as its target (TS2501, TS2701 the checker's), isNextTokenOpenParenOrLessThanOrDot (`import<T>` an expression
+statement), nextIsParenthesizedArrowFunctionExpression and parseArrowFunctionExpressionBody's allowReturnTypeInArrowFunction (`a ? (b)
+=> (c): d => e`), `yield` as a binding name in a generator in strict code (the binder's TS1212, TS1213), and scanEscapeSequence's TS1538
+(`\u{...}` in a pattern without the u or v flag); the two pretty baselines' units are rejections. The rest of reject-stricter, 3: two
+JSDoc types (`foo<?>`, `function(new: T)`) the baselines' parser read and typescript-go's at the pin does not, and `function*f(yield)`
+in a file the baseline's tsc reads as strict (alwaysStrict by default), JS2 as sloppy. Their stripped prints JavaScript rejects pass by
+four pairs of `test/js/ts-invalid-js.edn` (§9.6).
 
 ### 9.5 Stripping
 

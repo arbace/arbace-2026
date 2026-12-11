@@ -65,6 +65,10 @@
 
 (def ^:private err-line #"^(.*)\((\d+),(\d+)\): error TS(\d+): .*")
 
+;; the --pretty format of 14 baselines (`NAME:L:C - error TSN: ...` in ANSI colours), the escapes removed first
+(def ^:private pretty-err-line #"^(.*):(\d+):(\d+) - error TS(\d+): .*")
+(def ^:private ansi #"\x1b\[[0-9;]*m")
+
 (defn- baseline-key
   "a baseline's or a case's name without its extension, its options' variant `(...)` and case"
   ^String [^String n]
@@ -88,7 +92,7 @@
   (let [acc (java.util.HashMap.)]
     (doseq [^java.io.File f files
             ^String l (take-while #(not (.startsWith ^String % "==== ")) (str/split-lines (js/slurp-text (.getPath f))))]
-      (when-let [[_ nm _ _ c] (re-matches err-line l)]
+      (when-let [[_ nm _ _ c] (or (re-matches err-line l) (re-matches pretty-err-line (str/replace l ansi "")))]
         (when (codes c)
           (let [tgt (or (some (fn [^String x] (when (or (= nm x) (.endsWith ^String nm (str "/" x)) (.endsWith x (str "/" nm))
                                                          (= (base-name nm) (base-name x)))
