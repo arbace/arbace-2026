@@ -4,13 +4,14 @@
 (go/package rt
   :path "arbace/js/rt"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["arguments.go" "async.go" "asyncgen.go" "coll.go" "conv.go" "coro.go" "depth.go" "env.go" "eval.go" "exotic.go" "function.go" "generator.go" "htmldda.go" "intrinsics.go" "jobs.go" "key.go" "lib_array.go" "lib_array_from_async.go" "lib_array_iterator.go" "lib_async.go" "lib_boolean.go" "lib_error.go" "lib_function.go" "lib_function_ctor.go" "lib_generator.go" "lib_global.go" "lib_json.go" "lib_map.go" "lib_math.go" "lib_number.go" "lib_object.go" "lib_object_proto.go" "lib_promise.go" "lib_regexp.go" "lib_regexp_install.go" "lib_regexp_proto.go" "lib_set.go" "lib_string.go" "lib_string_annexb.go" "lib_string_iterator.go" "lib_string_regexp.go" "lib_string_unicode.go" "lib_symbol.go" "lib_unicode_data.go" "lib_weak.go" "machine.go" "missing.go" "nodes.go" "numconv.go" "object.go" "ops.go" "ops_bind.go" "ops_control.go" "ops_func.go" "ops_generator.go" "ops_iter.go" "ops_later.go" "ops_oper.go" "ops_private.go" "ops_prop.go" "ops_ref.go" "ops_scope.go" "ordinary.go" "private.go" "promise.go" "proxy.go" "realm.go" "reflect.go" "script.go" "shape.go" "string.go" "value.go" "weak.go"]
-  :init-order [inf hintNames intrinsicNames errorKinds ErrorKinds SymAsyncIterator SymHasInstance SymIsConcatSpreadable SymIterator SymMatch SymMatchAll SymReplace SymSearch SymSpecies SymSplit SymToPrimitive SymToStringTag SymUnscopables WellKnownSymbols collNames hole standardGlobals standardProps intrinsicPaths binaryOps classNames keyLength EmptyString typeNames NaN mathFunctions]
+  :files ["arguments.go" "async.go" "asyncgen.go" "bigint.go" "coll.go" "conv.go" "coro.go" "depth.go" "env.go" "eval.go" "exotic.go" "function.go" "generator.go" "htmldda.go" "intrinsics.go" "jobs.go" "key.go" "lib_array.go" "lib_array_from_async.go" "lib_array_iterator.go" "lib_async.go" "lib_bigint.go" "lib_boolean.go" "lib_error.go" "lib_function.go" "lib_function_ctor.go" "lib_generator.go" "lib_global.go" "lib_json.go" "lib_map.go" "lib_math.go" "lib_number.go" "lib_object.go" "lib_object_proto.go" "lib_promise.go" "lib_regexp.go" "lib_regexp_install.go" "lib_regexp_proto.go" "lib_set.go" "lib_string.go" "lib_string_annexb.go" "lib_string_iterator.go" "lib_string_regexp.go" "lib_string_unicode.go" "lib_symbol.go" "lib_unicode_data.go" "lib_weak.go" "machine.go" "missing.go" "nodes.go" "numconv.go" "object.go" "ops.go" "ops_bind.go" "ops_control.go" "ops_func.go" "ops_generator.go" "ops_iter.go" "ops_later.go" "ops_oper.go" "ops_private.go" "ops_prop.go" "ops_ref.go" "ops_scope.go" "ordinary.go" "private.go" "promise.go" "proxy.go" "realm.go" "reflect.go" "script.go" "shape.go" "string.go" "value.go" "weak.go"]
+  :init-order [bigOne inf hintNames intrinsicNames errorKinds ErrorKinds SymAsyncIterator SymHasInstance SymIsConcatSpreadable SymIterator SymMatch SymMatchAll SymReplace SymSearch SymSpecies SymSplit SymToPrimitive SymToStringTag SymUnscopables WellKnownSymbols collNames hole standardGlobals standardProps intrinsicPaths binaryOps classNames keyLength EmptyString typeNames NaN mathFunctions]
   :positions :full)
 
 (load "rt/arguments")
 (load "rt/async")
 (load "rt/asyncgen")
+(load "rt/bigint")
 (load "rt/coll")
 (load "rt/conv")
 (load "rt/coro")
@@ -28,6 +29,7 @@
 (load "rt/lib_array_from_async")
 (load "rt/lib_array_iterator")
 (load "rt/lib_async")
+(load "rt/lib_bigint")
 (load "rt/lib_boolean")
 (load "rt/lib_error")
 (load "rt/lib_function")

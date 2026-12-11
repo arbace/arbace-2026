@@ -1,4 +1,4 @@
-(in-ns 'go.arbace.js.rt) ^{:go/comments [[5 1 "// The standard built-ins rt has not built yet (doc/js/SPEC.md §11.7.3): a run that reaches one, a standard global name"] [6 1 "// unresolved or a standard property absent from the intrinsic that ECMA-262 defines it on, is noted with the slice that"] [7 1 "// builds it, so that the judge attributes the run to that slice (its row :js4-later or JS5's, never a fail of the machine)."] [8 1 "// The first note of a run is kept (Machine.Missing)."] [10 1 "// standardGlobals is each standard global's slice (§19: the global object's properties)."] [13 1 "// standardProps is, by an intrinsic's path, each of its standard properties' slice (\"@@x\" names the well-known symbol)."] [71 1 "// intrinsicPaths is the intrinsics standardProps names, by their paths."] [80 1 "// note keeps the run's first missing built-in."] [87 1 "// noteMissingGlobal notes an unresolvable reference to a standard global."] [95 1 "// noteMissingProperty notes a Get of o's key k that found nothing when an object of o's prototype chain is an intrinsic"] [96 1 "// ECMA-262 defines k on (the chain walked without traps: an exotic object other than an ordinary one ends it): a global"] [97 1 "// object or an intrinsic of any realm the agent made (another realm's, $262.createRealm's, too)."] [141 1 "// missingPaths is the realm's intrinsics that standardProps names, by object (made on first use)."] [156 1 "// builtNames is NAME (a global) and PATH.NAME (an intrinsic's property) of every standard property a fresh realm has: such a"] [157 1 "// property is built, never noted, whatever a test deleted or shadowed (made once, from a realm of its own)."] [160 34 "// the fresh realm being made: nothing is noted from it (an agent runs on one goroutine)"] [161 34 "// NewRealm, set by init: a reference in built would make an initialization cycle"] [164 1 "// built reports whether a fresh realm has the standard property named by n (NAME or PATH.NAME)."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[90 35] [114 12] [114 32] [117 38] [124 34] [125 39] [147 26] [192 26]] :go/trails [[77 92]]} (go/file "missing.go" :imports [
+(in-ns 'go.arbace.js.rt) ^{:go/comments [[5 1 "// The standard built-ins rt has not built yet (doc/js/SPEC.md §11.7.3): a run that reaches one, a standard global name"] [6 1 "// unresolved or a standard property absent from the intrinsic that ECMA-262 defines it on, is noted with the slice that"] [7 1 "// builds it, so that the judge attributes the run to that slice (its row :js4-later or JS5's, never a fail of the machine)."] [8 1 "// The first note of a run is kept (Machine.Missing)."] [10 1 "// standardGlobals is each standard global's slice (§19: the global object's properties)."] [13 1 "// standardProps is, by an intrinsic's path, each of its standard properties' slice (\"@@x\" names the well-known symbol)."] [70 1 "// intrinsicPaths is the intrinsics standardProps names, by their paths."] [79 1 "// note keeps the run's first missing built-in."] [86 1 "// noteMissingGlobal notes an unresolvable reference to a standard global."] [94 1 "// noteMissingProperty notes a Get of o's key k that found nothing when an object of o's prototype chain is an intrinsic"] [95 1 "// ECMA-262 defines k on (the chain walked without traps: an exotic object other than an ordinary one ends it): a global"] [96 1 "// object or an intrinsic of any realm the agent made (another realm's, $262.createRealm's, too)."] [140 1 "// missingPaths is the realm's intrinsics that standardProps names, by object (made on first use)."] [155 1 "// builtNames is NAME (a global) and PATH.NAME (an intrinsic's property) of every standard property a fresh realm has: such a"] [156 1 "// property is built, never noted, whatever a test deleted or shadowed (made once, from a realm of its own)."] [159 34 "// the fresh realm being made: nothing is noted from it (an agent runs on one goroutine)"] [160 34 "// NewRealm, set by init: a reference in built would make an initialization cycle"] [163 1 "// built reports whether a fresh realm has the standard property named by n (NAME or PATH.NAME)."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[89 35] [113 12] [113 32] [116 38] [123 34] [124 39] [146 26] [191 26]] :go/trails [[76 46]]} (go/file "missing.go" :imports [
 
     ^{:go/apos {1 [3 8]} :go/pos {:tok-pos [3 1]}} [strings "strings"]])
 
@@ -13,7 +13,7 @@
 
 ^{:go/pos {:doc [13 1] :tok-pos [14 1]}} (go/var ^{:doc "standardProps is, by an intrinsic's path, each of its standard properties' slice (\"@@x\" names the well-known symbol).\n" :go/pos {:name-pos [14 5]}} standardProps ^{:go/pos {:lbrace [14 49] :rbrace [14 50]}} (lit ^{:go/pos {:map [14 21]}} (map ^{:go/pos {:name-pos [14 25]}} string ^{:go/pos {:map [14 32]}} (map ^{:go/pos {:name-pos [14 36]}} string ^{:go/pos {:name-pos [14 43]}} string))))
 
-^{:go/pos {:func [16 1] :lbrace [16 13] :rbrace [69 1]}} (go/func ^{:go/pos {:name-pos [16 6]}} init ^{:go/pos {:closing [16 11] :opening [16 10]}} []
+^{:go/pos {:func [16 1] :lbrace [16 13] :rbrace [68 1]}} (go/func ^{:go/pos {:name-pos [16 6]}} init ^{:go/pos {:closing [16 11] :opening [16 10]}} []
   (let [^{:go/pos {:name-pos [17 2] :tok-pos [17 10]}} globals ^{:go/pos {:func [17 13] :lbrace [17 39] :rbrace [21 2]}} (fn ^{:go/pos {:closing [17 37] :opening [17 17]}} [^{:tag ^{:go/pos {:name-pos [17 31]}} string :go/pos {:name-pos [17 18]}} slice ^{:tag ^{:go/pos {:name-pos [17 31]}} string :go/pos {:name-pos [17 25]}} names]
         ^{:go/pos {:for [18 3] :lbrace [18 43] :range [18 15] :rbrace [20 3] :tok-pos [18 12]}} (range [^{:go/pos {:name-pos [18 7]}} _ ^{:go/pos {:name-pos [18 10]}} n ^{:go/pos {:lparen [18 35] :rparen [18 41]}} (^{:go/pos {:dot [18 28] :name-pos [18 29] :x-pos [18 21]}} strings/Fields ^{:go/pos {:name-pos [18 36]}} names)]
           ^{:go/pos {:lbrack [19 19] :rbrack [19 21] :tok-pos [19 23]}} (aset ^{:go/pos {:name-pos [19 4]}} standardGlobals ^{:go/pos {:name-pos [19 20]}} n ^{:go/pos {:name-pos [19 25]}} slice)))]
@@ -25,8 +25,8 @@
     ^{:go/apos {1 [25 10]} :go/pos {:lparen [25 9] :rparen [26 49]}} (^{:go/pos {:name-pos [25 2]}} globals "JS4.5c" ^{:go/apos {1 [25 20] 2 [26 3]} :go/pos {:op-pos [25 117]}} (+ "String JSON RegExp Number Math parseInt parseFloat isNaN isFinite decodeURI decodeURIComponent "
         "encodeURI encodeURIComponent escape unescape"))
     ^{:go/apos {1 [27 10] 2 [27 20]} :go/pos {:lparen [27 9] :rparen [27 27]}} (^{:go/pos {:name-pos [27 2]}} globals "JS4.5d" "Proxy")
-    ^{:go/apos {1 [28 10]} :go/pos {:lparen [28 9] :rparen [31 41]}} (^{:go/pos {:name-pos [28 2]}} globals "JS5" ^{:go/apos {1 [28 17] 2 [29 3] 3 [30 3] 4 [31 3]} :go/ops [[28 66] [29 118] [30 99]] :go/pos {:op-pos [30 99]}} (+ "Promise ArrayBuffer SharedArrayBuffer DataView "
-        "Atomics BigInt Int8Array Uint8Array Uint8ClampedArray Int16Array Uint16Array Int32Array Uint32Array Float16Array "
+    ^{:go/apos {1 [28 10]} :go/pos {:lparen [28 9] :rparen [31 41]}} (^{:go/pos {:name-pos [28 2]}} globals "JS5" ^{:go/apos {1 [28 17] 2 [29 3] 3 [30 3] 4 [31 3]} :go/ops [[28 66] [29 111] [30 99]] :go/pos {:op-pos [30 99]}} (+ "Promise ArrayBuffer SharedArrayBuffer DataView "
+        "Atomics Int8Array Uint8Array Uint8ClampedArray Int16Array Uint16Array Int32Array Uint32Array Float16Array "
         "Float32Array Float64Array BigInt64Array BigUint64Array Iterator AsyncIterator DisposableStack "
         "AsyncDisposableStack SuppressedError"))
     ^{:go/apos {1 [32 10] 2 [32 17]} :go/pos {:lparen [32 9] :rparen [32 28]}} (^{:go/pos {:name-pos [32 2]}} globals "JS6" "Date Intl")
@@ -64,142 +64,141 @@
           "valueOf @@iterator substr anchor big blink bold fixed fontcolor fontsize italics link small strike sub sup "
           "trimLeft trimRight"))
       ^{:go/apos {1 [66 8] 2 [66 28] 3 [66 35]} :go/pos {:lparen [66 7] :rparen [66 83]}} (^{:go/pos {:name-pos [66 2]}} props "String.prototype" "JS6" "match matchAll replace replaceAll search split")
-      ^{:go/apos {1 [67 8] 2 [67 28] 3 [67 38]} :go/pos {:lparen [67 7] :rparen [67 105]}} (^{:go/pos {:name-pos [67 2]}} props "Number.prototype" "JS4.5c" "toExponential toFixed toLocaleString toPrecision toString valueOf")
-      ^{:go/apos {1 [68 8] 2 [68 28] 3 [68 35]} :go/pos {:lparen [68 7] :rparen [68 82]}} (^{:go/pos {:name-pos [68 2]}} props "BigInt.prototype" "JS5" "toLocaleString toString valueOf @@toStringTag"))))
+      ^{:go/apos {1 [67 8] 2 [67 28] 3 [67 38]} :go/pos {:lparen [67 7] :rparen [67 105]}} (^{:go/pos {:name-pos [67 2]}} props "Number.prototype" "JS4.5c" "toExponential toFixed toLocaleString toPrecision toString valueOf"))))
 
 
 
-^{:go/pos {:doc [71 1] :tok-pos [72 1]}} (go/var ^{:doc "intrinsicPaths is the intrinsics standardProps names, by their paths.\n" :go/pos {:name-pos [72 5]}} intrinsicPaths ^{:go/pos {:lbrace [72 42] :rbrace [78 1]}} (lit ^{:go/pos {:map [72 22]}} (map ^{:go/pos {:name-pos [72 26]}} Intrinsic ^{:go/pos {:name-pos [72 36]}} string)
-    ^{:go/apos {1 [73 19]} :go/pos {:colon [73 17]}} [^{:go/pos {:name-pos [73 2]}} IntrinsicObject "Object"] ^{:go/apos {1 [73 55]} :go/pos {:colon [73 53]}} [^{:go/pos {:name-pos [73 29]}} IntrinsicObjectPrototype "Object.prototype"] ^{:go/apos {1 [73 103]} :go/pos {:colon [73 101]}} [^{:go/pos {:name-pos [73 75]}} IntrinsicFunctionPrototype "Function.prototype"]
-    ^{:go/apos {1 [74 19]} :go/pos {:colon [74 17]}} [^{:go/pos {:name-pos [74 2]}} IntrinsicSymbol "Symbol"] ^{:go/apos {1 [74 55]} :go/pos {:colon [74 53]}} [^{:go/pos {:name-pos [74 29]}} IntrinsicSymbolPrototype "Symbol.prototype"] ^{:go/apos {1 [74 102]} :go/pos {:colon [74 100]}} [^{:go/pos {:name-pos [74 75]}} IntrinsicBooleanPrototype "Boolean.prototype"]
-    ^{:go/apos {1 [75 27]} :go/pos {:colon [75 25]}} [^{:go/pos {:name-pos [75 2]}} IntrinsicErrorPrototype "Error.prototype"] ^{:go/apos {1 [75 62]} :go/pos {:colon [75 60]}} [^{:go/pos {:name-pos [75 46]}} IntrinsicError "Error"] ^{:go/apos {1 [75 87]} :go/pos {:colon [75 85]}} [^{:go/pos {:name-pos [75 71]}} IntrinsicArray "Array"]
-    ^{:go/apos {1 [76 27]} :go/pos {:colon [76 25]}} [^{:go/pos {:name-pos [76 2]}} IntrinsicArrayPrototype "Array.prototype"] ^{:go/apos {1 [76 63]} :go/pos {:colon [76 61]}} [^{:go/pos {:name-pos [76 46]}} IntrinsicString "String"] ^{:go/apos {1 [76 99]} :go/pos {:colon [76 97]}} [^{:go/pos {:name-pos [76 73]}} IntrinsicStringPrototype "String.prototype"]
-    ^{:go/apos {1 [77 28]} :go/pos {:colon [77 26]}} [^{:go/pos {:name-pos [77 2]}} IntrinsicNumberPrototype "Number.prototype"] ^{:go/apos {1 [77 74]} :go/pos {:colon [77 72]}} [^{:go/pos {:name-pos [77 48]}} IntrinsicBigIntPrototype "BigInt.prototype"]))
+^{:go/pos {:doc [70 1] :tok-pos [71 1]}} (go/var ^{:doc "intrinsicPaths is the intrinsics standardProps names, by their paths.\n" :go/pos {:name-pos [71 5]}} intrinsicPaths ^{:go/pos {:lbrace [71 42] :rbrace [77 1]}} (lit ^{:go/pos {:map [71 22]}} (map ^{:go/pos {:name-pos [71 26]}} Intrinsic ^{:go/pos {:name-pos [71 36]}} string)
+    ^{:go/apos {1 [72 19]} :go/pos {:colon [72 17]}} [^{:go/pos {:name-pos [72 2]}} IntrinsicObject "Object"] ^{:go/apos {1 [72 55]} :go/pos {:colon [72 53]}} [^{:go/pos {:name-pos [72 29]}} IntrinsicObjectPrototype "Object.prototype"] ^{:go/apos {1 [72 103]} :go/pos {:colon [72 101]}} [^{:go/pos {:name-pos [72 75]}} IntrinsicFunctionPrototype "Function.prototype"]
+    ^{:go/apos {1 [73 19]} :go/pos {:colon [73 17]}} [^{:go/pos {:name-pos [73 2]}} IntrinsicSymbol "Symbol"] ^{:go/apos {1 [73 55]} :go/pos {:colon [73 53]}} [^{:go/pos {:name-pos [73 29]}} IntrinsicSymbolPrototype "Symbol.prototype"] ^{:go/apos {1 [73 102]} :go/pos {:colon [73 100]}} [^{:go/pos {:name-pos [73 75]}} IntrinsicBooleanPrototype "Boolean.prototype"]
+    ^{:go/apos {1 [74 27]} :go/pos {:colon [74 25]}} [^{:go/pos {:name-pos [74 2]}} IntrinsicErrorPrototype "Error.prototype"] ^{:go/apos {1 [74 62]} :go/pos {:colon [74 60]}} [^{:go/pos {:name-pos [74 46]}} IntrinsicError "Error"] ^{:go/apos {1 [74 87]} :go/pos {:colon [74 85]}} [^{:go/pos {:name-pos [74 71]}} IntrinsicArray "Array"]
+    ^{:go/apos {1 [75 27]} :go/pos {:colon [75 25]}} [^{:go/pos {:name-pos [75 2]}} IntrinsicArrayPrototype "Array.prototype"] ^{:go/apos {1 [75 63]} :go/pos {:colon [75 61]}} [^{:go/pos {:name-pos [75 46]}} IntrinsicString "String"] ^{:go/apos {1 [75 99]} :go/pos {:colon [75 97]}} [^{:go/pos {:name-pos [75 73]}} IntrinsicStringPrototype "String.prototype"]
+    ^{:go/apos {1 [76 28]} :go/pos {:colon [76 26]}} [^{:go/pos {:name-pos [76 2]}} IntrinsicNumberPrototype "Number.prototype"]))
 
 
 
-^{:go/pos {:doc [80 1] :func [81 1] :lbrace [81 43] :rbrace [85 1]}} (go/method ^{:go/pos {:name-pos [81 18]}} note "note keeps the run's first missing built-in.\n" ^{:go/pos {:closing [81 41] :opening [81 22] :recv-closing [81 16] :recv-opening [81 6]}} [^{:tag ^{:go/pos {:star [81 10]}} (* ^{:go/pos {:name-pos [81 11]}} Agent) :go/pos {:name-pos [81 7]}} ag ^{:tag ^{:go/pos {:name-pos [81 35]}} string :go/pos {:name-pos [81 23]}} slice ^{:tag ^{:go/pos {:name-pos [81 35]}} string :go/pos {:name-pos [81 30]}} what]
-  ^{:go/pos {:if [82 2] :lbrace [82 24] :rbrace [84 2]}} (when ^{:go/apos {2 [82 21]} :go/pos {:op-pos [82 18]}} (== ^{:go/pos {:dot [82 9] :name-pos [82 10]}} (.-Missing ^{:go/pos {:dot [82 7] :name-pos [82 8]}} (.-M ^{:go/pos {:name-pos [82 5]}} ag)) "")
-    ^{:go/pos {:tok-pos [83 16]}} (set! ^{:go/pos {:dot [83 7] :name-pos [83 8]}} (.-Missing ^{:go/pos {:dot [83 5] :name-pos [83 6]}} (.-M ^{:go/pos {:name-pos [83 3]}} ag)) ^{:go/apos {2 [83 26]} :go/ops [[83 24] [83 31]] :go/pos {:op-pos [83 31]}} (+ ^{:go/pos {:name-pos [83 18]}} slice ": " ^{:go/pos {:name-pos [83 33]}} what))))
-
-
-
-
-^{:go/pos {:doc [87 1] :func [88 1] :lbrace [88 46] :rbrace [93 1]}} (go/func ^{:go/pos {:name-pos [88 6]}} noteMissingGlobal "noteMissingGlobal notes an unresolvable reference to a standard global.\n" ^{:go/pos {:closing [88 44] :opening [88 23]}} [^{:tag ^{:go/pos {:star [88 27]}} (* ^{:go/pos {:name-pos [88 28]}} Agent) :go/pos {:name-pos [88 24]}} ag ^{:tag ^{:go/pos {:star [88 37]}} (* ^{:go/pos {:name-pos [88 38]}} String) :go/pos {:name-pos [88 35]}} n]
-  (let [^{:go/pos {:name-pos [89 2] :tok-pos [89 7]}} name ^{:go/pos {:dot [89 11] :lparen [89 20] :name-pos [89 12] :rparen [89 21]}} (.GoString ^{:go/pos {:name-pos [89 10]}} n)]
-    ^{:go/pos {:if [90 2] :lbrace [90 56] :rbrace [92 2]}} (when [^{:go/pos {:tok-pos [90 11]}} (values ^{:go/pos {:name-pos [90 5]}} s ^{:go/pos {:name-pos [90 8]}} ok) ^{:go/pos {:lbrack [90 29] :rbrack [90 34]}} (aget ^{:go/pos {:name-pos [90 14]}} standardGlobals ^{:go/pos {:name-pos [90 30]}} name)] ^{:go/pos {:op-pos [90 40]}} (and ^{:go/pos {:name-pos [90 37]}} ok ^{:go/pos {:op-pos [90 43]}} (not ^{:go/pos {:lparen [90 49] :rparen [90 54]}} (^{:go/pos {:name-pos [90 44]}} built ^{:go/pos {:name-pos [90 50]}} name)))
-      ^{:go/pos {:dot [91 5] :lparen [91 10] :name-pos [91 6] :rparen [91 18]}} (.note ^{:go/pos {:name-pos [91 3]}} ag ^{:go/pos {:name-pos [91 11]}} s ^{:go/pos {:name-pos [91 14]}} name))))
+^{:go/pos {:doc [79 1] :func [80 1] :lbrace [80 43] :rbrace [84 1]}} (go/method ^{:go/pos {:name-pos [80 18]}} note "note keeps the run's first missing built-in.\n" ^{:go/pos {:closing [80 41] :opening [80 22] :recv-closing [80 16] :recv-opening [80 6]}} [^{:tag ^{:go/pos {:star [80 10]}} (* ^{:go/pos {:name-pos [80 11]}} Agent) :go/pos {:name-pos [80 7]}} ag ^{:tag ^{:go/pos {:name-pos [80 35]}} string :go/pos {:name-pos [80 23]}} slice ^{:tag ^{:go/pos {:name-pos [80 35]}} string :go/pos {:name-pos [80 30]}} what]
+  ^{:go/pos {:if [81 2] :lbrace [81 24] :rbrace [83 2]}} (when ^{:go/apos {2 [81 21]} :go/pos {:op-pos [81 18]}} (== ^{:go/pos {:dot [81 9] :name-pos [81 10]}} (.-Missing ^{:go/pos {:dot [81 7] :name-pos [81 8]}} (.-M ^{:go/pos {:name-pos [81 5]}} ag)) "")
+    ^{:go/pos {:tok-pos [82 16]}} (set! ^{:go/pos {:dot [82 7] :name-pos [82 8]}} (.-Missing ^{:go/pos {:dot [82 5] :name-pos [82 6]}} (.-M ^{:go/pos {:name-pos [82 3]}} ag)) ^{:go/apos {2 [82 26]} :go/ops [[82 24] [82 31]] :go/pos {:op-pos [82 31]}} (+ ^{:go/pos {:name-pos [82 18]}} slice ": " ^{:go/pos {:name-pos [82 33]}} what))))
 
 
 
 
-
-
-^{:go/pos {:doc [95 1] :func [98 1] :lbrace [98 54] :rbrace [139 1]}} (go/func ^{:go/pos {:name-pos [98 6]}} noteMissingProperty "noteMissingProperty notes a Get of o's key k that found nothing when an object of o's prototype chain is an intrinsic\nECMA-262 defines k on (the chain walked without traps: an exotic object other than an ordinary one ends it): a global\nobject or an intrinsic of any realm the agent made (another realm's, $262.createRealm's, too).\n" ^{:go/pos {:closing [98 52] :opening [98 25]}} [^{:tag ^{:go/pos {:star [98 29]}} (* ^{:go/pos {:name-pos [98 30]}} Agent) :go/pos {:name-pos [98 26]}} ag ^{:tag ^{:go/pos {:name-pos [98 39]}} Object :go/pos {:name-pos [98 37]}} o ^{:tag ^{:go/pos {:name-pos [98 49]}} Key :go/pos {:name-pos [98 47]}} k]
-  ^{:go/pos {:if [99 2] :lbrace [99 21] :rbrace [101 2]}} (when ^{:go/apos {2 [99 17]} :go/pos {:op-pos [99 14]}} (== ^{:go/pos {:dot [99 7] :name-pos [99 8]}} (.-Realm ^{:go/pos {:name-pos [99 5]}} ag) nil)
-    ^{:go/pos {:return [100 3]}} (return))
-
-  (let [^{:go/pos {:name-pos [102 2] :tok-pos [102 7]}} name ^{:go/pos {:lparen [102 17] :rparen [102 19]}} (^{:go/pos {:name-pos [102 10]}} keyText ^{:go/pos {:name-pos [102 18]}} k)]
-    ^{:go/pos {:if [103 2] :lbrace [103 18] :rbrace [109 2]}} (when ^{:go/pos {:dot [103 6] :lparen [103 15] :name-pos [103 7] :rparen [103 16]}} (.IsSymbol ^{:go/pos {:name-pos [103 5]}} k)
-      (let [^{:go/pos {:name-pos [104 3] :tok-pos [104 5]}} w ^{:go/pos {:dot [104 27] :name-pos [104 28]}} (.-wellKnown ^{:go/pos {:dot [104 17] :lparen [104 18] :rparen [104 26]}} (assert ^{:go/pos {:star [104 19]}} (* ^{:go/pos {:name-pos [104 20]}} Symbol) ^{:go/pos {:dot [104 9] :lparen [104 15] :name-pos [104 10] :rparen [104 16]}} (.Value ^{:go/pos {:name-pos [104 8]}} k)))]
-        ^{:go/pos {:if [105 3] :lbrace [105 14] :rbrace [107 3]}} (when ^{:go/apos {2 [105 11]} :go/pos {:op-pos [105 8]}} (== ^{:go/pos {:name-pos [105 6]}} w "")
-          ^{:go/pos {:return [106 4]}} (return))
-
-        ^{:go/pos {:tok-pos [108 8]}} (set! ^{:go/pos {:name-pos [108 3]}} name ^{:go/apos {1 [108 10]} :go/pos {:op-pos [108 15]}} (+ "@@" ^{:go/pos {:name-pos [108 17]}} w))))
-
-    (let [^{:go/pos {:name-pos [110 2] :tok-pos [110 9]}} realms ^{:go/pos {:dot [110 14] :name-pos [110 15]}} (.-realms ^{:go/pos {:name-pos [110 12]}} ag)]
-      ^{:go/pos {:if [111 2] :lbrace [111 22] :rbrace [113 2]}} (when ^{:go/apos {2 [111 20]} :go/pos {:op-pos [111 17]}} (== ^{:go/pos {:lparen [111 8] :rparen [111 15]}} (^{:go/pos {:name-pos [111 5]}} len ^{:go/pos {:name-pos [111 9]}} realms) 0)
-        ^{:go/pos {:tok-pos [112 10]}} (set! ^{:go/pos {:name-pos [112 3]}} realms ^{:go/pos {:lbrace [112 20] :rbrace [112 29]}} (lit ^{:go/pos {:lbrack [112 12]}} (slice ^{:go/pos {:star [112 14]}} (* ^{:go/pos {:name-pos [112 15]}} Realm)) ^{:go/pos {:dot [112 23] :name-pos [112 24]}} (.-Realm ^{:go/pos {:name-pos [112 21]}} ag))))
-
-      ^{:go/pos {:for [114 2] :lbrace [114 38] :rbrace [138 2]}} (for ^{:go/apos {1 [114 11]}} [^{:go/pos {:name-pos [114 6] :tok-pos [114 8]}} n 0] ^{:go/pos {:op-pos [114 23]}} (and ^{:go/apos {2 [114 19]} :go/pos {:op-pos [114 16]}} (!= ^{:go/pos {:name-pos [114 14]}} o nil) ^{:go/apos {2 [114 30]} :go/pos {:op-pos [114 28]}} (< ^{:go/pos {:name-pos [114 26]}} n 64)) ^{:go/pos {:tok-pos [114 35]}} (inc! ^{:go/pos {:name-pos [114 34]}} n)
-        ^{:go/pos {:for [115 3] :lbrace [115 28] :range [115 15] :rbrace [132 3] :tok-pos [115 12]}} (range [^{:go/pos {:name-pos [115 7]}} _ ^{:go/pos {:name-pos [115 10]}} r ^{:go/pos {:name-pos [115 21]}} realms]
-          ^{:go/pos {:if [116 4] :lbrace [116 21] :rbrace [123 4]}} (when ^{:go/pos {:op-pos [116 9]}} (== ^{:go/pos {:name-pos [116 7]}} o ^{:go/pos {:dot [116 13] :name-pos [116 14]}} (.-Global ^{:go/pos {:name-pos [116 12]}} r))
-            ^{:go/pos {:if [117 5] :lbrace [117 43] :rbrace [122 5]}} (when [^{:go/pos {:tok-pos [117 14]}} (values ^{:go/pos {:name-pos [117 8]}} s ^{:go/pos {:name-pos [117 11]}} ok) ^{:go/pos {:lbrack [117 32] :rbrack [117 37]}} (aget ^{:go/pos {:name-pos [117 17]}} standardGlobals ^{:go/pos {:name-pos [117 33]}} name)] ^{:go/pos {:name-pos [117 40]}} ok
-              ^{:go/pos {:if [118 6] :lbrace [118 22] :rbrace [120 6]}} (when ^{:go/pos {:op-pos [118 9]}} (not ^{:go/pos {:lparen [118 15] :rparen [118 20]}} (^{:go/pos {:name-pos [118 10]}} built ^{:go/pos {:name-pos [118 16]}} name))
-                ^{:go/pos {:dot [119 9] :lparen [119 14] :name-pos [119 10] :rparen [119 22]}} (.note ^{:go/pos {:name-pos [119 7]}} ag ^{:go/pos {:name-pos [119 15]}} s ^{:go/pos {:name-pos [119 18]}} name))
-
-              ^{:go/pos {:return [121 6]}} (return)))
-
-
-          ^{:go/pos {:if [124 4] :lbrace [124 39] :rbrace [131 4]}} (when [^{:go/pos {:tok-pos [124 13]}} (values ^{:go/pos {:name-pos [124 7]}} p ^{:go/pos {:name-pos [124 10]}} ok) ^{:go/pos {:lbrack [124 31] :rbrack [124 33]}} (aget ^{:go/pos {:lparen [124 28] :rparen [124 30]}} (^{:go/pos {:name-pos [124 16]}} missingPaths ^{:go/pos {:name-pos [124 29]}} r) ^{:go/pos {:name-pos [124 32]}} o)] ^{:go/pos {:name-pos [124 36]}} ok
-            ^{:go/pos {:if [125 5] :lbrace [125 44] :rbrace [130 5]}} (when [^{:go/pos {:tok-pos [125 14]}} (values ^{:go/pos {:name-pos [125 8]}} s ^{:go/pos {:name-pos [125 11]}} ok) ^{:go/pos {:lbrack [125 33] :rbrack [125 38]}} (aget ^{:go/pos {:lbrack [125 30] :rbrack [125 32]}} (aget ^{:go/pos {:name-pos [125 17]}} standardProps ^{:go/pos {:name-pos [125 31]}} p) ^{:go/pos {:name-pos [125 34]}} name)] ^{:go/pos {:name-pos [125 41]}} ok
-              ^{:go/pos {:if [126 6] :lbrace [126 32] :rbrace [128 6]}} (when ^{:go/pos {:op-pos [126 9]}} (not ^{:go/pos {:lparen [126 15] :rparen [126 30]}} (^{:go/pos {:name-pos [126 10]}} built ^{:go/apos {2 [126 20]} :go/ops [[126 18] [126 24]] :go/pos {:op-pos [126 24]}} (+ ^{:go/pos {:name-pos [126 16]}} p "." ^{:go/pos {:name-pos [126 26]}} name)))
-                ^{:go/pos {:dot [127 9] :lparen [127 14] :name-pos [127 10] :rparen [127 28]}} (.note ^{:go/pos {:name-pos [127 7]}} ag ^{:go/pos {:name-pos [127 15]}} s ^{:go/apos {2 [127 20]} :go/ops [[127 19] [127 23]] :go/pos {:op-pos [127 23]}} (+ ^{:go/pos {:name-pos [127 18]}} p "." ^{:go/pos {:name-pos [127 24]}} name)))
-
-              ^{:go/pos {:return [129 6]}} (return))))
-
-
-
-        (let [^{:go/pos {:tok-pos [133 11]}} (values ^{:go/pos {:name-pos [133 3]}} ord ^{:go/pos {:name-pos [133 8]}} ok) ^{:go/pos {:dot [133 15] :lparen [133 16] :rparen [133 50]}} (assert ^{:go/pos {:interface [133 17] :lbrace [133 26] :rbrace [133 49]}} (interface (^{:go/pos {:name-pos [133 28]}} ordinary ^{:tag ^{:go/pos {:star [133 39]}} (* ^{:go/pos {:name-pos [133 40]}} Ordinary) :go/pos {:closing [133 37] :opening [133 36]}} [])) ^{:go/pos {:name-pos [133 14]}} o)]
-          ^{:go/pos {:if [134 3] :lbrace [134 10] :rbrace [136 3]}} (when ^{:go/pos {:op-pos [134 6]}} (not ^{:go/pos {:name-pos [134 7]}} ok)
-            ^{:go/pos {:return [135 4]}} (return))
-
-          ^{:go/pos {:tok-pos [137 5]}} (set! ^{:go/pos {:name-pos [137 3]}} o ^{:go/pos {:dot [137 21] :name-pos [137 22]}} (.-proto ^{:go/pos {:dot [137 10] :lparen [137 19] :name-pos [137 11] :rparen [137 20]}} (.ordinary ^{:go/pos {:name-pos [137 7]}} ord))))))))
+^{:go/pos {:doc [86 1] :func [87 1] :lbrace [87 46] :rbrace [92 1]}} (go/func ^{:go/pos {:name-pos [87 6]}} noteMissingGlobal "noteMissingGlobal notes an unresolvable reference to a standard global.\n" ^{:go/pos {:closing [87 44] :opening [87 23]}} [^{:tag ^{:go/pos {:star [87 27]}} (* ^{:go/pos {:name-pos [87 28]}} Agent) :go/pos {:name-pos [87 24]}} ag ^{:tag ^{:go/pos {:star [87 37]}} (* ^{:go/pos {:name-pos [87 38]}} String) :go/pos {:name-pos [87 35]}} n]
+  (let [^{:go/pos {:name-pos [88 2] :tok-pos [88 7]}} name ^{:go/pos {:dot [88 11] :lparen [88 20] :name-pos [88 12] :rparen [88 21]}} (.GoString ^{:go/pos {:name-pos [88 10]}} n)]
+    ^{:go/pos {:if [89 2] :lbrace [89 56] :rbrace [91 2]}} (when [^{:go/pos {:tok-pos [89 11]}} (values ^{:go/pos {:name-pos [89 5]}} s ^{:go/pos {:name-pos [89 8]}} ok) ^{:go/pos {:lbrack [89 29] :rbrack [89 34]}} (aget ^{:go/pos {:name-pos [89 14]}} standardGlobals ^{:go/pos {:name-pos [89 30]}} name)] ^{:go/pos {:op-pos [89 40]}} (and ^{:go/pos {:name-pos [89 37]}} ok ^{:go/pos {:op-pos [89 43]}} (not ^{:go/pos {:lparen [89 49] :rparen [89 54]}} (^{:go/pos {:name-pos [89 44]}} built ^{:go/pos {:name-pos [89 50]}} name)))
+      ^{:go/pos {:dot [90 5] :lparen [90 10] :name-pos [90 6] :rparen [90 18]}} (.note ^{:go/pos {:name-pos [90 3]}} ag ^{:go/pos {:name-pos [90 11]}} s ^{:go/pos {:name-pos [90 14]}} name))))
 
 
 
 
-^{:go/pos {:doc [141 1] :func [142 1] :lbrace [142 47] :rbrace [154 1] :return [153 2]}} (go/func ^{:go/pos {:name-pos [142 6]}} missingPaths "missingPaths is the realm's intrinsics that standardProps names, by object (made on first use).\n" ^{:tag ^{:go/pos {:map [142 29]}} (map ^{:go/pos {:name-pos [142 33]}} Object ^{:go/pos {:name-pos [142 40]}} string) :go/pos {:closing [142 27] :opening [142 18]}} [^{:tag ^{:go/pos {:star [142 21]}} (* ^{:go/pos {:name-pos [142 22]}} Realm) :go/pos {:name-pos [142 19]}} r]
-  (let [^{:go/pos {:name-pos [143 2] :tok-pos [143 8]}} paths ^{:go/pos {:dot [143 20] :name-pos [143 21]}} (.-paths ^{:go/pos {:dot [143 12] :lparen [143 18] :name-pos [143 13] :rparen [143 19]}} (.state ^{:go/pos {:name-pos [143 11]}} r))]
-    ^{:go/pos {:if [144 2] :lbrace [144 18] :rbrace [152 2]}} (when ^{:go/apos {2 [144 14]} :go/pos {:op-pos [144 11]}} (== ^{:go/pos {:name-pos [144 5]}} paths nil)
-      ^{:go/pos {:tok-pos [145 9]}} (set! ^{:go/pos {:name-pos [145 3]}} paths ^{:go/pos {:lbrace [145 28] :rbrace [145 29]}} (lit ^{:go/pos {:map [145 11]}} (map ^{:go/pos {:name-pos [145 15]}} Object ^{:go/pos {:name-pos [145 22]}} string)))
-      ^{:go/pos {:for [146 3] :lbrace [146 36] :range [146 15] :rbrace [150 3] :tok-pos [146 12]}} (range [^{:go/pos {:name-pos [146 7]}} i ^{:go/pos {:name-pos [146 10]}} p ^{:go/pos {:name-pos [146 21]}} intrinsicPaths]
-        ^{:go/pos {:if [147 4] :lbrace [147 37] :rbrace [149 4]}} (when [^{:go/pos {:name-pos [147 7] :tok-pos [147 9]}} x ^{:go/pos {:dot [147 13] :lparen [147 23] :name-pos [147 14] :rparen [147 25]}} (.Intrinsic ^{:go/pos {:name-pos [147 12]}} r ^{:go/pos {:name-pos [147 24]}} i)] ^{:go/apos {2 [147 33]} :go/pos {:op-pos [147 30]}} (!= ^{:go/pos {:name-pos [147 28]}} x nil)
-          ^{:go/pos {:lbrack [148 10] :rbrack [148 12] :tok-pos [148 14]}} (aset ^{:go/pos {:name-pos [148 5]}} paths ^{:go/pos {:name-pos [148 11]}} x ^{:go/pos {:name-pos [148 16]}} p)))
 
 
-      ^{:go/pos {:tok-pos [151 19]}} (set! ^{:go/pos {:dot [151 12] :name-pos [151 13]}} (.-paths ^{:go/pos {:dot [151 4] :lparen [151 10] :name-pos [151 5] :rparen [151 11]}} (.state ^{:go/pos {:name-pos [151 3]}} r)) ^{:go/pos {:name-pos [151 21]}} paths))
+^{:go/pos {:doc [94 1] :func [97 1] :lbrace [97 54] :rbrace [138 1]}} (go/func ^{:go/pos {:name-pos [97 6]}} noteMissingProperty "noteMissingProperty notes a Get of o's key k that found nothing when an object of o's prototype chain is an intrinsic\nECMA-262 defines k on (the chain walked without traps: an exotic object other than an ordinary one ends it): a global\nobject or an intrinsic of any realm the agent made (another realm's, $262.createRealm's, too).\n" ^{:go/pos {:closing [97 52] :opening [97 25]}} [^{:tag ^{:go/pos {:star [97 29]}} (* ^{:go/pos {:name-pos [97 30]}} Agent) :go/pos {:name-pos [97 26]}} ag ^{:tag ^{:go/pos {:name-pos [97 39]}} Object :go/pos {:name-pos [97 37]}} o ^{:tag ^{:go/pos {:name-pos [97 49]}} Key :go/pos {:name-pos [97 47]}} k]
+  ^{:go/pos {:if [98 2] :lbrace [98 21] :rbrace [100 2]}} (when ^{:go/apos {2 [98 17]} :go/pos {:op-pos [98 14]}} (== ^{:go/pos {:dot [98 7] :name-pos [98 8]}} (.-Realm ^{:go/pos {:name-pos [98 5]}} ag) nil)
+    ^{:go/pos {:return [99 3]}} (return))
 
-    ^{:go/pos {:name-pos [153 9]}} paths))
+  (let [^{:go/pos {:name-pos [101 2] :tok-pos [101 7]}} name ^{:go/pos {:lparen [101 17] :rparen [101 19]}} (^{:go/pos {:name-pos [101 10]}} keyText ^{:go/pos {:name-pos [101 18]}} k)]
+    ^{:go/pos {:if [102 2] :lbrace [102 18] :rbrace [108 2]}} (when ^{:go/pos {:dot [102 6] :lparen [102 15] :name-pos [102 7] :rparen [102 16]}} (.IsSymbol ^{:go/pos {:name-pos [102 5]}} k)
+      (let [^{:go/pos {:name-pos [103 3] :tok-pos [103 5]}} w ^{:go/pos {:dot [103 27] :name-pos [103 28]}} (.-wellKnown ^{:go/pos {:dot [103 17] :lparen [103 18] :rparen [103 26]}} (assert ^{:go/pos {:star [103 19]}} (* ^{:go/pos {:name-pos [103 20]}} Symbol) ^{:go/pos {:dot [103 9] :lparen [103 15] :name-pos [103 10] :rparen [103 16]}} (.Value ^{:go/pos {:name-pos [103 8]}} k)))]
+        ^{:go/pos {:if [104 3] :lbrace [104 14] :rbrace [106 3]}} (when ^{:go/apos {2 [104 11]} :go/pos {:op-pos [104 8]}} (== ^{:go/pos {:name-pos [104 6]}} w "")
+          ^{:go/pos {:return [105 4]}} (return))
+
+        ^{:go/pos {:tok-pos [107 8]}} (set! ^{:go/pos {:name-pos [107 3]}} name ^{:go/apos {1 [107 10]} :go/pos {:op-pos [107 15]}} (+ "@@" ^{:go/pos {:name-pos [107 17]}} w))))
+
+    (let [^{:go/pos {:name-pos [109 2] :tok-pos [109 9]}} realms ^{:go/pos {:dot [109 14] :name-pos [109 15]}} (.-realms ^{:go/pos {:name-pos [109 12]}} ag)]
+      ^{:go/pos {:if [110 2] :lbrace [110 22] :rbrace [112 2]}} (when ^{:go/apos {2 [110 20]} :go/pos {:op-pos [110 17]}} (== ^{:go/pos {:lparen [110 8] :rparen [110 15]}} (^{:go/pos {:name-pos [110 5]}} len ^{:go/pos {:name-pos [110 9]}} realms) 0)
+        ^{:go/pos {:tok-pos [111 10]}} (set! ^{:go/pos {:name-pos [111 3]}} realms ^{:go/pos {:lbrace [111 20] :rbrace [111 29]}} (lit ^{:go/pos {:lbrack [111 12]}} (slice ^{:go/pos {:star [111 14]}} (* ^{:go/pos {:name-pos [111 15]}} Realm)) ^{:go/pos {:dot [111 23] :name-pos [111 24]}} (.-Realm ^{:go/pos {:name-pos [111 21]}} ag))))
+
+      ^{:go/pos {:for [113 2] :lbrace [113 38] :rbrace [137 2]}} (for ^{:go/apos {1 [113 11]}} [^{:go/pos {:name-pos [113 6] :tok-pos [113 8]}} n 0] ^{:go/pos {:op-pos [113 23]}} (and ^{:go/apos {2 [113 19]} :go/pos {:op-pos [113 16]}} (!= ^{:go/pos {:name-pos [113 14]}} o nil) ^{:go/apos {2 [113 30]} :go/pos {:op-pos [113 28]}} (< ^{:go/pos {:name-pos [113 26]}} n 64)) ^{:go/pos {:tok-pos [113 35]}} (inc! ^{:go/pos {:name-pos [113 34]}} n)
+        ^{:go/pos {:for [114 3] :lbrace [114 28] :range [114 15] :rbrace [131 3] :tok-pos [114 12]}} (range [^{:go/pos {:name-pos [114 7]}} _ ^{:go/pos {:name-pos [114 10]}} r ^{:go/pos {:name-pos [114 21]}} realms]
+          ^{:go/pos {:if [115 4] :lbrace [115 21] :rbrace [122 4]}} (when ^{:go/pos {:op-pos [115 9]}} (== ^{:go/pos {:name-pos [115 7]}} o ^{:go/pos {:dot [115 13] :name-pos [115 14]}} (.-Global ^{:go/pos {:name-pos [115 12]}} r))
+            ^{:go/pos {:if [116 5] :lbrace [116 43] :rbrace [121 5]}} (when [^{:go/pos {:tok-pos [116 14]}} (values ^{:go/pos {:name-pos [116 8]}} s ^{:go/pos {:name-pos [116 11]}} ok) ^{:go/pos {:lbrack [116 32] :rbrack [116 37]}} (aget ^{:go/pos {:name-pos [116 17]}} standardGlobals ^{:go/pos {:name-pos [116 33]}} name)] ^{:go/pos {:name-pos [116 40]}} ok
+              ^{:go/pos {:if [117 6] :lbrace [117 22] :rbrace [119 6]}} (when ^{:go/pos {:op-pos [117 9]}} (not ^{:go/pos {:lparen [117 15] :rparen [117 20]}} (^{:go/pos {:name-pos [117 10]}} built ^{:go/pos {:name-pos [117 16]}} name))
+                ^{:go/pos {:dot [118 9] :lparen [118 14] :name-pos [118 10] :rparen [118 22]}} (.note ^{:go/pos {:name-pos [118 7]}} ag ^{:go/pos {:name-pos [118 15]}} s ^{:go/pos {:name-pos [118 18]}} name))
+
+              ^{:go/pos {:return [120 6]}} (return)))
 
 
+          ^{:go/pos {:if [123 4] :lbrace [123 39] :rbrace [130 4]}} (when [^{:go/pos {:tok-pos [123 13]}} (values ^{:go/pos {:name-pos [123 7]}} p ^{:go/pos {:name-pos [123 10]}} ok) ^{:go/pos {:lbrack [123 31] :rbrack [123 33]}} (aget ^{:go/pos {:lparen [123 28] :rparen [123 30]}} (^{:go/pos {:name-pos [123 16]}} missingPaths ^{:go/pos {:name-pos [123 29]}} r) ^{:go/pos {:name-pos [123 32]}} o)] ^{:go/pos {:name-pos [123 36]}} ok
+            ^{:go/pos {:if [124 5] :lbrace [124 44] :rbrace [129 5]}} (when [^{:go/pos {:tok-pos [124 14]}} (values ^{:go/pos {:name-pos [124 8]}} s ^{:go/pos {:name-pos [124 11]}} ok) ^{:go/pos {:lbrack [124 33] :rbrack [124 38]}} (aget ^{:go/pos {:lbrack [124 30] :rbrack [124 32]}} (aget ^{:go/pos {:name-pos [124 17]}} standardProps ^{:go/pos {:name-pos [124 31]}} p) ^{:go/pos {:name-pos [124 34]}} name)] ^{:go/pos {:name-pos [124 41]}} ok
+              ^{:go/pos {:if [125 6] :lbrace [125 32] :rbrace [127 6]}} (when ^{:go/pos {:op-pos [125 9]}} (not ^{:go/pos {:lparen [125 15] :rparen [125 30]}} (^{:go/pos {:name-pos [125 10]}} built ^{:go/apos {2 [125 20]} :go/ops [[125 18] [125 24]] :go/pos {:op-pos [125 24]}} (+ ^{:go/pos {:name-pos [125 16]}} p "." ^{:go/pos {:name-pos [125 26]}} name)))
+                ^{:go/pos {:dot [126 9] :lparen [126 14] :name-pos [126 10] :rparen [126 28]}} (.note ^{:go/pos {:name-pos [126 7]}} ag ^{:go/pos {:name-pos [126 15]}} s ^{:go/apos {2 [126 20]} :go/ops [[126 19] [126 23]] :go/pos {:op-pos [126 23]}} (+ ^{:go/pos {:name-pos [126 18]}} p "." ^{:go/pos {:name-pos [126 24]}} name)))
 
-
-^{:go/pos {:doc [156 1] :lparen [158 5] :rparen [162 1] :tok-pos [158 1]}} (go/var "builtNames is NAME (a global) and PATH.NAME (an intrinsic's property) of every standard property a fresh realm has: such a\nproperty is built, never noted, whatever a test deleted or shadowed (made once, from a realm of its own).\n"
-  [^{:tag ^{:go/pos {:map [159 14]}} (map ^{:go/pos {:name-pos [159 18]}} string ^{:go/pos {:name-pos [159 25]}} bool) :go/pos {:name-pos [159 2]}} builtNames]
-  [^{:tag ^{:go/pos {:name-pos [160 14]}} bool :go/pos {:name-pos [160 2]}} builtMaking] ; the fresh realm being made: nothing is noted from it (an agent runs on one goroutine)
-  [^{:tag ^{:go/pos {:func [161 14]}} (func ^{:go/pos {:closing [161 25] :opening [161 18]}} [^{:go/pos {:star [161 19]}} (* ^{:go/pos {:name-pos [161 20]}} Agent)] [^{:go/pos {:star [161 27]}} (* ^{:go/pos {:name-pos [161 28]}} Realm)]) :go/pos {:name-pos [161 2]}} freshRealm]) ; NewRealm, set by init: a reference in built would make an initialization cycle
-
-
-
-^{:go/pos {:doc [164 1] :func [165 1] :lbrace [165 27] :rbrace [203 1] :return [202 2]}} (go/func ^{:go/pos {:name-pos [165 6]}} built "built reports whether a fresh realm has the standard property named by n (NAME or PATH.NAME).\n" ^{:tag ^{:go/pos {:name-pos [165 22]}} bool :go/pos {:closing [165 20] :opening [165 11]}} [^{:tag ^{:go/pos {:name-pos [165 14]}} string :go/pos {:name-pos [165 12]}} n]
-  ^{:go/pos {:if [166 2] :lbrace [166 23] :rbrace [201 2]}} (when ^{:go/apos {2 [166 19]} :go/pos {:op-pos [166 16]}} (== ^{:go/pos {:name-pos [166 5]}} builtNames nil)
-    ^{:go/pos {:if [167 3] :lbrace [167 18] :rbrace [169 3]}} (when ^{:go/pos {:name-pos [167 6]}} builtMaking
-      ^{:go/apos {1 [168 11]} :go/pos {:return [168 4]}} (return true))
-
-    ^{:go/apos {2 [170 17]} :go/pos {:tok-pos [170 15]}} (set! ^{:go/pos {:name-pos [170 3]}} builtMaking true)
-    (let [^{:go/pos {:name-pos [171 3] :tok-pos [171 9]}} names ^{:go/pos {:lbrace [171 27] :rbrace [171 28]}} (lit ^{:go/pos {:map [171 12]}} (map ^{:go/pos {:name-pos [171 16]}} string ^{:go/pos {:name-pos [171 23]}} bool))
-        ^{:go/pos {:name-pos [172 3] :tok-pos [172 6]}} ag ^{:go/pos {:lparen [172 17] :rparen [172 18]}} (^{:go/pos {:name-pos [172 9]}} NewAgent)
-        ^{:go/pos {:name-pos [173 3] :tok-pos [173 5]}} r ^{:go/pos {:lparen [173 18] :rparen [173 21]}} (^{:go/pos {:name-pos [173 8]}} freshRealm ^{:go/pos {:name-pos [173 19]}} ag)
-        ^{:go/pos {:name-pos [174 3] :tok-pos [174 7]}} has ^{:go/pos {:func [174 10] :lbrace [174 43] :rbrace [185 3] :return [184 4]}} (fn ^{:tag ^{:go/pos {:name-pos [174 38]}} bool :go/pos {:closing [174 36] :opening [174 14]}} [^{:tag ^{:go/pos {:name-pos [174 17]}} Object :go/pos {:name-pos [174 15]}} o ^{:tag ^{:go/pos {:name-pos [174 30]}} string :go/pos {:name-pos [174 25]}} name]
-          (let [^{:go/pos {:name-pos [175 4] :tok-pos [175 6]}} k ^{:go/pos {:lparen [175 14] :rparen [175 19]}} (^{:go/pos {:name-pos [175 9]}} KeyOf ^{:go/pos {:name-pos [175 15]}} name)]
-            ^{:go/pos {:if [176 4] :lbrace [176 37] :rbrace [182 4]}} (when ^{:go/apos {2 [176 31]} :go/pos {:lparen [176 24] :rparen [176 35]}} (^{:go/pos {:dot [176 14] :name-pos [176 15] :x-pos [176 7]}} strings/HasPrefix ^{:go/pos {:name-pos [176 25]}} name "@@")
-              ^{:go/pos {:for [177 5] :lbrace [177 40] :range [177 17] :rbrace [181 5] :tok-pos [177 14]}} (range [^{:go/pos {:name-pos [177 9]}} _ ^{:go/pos {:name-pos [177 12]}} s ^{:go/pos {:name-pos [177 23]}} WellKnownSymbols]
-                ^{:go/pos {:if [178 6] :lbrace [178 34] :rbrace [180 6]}} (when ^{:go/pos {:op-pos [178 26]}} (== ^{:go/apos {1 [178 9]} :go/pos {:op-pos [178 13]}} (+ "@@" ^{:go/pos {:dot [178 15] :name-pos [178 16]}} (.-wellKnown ^{:go/pos {:name-pos [178 14]}} s)) ^{:go/pos {:name-pos [178 29]}} name)
-                  ^{:go/pos {:tok-pos [179 9]}} (set! ^{:go/pos {:name-pos [179 7]}} k ^{:go/pos {:lparen [179 20] :rparen [179 22]}} (^{:go/pos {:name-pos [179 11]}} SymbolKey ^{:go/pos {:name-pos [179 21]}} s)))))
+              ^{:go/pos {:return [128 6]}} (return))))
 
 
 
-            (let [^{:go/pos {:tok-pos [183 10]}} (values ^{:go/pos {:name-pos [183 4]}} _ ^{:go/pos {:name-pos [183 7]}} ok) ^{:go/pos {:dot [183 14] :lparen [183 29] :name-pos [183 15] :rparen [183 35]}} (.GetOwnProperty ^{:go/pos {:name-pos [183 13]}} o ^{:go/pos {:name-pos [183 30]}} ag ^{:go/pos {:name-pos [183 34]}} k)]
-              ^{:go/pos {:name-pos [184 11]}} ok)))]
+        (let [^{:go/pos {:tok-pos [132 11]}} (values ^{:go/pos {:name-pos [132 3]}} ord ^{:go/pos {:name-pos [132 8]}} ok) ^{:go/pos {:dot [132 15] :lparen [132 16] :rparen [132 50]}} (assert ^{:go/pos {:interface [132 17] :lbrace [132 26] :rbrace [132 49]}} (interface (^{:go/pos {:name-pos [132 28]}} ordinary ^{:tag ^{:go/pos {:star [132 39]}} (* ^{:go/pos {:name-pos [132 40]}} Ordinary) :go/pos {:closing [132 37] :opening [132 36]}} [])) ^{:go/pos {:name-pos [132 14]}} o)]
+          ^{:go/pos {:if [133 3] :lbrace [133 10] :rbrace [135 3]}} (when ^{:go/pos {:op-pos [133 6]}} (not ^{:go/pos {:name-pos [133 7]}} ok)
+            ^{:go/pos {:return [134 4]}} (return))
 
-      ^{:go/pos {:for [186 3] :lbrace [186 34] :range [186 12] :rbrace [190 3] :tok-pos [186 9]}} (range [^{:go/pos {:name-pos [186 7]}} n ^{:go/pos {:name-pos [186 18]}} standardGlobals]
-        ^{:go/pos {:if [187 4] :lbrace [187 24] :rbrace [189 4]}} (when ^{:go/pos {:lparen [187 10] :rparen [187 22]}} (^{:go/pos {:name-pos [187 7]}} has ^{:go/pos {:dot [187 12] :name-pos [187 13]}} (.-Global ^{:go/pos {:name-pos [187 11]}} r) ^{:go/pos {:name-pos [187 21]}} n)
-          ^{:go/apos {3 [188 16]} :go/pos {:lbrack [188 10] :rbrack [188 12] :tok-pos [188 14]}} (aset ^{:go/pos {:name-pos [188 5]}} names ^{:go/pos {:name-pos [188 11]}} n true)))
-
-
-      ^{:go/pos {:for [191 3] :lbrace [191 36] :range [191 15] :rbrace [199 3] :tok-pos [191 12]}} (range [^{:go/pos {:name-pos [191 7]}} i ^{:go/pos {:name-pos [191 10]}} p ^{:go/pos {:name-pos [191 21]}} intrinsicPaths]
-        ^{:go/pos {:if [192 4] :lbrace [192 37] :rbrace [198 4]}} (when [^{:go/pos {:name-pos [192 7] :tok-pos [192 9]}} x ^{:go/pos {:dot [192 13] :lparen [192 23] :name-pos [192 14] :rparen [192 25]}} (.Intrinsic ^{:go/pos {:name-pos [192 12]}} r ^{:go/pos {:name-pos [192 24]}} i)] ^{:go/apos {2 [192 33]} :go/pos {:op-pos [192 30]}} (!= ^{:go/pos {:name-pos [192 28]}} x nil)
-          ^{:go/pos {:for [193 5] :lbrace [193 37] :range [193 14] :rbrace [197 5] :tok-pos [193 11]}} (range [^{:go/pos {:name-pos [193 9]}} n ^{:go/pos {:lbrack [193 33] :rbrack [193 35]}} (aget ^{:go/pos {:name-pos [193 20]}} standardProps ^{:go/pos {:name-pos [193 34]}} p)]
-            ^{:go/pos {:if [194 6] :lbrace [194 19] :rbrace [196 6]}} (when ^{:go/pos {:lparen [194 12] :rparen [194 17]}} (^{:go/pos {:name-pos [194 9]}} has ^{:go/pos {:name-pos [194 13]}} x ^{:go/pos {:name-pos [194 16]}} n)
-              ^{:go/apos {3 [195 24]} :go/pos {:lbrack [195 12] :rbrack [195 20] :tok-pos [195 22]}} (aset ^{:go/pos {:name-pos [195 7]}} names ^{:go/apos {2 [195 15]} :go/ops [[195 14] [195 18]] :go/pos {:op-pos [195 18]}} (+ ^{:go/pos {:name-pos [195 13]}} p "." ^{:go/pos {:name-pos [195 19]}} n) true)))))
+          ^{:go/pos {:tok-pos [136 5]}} (set! ^{:go/pos {:name-pos [136 3]}} o ^{:go/pos {:dot [136 21] :name-pos [136 22]}} (.-proto ^{:go/pos {:dot [136 10] :lparen [136 19] :name-pos [136 11] :rparen [136 20]}} (.ordinary ^{:go/pos {:name-pos [136 7]}} ord))))))))
 
 
 
 
-      ^{:go/pos {:tok-pos [200 27]}} (set! (values ^{:go/pos {:name-pos [200 3]}} builtNames ^{:go/pos {:name-pos [200 15]}} builtMaking) ^{:go/apos {2 [200 36]}} (values ^{:go/pos {:name-pos [200 29]}} names false))))
+^{:go/pos {:doc [140 1] :func [141 1] :lbrace [141 47] :rbrace [153 1] :return [152 2]}} (go/func ^{:go/pos {:name-pos [141 6]}} missingPaths "missingPaths is the realm's intrinsics that standardProps names, by object (made on first use).\n" ^{:tag ^{:go/pos {:map [141 29]}} (map ^{:go/pos {:name-pos [141 33]}} Object ^{:go/pos {:name-pos [141 40]}} string) :go/pos {:closing [141 27] :opening [141 18]}} [^{:tag ^{:go/pos {:star [141 21]}} (* ^{:go/pos {:name-pos [141 22]}} Realm) :go/pos {:name-pos [141 19]}} r]
+  (let [^{:go/pos {:name-pos [142 2] :tok-pos [142 8]}} paths ^{:go/pos {:dot [142 20] :name-pos [142 21]}} (.-paths ^{:go/pos {:dot [142 12] :lparen [142 18] :name-pos [142 13] :rparen [142 19]}} (.state ^{:go/pos {:name-pos [142 11]}} r))]
+    ^{:go/pos {:if [143 2] :lbrace [143 18] :rbrace [151 2]}} (when ^{:go/apos {2 [143 14]} :go/pos {:op-pos [143 11]}} (== ^{:go/pos {:name-pos [143 5]}} paths nil)
+      ^{:go/pos {:tok-pos [144 9]}} (set! ^{:go/pos {:name-pos [144 3]}} paths ^{:go/pos {:lbrace [144 28] :rbrace [144 29]}} (lit ^{:go/pos {:map [144 11]}} (map ^{:go/pos {:name-pos [144 15]}} Object ^{:go/pos {:name-pos [144 22]}} string)))
+      ^{:go/pos {:for [145 3] :lbrace [145 36] :range [145 15] :rbrace [149 3] :tok-pos [145 12]}} (range [^{:go/pos {:name-pos [145 7]}} i ^{:go/pos {:name-pos [145 10]}} p ^{:go/pos {:name-pos [145 21]}} intrinsicPaths]
+        ^{:go/pos {:if [146 4] :lbrace [146 37] :rbrace [148 4]}} (when [^{:go/pos {:name-pos [146 7] :tok-pos [146 9]}} x ^{:go/pos {:dot [146 13] :lparen [146 23] :name-pos [146 14] :rparen [146 25]}} (.Intrinsic ^{:go/pos {:name-pos [146 12]}} r ^{:go/pos {:name-pos [146 24]}} i)] ^{:go/apos {2 [146 33]} :go/pos {:op-pos [146 30]}} (!= ^{:go/pos {:name-pos [146 28]}} x nil)
+          ^{:go/pos {:lbrack [147 10] :rbrack [147 12] :tok-pos [147 14]}} (aset ^{:go/pos {:name-pos [147 5]}} paths ^{:go/pos {:name-pos [147 11]}} x ^{:go/pos {:name-pos [147 16]}} p)))
 
-  ^{:go/pos {:lbrack [202 19] :rbrack [202 21]}} (aget ^{:go/pos {:name-pos [202 9]}} builtNames ^{:go/pos {:name-pos [202 20]}} n))
+
+      ^{:go/pos {:tok-pos [150 19]}} (set! ^{:go/pos {:dot [150 12] :name-pos [150 13]}} (.-paths ^{:go/pos {:dot [150 4] :lparen [150 10] :name-pos [150 5] :rparen [150 11]}} (.state ^{:go/pos {:name-pos [150 3]}} r)) ^{:go/pos {:name-pos [150 21]}} paths))
+
+    ^{:go/pos {:name-pos [152 9]}} paths))
 
 
-^{:go/pos {:func [205 1] :lbrace [205 13] :rbrace [205 37]}} (go/func ^{:go/pos {:name-pos [205 6]}} init ^{:go/pos {:closing [205 11] :opening [205 10]}} [] ^{:go/pos {:tok-pos [205 26]}} (set! ^{:go/pos {:name-pos [205 15]}} freshRealm ^{:go/pos {:name-pos [205 28]}} NewRealm))
+
+
+^{:go/pos {:doc [155 1] :lparen [157 5] :rparen [161 1] :tok-pos [157 1]}} (go/var "builtNames is NAME (a global) and PATH.NAME (an intrinsic's property) of every standard property a fresh realm has: such a\nproperty is built, never noted, whatever a test deleted or shadowed (made once, from a realm of its own).\n"
+  [^{:tag ^{:go/pos {:map [158 14]}} (map ^{:go/pos {:name-pos [158 18]}} string ^{:go/pos {:name-pos [158 25]}} bool) :go/pos {:name-pos [158 2]}} builtNames]
+  [^{:tag ^{:go/pos {:name-pos [159 14]}} bool :go/pos {:name-pos [159 2]}} builtMaking] ; the fresh realm being made: nothing is noted from it (an agent runs on one goroutine)
+  [^{:tag ^{:go/pos {:func [160 14]}} (func ^{:go/pos {:closing [160 25] :opening [160 18]}} [^{:go/pos {:star [160 19]}} (* ^{:go/pos {:name-pos [160 20]}} Agent)] [^{:go/pos {:star [160 27]}} (* ^{:go/pos {:name-pos [160 28]}} Realm)]) :go/pos {:name-pos [160 2]}} freshRealm]) ; NewRealm, set by init: a reference in built would make an initialization cycle
+
+
+
+^{:go/pos {:doc [163 1] :func [164 1] :lbrace [164 27] :rbrace [202 1] :return [201 2]}} (go/func ^{:go/pos {:name-pos [164 6]}} built "built reports whether a fresh realm has the standard property named by n (NAME or PATH.NAME).\n" ^{:tag ^{:go/pos {:name-pos [164 22]}} bool :go/pos {:closing [164 20] :opening [164 11]}} [^{:tag ^{:go/pos {:name-pos [164 14]}} string :go/pos {:name-pos [164 12]}} n]
+  ^{:go/pos {:if [165 2] :lbrace [165 23] :rbrace [200 2]}} (when ^{:go/apos {2 [165 19]} :go/pos {:op-pos [165 16]}} (== ^{:go/pos {:name-pos [165 5]}} builtNames nil)
+    ^{:go/pos {:if [166 3] :lbrace [166 18] :rbrace [168 3]}} (when ^{:go/pos {:name-pos [166 6]}} builtMaking
+      ^{:go/apos {1 [167 11]} :go/pos {:return [167 4]}} (return true))
+
+    ^{:go/apos {2 [169 17]} :go/pos {:tok-pos [169 15]}} (set! ^{:go/pos {:name-pos [169 3]}} builtMaking true)
+    (let [^{:go/pos {:name-pos [170 3] :tok-pos [170 9]}} names ^{:go/pos {:lbrace [170 27] :rbrace [170 28]}} (lit ^{:go/pos {:map [170 12]}} (map ^{:go/pos {:name-pos [170 16]}} string ^{:go/pos {:name-pos [170 23]}} bool))
+        ^{:go/pos {:name-pos [171 3] :tok-pos [171 6]}} ag ^{:go/pos {:lparen [171 17] :rparen [171 18]}} (^{:go/pos {:name-pos [171 9]}} NewAgent)
+        ^{:go/pos {:name-pos [172 3] :tok-pos [172 5]}} r ^{:go/pos {:lparen [172 18] :rparen [172 21]}} (^{:go/pos {:name-pos [172 8]}} freshRealm ^{:go/pos {:name-pos [172 19]}} ag)
+        ^{:go/pos {:name-pos [173 3] :tok-pos [173 7]}} has ^{:go/pos {:func [173 10] :lbrace [173 43] :rbrace [184 3] :return [183 4]}} (fn ^{:tag ^{:go/pos {:name-pos [173 38]}} bool :go/pos {:closing [173 36] :opening [173 14]}} [^{:tag ^{:go/pos {:name-pos [173 17]}} Object :go/pos {:name-pos [173 15]}} o ^{:tag ^{:go/pos {:name-pos [173 30]}} string :go/pos {:name-pos [173 25]}} name]
+          (let [^{:go/pos {:name-pos [174 4] :tok-pos [174 6]}} k ^{:go/pos {:lparen [174 14] :rparen [174 19]}} (^{:go/pos {:name-pos [174 9]}} KeyOf ^{:go/pos {:name-pos [174 15]}} name)]
+            ^{:go/pos {:if [175 4] :lbrace [175 37] :rbrace [181 4]}} (when ^{:go/apos {2 [175 31]} :go/pos {:lparen [175 24] :rparen [175 35]}} (^{:go/pos {:dot [175 14] :name-pos [175 15] :x-pos [175 7]}} strings/HasPrefix ^{:go/pos {:name-pos [175 25]}} name "@@")
+              ^{:go/pos {:for [176 5] :lbrace [176 40] :range [176 17] :rbrace [180 5] :tok-pos [176 14]}} (range [^{:go/pos {:name-pos [176 9]}} _ ^{:go/pos {:name-pos [176 12]}} s ^{:go/pos {:name-pos [176 23]}} WellKnownSymbols]
+                ^{:go/pos {:if [177 6] :lbrace [177 34] :rbrace [179 6]}} (when ^{:go/pos {:op-pos [177 26]}} (== ^{:go/apos {1 [177 9]} :go/pos {:op-pos [177 13]}} (+ "@@" ^{:go/pos {:dot [177 15] :name-pos [177 16]}} (.-wellKnown ^{:go/pos {:name-pos [177 14]}} s)) ^{:go/pos {:name-pos [177 29]}} name)
+                  ^{:go/pos {:tok-pos [178 9]}} (set! ^{:go/pos {:name-pos [178 7]}} k ^{:go/pos {:lparen [178 20] :rparen [178 22]}} (^{:go/pos {:name-pos [178 11]}} SymbolKey ^{:go/pos {:name-pos [178 21]}} s)))))
+
+
+
+            (let [^{:go/pos {:tok-pos [182 10]}} (values ^{:go/pos {:name-pos [182 4]}} _ ^{:go/pos {:name-pos [182 7]}} ok) ^{:go/pos {:dot [182 14] :lparen [182 29] :name-pos [182 15] :rparen [182 35]}} (.GetOwnProperty ^{:go/pos {:name-pos [182 13]}} o ^{:go/pos {:name-pos [182 30]}} ag ^{:go/pos {:name-pos [182 34]}} k)]
+              ^{:go/pos {:name-pos [183 11]}} ok)))]
+
+      ^{:go/pos {:for [185 3] :lbrace [185 34] :range [185 12] :rbrace [189 3] :tok-pos [185 9]}} (range [^{:go/pos {:name-pos [185 7]}} n ^{:go/pos {:name-pos [185 18]}} standardGlobals]
+        ^{:go/pos {:if [186 4] :lbrace [186 24] :rbrace [188 4]}} (when ^{:go/pos {:lparen [186 10] :rparen [186 22]}} (^{:go/pos {:name-pos [186 7]}} has ^{:go/pos {:dot [186 12] :name-pos [186 13]}} (.-Global ^{:go/pos {:name-pos [186 11]}} r) ^{:go/pos {:name-pos [186 21]}} n)
+          ^{:go/apos {3 [187 16]} :go/pos {:lbrack [187 10] :rbrack [187 12] :tok-pos [187 14]}} (aset ^{:go/pos {:name-pos [187 5]}} names ^{:go/pos {:name-pos [187 11]}} n true)))
+
+
+      ^{:go/pos {:for [190 3] :lbrace [190 36] :range [190 15] :rbrace [198 3] :tok-pos [190 12]}} (range [^{:go/pos {:name-pos [190 7]}} i ^{:go/pos {:name-pos [190 10]}} p ^{:go/pos {:name-pos [190 21]}} intrinsicPaths]
+        ^{:go/pos {:if [191 4] :lbrace [191 37] :rbrace [197 4]}} (when [^{:go/pos {:name-pos [191 7] :tok-pos [191 9]}} x ^{:go/pos {:dot [191 13] :lparen [191 23] :name-pos [191 14] :rparen [191 25]}} (.Intrinsic ^{:go/pos {:name-pos [191 12]}} r ^{:go/pos {:name-pos [191 24]}} i)] ^{:go/apos {2 [191 33]} :go/pos {:op-pos [191 30]}} (!= ^{:go/pos {:name-pos [191 28]}} x nil)
+          ^{:go/pos {:for [192 5] :lbrace [192 37] :range [192 14] :rbrace [196 5] :tok-pos [192 11]}} (range [^{:go/pos {:name-pos [192 9]}} n ^{:go/pos {:lbrack [192 33] :rbrack [192 35]}} (aget ^{:go/pos {:name-pos [192 20]}} standardProps ^{:go/pos {:name-pos [192 34]}} p)]
+            ^{:go/pos {:if [193 6] :lbrace [193 19] :rbrace [195 6]}} (when ^{:go/pos {:lparen [193 12] :rparen [193 17]}} (^{:go/pos {:name-pos [193 9]}} has ^{:go/pos {:name-pos [193 13]}} x ^{:go/pos {:name-pos [193 16]}} n)
+              ^{:go/apos {3 [194 24]} :go/pos {:lbrack [194 12] :rbrack [194 20] :tok-pos [194 22]}} (aset ^{:go/pos {:name-pos [194 7]}} names ^{:go/apos {2 [194 15]} :go/ops [[194 14] [194 18]] :go/pos {:op-pos [194 18]}} (+ ^{:go/pos {:name-pos [194 13]}} p "." ^{:go/pos {:name-pos [194 19]}} n) true)))))
+
+
+
+
+      ^{:go/pos {:tok-pos [199 27]}} (set! (values ^{:go/pos {:name-pos [199 3]}} builtNames ^{:go/pos {:name-pos [199 15]}} builtMaking) ^{:go/apos {2 [199 36]}} (values ^{:go/pos {:name-pos [199 29]}} names false))))
+
+  ^{:go/pos {:lbrack [201 19] :rbrack [201 21]}} (aget ^{:go/pos {:name-pos [201 9]}} builtNames ^{:go/pos {:name-pos [201 20]}} n))
+
+
+^{:go/pos {:func [204 1] :lbrace [204 13] :rbrace [204 37]}} (go/func ^{:go/pos {:name-pos [204 6]}} init ^{:go/pos {:closing [204 11] :opening [204 10]}} [] ^{:go/pos {:tok-pos [204 26]}} (set! ^{:go/pos {:name-pos [204 15]}} freshRealm ^{:go/pos {:name-pos [204 28]}} NewRealm))

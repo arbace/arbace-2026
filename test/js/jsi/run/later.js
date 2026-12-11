@@ -1,7 +1,7 @@
-// §11.4.4: a construct of a later milestone aborts the run when reached, never when it is only declared: the function with
-// BigInt arithmetic is made, its call aborts with JS5's reason (generators run since JS5.1, async functions since JS5.2a,
-// async generators since JS5.2b; BigInt's arithmetic is a later slice's).
-function big() { return 1n + 2n; }
-print(typeof big);
-big();
+// §11.4.4: a construct of a later milestone aborts the run when reached, never when it is only declared: the function that
+// runs RegExp's matcher is made, its call aborts with JS6's reason (generators run since JS5.1, async functions since JS5.2a,
+// async generators since JS5.2b, BigInt's arithmetic since JS5.5; RegExp's matcher is JS6's).
+function m() { return /a/.exec('a'); }
+print(typeof m);
+m();
 print('not reached');
