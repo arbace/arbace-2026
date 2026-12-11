@@ -170,13 +170,17 @@ Then after JS5.9 (JS5's exit: `test/harness` in the plan, `:js5` removed, `test/
 test262 a row): eval 95.06 (78,033 / 0 / 4,055; 25 n/a), `test/harness`'s 234 rows 216 passing and 18 `:js6`; completeness 73.77,
 maturity 79.2, independence 80.0. Open: JSS52 (the `using` test upstream left without its `.js` extension, recommended (a), out).
 
+Then after JSS52 (a) and JSS53 (a) (the user, 2026-12-11: the extensionless `using` file out, as test262's runners leave it;
+`test_line_column_numbers` n/a in `:quickjs-line-column`): eval 95.06 (78,033 / 0 / 4,054; 26 n/a); completeness 73.77, maturity
+79.2, independence 80.0.
+
 ## 5. Questions
 
-JSS43-JSS46 answered this file's questions of queue 663, JSS47-JSS49 the three they left, and JSS50-JSS51 JS5.8's two (the user,
-2026-12-11): `:accept-regex` (14) n/a (JSS47 (a), the port follows typescript-go), `:manual` (6) n/a (JSS48 (a)),
-`:strip-module-emit` (2) n/a (JSS49 (a)), `:quickjs-error-stack` and `:quickjs-refcount` (1 each) n/a (JSS50 (a), JSS51 (a)). The
-read and print cells are at 100; the row's remaining points are the eval cell's `:js6` (JS6) and the AOT cell (JS9); `:js5` is empty
-since JS5.8.
+JSS43-JSS46 answered this file's questions of queue 663, JSS47-JSS49 the three they left, JSS50-JSS51 JS5.8's two and JSS52-JSS53
+JS5.9's two (the user, 2026-12-11): `:accept-regex` (14) n/a (JSS47 (a), the port follows typescript-go), `:manual` (6) n/a (JSS48
+(a)), `:strip-module-emit` (2) n/a (JSS49 (a)), `:quickjs-error-stack`, `:quickjs-refcount` and `:quickjs-line-column` (1 each) n/a
+(JSS50 (a), JSS51 (a), JSS53 (a)); the `using` file without its `.js` extension out of the census (JSS52 (a)). The read and print
+cells are at 100; the row's remaining points are the eval cell's `:js6` (JS6) and the AOT cell (JS9); `:js5` was removed at JS5.9.
 
 Left:
 
