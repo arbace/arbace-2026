@@ -18,18 +18,26 @@
   :match [#"^an auto-accessor \(accessor\)" #"^decorators (on|in) " #"^a decorated private member" #"^a decorator that names a private member"]}
  {:id :strip-tsc-emit
   :title "a refusal of both strippers where tsc reports no error and its own emit is invalid JavaScript"
-  :kind :deferred
+  :kind :na
   :known "test/js/ts-known.edn"
   :key :strip-known
   :why "a 'use strict' directive over non-simple parameters at the case's @target es2015 (ES2016's early error, which tsc reports only for es2016 and later) and import() with no or three arguments (tsc's TS1450 a message, not an error): tsc emits them unchanged, so its own output is JavaScript that today's engines reject; no lowering is tsc's to copy"
-  :decided "JSS42 (ii), the user 2026-12-11, asks the 49 built, 'use strict' classed first; these 4 are neither a construct tsc rejects nor one it lowers: :deferred (doc/js/ROW.md, the questions)"
+  :decided "JSS44 (a), the user 2026-12-11: the 4 refusals whose tsc emit is itself invalid JavaScript are n/a"
   :match [#"^refused by both strippers"]}
- {:id :strip-known
-  :title "a stripped print JavaScript rejects where tsc reports no paired code"
+ {:id :strip-early-error
+  :title "a stripped print holding an early error tsc does not report"
+  :kind :na
+  :known "test/js/ts-known.edn"
+  :key :strip-known
+  :why "the unit's stripped print holds an ECMAScript early error tsc does not report as such: a catch binding redeclared by var, a name declared twice, a return in a top-level with, an export declaration in a namespace"
+  :decided "JSS45 (c), the user 2026-12-11: the 4 early errors tsc does not report are n/a"
+  :match [#"^n/a \(JSS45 \(c\)"]}
+ {:id :strip-module-emit
+  :title "a module option's unit whose tsc emit is itself invalid JavaScript"
   :kind :deferred
   :known "test/js/ts-known.edn"
   :key :strip-known
-  :why "the unit's stripped print holds an ECMAScript early error tsc does not report as such: a redeclared catch binding, a name declared twice, a return in a top-level with, an export declaration in a namespace, and three where tsc's module format (CommonJS) or module detection makes the file sloppy or a module where the strip's import-or-export rule does not (the 5 in import defer are classed out of scope by the check since queue 663)"
-  :decided "doc/js/SPEC.md §9.6 (test/js/ts-known.edn's :strip-known); the brief of queue 663 asked the 7 fixed by the strip choosing script or module as tsc does, which covers 3 of them at most and needs the cases' options (doc/js/SPEC.md §12.5, As built): :deferred (doc/js/ROW.md, the questions)"
-  :match [#"."]}
+  :why "the strip's goal is tsc's since JSS45 (c) (its external-module indicator and the module options' force); of the 3 units it names, usingDeclarationsTopLevelOfModule.2 passes, and these 2 are rejected in tsc's own goal: topLevelVarHoistingCommonJS, an external module tsc emits as strict CommonJS holding a with statement, and usingDeclarations.14, a script for typescript-go's module detection whose top-level using tsc emits unchanged"
+  :decided "JSS45 (c), the user 2026-12-11, builds the 3 module-option units; these 2 are built (read in tsc's goal) and still rejected, tsc's own emit invalid JavaScript as JSS44 (a)'s (doc/js/SPEC.md §12.5, As built: JSS43-JSS46): :deferred until a ruling (doc/js/ROW.md, the questions)"
+  :match [#"^module options built \(JSS45 \(c\)\)"]}
 ]

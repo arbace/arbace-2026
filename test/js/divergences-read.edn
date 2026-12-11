@@ -15,25 +15,25 @@
   :why "the unit's baseline holds a parse-kind code that typescript-go's checker raises after its parser has accepted the construct (the reason names the parser function that takes it); JS2, a port of that parser, accepts it too, which is the parser's verdict"
   :decided "JSS41 (a), the user 2026-12-11: TypeScript's read cell is judged by the verdict (accept or reject), error codes only where typescript-go's parser itself reports them; test/js/ts-known.edn's accept-grammar 49 are :na"
   :match [#"^accept-grammar: "]}
+ {:id :jsdoc-type
+  :title "rejected where the baseline has no parse error: a JSDoc type typescript-go's parser does not read"
+  :kind :na
+  :known "test/js/ts-known.edn"
+  :why "two JSDoc types in a .ts unit (`foo<?>`, `function(new: T)`) the baselines' parser read and typescript-go's at the pin does not; JS2, a port of typescript-go's parser, rejects them as it does"
+  :decided "JSS46 (a), the user 2026-12-11: TypeScript's cases judged at their options, the 2 JSDoc types n/a (the port follows typescript-go)"
+  :match [#"^n/a \(JSS46 \(a\)"]}
  {:id :accept-regex
-  :title "accepted where the baseline reports only a regular expression's error against the case's @target"
+  :title "accepted where the baseline reports only TS1501 on the u flag at the case's @target es5, which typescript-go's scanner does not check"
   :kind :deferred
   :known "test/js/ts-known.edn"
-  :why "typescript-go's scanner checks a pattern's syntax against the case's @target (TS1501, TS1503 at es5 or es2015): an option's error; JS2 reads every unit at ESNext, where the pattern is valid (the 16th, TS1538, fixed by a port of scanEscapeSequence, queue 663)"
-  :decided "not named by JSS41 (a) (which rules on the verdict, not on the options): :deferred, an option the judge does not model (doc/js/ROW.md, the questions)"
+  :why "read at its options since JSS46 (a) (the unit's lowest @target, es5), JS2 accepts the pattern as typescript-go's scanner does at the pin: its checkRegularExpressionFlagAvailability's table holds d, s and v and no u, and typescript-go has no ES5 target (TS5108); the baselines' tsc checks u against es5. Of the 16: TS1538 fixed by a port of scanEscapeSequence, TS1503 (named groups at es2015) passing since JSS46 (a); these 14 are the unicodeExtendedEscapesInRegularExpressions cases"
+  :decided "JSS46 (a), the user 2026-12-11, asks the cases read at their options; the options as typescript-go takes them do not reach these 14 (doc/js/SPEC.md §12.5, As built: JSS43-JSS46): :deferred until a ruling (doc/js/ROW.md, the questions)"
   :match [#"^accepted: an option's error, the baseline's only"]}
  {:id :manual
-  :title "a unit outside the program, or an option's error"
+  :title "a unit outside the program, or TS2880 that typescript-go's parser raises whatever the options"
   :kind :deferred
   :known "test/js/ts-known.edn"
-  :why "a case's unit tsc never reads (a duplicate package's redirected file), or an error the case's options silence (ignoreDeprecations over TS2880): the judge does not model the case's program or options"
-  :decided "JSS41 (a), the user 2026-12-11: manual 6 are to be fixed or classed, :deferred until then"
+  :why "2 units tsc never reads (a duplicate package's file redirected by module resolution, which no reader's option reaches) and 4 import assertions (TS2880) under ignoreDeprecations 6.0, which silences the baselines' tsc but not typescript-go's parser at the pin (it raises TS2880 on `assert` unconditionally)"
+  :decided "JSS41 (a) and JSS46 (a), the user 2026-12-11: the 6 to be fixed or classed by the cases' options, which as typescript-go takes them do not reach them (doc/js/SPEC.md §12.5, As built: JSS43-JSS46): :deferred until a ruling (doc/js/ROW.md, the questions)"
   :match [#"^a unit outside the program: " #"^an option's error: "]}
- {:id :reject-stricter
-  :title "rejected where the baseline has no parse error"
-  :kind :deferred
-  :known "test/js/ts-known.edn"
-  :why "JSS41 (a) judges by the verdict: of the 12, 9 were fixed in queue 663 by ports of typescript-go's parser (and the pretty baselines' errors read); the 3 left are two JSDoc types (`foo<?>`, `function(new: T)`) the baselines' parser read and typescript-go's at the pin does not, and `function*f(yield)` in a file the baseline's tsc reads as strict (alwaysStrict by default) and JS2 as sloppy"
-  :decided "doc/js/SPEC.md §9.4 (the class); the brief of queue 663: fix what JS2 can, class the rest with a reason; not named by JSS41 (a): :deferred (doc/js/ROW.md, the questions)"
-  :match [#"^rejected \(SyntaxError"]}
 ]

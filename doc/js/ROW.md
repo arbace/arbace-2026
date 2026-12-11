@@ -1,6 +1,6 @@
 # JavaScript's row, on its branch line
 
-Status: built on the branch `js-row-1211` (queue 663), at JS5.6b (`71c65478f`), scored apart with `bin/crops-score --ref`. Under
+Status: built on the branch `js-row-1211` (queue 663), at JS5.6b (`71c65478f`), with JS5.7 and JSS43-JSS46 merged from `js5-options-1211` (`9b6b61c03`), scored apart with `bin/crops-score --ref`. Under
 JSS2 (a) (the user, 2026-12-10; doc/js/JS-SURVEY.md §14) the row enters main's `test/reap/cells.edn` and `test/crops/crops.edn` at
 JS12, in one commit, at or near 100; until then it lives on the branch line and is rebased as JS5's line moves, so that the score can
 be watched as it moves. The plan is doc/js/JS-SURVEY.md §13.3 (the row) and §12 (independence); the precedent is MLIR's row
@@ -93,7 +93,24 @@ Queue 663 put the user's rulings of 2026-12-11 into `bin/repr-js check`, its Typ
 | | the other 7 | `:strip-known` (print) | `:deferred` | 7 deferred -> 7 deferred |
 
 Every `:na` class's `:decided` cites the user with the date, as `crops.edn`'s `:na-rules :js` (D625-2 (a)) requires. The empty
-classes are gone (`:fixture`, `:reject-othercode`, `:reject-es`, `:strip-transform`).
+classes are gone (`:fixture`, `:reject-othercode`, `:reject-es`, `:strip-transform`; since JSS43-JSS46 `:reject-stricter` and `:strip-known`).
+
+Then the user's rulings of 2026-12-11 on the questions this file asked, JSS43-JSS46 (queue 663; doc/js/SPEC.md §12.5, "As built:
+JSS43-JSS46"), merged from `js5-options-1211`:
+
+| ruling | cases | class (file) | kind | before -> after |
+|---|---|---|---|---|
+| JSS43 (a): the 39 `invalid-ts` refusals verdict agreements | 39 | passes, as since JSS42 | - | 39 passes -> 39 passes |
+| JSS44 (a): the 4 refusals whose tsc emit is invalid JavaScript | 4 | `:strip-tsc-emit` (print) | `:na` | 4 deferred -> 4 n/a |
+| JSS45 (c): the 4 early errors tsc does not report | 4 | `:strip-early-error` (print, new) | `:na` | 4 deferred -> 4 n/a |
+| | the 3 module-option units (the strip's goal as tsc emits the unit) | 1 passes (`usingDeclarationsTopLevelOfModule.2`); 2 `:strip-module-emit` (print, new): read in tsc's own goal, tsc's emit itself invalid JavaScript | `:deferred` | 3 deferred -> 2 deferred |
+| JSS46 (a): the cases read at their options, `@target` and `@strict` | the 2 JSDoc types | `:jsdoc-type` (read, new) | `:na` | 2 deferred -> 2 n/a |
+| | `function*f(yield)` | passes (read as strict) | - | 1 deferred -> 1 pass |
+| | accept-regex 15 | 1 passes (TS1503 at es2015); 14 `:accept-regex` (read): TS1501 on `u` at es5, which typescript-go's scanner does not check | `:deferred` | 15 deferred -> 14 deferred |
+| | manual 6 | `:manual` (read): 4 TS2880 typescript-go's parser raises whatever the options, 2 outside the program | `:deferred` | 6 deferred -> 6 deferred |
+
+`:reject-stricter` and `:strip-known` held nothing after it and are gone. The record's other change, `FunctionDeclaration5_es6`'s
+stripped print, is a pass by the invalid-js rule (TS1212), the strip's invalid-js 455 -> 456.
 
 ## 4. The crop, its independence, and what the scores wait for
 
@@ -121,25 +138,34 @@ printed UNVERIFIED (their score stands), and the gate-step maturity item is 0.
 | maturity | 65.8 | 79.2 | the four cells recorded 75 (AOT, JS9); gate steps 0 (JS12); controls 20 -> 100 (5 of 5 families); every non-pass classed 100, a REAP row 100, records without a host path 100 |
 | independence | 80.0 | 80.0 | AOT 0 (JS9); read, eval, print and judge 1, UNVERIFIED until a gate step runs them (JS12) |
 
+Then after JSS43-JSS46 with JS5.7 merged (`bin/crops-score --ref js-row-1211`, before the merge at `93a2ce199`, after at this
+commit):
+
+| | before | after | below 100 because |
+|---|---|---|---|
+| completeness | 73.0 | 73.6 | the mean of four cells, below |
+| read | 99.98 (113,460 / 0 / 24; 49 n/a) | 99.98 (113,462 / 0 / 20; 51 n/a) | 14 accept-regex (TS1501 on `u` at es5, which typescript-go does not check) and 6 manual (TS2880 whatever the options; 2 units outside the program): a ruling each |
+| eval | 92.2 (73,817 / 0 / 6,247; 23 n/a) | 94.5 (75,649 / 0 / 4,416; 23 n/a) | JS5.7 (modules), merged with Part A's base: 404 `:js5`, 4,012 `:js6` |
+| AOT | 0 (no check yet) | 0 (no check yet) | JS9 |
+| print | 99.99 (116,772 / 0 / 11; 127 n/a) | 99.998 (116,773 / 0 / 2; 135 n/a) | 2 strip-module-emit (tsc's own emit invalid JavaScript in its goal: a ruling) |
+| maturity | 79.2 | 79.2 | unchanged |
+| independence | 80.0 | 80.0 | unchanged |
+
 ## 5. Questions
 
-- `:strip-tsc-emit` (4): `'use strict'` over non-simple parameters at the case's `@target` es2015 (2) and `import()` with no or three
-  arguments (2). tsc reports no error and emits them unchanged, so its own output is invalid JavaScript today. (a) `:na`: there is no
-  tsc lowering to copy, and the units are tests of tsc's diagnostics. (b) `:deferred`: the strip lowers them anyway (parameters
-  moved into the body, as tsc does for ES5). Recommended (a).
-- `:strip-known` (7): the brief asked the strip to choose script or module as tsc does. That covers 3 of them at most, and only with
-  the cases' options (`@module`, module detection), which the strip does not see. The other 4 are early errors tsc does not report
-  (a `catch` pattern redeclared by `var`, a name declared twice, `with (1) return;`, `export * from` a name inside a namespace).
-  (a) `:deferred`, the strip to take the cases' options; (b) `:na`, tsc's own emit being invalid JavaScript as for the 4 above.
-  Recommended (a) for the 3, (b) for the 4.
-- `:accept-regex` (15) and `:manual` (6): an option the judge does not model (`@target`, `ignoreDeprecations`) or a unit outside
-  the program. (a) `:deferred`, the judge to read the cases' options; (b) `:na`, a reader is judged at its own target, ESNext.
-  Recommended (b).
-- `:reject-stricter` (3): (a) `:deferred`, JS2 to read the two JSDoc types and the strict default; (b) `:na`, as typescript-go's parser
-  at the pin rejects the JSDoc types too and the third is an option. Recommended (b).
-- The JSS42 (ii) classification: 39 of the 49 are constructs tsc rejects, classed as verdict agreements as the ruling asks for
-  `'use strict'` and empty bodies, rather than built. (a) Keep them as agreements; (b) build them anyway (Bun's transpiler does).
-  Recommended (a).
+JSS43-JSS46 answered this file's questions of queue 663 (the user, 2026-12-11). Left:
+
+- `:accept-regex` (14): read at their options, the units' lowest `@target` es5; their only baseline error is TS1501 on the `u` flag,
+  which the baselines' tsc checks and typescript-go's scanner at the pin does not (its table has no `u`; typescript-go has no ES5
+  target, TS5108). (a) `:na`, the port follows typescript-go, as JSS46 (a)'s JSDoc types; (b) port Strada's `u` entry beside
+  typescript-go's. Recommended (a).
+- `:manual` (6): 4 import assertions under `ignoreDeprecations: 6.0`, where typescript-go's parser raises TS2880 whatever the options,
+  and 2 `duplicatePackage` units no tsc program reads (module resolution). (a) `:na`, the port follows typescript-go for the 4 and the
+  2 are no unit of a program (as JSS40 (a)'s fixtures); (b) the reader takes `ignoreDeprecations` beyond typescript-go and the check
+  models module resolution. Recommended (a).
+- `:strip-module-emit` (2): `topLevelVarHoistingCommonJS` (strict CommonJS holding `with`, its TS1101 hidden by `@ts-ignore`) and
+  `usingDeclarations.14` (a script's top-level `using`, emitted unchanged): read in tsc's own goal, tsc's emit is invalid JavaScript.
+  (a) `:na`, as JSS44 (a)'s 4; (b) `:deferred`. Recommended (a).
 - CLAUDE.md: `test/docs/claude-md-test.bash` counts the rows and crops from `cells.edn` and `crops.edn`, and requires CLAUDE.md to
   say "seventeen rows, 68 cells since" and "each of the seventeen crops'". This branch may not edit CLAUDE.md, so the test fails on
   those two lines alone. (a) The main session changes the two phrases on this branch line. (b) The test counts the rows of a branch
