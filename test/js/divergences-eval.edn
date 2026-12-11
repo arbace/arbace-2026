@@ -7,9 +7,9 @@
  {:id :js5
   :title "JS5's constructs and built-ins"
   :kind :pending
-  :why "async iteration, modules, private names and JS5's built-ins (Map, Set, the weak ones, the buffers and typed arrays, BigInt's arithmetic, explicit resource management, ...) run at JS5 (generators since JS5.1, promises and async functions since JS5.2a): a file whose metadata names one is planned and not run, a run that reaches one aborts with its reason, and a run that makes an async generator object completes with that object's note (\"JS5: async generator function objects, JS5.2b's\")"
+  :why "modules, private names and JS5's built-ins (Map, Set, the weak ones, the buffers and typed arrays, BigInt's arithmetic, explicit resource management, ...) run at JS5 (generators since JS5.1, promises and async functions since JS5.2a, async iteration since JS5.2b): a file whose metadata names one is planned and not run, and a run that reaches one aborts with its reason or completes with the note of the built-in it missed; Array.fromAsync's thisarg-primitive-sloppy.js reads BigInt.prototype.valueOf through a wrapper (BigInt's slice, its own failure, no note) without naming BigInt among its features"
   :decided "§11.1, §11.7.4"
-  :match [#"^JS5: "]}
+  :match [#"^JS5: " #"^async failure: Test262Error: Test262Error: BigInt wrapper object should have the same primitive v"]}
  {:id :js6
   :title "JS6's RegExp and Date"
   :kind :pending

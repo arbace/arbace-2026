@@ -22,9 +22,10 @@
 # (below: the core built-ins', test/annexB/language and test/annexB/built-ins' Array, Function, Object, String, escape and
 # unescape, and RegExp's, its RegExpStringIteratorPrototype and Annex B's RegExp, made ahead without the matcher). Each
 # file's runs planned from its metadata (bin/repr-js corpus list's test262.tsv, the includes from its front matter) as §11.7.1 and
-# §11.7.4 say: out of scope (test/js/features.edn) not recorded; module, async iteration (JS5.2b), private names, a JS5 or
-# JS6 built-in's feature a :skip row; else its runs (both modes, onlyStrict, noStrict, raw; an async file's mode with
-# ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line $DONE printed).
+# §11.7.4 say: out of scope (test/js/features.edn) not recorded; module, private names, a JS5 or JS6 built-in's
+# feature a :skip row (async iteration runs since JS5.2b); else its runs (both modes, onlyStrict, noStrict,
+# raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
+# $DONE printed).
 # QuickJS's test_language.js, test_closure.js and test_loop.js (quickjs:tests/FILE) read in place from Go's module cache at
 # the C crop's pin (jscorp_quickjs_root). The work (default .tmp/jsi/check): plan.tsv, JOBS shards of the runs (default 2)
 # each one jsi run-batch (fresh agent and realm a run) under ulimit -v 4 GiB and a CPU limit (JSI_CHECK_SHARD_CPU, 1200 s;
@@ -55,7 +56,7 @@ built-ins/JSON built-ins/Number built-ins/Math built-ins/parseInt built-ins/pars
 built-ins/encodeURI built-ins/encodeURIComponent built-ins/decodeURI built-ins/decodeURIComponent built-ins/global
 built-ins/Infinity built-ins/NaN built-ins/undefined built-ins/RegExp built-ins/RegExpStringIteratorPrototype built-ins/Proxy
 annexB/built-ins/Array annexB/built-ins/String annexB/built-ins/escape annexB/built-ins/unescape annexB/built-ins/RegExp
-built-ins/GeneratorFunction built-ins/GeneratorPrototype built-ins/Promise built-ins/AsyncFunction"
+built-ins/GeneratorFunction built-ins/GeneratorPrototype built-ins/Promise built-ins/AsyncFunction built-ins/AsyncGeneratorFunction built-ins/AsyncGeneratorPrototype built-ins/AsyncIteratorPrototype built-ins/AsyncFromSyncIteratorPrototype"
 # QuickJS's tests the record runs (§11.7.2), quickjs:tests/FILE
 jsi_check_quickjs="test_closure.js test_language.js test_loop.js"
 
@@ -89,8 +90,6 @@ jsi_check_plan() {
       reason = ""
       if (g == "module" || fl ~ /(^|,)module(,|$)/ || dir ~ /^test\/language\/(module-code|import|export)\//) reason = "JS5: modules"
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] == "dynamic-import" || fs[i] == "import.meta" || fs[i] == "top-level-await") reason = "JS5: modules (" fs[i] ")"
-      for (i = 1; i <= nf && reason == ""; i++) if (fs[i] == "async-iteration" || fs[i] == "Array.fromAsync") reason = "JS5: async iteration (JS5.2b: " fs[i] ")"
-      if (reason == "" && dir ~ /\/(async-generator|for-await-of|AsyncGenerator[^\/]*)\//) reason = "JS5: async iteration (JS5.2b: its directory)"
       async = ($6 != "-" || fl ~ /(^|,)async(,|$)/) ? ",async" : ""
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ /^class-.*private/) reason = "JS5: private names (" fs[i] ")"
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js5) reason = "JS5: " fs[i]

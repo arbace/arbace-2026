@@ -28,3 +28,8 @@ _control/async-undrained test262:test/built-ins/Promise/prototype/then/rxn-handl
 _check/async-done test262:test/built-ins/Promise/prototype/then/rxn-handler-fulfilled-invoke-nonstrict.js self
 _control/async-without-async-helpers test262:test/language/expressions/await/await-awaits-thenables.js no-include asyncHelpers.js
 _check/async-helpers test262:test/language/expressions/await/await-awaits-thenables.js self
+_control/asyncgen-undrained test262:test/language/statements/async-generator/return-undefined-implicit-and-explicit.js nodrain
+_control/asyncgen-no-done test262:test/language/statements/async-generator/return-undefined-implicit-and-explicit.js nodone
+_check/asyncgen-done test262:test/language/statements/async-generator/return-undefined-implicit-and-explicit.js self
+_control/from-async-without-async-helpers test262:test/built-ins/Array/fromAsync/async-iterable-input.js no-include asyncHelpers.js
+_check/from-async-helpers test262:test/built-ins/Array/fromAsync/async-iterable-input.js self
