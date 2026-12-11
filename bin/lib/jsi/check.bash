@@ -22,7 +22,7 @@
 # (below: the core built-ins', test/annexB/language and test/annexB/built-ins' Array, Function, Object, String, escape and
 # unescape, and RegExp's, its RegExpStringIteratorPrototype and Annex B's RegExp, made ahead without the matcher). Each
 # file's runs planned from its metadata (bin/repr-js corpus list's test262.tsv, the includes from its front matter) as §11.7.1 and
-# §11.7.4 say: out of scope (test/js/features.edn) not recorded; module, async, private names, generators, a JS5 or JS6 built-in's
+# §11.7.4 say: out of scope (test/js/features.edn) not recorded; module, async, private names, a JS5 or JS6 built-in's
 # feature a :skip row; else its runs (both modes, onlyStrict, noStrict, raw). QuickJS's test_language.js, test_closure.js and
 # test_loop.js (quickjs:tests/FILE) read in place from Go's module cache at the C crop's pin (jscorp_quickjs_root). The work
 # (default .tmp/jsi/check): plan.tsv, JOBS shards of the runs (default 2) each one jsi run-batch (fresh agent and realm a run)
@@ -44,14 +44,16 @@ jsi_check_excluded=""
 # eval; the built-ins made ahead of their slices: JS4.5b's Array and its iterator, JS4.5c's String and its iterator, JSON,
 # Number, Math, the global functions and values, RegExp without its matcher and its string iterator, JS4.5d's Proxy; JS4.6:
 # Annex B's Array, String, escape and unescape, the rest of §11.7.4's, and Annex B's RegExp beside built-ins/RegExp; not
-# built-ins/Iterator, the iterator helpers, JS5's, nor annexB/built-ins/Date and TypedArrayConstructors, JS6's and JS5's)
+# built-ins/Iterator, the iterator helpers, JS5's, nor annexB/built-ins/Date and TypedArrayConstructors, JS6's and JS5's; JS5.1:
+# GeneratorFunction and GeneratorPrototype)
 jsi_check_builtins="built-ins/Object built-ins/Function built-ins/Error built-ins/NativeErrors built-ins/AggregateError
 built-ins/ThrowTypeError built-ins/Boolean built-ins/Symbol built-ins/Reflect annexB/built-ins/Object annexB/built-ins/Function
 annexB/language built-ins/eval built-ins/Array built-ins/ArrayIteratorPrototype built-ins/String built-ins/StringIteratorPrototype
 built-ins/JSON built-ins/Number built-ins/Math built-ins/parseInt built-ins/parseFloat built-ins/isNaN built-ins/isFinite
 built-ins/encodeURI built-ins/encodeURIComponent built-ins/decodeURI built-ins/decodeURIComponent built-ins/global
 built-ins/Infinity built-ins/NaN built-ins/undefined built-ins/RegExp built-ins/RegExpStringIteratorPrototype built-ins/Proxy
-annexB/built-ins/Array annexB/built-ins/String annexB/built-ins/escape annexB/built-ins/unescape annexB/built-ins/RegExp"
+annexB/built-ins/Array annexB/built-ins/String annexB/built-ins/escape annexB/built-ins/unescape annexB/built-ins/RegExp
+built-ins/GeneratorFunction built-ins/GeneratorPrototype"
 # QuickJS's tests the record runs (§11.7.2), quickjs:tests/FILE
 jsi_check_quickjs="test_closure.js test_language.js test_loop.js"
 
@@ -89,8 +91,6 @@ jsi_check_plan() {
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] == "async-functions" || fs[i] == "async-iteration") reason = "JS5: async (" fs[i] ")"
       if (reason == "" && dir ~ /\/(async-[^\/]*|for-await-of|await)\//) reason = "JS5: async (its directory)"
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ /^class-.*private/) reason = "JS5: private names (" fs[i] ")"
-      for (i = 1; i <= nf && reason == ""; i++) if (fs[i] == "generators") reason = "JS5: generators"
-      if (reason == "" && dir ~ /\/(generators|yield)\//) reason = "JS5: generators (its directory)"
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js5) reason = "JS5: " fs[i]
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js6) reason = "JS6: " fs[i]
       if (ntype == "-") ntype = ""

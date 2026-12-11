@@ -4,7 +4,9 @@
 # family (test262's path to its fourth part, test/language/expressions/addition or test/built-ins/Array/prototype, the
 # directory itself when shallower) with a passing run, the first passing run of each kind (test262: and test262-strict:, by
 # ID) whose run took at most 20 ms; every control's subject; jsi's own run cases; QuickJS's passing tests (test_language.js
-# is :js5's: it calls a generator).
+# is :js5's: it makes an async function and async arrows). JS5.1 added, by the same rule, the runs of the families its
+# generators brought a first passing run to (built-ins/GeneratorFunction, built-ins/GeneratorPrototype, the generators'
+# expressions and statements, expressions/yield).
 own:call-depth
 own:classes
 own:closures
@@ -49,6 +51,12 @@ test262-strict:test/built-ins/Function/15.3.2.1-11-1.js
 test262-strict:test/built-ins/Function/internals/Call/class-ctor-realm.js
 test262-strict:test/built-ins/Function/length/15.3.3.2-1.js
 test262-strict:test/built-ins/Function/prototype/S15.3.3.1_A1.js
+test262-strict:test/built-ins/GeneratorFunction/extensibility.js
+test262-strict:test/built-ins/GeneratorFunction/prototype/Symbol.toStringTag.js
+test262-strict:test/built-ins/GeneratorPrototype/Symbol.toStringTag.js
+test262-strict:test/built-ins/GeneratorPrototype/next/consecutive-yields.js
+test262-strict:test/built-ins/GeneratorPrototype/return/from-state-completed.js
+test262-strict:test/built-ins/GeneratorPrototype/throw/from-state-completed.js
 test262-strict:test/built-ins/Infinity/15.1.1.2-0.js
 test262-strict:test/built-ins/JSON/15.12-0-1.js
 test262-strict:test/built-ins/JSON/isRawJSON/basic.js
@@ -257,6 +265,7 @@ test262-strict:test/language/expressions/does-not-equals/S11.9.2_A1.js
 test262-strict:test/language/expressions/equals/S11.9.1_A1.js
 test262-strict:test/language/expressions/exponentiation/applying-the-exp-operator_A1.js
 test262-strict:test/language/expressions/function/S10.1.1_A1_T2.js
+test262-strict:test/language/expressions/generators/array-destructuring-param-strict-body.js
 test262-strict:test/language/expressions/greater-than-or-equal/S11.8.4_A1.js
 test262-strict:test/language/expressions/greater-than/11.8.2-1.js
 test262-strict:test/language/expressions/grouping/S11.1.6_A1.js
@@ -295,6 +304,7 @@ test262-strict:test/language/expressions/unary-minus/11.4.7-4-1.js
 test262-strict:test/language/expressions/unary-plus/11.4.6-2-1.js
 test262-strict:test/language/expressions/unsigned-right-shift/S11.7.3_A1.js
 test262-strict:test/language/expressions/void/S11.4.2_A1.js
+test262-strict:test/language/expressions/yield/arguments-object-attributes.js
 test262-strict:test/language/function-code/10.4.3-1-100-s.js
 test262-strict:test/language/future-reserved-words/_implements.js
 test262-strict:test/language/global-code/S10.1.7_A1_T1.js
@@ -326,6 +336,7 @@ test262-strict:test/language/statements/for-in/12.6.4-1.js
 test262-strict:test/language/statements/for-of/Array.prototype.Symbol.iterator.js
 test262-strict:test/language/statements/for/12.6.3_2-3-a-ii-1.js
 test262-strict:test/language/statements/function/13.2-1-s.js
+test262-strict:test/language/statements/generators/array-destructuring-param-strict-body.js
 test262-strict:test/language/statements/if/S12.5_A1.1_T1.js
 test262-strict:test/language/statements/labeled/S12.12_A1_T1.js
 test262-strict:test/language/statements/let/block-local-closure-get-before-initialization.js
@@ -378,6 +389,12 @@ test262:test/built-ins/Function/15.3.2.1-10-6gs.js
 test262:test/built-ins/Function/internals/Call/class-ctor-realm.js
 test262:test/built-ins/Function/length/15.3.3.2-1.js
 test262:test/built-ins/Function/prototype/S15.3.3.1_A1.js
+test262:test/built-ins/GeneratorFunction/extensibility.js
+test262:test/built-ins/GeneratorFunction/prototype/Symbol.toStringTag.js
+test262:test/built-ins/GeneratorPrototype/Symbol.toStringTag.js
+test262:test/built-ins/GeneratorPrototype/next/consecutive-yields.js
+test262:test/built-ins/GeneratorPrototype/return/from-state-completed.js
+test262:test/built-ins/GeneratorPrototype/throw/from-state-completed.js
 test262:test/built-ins/Infinity/15.1.1.2-0.js
 test262:test/built-ins/JSON/15.12-0-1.js
 test262:test/built-ins/JSON/isRawJSON/basic.js
@@ -589,6 +606,7 @@ test262:test/language/expressions/does-not-equals/S11.9.2_A1.js
 test262:test/language/expressions/equals/S11.9.1_A1.js
 test262:test/language/expressions/exponentiation/applying-the-exp-operator_A1.js
 test262:test/language/expressions/function/S10.1.1_A1_T2.js
+test262:test/language/expressions/generators/arguments-with-arguments-fn.js
 test262:test/language/expressions/greater-than-or-equal/S11.8.4_A1.js
 test262:test/language/expressions/greater-than/11.8.2-1.js
 test262:test/language/expressions/grouping/S11.1.6_A1.js
@@ -627,6 +645,7 @@ test262:test/language/expressions/unary-minus/11.4.7-4-1.js
 test262:test/language/expressions/unary-plus/11.4.6-2-1.js
 test262:test/language/expressions/unsigned-right-shift/S11.7.3_A1.js
 test262:test/language/expressions/void/S11.4.2_A1.js
+test262:test/language/expressions/yield/arguments-object-attributes.js
 test262:test/language/function-code/10.4.3-1-1-s.js
 test262:test/language/future-reserved-words/_implements.js
 test262:test/language/global-code/S10.1.7_A1_T1.js
@@ -657,6 +676,7 @@ test262:test/language/statements/for-in/12.6.4-1.js
 test262:test/language/statements/for-of/Array.prototype.Symbol.iterator.js
 test262:test/language/statements/for/12.6.3_2-3-a-ii-1.js
 test262:test/language/statements/function/13.0-12-s.js
+test262:test/language/statements/generators/arguments-with-arguments-fn.js
 test262:test/language/statements/if/S12.5_A1.1_T1.js
 test262:test/language/statements/labeled/S12.12_A1_T1.js
 test262:test/language/statements/let/block-local-closure-get-before-initialization.js

@@ -7,7 +7,7 @@
  {:id :js5
   :title "JS5's constructs and built-ins"
   :kind :pending
-  :why "generators, async functions and iteration, modules, private names and JS5's built-ins (Promise, Map, Set, the weak ones, the buffers and typed arrays, BigInt's arithmetic, explicit resource management, ...) run at JS5: a file whose metadata names one is planned and not run, a run that reaches one aborts with its reason"
+  :why "async functions and iteration, modules, private names and JS5's built-ins (Promise, Map, Set, the weak ones, the buffers and typed arrays, BigInt's arithmetic, explicit resource management, ...) run at JS5 (generators since JS5.1): a file whose metadata names one is planned and not run, a run that reaches one aborts with its reason, and a run that makes an async function or async generator object completes with that object's note (QuickJS's test_language.js: test_parse_semicolon's async function g and test_parse_arrow_function's async arrows, \"JS5: async function objects\", JS5.2's)"
   :decided "§11.1, §11.7.4"
   :match [#"^JS5: "]}
  {:id :js6
