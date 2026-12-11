@@ -1796,6 +1796,15 @@ same day:
 - **JSS49 `:strip-module-emit`'s 2 units** (JSS45 (c)'s module options built; read in tsc's goal they are still rejected, tsc's own
   emit invalid JavaScript: a `with` statement in what tsc emits as strict CommonJS, a top-level `using` in a script). (a) n/a, as
   JSS44 (a); (b) lowered anyway. *Recommended: (a)*.
+- **JSS50 QuickJS's `test_json`** (`:quickjs-error-stack`, 1 row): its `check_error_pos` reads a thrown SyntaxError's `stack` for
+  `:line:col`. ECMA-262 defines no `stack`, and `error-stack-accessor` is stage 3, out of scope by `test/js/features.edn` (JSS7
+  (a)). (a) n/a: a QuickJS host property outside the scope; (b) built: a `stack` in QuickJS's format by the host shim. *Recommended:
+  (a)*.
+- **JSS51 QuickJS's `test_weak_ref`** (`:quickjs-refcount`, 1 row): right after `o = null`, with no collection between, it asserts
+  that `deref()` returns undefined. ECMA-262's WeakRef.prototype.deref adds the target to the kept objects until the job ends
+  (AddToKeptObjects, ClearKeptObjects), so a conforming engine must still return the object: the assert holds only under QuickJS's
+  reference counting. (a) n/a, a test of QuickJS's collector, not of the language; (b) `:design`, kept in the denominator.
+  *Recommended: (a)*.
 
 **Ruled** (the user, 2026-12-11): **JSS43 (a)**: the strip's `invalid-ts` units are verdict agreements, as `invalid-js`'s are (so
 built since JSS42). **JSS44 (a)**: the 4 refusals whose tsc emit is invalid JavaScript are n/a (`:strip-tsc-emit`). **JSS45 (c)**:
@@ -2084,3 +2093,19 @@ selfcheck: `test/js/jsi/modules.txt` (309 cases, ops modSrc, modRun, modLoad, mo
 controls; the essential subset 909 to 927 IDs. The eval level's wall at `--jobs 6` went from 51 s to 52-53 s. At review: the
 selfcheck (8,826 cases, 364 controls held), the eval level (the record row for row, 44 controls held), the essential subset (927)
 and lower-check passed on all eight cores.
+
+**As built: JS5.8** (queue 663). %Iterator% and its helpers (rt/lib_iterator, rt/iterhelper: Iterator Helper objects over the
+generator states, map, filter, take, drop, flatMap, chunks, windows, includes, Iterator.from, concat, zip and zipKeyed) and explicit
+resource management: Symbol.dispose and Symbol.asyncDispose, %SuppressedError%, DisposableStack, AsyncDisposableStack,
+%Iterator.prototype%'s @@dispose and %AsyncIteratorPrototype%'s @@asyncDispose (rt/dispose, rt/lib_disposablestack), and two ops:
+js.dispose-scope (a DisposeCapability in a frame slot, its region, then DisposeResources with the region's completion, a break's
+target and a return's value kept as js.try's finally keeps them) and js.using (AddDisposableResource, :async for await using). Lower
+runs each statement list that declares a using (blocks, function and static block bodies, modules) in a dispose scope, a for
+statement's around the whole loop, a for-of's inside each iteration before the iterator's close, no tail call inside one; an await
+using makes a module [[HasTLA]]. DisposeResources is written once as continuations over its awaits: a frame's coroutine suspends
+(asyncAwait), disposeAsync uses a promise's reactions. The plan opens built-ins/Iterator, SuppressedError, DisposableStack and
+AsyncDisposableStack and keeps no JS5 rule; QuickJS's test_builtin.js is a row per test function (JSS37 (b)) run from a copy in the
+work with Arbace's host shim. The eval level: 81,879 rows, 77,817 pass, :js5 empty, :js6 4,037 (test_line_column_numbers among
+them), two design classes proposed, awaiting the user's rulings (JSS50: test_json's e.stack; JSS51: test_weak_ref's refcounting); 52
+controls, dispose-forward among them (a reverse-order test run with DisposeResources in insertion order fails). The selfcheck:
+iterhelpers.txt and erm.txt, 395 cases, 10 controls; lower-check holds with 125 ops.

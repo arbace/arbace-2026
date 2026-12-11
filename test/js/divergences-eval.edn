@@ -32,12 +32,12 @@
   :title "QuickJS's test_builtin.js:test_json: a JSON.parse error's position read from e.stack, QuickJS's own property"
   :kind :design
   :why "test_json's assert_json_error calls check_error_pos, which splits e.stack and looks for \":LINE:COLUMN\" of the bad character in JSON.parse's text (its comment: \"the way quickjs returns JSON errors is not similar to Node or spiderMonkey\"); ECMA-262 defines no stack property on errors (the error-stacks proposal is stage 1) and JSON.parse's SyntaxError has no position: e.stack is undefined and its split throws a TypeError. Every assert before it passes"
-  :decided "proposed at JS5.8 (queue 663), awaiting the user's ruling: JSS37 (b) counted test_json among the functions that pass at JS5's exit; it passes only with a stack property in QuickJS's format (a host extension)"
+  :decided "proposed at JS5.8 (queue 663), awaiting the user's ruling (doc/js/SPEC.md §12.5, JSS50): JSS37 (b) counted test_json among the functions that pass at JS5's exit; it passes only with a stack property in QuickJS's format (a host extension)"
   :match [#", in test_json$"]}
  {:id :quickjs-refcount
   :title "QuickJS's test_builtin.js:test_weak_ref: a WeakRef's target expected gone when its last variable is cleared, before any collection"
   :kind :design
   :why "test_weak_ref asserts w1.deref() === undefined right after `o = null`, with no gc between: QuickJS frees by reference counting at once. ECMA-262 forbids it: WeakRef.prototype.deref calls AddToKeptObjects (§9.10.3), so the target deref returned earlier in the same synchronous run stays alive until ClearKeptObjects at the job's end (§9.10.2 KeepDuringJob, §9.10.1 liveness); jsi returns the object, as ECMA-262 requires"
-  :decided "proposed at JS5.8 (queue 663), awaiting the user's ruling: JSS37 (b) counted test_weak_ref among the functions that pass at JS5's exit; by ECMA-262 its first assert after `o = null` must fail"
+  :decided "proposed at JS5.8 (queue 663), awaiting the user's ruling (doc/js/SPEC.md §12.5, JSS51): JSS37 (b) counted test_weak_ref among the functions that pass at JS5's exit; by ECMA-262 its first assert after `o = null` must fail"
   :match [#", in test_weak_ref$"]}
 ]
