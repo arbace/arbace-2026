@@ -160,7 +160,9 @@
               "test262"
               (case kind
                 "harness" (add corpus path "script" file "ok" "")
-                "fixture" (do (add corpus path "module" file "either" path) (add corpus path "script" file "either" path))
+                ;; (a fixture's group is named fixture:PATH: the judge leaves out one that reads in neither goal, JSS40 (a))
+                "fixture" (let [gr (str "fixture:" path)]
+                            (add corpus path "module" file "either" gr) (add corpus path "script" file "either" gr))
                 (test-case))
               "files" (add corpus path kind path "ok" "")
               (if (and (= corpus "arbace-own") (= kind "case"))
@@ -310,12 +312,12 @@
       [:fail status detail])))
 
 (defn- expected-rejection?
-  "whether a rejection whose constructor (and TypeScript code) is x meets the expectation e: a constructor, or TS and the codes
-  one of which the rejection must carry"
+  "whether a rejection whose constructor (and TypeScript code) is x meets the expectation e: a constructor, or TS and the
+  baseline's parse codes. TypeScript's read is judged by the verdict (JSS41 (a), the user 2026-12-11): a unit the baseline rejects
+  passes when JS2 rejects it, whatever its code (JS2 stops at its first error where typescript-go's parser recovers and goes on)"
   [^String e ^String x]
   (if (.startsWith e "TS")
-    (let [[_ code] (.split x " ")]
-      (boolean (and code (some #{code} (map #(str "TS" %) (.split (subs e 2) ","))))))
+    true
     (= e (first (.split x " ")))))
 
 (defn invalid-js-key
@@ -382,7 +384,15 @@
         rows (for [cs cases :let [[id c p g _ e gr] cs v (verdict cs)]
                    :when (not= v :either)]
                [c p g (name v) (let [[k x y] (outs id)] (str (name k) (when x (str " " x)) (when y (str ": " y))))])
+        ;; a test262 fixture that reads in neither goal is input to its test (a test that expects its error, or one in a stage-3
+        ;; syntax), not a read case: not recorded, classed fixture with its rejection (JSS40 (a), the user 2026-12-11); every fixture
+        ;; that reads is recorded, and the record holds the class's count
+        fixture-out? (fn [gr] (and (.startsWith ^String gr "fixture:") (= :rejected-all (either-verdicts gr))))
+        fixtures-out (for [[gr _] (sort-by key either-verdicts) :when (fixture-out? gr)
+                           :let [[id c p] (first (groups gr)) [k x y] (outs id)]]
+                       [c p "fixture" (str "rejected in either goal: " x (when y (str ": " y)))])
         erows (for [[gr v] (sort-by key either-verdicts)
+                    :when (not (fixture-out? gr))
                     :let [[id c p] (first (groups gr))]]
                 [c p (if (vector? v) (second v) "-") (name (if (vector? v) (first v) v))
                  (if (vector? v) (let [[k x y] (outs (first (first (filter #(= (nth % 3) (second v)) (groups gr)))))]
@@ -432,7 +442,7 @@
         known-hit (filter #(and (not (#{"pass" "control-held"} (nth % 3))) (known? %)) all)
         known-stale (remove (set (map #(str (first %) ":" (second %)) known-hit)) (keys known))
         controls (filter #(= "control" (first %)) all)
-        classed (map tsv (lines-of (str work "/classed.tsv")))
+        classed (concat (map tsv (lines-of (str work "/classed.tsv"))) fixtures-out)
         count-by (fn [xs f] (into (sorted-map) (frequencies (map f xs))))
         summary {:cases (count all)
                  :by-corpus (into (sorted-map) (for [[c xs] (group-by first (remove #(= "control" (first %)) all))]

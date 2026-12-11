@@ -208,7 +208,10 @@ their tests are rejected or read as they fall, and not judged.
   files as scripts; a positive file passes when it reads and round trips; a `negative: {phase: parse}` file passes when it is rejected
   with its `type`. A `_FIXTURE.js` (a module a test imports, or a script one loads) and QuickJS's and Arbace's own files are read in
   either goal: the first that reads (a fixture's module, then script; the others' script, then module, as QuickJS's `JS_DetectModule`
-  takes a file with `import` or `export` as a module) must round trip, and one that reads in neither fails unless known. Arbace's own
+  takes a file with `import` or `export` as a module) must round trip, and one that reads in neither fails unless known; a test262
+  fixture that reads in neither goal is not a read case (JSS40 (a), the user 2026-12-11: a fixture is input to its test, which eval
+  judges, one meant not to parse or written in a stage-3 syntax its test needs): the check leaves it out and the record counts it
+  under `:classed` "fixture", every fixture that reads recorded (30 at 71c65478f, the known divergences before). Arbace's own
   cases (`test/js/own/*.js`, the corpus `arbace-own`'s kind `case`) carry test262's front matter and are planned as its tests are (a
   `using` declaration in a block inside a case clause read, one directly in the clause rejected: queue 662). A file whose
   `features` names an excluded feature (§6) is classed `out-of-scope`, not run. The known divergences, each with its reason, are
@@ -317,25 +320,25 @@ expected.", `1109` "Expression expected.", `1128` "Declaration or statement expe
 with its arguments filled in. The codes the front end may give are those typescript-go's parser and scanner raise
 (`test/js/ts-parser-codes.edn`: each code with its message and where it is raised). A unit is judged by its case's baseline
 (`tests/baselines/reference/CASE.errors.txt` and its variants): rejected when the baseline holds an error of a parser code on that unit,
-read otherwise; the code is checked, the line and column where typescript-go's parser stops at the first error. A text that parses is
+read otherwise (the verdict judged, below; JS2's code and position are typescript-go's parser's at its first error). A text that parses is
 then held to its comment pragmas as typescript-go's finishSourceFile processes them after the parse (processPragmasIntoFields): a
 `/// <reference .../>` among the comments before the first token with no `path`, `types` or `lib` (and no `no-default-lib="true"`)
 rejects it with 1084, a `types` reference whose `resolution-mode` is neither `require` nor `import` with 1453 (queue 662).
 
 `test/js/ts-parser-codes.edn` is made from typescript-go's sources by `jsi ts-codes` (each code's message, kind `:parse` or not, and
-its sites); a code of kind `:parse` in a baseline makes the unit's expectation a rejection with one of the unit's parse codes. JS2 stops at
-its first error where typescript-go recovers and goes on, so a unit may be rejected with another of typescript-go's codes than the
-baseline's, or accepted where the baseline's code is a recovery's or a grammar check typescript-go's parser makes outside its grammar:
-`test/js/ts-known.edn`'s `:known` holds each such unit by `typescript:CASE|UNIT` with its reason (the case's own: its baseline's first
-parse error, the typescript-go parser function that takes the construct or JS2's code and position against the baseline's), in the
-classes accept-grammar (the baseline's code is the checker's, a grammar check made after typescript-go's parser has accepted the
-construct), accept-bug (accepted where typescript-go's parser reports the baseline's code: JS2's port is wrong, the parser function
-named), accept-regex (only regular expressions' errors, which typescript-go's scanner checks against the target), reject-othercode
-(rejected with another parse code: same-pos, at a baseline parse error's position, js2-earlier or js2-later, before or after the
-baseline's first), reject-es (an ECMAScript check JS2 keeps),
-reject-stricter (rejected where the baseline has no parse error: JS2's grammar stricter than typescript-go's parser, the error the
-checker's) and manual (a unit outside the program; an option's error). `bin/repr-js check typescript` holds every unit to its
-expectation or its known entry, a known entry that passes or does not run reported, and the counts to `test/js/ts-results.edn`.
+its sites); a code of kind `:parse` in a baseline makes the unit's expectation a rejection. The read is judged by the verdict, accept or
+reject (JSS41 (a), the user 2026-12-11): a unit the baseline rejects passes when JS2 rejects it, whatever its code. JS2 stops at its
+first error where typescript-go recovers and goes on, so it may reject with another of typescript-go's codes than the baseline's, or at
+another position (until JSS41 the classes reject-othercode, 105, and reject-es, 33, an ECMAScript check JS2 keeps, both passes since).
+A unit accepted where the baseline's code is a recovery's or a grammar check typescript-go's parser makes outside its grammar, or rejected
+where the baseline has none, is in `test/js/ts-known.edn`'s `:known` by `typescript:CASE|UNIT` with its reason (the case's own: its
+baseline's first parse error and the typescript-go parser function that takes the construct), in the classes accept-grammar (the
+baseline's code is the checker's, a grammar check made after typescript-go's parser has accepted the construct: n/a for a reader,
+JSS41 (a)), accept-bug (accepted where typescript-go's parser reports the baseline's code: JS2's port is wrong, the parser function
+named), accept-regex (only regular expressions' errors, which typescript-go's scanner checks against the target), reject-stricter
+(rejected where the baseline has no parse error: JS2's grammar stricter than typescript-go's parser, the error the checker's) and manual
+(a unit outside the program; an option's error). `bin/repr-js check typescript` holds every unit to its expectation or its known
+entry, a known entry that passes or does not run reported, and the counts to `test/js/ts-results.edn`.
 
 ### 9.5 Stripping
 
@@ -1678,6 +1681,35 @@ QuickJS's `test_builtin` is judged a row per test function from JS5.8, every fun
 `test_line_column_numbers` passing at JS5's exit. **JSS38 (a)**: `test_cyclic_import` is judged by ECMA-262, passing when it
 completes, its front matter's negative recorded as QuickJS's divergence in a design class. Ruled with them, queue 663's item 10:
 `:caller-extension` is n/a (§11.7.3).
+
+The read level's questions (queue 663's row, doc/js/ROW.md on its branch line), raised with the row and ruled the same day:
+
+- **JSS39 `CanBlockIsFalse`** (test262's two files that need a main agent that cannot block). (a) Not recorded: jsi's main agent
+  can block, a host's choice like any other host-choice file; (b) recorded, a host whose main agent cannot block added for them.
+  *Recommended: (a)*.
+- **JSS40 test262's fixtures** (the 30 `_FIXTURE.js` files of `test/js/read-known.edn` that read in neither goal: files meant not
+  to parse, the inputs of stage-3 features' tests and of tests negative at resolution). (a) Not recorded as read cases: a fixture is
+  input to its test, not a test, and its tests are judged at eval; `bin/repr-js check` leaves them out by a rule, every other fixture
+  recorded; (b) kept as known divergences. *Recommended: (a)*.
+- **JSS41 TypeScript's read verdict** (the classes of `test/js/ts-known.edn`). (a) Judged by the verdict, accept or reject, error
+  codes only where typescript-go's parser itself reports them: accept-grammar's 49 n/a (the checker's grammar checks), reject-othercode's
+  105 pass (rejected where the baseline rejects), the rest fixed or classed, the strip's invalid-js units verdict agreements; (b) judged
+  by the code as before. *Recommended: (a)*.
+- **JSS42 the strip's 176 strip-errors**. (i) The 127 decorator units (auto-accessors 48, decorators on a class expression 43, on an
+  anonymous class 17, on a private member 15 and 3 naming one, on a static block 1): n/a, or a lowering of TC39's decorators.
+  (ii) The other 49: built as a transform in jsi's strip and its mirror alike, or deferred. *Recommended: (i) n/a, (ii) built*.
+
+**Ruled** (the user, 2026-12-11): **JSS39 (a)**: `CanBlockIsFalse` files are not recorded (jsi's main agent can block; §12.4's note
+on agents). **JSS40 (a)**: a test262 fixture that reads in neither goal is not a read case: `bin/repr-js check` leaves it out and
+counts it under the record's `:classed` "fixture" (§8), `test/js/read-known.edn` empty. **JSS41 (a)**: TypeScript's read is judged by
+the verdict (§9.4): a unit the baseline rejects passes when JS2 rejects it, whatever its code; accept-grammar's 49 are n/a; the strip's
+invalid-js units count as passes. **JSS42**: (i) the 127 decorator units are n/a (the legacy `__decorate` emit cannot express them,
+and TC39's decorators are stage 3, outside the pin, JSS7 (a)); (ii) the 49 others are built (Bun's transpiler handles them and Bun's
+apps are in scope), each with a repro case and a control, `'use strict'` over non-simple parameters and empty-body function
+expressions classed first: where TypeScript itself reports the error, a verdict agreement, not a transform (§9.5, §9.6). Two classes
+no ruling names follow the existing rules (main, 2026-12-11): reject-stricter's 12 are JS2's to fix (accept what typescript-go's
+parser accepts), and of the strip's 12 known units the 5 in `import defer` (stage 3) are not recorded (§14's rule) and the other 7
+fixed (the strip chooses script or module as tsc does).
 
 **As built: JS5.1** (queue 663, 2026-12-11). Generators run on a one-shot coroutine (rt's `coro.ae` over Go's `iter.Pull`): [[Call]]
 of a generator function starts its whole body on it, FunctionDeclarationInstantiation included, and `js.generator-start` makes the

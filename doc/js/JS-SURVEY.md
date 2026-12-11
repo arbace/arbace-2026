@@ -13,6 +13,12 @@ the revised options. §20, the refresh of 2026-12-10, restates the route (JSS29-
 **The user's rulings on the refresh (2026-12-10, about 19:00 UTC; queue 658):** JSS29 (c), JSS30 (c), JSS31 (a), JSS32 (a), JSS33 (a),
 JSS34 (a) and JSS35 (b), as recommended: eval and AOT go route (c), a core-shaped jsi, from JS4; JS1-JS3 first; Temporal is JS6T.
 
+**The user's rulings of 2026-12-11 (queue 663; doc/js/SPEC.md §12.5):** JSS36 (a), JSS37 (b), JSS38 (a), and on the read level
+JSS39 (a) (`CanBlockIsFalse` files not recorded: jsi's main agent can block), JSS40 (a) (test262's fixtures that read in neither goal
+are input to their tests, not read cases), JSS41 (a) (TypeScript's read judged by the verdict, accept or reject; accept-grammar n/a;
+the strip's invalid-js units count as passes) and JSS42 ((i) the strip's 127 decorator units n/a; (ii) its 49 other refusals built as a
+transform, those TypeScript itself rejects verdict agreements), as recommended.
+
 The user's scope (2026-12-01, condensed in the brief): "Javascript is a mixed bag: the browser side is a markup mess imho, while it
 is a thriving ecosystem for visually attractive pitches, supporting as a crop may yield funding. The server side is a dangerous
 scaffolding, while the bun framework made this harness possible and indeed being excellent. So maybe the two areas of js i am
