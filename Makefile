@@ -1754,7 +1754,7 @@ js-check-page: ## JS3: the page build's check over test/js/web/*: two builds equ
 	bin/repr-js check page $(if $(RECORD),--record)
 
 ## jsi, JavaScript's interpreter (JS4, doc/js/SPEC.md §11; bin/jsi)
-.PHONY: jsi-build jsi-run jsi-selfcheck jsi-check jsi-check-essential jsi-lower-check jsi-ucd-check
+.PHONY: jsi-build jsi-run jsi-selfcheck jsi-check jsi-check-essential jsi-lower-check jsi-ucd-check jsi-ucd-pins jsi-ucd-fetch
 jsi-build: ## jsi built from its Go forms (go/arbace/js, go/arbace/jsi) by TamaGo's go alone when its key changed; prints its path (bin/jsi build)
 	bin/jsi build
 jsi-run: ## FILE=PATH... run as scripts of one realm on test262's host (print and its host object), then the outcome; STRICT=1 strict (bin/jsi run)
@@ -1767,5 +1767,9 @@ jsi-check-essential: ## the eval level's essential subset, test/js/essential-eva
 	bin/jsi check --essential
 jsi-lower-check: ## the lower level: every unit of JS4's directories lowered, verified and printed again equal, the table, the inventory and rt's cases' shape, against test/js/check-lower.edn; RECORD=1 writes it (bin/jsi lower-check)
 	bin/jsi lower-check $(if $(RECORD),--record)
-jsi-ucd-check: ## String's Unicode data regenerated from jdk26u's UCD 17.0.0 and compared byte for byte, then the normalization test (bin/jsi ucd check)
+jsi-ucd-check: ## String's Unicode data and RegExp's property tables regenerated from UCD 17.0.0 (jdk26u's files and the four test/js/ucd.edn pins) and compared byte for byte, with the generator's controls, then the normalization test (bin/jsi ucd check)
 	bin/jsi ucd check
+jsi-ucd-pins: ## the four UCD 17.0.0 files jdk26u lacks and the license checked against test/js/ucd.edn's pins in the main checkout's .tmp/jsi/ucd-17.0.0, no network (bin/jsi ucd pins)
+	bin/jsi ucd pins
+jsi-ucd-fetch: ## fetch the four UCD 17.0.0 files jdk26u lacks and the license by test/js/ucd.edn's pins into .tmp/jsi/ucd-17.0.0, keeping only what matches (bin/jsi ucd fetch; JSS24, the user 2026-12-11)
+	bin/jsi ucd fetch

@@ -584,10 +584,3 @@ bound-simple-loop-long slRun "/^a*$/.test('a'.repeat(1000000))" => true
 bound-linear-search slRun "/x/.test('a'.repeat(1000000))" => false
 bound-message slRun "try { /(a*)*b/.exec('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); 'no' } catch (e) { e.message }" => "regular expression too complex"
 bound-not-caught-as-syntax slRun "try { /(a*)*b/.exec('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); 'no' } catch (e) { e instanceof RangeError }" => true
-
-# what JS6.3a does not build: a property escape whose data waits for the UCD 17.0.0 fetch (JS6.3b) aborts the run with its
-# reason when reached (its compile is the matcher's, so a RegExp made with one is not an abort until it runs); the other
-# property escapes are test/js/jsi/uprops.txt's
-later-property-made r = rxCreate "\\p{scx=Latn}" "u" ; get r "source" => "\\p{scx=Latn}"
-later-property-escape rxm "\\p{scx=Latn}" "u" "a" => panic: aborted: JS6: Script_Extensions (JS6.3b, the UCD 17.0.0 fetch)
-later-property-negated rxm "[\\P{Script_Extensions=Latin}]" "v" "a" => panic: aborted: JS6: Script_Extensions (JS6.3b, the UCD 17.0.0 fetch)

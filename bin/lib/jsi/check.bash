@@ -27,9 +27,9 @@
 # file's runs planned from its metadata (bin/repr-js corpus list's test262.tsv, the includes from its front matter) as §11.7.1 and
 # §11.7.4 say: out of scope (test/js/features.edn) not recorded; a :pending feature's (Temporal, JS6T's,
 # JSS35 (b)) not recorded, as test/js/census.bash leaves its files out (since JS6.4, which brought Date's directories in: 8 of
-# their files are Temporal's); a JS6 feature's (Intl's; RegExp's none since JS6.3a, whose property escapes that wait for the
-# UCD 17.0.0 fetch run and abort with JS6.3b's reason; Date's none since JS6.4) a :skip row (no JS5
-# rule is left: each slice retired its own, JS5.9 the plan's last notes; a module file runs in mode module, its includes as
+# their files are Temporal's); no row is a :skip (each slice retired its own rule: JS5.9 the plan's last JS5 notes, JS6.2
+# RegExp's features, JS6.3a the property escapes, JS6.4 Date, JS6.5 the last, Intl's features, which no file of the four
+# directories names); a module file runs in mode module, its includes as
 # scripts first, a resolution negative judged by its load's or link's error; a CanBlockIsFalse file not recorded: jsi's
 # main agent can block, JSS39 (a)); else its runs (both modes, onlyStrict, noStrict, raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
 # $DONE printed).
@@ -90,8 +90,7 @@ jsi_check_plan() {
     BEGIN { n = split(oos, o, ","); for (i = 1; i <= n; i++) OOS[o[i]] = 1
             n = split(pend, o, ","); for (i = 1; i <= n; i++) OOS[o[i]] = 1
             k = split(bi, bs, " "); for (i = 1; i <= k; i++) BI["test/" bs[i] "/"] = 1
-            m = split(ex, e, " "); for (i = 1; i <= m; i++) EX["test/language/" e[i] "/"] = 1
-            js6 = "^(Intl.*)$" }
+            m = split(ex, e, " "); for (i = 1; i <= m; i++) EX["test/language/" e[i] "/"] = 1 }
     /^#/ { next }
     $2 != "test" { next }
     { p = $1; g = $3; neg = $4; ntype = $5; f = $7; fl = $8
@@ -103,16 +102,9 @@ jsi_check_plan() {
       for (i = 1; i <= nf; i++) if (fs[i] in OOS) skip = 1
       if (skip) next
       if (fl ~ /(^|,)CanBlockIsFalse(,|$)/) next
-      reason = ""
       async = ($6 != "-" || fl ~ /(^|,)async(,|$)/) ? ",async" : ""
-      for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js6) reason = "JS6: " fs[i]
       if (ntype == "-") ntype = ""
       if (neg == "-") neg = ""
-      if (reason != "") {
-        print "test262:" p "\tskip\t" p "\t-\t-\t" neg "\t" ntype "\t" reason
-        if (g == "sloppy,strict" || g == "?") print "test262-strict:" p "\tskip\t" p "\t-\t-\t" neg "\t" ntype "\t" reason
-        next
-      }
       if (g == "sloppy,strict" || g == "?") { print "test262:" p "\trun\t" p "\tsloppy" async "\t?\t" neg "\t" ntype "\t"
                                                print "test262-strict:" p "\trun\t" p "\tstrict" async "\t?\t" neg "\t" ntype "\t" }
       else if (g == "module" || fl ~ /(^|,)module(,|$)/) print "test262:" p "\trun\t" p "\tmodule" async "\t?\t" neg "\t" ntype "\t"

@@ -270,4 +270,4 @@ coro-release-goroutines slRun "function* w() { yield 0; } w().next(); 0" ; genRe
 coro-goroutine-each slRun "function* w() { yield 0; } w().next(); 0" ; genRelease ; genBase ; slRun "var keep = []; function* g() { yield 1; } for (var i = 0; i < 50; i++) { var it = g(); it.next(); keep.push(it); } 0" ; genGoroutines => 50
 coro-deep-recursion slRun "function* t(n) { if (n > 0) yield* t(n - 1); yield n; } var s = 0; for (var v of t(300)) s += v; s" => 45150
 coro-depth-limit slRun "function* d(n) { yield f(n); } function f(n) { return n == 0 ? 0 : 1 + d(n - 1).next().value; } try { f(100000); 'no throw' } catch (e) { e.constructor.name }" => "RangeError"
-coro-abort-inside slRun "function* g() { yield 1; /\\p{scx=Latn}/u.exec('a'); } var it = g(); it.next(); it.next()" => aborted: JS6: Script_Extensions (JS6.3b, the UCD 17.0.0 fetch)
+coro-property-inside slRun "function* g() { yield 1; yield /\\p{scx=Latn}/u.exec('a')[0]; } var it = g(); it.next(); it.next().value" => "a"

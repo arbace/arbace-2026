@@ -2805,12 +2805,12 @@ covers what.
   Database and CLDR (in jdk26u)" below). `test/js/features.edn` names the features, titles and links of test262's `features.txt`
   at its pin (data). The tables `bin/jsi ucd gen` writes (`arbace/js/ucd.ae`: `go/arbace/js/rt/lib_unicode_data.ae` since JS4.5c,
   its case folding since JS6.1, and `go/arbace/js/rt/lib_unicode_props.ae` since JS6.3a) are generated from the Unicode Character
-  Database 17.0.0 as jdk26u carries it and from UCD 16.0.0's `DerivedNormalizationProps.txt` as `test/scheme/ucd.edn` pins it; the
-  four UCD 17.0.0 files jdk26u lacks (`ucd/ScriptExtensions.txt`, `ucd/DerivedNormalizationProps.txt`, `emoji/emoji-sequences.txt`,
-  `emoji/emoji-zwj-sequences.txt`, from https://www.unicode.org/Public/17.0.0/) are pinned by SHA-256 in `test/js/ucd.edn`, fetched
-  2026-12-11 by the user's OK (JSS24's UCD part) for JS6.3b. All of it is under the Unicode License V3 (its text in the section
-  "ICU4J, the Unicode Character Database and CLDR (in jdk26u)" below; the `license.txt` fetched beside the four files, pinned in
-  `test/js/ucd.edn`, is byte for byte the one `test/scheme/ucd.edn` pins).
+  Database 17.0.0: the files jdk26u carries, and since JS6.3b the four it lacks (`ucd/ScriptExtensions.txt`,
+  `ucd/DerivedNormalizationProps.txt`, `emoji/emoji-sequences.txt`, `emoji/emoji-zwj-sequences.txt`, from
+  https://www.unicode.org/Public/17.0.0/), pinned by SHA-256 in `test/js/ucd.edn`, fetched 2026-12-11 by the user's OK (JSS24's UCD
+  part); until JS6.3b also from UCD 16.0.0's `DerivedNormalizationProps.txt` as `test/scheme/ucd.edn` pins it. All of it is under
+  the Unicode License V3 (its text in the section "ICU4J, the Unicode Character Database and CLDR (in jdk26u)" below; the
+  `license.txt` fetched beside the four files, pinned in `test/js/ucd.edn`, is byte for byte the one `test/scheme/ucd.edn` pins).
 - JS2's TypeScript (doc/js/SPEC.md §9; queue 658): `go/arbace/js/ts.ae` (the grammar TypeScript adds to ECMAScript, its lookaheads
   and speculative parses) and the top-level-await reparse in `go/arbace/js/parser.ae` (typescript-go's `reparseTopLevelAwait`)
   are ports of typescript-go's `internal/parser/parser.go` (github.com/microsoft/typescript-go, tag `typescript/v7.0.2`,
