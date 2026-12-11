@@ -1650,7 +1650,8 @@ rows stay `:js6`.
 - A suspended coroutine whose generator is unreachable is stopped (its stack unwound without running a `finally`, as ECMA-262 never
   resumes it) at the agent's next safe point, and every one left is stopped when the run ends: no goroutine outlives its run.
 - Agents (JS5.6) are goroutines over one shared memory, each with its own realm and register; jsi's main agent can block
-  (`CanBlockIsTrue` runs, `CanBlockIsFalse` a design class: the host's choice, §9.7's [[CanBlock]]).
+  (`CanBlockIsTrue` runs; `CanBlockIsFalse` files are not recorded, the host's choice, §9.7's [[CanBlock]]: JSS39 (a), the user
+  2026-12-11).
 - `test/harness`'s 117 tests (the harness's own) join at JS5.9, as part of "test262 whole".
 
 ### 12.5 Questions for the user
@@ -1873,3 +1874,36 @@ Atomics or AsyncDisposableStack; no row regressed; 31 controls held. The selfche
 that does not follow, Uint8Clamped truncating, "-0" an ordinary key, a DataView read in the wrong order, `set` within one buffer
 copying forward, Float16 truncating, maxByteLength allocated, a short base64 padding accepted). The essential subset adds 66 IDs by
 JS4.6's rule (875 IDs), Math/f16round among its 33 families; realm.txt's census counts 108 intrinsics.
+
+**As built: JS5.6b** (queue 663, 2026-12-11). Shared memory, whole. A SharedArrayBuffer is an ArrayBuffer object over a Shared Data
+Block (rt's `shared.ae`): one 8-byte-aligned allocation that never moves, a growable buffer's maxByteLength reserved up front within
+jsi's 2^28-byte bound and its byte length an atomic that grow advances by compare-and-exchange; each agent's object reads it as
+ArrayBufferByteLength (the witness records, DataView's and the typed arrays' getters, IsTypedArrayFixedLength for a growable
+buffer's views), and ArrayBuffer.prototype's methods and DetachArrayBuffer throw IsSharedArrayBuffer's TypeErrors. `lib_atomics.ae`
+the Atomics object over ValidateIntegerTypedArray, ValidateAtomicAccess and RevalidateAtomicAccess: on a shared block sequentially
+consistent and never torn (sync/atomic on the element's aligned word, an 8- or 16-bit element by compare-and-swap on its 32-bit
+word), plain on an ArrayBuffer; plain accesses may tear, Go's memory safety kept (only bytes race). `waiter.ae` DoWait and
+Atomics.notify: one critical section a block, the waiter lists by byte index in FIFO order; a blocking waiter parks on a channel, a
+timer and the cluster's stop; an async waiter holds its agent's event loop, resolved by its own agent at once and by another through
+an event posted to it, its timeout an event too. jsi's `agents.ae` test262's `$262.agent` (start, broadcast, receiveBroadcast,
+report, getReport, sleep, leaving, monotonicNow): each agent a goroutine of the run's cluster with its own Agent, realm, `$262` and
+unit cache, a broadcast's block given to each agent as a new SharedArrayBuffer object, reports and sources crossing as Go strings;
+the host's setTimeout and event loop. [[CanBlock]] is true; the two `CanBlockIsFalse` files are not recorded (JSS39 (a), the user
+2026-12-11). Before any agent ran, the package-level state of rt, ir and jsi was audited (Go's race detector needs cgo, which no
+build here uses): rt's `built()` table is now made once under a lock and ir's Lookup table by `init`; the rest is immutable after
+init, per agent (a well-known symbol's weak slots are its agent's) or synchronized already. A run's end stops the cluster (a
+waiting, sleeping or running agent aborts at its next wait, sleep or 1,024th step: machine.ae's one edit), takes the main agent's
+waiters and timers away and joins the agents within 10 s; a run blocked past the cluster's wall limit (30 s) is an abort; `jsi
+run-batch --goroutines` counts 1 goroutine before and after the 964 new runs. Two limits: `print` in a started agent is discarded,
+and a started agent's uncaught throw ends it without a report. The plan runs built-ins/SharedArrayBuffer (104 files, 208 rows, every
+one passing) and built-ins/Atomics (378 of 389 files: 9 immutable-arraybuffer out of scope, the 2 above not recorded; 756 rows, 736
+passing, the other 20 its `non-views.js` files, whose helper makes a Date: `:js6`), the agents' runs in shards of their own
+(`JSI_CHECK_AGENT_SHARDS`, default 4), so the level's wall at `--jobs 4` stays 58-60 s (93 s at the default 2 jobs, 85 s before);
+the new directories' 964 runs were identical six times, once beside a whole eval run on the other cores. The eval level: 80,087 rows
+(+964), 73,817 pass (+1,168: the new 944 and 224 rows elsewhere that SharedArrayBuffer had skipped), fail 1,631 (+20), :js5 2,237
+(-238), :js6 4,010 (+34, the non-views files and 14 rows that reached Atomics and now reach Date), :caller-extension 23; no row
+regressed. The selfcheck: `test/js/jsi/shared.txt` (148 cases) and `atomics.txt` (175; `selfcheckatm.ae`'s atmEvents and
+atmCannotBlock), 8,517 cases, 354 controls held (13 new controls with their 13 checks). The essential subset adds 34 IDs of 17
+families by JS4.6's rule (909 IDs), no run with an agent, a sleep or a timer among them. At review, on all eight cores: the
+selfcheck (8,517 cases, 354 controls held), the eval level twice (each the record row for row), the essential subset (909) and
+lower-check passed.
