@@ -440,3 +440,15 @@ _check/mod-link-error modules:mod-link-missing-name self
 _check/mod-load-error modules:mod-load-missing self
 _check/mod-ns-keys modules:mod-ns-keys-sorted self
 _check/mod-cycle-tdz modules:mod-cycle-let-tdz self
+# the iterator helpers (JS5.8's cases, test/js/jsi/iterhelpers.txt): IteratorCloseAll's order, flatMap's inner-then-outer
+# close, take's close at its limit and an argument's validation closing the receiver, each judged against a changed expected
+# value (the iterators closed in list order, the outer before the inner, the limit's step taken as a next, the receiver left
+# open): each must fail, so the case's EXPECTED is what the check compares.
+_control/itr-zip-close-order-changed iterhelpers:itr-zip-return-start-reverse expect "1,2,3"
+_control/itr-flatmap-close-order-changed iterhelpers:itr-flatmap-return-inner-then-outer expect "outer,inner"
+_control/itr-take-limit-as-next iterhelpers:itr-take-closes-at-limit expect "next,next,true"
+_control/itr-validation-left-open iterhelpers:itr-map-not-callable-closes expect "TypeError0"
+_check/itr-zip-close-order iterhelpers:itr-zip-return-start-reverse self
+_check/itr-flatmap-close-order iterhelpers:itr-flatmap-return-inner-then-outer self
+_check/itr-take-limit iterhelpers:itr-take-closes-at-limit self
+_check/itr-validation-closes iterhelpers:itr-map-not-callable-closes self
