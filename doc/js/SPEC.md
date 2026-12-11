@@ -1813,7 +1813,10 @@ their options, `@target` and `@strict`, each option-driven judgment with a contr
 those left (the user, 2026-12-11, through main): **JSS47 (a)**: the 14 `unicodeExtendedEscapes` units n/a, the port following
 typescript-go (no `u` entry, no ES5 target). **JSS48 (a)**: the 4 TS2880 units n/a (typescript-go raises it whatever
 `ignoreDeprecations` says), the 2 `duplicatePackage` units n/a (module resolution is outside a reader's scope). **JSS49 (a)**:
-`:strip-module-emit`'s 2 units n/a, as JSS44 (a). Each reason in `test/js/ts-known.edn` cites its ruling.
+`:strip-module-emit`'s 2 units n/a, as JSS44 (a). Each reason in `test/js/ts-known.edn` cites its ruling. Then on JS5.8's two (the
+user, 2026-12-11, through main): **JSS50 (a)**: QuickJS's `test_json` row n/a (`stack` is outside ECMA-262, `error-stack-accessor`
+stage 3 as the decorators). **JSS51 (a)**: QuickJS's `test_weak_ref` row n/a (it asserts what KeepDuringJob forbids; it holds only
+under QuickJS's reference counting). Both classes, `:quickjs-error-stack` and `:quickjs-refcount`, are `:na`, citing the ruling.
 
 **As built: JSS43-JSS46** (queue 663, 2026-12-11). JSS43 (a) needed nothing: the strip's 39 `invalid-ts` refusals were verdict
 agreements since JSS42. JSS44 (a): the 4 refusals whose tsc emit is invalid JavaScript stay `:strip-known`, their reasons citing the
