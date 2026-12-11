@@ -1977,3 +1977,28 @@ atmCannotBlock), 8,517 cases, 354 controls held (13 new controls with their 13 c
 families by JS4.6's rule (909 IDs), no run with an agent, a sleep or a timer among them. At review, on all eight cores: the
 selfcheck (8,517 cases, 354 controls held), the eval level twice (each the record row for row), the essential subset (909) and
 lower-check passed.
+
+**As built: JS5.7** (queue 663, 2026-12-11). ECMAScript modules, whole. rt's Module Records (`module.ae`): Source Text, Cyclic and
+synthetic ones (a JSON module, CreateDefaultExportSyntheticModule over the realm's JSON.parse); LoadRequestedModules with
+InnerModuleLoading and ContinueModuleLoading (an unsupported attribute key a SyntaxError before the host is asked), Link with
+InnerModuleLinking and InitializeEnvironment, Evaluate with InnerModuleEvaluation, ExecuteModule and top-level await's
+ExecuteAsyncModule (the body on a coroutine as AsyncBlockStart runs one), GatherAvailableAncestors and AsyncModuleExecutionFulfilled
+and Rejected; GetExportedNames and ResolveExport (cycles, ambiguity, indirect entries, `export * as ns`, a re-exported namespace
+import an indirect entry of import name all); GetModuleNamespace and the module namespace exotic object (`namespace.ae`: every
+internal method, a null [[Prototype]], never extensible, @@toStringTag "Module", the exports sorted by code units, [[Get]] of a
+binding in its TDZ a ReferenceError). Lower reads ParseModule's entries into js.module-body's attributes (`lower/module.ae`) and
+keeps every binding of the module scope in a cell that rt makes, in its TDZ, with the record, so that an importer linked first in a
+cycle binds to it: InitializeEnvironment gives each import slot its exporter's own cell (live, immutable, its TDZ the exporter's),
+runs the vars' and the functions' instantiation and stops at js.module-body, whose region ExecuteModule runs; a module a direct eval
+may reach runs both halves in a js.scope-record whose bindings are those cells (`:cell-slots`, PerformEval's module Environment
+Record). import() is EvaluateImportCall with its options' `with` read in order and ContinueDynamicImport, every phase's error a
+rejection; import.meta one object a module with a null prototype (HostGetImportMetaProperties: none). jsi's host (`modhost.ae`):
+HostLoadImportedModule resolves a relative specifier against its referrer's file within the test's directory, one record a file and
+type a realm, `type: "json"` the one type, a missing file, another type or a bare specifier a TypeError; test262's module files run
+in the module goal (their harness as scripts first), a resolution negative judged as a load or link error (`unresolved TYPE`),
+QuickJS's test_cyclic_import.js judged by ECMA-262 (it completes) and its front matter's negative a design class (JSS38 (a)). The
+eval level: 1,845 module rows run, 1,831 pass, two wait for Date, 12 are explicit resource management's; pass 73,817 to 75,649. The
+selfcheck: `test/js/jsi/modules.txt` (309 cases, ops modSrc, modRun, modLoad, modLink, modEval, modState); 10 selfcheck and 13 eval
+controls; the essential subset 909 to 927 IDs. The eval level's wall at `--jobs 6` went from 51 s to 52-53 s. At review: the
+selfcheck (8,826 cases, 364 controls held), the eval level (the record row for row, 44 controls held), the essential subset (927)
+and lower-check passed on all eight cores.
