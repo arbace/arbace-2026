@@ -1,0 +1,157 @@
+(in-ns 'go.arbace.js.rt) ^{:go/comments [[3 1 "// Async functions (ECMA-262 §15.8, §27.7; doc/js/SPEC.md §11.4.4, §12; JS5.2a): an async function's, async arrow's or async"] [4 1 "// method's body runs on a one-shot coroutine as a generator's does (coro.go), FunctionDeclarationInstantiation included."] [5 1 "// [[Call]] makes the function's promise (NewPromiseCapability(%Promise%) of its realm, EvaluateAsyncFunctionBody), starts the"] [6 1 "// body (AsyncFunctionStart, AsyncBlockStart) and returns the promise when the body first suspends or completes; the body's"] [7 1 "// js.generator-start is no suspension (an async function has none at its start: a throw of its instantiation rejects the"] [8 1 "// promise as a throw of its body does). js.await (Await, §27.7.5.3) resolves its operand by %Promise%, gives the promise two"] [9 1 "// reactions that resume the body (fulfilled: the value; rejected: the reason thrown at the await) and suspends; the reaction's"] [10 1 "// job resumes it in the function's realm, and the body's completion settles the promise (its return value resolving it, its"] [11 1 "// throw rejecting it)."] [12 1 "//"] [13 1 "// What holds a suspended async function: its coroutine is in the agent's set (coro.go), and the only thing that can resume it"] [14 1 "// is the awaited promise's reactions, which hold its waiter (asyncWaiter); the frame on the coroutine's stack does not hold the"] [15 1 "// awaited promise (the operand's register is cleared before the await, asyncAwaitNode). When the waiter is collected (the promise"] [16 1 "// never settled and became unreachable), its cleanup queues the coroutine, which the agent stops at its next safe point"] [17 1 "// (JS5.1's release, coroCollected): no finally runs and the function's promise stays pending, as ECMA-262 never resumes it."] [18 1 "// A waiter whose reaction ran has its cleanup stopped first."] [27 1 "// asyncState is an async body's part of its coroutine: the promise AsyncBlockStart settles (its capability's resolve and"] [28 1 "// reject are never exposed: their steps are run directly, in the function's realm)."] [33 1 "// asyncKind is true for an async function's, async arrow's or async method's code."] [45 1 "// asyncStart is [[Call]]'s step for an async function (OrdinaryCallEvaluateBody of EvaluateAsyncFunctionBody, §15.8.4;"] [46 1 "// AsyncFunctionStart, §27.7.5.1; AsyncBlockStart, §27.7.5.2): the promise of the running realm's %Promise% (the function's"] [47 1 "// realm), the body started on a new coroutine and run to its first await or its end; the promise returned."] [67 1 "// asyncSettle is AsyncBlockStart's steps after the body (§27.7.5.2 step 2.e-g) once it completed: its value resolves the"] [68 1 "// function's promise, its throw (in the register) rejects it, in the function's realm."] [84 1 "// asyncWaiter is a suspended await's continuation: the reactions of the awaited promise hold it, and its cleanup releases the"] [85 1 "// coroutine when it is collected unrun."] [91 1 "// resume is the await's fulfilled or rejected closure (§27.7.5.3 steps 3, 5): the body resumed with the value or the"] [92 1 "// reason's throw, then settled when it completed."] [104 1 "// asyncAwait is Await ( value ) (§27.7.5.3) in an async body: PromiseResolve(%Promise%, value) (its throw the await's), the"] [105 1 "// promise's reactions made (PerformPromiseThen without a capability, their closures of the running realm), the body"] [106 1 "// suspended; its value the one the fulfilled reaction sends, or the rejected one's reason thrown."] [125 1 "// asyncWait is Await's steps 2-7: the value resolved to a promise and its reactions made (a throw left in the register). It"] [126 1 "// keeps nothing the suspended body's stack reaches: the promise and the waiter are held by each other alone."] [142 1 "// asyncAwaitNode is js.await's node builder: v1n's, the operand's register cleared before the case runs (the awaited value is the"] [143 1 "// await's alone: lower gives js.await a register no other op reads), so a suspended body's frame does not hold the promise it"] [144 1 "// waits for."]] :go/pos {:name [1 9] :package [1 1]} :go/semis []} (go/file "async.go" :imports [
+
+    ;; Async functions (ECMA-262 §15.8, §27.7; doc/js/SPEC.md §11.4.4, §12; JS5.2a): an async function's, async arrow's or async
+    ;; method's body runs on a one-shot coroutine as a generator's does (coro.go), FunctionDeclarationInstantiation included.
+    ;; [[Call]] makes the function's promise (NewPromiseCapability(%Promise%) of its realm, EvaluateAsyncFunctionBody), starts the
+    ;; body (AsyncFunctionStart, AsyncBlockStart) and returns the promise when the body first suspends or completes; the body's
+    ;; js.generator-start is no suspension (an async function has none at its start: a throw of its instantiation rejects the
+    ;; promise as a throw of its body does). js.await (Await, §27.7.5.3) resolves its operand by %Promise%, gives the promise two
+    ;; reactions that resume the body (fulfilled: the value; rejected: the reason thrown at the await) and suspends; the reaction's
+    ;; job resumes it in the function's realm, and the body's completion settles the promise (its return value resolving it, its
+    ;; throw rejecting it).
+    ;;
+    ;; What holds a suspended async function: its coroutine is in the agent's set (coro.go), and the only thing that can resume it
+    ;; is the awaited promise's reactions, which hold its waiter (asyncWaiter); the frame on the coroutine's stack does not hold the
+    ;; awaited promise (the operand's register is cleared before the await, asyncAwaitNode). When the waiter is collected (the promise
+    ;; never settled and became unreachable), its cleanup queues the coroutine, which the agent stops at its next safe point
+    ;; (JS5.1's release, coroCollected): no finally runs and the function's promise stays pending, as ECMA-262 never resumes it.
+    ;; A waiter whose reaction ran has its cleanup stopped first.
+
+
+    ^{:go/apos {1 [21 2]} :go/pos {:lparen [20 8] :rparen [25 1] :tok-pos [20 1]}} [iter "iter"]
+    ^{:go/apos {1 [22 2]}} [runtime "runtime"]
+
+    ^{:go/apos {1 [24 2]}} [ir "arbace/js/ir"]])
+
+
+
+
+^{:go/pos {:doc [27 1] :tok-pos [29 1]}} (go/type ^{:go/pos {:name-pos [29 6]}} asyncState "asyncState is an async body's part of its coroutine: the promise AsyncBlockStart settles (its capability's resolve and\nreject are never exposed: their steps are run directly, in the function's realm).\n" ^{:go/pos {:lbrace [29 24] :rbrace [31 1] :struct [29 17]}} (struct
+    ^{:tag ^{:go/pos {:star [30 10]}} (* ^{:go/pos {:name-pos [30 11]}} Promise) :go/pos {:name-pos [30 2]}} promise))
+
+
+
+^{:go/apos {6 [42 9]} :go/pos {:doc [33 1] :func [34 1] :lbrace [34 35] :rbrace [43 1] :return [42 2]}} (go/func ^{:go/pos {:name-pos [34 6]}} asyncKind "asyncKind is true for an async function's, async arrow's or async method's code.\n" ^{:tag ^{:go/pos {:name-pos [34 30]}} bool :go/pos {:closing [34 28] :opening [34 15]}} [^{:tag ^{:go/pos {:star [34 19]}} (* ^{:go/pos {:name-pos [34 20]}} FuncCode) :go/pos {:name-pos [34 16]}} fc]
+  ^{:go/pos {:if [35 2] :lbrace [35 15] :rbrace [37 2]}} (when ^{:go/apos {2 [35 11]} :go/pos {:op-pos [35 8]}} (== ^{:go/pos {:name-pos [35 5]}} fc nil)
+    ^{:go/apos {1 [36 10]} :go/pos {:return [36 3]}} (return false))
+
+  ^{:go/pos {:lbrace [38 17] :rbrace [41 2] :switch [38 2]}} (switch ^{:go/pos {:dot [38 11] :name-pos [38 12]}} (.-Kind ^{:go/pos {:name-pos [38 9]}} fc)
+    ^{:go/pos {:case [39 2] :colon [39 45]}} (case ^{:go/apos {0 [39 7] 1 [39 16] 2 [39 31]}} ["async" "async-arrow" "async-method"]
+      ^{:go/apos {1 [40 10]} :go/pos {:return [40 3]}} (return true)))
+
+  false)
+
+
+
+
+
+^{:go/pos {:doc [45 1] :func [48 1] :lbrace [48 44] :rbrace [65 1] :return [64 2]}} (go/func ^{:go/pos {:name-pos [48 6]}} asyncStart "asyncStart is [[Call]]'s step for an async function (OrdinaryCallEvaluateBody of EvaluateAsyncFunctionBody, §15.8.4;\nAsyncFunctionStart, §27.7.5.1; AsyncBlockStart, §27.7.5.2): the promise of the running realm's %Promise% (the function's\nrealm), the body started on a new coroutine and run to its first await or its end; the promise returned.\n" ^{:tag ^{:go/pos {:name-pos [48 38]}} Value :go/pos {:closing [48 36] :opening [48 16]}} [^{:tag ^{:go/pos {:star [48 20]}} (* ^{:go/pos {:name-pos [48 21]}} Agent) :go/pos {:name-pos [48 17]}} ag ^{:tag ^{:go/pos {:star [48 30]}} (* ^{:go/pos {:name-pos [48 31]}} Frame) :go/pos {:name-pos [48 28]}} f]
+  (let [^{:go/pos {:name-pos [49 2] :tok-pos [49 4]}} p ^{:go/pos {:lparen [49 16] :rparen [49 66]}} (^{:go/pos {:name-pos [49 7]}} promAlloc ^{:go/pos {:name-pos [49 17]}} ag ^{:go/pos {:dot [49 29] :lparen [49 39] :name-pos [49 30] :rparen [49 65]}} (.Intrinsic ^{:go/pos {:dot [49 23] :name-pos [49 24]}} (.-Realm ^{:go/pos {:name-pos [49 21]}} ag) ^{:go/pos {:name-pos [49 40]}} IntrinsicPromisePrototype))
+      ^{:go/pos {:name-pos [50 2] :tok-pos [50 6]}} set ^{:go/pos {:dot [50 11] :lparen [50 17] :name-pos [50 12] :rparen [50 18]}} (.coros ^{:go/pos {:name-pos [50 9]}} ag)]
+    ^{:go/pos {:dot [51 5] :lparen [51 11] :name-pos [51 6] :rparen [51 12]}} (.drain ^{:go/pos {:name-pos [51 2]}} set)
+    (let [^{:go/pos {:name-pos [52 2] :tok-pos [52 5]}} co ^{:go/pos {:op-pos [52 8]}} (addr ^{:go/acolon {2 [52 22] 4 [52 34] 6 [52 51] 8 [52 73]} :go/apos {2 [52 19] 4 [52 29] 6 [52 46] 8 [52 68]} :go/pos {:lbrace [52 18] :rbrace [52 98]}} (lit ^{:go/pos {:name-pos [52 9]}} coroutine :set ^{:go/pos {:name-pos [52 24]}} set :realm ^{:go/pos {:dot [52 38] :name-pos [52 39]}} (.-Realm ^{:go/pos {:name-pos [52 36]}} ag) :state ^{:go/pos {:name-pos [52 53]}} coroExecuting :async ^{:go/pos {:op-pos [52 75]}} (addr ^{:go/acolon {2 [52 94]} :go/apos {2 [52 87]} :go/pos {:lbrace [52 86] :rbrace [52 97]}} (lit ^{:go/pos {:name-pos [52 76]}} asyncState :promise ^{:go/pos {:name-pos [52 96]}} p))))]
+      ^{:go/pos {:tok-pos [53 9]}} (set! ^{:go/pos {:dot [53 3] :name-pos [53 4]}} (.-coro ^{:go/pos {:name-pos [53 2]}} f) ^{:go/pos {:name-pos [53 11]}} co)
+      (let [^{:go/pos {:name-pos [54 2] :tok-pos [54 7]}} body ^{:go/pos {:dot [54 16] :lparen [54 21] :name-pos [54 17] :rparen [54 22]}} (.Body ^{:go/pos {:dot [54 11] :name-pos [54 12]}} (.-Code ^{:go/pos {:name-pos [54 10]}} f))]
+        ^{:go/pos {:tok-pos [55 19]}} (set! (values ^{:go/pos {:dot [55 4] :name-pos [55 5]}} (.-next ^{:go/pos {:name-pos [55 2]}} co) ^{:go/pos {:dot [55 13] :name-pos [55 14]}} (.-stop ^{:go/pos {:name-pos [55 11]}} co)) ^{:go/pos {:lparen [55 30] :rparen [55 89]}} (^{:inst [(struct)] :go/pos {:dot [55 25] :name-pos [55 26] :x-pos [55 21]}} iter/Pull ^{:go/pos {:func [55 31] :lbrace [55 63] :rbrace [55 88]}} (fn ^{:go/pos {:closing [55 61] :opening [55 35]}} [^{:tag ^{:go/pos {:func [55 42]}} (func ^{:go/pos {:closing [55 55] :opening [55 46]}} [^{:go/pos {:lbrace [55 53] :rbrace [55 54] :struct [55 47]}} (struct)] [^{:go/pos {:name-pos [55 57]}} bool]) :go/pos {:name-pos [55 36]}} yield] ^{:go/pos {:dot [55 67] :lparen [55 71] :name-pos [55 68] :rparen [55 86]}} (.run ^{:go/pos {:name-pos [55 65]}} co ^{:go/pos {:name-pos [55 72]}} f ^{:go/pos {:name-pos [55 75]}} body ^{:go/pos {:name-pos [55 81]}} yield))))
+        ^{:go/pos {:lbrack [56 10] :rbrack [56 13] :tok-pos [56 15]}} (aset ^{:go/pos {:dot [56 5] :name-pos [56 6]}} (.-live ^{:go/pos {:name-pos [56 2]}} set) ^{:go/pos {:name-pos [56 11]}} co ^{:go/pos {:lbrace [56 25] :rbrace [56 26]}} (lit ^{:go/pos {:lbrace [56 23] :rbrace [56 24] :struct [56 17]}} (struct)))
+        ^{:go/pos {:lparen [57 9] :rparen [57 10]}} (^{:go/pos {:dot [57 4] :name-pos [57 5]}} (.-next ^{:go/pos {:name-pos [57 2]}} co))
+        (let [^{:go/pos {:name-pos [58 2] :tok-pos [58 6]}} out ^{:go/pos {:dot [58 11] :name-pos [58 12]}} (.-out ^{:go/pos {:name-pos [58 9]}} co)]
+          ^{:go/apos {2 [59 11]} :go/pos {:tok-pos [59 9]}} (set! ^{:go/pos {:dot [59 4] :name-pos [59 5]}} (.-out ^{:go/pos {:name-pos [59 2]}} co) nil)
+          ^{:go/pos {:if [60 2] :lbrace [60 14] :rbrace [62 2]}} (when ^{:go/pos {:dot [60 7] :name-pos [60 8]}} (.-ended ^{:go/pos {:name-pos [60 5]}} co)
+            ^{:go/pos {:lparen [61 9] :rparen [61 22]}} (^{:go/pos {:name-pos [61 3]}} delete ^{:go/pos {:dot [61 13] :name-pos [61 14]}} (.-live ^{:go/pos {:name-pos [61 10]}} set) ^{:go/pos {:name-pos [61 20]}} co))
+
+          ^{:go/pos {:lparen [63 13] :rparen [63 35]}} (^{:go/pos {:name-pos [63 2]}} asyncSettle ^{:go/pos {:name-pos [63 14]}} ag ^{:go/pos {:name-pos [63 18]}} co ^{:go/pos {:name-pos [63 22]}} out ^{:go/pos {:dot [63 29] :name-pos [63 30]}} (.-ended ^{:go/pos {:name-pos [63 27]}} co))
+          ^{:go/pos {:name-pos [64 9]}} p)))))
+
+
+
+
+^{:go/pos {:doc [67 1] :func [69 1] :lbrace [69 66] :rbrace [82 1]}} (go/func ^{:go/pos {:name-pos [69 6]}} asyncSettle "asyncSettle is AsyncBlockStart's steps after the body (§27.7.5.2 step 2.e-g) once it completed: its value resolves the\nfunction's promise, its throw (in the register) rejects it, in the function's realm.\n" ^{:go/pos {:closing [69 64] :opening [69 17]}} [^{:tag ^{:go/pos {:star [69 21]}} (* ^{:go/pos {:name-pos [69 22]}} Agent) :go/pos {:name-pos [69 18]}} ag ^{:tag ^{:go/pos {:star [69 32]}} (* ^{:go/pos {:name-pos [69 33]}} coroutine) :go/pos {:name-pos [69 29]}} co ^{:tag ^{:go/pos {:name-pos [69 48]}} Value :go/pos {:name-pos [69 44]}} out ^{:tag ^{:go/pos {:name-pos [69 60]}} bool :go/pos {:name-pos [69 55]}} done]
+  ^{:go/pos {:if [70 2] :lbrace [70 11] :rbrace [72 2]}} (when ^{:go/pos {:op-pos [70 5]}} (not ^{:go/pos {:name-pos [70 6]}} done)
+    ^{:go/pos {:return [71 3]}} (return))
+
+  (let [^{:go/pos {:name-pos [73 2] :tok-pos [73 9]}} caller ^{:go/pos {:dot [73 14] :name-pos [73 15]}} (.-Realm ^{:go/pos {:name-pos [73 12]}} ag)]
+    ^{:go/pos {:tok-pos [74 11]}} (set! ^{:go/pos {:dot [74 4] :name-pos [74 5]}} (.-Realm ^{:go/pos {:name-pos [74 2]}} ag) ^{:go/pos {:dot [74 15] :name-pos [74 16]}} (.-realm ^{:go/pos {:name-pos [74 13]}} co))
+    ^{:go/pos {:else-lbrace [78 9] :else-rbrace [80 2] :if [75 2] :lbrace [75 14] :rbrace [78 2]}} (if ^{:go/pos {:dot [75 7] :name-pos [75 8]}} (.-threw ^{:go/pos {:name-pos [75 5]}} co) ^{:go/pos {:lbrace [75 14] :rbrace [78 2]}} (do
+        ^{:go/apos {2 [76 14]} :go/pos {:tok-pos [76 12]}} (set! ^{:go/pos {:dot [76 5] :name-pos [76 6]}} (.-threw ^{:go/pos {:name-pos [76 3]}} co) false)
+        ^{:go/pos {:lparen [77 16] :rparen [77 49]}} (^{:go/pos {:name-pos [77 3]}} RejectPromise ^{:go/pos {:name-pos [77 17]}} ag ^{:go/pos {:dot [77 29] :name-pos [77 30]}} (.-promise ^{:go/pos {:dot [77 23] :name-pos [77 24]}} (.-async ^{:go/pos {:name-pos [77 21]}} co)) ^{:go/pos {:dot [77 41] :lparen [77 47] :name-pos [77 42] :rparen [77 48]}} (.Catch ^{:go/pos {:name-pos [77 39]}} ag)))
+
+      ^{:go/pos {:lparen [79 19] :rparen [79 45]}} (^{:go/pos {:name-pos [79 3]}} promResolveSteps ^{:go/pos {:name-pos [79 20]}} ag ^{:go/pos {:dot [79 32] :name-pos [79 33]}} (.-promise ^{:go/pos {:dot [79 26] :name-pos [79 27]}} (.-async ^{:go/pos {:name-pos [79 24]}} co)) ^{:go/pos {:name-pos [79 42]}} out))
+
+    ^{:go/pos {:tok-pos [81 11]}} (set! ^{:go/pos {:dot [81 4] :name-pos [81 5]}} (.-Realm ^{:go/pos {:name-pos [81 2]}} ag) ^{:go/pos {:name-pos [81 13]}} caller)))
+
+
+
+
+^{:go/pos {:doc [84 1] :tok-pos [86 1]}} (go/type ^{:go/pos {:name-pos [86 6]}} asyncWaiter "asyncWaiter is a suspended await's continuation: the reactions of the awaited promise hold it, and its cleanup releases the\ncoroutine when it is collected unrun.\n" ^{:go/pos {:lbrace [86 25] :rbrace [89 1] :struct [86 18]}} (struct
+    ^{:tag ^{:go/pos {:star [87 10]}} (* ^{:go/pos {:name-pos [87 11]}} coroutine) :go/pos {:name-pos [87 2]}} co
+    ^{:tag ^{:go/pos {:dot [88 17] :name-pos [88 18] :x-pos [88 10]}} runtime/Cleanup :go/pos {:name-pos [88 2]}} cleanup))
+
+
+
+
+^{:go/pos {:doc [91 1] :func [93 1] :lbrace [93 65] :rbrace [98 1]}} (go/method ^{:go/pos {:name-pos [93 23]}} resume "resume is the await's fulfilled or rejected closure (§27.7.5.3 steps 3, 5): the body resumed with the value or the\nreason's throw, then settled when it completed.\n" ^{:go/pos {:closing [93 63] :opening [93 29] :recv-closing [93 21] :recv-opening [93 6]}} [^{:tag ^{:go/pos {:star [93 9]}} (* ^{:go/pos {:name-pos [93 10]}} asyncWaiter) :go/pos {:name-pos [93 7]}} w ^{:tag ^{:go/pos {:star [93 33]}} (* ^{:go/pos {:name-pos [93 34]}} Agent) :go/pos {:name-pos [93 30]}} ag ^{:tag ^{:go/pos {:name-pos [93 46]}} coroMode :go/pos {:name-pos [93 41]}} mode ^{:tag ^{:go/pos {:name-pos [93 58]}} Value :go/pos {:name-pos [93 56]}} v]
+  ^{:go/pos {:dot [94 11] :lparen [94 16] :name-pos [94 12] :rparen [94 17]}} (.Stop ^{:go/pos {:dot [94 3] :name-pos [94 4]}} (.-cleanup ^{:go/pos {:name-pos [94 2]}} w))
+  (let [^{:go/pos {:name-pos [95 2] :tok-pos [95 5]}} co ^{:go/pos {:dot [95 9] :name-pos [95 10]}} (.-co ^{:go/pos {:name-pos [95 8]}} w)
+      ^{:go/pos {:tok-pos [96 12]}} (values ^{:go/pos {:name-pos [96 2]}} out ^{:go/pos {:name-pos [96 7]}} done) ^{:go/pos {:dot [96 17] :lparen [96 24] :name-pos [96 18] :rparen [96 36]}} (.resume ^{:go/pos {:name-pos [96 15]}} co ^{:go/pos {:name-pos [96 25]}} ag ^{:go/pos {:name-pos [96 29]}} mode ^{:go/pos {:name-pos [96 35]}} v)]
+    ^{:go/pos {:lparen [97 13] :rparen [97 31]}} (^{:go/pos {:name-pos [97 2]}} asyncSettle ^{:go/pos {:name-pos [97 14]}} ag ^{:go/pos {:name-pos [97 18]}} co ^{:go/pos {:name-pos [97 22]}} out ^{:go/pos {:name-pos [97 27]}} done)))
+
+
+^{:go/pos {:func [100 1] :lbrace [100 53] :rbrace [100 83]}} (go/method ^{:go/pos {:name-pos [100 23]}} fulfilled ^{:go/pos {:closing [100 51] :opening [100 32] :recv-closing [100 21] :recv-opening [100 6]}} [^{:tag ^{:go/pos {:star [100 9]}} (* ^{:go/pos {:name-pos [100 10]}} asyncWaiter) :go/pos {:name-pos [100 7]}} w ^{:tag ^{:go/pos {:star [100 36]}} (* ^{:go/pos {:name-pos [100 37]}} Agent) :go/pos {:name-pos [100 33]}} ag ^{:tag ^{:go/pos {:name-pos [100 46]}} Value :go/pos {:name-pos [100 44]}} v] ^{:go/pos {:dot [100 56] :lparen [100 63] :name-pos [100 57] :rparen [100 81]}} (.resume ^{:go/pos {:name-pos [100 55]}} w ^{:go/pos {:name-pos [100 64]}} ag ^{:go/pos {:name-pos [100 68]}} coroNormal ^{:go/pos {:name-pos [100 80]}} v))
+
+^{:go/pos {:func [102 1] :lbrace [102 52] :rbrace [102 81]}} (go/method ^{:go/pos {:name-pos [102 23]}} rejected ^{:go/pos {:closing [102 50] :opening [102 31] :recv-closing [102 21] :recv-opening [102 6]}} [^{:tag ^{:go/pos {:star [102 9]}} (* ^{:go/pos {:name-pos [102 10]}} asyncWaiter) :go/pos {:name-pos [102 7]}} w ^{:tag ^{:go/pos {:star [102 35]}} (* ^{:go/pos {:name-pos [102 36]}} Agent) :go/pos {:name-pos [102 32]}} ag ^{:tag ^{:go/pos {:name-pos [102 45]}} Value :go/pos {:name-pos [102 43]}} v] ^{:go/pos {:dot [102 55] :lparen [102 62] :name-pos [102 56] :rparen [102 79]}} (.resume ^{:go/pos {:name-pos [102 54]}} w ^{:go/pos {:name-pos [102 63]}} ag ^{:go/pos {:name-pos [102 67]}} coroThrow ^{:go/pos {:name-pos [102 78]}} v))
+
+
+
+
+^{:go/pos {:doc [104 1] :func [107 1] :lbrace [107 53] :rbrace [123 1] :return [122 2]}} (go/func ^{:go/pos {:name-pos [107 6]}} asyncAwait "asyncAwait is Await ( value ) (§27.7.5.3) in an async body: PromiseResolve(%Promise%, value) (its throw the await's), the\npromise's reactions made (PerformPromiseThen without a capability, their closures of the running realm), the body\nsuspended; its value the one the fulfilled reaction sends, or the rejected one's reason thrown.\n" ^{:tag ^{:go/pos {:name-pos [107 47]}} Value :go/pos {:closing [107 45] :opening [107 16]}} [^{:tag ^{:go/pos {:star [107 20]}} (* ^{:go/pos {:name-pos [107 21]}} Agent) :go/pos {:name-pos [107 17]}} ag ^{:tag ^{:go/pos {:star [107 30]}} (* ^{:go/pos {:name-pos [107 31]}} Frame) :go/pos {:name-pos [107 28]}} f ^{:tag ^{:go/pos {:name-pos [107 40]}} Value :go/pos {:name-pos [107 38]}} v]
+  (let [^{:go/pos {:name-pos [108 2] :tok-pos [108 5]}} co ^{:go/pos {:dot [108 9] :name-pos [108 10]}} (.-coro ^{:go/pos {:name-pos [108 8]}} f)]
+    ^{:go/pos {:if [109 2] :lbrace [109 34] :rbrace [111 2]}} (when ^{:go/pos {:op-pos [109 15]}} (or ^{:go/apos {2 [109 11]} :go/pos {:op-pos [109 8]}} (== ^{:go/pos {:name-pos [109 5]}} co nil) ^{:go/apos {2 [109 30]} :go/pos {:op-pos [109 27]}} (== ^{:go/pos {:dot [109 20] :name-pos [109 21]}} (.-async ^{:go/pos {:name-pos [109 18]}} co) nil))
+      ^{:go/apos {1 [110 9]} :go/pos {:lparen [110 8] :rparen [110 53]}} (^{:go/pos {:name-pos [110 3]}} fault "js.await outside an async body's coroutine"))
+
+    ^{:go/pos {:lparen [112 11] :rparen [112 21]}} (^{:go/pos {:name-pos [112 2]}} asyncWait ^{:go/pos {:name-pos [112 12]}} ag ^{:go/pos {:name-pos [112 16]}} co ^{:go/pos {:name-pos [112 20]}} v)
+    ^{:go/pos {:if [113 2] :lbrace [113 14] :rbrace [115 2]}} (when ^{:go/pos {:dot [113 7] :name-pos [113 8]}} (.-threw ^{:go/pos {:name-pos [113 5]}} ag)
+      ^{:go/apos {1 [114 10]} :go/pos {:return [114 3]}} (return nil))
+
+    ^{:go/pos {:tok-pos [116 11]}} (set! ^{:go/pos {:dot [116 4] :name-pos [116 5]}} (.-state ^{:go/pos {:name-pos [116 2]}} co) ^{:go/pos {:name-pos [116 13]}} coroSuspendedYield)
+    ^{:go/pos {:dot [117 4] :lparen [117 12] :name-pos [117 5] :rparen [117 13]}} (.suspend ^{:go/pos {:name-pos [117 2]}} co)
+    (let [^{:go/pos {:tok-pos [118 10]}} (values ^{:go/pos {:name-pos [118 2]}} mode ^{:go/pos {:name-pos [118 8]}} x) ^{:go/pos {:dot [118 15] :lparen [118 20] :name-pos [118 16] :rparen [118 21]}} (.take ^{:go/pos {:name-pos [118 13]}} co)]
+      ^{:go/pos {:if [119 2] :lbrace [119 23] :rbrace [121 2]}} (when ^{:go/pos {:op-pos [119 10]}} (== ^{:go/pos {:name-pos [119 5]}} mode ^{:go/pos {:name-pos [119 13]}} coroThrow)
+        ^{:go/pos {:return [120 3]}} (return ^{:go/pos {:dot [120 12] :lparen [120 23] :name-pos [120 13] :rparen [120 25]}} (.ThrowValue ^{:go/pos {:name-pos [120 10]}} ag ^{:go/pos {:name-pos [120 24]}} x)))
+
+      ^{:go/pos {:name-pos [122 9]}} x)))
+
+
+
+
+^{:go/pos {:doc [125 1] :func [127 1] :lbrace [127 51] :rbrace [140 1]}} (go/func ^{:go/pos {:name-pos [127 6]}} asyncWait "asyncWait is Await's steps 2-7: the value resolved to a promise and its reactions made (a throw left in the register). It\nkeeps nothing the suspended body's stack reaches: the promise and the waiter are held by each other alone.\n" ^{:go/pos {:closing [127 49] :opening [127 15]}} [^{:tag ^{:go/pos {:star [127 19]}} (* ^{:go/pos {:name-pos [127 20]}} Agent) :go/pos {:name-pos [127 16]}} ag ^{:tag ^{:go/pos {:star [127 30]}} (* ^{:go/pos {:name-pos [127 31]}} coroutine) :go/pos {:name-pos [127 27]}} co ^{:tag ^{:go/pos {:name-pos [127 44]}} Value :go/pos {:name-pos [127 42]}} v]
+  (let [^{:go/pos {:name-pos [128 2] :tok-pos [128 5]}} pv ^{:go/pos {:lparen [128 22] :rparen [128 66]}} (^{:go/pos {:name-pos [128 8]}} PromiseResolve ^{:go/pos {:name-pos [128 23]}} ag ^{:go/pos {:dot [128 35] :lparen [128 45] :name-pos [128 36] :rparen [128 62]}} (.Intrinsic ^{:go/pos {:dot [128 29] :name-pos [128 30]}} (.-Realm ^{:go/pos {:name-pos [128 27]}} ag) ^{:go/pos {:name-pos [128 46]}} IntrinsicPromise) ^{:go/pos {:name-pos [128 65]}} v)]
+    ^{:go/pos {:if [129 2] :lbrace [129 14] :rbrace [131 2]}} (when ^{:go/pos {:dot [129 7] :name-pos [129 8]}} (.-threw ^{:go/pos {:name-pos [129 5]}} ag)
+      ^{:go/pos {:return [130 3]}} (return))
+
+    (let [^{:go/pos {:tok-pos [132 8]}} (values ^{:go/pos {:name-pos [132 2]}} p ^{:go/pos {:name-pos [132 5]}} ok) ^{:go/pos {:dot [132 13] :lparen [132 14] :rparen [132 23]}} (assert ^{:go/pos {:star [132 15]}} (* ^{:go/pos {:name-pos [132 16]}} Promise) ^{:go/pos {:name-pos [132 11]}} pv)]
+      ^{:go/pos {:if [133 2] :lbrace [133 9] :rbrace [135 2]}} (when ^{:go/pos {:op-pos [133 5]}} (not ^{:go/pos {:name-pos [133 6]}} ok)
+        ^{:go/apos {1 [134 9]} :go/pos {:lparen [134 8] :rparen [134 52]}} (^{:go/pos {:name-pos [134 3]}} fault "PromiseResolve(%Promise%) made no promise"))
+
+      (let [^{:go/pos {:name-pos [136 2] :tok-pos [136 4]}} w ^{:go/pos {:op-pos [136 7]}} (addr ^{:go/acolon {2 [136 22]} :go/apos {2 [136 20]} :go/pos {:lbrace [136 19] :rbrace [136 26]}} (lit ^{:go/pos {:name-pos [136 8]}} asyncWaiter :co ^{:go/pos {:name-pos [136 24]}} co))]
+        ^{:go/pos {:tok-pos [137 12]}} (set! ^{:go/pos {:dot [137 3] :name-pos [137 4]}} (.-cleanup ^{:go/pos {:name-pos [137 2]}} w) ^{:go/pos {:lparen [137 32] :rparen [137 53]}} (^{:inst [asyncWaiter (* coroutine)] :go/pos {:dot [137 21] :name-pos [137 22] :x-pos [137 14]}} runtime/AddCleanup ^{:go/pos {:name-pos [137 33]}} w ^{:go/pos {:name-pos [137 36]}} coroCollected ^{:go/pos {:name-pos [137 51]}} co))
+        ^{:go/pos {:lparen [138 18] :rparen [139 67]}} (^{:go/pos {:name-pos [138 2]}} promAddReactions ^{:go/pos {:name-pos [138 19]}} ag ^{:go/pos {:name-pos [138 23]}} p ^{:go/pos {:op-pos [138 26]}} (addr ^{:go/acolon {2 [138 45] 4 [138 65]} :go/apos {2 [138 40] 4 [138 60]} :go/pos {:lbrace [138 39] :rbrace [138 75]}} (lit ^{:go/pos {:name-pos [138 27]}} promReaction :inner ^{:go/pos {:dot [138 48] :name-pos [138 49]}} (.-fulfilled ^{:go/pos {:name-pos [138 47]}} w) :realm ^{:go/pos {:dot [138 69] :name-pos [138 70]}} (.-Realm ^{:go/pos {:name-pos [138 67]}} ag)))
+          ^{:go/pos {:op-pos [139 3]}} (addr ^{:go/acolon {2 [139 24] 4 [139 37] 6 [139 56]} :go/apos {2 [139 17] 3 [139 26] 4 [139 32] 6 [139 51]} :go/pos {:lbrace [139 16] :rbrace [139 66]}} (lit ^{:go/pos {:name-pos [139 4]}} promReaction :rejects true :inner ^{:go/pos {:dot [139 40] :name-pos [139 41]}} (.-rejected ^{:go/pos {:name-pos [139 39]}} w) :realm ^{:go/pos {:dot [139 60] :name-pos [139 61]}} (.-Realm ^{:go/pos {:name-pos [139 58]}} ag))))))))
+
+
+
+
+
+^{:go/pos {:doc [142 1] :func [145 1] :lbrace [145 67] :rbrace [160 1] :return [146 2]}} (go/func ^{:go/pos {:name-pos [145 6]}} asyncAwaitNode "asyncAwaitNode is js.await's node builder: v1n's, the operand's register cleared before the case runs (the awaited value is the\nawait's alone: lower gives js.await a register no other op reads), so a suspended body's frame does not hold the promise it\nwaits for.\n" ^{:tag ^{:go/pos {:name-pos [145 59]}} builder :go/pos {:closing [145 57] :opening [145 20]}} [^{:tag ^{:go/pos {:func [145 24]}} (func ^{:go/pos {:closing [145 50] :opening [145 28]}} [^{:go/pos {:star [145 29]}} (* ^{:go/pos {:name-pos [145 30]}} Agent) ^{:go/pos {:star [145 37]}} (* ^{:go/pos {:name-pos [145 38]}} Frame) ^{:go/pos {:name-pos [145 45]}} Value] [^{:go/pos {:name-pos [145 52]}} Value]) :go/pos {:name-pos [145 21]}} fn]
+  ^{:go/pos {:func [146 9] :lbrace [146 43] :rbrace [159 2] :return [148 3]}} (fn ^{:tag ^{:go/pos {:name-pos [146 38]}} node :go/pos {:closing [146 36] :opening [146 13]}} [^{:tag ^{:go/pos {:star [146 16]}} (* ^{:go/pos {:name-pos [146 17]}} compiler) :go/pos {:name-pos [146 14]}} c ^{:tag ^{:go/pos {:star [146 30]}} (* ^{:go/pos {:dot [146 33] :name-pos [146 34] :x-pos [146 31]}} ir/Op) :go/pos {:name-pos [146 27]}} op]
+    (let [^{:go/pos {:tok-pos [147 8]}} (values ^{:go/pos {:name-pos [147 3]}} r ^{:go/pos {:name-pos [147 6]}} a) (values ^{:go/pos {:lparen [147 15] :rparen [147 18]}} (^{:go/pos {:name-pos [147 11]}} reg1 ^{:go/pos {:name-pos [147 16]}} op) ^{:go/apos {2 [147 29]} :go/pos {:lbrack [147 28] :rbrack [147 30]}} (aget ^{:go/pos {:dot [147 23] :name-pos [147 24]}} (.-Args ^{:go/pos {:name-pos [147 21]}} op) 0))]
+      ^{:go/pos {:func [148 10] :lbrace [148 29] :rbrace [158 3] :return [157 4]}} (fn ^{:tag ^{:go/pos {:name-pos [148 25]}} Ctl :go/pos {:closing [148 23] :opening [148 14]}} [^{:tag ^{:go/pos {:star [148 17]}} (* ^{:go/pos {:name-pos [148 18]}} Frame) :go/pos {:name-pos [148 15]}} f]
+        ^{:go/pos {:tok-pos [149 9]}} (set! ^{:go/pos {:dot [149 5] :name-pos [149 6]}} (.-op ^{:go/pos {:name-pos [149 4]}} f) ^{:go/pos {:name-pos [149 11]}} op)
+        (let [^{:go/pos {:name-pos [150 4] :tok-pos [150 6]}} x ^{:go/pos {:lbrack [150 15] :rbrack [150 17]}} (aget ^{:go/pos {:dot [150 10] :name-pos [150 11]}} (.-Regs ^{:go/pos {:name-pos [150 9]}} f) ^{:go/pos {:name-pos [150 16]}} a)]
+          ^{:go/apos {3 [151 16]} :go/pos {:lbrack [151 10] :rbrack [151 12] :tok-pos [151 14]}} (aset ^{:go/pos {:dot [151 5] :name-pos [151 6]}} (.-Regs ^{:go/pos {:name-pos [151 4]}} f) ^{:go/pos {:name-pos [151 11]}} a nil)
+          (let [^{:go/pos {:name-pos [152 4] :tok-pos [152 6]}} v ^{:go/pos {:lparen [152 11] :rparen [152 22]}} (go/call ^{:go/pos {:name-pos [152 9]}} fn ^{:go/pos {:dot [152 13] :name-pos [152 14]}} (.-ag ^{:go/pos {:name-pos [152 12]}} f) ^{:go/pos {:name-pos [152 18]}} f ^{:go/pos {:name-pos [152 21]}} x)]
+            ^{:go/pos {:if [153 4] :lbrace [153 18] :rbrace [155 4]}} (when ^{:go/pos {:dot [153 11] :name-pos [153 12]}} (.-threw ^{:go/pos {:dot [153 8] :name-pos [153 9]}} (.-ag ^{:go/pos {:name-pos [153 7]}} f))
+              ^{:go/pos {:return [154 5]}} (return ^{:go/pos {:name-pos [154 12]}} CtlThrow))
+
+            ^{:go/pos {:lbrack [156 10] :rbrack [156 12] :tok-pos [156 14]}} (aset ^{:go/pos {:dot [156 5] :name-pos [156 6]}} (.-Regs ^{:go/pos {:name-pos [156 4]}} f) ^{:go/pos {:name-pos [156 11]}} r ^{:go/pos {:name-pos [156 16]}} v)
+            ^{:go/pos {:name-pos [157 11]}} CtlNormal))))))
