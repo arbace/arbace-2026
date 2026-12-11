@@ -18,6 +18,9 @@
 # first passing run to (built-ins/Map with its Symbol.species, groupBy and prototype, MapIteratorPrototype with its next,
 # Set and SetIteratorPrototype likewise but groupBy, WeakMap, WeakSet, WeakRef and FinalizationRegistry with their prototypes):
 # 38 IDs; its controls are the selfcheck's.
+# JS5.5 (BigInt) added, by the same rule, the runs of the 6 families its BigInt brought a first passing run to
+# (built-ins/BigInt with its asIntN, asUintN, parseInt and prototype, language/literals/bigint): 12 IDs, and
+# test_bigint.js; its controls are the selfcheck's.
 own:call-depth
 own:classes
 own:closures
@@ -29,6 +32,7 @@ own:later
 own:missing
 own:tail-calls
 own:templates
+quickjs:tests/test_bigint.js
 quickjs:tests/test_closure.js
 quickjs:tests/test_language.js
 quickjs:tests/test_loop.js
@@ -66,6 +70,11 @@ test262-strict:test/built-ins/AsyncGeneratorPrototype/next/iterator-result-proto
 test262-strict:test/built-ins/AsyncGeneratorPrototype/return/iterator-result-prototype.js
 test262-strict:test/built-ins/AsyncGeneratorPrototype/throw/length.js
 test262-strict:test/built-ins/AsyncIteratorPrototype/Symbol.asyncIterator/length.js
+test262-strict:test/built-ins/BigInt/asIntN/arithmetic.js
+test262-strict:test/built-ins/BigInt/asUintN/arithmetic.js
+test262-strict:test/built-ins/BigInt/call-value-of-when-to-string-present.js
+test262-strict:test/built-ins/BigInt/parseInt/nonexistent.js
+test262-strict:test/built-ins/BigInt/prototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/Boolean/S15.6.1.1_A1_T1.js
 test262-strict:test/built-ins/Boolean/prototype/S15.6.3.1_A1.js
 test262-strict:test/built-ins/Error/cause_abrupt.js
@@ -370,6 +379,7 @@ test262-strict:test/language/identifier-resolution/S10.2.2_A1_T1.js
 test262-strict:test/language/identifiers/other_id_continue-escaped.js
 test262-strict:test/language/keywords/ident-ref-break.js
 test262-strict:test/language/line-terminators/7.3-15.js
+test262-strict:test/language/literals/bigint/binary-invalid-digit.js
 test262-strict:test/language/literals/boolean/S7.8.2_A1_T1.js
 test262-strict:test/language/literals/null/S7.8.1_A1_T1.js
 test262-strict:test/language/literals/numeric/S7.8.3_A1.1_T1.js
@@ -454,6 +464,11 @@ test262:test/built-ins/AsyncGeneratorPrototype/next/iterator-result-prototype.js
 test262:test/built-ins/AsyncGeneratorPrototype/return/iterator-result-prototype.js
 test262:test/built-ins/AsyncGeneratorPrototype/throw/length.js
 test262:test/built-ins/AsyncIteratorPrototype/Symbol.asyncIterator/length.js
+test262:test/built-ins/BigInt/asIntN/arithmetic.js
+test262:test/built-ins/BigInt/asUintN/arithmetic.js
+test262:test/built-ins/BigInt/call-value-of-when-to-string-present.js
+test262:test/built-ins/BigInt/parseInt/nonexistent.js
+test262:test/built-ins/BigInt/prototype/Symbol.toStringTag.js
 test262:test/built-ins/Boolean/S15.6.1.1_A1_T1.js
 test262:test/built-ins/Boolean/prototype/S15.6.3.1_A1.js
 test262:test/built-ins/Error/cause_abrupt.js
@@ -763,6 +778,7 @@ test262:test/language/identifier-resolution/S10.2.2_A1_T1.js
 test262:test/language/identifiers/other_id_continue-escaped.js
 test262:test/language/keywords/ident-ref-break.js
 test262:test/language/line-terminators/7.3-15.js
+test262:test/language/literals/bigint/binary-invalid-digit.js
 test262:test/language/literals/boolean/S7.8.2_A1_T1.js
 test262:test/language/literals/null/S7.8.1_A1_T1.js
 test262:test/language/literals/numeric/7.8.3-1gs.js

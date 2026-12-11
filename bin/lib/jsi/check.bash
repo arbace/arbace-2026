@@ -9,7 +9,7 @@
 #   check [--record] [--jobs N] [--only LIST | --essential] [--work DIR]
 #                                         the eval level: jsi's own run cases (test/js/jsi/run/NAME.js, the expected output in
 #                                         NAME.out, written from ECMA-262), test262's runs of JS4's directories (below) and
-#                                         QuickJS's three tests (§11.7.2: by their own asserts, a failure naming its test
+#                                         QuickJS's four tests (§11.7.2: by their own asserts, a failure naming its test
 #                                         function), each judged by arbace.js.check on stage 0 by the test's own metadata,
 #                                         with the negative controls of test/js/controls-eval.txt, every row passing or in a
 #                                         class of test/js/divergences-eval.edn, against the record test/js/check-eval.edn
@@ -23,14 +23,15 @@
 # unescape, and RegExp's, its RegExpStringIteratorPrototype and Annex B's RegExp, made ahead without the matcher). Each
 # file's runs planned from its metadata (bin/repr-js corpus list's test262.tsv, the includes from its front matter) as §11.7.1 and
 # §11.7.4 say: out of scope (test/js/features.edn) not recorded; module, a JS5 or JS6 built-in's feature a :skip row
-# (async iteration runs since JS5.2b, private names since JS5.3); else its runs (both modes, onlyStrict, noStrict,
+# (async iteration runs since JS5.2b, private names since JS5.3, BigInt since JS5.5, a file of BigInt and a JS5.6
+# feature skipped by that feature); else its runs (both modes, onlyStrict, noStrict,
 # raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
 # $DONE printed).
-# QuickJS's test_language.js, test_closure.js and test_loop.js (quickjs:tests/FILE) read in place from Go's module cache at
-# the C crop's pin (jscorp_quickjs_root). The work (default .tmp/jsi/check): plan.tsv, JOBS shards of the runs (default 2)
-# each one jsi run-batch (fresh agent and realm a run) under ulimit -v 4 GiB and a CPU limit (JSI_CHECK_SHARD_CPU, 1200 s;
-# the runs a stopped shard left each retried alone under JSI_CHECK_RUN_CPU, 60 s), out.tsv, results.edn, summary.txt. Out of
-# every key: bin/lib/jsi/ is the crop's script library.
+# QuickJS's test_language.js, test_closure.js, test_loop.js and test_bigint.js (quickjs:tests/FILE) read in place from Go's
+# module cache at the C crop's pin (jscorp_quickjs_root). The work (default .tmp/jsi/check): plan.tsv, JOBS shards of the runs
+# (default 2) each one jsi run-batch (fresh agent and realm a run) under ulimit -v 4 GiB and a CPU limit (JSI_CHECK_SHARD_CPU,
+# 1200 s; the runs a stopped shard left each retried alone under JSI_CHECK_RUN_CPU, 60 s), out.tsv, results.edn, summary.txt.
+# Out of every key: bin/lib/jsi/ is the crop's script library.
 
 jsi_check_usage() { sed -n '4,21p' "$root/bin/lib/jsi/check.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
@@ -48,7 +49,8 @@ jsi_check_excluded=""
 # Number, Math, the global functions and values, RegExp without its matcher and its string iterator, JS4.5d's Proxy; JS4.6:
 # Annex B's Array, String, escape and unescape, the rest of §11.7.4's, and Annex B's RegExp beside built-ins/RegExp; not
 # built-ins/Iterator, the iterator helpers, JS5's, nor annexB/built-ins/Date and TypedArrayConstructors, JS6's and JS5's; JS5.1:
-# GeneratorFunction and GeneratorPrototype; JS5.2a: Promise and AsyncFunction)
+# GeneratorFunction and GeneratorPrototype; JS5.2a: Promise and AsyncFunction; JS5.4: the keyed collections and managed
+# memory; JS5.5: BigInt)
 jsi_check_builtins="built-ins/Object built-ins/Function built-ins/Error built-ins/NativeErrors built-ins/AggregateError
 built-ins/ThrowTypeError built-ins/Boolean built-ins/Symbol built-ins/Reflect annexB/built-ins/Object annexB/built-ins/Function
 annexB/language built-ins/eval built-ins/Array built-ins/ArrayIteratorPrototype built-ins/String built-ins/StringIteratorPrototype
@@ -58,9 +60,9 @@ built-ins/Infinity built-ins/NaN built-ins/undefined built-ins/RegExp built-ins/
 annexB/built-ins/Array annexB/built-ins/String annexB/built-ins/escape annexB/built-ins/unescape annexB/built-ins/RegExp
 built-ins/GeneratorFunction built-ins/GeneratorPrototype built-ins/Promise built-ins/AsyncFunction built-ins/AsyncGeneratorFunction built-ins/AsyncGeneratorPrototype built-ins/AsyncIteratorPrototype built-ins/AsyncFromSyncIteratorPrototype
 built-ins/Map built-ins/MapIteratorPrototype built-ins/Set built-ins/SetIteratorPrototype built-ins/WeakMap built-ins/WeakSet
-built-ins/WeakRef built-ins/FinalizationRegistry"
+built-ins/WeakRef built-ins/FinalizationRegistry built-ins/BigInt"
 # QuickJS's tests the record runs (§11.7.2), quickjs:tests/FILE
-jsi_check_quickjs="test_closure.js test_language.js test_loop.js"
+jsi_check_quickjs="test_closure.js test_language.js test_loop.js test_bigint.js"
 
 # jsi_check_plan T262: the plan, ID<TAB>KIND<TAB>PATH<TAB>MODE<TAB>INCLUDES<TAB>NEG-PHASE<TAB>NEG-TYPE<TAB>REASON (KIND run or
 # skip), sorted by ID
@@ -72,7 +74,7 @@ jsi_check_plan() {
     BEGIN { n = split(oos, o, ","); for (i = 1; i <= n; i++) OOS[o[i]] = 1
             k = split(bi, bs, " "); for (i = 1; i <= k; i++) BI["test/" bs[i] "/"] = 1
             m = split(ex, e, " "); for (i = 1; i <= m; i++) EX["test/language/" e[i] "/"] = 1
-            js5 = "^(BigInt|explicit-resource-management|TypedArray|resizable-arraybuffer|" \
+            js5 = "^(explicit-resource-management|TypedArray|resizable-arraybuffer|" \
                   "SharedArrayBuffer|DataView|ArrayBuffer|Atomics|" \
                   "Float16Array|(Big)?(Ui|I)nt(8|16|32|64)(Clamped)?Array|Float(16|32|64)Array|iterator-helpers|" \
                   "iterator-sequencing|joint-iteration|Atomics\\..*|" \
@@ -108,7 +110,7 @@ jsi_check_plan() {
       else if (g == "raw") print "test262:" p "\trun\t" p "\traw" async "\t?\t" neg "\t" ntype "\t"
       else print "test262:" p "\trun\t" p "\tsloppy" async "\t?\t" neg "\t" ntype "\t"
     }' "$list" | LC_ALL=C sort > "$work/plan0.tsv"
-  # QuickJS's three tests (§11.7.2), read in place at the C crop's pin in Go's module cache: one run each, judged by their
+  # QuickJS's four tests (§11.7.2), read in place at the C crop's pin in Go's module cache: one run each, judged by their
   # own asserts (mode quickjs: no harness, sloppy; the outcome names the top-level call the exception left through)
   local qjs f
   qjs=$(jscorp_quickjs_root)
