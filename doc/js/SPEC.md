@@ -2747,7 +2747,10 @@ AOT check by shape. Under JSS58 (a) JS9's exit covers them; under (c) they wait 
   and `jsi run`'s Temporal.Now.timeZoneId() is the host zone's current offset as an offset identifier (`+01:00`) unless it is
   UTC; (b) as (a), with `jsi run` reading the host's named zone through Go's `time` and the system's zoneinfo (not a pin: only
   `jsi run`, never a check); (c) every IANA zone from tzdata pinned by SHA-256 (a fetch, the user's word; intl402's Temporal files
-  would need it, which JSS8 (a) leaves out). *Recommended: (a)*: the scope JSS8 (a) set, no fetch, every record host-free.
+  would need it, which JSS8 (a) leaves out). *Recommended: (b)*: JSS54 (b)'s rule carried over to Temporal. Date already takes
+  the host's named zone in `jsi run` through Go's `time.Local` (rt's `dtHostZone`), so under (a) `new Date()` and `Temporal.Now`
+  would name different zones in one run and disagree after the next transition. (b) costs named-zone offsets and disambiguation
+  over Go's zone in JS6T.4, which no test262 file checks; there is no fetch, and every record stays host-free as under (a).
   Blocks only JS6T.4's Now in `jsi run`.
 - **JSS64 test/staging at JS6T's exit** (JSS56 (a) put its revisit there). (a) Still out, revisited at JS12 with the row; (b)
   the 86 files outside `staging/sm` (by `find` at the pin, `staging/Temporal`'s 2 among them) recorded, classed where they
