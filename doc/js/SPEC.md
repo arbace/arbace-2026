@@ -2430,3 +2430,198 @@ u-lastindex-on-trail unchanged. The eval level: 83,364 rows, 83,337 pass, 27 in 
 four), no reason "JS6: ", 52 controls held; dtoa's and normalize's corners: none left. The essential subset by JS4.6's rule:
 1,014 IDs (no new family; own:later out). Selfcheck 10,995 cases (7 of Intl's absence), 452 controls (Intl judged present). JS6T
 re-estimated at 10-16 working days, JS7 at 6-10.
+
+## 14. JS9: AOT (write-ahead)
+
+**Write-ahead** (queue 663, 2026-12-11, before any of JS9's code; the order of JS6T and JS9 is JSS58's, §14.6): JS9's slices, each
+with what it adds, what it brings into the AOT record, its controls and its estimate, then the build cost measured on a sample
+(§14.2), the design decisions (§14.3), the cell and the independence fact (§14.4), the check's wall (§14.5) and the questions
+(§14.6). The design around them is §11's: the dialect (§11.2), the machine's nodes over heap frames (§11.4), the cases and their
+shape (§11.6), the records and the judge (§11.7). Each slice lands as JS4's, JS5's and JS6's did: its check green against its
+record, every row passing or in a class, its controls failing as they must, this section brought in step with an "As built"
+paragraph, the seven keys unchanged (every new path under `arbace_crop_paths`' JavaScript lines, §11.9). The order: the staged
+definitions first (the emitter reads what they generate, and the eval record must not move), then js2g, then the runner and judge
+on shards of runs, then the unit of build the cost asks for (shapes), then the single executable, then the exit.
+
+### 14.1 The slices
+
+| slice | adds | brings into the AOT record | controls | estimate |
+|---|---|---|---|---:|
+| **JS9.1** the staged definitions generated | `arbace.js.cases gen` (JSS30 (c)): from the table (`go/arbace/js/ir`'s, `test/js/dialect.edn`) and the 125 cases' Go forms (`go/arbace/js/rt/ops_*.ae`, 76 `make_static_*`), the interpreter's half, `rt/nodes.ae` (its 125 lines, generated equal to today's hand-written file, so the machine and the eval record do not move), and the emitter's half, `rt/aot_cases.ae`: an exported entry a case (`AOTCase_binary`, its statics' maker `AOTStatic_binary`, its signature's kind: arity, results, regions, `:throws`), which js2g calls from another package; `check` makes both again and compares them as data with the committed files | none (the eval record unchanged: `bin/jsi check`'s rows equal before and after, its wall within 5%) | a node line dropped from the committed table; a case's parameters reordered; an entry for a case that does not exist; a static maker missing (each must fail `check`) | 1-2 |
+| **JS9.2** js2g | `go/arbace/js/aot` (package `aot`, Go forms beside `lower`, JSS31 (a)'s place): a unit's dialect to Go text, a Go function a `js.func` (registers Go locals; a function of more than 500 ops cut into Go functions of 500 with its registers in the frame's array, §14.2), each op its case called through its entry with its statics made once when the unit is attached, a region a Go function literal the case calls (one discipline, §11.6: `js.if`, `js.loop`, `js.try` are cases), steps counted where the machine counts them (back-edges and calls) so the step limit and the call depth abort as at eval; a registry keyed by the unit's key (`MakeUnitKey`: its text, goal and strictness) with the unit's shape (functions, ops, regions); `rt.NewUnitCode` attaches a registered unit's functions after checking the shape, else the unit runs on the machine; `jsi js2g LIST OUT` | jsi's own run cases (`own:`) and QuickJS's four at AOT | a unit attached to a changed text (the shape check refuses it); a case's entry swapped for another's (the own cases fail) | 3-5 |
+| **JS9.3** the runner and the judge | `bin/jsi check --aot` (`bin/lib/jsi/aot.bash`): the eval level's plan (§11.7.4) unchanged, each run's units lowered, js2g'd and built into programs of shards of runs (K = 100, two builds at once, `-p 2`; the harness's files compiled once into a package of their own a file, cached by key), each shard's program run as `run-batch` runs (a fresh agent and realm a run), its outcome line with one more field: the functions entered on the machine whose unit was known at build (`interp-static`); `arbace.js.check aot`: the eval verdict, case for case, and the AOT rule (a run with `interp-static` above 0 is no pass); `test/js/check-aot.edn`, `test/js/divergences-aot.edn`, `test/js/controls-aot.txt`; the programs removed after their runs, their Go cache a directory of its own, removed at the end | every row of the eval record: 74,844 runs built and run; the 8,484 parse negatives judged by the front end's rejection (js2g refuses them: no program, §14.3); the 36 others (QuickJS's, `own:`) | eval's controls run by the AOT programs; `as-interpreted` (a run's program with its functions not attached: passes on the machine, must be refused by the AOT rule); `stale-shape` (a program attached to a unit lowered differently: refused, run on the machine, must be refused); `_check/` lines (the same runs attached) | 2-3 |
+| **JS9.4** the unit of build by shape | WAS50 (a)'s way: a function's Go is a function of its shape alone (its ops, operands, results, regions and the attributes that choose a case's path: `:op`, `:kind`, `:tdz`, `:strict`, `:mapped`, `:tail`), every other attribute read from the unit's statics at attach; `ShapeKey` (the first 16 bytes of a SHA-256 with a shape version); slices of runs (about 5,000) each one program holding the shapes its runs need, a shape written once a slice; a unit whose shapes the program lacks runs on the machine and fails the AOT rule | the same record, built by shape (the record must not change: the rows equal byte for byte) | the shape control (two functions of one key with different case-path attributes must not share a key); `as-interpreted` by shape | 2-3 |
+| **JS9.5** the single executable | JSS21 (a), as JSS61 rules (§14.6): a JavaScript or TypeScript program (`js/`, TypeScript stripped by jsi's strip) built by js2g into one static executable with rt and the linked machine (`eval`, `Function`), its entry a module or a script; samples `test/js/programs/` (a script, a module graph, a generator and an async function, a TypeScript file), each run judged by its stated output; a program that does not parse must not build | none (a sample is not test262; the samples' runs are recorded beside, `test/js/programs-results.edn`) | a sample run against another's output (must fail); `bad-js` built (must fail) | 1-2 |
+| **JS9.6** JS9's exit | the record whole: every row the eval verdict and no `interp-static`, or in a class of `divergences-aot.edn`; the essential subset `test/js/essential-aot.txt` (JS4.6's rule over the AOT record); on the row branch the cell's `:until "JS9"` removed and independence's AOT stage 1 (§14.4); JS6T's re-estimate with its AOT verdicts (JSS58) | every row passing or in a design or n/a class | all of the above held together | under 1 |
+
+**JS9, estimated**: 10-16 working days, the slices' sum (the survey's 10-18 at §15, JSS30 (c)'s 2-4 for the definitions' discipline
+inside it: §11.6 built the cases to the shape from JS4 on, so JS9.1 generates what exists).
+
+### 14.2 The build cost, measured (2026-12-11, 21:14-21:27 UTC)
+
+On the Mac VM (aarch64), 4 CPUs (0-3), `GOMAXPROCS=4`, TamaGo's go1.27.1 with rt, js and lower in its build cache, jsi's forms at
+b440065c4; every time from busybox's `/usr/bin/time -v` or `date +%s%N`. A throwaway prototype (not committed): jsi's printed module
+(`bin/jsi build`'s) with its host and `run-batch`'s body as a library, and two kinds of program. **I**, the compiled interpreter at
+first (the survey's §7): the runs' sources as Go strings, run by the machine linked in. **E**, the emitter's proxy: I, plus each
+run's dialect (`jsi lower`) emitted as Go, a Go function a `js.func`, an op a call of a stand-in case of its arity and an abrupt
+test, registers Go locals, statics package values, regions flattened (about 4.6 lines an op); the harness's 43 files in both modes
+emitted once into a package of their own (214,316 lines: 6.5 s wall, 19.2 s of CPU, 2.42 GB peak). The sample: every 817th run of
+the eval plan's test262 runs under `test/language` and `test/built-ins` (100 runs: 54 and 46; sloppy 43, strict 43, async 13,
+module 1; 7 parse negatives), and every 81st for the shards of 200 and 1,000. Each build `go build -p 4 -buildvcs=false -trimpath`,
+one after another, or four at once with `-p 1`. Every program's 100 verdicts equal `jsi run-batch`'s on the same runs.
+
+| build | wall | CPU | peak RSS | binary | Go cache |
+|---|---:|---:|---:|---:|---:|
+| I, a program a run (link only) | 0.110 s (0.052 s a program four at once) | 0.155 s | 120 MB | 8.3 MB | +39 KB |
+| E, a program a run (73 ops, 336 lines on average) | 0.217 s (0.094 s a program four at once) | 0.308 s | 205 MB | 23.9 MB | +110 KB |
+| E, a shard of 10 / 50 / 100 runs | 0.27 / 0.49 / 0.79 s | 0.39 / 0.90 / 1.60 s | 203-284 MB | 24-26 MB | +63-66 KB a run |
+| E, a shard of 200 (12,000-13,300 ops, no large function) | 1.10-1.26 s | 2.25-2.81 s | 310-451 MB | 27.9 MB | |
+| E, a shard of 200 holding one function of 7,597 ops | 31.8 s | 50.4 s | 4.88 GB | 35.8 MB | |
+| E, a shard of 200 or 1,000 holding one function of 24,988 ops | out of memory at 8 GiB (gc's register allocation) | | | | |
+| E cut every 500 ops, registers in the frame's array: a shard of 200 | 1.41-1.58 s (6.78 s with the 24,988) | 3.5-4.1 s | 0.5-0.65 GB (1.83 GB) | 27.7 MB | |
+| the same, the 24,988-op file alone | 10.5 s | 35 s | 2.70 GB | 35.2 MB | |
+
+About 0.19 ms of CPU an op with registers as locals, 0.29 ms in the frame's array, 0.85 ms an op of a function over 500 ops cut
+into pieces (gc's SSA is superlinear in a function's values). A run costs the same however it is built: a shard of 100 runs in
+one process in 1.61 s (16 ms a run, 68 MB), one process a run 1.70 s, `jsi run-batch` 1.61 s; the eval check: 12.6 ms of jsi a run,
+500 s of wall for 83,355 runs.
+
+**The corpus**, lowered whole (`jsi lower --batch` over the eval plan's 83,328 test262 runs, four processes, 8 s): 74,844 units
+(8,484 parse negatives have none; 39,053 files have a run that is not one), 235,963 functions, 7,227,250 ops. Ops a unit: median
+50, 99th percentile 419, 99.9th 7,615, the largest 49,970; the largest function a unit: median 34, 99th percentile 341, the largest
+24,988. 361 units hold a function over 500 ops, and 2,052,405 ops (28%): `language/identifiers`' start- and part-unicode files,
+RegExp's generated property escapes, the shift operators' tables. **By shape** (a function's ops, operands, results and regions,
+its attributes and locations left out): 24,097 shapes of 235,963 functions (10%), 1,844,624 ops (26%); over 500 ops, 178 shapes
+(668,711 ops) of 421 functions.
+
+**Projected** for the whole record (74,844 runs built and run) on this host:
+
+| unit of build | build on 4 cores | runs | 4 cores | 8 cores | Go cache |
+|---|---|---:|---:|---:|---:|
+| a program a file (39,053) | 39,053 x 0.094 s = 61 min, the 361 large units about 10 min more | 5.3 min | 75-80 min | about 40 min | about 4.3 GB |
+| shards of 100-200 runs, the large units in shards of their own, cut | 74,483 units x 16 ms = 1,190 s of CPU, 5-6 min; the large 1,740 s of CPU, 8-10 min | 5.3 min | 20-25 min | 12-14 min | about 4.9 GB |
+| by shape, slices of runs | 1.18 M ops x 0.19 ms + 0.67 M x 0.85 ms = about 800 s of CPU, 4-5 min | 5.3 min | 10-12 min | 6-7 min | about 1.3 GB |
+
+The projections take the proxy's volume (about 4.6 lines an op); js2g's code, with its regions as function literals and its
+statics, may be two to three times larger, which scales the shard and shape rows and leaves the program row (link-bound) about as
+it is. A program a file is ruled out by its link alone: 39,053 links of a 24 MB executable. The shapes save three quarters of the
+compile and most of the cache.
+
+### 14.3 Decided here (design choices, each argued)
+
+- **The staged definitions are the cases that exist** (JSS30 (c)). Every op of the table (125) has its case in rt's `ops_*.ae` (125
+  `op_NAME`, 76 `make_static_NAME`: the other 49 have no statics), held to §11.6's shape by `arbace.js.cases` since JS4.2b: its
+  parameters the agent, the frame, its statics, its operands and its regions, nothing else reached: F1 (a)'s `defnode` written
+  as a Go function: one text the two halves read. JS9.1 makes both halves generated from it, in the way of F7.3's
+  `CompilerNodes.ae` (`test/c2j/gen_nodes.ae`, `bin/generated-check`): `arbace.js.cases gen` writes `rt/nodes.ae` (the interpreter's
+  half: a builder a signature, `nodes[ir.Binary] = v2(make_static_binary, op_binary)`) and `rt/aot_cases.ae` (the emitter's half: an
+  exported entry a case and a static maker, with its signature's kind as data js2g reads); `check` makes them again and compares.
+  The first generated `nodes.ae` must equal the hand-written one as forms, so the machine is unchanged and the eval record cannot
+  move: no case's text is touched. Rejected: definitions in Arbace (`defnode` forms from which the Go is printed: the cases are
+  already Go forms, checked, and a second text would be a second semantics); a hand-written emitter's table (what F7 removed).
+- **What js2g emits a function**: `func F_KEY_SYM(ag *rt.Agent, f *rt.Frame) rt.Ctl`, the machine's frame unchanged (slots, cells,
+  captures, `this`, the arguments, the records: the frame is the dialect's state, and a compiled function and the machine must call
+  each other); the registers Go locals, an op the call of its case's entry with its operands, its statics (`*static_NAME`, made once
+  at attach from the op's attributes, an array indexed by the op's number) and its regions; a region a Go function literal of the
+  machine's `Region` type, so the case runs it as the machine's node does; the throw test after every `:throws` op (`if
+  ag.Abrupt() { return rt.CtlThrow }`); `Ctl` returned as the machine's node returns it (break, continue, return, tail call,
+  throw). A function of more than 500 ops is cut into Go functions of at most 500, its registers in the frame's array: measured,
+  one Go function of 7,597 values takes 31.8 s and 4.9 GB, one of 24,988 exhausts 8 GiB, cut they take 10.5 s and 2.7 GB (§14.2).
+  The cases are called, not inlined (JSS60): the emitter's gain at JS9 is the dispatch and the register traffic the machine's
+  closures pay, not a second copy of each case's body.
+- **Where js2g lives**: Go forms in jsi (`go/arbace/js/aot`), run by `jsi js2g`, writing Go source that TamaGo's go builds, as lower
+  is (JSS31 (a)) and as wai's w2g and mliri's m2g are: no stage-0 process meets 7.2 million ops, and the Go is the build's
+  intermediate, never committed. Rejected: js2g in Arbace writing Go forms printed by repr/go (Clojure's c2j route): the forms of
+  every test's Go through repr/go's printer would cost more than the build.
+- **`eval` and `new Function` in an AOT program**: the machine is linked in (the survey's §7): a unit made at run time (an eval's
+  code, a `Function` body, `$262.evalScript`, a realm's scripts) is lowered and run by the machine, as at eval; its functions are
+  counted apart (`interp-dynamic`) and allowed. A unit whose text was known at build (the test, its harness files, its module
+  graph's files and fixtures) must run attached: its functions entered on the machine are `interp-static`, which the AOT rule
+  refuses. The registry is keyed by the unit's key (the text's digest, the goal, the strictness), so an eval's code never matches
+  a static unit (its goal is eval's).
+- **Generators and async functions at AOT**: the same coroutine (§11.4.4). `js.generator-start`'s case starts the body on
+  `iter.Pull`'s coroutine whether the body is the machine's nodes or a compiled Go function: the body is a `Region` either way,
+  `js.yield` and `js.await` switch with the frame left on the heap, and nothing is split into a state machine (§11.4.4's rejected
+  regenerator's way). The suspended coroutines are released at a run's end as at eval.
+- **The unit of build**: shards of runs first (JS9.3: K = 100-200, two builds at once; 20-25 minutes for the record on 4 cores),
+  then shapes (JS9.4: 10-12 minutes, a quarter of the compile and of the cache), if JSS59 rules (a). A program a file is ruled out
+  by its links (75-80 minutes). A both-mode file's two runs are two units (their dialects differ) in one shard.
+- **The record and its judge**: `test/js/check-aot.edn`, one row a run with the eval record's IDs (§11.7.3's format, the reader
+  `:asm-rows`), RESULT and REASON as at eval; `arbace.js.check aot` judges each outcome by the run's own metadata exactly as `eval`
+  does (one judge, the same code), then the AOT rule: `interp-static` above 0 is a failure, REASON `interpreted: N functions of
+  UNIT`. A parse negative has no program: js2g's front end is the eval level's, it rejects the text, and the row is judged by that
+  rejection, as at eval (8,484 rows; the AOT pipeline's first stage is the reading). Classes `test/js/divergences-aot.edn`
+  (goi's format): eval's `:na` classes carried over by their IDs (`:caller-extension`, QuickJS's four), any AOT-only class with its
+  decision. The record must equal the eval record's verdicts case for case: `bin/jsi check --aot` lists every ID whose AOT result
+  differs from `check-eval.edn`'s (none at the exit).
+- **The controls** (`test/js/controls-aot.txt`, wai's format): every eval control run by the AOT programs (the judge is shared,
+  so each must fail as at eval); `as-interpreted` (WAS's: a run's program with `rt.AOTDisable` set, so it passes on the machine,
+  must be refused); `stale-shape` (a registry entry for a unit whose text differs by one character: refused at attach, run on the
+  machine, must be refused); `wrong-case` (a program whose `js.binary` entry is `js.set`'s: its run must fail its own verdict);
+  and `_check/` lines (the same subjects attached, which must pass).
+- **The caches**: the programs are removed after their runs (24-50 MB each); the Go cache of the build is a directory of its own
+  (`.tmp/jsi/aot/gocache`, rt, js and lower kept, the shards' packages trimmed after the run: 4.9 GB by shards, 1.3 GB by shape),
+  so the AOT check never grows the gate's Go cache.
+
+### 14.4 The cell and the independence fact
+
+On the row branch (doc/js/ROW.md §1; main's at JS12), `[:js :aot]` keeps the source JS9 leaves it, with `:until "JS9"` removed at
+JS9.6: `bin/jsi check --aot` (test262 at AOT, js2g's Go built by TamaGo's go, the same verdicts as eval case for case, a run that
+entered a function of a unit known at build on the machine no pass), unit "runs", reader `:asm-rows :class-of :reason`, file
+`test/js/check-aot.edn`, classes `test/js/divergences-aot.edn` with `:kind-map {:pending :deferred}` as eval's; a second source
+`:role :beside`, the single executable's samples (`test/js/programs-results.edn`, unit "programs") when JS9.5 lands. The cell's
+completeness is the eval cell's (the same rows, the same n/a classes) when every row agrees; it moves the row's completeness from
+75.0 to 100 and maturity's "four cells recorded" from 75 to 100. `test/crops/independence.edn`'s `:aot` becomes:
+
+    {:score 1 :tool "js2g (go/arbace/js/aot, run by jsi js2g) and TamaGo's go; bin/jsi check --aot" :host []
+     :why "Arbace's own compiler from the js dialect to Go, its cases rt's own (the staged definitions, JSS30 (c)), built by the
+           seed's toolchain alone; the runs judged by test262's own metadata and asserts, as at eval; no engine, no tool"
+     :evidence ["bin/lib/jsi/aot.bash: jsi js2g, then TamaGo's go build of the shard's program"
+                "bin/lib/jsi/aot.bash: arbace_tool -m arbace.js.check aot"]
+     :steps []}
+
+Its `:steps` (and the other four stages') name JS12's steps (§14.7), until when crops-score prints them UNVERIFIED as today.
+
+### 14.5 The check's wall and its essential subset
+
+From §14.2 on this host: the whole record by shards about 20-25 minutes on 4 cores and 12-14 on 8; by shape about 10-12 and 6-7;
+the peak a build of a shard of 200 (0.3-0.65 GB) or of a large unit cut (2.7 GB), two at once at most, so the step declares 6 GiB
+(`:mem-gib`) and is not heavy. The eval check beside it: 500 s on 4 cores. The **essential subset** (`test/js/essential-aot.txt`,
+JS4.6's rule over the AOT record: about 1,014 IDs, the eval subset's): its units in about six shards of 200 (about 1.2 s each),
+the harness's packages from the cache (built once: 6.5 s and 2.42 GB as one package, so JS9.3 builds one package a harness file,
+each a fraction of that), its runs about 17 s of CPU: about one minute cold and under 3 GiB, the crops tier's bound (JS12).
+
+### 14.6 Questions for the user
+
+- **JSS58 The order of JS6T and JS9** (JSS35 (b) placed JS6T between JS6 and JS9). (a) Keep that order: JS6T, then JS9; (b) JS9
+  first, then JS6T with its AOT verdicts, both before the milestone's tag; (c) JS9 first, the tag with Temporal's files still
+  `:pending` (stated in the tag's record), JS6T after the tag. *Recommended: (b)* if the tag can wait for both, else (c).
+  What bears on it, measured and estimated here: JS9 is 10-16 working days (§14.1) and JS6T 10-16 (JS6.5's re-estimate, §13);
+  JS9's work is independent of Temporal's (the AOT check runs whatever the plan holds), so under (b) Temporal's rows enter the AOT
+  record with no slice of their own when JS6T lands: its 4,627 files are about 12% of the 39,053 files built, about 1-3 more
+  minutes of the AOT check (§14.2's rates), and JS6T's exit asks its rows to agree at both levels. Under (a) the AOT cell, 25 of
+  the row's completeness, waits for JS6T; under (c) the tag's completeness is the same as (b)'s on the recorded rows, with
+  Temporal's 4,627 files neither recorded nor classed.
+- **JSS59 The unit of an AOT build** (§14.2, §14.3). (a) Shards of runs at JS9.3, then shapes at JS9.4 (WAS50 (a)'s way): the
+  record in about 10-12 minutes on 4 cores, 1.3 GB of Go cache; (b) shards of runs only: 20-25 minutes, 4.9 GB, JS9.4 dropped (2-3
+  days less); (c) a program a file, the survey's §7 as first written: 75-80 minutes, 39,053 links. *Recommended: (a)*: the whole
+  record fits a night's crop share without a rotation, and the cache stays small. Blocks JS9.4.
+- **JSS60 Inlining the cases** (§11.6's full emitter: a case's Go forms inlined at each op, its statics as constants, its regions
+  as the region's code). (a) Call the cases at JS9 (§14.3), inlining a later speed slice measured against the called form; (b)
+  inline at JS9, the emitted code compiled inside rt (m2g's way: rt is rebuilt with each program's file, measured at 1.17 s of
+  wall and 2.93 s of CPU a build), the cases' Go forms read as data by `arbace.js.cases`; (c) never. *Recommended: (a)*: the
+  called form already removes the machine's dispatch, keeps one copy of every case, and builds 2-3 times less Go; (b) is the
+  route to speed once a measure asks for it. Blocks nothing.
+- **JSS61 The single executable** (JSS21 (a); JS9.5). REAP7's `bin/arbace-go --build-program` with a `js/` directory changes
+  `bin/arbace-go` and `bin/lib/program.bash`, which `gate_key` hashes: a key window (two Go-hosted builds, about 3-4 hours), which
+  §11.9 rules out for the crop's line. (a) At the next key window: `--build-program` with `js/` and mixed programs (an Arbace
+  namespace calling a JS module); (b) now on the crop's side, `bin/jsi program DIR` (a JavaScript or TypeScript program built by
+  js2g into one static executable with rt alone, no Arbace runtime, no key), REAP7's `js/` at a key window later; (c) out of JS9,
+  at JS11 with the Bun layer. *Recommended: (b)*: the AOT pipeline's user-facing end without a key move; the mixed programs wait
+  for a window as every runtime change does. Blocks JS9.5.
+- **JSS62 The AOT check in the gate** (JS12's fragment, §14.7). (a) The whole record nightly in the crop's chain (10-12 minutes by
+  shape on 4 cores; 6 GiB), the essential subset in the crops tier; (b) GT8.4's rotation, a seventh a night (2-4 minutes), the
+  whole weekly; (c) weekly only. *Recommended: (a)* if JSS59 (a), else (b): a JavaScript crop share (JSS25 (a), about 35 minutes
+  nightly) holds eval's 8-9 minutes and AOT's 10-12 whole. Blocks nothing before JS12.
+
+JSS58 blocks the order of JS9 and JS6T, not JS9.1-JS9.3, which neither order changes; JSS59 blocks JS9.4, JSS61 JS9.5.
