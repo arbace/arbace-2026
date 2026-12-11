@@ -109,6 +109,20 @@
 ;; ---------------------------------------------------------------------------------------------------------------
 ;; plan
 
+(def ^:private controls-files ["test/js/controls-read.txt" "test/js/controls-print.txt"])
+
+(defn- control-lines
+  "the negative controls' lines, ID SUBJECT MODE [ARG] (# a comment), of test/js/controls-read.txt (the read level's: mutated,
+  negative, fixture, verdict) and controls-print.txt (the print level's: strip-perturbed, without T, invalid-js-cut CODE,
+  invalid-ts-cut CODE); a _control/ line must be caught (judged a failure), a _check/ line (mode self) must pass"
+  []
+  (for [path controls-files
+        :when (.exists (java.io.File. ^String path))
+        ^String l (lines-of path)
+        :let [l (.trim l)]
+        :when (and (seq l) (not (.startsWith l "#")))]
+    (vec (.split l " " 4))))
+
 (defn- features-scope [path]
   (let [m (read-string (js/slurp-text path))]
     (set (keys (:out-of-scope m)))))
@@ -172,17 +186,20 @@
               (if (and (= corpus "arbace-own") (= kind "case"))
                 (test-case)
                 (do (add corpus path "script" file "either" path) (add corpus path "module" file "either" path))))))))
-    ;; the negative controls: a file's :full print compared with a mutated copy of the original; a file that reads,
-    ;; presented as a negative test
-    (let [[c p g f] (or (first (filter #(= "ok" (nth % 4)) cases))
-                        (let [f (str work "/control.js")]
-                          (js/spit-text f "// a file of the check's own, when no case is expected to read\nvar a = [1, 2];\n")
-                          ["control" "control.js" "script" f]))]
-      (add "control" (str "mutated:" p) g f "control-mutated" "")
-      (add "control" (str "negative:" p) g f (if (#{"ts" "dts"} g) "TS1005" "SyntaxError") ""))
-    ;; with TypeScript's cases a third: a unit's strip against a perturbed mirror
-    (when-let [[c p g f] (first (filter #(and (= "ok" (nth % 4)) (= "ts" (nth % 2))) cases))]
-      (add "control" (str "strip:" p) g f "control-strip" ""))
+    ;; the negative controls, test/js/controls-read.txt's and controls-print.txt's lines whose subject is a planned case: those
+    ;; that run are cases of the corpus control (mutated: the subject's :full print compared with a mutated copy of its text;
+    ;; negative: the subject, which reads, presented as a negative test; strip-perturbed: its strip against a perturbed mirror;
+    ;; without T: against the mirror without its transform T), the others the judge's (control-lines)
+    (let [by-subject (into {} (for [[c p g f] cases] [(str c ":" p) [g f]]))]
+      (doseq [[id subject mode arg] (control-lines)
+              :let [[g f] (by-subject subject)]
+              :when g]
+        (case mode
+          "mutated" (add "control" id g f "control-mutated" subject)
+          "negative" (add "control" id g f (if (#{"ts" "dts"} g) "TS1005" "SyntaxError") subject)
+          "strip-perturbed" (add "control" id g f "control-strip" subject)
+          "without" (add "control" id g f (str "control-without:" arg) subject)
+          nil)))
     (js/spit-text (str work "/cases.tsv")
                   (apply str (map-indexed (fn [i [c p g f e gr]] (row i c p g f e gr)) cases)))
     (js/spit-text (str work "/classed.tsv") (str classed))
@@ -204,12 +221,13 @@
   "a TypeScript case's strip (§9.5): jsi's (WORK/strip/ID.dump) against the mirror's, arbace.repr.js.strip, on the read forms
   f: [STATUS DETAIL DIGEST GOAL], STATUS stripped (the two equal, their :lines print in WORK/stripped/ID.js, DIGEST the
   canonical text's, GOAL the one JavaScript reads it in: module with an import or an export, else script), strip-error (both refuse it, DETAIL the message), differ or crash; a control's mirror perturbed (an empty statement
-  appended to the program)"
-  [work id f control?]
+  appended to the program, expect control-strip; or the mirror without a transform, control-without:T, binding strip's *without*)"
+  [work id f expect]
   (try
     (let [g (js/read-dump (js/slurp-text (str work "/strip/" id ".dump")))
-          m (try (let [m (strip/strip f)]
-                   (if control?
+          without (when (.startsWith ^String expect "control-without:") #{(keyword (subs expect 16))})
+          m (try (let [m (binding [strip/*without* (or without #{})] (strip/strip f))]
+                   (if (= expect "control-strip")
                      (let [[k l & more] (rest m)] (apply list (first m) k (conj l (list 'js/EmptyStatement)) more))
                      m))
                  (catch arbace.lang.ExceptionInfo e (list 'js/error 'StripError (.getMessage e))))]
@@ -238,7 +256,7 @@
             r (try
                 (let [f (js/read-dump (js/slurp-text (str work "/dump/" id ".dump")))]
                   (when (and (= goal "ts") (not (js/error? f)))
-                    (let [[s d g gl] (strip-case work id f (= expect "control-strip"))]
+                    (let [[s d g gl] (strip-case work id f expect)]
                       (.append ss (row id s (.replace ^String d "\n" " ") g (or gl "")))))
                   (if (js/error? f)
                     ["rejected" (str (second f) (when-let [c (js/opt f :code)] (str " TS" c)) ": " (nth f 2)) ""]
@@ -348,6 +366,29 @@
   [table msg near codes]
   (first (for [en (invalid-js-entries table msg near) [c _] (sort-by key (:codes en)) :when (contains? codes (str c))] (str c))))
 
+(defn- strip-errors-text
+  "test/js/ts-strip-errors.edn's text from the judge's strip rows: the units both strippers refuse (strip-error), [UNIT MESSAGE]
+  pairs, and those whose refusal is a construct tsc rejects (invalid-ts), [UNIT MESSAGE CODE]"
+  ^String [srows]
+  (let [unit #(str (first %) ":" (second %))
+        q #(pr-str (str %))
+        refused (sort-by unit (filter #(= "strip-error" (nth % 3)) srows))
+        agreed (sort-by unit (filter #(= "invalid-ts" (nth % 3)) srows))]
+    (str ";; The strip's refusals (doc/js/SPEC.md §9.5, §9.6; bin/repr-js check typescript, written by its --record from the passing\n"
+         ";; run that recorded test/js/ts-results.edn): every TypeScript unit both strippers refuse with the same (js/error StripError\n"
+         ";; \"message\"), by typescript:CASE|UNIT with its message. :strip-errors, the result strip-error (the record's :strip \"strip-error\"\n"
+         ";; count): the constructs the strip does not lower and tsc accepts, the decorators' (n/a, JSS42 (i)) and the rest; :invalid-ts,\n"
+         ";; the result invalid-ts (JSS42, the user 2026-12-11): a construct tsc rejects, the code test/js/ts-invalid-js.edn's :strip\n"
+         ";; pairs with the message last. The REAP row's adapter (bin/repr-js reap-rows, test/js/reap_rows.ae) classes each by its message\n"
+         ";; (test/js/divergences-print.edn). A case's units are named by their file name, and one case has two units named file3.ts, so\n"
+         ";; the lists are vectors, not maps. Read with the Clojure reader.\n"
+         "{:strip-errors\n [\n"
+         (apply str (for [r refused] (str "  [" (q (unit r)) " " (q (nth r 4)) "]\n")))
+         " ]\n :invalid-ts\n [\n"
+         (apply str (for [r agreed :let [[_ msg code] (re-matches #"(.*) \(tsc: TS(\d+)\)" (nth r 4))]]
+                      (str "  [" (q (unit r)) " " (q msg) " " code "]\n")))
+         " ]}\n")))
+
 (defn judge
   "every case against its expectation: WORK/results.tsv (CORPUS PATH GOAL VERDICT DETAIL) and WORK/summary.edn; RECORD (a
   path, or -) written when record is \"record\", else held to it; exit status 0 when every case passes or is known and the
@@ -374,6 +415,7 @@
                       "ok" (if (= k :read) :pass :fail)
                       "control-mutated" (if (= k :read) :control-passed :control-held)
                       "control-strip" (if (= "differ" (first (strip-out id))) :control-held :control-passed)
+                      ("control-without:ns-patterns") (if (= "differ" (first (strip-out id))) :control-held :control-passed)
                       "either" :either
                       (if (= k :rejected)
                         (if (expected-rejection? e x) (if (= c "control") :control-passed :pass) :fail)
@@ -415,38 +457,70 @@
         ;; the code of the table's pair that a stripped print's rejection o (strip-out's) has on the unit p, or nil
         pair-code (fn [tbl o p] (when (and (= "reread" (first o)) (ts-errors p))
                                   (invalid-js-code tbl (js-message (second o)) (nth o 2) (unit-codes p))))
-        srows (for [[id c p g _ e] cases
-                    :when (not= c "control")
-                    :let [o (strip-out id)]
-                    :when o]
-                (cond (pair-code table o p)
-                      [c p g "invalid-js" (str (second o) " (tsc: TS" (pair-code table o p) ")")]
-                      (and (= "reread" (first o)) (strip-known (str c ":" p)))
-                      [c p g "known" (str (second o) " (" (strip-known (str c ":" p)) ")")]
-                      :else [c p g (first o) (second o)]))
-        ;; the negative control of the invalid-js judge: the first invalid-js unit that one code of its tsc errors pairs and others do
-        ;; not, judged against the table with that code removed from its entries: it must fail (the judge must not pass a unit
-        ;; on any other error of tsc's)
-        inv-control (first (for [[id c p g _ e] cases
-                                 :when (not= c "control")
-                                 :let [o (strip-out id)]
-                                 :when (and o (pair-code table o p))
-                                 :let [ens (set (invalid-js-entries table (js-message (second o)) (nth o 2)))
-                                       paired (set (filter (unit-codes p) (for [en ens [k _] (:codes en)] (str k))))]
-                                 :when (and (= 1 (count paired)) (seq (remove paired (unit-codes p))))
-                                 :let [cut (update table :pairs
-                                                   (fn [ps] (map #(if (ens %) (update % :codes dissoc (Long/parseLong (first paired))) %) ps)))]]
-                             ["control" (str "invalid-js:" p) "ts" (if (pair-code cut o p) "control-passed" "control-held")
-                              (str "judged on TS" (apply str (interpose ",TS" (sort (remove paired (unit-codes p))))) " without TS" (first paired))]))
-        all (concat all0 (when inv-control [inv-control]))
-        sbad (remove #(#{"pass" "strip-error" "invalid-js" "known"} (nth % 3)) srows)
+        ;; a strip both strippers refuse is classed invalid-ts when tsc reports, on the unit, a code the table's :strip pairs with
+        ;; the refusal's message: the construct the strip does not lower is one tsc rejects (JSS42, the user 2026-12-11)
+        strip-code (fn [tbl o p] (when (and (= "strip-error" (first o)) (ts-errors p))
+                                   (first (for [en (:strip tbl) :when (= (:strip en) (second o))
+                                                [c _] (sort-by key (:codes en)) :when (contains? (unit-codes p) (str c))]
+                                            (str c)))))
+        files (into {} (for [[id c p g f] cases] [(str c ":" p) f]))
+        ;; a unit in the deferred-imports proposal (`import defer`, `import.defer`; features.edn's import-defer, out of the pin):
+        ;; its strip not recorded, classed import-defer (§14)
+        defer? (fn [c p] (when-let [f (files (str c ":" p))]
+                           (boolean (re-find #"\bimport\s*(\.\s*)?defer\b" (js/slurp-text f)))))
+        srows0 (for [[id c p g _ e] cases
+                     :when (not= c "control")
+                     :let [o (strip-out id)]
+                     :when o]
+                 (cond (pair-code table o p)
+                       [c p g "invalid-js" (str (second o) " (tsc: TS" (pair-code table o p) ")")]
+                       (strip-code table o p)
+                       [c p g "invalid-ts" (str (second o) " (tsc: TS" (strip-code table o p) ")")]
+                       (and (#{"reread" "strip-error"} (first o)) (not (strip-known (str c ":" p))) (defer? c p))
+                       [c p g "import-defer" (second o)]
+                       (and (#{"reread" "strip-error"} (first o)) (strip-known (str c ":" p)))
+                       [c p g "known" (str (second o) " (" (strip-known (str c ":" p)) ")")]
+                       :else [c p g (first o) (second o)]))
+        defer-out (for [r srows0 :when (= "import-defer" (nth r 3))] [(first r) (second r) "import-defer" (str "strip: " (nth r 4))])
+        srows (remove #(= "import-defer" (nth % 3)) srows0)
+        ;; the judge's negative controls (control-lines' read modes fixture and verdict, print modes invalid-js-cut and
+        ;; invalid-ts-cut): the subject judged without the rule or the pair it passes by, which must fail it; and the _check/
+        ;; lines, the subject's own row, which must pass
+        by-subject (into {} (for [[id c p g f e gr] cases :when (not= c "control")] [(str c ":" p) [id c p g f e gr]]))
+        srow-of (into {} (for [r srows] [(str (first r) ":" (second r)) r]))
+        row-of (into {} (for [r rows :when (not= "control" (first r))] [(str (first r) ":" (second r)) r]))
+        cut-codes (fn [tbl k code] (update tbl k (fn [es] (map #(update % :codes dissoc (Long/parseLong code)) es))))
+        jcontrols (for [[cid subject mode arg] (control-lines)
+                        :let [[id c p g f e gr] (by-subject subject)]
+                        :when (and id (#{"fixture" "verdict" "invalid-js-cut" "invalid-ts-cut" "self"} mode))
+                        :let [o (strip-out id)
+                              caught (case mode
+                                       ;; the fixture judged as a test: its group rejected in either goal fails
+                                       "fixture" (= :rejected-all (either-verdicts gr))
+                                       ;; a unit that passes by its rejection, judged as if its baselines had no parse error
+                                       "verdict" (and (= :rejected (first (outs id))) (not (expected-rejection? "ok" (second (outs id)))))
+                                       "invalid-js-cut" (boolean (and o (pair-code table o p) (not (pair-code (cut-codes table :pairs arg) o p))))
+                                       "invalid-ts-cut" (boolean (and o (strip-code table o p) (not (strip-code (cut-codes table :strip arg) o p))))
+                                       "self" (contains? #{"pass" "invalid-js" "invalid-ts"}
+                                                         (nth (or (if (.startsWith ^String cid "_check/strip") (srow-of subject) (row-of subject))
+                                                                  [nil nil nil "missing"]) 3)))]]
+                    (if (= mode "self")
+                      ["control" cid g (if caught "check-passed" "check-failed") (str mode " " subject)]
+                      ["control" cid g (if caught "control-held" "control-passed") (str mode " " subject (when arg (str " " arg)))]))
+        all (concat all0 jcontrols)
+        sbad (remove #(#{"pass" "strip-error" "invalid-js" "invalid-ts" "known"} (nth % 3)) srows)
         strip-stale (remove (set (for [r srows :when (= "known" (nth r 3))] (str (first r) ":" (second r)))) (keys strip-known))
         known? (fn [[c p g v]] (contains? known (str c ":" p)))
-        bad (remove #(or (#{"pass" "control-held"} (nth % 3)) (known? %)) all)
-        known-hit (filter #(and (not (#{"pass" "control-held"} (nth % 3))) (known? %)) all)
+        bad (remove #(or (#{"pass" "control-held" "check-passed"} (nth % 3)) (known? %)) all)
+        known-hit (filter #(and (not (#{"pass" "control-held" "check-passed"} (nth % 3))) (known? %)) all)
         known-stale (remove (set (map #(str (first %) ":" (second %)) known-hit)) (keys known))
         controls (filter #(= "control" (first %)) all)
-        classed (concat (map tsv (lines-of (str work "/classed.tsv"))) fixtures-out)
+        classed (concat (map tsv (lines-of (str work "/classed.tsv"))) fixtures-out defer-out)
+        ;; a control line whose subject is in a corpus the run planned but is not a case of it (a stale subject)
+        planned (set (for [[id c] cases :when (not= c "control")] c))
+        unplanned (for [[cid subject] (control-lines)
+                        :when (and (planned (first (.split ^String subject ":" 2))) (not (by-subject subject)))]
+                    cid)
         count-by (fn [xs f] (into (sorted-map) (frequencies (map f xs))))
         summary {:cases (count all)
                  :by-corpus (into (sorted-map) (for [[c xs] (group-by first (remove #(= "control" (first %)) all))]
@@ -464,15 +538,23 @@
     (when (> (count bad) 40) (println (str "repr-js check: ... and " (- (count bad) 40) " more (" work "/results.tsv)")))
     (doseq [k known-stale] (println (str "repr-js check: known but passing or not run: " k)))
     (doseq [k strip-stale] (println (str "repr-js check: strip known but passing or not run: " k)))
+    (doseq [k unplanned] (println (str "repr-js check: control whose subject is not a planned case: " k)))
+    (doseq [r controls :when (not (#{"control-held" "check-passed"} (nth r 3)))]
+      (println (str "repr-js check: CONTROL NOT CAUGHT " (apply str (interpose " " r)))))
     (println (str "repr-js check: " (pr-str summary)))
     (let [rec (cond-> {:by-corpus (:by-corpus summary) :classed (:classed summary) :known (:known summary)}
                 (:strip summary) (assoc :strip (:strip summary)))
-          ok (and (empty? bad) (empty? sbad) (every? #(= "control-held" (nth % 3)) controls)
-                  (= (count controls) (+ (count (filter #(= "control" (second %)) cases)) (if inv-control 1 0))) (>= (count controls) 2))]
+          ok (and (empty? bad) (empty? sbad) (empty? unplanned) (every? #(#{"control-held" "check-passed"} (nth % 3)) controls)
+                  (>= (count (filter #(= "control-held" (nth % 3)) controls)) 2))]
       (cond (= record "record")
             (if ok
               (do (js/spit-text record-path (str ";; bin/repr-js check --record (doc/js/SPEC.md §8): the round trip's counts by corpus and verdict\n"
                                                  (with-out-str (prn rec))))
+                  ;; with TypeScript's strip, its refusals by unit (test/js/ts-strip-errors.edn: the REAP row's adapter classes each by
+                  ;; its message, bin/repr-js reap-rows)
+                  (when (seq srows)
+                    (js/spit-text "test/js/ts-strip-errors.edn" (strip-errors-text srows))
+                    (println "repr-js check: recorded test/js/ts-strip-errors.edn"))
                   (println (str "repr-js check: recorded " record-path)))
               (println "repr-js check: not recorded: the check fails"))
             (and ok (not= record-path "-") (.exists (java.io.File. ^String record-path)))

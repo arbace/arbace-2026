@@ -412,4 +412,30 @@
   ["setter should have exactly one param" 1118 "several accessors of one name: another aspect"]
   ["setter should have exactly one param" 2300 "a duplicate name: another construct of the unit"]
   ["using declarations are not allowed at the top level of a script" 2850 "the initializer's type, not the top-level using"]
-  ["using declarations are not allowed directly in a case clause" 2854 "top-level await using needs the module option: the case clause is not its cause"]]}
+  ["using declarations are not allowed directly in a case clause" 2854 "top-level await using needs the module option: the case clause is not its cause"]]
+ ;; the strip's refusals tsc rejects (JSS42, the user 2026-12-11; queue 663): a refusal both strippers give, its message :strip, passes as
+ ;; invalid-ts when tsc reports, on the unit, a code of the entry, the construct the strip does not lower being one tsc rejects (each
+ ;; code with tsc's message and what the two describe, as :pairs). The decorators' refusals are n/a (JSS42 (i)) and not here.
+ :strip
+ [{:strip "a parameter property's pattern"
+   :codes {1187 ["A parameter property may not be declared using a binding pattern." "a parameter property declared with a pattern"]
+           1317 ["A parameter property cannot be declared using a rest parameter." "a parameter property declared as a rest parameter"]}}
+  {:strip "an export of ImportDeclaration"
+   :codes {1191 ["An import declaration cannot have modifiers." "export import ... from: an import declaration with the export modifier"]}}
+  {:strip "an export of TSExportAssignment"
+   :codes {1120 ["An export assignment cannot have modifiers." "export export = ...: an export assignment with the export modifier"]}}
+  {:strip "export = in a namespace"
+   :codes {1063 ["An export assignment cannot be used in a namespace." "export = inside a namespace"]
+           1231 ["An export assignment must be at the top level of a file or module declaration." "export = inside a namespace or a block"]}}
+  {:strip "export specifiers in a namespace"
+   :codes {1194 ["Export declarations are not permitted in a namespace." "export { ... } inside a namespace"]}}
+  {:strip "an enum member's computed name"
+   :codes {2452 ["An enum member cannot have a numeric name." "an enum member named by a number or a computed numeric literal"]
+           18024 ["An enum member cannot be named with a private identifier." "an enum member named #x"]}}
+  {:strip "an import call whose arguments an ImportExpression cannot hold"
+   :codes {1325 ["Argument of dynamic import cannot be spread element." "import(...args)"]}}
+  {:strip "TSEmptyBodyFunctionExpression where the strip does not lower it"
+   :codes {1005 ["'{0}' expected." "an accessor without a body: '{' expected where its body starts (the only parse code of the two units, on the accessor)"]}}
+  {:strip "a 'use strict' directive in a function whose parameters are not simple (an early error since ES2016)"
+   :codes {1346 ["This parameter is not allowed with 'use strict' directive." "a non-simple parameter of a function whose body is strict by its directive"]
+           1347 ["'use strict' directive cannot be used with non-simple parameter list." "the directive in a function with a non-simple parameter list"]}}]}

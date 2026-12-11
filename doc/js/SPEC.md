@@ -415,10 +415,19 @@ names and reserved words replaced by `$`) to the tsc codes that state the same i
 two describe; a pair stands only when tsc's message describes the construct JavaScript rejects. JavaScript's "Unexpected token" names
 no construct, so its entries tell them by `:near`, a regular expression found in the rejected line of the stripped print. The judge
 is the unit's, not the line's (the stripped print's lines are not the original's): a paired code on another line of the unit
-satisfies it. The table's `:refused` lists the pairs seen on the units and not accepted, with the reason. Four negative controls
-must fail: a unit's `:full` print against a mutated original, a unit that reads presented as rejected with TS1005, a unit's strip
-against a perturbed mirror (an empty statement appended), and the first `invalid-js` unit that one code pairs and other codes of tsc's
-do not, judged against the table with that code removed. The counts, the strip's among them, are `test/js/ts-results.edn`'s.
+satisfies it. The table's `:refused` lists the pairs seen on the units and not accepted, with the reason. A refusal both strippers
+give is classed `invalid-ts` when tsc reports, on the unit, a code the table's `:strip` pairs with the refusal's message: the construct
+the strip does not lower is one tsc rejects (JSS42, queue 663); the decorators' refusals stay `strip-error` (n/a, JSS42 (i)), and
+`:strip-known` holds a refusal too (tsc's own emit invalid JavaScript, with the reason). A unit whose source uses the deferred-imports
+proposal (`import defer`, `import.defer`; features.edn's import-defer, outside the pin) has its strip classed `import-defer`, not
+recorded (§6's rule for an excluded feature). The negative controls are data (queue 663): `test/js/controls-read.txt` (the read level's: a mutated original, a
+unit that reads presented as rejected, a fixture judged without JSS40's rule, a unit that passes by its rejection judged as if its
+baselines had none) and `test/js/controls-print.txt` (the print level's: the strip against a perturbed mirror, against the mirror without
+a transform, an `invalid-js` or `invalid-ts` unit judged without its pair's code), `ID SUBJECT MODE [ARG]` a line, as the other crops';
+the check runs or judges each line whose subject is one of its cases, a `_control/` line must be caught and a `_check/` line pass, and
+a line whose subject is not a case of a planned corpus fails it. The counts, the strip's among them, are `test/js/ts-results.edn`'s;
+`--record` also writes `test/js/ts-strip-errors.edn`, the units of `strip-error` and `invalid-ts` with their messages (the REAP
+row's adapter classes each).
 
 ## 10. The page build (JS3)
 
@@ -1722,8 +1731,23 @@ and TC39's decorators are stage 3, outside the pin, JSS7 (a)); (ii) the 49 other
 apps are in scope), each with a repro case and a control, `'use strict'` over non-simple parameters and empty-body function
 expressions classed first: where TypeScript itself reports the error, a verdict agreement, not a transform (§9.5, §9.6). Two classes
 no ruling names follow the existing rules (main, 2026-12-11): reject-stricter's 12 are JS2's to fix (accept what typescript-go's
-parser accepts), and of the strip's 12 known units the 5 in `import defer` (stage 3) are not recorded (§14's rule) and the other 7
+parser accepts), and of the strip's 12 known units the 5 in `import defer` (stage 3) are not recorded (§6's rule for an excluded feature) and the other 7
 fixed (the strip chooses script or module as tsc does).
+
+**As built: the read level's rulings** (queue 663, 2026-12-11). JSS40 (a): the 30 fixtures classed "fixture" by the judge's rule, every
+other fixture recorded. JSS41 (a): the verdict rule (§9.4), and JS2's 9 stricter rejections fixed by ports of typescript-go's parser
+(§9.4); 3 left classed with their reasons (two JSDoc types typescript-go at the pin does not read, one strict-mode difference). JSS42:
+the 127 decorator refusals stay `strip-error`, n/a in the REAP row; of the 49 others, classed first as the ruling asks, 39 are
+constructs tsc itself rejects (parameter properties with patterns, `export import`, `export export =`, `export =` and export specifiers
+in a namespace, an enum member's numeric or private name, `import(...spread)`, an accessor without a body, `'use strict'` over
+non-simple parameters at ES2016): verdict agreements, `invalid-ts` (§9.6), as the ruling's two named classes are; 6 (destructuring
+exports in a namespace) are the transform of §9.5, tsc accepting them; 4 are `:strip-known`, tsc reporting nothing and emitting them
+unchanged, its own output invalid JavaScript (`'use strict'` over non-simple parameters at its target ES2015, two units; `import()`
+and three arguments, which tsc reports only as a message, TS1450, two units). The 5 `import defer` units are classed `import-defer`.
+The strip's other 7 known units are not fixed: their goal is not the strip's choice alone (a `catch` pattern redeclared by `var`, a
+name declared twice, `with (1) return;`, `export * from` a name inside a namespace, and three where tsc's module format (CommonJS) or
+module detection makes the file sloppy or a module where the strip's import-or-export rule does not), so they stay `:strip-known` with
+their reasons. The negative controls are `test/js/controls-read.txt` and `controls-print.txt` (§9.6).
 
 **As built: JS5.1** (queue 663, 2026-12-11). Generators run on a one-shot coroutine (rt's `coro.ae` over Go's `iter.Pull`): [[Call]]
 of a generator function starts its whole body on it, FunctionDeclarationInstantiation included, and `js.generator-start` makes the
