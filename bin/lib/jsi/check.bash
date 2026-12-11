@@ -54,7 +54,8 @@ jsi_check_excluded=""
 # annexB/built-ins/Date, JS6's; JS5.1:
 # GeneratorFunction and GeneratorPrototype; JS5.2a: Promise and AsyncFunction; JS5.4: the keyed collections and managed
 # memory; JS5.5: BigInt; JS5.6a: ArrayBuffer, DataView, %TypedArray% and its constructors with Annex B's, Uint8Array's base64;
-# JS5.6b: SharedArrayBuffer and Atomics; JS5.8: Iterator, its helpers, iterator-sequencing and joint-iteration)
+# JS5.6b: SharedArrayBuffer and Atomics; JS5.8: Iterator, its helpers, iterator-sequencing and joint-iteration, and
+# explicit resource management: SuppressedError, DisposableStack and AsyncDisposableStack)
 jsi_check_builtins="built-ins/Object built-ins/Function built-ins/Error built-ins/NativeErrors built-ins/AggregateError
 built-ins/ThrowTypeError built-ins/Boolean built-ins/Symbol built-ins/Reflect annexB/built-ins/Object annexB/built-ins/Function
 annexB/language built-ins/eval built-ins/Array built-ins/ArrayIteratorPrototype built-ins/String built-ins/StringIteratorPrototype
@@ -66,7 +67,7 @@ built-ins/GeneratorFunction built-ins/GeneratorPrototype built-ins/Promise built
 built-ins/Map built-ins/MapIteratorPrototype built-ins/Set built-ins/SetIteratorPrototype built-ins/WeakMap built-ins/WeakSet
 built-ins/WeakRef built-ins/FinalizationRegistry built-ins/BigInt built-ins/ArrayBuffer built-ins/DataView built-ins/TypedArray
 built-ins/TypedArrayConstructors annexB/built-ins/TypedArrayConstructors built-ins/Uint8Array built-ins/SharedArrayBuffer built-ins/Atomics
-built-ins/Iterator"
+built-ins/Iterator built-ins/SuppressedError built-ins/DisposableStack built-ins/AsyncDisposableStack"
 # QuickJS's tests the record runs (§11.7.2), quickjs:tests/FILE
 jsi_check_quickjs="test_closure.js test_language.js test_loop.js test_bigint.js"
 # QuickJS's module tests (JS5.7), run as modules
@@ -82,7 +83,6 @@ jsi_check_plan() {
     BEGIN { n = split(oos, o, ","); for (i = 1; i <= n; i++) OOS[o[i]] = 1
             k = split(bi, bs, " "); for (i = 1; i <= k; i++) BI["test/" bs[i] "/"] = 1
             m = split(ex, e, " "); for (i = 1; i <= m; i++) EX["test/language/" e[i] "/"] = 1
-            js5 = "^(explicit-resource-management)$"
             js6 = "^(regexp-.*|RegExp.*|String.prototype.matchAll|Date.*|Intl.*|Temporal)$" }
     /^#/ { next }
     $2 != "test" { next }
@@ -97,7 +97,6 @@ jsi_check_plan() {
       if (fl ~ /(^|,)CanBlockIsFalse(,|$)/) next
       reason = ""
       async = ($6 != "-" || fl ~ /(^|,)async(,|$)/) ? ",async" : ""
-      for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js5) reason = "JS5: " fs[i]
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js6) reason = "JS6: " fs[i]
       if (ntype == "-") ntype = ""
       if (neg == "-") neg = ""
@@ -224,9 +223,10 @@ jsi_check() {
   # the controls' runs that need a run of their own (a file without an include it has, a noStrict file run strict, a run
   # after another test in its realm, a QuickJS test whose first assert's expected value is changed: a copy made here, in the
   # work, never committed; JS5.2a: an async test whose $DONE prints nothing, a file of the work evaluated before it, and one
-  # whose job queue is never drained; JS5.7: a module test run as a sloppy script)
+  # whose job queue is never drained; JS5.7: a module test run as a sloppy script; JS5.8: a test run with DisposeResources in
+  # the order the resources were added)
   : > "$work/ctl-runs.tsv"
-  awk '!/^#/ && NF >= 3 && ($3 == "no-include" || $3 == "strict" || $3 == "shared" || $3 == "assert-changed" || $3 == "nodone" || $3 == "nodrain" || $3 == "script") { print $1 "\t" $2 "\t" $3 "\t" $4 }' \
+  awk '!/^#/ && NF >= 3 && ($3 == "no-include" || $3 == "strict" || $3 == "shared" || $3 == "assert-changed" || $3 == "nodone" || $3 == "nodrain" || $3 == "dispose-forward" || $3 == "script") { print $1 "\t" $2 "\t" $3 "\t" $4 }' \
     "$root/test/js/controls-eval.txt" 2>/dev/null |
     while IFS=$'\t' read -r cid subj mode arg; do
       if [ "$mode" = assert-changed ]; then
@@ -254,6 +254,7 @@ jsi_check() {
           else if (m == "shared") print c, $4, R "/" $3, inc, R "/" a
           else if (m == "nodone") print c, $4, R "/" $3, inc, a
           else if (m == "nodrain") print c, $4 ",nodrain", R "/" $3, inc
+          else if (m == "dispose-forward") print c, $4 ",dispose-forward", R "/" $3, inc
           else if (m == "script") { md = $4; sub(/^module/, "sloppy", md); print c, md, R "/" $3, inc }
           else print c, "strict", R "/" $3, inc }' "$work/plan.tsv"
     done > "$work/ctl-runs.tsv"

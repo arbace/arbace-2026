@@ -3,7 +3,7 @@
 ;; keyword's values after), its regions ([NAME KIND]; :repeat: the list repeats), its traits and what it does. Compared
 ;; with a fresh print by bin/jsi lower-check; read by arbace.js.dialect's verifier. Read with the Clojure reader.
 {:dialect js
- :count 123
+ :count 125
  :ops
  [{:name js.const :operands 0 :results 1 :attrs [[:value :value true]] :regions [] :traits [:pure]
    :doc "a constant"}
@@ -171,6 +171,10 @@
    :doc "a scope of slots: :holes set to the hole and :fresh given new cells at entry"}
   {:name js.try :operands 0 :results 0 :attrs [[:catch :bool false] [:finally :bool false] [:keep-completion :bool false]] :regions [[:body :statement] [:handler :handler] [:finally :statement]] :traits []
    :doc "try: the handler given the exception (when :catch), the finally region after either; :keep-completion: the completion value kept across a normal finally"}
+  {:name js.dispose-scope :operands 0 :results 0 :attrs [[:slot :slot true]] :regions [[:body :statement]] :traits [:throws :suspends]
+   :doc "a scope with a DisposeCapability kept in the slot (explicit resource management): its region, then DisposeResources: the resources js.using added disposed in reverse order, an async one's result awaited, the completion kept or replaced by their errors (SuppressedError)"}
+  {:name js.using :operands 1 :results 0 :attrs [[:slot :slot true] [:async :bool false]] :regions [] :traits [:throws]
+   :doc "AddDisposableResource of the operand to the DisposeCapability of the enclosing js.dispose-scope's slot: hint sync-dispose, or async-dispose when :async (an await using)"}
   {:name js.throw :operands 1 :results 0 :attrs [] :regions [] :traits [:throws :terminator]
    :doc "throw"}
   {:name js.throw-error :operands 0 :results 0 :attrs [[:ctor :keyword true :ReferenceError :TypeError :SyntaxError] [:message :string true]] :regions [] :traits [:throws :terminator]
