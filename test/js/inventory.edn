@@ -241,6 +241,20 @@
    :core [closure.new managed.new-object managed.get-property]}
   {:name js.class-fields :evaluation :strict :control :none :memory :managed-object :typing :dynamic :dispatch :none :modules :none :numerics :none :strings :none :concurrency :none
    :core [managed.set-slot]}
+  {:name js.private-name :evaluation :strict :control :none :memory :none :typing :dynamic :dispatch :none :modules :none :numerics :none :strings :utf16 :concurrency :none
+   :core [managed.new-brand]}
+  {:name js.private-get :evaluation :strict :control :throws :memory :managed-object :typing :check :dispatch :own-property :modules :none :numerics :none :strings :none :concurrency :none
+   :core [managed.get-private managed.call]}
+  {:name js.private-set :evaluation :strict :control :throws :memory :managed-object :typing :check :dispatch :own-property :modules :none :numerics :none :strings :none :concurrency :none
+   :core [managed.set-private managed.call]}
+  {:name js.private-in :evaluation :strict :control :throws :memory :managed-object :typing :check :dispatch :own-property :modules :none :numerics :none :strings :none :concurrency :none
+   :core [managed.has-private]}
+  {:name js.private-field-add :evaluation :strict :control :throws :memory :managed-object :typing :dynamic :dispatch :own-property :modules :none :numerics :none :strings :none :concurrency :none
+   :core [managed.add-private]}
+  {:name js.private-method-add :evaluation :strict :control :throws :memory :managed-object :typing :dynamic :dispatch :own-property :modules :none :numerics :none :strings :none :concurrency :none
+   :core [managed.add-private]}
+  {:name js.private-accessor-add :evaluation :strict :control :throws :memory :managed-object :typing :dynamic :dispatch :own-property :modules :none :numerics :none :strings :none :concurrency :none
+   :core [managed.add-private]}
   {:name js.import-call :evaluation :strict :control :call :memory :managed-object :typing :dynamic :dispatch :none :modules :dynamic-import :numerics :none :strings :utf16 :concurrency :job-queue
    :core [core.load-unit managed.promise]}
   {:name js.import-meta :evaluation :strict :control :none :memory :managed-object :typing :dynamic :dispatch :none :modules :module-meta :numerics :none :strings :none :concurrency :none

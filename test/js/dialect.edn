@@ -3,7 +3,7 @@
 ;; keyword's values after), its regions ([NAME KIND]; :repeat: the list repeats), its traits and what it does. Compared
 ;; with a fresh print by bin/jsi lower-check; read by arbace.js.dialect's verifier. Read with the Clojure reader.
 {:dialect js
- :count 115
+ :count 122
  :ops
  [{:name js.const :operands 0 :results 1 :attrs [[:value :value true]] :regions [] :traits [:pure]
    :doc "a constant"}
@@ -215,14 +215,28 @@
    :doc "the argument INDEX, undefined when absent"}
   {:name js.rest :operands 0 :results 1 :attrs [[:from :int true]] :regions [] :traits []
    :doc "the arguments from FROM as an array"}
-  {:name js.eval :operands 2 :variadic true :results 1 :attrs [[:spread :ints false] [:strict :bool false] [:function :bool false] [:method :bool false] [:derived :bool false] [:field :bool false] [:tail :bool false]] :regions [] :traits [:throws]
-   :doc "a call that is a direct eval when the callee is %eval%: the callee, this, the arguments; the caller's context (\u00A711.3.5); :tail: a strict tail call when it is not"}
+  {:name js.eval :operands 2 :variadic true :results 1 :attrs [[:spread :ints false] [:strict :bool false] [:function :bool false] [:method :bool false] [:derived :bool false] [:field :bool false] [:tail :bool false] [:privates :strings false]] :regions [] :traits [:throws]
+   :doc "a call that is a direct eval when the callee is %eval%: the callee, this, the arguments; the caller's context (\u00A711.3.5); :tail: a strict tail call when it is not; :privates: the private names its code may use (the enclosing classes')"}
   {:name js.class :operands 0 :results 2 :attrs [[:func :sym false] [:captures :captures false] [:name :string false] [:computed-name :bool false] [:source :range false]] :regions [] :traits [:throws]
    :doc "a base class's constructor (:func, a default one when absent) and its prototype"}
   {:name js.class-extends :operands 1 :results 2 :attrs [[:func :sym false] [:captures :captures false] [:name :string false] [:computed-name :bool false] [:source :range false]] :regions [] :traits [:throws]
    :doc "a derived class's constructor and prototype: the heritage"}
   {:name js.class-fields :operands 2 :results 0 :attrs [] :regions [] :traits []
    :doc "the constructor's [[Fields]] initializer set: the constructor, the function"}
+  {:name js.private-name :operands 0 :results 1 :attrs [[:description :string true]] :regions [] :traits []
+   :doc "a new Private Name whose [[Description]] is :description: a class body's PrivateEnvironment, each evaluation of the body its own"}
+  {:name js.private-get :operands 2 :results 1 :attrs [] :regions [] :traits [:throws]
+   :doc "PrivateGet: the object, the Private Name (a TypeError when absent, or an accessor without a getter)"}
+  {:name js.private-set :operands 3 :results 0 :attrs [] :regions [] :traits [:throws]
+   :doc "PrivateSet: the object, the Private Name, the value (a TypeError when absent, a method, or an accessor without a setter)"}
+  {:name js.private-in :operands 2 :results 1 :attrs [] :regions [] :traits [:throws]
+   :doc "#x in o: the object (a TypeError when not one), the Private Name; whether the object has it"}
+  {:name js.private-field-add :operands 3 :results 0 :attrs [] :regions [] :traits [:throws]
+   :doc "PrivateFieldAdd (a private field's DefineField): the object, the Private Name, the value; a TypeError when present"}
+  {:name js.private-method-add :operands 3 :results 0 :attrs [] :regions [] :traits [:throws]
+   :doc "PrivateMethodOrAccessorAdd of a method: the object, the Private Name, the function; a TypeError when present"}
+  {:name js.private-accessor-add :operands 4 :results 0 :attrs [] :regions [] :traits [:throws]
+   :doc "PrivateMethodOrAccessorAdd of an accessor: the object, the Private Name, the getter, the setter (undefined when absent); a TypeError when present"}
   {:name js.import-call :operands 1 :variadic true :results 1 :attrs [] :regions [] :traits [:throws]
    :doc "import(): the specifier, the options (JS5)"}
   {:name js.import-meta :operands 0 :results 1 :attrs [] :regions [] :traits []
