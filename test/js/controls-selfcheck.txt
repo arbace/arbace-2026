@@ -329,3 +329,30 @@ _check/priv-add-twice private:field-add-twice-return-override self
 _check/priv-method-readonly private:method-not-writable self
 _check/priv-eval-undeclared private:eval-undeclared self
 _check/priv-method-per-evaluation private:method-function-new-each-evaluation self
+# keyed collections and managed memory (JS5.4's cases, test/js/jsi/collections.txt and weak.txt): each the outcome a wrong
+# machine would give, judged against the case's run: a walk that misses an entry added during it (a snapshot), a -0 key kept
+# as -0, a walk that loses its place when the List is compacted, a set method that reads has and keys before it converts
+# size, a WeakRef's target kept alive across a collection after its script ended, one collected while its script still
+# runs, a WeakMap keeping its value after its key is gone, a cleanup callback run while a script is on the stack, and a
+# registry's cells left in place after their targets are collected (the callback called twice). The `_check/` lines: the
+# subjects judged against their own EXPECTED.
+_control/coll-iteration-snapshot collections:iter-added-visited expect "1"
+_control/coll-neg-zero-kept collections:szv-neg-zero-set-key expect false
+_control/coll-compaction-cursor-lost collections:compact-iterator-continues expect "90,91,92,93,94,95,96,97,98,99"
+_control/coll-set-record-order collections:gsr-order expect "size,has,keys,valueOf,call keys"
+_control/coll-subset-order collections:sm-wrong-order-would-differ expect "size,has(1),has,keys"
+_control/weak-ref-kept-across-gc weak:kept-next-script expect false
+_control/weak-ref-collected-in-script weak:kept-same-script expect false
+_control/weak-map-keeps-value weak:eph-dead-key-frees-value expect false
+_control/weak-cleanup-during-script weak:fr-cleanup-after-script expect "a"
+_control/weak-cleanup-twice weak:fr-cleanup-once expect "a,a"
+_check/coll-iteration-live collections:iter-added-visited self
+_check/coll-neg-zero-canonical collections:szv-neg-zero-set-key self
+_check/coll-compaction-cursor collections:compact-iterator-continues self
+_check/coll-set-record collections:gsr-order self
+_check/coll-subset collections:sm-wrong-order-would-differ self
+_check/weak-ref-collected weak:kept-next-script self
+_check/weak-ref-kept-in-script weak:kept-same-script self
+_check/weak-map-frees-value weak:eph-dead-key-frees-value self
+_check/weak-cleanup-after-script weak:fr-cleanup-after-script self
+_check/weak-cleanup-once weak:fr-cleanup-once self

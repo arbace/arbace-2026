@@ -25,7 +25,7 @@
     ^{:go/apos {1 [25 10]} :go/pos {:lparen [25 9] :rparen [26 49]}} (^{:go/pos {:name-pos [25 2]}} globals "JS4.5c" ^{:go/apos {1 [25 20] 2 [26 3]} :go/pos {:op-pos [25 117]}} (+ "String JSON RegExp Number Math parseInt parseFloat isNaN isFinite decodeURI decodeURIComponent "
         "encodeURI encodeURIComponent escape unescape"))
     ^{:go/apos {1 [27 10] 2 [27 20]} :go/pos {:lparen [27 9] :rparen [27 27]}} (^{:go/pos {:name-pos [27 2]}} globals "JS4.5d" "Proxy")
-    ^{:go/apos {1 [28 10]} :go/pos {:lparen [28 9] :rparen [31 41]}} (^{:go/pos {:name-pos [28 2]}} globals "JS5" ^{:go/apos {1 [28 17] 2 [29 3] 3 [30 3] 4 [31 3]} :go/ops [[28 119] [29 118] [30 99]] :go/pos {:op-pos [30 99]}} (+ "Map Set WeakMap WeakSet WeakRef FinalizationRegistry Promise ArrayBuffer SharedArrayBuffer DataView "
+    ^{:go/apos {1 [28 10]} :go/pos {:lparen [28 9] :rparen [31 41]}} (^{:go/pos {:name-pos [28 2]}} globals "JS5" ^{:go/apos {1 [28 17] 2 [29 3] 3 [30 3] 4 [31 3]} :go/ops [[28 66] [29 118] [30 99]] :go/pos {:op-pos [30 99]}} (+ "Promise ArrayBuffer SharedArrayBuffer DataView "
         "Atomics BigInt Int8Array Uint8Array Uint8ClampedArray Int16Array Uint16Array Int32Array Uint32Array Float16Array "
         "Float32Array Float64Array BigInt64Array BigUint64Array Iterator AsyncIterator DisposableStack "
         "AsyncDisposableStack SuppressedError"))

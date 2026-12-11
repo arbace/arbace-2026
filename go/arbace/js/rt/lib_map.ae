@@ -1,0 +1,433 @@
+(in-ns 'go.arbace.js.rt) ^{:go/comments [[3 1 "// Map (ECMA-262 §24.1; doc/js/SPEC.md §12, JS5.4): the constructor with groupBy and @@species, %Map.prototype% with clear,"] [4 1 "// delete, entries, forEach, get, getOrInsert, getOrInsertComputed (upsert), has, keys, set, size, values, @@iterator and"] [5 1 "// @@toStringTag, and %MapIteratorPrototype%. A Map and a Set are one Go type, Collection, whose kind is its"] [6 1 "// internal slot ([[MapData]] or [[SetData]]); their List is coll.go's. A Map Iterator and a Set Iterator are one Go type"] [7 1 "// too, CollectionIterator, its kind the [[GeneratorBrand]]: ECMA-262 makes them with CreateIteratorFromClosure over a"] [8 1 "// closure that walks the List by index, which a cursor does here (coll.go), so an iterator sees what ECMA-262's closure"] [9 1 "// sees whatever the mutations and compactions between its steps; once done it stays done (the closure returned)."] [11 1 "// collKind is a collection's internal slot: [[MapData]] or [[SetData]]."] [19 1 "// Collection is a Map or a Set object: an ordinary object with [[MapData]] or [[SetData]]."] [26 1 "// collIterKind is CreateMapIterator's and CreateSetIterator's kind."] [35 1 "// CollectionIterator is a Map Iterator or a Set Iterator: its brand (kind), its kind of result and its walk (nil once the"] [36 1 "// closure returned)."] [44 1 "// collNames is a kind's name for messages."] [47 1 "// collThis is RequireInternalSlot(this, [[MapData]] or [[SetData]]): the collection, or nil with a TypeError."] [57 1 "// collCreate is OrdinaryCreateFromConstructor(newTarget, the kind's prototype, « [[MapData]] or [[SetData]] ») with an empty"] [58 1 "// List."] [73 1 "// collIterCreate is CreateMapIterator or CreateSetIterator after the slot check: an iterator from the"] [74 1 "// running realm's %MapIteratorPrototype% or %SetIteratorPrototype%."] [85 1 "// collIterNext is %MapIteratorPrototype%.next and %SetIteratorPrototype%.next: GeneratorResume"] [86 1 "// with the brand, a TypeError for another object; the next live entry's key, value or [key, value] (a Set's value its"] [87 1 "// key), else done for good."] [116 1 "// mapConstructor is Map ( [ iterable ] ), with AddEntriesFromIterable."] [142 1 "// collAddEntries is AddEntriesFromIterable: each entry's \"0\" and \"1\" given to adder, the iterator closed on an"] [143 1 "// abrupt step (its exception kept); false when abrupt. WeakMap's constructor shares it."] [164 1 "// mapGroupBy is Map.groupBy ( items, callback ): GroupBy with the zero coercion (-0 is +0), the"] [165 1 "// groups (SameValue of the coerced keys) in their first key's order, a new Map of them."] [202 1 "// collSpecies is get Map [ @@species ] and get Set [ @@species ]: the this value."] [205 1 "// mapClear is Map.prototype.clear ( )."] [215 1 "// mapDelete is Map.prototype.delete ( key )."] [224 1 "// mapEntries is Map.prototype.entries ( ), also Map.prototype [ @@iterator ]."] [233 1 "// collForEach is Map.prototype.forEach and Set.prototype.forEach ( callbackfn [ , thisArg ] ): the"] [234 1 "// List walked by index, its length read again at each step (entries added during the walk visited, deleted ones skipped);"] [235 1 "// a Map's callback gets (value, key, M), a Set's (e, e, S)."] [265 1 "// mapGet is Map.prototype.get ( key )."] [277 1 "// mapGetOrInsert is Map.prototype.getOrInsert ( key, value ) (upsert): the entry's value, else value appended."] [291 1 "// mapGetOrInsertComputed is Map.prototype.getOrInsertComputed ( key, callbackfn ) (upsert): the entry's value, else"] [292 1 "// callbackfn(key)'s, which then sets the entry (the List searched again: the callback may have added or deleted it)."] [314 1 "// mapHas is Map.prototype.has ( key )."] [323 1 "// mapKeys is Map.prototype.keys ( )."] [332 1 "// mapSet is Map.prototype.set ( key, value ): -0 stored as +0."] [342 1 "// collSize is get Map.prototype.size and get Set.prototype.size: the live entries."] [353 1 "// mapValues is Map.prototype.values ( )."] [362 1 "// collInstaller is an Install function's helpers: a method (writable, non-enumerable, configurable), a getter, a"] [363 1 "// constructor with its prototype, and the iterator prototype from %Iterator.prototype%."] [384 1 "// class makes a constructor (length, [[Prototype]] %Function.prototype%) and its prototype (from %Object.prototype%), the"] [385 1 "// two intrinsics, \"prototype\" (fixed), \"constructor\" and the global."] [398 1 "// tag defines @@toStringTag (not writable, not enumerable, configurable)."] [403 1 "// iterProto makes an iterator prototype ([[Prototype]] %Iterator.prototype%, next, @@toStringTag)."] [411 1 "// InstallMap makes the realm's %Map% (length 0, groupBy, prototype, @@species), %Map.prototype% (its"] [412 1 "// methods in the clause's order, @@iterator the entries function) and %MapIteratorPrototype%, and the global"] [413 1 "// Map. NewRealm calls it after InstallArray (which makes %Iterator.prototype%)."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[49 32] [271 38] [284 29] [303 29]]} (go/file "lib_map.go" :imports [])
+
+;; Map (ECMA-262 §24.1; doc/js/SPEC.md §12, JS5.4): the constructor with groupBy and @@species, %Map.prototype% with clear,
+;; delete, entries, forEach, get, getOrInsert, getOrInsertComputed (upsert), has, keys, set, size, values, @@iterator and
+;; @@toStringTag, and %MapIteratorPrototype%. A Map and a Set are one Go type, Collection, whose kind is its
+;; internal slot ([[MapData]] or [[SetData]]); their List is coll.go's. A Map Iterator and a Set Iterator are one Go type
+;; too, CollectionIterator, its kind the [[GeneratorBrand]]: ECMA-262 makes them with CreateIteratorFromClosure over a
+;; closure that walks the List by index, which a cursor does here (coll.go), so an iterator sees what ECMA-262's closure
+;; sees whatever the mutations and compactions between its steps; once done it stays done (the closure returned).
+
+
+^{:go/pos {:doc [11 1] :tok-pos [12 1]}} (go/type ^{:go/pos {:name-pos [12 6]}} collKind "collKind is a collection's internal slot: [[MapData]] or [[SetData]].\n" ^{:go/pos {:name-pos [12 15]}} uint8)
+
+^{:go/pos {:lparen [14 7] :rparen [17 1] :tok-pos [14 1]}} (go/const
+  [^{:tag ^{:go/pos {:name-pos [15 10]}} collKind :val 0 :go/pos {:name-pos [15 2]}} collMap ^{:go/pos {:name-pos [15 21]}} iota]
+  [^{:val 1 :go/pos {:name-pos [16 2]}} collSet])
+
+
+
+^{:go/pos {:doc [19 1] :tok-pos [20 1]}} (go/type ^{:go/pos {:name-pos [20 6]}} Collection "Collection is a Map or a Set object: an ordinary object with [[MapData]] or [[SetData]].\n" ^{:go/pos {:lbrace [20 24] :rbrace [24 1] :struct [20 17]}} (struct
+    ^{:go/pos {:name-pos [21 2]}} Ordinary
+    ^{:tag ^{:go/pos {:name-pos [22 7]}} collKind :go/pos {:name-pos [22 2]}} kind
+    ^{:tag ^{:go/pos {:name-pos [23 7]}} collData :go/pos {:name-pos [23 2]}} data))
+
+
+
+^{:go/pos {:doc [26 1] :tok-pos [27 1]}} (go/type ^{:go/pos {:name-pos [27 6]}} collIterKind "collIterKind is CreateMapIterator's and CreateSetIterator's kind.\n" ^{:go/pos {:name-pos [27 19]}} uint8)
+
+^{:go/pos {:lparen [29 7] :rparen [33 1] :tok-pos [29 1]}} (go/const
+  [^{:tag ^{:go/pos {:name-pos [30 11]}} collIterKind :val 0 :go/pos {:name-pos [30 2]}} collKeys ^{:go/pos {:name-pos [30 26]}} iota]
+  [^{:val 1 :go/pos {:name-pos [31 2]}} collValues]
+  [^{:val 2 :go/pos {:name-pos [32 2]}} collEntries])
+
+
+
+
+^{:go/pos {:doc [35 1] :tok-pos [37 1]}} (go/type ^{:go/pos {:name-pos [37 6]}} CollectionIterator "CollectionIterator is a Map Iterator or a Set Iterator: its brand (kind), its kind of result and its walk (nil once the\nclosure returned).\n" ^{:go/pos {:lbrace [37 32] :rbrace [42 1] :struct [37 25]}} (struct
+    ^{:go/pos {:name-pos [38 2]}} Ordinary
+    ^{:tag ^{:go/pos {:name-pos [39 7]}} collKind :go/pos {:name-pos [39 2]}} kind
+    ^{:tag ^{:go/pos {:name-pos [40 7]}} collIterKind :go/pos {:name-pos [40 2]}} what
+    ^{:tag ^{:go/pos {:star [41 7]}} (* ^{:go/pos {:name-pos [41 8]}} collCursor) :go/pos {:name-pos [41 2]}} cur))
+
+
+
+^{:go/pos {:doc [44 1] :tok-pos [45 1]}} (go/var ^{:doc "collNames is a kind's name for messages.\n" :go/pos {:name-pos [45 5]}} collNames ^{:go/apos {2 [45 29] 3 [45 36]} :go/pos {:lbrace [45 28] :rbrace [45 41]}} (lit ^{:go/pos {:lbrack [45 17]}} (array ^{:go/pos {:ellipsis [45 18]}} ... ^{:go/pos {:name-pos [45 22]}} string) "Map" "Set"))
+
+
+^{:go/apos {6 [54 9]} :go/pos {:doc [47 1] :func [48 1] :lbrace [48 80] :rbrace [55 1] :return [54 2]}} (go/func ^{:go/pos {:name-pos [48 6]}} collThis "collThis is RequireInternalSlot(this, [[MapData]] or [[SetData]]): the collection, or nil with a TypeError.\n" ^{:tag ^{:go/pos {:star [48 68]}} (* ^{:go/pos {:name-pos [48 69]}} Collection) :go/pos {:closing [48 66] :opening [48 14]}} [^{:tag ^{:go/pos {:star [48 18]}} (* ^{:go/pos {:name-pos [48 19]}} Agent) :go/pos {:name-pos [48 15]}} ag ^{:tag ^{:go/pos {:name-pos [48 31]}} Value :go/pos {:name-pos [48 26]}} this ^{:tag ^{:go/pos {:name-pos [48 43]}} collKind :go/pos {:name-pos [48 38]}} kind ^{:tag ^{:go/pos {:name-pos [48 60]}} string :go/pos {:name-pos [48 53]}} method]
+  ^{:go/pos {:if [49 2] :lbrace [49 55] :rbrace [51 2]}} (when [^{:go/pos {:tok-pos [49 11]}} (values ^{:go/pos {:name-pos [49 5]}} c ^{:go/pos {:name-pos [49 8]}} ok) ^{:go/pos {:dot [49 18] :lparen [49 19] :rparen [49 31]}} (assert ^{:go/pos {:star [49 20]}} (* ^{:go/pos {:name-pos [49 21]}} Collection) ^{:go/pos {:name-pos [49 14]}} this)] ^{:go/pos {:op-pos [49 37]}} (and ^{:go/pos {:name-pos [49 34]}} ok ^{:go/pos {:op-pos [49 47]}} (== ^{:go/pos {:dot [49 41] :name-pos [49 42]}} (.-kind ^{:go/pos {:name-pos [49 40]}} c) ^{:go/pos {:name-pos [49 50]}} kind))
+    ^{:go/pos {:return [50 3]}} (return ^{:go/pos {:name-pos [50 10]}} c))
+
+  ^{:go/pos {:dot [52 4] :lparen [52 10] :name-pos [52 5] :rparen [53 25]}} (.Throw ^{:go/pos {:name-pos [52 2]}} ag ^{:go/pos {:name-pos [52 11]}} TypeError ^{:go/apos {1 [52 22] 3 [52 48] 5 [52 69]} :go/ops [[52 31] [52 47] [52 61] [52 68] [52 104]] :go/pos {:op-pos [52 104]}} (+ "Method " ^{:go/pos {:lbrack [52 41] :rbrack [52 46]}} (aget ^{:go/pos {:name-pos [52 32]}} collNames ^{:go/pos {:name-pos [52 42]}} kind) ".prototype." ^{:go/pos {:name-pos [52 62]}} method " called on incompatible receiver "
+      ^{:go/pos {:lparen [53 15] :rparen [53 24]}} (^{:go/pos {:name-pos [53 3]}} ToStringSafe ^{:go/pos {:name-pos [53 16]}} ag ^{:go/pos {:name-pos [53 20]}} this)))
+  nil)
+
+
+
+
+^{:go/pos {:doc [57 1] :func [59 1] :lbrace [59 73] :rbrace [71 1] :return [70 2]}} (go/func ^{:go/pos {:name-pos [59 6]}} collCreate "collCreate is OrdinaryCreateFromConstructor(newTarget, the kind's prototype, « [[MapData]] or [[SetData]] ») with an empty\nList.\n" ^{:tag ^{:go/pos {:star [59 61]}} (* ^{:go/pos {:name-pos [59 62]}} Collection) :go/pos {:closing [59 59] :opening [59 16]}} [^{:tag ^{:go/pos {:star [59 20]}} (* ^{:go/pos {:name-pos [59 21]}} Agent) :go/pos {:name-pos [59 17]}} ag ^{:tag ^{:go/pos {:name-pos [59 38]}} Object :go/pos {:name-pos [59 28]}} newTarget ^{:tag ^{:go/pos {:name-pos [59 51]}} collKind :go/pos {:name-pos [59 46]}} kind]
+  (let [^{:go/pos {:name-pos [60 2] :tok-pos [60 6]}} def ^{:go/pos {:name-pos [60 9]}} IntrinsicMapPrototype]
+    ^{:go/pos {:if [61 2] :lbrace [61 21] :rbrace [63 2]}} (when ^{:go/pos {:op-pos [61 10]}} (== ^{:go/pos {:name-pos [61 5]}} kind ^{:go/pos {:name-pos [61 13]}} collSet)
+      ^{:go/pos {:tok-pos [62 7]}} (set! ^{:go/pos {:name-pos [62 3]}} def ^{:go/pos {:name-pos [62 9]}} IntrinsicSetPrototype))
+
+    (let [^{:go/pos {:name-pos [64 2] :tok-pos [64 8]}} proto ^{:go/pos {:lparen [64 38] :rparen [64 57]}} (^{:go/pos {:name-pos [64 11]}} GetPrototypeFromConstructor ^{:go/pos {:name-pos [64 39]}} ag ^{:go/pos {:name-pos [64 43]}} newTarget ^{:go/pos {:name-pos [64 54]}} def)]
+      ^{:go/pos {:if [65 2] :lbrace [65 17] :rbrace [67 2]}} (when ^{:go/pos {:dot [65 7] :lparen [65 14] :name-pos [65 8] :rparen [65 15]}} (.Abrupt ^{:go/pos {:name-pos [65 5]}} ag)
+        ^{:go/apos {1 [66 10]} :go/pos {:return [66 3]}} (return nil))
+
+      (let [^{:go/pos {:name-pos [68 2] :tok-pos [68 4]}} c ^{:go/pos {:op-pos [68 7]}} (addr ^{:go/acolon {2 [68 23]} :go/apos {2 [68 19]} :go/pos {:lbrace [68 18] :rbrace [68 29]}} (lit ^{:go/pos {:name-pos [68 8]}} Collection :kind ^{:go/pos {:name-pos [68 25]}} kind))]
+        ^{:go/via [Ordinary] :go/pos {:dot [69 3] :lparen [69 16] :name-pos [69 4] :rparen [69 29]}} (.initOrdinary ^{:go/pos {:name-pos [69 2]}} c ^{:go/pos {:name-pos [69 17]}} ag ^{:go/pos {:name-pos [69 21]}} c ^{:go/pos {:name-pos [69 24]}} proto)
+        ^{:go/pos {:name-pos [70 9]}} c))))
+
+
+
+
+^{:go/pos {:doc [73 1] :func [75 1] :lbrace [75 73] :rbrace [83 1] :return [82 2]}} (go/func ^{:go/pos {:name-pos [75 6]}} collIterCreate "collIterCreate is CreateMapIterator or CreateSetIterator after the slot check: an iterator from the\nrunning realm's %MapIteratorPrototype% or %SetIteratorPrototype%.\n" ^{:tag ^{:go/pos {:name-pos [75 66]}} Object :go/pos {:closing [75 64] :opening [75 20]}} [^{:tag ^{:go/pos {:star [75 24]}} (* ^{:go/pos {:name-pos [75 25]}} Agent) :go/pos {:name-pos [75 21]}} ag ^{:tag ^{:go/pos {:star [75 34]}} (* ^{:go/pos {:name-pos [75 35]}} Collection) :go/pos {:name-pos [75 32]}} c ^{:tag ^{:go/pos {:name-pos [75 52]}} collIterKind :go/pos {:name-pos [75 47]}} what]
+  (let [^{:go/pos {:name-pos [76 2] :tok-pos [76 8]}} proto ^{:go/pos {:name-pos [76 11]}} IntrinsicMapIteratorPrototype]
+    ^{:go/pos {:if [77 2] :lbrace [77 23] :rbrace [79 2]}} (when ^{:go/pos {:op-pos [77 12]}} (== ^{:go/pos {:dot [77 6] :name-pos [77 7]}} (.-kind ^{:go/pos {:name-pos [77 5]}} c) ^{:go/pos {:name-pos [77 15]}} collSet)
+      ^{:go/pos {:tok-pos [78 9]}} (set! ^{:go/pos {:name-pos [78 3]}} proto ^{:go/pos {:name-pos [78 11]}} IntrinsicSetIteratorPrototype))
+
+    (let [^{:go/pos {:name-pos [80 2] :tok-pos [80 5]}} it ^{:go/pos {:op-pos [80 8]}} (addr ^{:go/acolon {2 [80 32] 4 [80 46] 6 [80 57]} :go/apos {2 [80 28] 4 [80 42] 6 [80 54]} :go/pos {:lbrace [80 27] :rbrace [80 72]}} (lit ^{:go/pos {:name-pos [80 9]}} CollectionIterator :kind ^{:go/pos {:dot [80 35] :name-pos [80 36]}} (.-kind ^{:go/pos {:name-pos [80 34]}} c) :what ^{:go/pos {:name-pos [80 48]}} what :cur ^{:go/pos {:dot [80 65] :lparen [80 70] :name-pos [80 66] :rparen [80 71]}} (.walk ^{:go/pos {:dot [80 60] :name-pos [80 61]}} (.-data ^{:go/pos {:name-pos [80 59]}} c))))]
+      ^{:go/via [Ordinary] :go/pos {:dot [81 4] :lparen [81 17] :name-pos [81 5] :rparen [81 51]}} (.initOrdinary ^{:go/pos {:name-pos [81 2]}} it ^{:go/pos {:name-pos [81 18]}} ag ^{:go/pos {:name-pos [81 22]}} it ^{:go/pos {:dot [81 34] :lparen [81 44] :name-pos [81 35] :rparen [81 50]}} (.Intrinsic ^{:go/pos {:dot [81 28] :name-pos [81 29]}} (.-Realm ^{:go/pos {:name-pos [81 26]}} ag) ^{:go/pos {:name-pos [81 45]}} proto))
+      ^{:go/pos {:name-pos [82 9]}} it)))
+
+
+
+
+
+^{:go/pos {:doc [85 1] :func [88 1] :lbrace [88 46] :rbrace [114 1] :return [89 2]}} (go/func ^{:go/pos {:name-pos [88 6]}} collIterNext "collIterNext is %MapIteratorPrototype%.next and %SetIteratorPrototype%.next: GeneratorResume\nwith the brand, a TypeError for another object; the next live entry's key, value or [key, value] (a Set's value its\nkey), else done for good.\n" ^{:tag ^{:go/pos {:name-pos [88 34]}} BuiltinFunc :go/pos {:closing [88 32] :opening [88 18]}} [^{:tag ^{:go/pos {:name-pos [88 24]}} collKind :go/pos {:name-pos [88 19]}} kind]
+  ^{:go/pos {:func [89 9] :lbrace [89 64] :rbrace [113 2] :return [112 3]}} (fn ^{:tag ^{:go/pos {:name-pos [89 58]}} Value :go/pos {:closing [89 56] :opening [89 13]}} [^{:tag ^{:go/pos {:star [89 17]}} (* ^{:go/pos {:name-pos [89 18]}} Agent) :go/pos {:name-pos [89 14]}} ag ^{:tag ^{:go/pos {:name-pos [89 30]}} Value :go/pos {:name-pos [89 25]}} this ^{:tag ^{:go/pos {:lbrack [89 39]}} (slice ^{:go/pos {:name-pos [89 41]}} Value) :go/pos {:name-pos [89 37]}} _ ^{:tag ^{:go/pos {:name-pos [89 50]}} Object :go/pos {:name-pos [89 48]}} _]
+    (let [^{:go/pos {:tok-pos [90 10]}} (values ^{:go/pos {:name-pos [90 3]}} it ^{:go/pos {:name-pos [90 7]}} ok) ^{:go/pos {:dot [90 17] :lparen [90 18] :rparen [90 38]}} (assert ^{:go/pos {:star [90 19]}} (* ^{:go/pos {:name-pos [90 20]}} CollectionIterator) ^{:go/pos {:name-pos [90 13]}} this)]
+      ^{:go/pos {:if [91 3] :lbrace [91 29] :rbrace [94 3]}} (when ^{:go/pos {:op-pos [91 10]}} (or ^{:go/pos {:op-pos [91 6]}} (not ^{:go/pos {:name-pos [91 7]}} ok) ^{:go/pos {:op-pos [91 21]}} (!= ^{:go/pos {:dot [91 15] :name-pos [91 16]}} (.-kind ^{:go/pos {:name-pos [91 13]}} it) ^{:go/pos {:name-pos [91 24]}} kind))
+        ^{:go/pos {:return [92 4]}} (return ^{:go/pos {:dot [92 13] :lparen [92 19] :name-pos [92 14] :rparen [93 32]}} (.Throw ^{:go/pos {:name-pos [92 11]}} ag ^{:go/pos {:name-pos [92 20]}} TypeError ^{:go/apos {1 [92 31] 3 [92 51] 5 [93 21]} :go/ops [[92 34] [92 50] [92 111] [93 20]] :go/pos {:op-pos [93 20]}} (+ "%" ^{:go/pos {:lbrack [92 44] :rbrack [92 49]}} (aget ^{:go/pos {:name-pos [92 35]}} collNames ^{:go/pos {:name-pos [92 45]}} kind) "IteratorPrototype%.next called on an object that is not a "
+              ^{:go/pos {:lbrack [93 14] :rbrack [93 19]}} (aget ^{:go/pos {:name-pos [93 5]}} collNames ^{:go/pos {:name-pos [93 15]}} kind) " Iterator"))))
+
+      ^{:go/pos {:if [95 3] :lbrace [95 20] :rbrace [97 3]}} (when ^{:go/apos {2 [95 16]} :go/pos {:op-pos [95 13]}} (== ^{:go/pos {:dot [95 8] :name-pos [95 9]}} (.-cur ^{:go/pos {:name-pos [95 6]}} it) nil)
+        ^{:go/pos {:return [96 4]}} (return ^{:go/apos {3 [96 44]} :go/pos {:lparen [96 26] :rparen [96 48]}} (^{:go/pos {:name-pos [96 11]}} arrayIterResult ^{:go/pos {:name-pos [96 27]}} ag ^{:go/pos {:lbrace [96 40] :rbrace [96 41]}} (lit ^{:go/pos {:name-pos [96 31]}} Undefined) true)))
+
+      (let [^{:go/pos {:tok-pos [98 9]}} (values ^{:go/pos {:name-pos [98 3]}} e ^:assign ^{:go/pos {:name-pos [98 6]}} ok) ^{:go/pos {:dot [98 18] :lparen [98 23] :name-pos [98 19] :rparen [98 24]}} (.next ^{:go/pos {:dot [98 14] :name-pos [98 15]}} (.-cur ^{:go/pos {:name-pos [98 12]}} it))]
+        ^{:go/pos {:if [99 3] :lbrace [99 10] :rbrace [102 3]}} (when ^{:go/pos {:op-pos [99 6]}} (not ^{:go/pos {:name-pos [99 7]}} ok)
+          ^{:go/apos {2 [100 13]} :go/pos {:tok-pos [100 11]}} (set! ^{:go/pos {:dot [100 6] :name-pos [100 7]}} (.-cur ^{:go/pos {:name-pos [100 4]}} it) nil)
+          ^{:go/pos {:return [101 4]}} (return ^{:go/apos {3 [101 44]} :go/pos {:lparen [101 26] :rparen [101 48]}} (^{:go/pos {:name-pos [101 11]}} arrayIterResult ^{:go/pos {:name-pos [101 27]}} ag ^{:go/pos {:lbrace [101 40] :rbrace [101 41]}} (lit ^{:go/pos {:name-pos [101 31]}} Undefined) true)))
+
+        ^{:go/pos {:if [103 3] :lbrace [103 22] :rbrace [105 3]}} (when ^{:go/pos {:op-pos [103 11]}} (== ^{:go/pos {:name-pos [103 6]}} kind ^{:go/pos {:name-pos [103 14]}} collSet)
+          ^{:go/pos {:tok-pos [104 12]}} (set! ^{:go/pos {:dot [104 5] :name-pos [104 6]}} (.-value ^{:go/pos {:name-pos [104 4]}} e) ^{:go/pos {:dot [104 15] :name-pos [104 16]}} (.-key ^{:go/pos {:name-pos [104 14]}} e)))
+
+        ^{:go/pos {:lbrace [106 18] :rbrace [111 3] :switch [106 3]}} (switch ^{:go/pos {:dot [106 12] :name-pos [106 13]}} (.-what ^{:go/pos {:name-pos [106 10]}} it)
+          ^{:go/pos {:case [107 3] :colon [107 16]}} (case [^{:go/pos {:name-pos [107 8]}} collKeys]
+            ^{:go/pos {:return [108 4]}} (return ^{:go/apos {3 [108 38]} :go/pos {:lparen [108 26] :rparen [108 43]}} (^{:go/pos {:name-pos [108 11]}} arrayIterResult ^{:go/pos {:name-pos [108 27]}} ag ^{:go/pos {:dot [108 32] :name-pos [108 33]}} (.-key ^{:go/pos {:name-pos [108 31]}} e) false)))
+          ^{:go/pos {:case [109 3] :colon [109 18]}} (case [^{:go/pos {:name-pos [109 8]}} collValues]
+            ^{:go/pos {:return [110 4]}} (return ^{:go/apos {3 [110 40]} :go/pos {:lparen [110 26] :rparen [110 45]}} (^{:go/pos {:name-pos [110 11]}} arrayIterResult ^{:go/pos {:name-pos [110 27]}} ag ^{:go/pos {:dot [110 32] :name-pos [110 33]}} (.-value ^{:go/pos {:name-pos [110 31]}} e) false))))
+
+        ^{:go/apos {3 [112 80]} :go/pos {:lparen [112 25] :rparen [112 85]}} (^{:go/pos {:name-pos [112 10]}} arrayIterResult ^{:go/pos {:name-pos [112 26]}} ag ^{:go/pos {:lparen [112 49] :rparen [112 77]}} (^{:go/pos {:name-pos [112 30]}} CreateArrayFromList ^{:go/pos {:name-pos [112 50]}} ag ^{:go/pos {:lbrace [112 61] :rbrace [112 76]}} (lit ^{:go/pos {:lbrack [112 54]}} (slice ^{:go/pos {:name-pos [112 56]}} Value) ^{:go/pos {:dot [112 63] :name-pos [112 64]}} (.-key ^{:go/pos {:name-pos [112 62]}} e) ^{:go/pos {:dot [112 70] :name-pos [112 71]}} (.-value ^{:go/pos {:name-pos [112 69]}} e))) false)))))
+
+
+
+
+^{:go/pos {:doc [116 1] :func [117 1] :lbrace [117 79] :rbrace [140 1] :return [139 2]}} (go/func ^{:go/pos {:name-pos [117 6]}} mapConstructor "mapConstructor is Map ( [ iterable ] ), with AddEntriesFromIterable.\n" ^{:tag ^{:go/pos {:name-pos [117 73]}} Value :go/pos {:closing [117 71] :opening [117 20]}} [^{:tag ^{:go/pos {:star [117 24]}} (* ^{:go/pos {:name-pos [117 25]}} Agent) :go/pos {:name-pos [117 21]}} ag ^{:tag ^{:go/pos {:name-pos [117 34]}} Value :go/pos {:name-pos [117 32]}} _ ^{:tag ^{:go/pos {:lbrack [117 46]}} (slice ^{:go/pos {:name-pos [117 48]}} Value) :go/pos {:name-pos [117 41]}} args ^{:tag ^{:go/pos {:name-pos [117 65]}} Object :go/pos {:name-pos [117 55]}} newTarget]
+  ^{:go/pos {:if [118 2] :lbrace [118 22] :rbrace [120 2]}} (when ^{:go/apos {2 [118 18]} :go/pos {:op-pos [118 15]}} (== ^{:go/pos {:name-pos [118 5]}} newTarget nil)
+    ^{:go/pos {:return [119 3]}} (return ^{:go/apos {3 [119 30]} :go/pos {:dot [119 12] :lparen [119 18] :name-pos [119 13] :rparen [119 62]}} (.Throw ^{:go/pos {:name-pos [119 10]}} ag ^{:go/pos {:name-pos [119 19]}} TypeError "Constructor Map requires 'new'")))
+
+  (let [^{:go/pos {:name-pos [121 2] :tok-pos [121 4]}} m ^{:go/pos {:lparen [121 17] :rparen [121 40]}} (^{:go/pos {:name-pos [121 7]}} collCreate ^{:go/pos {:name-pos [121 18]}} ag ^{:go/pos {:name-pos [121 22]}} newTarget ^{:go/pos {:name-pos [121 33]}} collMap)]
+    ^{:go/pos {:if [122 2] :lbrace [122 17] :rbrace [124 2]}} (when ^{:go/pos {:dot [122 7] :lparen [122 14] :name-pos [122 8] :rparen [122 15]}} (.Abrupt ^{:go/pos {:name-pos [122 5]}} ag)
+      ^{:go/apos {1 [123 10]} :go/pos {:return [123 3]}} (return nil))
+
+    (let [^{:go/pos {:name-pos [125 2] :tok-pos [125 11]}} iterable ^{:go/apos {2 [125 24]} :go/pos {:lparen [125 17] :rparen [125 25]}} (^{:go/pos {:name-pos [125 14]}} Arg ^{:go/pos {:name-pos [125 18]}} args 0)]
+      ^{:go/pos {:if [126 2] :lbrace [126 25] :rbrace [128 2]}} (when ^{:go/pos {:lparen [126 14] :rparen [126 23]}} (^{:go/pos {:name-pos [126 5]}} IsNullish ^{:go/pos {:name-pos [126 15]}} iterable)
+        ^{:go/pos {:return [127 3]}} (return ^{:go/pos {:name-pos [127 10]}} m))
+
+      (let [^{:go/pos {:name-pos [129 2] :tok-pos [129 8]}} adder ^{:go/pos {:lparen [129 14] :rparen [129 34]}} (^{:go/pos {:name-pos [129 11]}} Get ^{:go/pos {:name-pos [129 15]}} ag ^{:go/pos {:name-pos [129 19]}} m ^{:go/apos {1 [129 28]} :go/pos {:lparen [129 27] :rparen [129 33]}} (^{:go/pos {:name-pos [129 22]}} KeyOf "set"))]
+        ^{:go/pos {:if [130 2] :lbrace [130 17] :rbrace [132 2]}} (when ^{:go/pos {:dot [130 7] :lparen [130 14] :name-pos [130 8] :rparen [130 15]}} (.Abrupt ^{:go/pos {:name-pos [130 5]}} ag)
+          ^{:go/apos {1 [131 10]} :go/pos {:return [131 3]}} (return nil))
+
+        ^{:go/pos {:if [133 2] :lbrace [133 24] :rbrace [135 2]}} (when ^{:go/pos {:op-pos [133 5]}} (not ^{:go/pos {:lparen [133 16] :rparen [133 22]}} (^{:go/pos {:name-pos [133 6]}} IsCallable ^{:go/pos {:name-pos [133 17]}} adder))
+          ^{:go/pos {:return [134 3]}} (return ^{:go/pos {:dot [134 12] :lparen [134 18] :name-pos [134 13] :rparen [134 126]}} (.Throw ^{:go/pos {:name-pos [134 10]}} ag ^{:go/pos {:name-pos [134 19]}} TypeError ^{:go/apos {1 [134 30] 3 [134 58]} :go/ops [[134 33] [134 57]] :go/pos {:op-pos [134 57]}} (+ "'" ^{:go/pos {:lparen [134 46] :rparen [134 56]}} (^{:go/pos {:name-pos [134 34]}} ToStringSafe ^{:go/pos {:name-pos [134 47]}} ag ^{:go/pos {:name-pos [134 51]}} adder) "' returned for property 'set' of object '#<Map>' is not a function"))))
+
+        ^{:go/pos {:if [136 2] :lbrace [136 45] :rbrace [138 2]}} (when ^{:go/pos {:op-pos [136 5]}} (not ^{:go/pos {:lparen [136 20] :rparen [136 43]}} (^{:go/pos {:name-pos [136 6]}} collAddEntries ^{:go/pos {:name-pos [136 21]}} ag ^{:go/pos {:name-pos [136 25]}} m ^{:go/pos {:name-pos [136 28]}} iterable ^{:go/pos {:name-pos [136 38]}} adder))
+          ^{:go/apos {1 [137 10]} :go/pos {:return [137 3]}} (return nil))
+
+        ^{:go/pos {:name-pos [139 9]}} m))))
+
+
+
+
+^{:go/pos {:doc [142 1] :func [144 1] :lbrace [144 75] :rbrace [162 1] :return [145 2]}} (go/func ^{:go/pos {:name-pos [144 6]}} collAddEntries "collAddEntries is AddEntriesFromIterable: each entry's \"0\" and \"1\" given to adder, the iterator closed on an\nabrupt step (its exception kept); false when abrupt. WeakMap's constructor shares it.\n" ^{:tag ^{:go/pos {:name-pos [144 70]}} bool :go/pos {:closing [144 68] :opening [144 20]}} [^{:tag ^{:go/pos {:star [144 24]}} (* ^{:go/pos {:name-pos [144 25]}} Agent) :go/pos {:name-pos [144 21]}} ag ^{:tag ^{:go/pos {:name-pos [144 39]}} Object :go/pos {:name-pos [144 32]}} target ^{:tag ^{:go/pos {:name-pos [144 63]}} Value :go/pos {:name-pos [144 47]}} iterable ^{:tag ^{:go/pos {:name-pos [144 63]}} Value :go/pos {:name-pos [144 57]}} adder]
+  ^{:go/pos {:lparen [145 26] :rparen [161 3]}} (^{:go/pos {:name-pos [145 9]}} objIterateEntries ^{:go/pos {:name-pos [145 27]}} ag ^{:go/pos {:name-pos [145 31]}} iterable ^{:go/pos {:func [145 41] :lbrace [145 74] :rbrace [161 2] :return [160 3]}} (fn ^{:tag ^{:go/pos {:name-pos [145 69]}} bool :go/pos {:closing [145 67] :opening [145 45]}} [^{:tag ^{:go/pos {:name-pos [145 51]}} Value :go/pos {:name-pos [145 46]}} next ^{:tag ^{:go/pos {:name-pos [145 60]}} float64 :go/pos {:name-pos [145 58]}} _]
+      (let [^{:go/pos {:tok-pos [146 13]}} (values ^{:go/pos {:name-pos [146 3]}} entry ^{:go/pos {:name-pos [146 10]}} ok) ^{:go/pos {:dot [146 20] :lparen [146 21] :rparen [146 28]}} (assert ^{:go/pos {:name-pos [146 22]}} Object ^{:go/pos {:name-pos [146 16]}} next)]
+        ^{:go/pos {:if [147 3] :lbrace [147 10] :rbrace [150 3]}} (when ^{:go/pos {:op-pos [147 6]}} (not ^{:go/pos {:name-pos [147 7]}} ok)
+          ^{:go/pos {:dot [148 6] :lparen [148 12] :name-pos [148 7] :rparen [148 90]}} (.Throw ^{:go/pos {:name-pos [148 4]}} ag ^{:go/pos {:name-pos [148 13]}} TypeError ^{:go/apos {1 [148 24] 3 [148 65]} :go/ops [[148 41] [148 64]] :go/pos {:op-pos [148 64]}} (+ "Iterator value " ^{:go/pos {:lparen [148 54] :rparen [148 63]}} (^{:go/pos {:name-pos [148 42]}} ToStringSafe ^{:go/pos {:name-pos [148 55]}} ag ^{:go/pos {:name-pos [148 59]}} next) " is not an entry object"))
+          ^{:go/apos {1 [149 11]} :go/pos {:return [149 4]}} (return false))
+
+        (let [^{:go/pos {:name-pos [151 3] :tok-pos [151 5]}} k ^{:go/pos {:lparen [151 11] :rparen [151 34]}} (^{:go/pos {:name-pos [151 8]}} Get ^{:go/pos {:name-pos [151 12]}} ag ^{:go/pos {:name-pos [151 16]}} entry ^{:go/apos {1 [151 32]} :go/pos {:lparen [151 31] :rparen [151 33]}} (^{:go/pos {:name-pos [151 23]}} IndexKey 0))]
+          ^{:go/pos {:if [152 3] :lbrace [152 18] :rbrace [154 3]}} (when ^{:go/pos {:dot [152 8] :lparen [152 15] :name-pos [152 9] :rparen [152 16]}} (.Abrupt ^{:go/pos {:name-pos [152 6]}} ag)
+            ^{:go/apos {1 [153 11]} :go/pos {:return [153 4]}} (return false))
+
+          (let [^{:go/pos {:name-pos [155 3] :tok-pos [155 5]}} v ^{:go/pos {:lparen [155 11] :rparen [155 34]}} (^{:go/pos {:name-pos [155 8]}} Get ^{:go/pos {:name-pos [155 12]}} ag ^{:go/pos {:name-pos [155 16]}} entry ^{:go/apos {1 [155 32]} :go/pos {:lparen [155 31] :rparen [155 33]}} (^{:go/pos {:name-pos [155 23]}} IndexKey 1))]
+            ^{:go/pos {:if [156 3] :lbrace [156 18] :rbrace [158 3]}} (when ^{:go/pos {:dot [156 8] :lparen [156 15] :name-pos [156 9] :rparen [156 16]}} (.Abrupt ^{:go/pos {:name-pos [156 6]}} ag)
+              ^{:go/apos {1 [157 11]} :go/pos {:return [157 4]}} (return false))
+
+            ^{:go/pos {:lparen [159 7] :rparen [159 40]}} (^{:go/pos {:name-pos [159 3]}} Call ^{:go/pos {:name-pos [159 8]}} ag ^{:go/pos {:name-pos [159 12]}} adder ^{:go/pos {:name-pos [159 19]}} target ^{:go/pos {:lbrace [159 34] :rbrace [159 39]}} (lit ^{:go/pos {:lbrack [159 27]}} (slice ^{:go/pos {:name-pos [159 29]}} Value) ^{:go/pos {:name-pos [159 35]}} k ^{:go/pos {:name-pos [159 38]}} v))
+            ^{:go/pos {:op-pos [160 10]}} (not ^{:go/pos {:dot [160 13] :lparen [160 20] :name-pos [160 14] :rparen [160 21]}} (.Abrupt ^{:go/pos {:name-pos [160 11]}} ag))))))))
+
+
+
+
+
+^{:go/pos {:doc [164 1] :func [166 1] :lbrace [166 67] :rbrace [200 1] :return [199 2]}} (go/func ^{:go/pos {:name-pos [166 6]}} mapGroupBy "mapGroupBy is Map.groupBy ( items, callback ): GroupBy with the zero coercion (-0 is +0), the\ngroups (SameValue of the coerced keys) in their first key's order, a new Map of them.\n" ^{:tag ^{:go/pos {:name-pos [166 61]}} Value :go/pos {:closing [166 59] :opening [166 16]}} [^{:tag ^{:go/pos {:star [166 20]}} (* ^{:go/pos {:name-pos [166 21]}} Agent) :go/pos {:name-pos [166 17]}} ag ^{:tag ^{:go/pos {:name-pos [166 30]}} Value :go/pos {:name-pos [166 28]}} _ ^{:tag ^{:go/pos {:lbrack [166 42]}} (slice ^{:go/pos {:name-pos [166 44]}} Value) :go/pos {:name-pos [166 37]}} args ^{:tag ^{:go/pos {:name-pos [166 53]}} Object :go/pos {:name-pos [166 51]}} _]
+  (let [^{:go/pos {:tok-pos [167 18]}} (values ^{:go/pos {:name-pos [167 2]}} items ^{:go/pos {:name-pos [167 9]}} callback) (values ^{:go/apos {2 [167 31]} :go/pos {:lparen [167 24] :rparen [167 32]}} (^{:go/pos {:name-pos [167 21]}} Arg ^{:go/pos {:name-pos [167 25]}} args 0) ^{:go/apos {2 [167 45]} :go/pos {:lparen [167 38] :rparen [167 46]}} (^{:go/pos {:name-pos [167 35]}} Arg ^{:go/pos {:name-pos [167 39]}} args 1))]
+    ^{:go/pos {:if [168 2] :lbrace [168 22] :rbrace [170 2]}} (when ^{:go/pos {:lparen [168 14] :rparen [168 20]}} (^{:go/pos {:name-pos [168 5]}} IsNullish ^{:go/pos {:name-pos [168 15]}} items)
+      ^{:go/pos {:return [169 3]}} (return ^{:go/pos {:dot [169 12] :lparen [169 18] :name-pos [169 13] :rparen [169 78]}} (.Throw ^{:go/pos {:name-pos [169 10]}} ag ^{:go/pos {:name-pos [169 19]}} TypeError ^{:go/apos {1 [169 30]} :go/pos {:op-pos [169 54]}} (+ "Map.groupBy called on " ^{:go/pos {:lparen [169 67] :rparen [169 77]}} (^{:go/pos {:name-pos [169 55]}} ToStringSafe ^{:go/pos {:name-pos [169 68]}} ag ^{:go/pos {:name-pos [169 72]}} items)))))
+
+    ^{:go/pos {:if [171 2] :lbrace [171 27] :rbrace [173 2]}} (when ^{:go/pos {:op-pos [171 5]}} (not ^{:go/pos {:lparen [171 16] :rparen [171 25]}} (^{:go/pos {:name-pos [171 6]}} IsCallable ^{:go/pos {:name-pos [171 17]}} callback))
+      ^{:go/pos {:return [172 3]}} (return ^{:go/pos {:dot [172 12] :lparen [172 18] :name-pos [172 13] :rparen [172 77]}} (.Throw ^{:go/pos {:name-pos [172 10]}} ag ^{:go/pos {:name-pos [172 19]}} TypeError ^{:go/apos {2 [172 57]} :go/pos {:op-pos [172 56]}} (+ ^{:go/pos {:lparen [172 42] :rparen [172 55]}} (^{:go/pos {:name-pos [172 30]}} ToStringSafe ^{:go/pos {:name-pos [172 43]}} ag ^{:go/pos {:name-pos [172 47]}} callback) " is not a function"))))
+
+    (let [^{:tag ^{:go/pos {:name-pos [174 13]}} collData :go/pos {:name-pos [174 6] :tok-pos [174 2]}} groups (zero ^{:go/pos {:name-pos [174 13]}} collData)
+        ^{:tag ^{:go/pos {:lbrack [175 12]}} (slice ^{:go/pos {:lbrack [175 14]}} (slice ^{:go/pos {:name-pos [175 16]}} Value)) :go/pos {:name-pos [175 6] :tok-pos [175 2]}} lists (zero ^{:go/pos {:lbrack [175 12]}} (slice ^{:go/pos {:lbrack [175 14]}} (slice ^{:go/pos {:name-pos [175 16]}} Value)))
+        ^{:go/pos {:name-pos [176 2] :tok-pos [176 5]}} ok ^{:go/pos {:lparen [176 25] :rparen [190 3]}} (^{:go/pos {:name-pos [176 8]}} objIterateEntries ^{:go/pos {:name-pos [176 26]}} ag ^{:go/pos {:name-pos [176 30]}} items ^{:go/pos {:func [176 37] :lbrace [176 71] :rbrace [190 2] :return [189 3]}} (fn ^{:tag ^{:go/pos {:name-pos [176 66]}} bool :go/pos {:closing [176 64] :opening [176 41]}} [^{:tag ^{:go/pos {:name-pos [176 48]}} Value :go/pos {:name-pos [176 42]}} value ^{:tag ^{:go/pos {:name-pos [176 57]}} float64 :go/pos {:name-pos [176 55]}} k]
+            (let [^{:go/pos {:name-pos [177 3] :tok-pos [177 7]}} key ^{:go/pos {:lparen [177 14] :rparen [177 59]}} (^{:go/pos {:name-pos [177 10]}} Call ^{:go/pos {:name-pos [177 15]}} ag ^{:go/pos {:name-pos [177 19]}} callback ^{:go/pos {:lbrace [177 38] :rbrace [177 39]}} (lit ^{:go/pos {:name-pos [177 29]}} Undefined) ^{:go/pos {:lbrace [177 49] :rbrace [177 58]}} (lit ^{:go/pos {:lbrack [177 42]}} (slice ^{:go/pos {:name-pos [177 44]}} Value) ^{:go/pos {:name-pos [177 50]}} value ^{:go/pos {:name-pos [177 57]}} k))]
+              ^{:go/pos {:if [178 3] :lbrace [178 18] :rbrace [180 3]}} (when ^{:go/pos {:dot [178 8] :lparen [178 15] :name-pos [178 9] :rparen [178 16]}} (.Abrupt ^{:go/pos {:name-pos [178 6]}} ag)
+                ^{:go/apos {1 [179 11]} :go/pos {:return [179 4]}} (return false))
+
+              ^{:go/pos {:tok-pos [181 7]}} (set! ^{:go/pos {:name-pos [181 3]}} key ^{:go/pos {:lparen [181 39] :rparen [181 43]}} (^{:go/pos {:name-pos [181 9]}} CanonicalizeKeyedCollectionKey ^{:go/pos {:name-pos [181 40]}} key))
+              ^{:go/apos {4 [189 10]}} (let [^{:go/pos {:name-pos [182 3] :tok-pos [182 5]}} i ^{:go/pos {:dot [182 14] :lparen [182 19] :name-pos [182 15] :rparen [182 23]}} (.find ^{:go/pos {:name-pos [182 8]}} groups ^{:go/pos {:name-pos [182 20]}} key)]
+                ^{:go/pos {:if [183 3] :lbrace [183 12] :rbrace [187 3]}} (when ^{:go/apos {2 [183 10]} :go/pos {:op-pos [183 8]}} (< ^{:go/pos {:name-pos [183 6]}} i 0)
+                  ^{:go/pos {:tok-pos [184 6]}} (set! ^{:go/pos {:name-pos [184 4]}} i ^{:go/pos {:lparen [184 11] :rparen [184 17]}} (^{:go/pos {:name-pos [184 8]}} len ^{:go/pos {:name-pos [184 12]}} lists))
+                  ^{:go/apos {3 [185 20]} :go/pos {:dot [185 10] :lparen [185 14] :name-pos [185 11] :rparen [185 23]}} (.add ^{:go/pos {:name-pos [185 4]}} groups ^{:go/pos {:name-pos [185 15]}} key nil)
+                  ^{:go/pos {:tok-pos [186 10]}} (set! ^{:go/pos {:name-pos [186 4]}} lists ^{:go/apos {2 [186 26]} :go/pos {:lparen [186 18] :rparen [186 29]}} (^{:go/pos {:name-pos [186 12]}} append ^{:go/pos {:name-pos [186 19]}} lists nil)))
+
+                ^{:go/pos {:lbrack [188 8] :rbrack [188 10] :tok-pos [188 12]}} (aset ^{:go/pos {:name-pos [188 3]}} lists ^{:go/pos {:name-pos [188 9]}} i ^{:go/pos {:lparen [188 20] :rparen [188 36]}} (^{:go/pos {:name-pos [188 14]}} append ^{:go/pos {:lbrack [188 26] :rbrack [188 28]}} (aget ^{:go/pos {:name-pos [188 21]}} lists ^{:go/pos {:name-pos [188 27]}} i) ^{:go/pos {:name-pos [188 31]}} value))
+                true))))]
+
+      ^{:go/pos {:if [191 2] :lbrace [191 9] :rbrace [193 2]}} (when ^{:go/pos {:op-pos [191 5]}} (not ^{:go/pos {:name-pos [191 6]}} ok)
+        ^{:go/apos {1 [192 10]} :go/pos {:return [192 3]}} (return nil))
+
+      (let [^{:go/pos {:name-pos [194 2] :tok-pos [194 4]}} m ^{:go/pos {:op-pos [194 7]}} (addr ^{:go/acolon {2 [194 23]} :go/apos {2 [194 19]} :go/pos {:lbrace [194 18] :rbrace [194 32]}} (lit ^{:go/pos {:name-pos [194 8]}} Collection :kind ^{:go/pos {:name-pos [194 25]}} collMap))]
+        ^{:go/via [Ordinary] :go/pos {:dot [195 3] :lparen [195 16] :name-pos [195 4] :rparen [195 65]}} (.initOrdinary ^{:go/pos {:name-pos [195 2]}} m ^{:go/pos {:name-pos [195 17]}} ag ^{:go/pos {:name-pos [195 21]}} m ^{:go/pos {:dot [195 32] :lparen [195 42] :name-pos [195 33] :rparen [195 64]}} (.Intrinsic ^{:go/pos {:dot [195 26] :name-pos [195 27]}} (.-Realm ^{:go/pos {:name-pos [195 24]}} ag) ^{:go/pos {:name-pos [195 43]}} IntrinsicMapPrototype))
+        ^{:go/pos {:for [196 2] :lbrace [196 35] :range [196 14] :rbrace [198 2] :tok-pos [196 11]}} (range [^{:go/pos {:name-pos [196 6]}} i ^{:go/pos {:name-pos [196 9]}} e ^{:go/pos {:dot [196 26] :name-pos [196 27]}} (.-entries ^{:go/pos {:name-pos [196 20]}} groups)]
+          ^{:go/pos {:dot [197 9] :lparen [197 13] :name-pos [197 10] :rparen [197 54]}} (.add ^{:go/pos {:dot [197 4] :name-pos [197 5]}} (.-data ^{:go/pos {:name-pos [197 3]}} m) ^{:go/pos {:dot [197 15] :name-pos [197 16]}} (.-key ^{:go/pos {:name-pos [197 14]}} e) ^{:go/pos {:lparen [197 40] :rparen [197 53]}} (^{:go/pos {:name-pos [197 21]}} CreateArrayFromList ^{:go/pos {:name-pos [197 41]}} ag ^{:go/pos {:lbrack [197 50] :rbrack [197 52]}} (aget ^{:go/pos {:name-pos [197 45]}} lists ^{:go/pos {:name-pos [197 51]}} i))))
+
+        ^{:go/pos {:name-pos [199 9]}} m))))
+
+
+
+^{:go/pos {:doc [202 1] :func [203 1] :lbrace [203 68] :rbrace [203 82] :return [203 70]}} (go/func ^{:go/pos {:name-pos [203 6]}} collSpecies "collSpecies is get Map [ @@species ] and get Set [ @@species ]: the this value.\n" ^{:tag ^{:go/pos {:name-pos [203 62]}} Value :go/pos {:closing [203 60] :opening [203 17]}} [^{:tag ^{:go/pos {:star [203 21]}} (* ^{:go/pos {:name-pos [203 22]}} Agent) :go/pos {:name-pos [203 18]}} ag ^{:tag ^{:go/pos {:name-pos [203 34]}} Value :go/pos {:name-pos [203 29]}} this ^{:tag ^{:go/pos {:lbrack [203 43]}} (slice ^{:go/pos {:name-pos [203 45]}} Value) :go/pos {:name-pos [203 41]}} _ ^{:tag ^{:go/pos {:name-pos [203 54]}} Object :go/pos {:name-pos [203 52]}} _] ^{:go/pos {:name-pos [203 77]}} this)
+
+
+^{:go/pos {:doc [205 1] :func [206 1] :lbrace [206 65] :rbrace [213 1] :return [212 2]}} (go/func ^{:go/pos {:name-pos [206 6]}} mapClear "mapClear is Map.prototype.clear ( ).\n" ^{:tag ^{:go/pos {:name-pos [206 59]}} Value :go/pos {:closing [206 57] :opening [206 14]}} [^{:tag ^{:go/pos {:star [206 18]}} (* ^{:go/pos {:name-pos [206 19]}} Agent) :go/pos {:name-pos [206 15]}} ag ^{:tag ^{:go/pos {:name-pos [206 31]}} Value :go/pos {:name-pos [206 26]}} this ^{:tag ^{:go/pos {:lbrack [206 40]}} (slice ^{:go/pos {:name-pos [206 42]}} Value) :go/pos {:name-pos [206 38]}} _ ^{:tag ^{:go/pos {:name-pos [206 51]}} Object :go/pos {:name-pos [206 49]}} _]
+  (let [^{:go/pos {:name-pos [207 2] :tok-pos [207 4]}} m ^{:go/apos {4 [207 35]} :go/pos {:lparen [207 15] :rparen [207 42]}} (^{:go/pos {:name-pos [207 7]}} collThis ^{:go/pos {:name-pos [207 16]}} ag ^{:go/pos {:name-pos [207 20]}} this ^{:go/pos {:name-pos [207 26]}} collMap "clear")]
+    ^{:go/pos {:if [208 2] :lbrace [208 14] :rbrace [210 2]}} (when ^{:go/apos {2 [208 10]} :go/pos {:op-pos [208 7]}} (== ^{:go/pos {:name-pos [208 5]}} m nil)
+      ^{:go/apos {1 [209 10]} :go/pos {:return [209 3]}} (return nil))
+
+    ^{:go/pos {:dot [211 8] :lparen [211 14] :name-pos [211 9] :rparen [211 15]}} (.clear ^{:go/pos {:dot [211 3] :name-pos [211 4]}} (.-data ^{:go/pos {:name-pos [211 2]}} m))
+    ^{:go/pos {:lbrace [212 18] :rbrace [212 19]}} (lit ^{:go/pos {:name-pos [212 9]}} Undefined)))
+
+
+
+^{:go/pos {:doc [215 1] :func [216 1] :lbrace [216 69] :rbrace [222 1] :return [221 2]}} (go/func ^{:go/pos {:name-pos [216 6]}} mapDelete "mapDelete is Map.prototype.delete ( key ).\n" ^{:tag ^{:go/pos {:name-pos [216 63]}} Value :go/pos {:closing [216 61] :opening [216 15]}} [^{:tag ^{:go/pos {:star [216 19]}} (* ^{:go/pos {:name-pos [216 20]}} Agent) :go/pos {:name-pos [216 16]}} ag ^{:tag ^{:go/pos {:name-pos [216 32]}} Value :go/pos {:name-pos [216 27]}} this ^{:tag ^{:go/pos {:lbrack [216 44]}} (slice ^{:go/pos {:name-pos [216 46]}} Value) :go/pos {:name-pos [216 39]}} args ^{:tag ^{:go/pos {:name-pos [216 55]}} Object :go/pos {:name-pos [216 53]}} _]
+  (let [^{:go/pos {:name-pos [217 2] :tok-pos [217 4]}} m ^{:go/apos {4 [217 35]} :go/pos {:lparen [217 15] :rparen [217 43]}} (^{:go/pos {:name-pos [217 7]}} collThis ^{:go/pos {:name-pos [217 16]}} ag ^{:go/pos {:name-pos [217 20]}} this ^{:go/pos {:name-pos [217 26]}} collMap "delete")]
+    ^{:go/pos {:if [218 2] :lbrace [218 14] :rbrace [220 2]}} (when ^{:go/apos {2 [218 10]} :go/pos {:op-pos [218 7]}} (== ^{:go/pos {:name-pos [218 5]}} m nil)
+      ^{:go/apos {1 [219 10]} :go/pos {:return [219 3]}} (return nil))
+
+    ^{:go/pos {:dot [221 15] :lparen [221 22] :name-pos [221 16] :rparen [221 35]}} (.remove ^{:go/pos {:dot [221 10] :name-pos [221 11]}} (.-data ^{:go/pos {:name-pos [221 9]}} m) ^{:go/apos {2 [221 33]} :go/pos {:lparen [221 26] :rparen [221 34]}} (^{:go/pos {:name-pos [221 23]}} Arg ^{:go/pos {:name-pos [221 27]}} args 0))))
+
+
+
+^{:go/pos {:doc [224 1] :func [225 1] :lbrace [225 67] :rbrace [231 1] :return [230 2]}} (go/func ^{:go/pos {:name-pos [225 6]}} mapEntries "mapEntries is Map.prototype.entries ( ), also Map.prototype [ @@iterator ].\n" ^{:tag ^{:go/pos {:name-pos [225 61]}} Value :go/pos {:closing [225 59] :opening [225 16]}} [^{:tag ^{:go/pos {:star [225 20]}} (* ^{:go/pos {:name-pos [225 21]}} Agent) :go/pos {:name-pos [225 17]}} ag ^{:tag ^{:go/pos {:name-pos [225 33]}} Value :go/pos {:name-pos [225 28]}} this ^{:tag ^{:go/pos {:lbrack [225 42]}} (slice ^{:go/pos {:name-pos [225 44]}} Value) :go/pos {:name-pos [225 40]}} _ ^{:tag ^{:go/pos {:name-pos [225 53]}} Object :go/pos {:name-pos [225 51]}} _]
+  (let [^{:go/pos {:name-pos [226 2] :tok-pos [226 4]}} m ^{:go/apos {4 [226 35]} :go/pos {:lparen [226 15] :rparen [226 44]}} (^{:go/pos {:name-pos [226 7]}} collThis ^{:go/pos {:name-pos [226 16]}} ag ^{:go/pos {:name-pos [226 20]}} this ^{:go/pos {:name-pos [226 26]}} collMap "entries")]
+    ^{:go/pos {:if [227 2] :lbrace [227 14] :rbrace [229 2]}} (when ^{:go/apos {2 [227 10]} :go/pos {:op-pos [227 7]}} (== ^{:go/pos {:name-pos [227 5]}} m nil)
+      ^{:go/apos {1 [228 10]} :go/pos {:return [228 3]}} (return nil))
+
+    ^{:go/pos {:lparen [230 23] :rparen [230 42]}} (^{:go/pos {:name-pos [230 9]}} collIterCreate ^{:go/pos {:name-pos [230 24]}} ag ^{:go/pos {:name-pos [230 28]}} m ^{:go/pos {:name-pos [230 31]}} collEntries)))
+
+
+
+
+
+^{:go/pos {:doc [233 1] :func [236 1] :lbrace [236 45] :rbrace [263 1] :return [237 2]}} (go/func ^{:go/pos {:name-pos [236 6]}} collForEach "collForEach is Map.prototype.forEach and Set.prototype.forEach ( callbackfn [ , thisArg ] ): the\nList walked by index, its length read again at each step (entries added during the walk visited, deleted ones skipped);\na Map's callback gets (value, key, M), a Set's (e, e, S).\n" ^{:tag ^{:go/pos {:name-pos [236 33]}} BuiltinFunc :go/pos {:closing [236 31] :opening [236 17]}} [^{:tag ^{:go/pos {:name-pos [236 23]}} collKind :go/pos {:name-pos [236 18]}} kind]
+  ^{:go/pos {:func [237 9] :lbrace [237 67] :rbrace [262 2]}} (fn ^{:tag ^{:go/pos {:name-pos [237 61]}} Value :go/pos {:closing [237 59] :opening [237 13]}} [^{:tag ^{:go/pos {:star [237 17]}} (* ^{:go/pos {:name-pos [237 18]}} Agent) :go/pos {:name-pos [237 14]}} ag ^{:tag ^{:go/pos {:name-pos [237 30]}} Value :go/pos {:name-pos [237 25]}} this ^{:tag ^{:go/pos {:lbrack [237 42]}} (slice ^{:go/pos {:name-pos [237 44]}} Value) :go/pos {:name-pos [237 37]}} args ^{:tag ^{:go/pos {:name-pos [237 53]}} Object :go/pos {:name-pos [237 51]}} _]
+    (let [^{:go/pos {:name-pos [238 3] :tok-pos [238 5]}} c ^{:go/apos {4 [238 33]} :go/pos {:lparen [238 16] :rparen [238 42]}} (^{:go/pos {:name-pos [238 8]}} collThis ^{:go/pos {:name-pos [238 17]}} ag ^{:go/pos {:name-pos [238 21]}} this ^{:go/pos {:name-pos [238 27]}} kind "forEach")]
+      ^{:go/pos {:if [239 3] :lbrace [239 15] :rbrace [241 3]}} (when ^{:go/apos {2 [239 11]} :go/pos {:op-pos [239 8]}} (== ^{:go/pos {:name-pos [239 6]}} c nil)
+        ^{:go/apos {1 [240 11]} :go/pos {:return [240 4]}} (return nil))
+
+      (let [^{:go/pos {:name-pos [242 3] :tok-pos [242 6]}} fn ^{:go/apos {2 [242 19]} :go/pos {:lparen [242 12] :rparen [242 20]}} (^{:go/pos {:name-pos [242 9]}} Arg ^{:go/pos {:name-pos [242 13]}} args 0)]
+        ^{:go/pos {:if [243 3] :lbrace [243 22] :rbrace [245 3]}} (when ^{:go/pos {:op-pos [243 6]}} (not ^{:go/pos {:lparen [243 17] :rparen [243 20]}} (^{:go/pos {:name-pos [243 7]}} IsCallable ^{:go/pos {:name-pos [243 18]}} fn))
+          ^{:go/pos {:return [244 4]}} (return ^{:go/pos {:dot [244 13] :lparen [244 19] :name-pos [244 14] :rparen [244 72]}} (.Throw ^{:go/pos {:name-pos [244 11]}} ag ^{:go/pos {:name-pos [244 20]}} TypeError ^{:go/apos {2 [244 52]} :go/pos {:op-pos [244 51]}} (+ ^{:go/pos {:lparen [244 43] :rparen [244 50]}} (^{:go/pos {:name-pos [244 31]}} ToStringSafe ^{:go/pos {:name-pos [244 44]}} ag ^{:go/pos {:name-pos [244 48]}} fn) " is not a function"))))
+
+        (let [^{:go/pos {:name-pos [246 3] :tok-pos [246 11]}} thisArg ^{:go/apos {2 [246 24]} :go/pos {:lparen [246 17] :rparen [246 25]}} (^{:go/pos {:name-pos [246 14]}} Arg ^{:go/pos {:name-pos [246 18]}} args 1)
+            ^{:go/pos {:name-pos [247 3] :tok-pos [247 7]}} cur ^{:go/pos {:dot [247 16] :lparen [247 21] :name-pos [247 17] :rparen [247 22]}} (.walk ^{:go/pos {:dot [247 11] :name-pos [247 12]}} (.-data ^{:go/pos {:name-pos [247 10]}} c))]
+          ^{:go/pos {:for [248 3] :lbrace [248 7] :rbrace [261 3]}} (while true
+            (let [^{:go/pos {:tok-pos [249 10]}} (values ^{:go/pos {:name-pos [249 4]}} e ^{:go/pos {:name-pos [249 7]}} ok) ^{:go/pos {:dot [249 16] :lparen [249 21] :name-pos [249 17] :rparen [249 22]}} (.next ^{:go/pos {:name-pos [249 13]}} cur)]
+              ^{:go/pos {:if [250 4] :lbrace [250 11] :rbrace [252 4]}} (when ^{:go/pos {:op-pos [250 7]}} (not ^{:go/pos {:name-pos [250 8]}} ok)
+                ^{:go/pos {:return [251 5]}} (return ^{:go/pos {:lbrace [251 21] :rbrace [251 22]}} (lit ^{:go/pos {:name-pos [251 12]}} Undefined)))
+
+              ^{:go/pos {:if [253 4] :lbrace [253 23] :rbrace [255 4]}} (when ^{:go/pos {:op-pos [253 12]}} (== ^{:go/pos {:name-pos [253 7]}} kind ^{:go/pos {:name-pos [253 15]}} collSet)
+                ^{:go/pos {:tok-pos [254 13]}} (set! ^{:go/pos {:dot [254 6] :name-pos [254 7]}} (.-value ^{:go/pos {:name-pos [254 5]}} e) ^{:go/pos {:dot [254 16] :name-pos [254 17]}} (.-key ^{:go/pos {:name-pos [254 15]}} e)))
+
+              ^{:go/pos {:lparen [256 8] :rparen [256 52]}} (^{:go/pos {:name-pos [256 4]}} Call ^{:go/pos {:name-pos [256 9]}} ag ^{:go/pos {:name-pos [256 13]}} fn ^{:go/pos {:name-pos [256 17]}} thisArg ^{:go/pos {:lbrace [256 33] :rbrace [256 51]}} (lit ^{:go/pos {:lbrack [256 26]}} (slice ^{:go/pos {:name-pos [256 28]}} Value) ^{:go/pos {:dot [256 35] :name-pos [256 36]}} (.-value ^{:go/pos {:name-pos [256 34]}} e) ^{:go/pos {:dot [256 44] :name-pos [256 45]}} (.-key ^{:go/pos {:name-pos [256 43]}} e) ^{:go/pos {:name-pos [256 50]}} c))
+              ^{:go/pos {:if [257 4] :lbrace [257 19] :rbrace [260 4]}} (when ^{:go/pos {:dot [257 9] :lparen [257 16] :name-pos [257 10] :rparen [257 17]}} (.Abrupt ^{:go/pos {:name-pos [257 7]}} ag)
+                ^{:go/pos {:dot [258 8] :lparen [258 13] :name-pos [258 9] :rparen [258 14]}} (.done ^{:go/pos {:name-pos [258 5]}} cur)
+                ^{:go/apos {1 [259 12]} :go/pos {:return [259 5]}} (return nil)))))))))
+
+
+
+
+
+
+^{:go/pos {:doc [265 1] :func [266 1] :lbrace [266 66] :rbrace [275 1] :return [274 2]}} (go/func ^{:go/pos {:name-pos [266 6]}} mapGet "mapGet is Map.prototype.get ( key ).\n" ^{:tag ^{:go/pos {:name-pos [266 60]}} Value :go/pos {:closing [266 58] :opening [266 12]}} [^{:tag ^{:go/pos {:star [266 16]}} (* ^{:go/pos {:name-pos [266 17]}} Agent) :go/pos {:name-pos [266 13]}} ag ^{:tag ^{:go/pos {:name-pos [266 29]}} Value :go/pos {:name-pos [266 24]}} this ^{:tag ^{:go/pos {:lbrack [266 41]}} (slice ^{:go/pos {:name-pos [266 43]}} Value) :go/pos {:name-pos [266 36]}} args ^{:tag ^{:go/pos {:name-pos [266 52]}} Object :go/pos {:name-pos [266 50]}} _]
+  (let [^{:go/pos {:name-pos [267 2] :tok-pos [267 4]}} m ^{:go/apos {4 [267 35]} :go/pos {:lparen [267 15] :rparen [267 40]}} (^{:go/pos {:name-pos [267 7]}} collThis ^{:go/pos {:name-pos [267 16]}} ag ^{:go/pos {:name-pos [267 20]}} this ^{:go/pos {:name-pos [267 26]}} collMap "get")]
+    ^{:go/pos {:if [268 2] :lbrace [268 14] :rbrace [270 2]}} (when ^{:go/apos {2 [268 10]} :go/pos {:op-pos [268 7]}} (== ^{:go/pos {:name-pos [268 5]}} m nil)
+      ^{:go/apos {1 [269 10]} :go/pos {:return [269 3]}} (return nil))
+
+    ^{:go/pos {:if [271 2] :lbrace [271 43] :rbrace [273 2]}} (when [^{:go/pos {:tok-pos [271 11]}} (values ^{:go/pos {:name-pos [271 5]}} v ^{:go/pos {:name-pos [271 8]}} ok) ^{:go/pos {:dot [271 20] :lparen [271 24] :name-pos [271 21] :rparen [271 37]}} (.get ^{:go/pos {:dot [271 15] :name-pos [271 16]}} (.-data ^{:go/pos {:name-pos [271 14]}} m) ^{:go/apos {2 [271 35]} :go/pos {:lparen [271 28] :rparen [271 36]}} (^{:go/pos {:name-pos [271 25]}} Arg ^{:go/pos {:name-pos [271 29]}} args 0))] ^{:go/pos {:name-pos [271 40]}} ok
+      ^{:go/pos {:return [272 3]}} (return ^{:go/pos {:name-pos [272 10]}} v))
+
+    ^{:go/pos {:lbrace [274 18] :rbrace [274 19]}} (lit ^{:go/pos {:name-pos [274 9]}} Undefined)))
+
+
+
+^{:go/pos {:doc [277 1] :func [278 1] :lbrace [278 74] :rbrace [289 1] :return [288 2]}} (go/func ^{:go/pos {:name-pos [278 6]}} mapGetOrInsert "mapGetOrInsert is Map.prototype.getOrInsert ( key, value ) (upsert): the entry's value, else value appended.\n" ^{:tag ^{:go/pos {:name-pos [278 68]}} Value :go/pos {:closing [278 66] :opening [278 20]}} [^{:tag ^{:go/pos {:star [278 24]}} (* ^{:go/pos {:name-pos [278 25]}} Agent) :go/pos {:name-pos [278 21]}} ag ^{:tag ^{:go/pos {:name-pos [278 37]}} Value :go/pos {:name-pos [278 32]}} this ^{:tag ^{:go/pos {:lbrack [278 49]}} (slice ^{:go/pos {:name-pos [278 51]}} Value) :go/pos {:name-pos [278 44]}} args ^{:tag ^{:go/pos {:name-pos [278 60]}} Object :go/pos {:name-pos [278 58]}} _]
+  (let [^{:go/pos {:name-pos [279 2] :tok-pos [279 4]}} m ^{:go/apos {4 [279 35]} :go/pos {:lparen [279 15] :rparen [279 48]}} (^{:go/pos {:name-pos [279 7]}} collThis ^{:go/pos {:name-pos [279 16]}} ag ^{:go/pos {:name-pos [279 20]}} this ^{:go/pos {:name-pos [279 26]}} collMap "getOrInsert")]
+    ^{:go/pos {:if [280 2] :lbrace [280 14] :rbrace [282 2]}} (when ^{:go/apos {2 [280 10]} :go/pos {:op-pos [280 7]}} (== ^{:go/pos {:name-pos [280 5]}} m nil)
+      ^{:go/apos {1 [281 10]} :go/pos {:return [281 3]}} (return nil))
+
+    (let [^{:go/pos {:tok-pos [283 7]}} (values ^{:go/pos {:name-pos [283 2]}} k ^{:go/pos {:name-pos [283 5]}} v) (values ^{:go/apos {2 [283 20]} :go/pos {:lparen [283 13] :rparen [283 21]}} (^{:go/pos {:name-pos [283 10]}} Arg ^{:go/pos {:name-pos [283 14]}} args 0) ^{:go/apos {2 [283 34]} :go/pos {:lparen [283 27] :rparen [283 35]}} (^{:go/pos {:name-pos [283 24]}} Arg ^{:go/pos {:name-pos [283 28]}} args 1))]
+      ^{:go/pos {:if [284 2] :lbrace [284 34] :rbrace [286 2]}} (when [^{:go/pos {:tok-pos [284 13]}} (values ^{:go/pos {:name-pos [284 5]}} old ^{:go/pos {:name-pos [284 10]}} ok) ^{:go/pos {:dot [284 22] :lparen [284 26] :name-pos [284 23] :rparen [284 28]}} (.get ^{:go/pos {:dot [284 17] :name-pos [284 18]}} (.-data ^{:go/pos {:name-pos [284 16]}} m) ^{:go/pos {:name-pos [284 27]}} k)] ^{:go/pos {:name-pos [284 31]}} ok
+        ^{:go/pos {:return [285 3]}} (return ^{:go/pos {:name-pos [285 10]}} old))
+
+      ^{:go/pos {:dot [287 8] :lparen [287 12] :name-pos [287 9] :rparen [287 17]}} (.add ^{:go/pos {:dot [287 3] :name-pos [287 4]}} (.-data ^{:go/pos {:name-pos [287 2]}} m) ^{:go/pos {:name-pos [287 13]}} k ^{:go/pos {:name-pos [287 16]}} v)
+      ^{:go/pos {:name-pos [288 9]}} v)))
+
+
+
+
+^{:go/pos {:doc [291 1] :func [293 1] :lbrace [293 82] :rbrace [312 1] :return [311 2]}} (go/func ^{:go/pos {:name-pos [293 6]}} mapGetOrInsertComputed "mapGetOrInsertComputed is Map.prototype.getOrInsertComputed ( key, callbackfn ) (upsert): the entry's value, else\ncallbackfn(key)'s, which then sets the entry (the List searched again: the callback may have added or deleted it).\n" ^{:tag ^{:go/pos {:name-pos [293 76]}} Value :go/pos {:closing [293 74] :opening [293 28]}} [^{:tag ^{:go/pos {:star [293 32]}} (* ^{:go/pos {:name-pos [293 33]}} Agent) :go/pos {:name-pos [293 29]}} ag ^{:tag ^{:go/pos {:name-pos [293 45]}} Value :go/pos {:name-pos [293 40]}} this ^{:tag ^{:go/pos {:lbrack [293 57]}} (slice ^{:go/pos {:name-pos [293 59]}} Value) :go/pos {:name-pos [293 52]}} args ^{:tag ^{:go/pos {:name-pos [293 68]}} Object :go/pos {:name-pos [293 66]}} _]
+  (let [^{:go/pos {:name-pos [294 2] :tok-pos [294 4]}} m ^{:go/apos {4 [294 35]} :go/pos {:lparen [294 15] :rparen [294 56]}} (^{:go/pos {:name-pos [294 7]}} collThis ^{:go/pos {:name-pos [294 16]}} ag ^{:go/pos {:name-pos [294 20]}} this ^{:go/pos {:name-pos [294 26]}} collMap "getOrInsertComputed")]
+    ^{:go/pos {:if [295 2] :lbrace [295 14] :rbrace [297 2]}} (when ^{:go/apos {2 [295 10]} :go/pos {:op-pos [295 7]}} (== ^{:go/pos {:name-pos [295 5]}} m nil)
+      ^{:go/apos {1 [296 10]} :go/pos {:return [296 3]}} (return nil))
+
+    (let [^{:go/pos {:name-pos [298 2] :tok-pos [298 5]}} fn ^{:go/apos {2 [298 18]} :go/pos {:lparen [298 11] :rparen [298 19]}} (^{:go/pos {:name-pos [298 8]}} Arg ^{:go/pos {:name-pos [298 12]}} args 1)]
+      ^{:go/pos {:if [299 2] :lbrace [299 21] :rbrace [301 2]}} (when ^{:go/pos {:op-pos [299 5]}} (not ^{:go/pos {:lparen [299 16] :rparen [299 19]}} (^{:go/pos {:name-pos [299 6]}} IsCallable ^{:go/pos {:name-pos [299 17]}} fn))
+        ^{:go/pos {:return [300 3]}} (return ^{:go/pos {:dot [300 12] :lparen [300 18] :name-pos [300 13] :rparen [300 71]}} (.Throw ^{:go/pos {:name-pos [300 10]}} ag ^{:go/pos {:name-pos [300 19]}} TypeError ^{:go/apos {2 [300 51]} :go/pos {:op-pos [300 50]}} (+ ^{:go/pos {:lparen [300 42] :rparen [300 49]}} (^{:go/pos {:name-pos [300 30]}} ToStringSafe ^{:go/pos {:name-pos [300 43]}} ag ^{:go/pos {:name-pos [300 47]}} fn) " is not a function"))))
+
+      (let [^{:go/pos {:name-pos [302 2] :tok-pos [302 4]}} k ^{:go/pos {:lparen [302 37] :rparen [302 50]}} (^{:go/pos {:name-pos [302 7]}} CanonicalizeKeyedCollectionKey ^{:go/apos {2 [302 48]} :go/pos {:lparen [302 41] :rparen [302 49]}} (^{:go/pos {:name-pos [302 38]}} Arg ^{:go/pos {:name-pos [302 42]}} args 0))]
+        ^{:go/pos {:if [303 2] :lbrace [303 34] :rbrace [305 2]}} (when [^{:go/pos {:tok-pos [303 13]}} (values ^{:go/pos {:name-pos [303 5]}} old ^{:go/pos {:name-pos [303 10]}} ok) ^{:go/pos {:dot [303 22] :lparen [303 26] :name-pos [303 23] :rparen [303 28]}} (.get ^{:go/pos {:dot [303 17] :name-pos [303 18]}} (.-data ^{:go/pos {:name-pos [303 16]}} m) ^{:go/pos {:name-pos [303 27]}} k)] ^{:go/pos {:name-pos [303 31]}} ok
+          ^{:go/pos {:return [304 3]}} (return ^{:go/pos {:name-pos [304 10]}} old))
+
+        (let [^{:go/pos {:name-pos [306 2] :tok-pos [306 4]}} v ^{:go/pos {:lparen [306 11] :rparen [306 43]}} (^{:go/pos {:name-pos [306 7]}} Call ^{:go/pos {:name-pos [306 12]}} ag ^{:go/pos {:name-pos [306 16]}} fn ^{:go/pos {:lbrace [306 29] :rbrace [306 30]}} (lit ^{:go/pos {:name-pos [306 20]}} Undefined) ^{:go/pos {:lbrace [306 40] :rbrace [306 42]}} (lit ^{:go/pos {:lbrack [306 33]}} (slice ^{:go/pos {:name-pos [306 35]}} Value) ^{:go/pos {:name-pos [306 41]}} k))]
+          ^{:go/pos {:if [307 2] :lbrace [307 17] :rbrace [309 2]}} (when ^{:go/pos {:dot [307 7] :lparen [307 14] :name-pos [307 8] :rparen [307 15]}} (.Abrupt ^{:go/pos {:name-pos [307 5]}} ag)
+            ^{:go/apos {1 [308 10]} :go/pos {:return [308 3]}} (return nil))
+
+          ^{:go/pos {:dot [310 8] :lparen [310 12] :name-pos [310 9] :rparen [310 17]}} (.set ^{:go/pos {:dot [310 3] :name-pos [310 4]}} (.-data ^{:go/pos {:name-pos [310 2]}} m) ^{:go/pos {:name-pos [310 13]}} k ^{:go/pos {:name-pos [310 16]}} v)
+          ^{:go/pos {:name-pos [311 9]}} v)))))
+
+
+
+^{:go/pos {:doc [314 1] :func [315 1] :lbrace [315 66] :rbrace [321 1] :return [320 2]}} (go/func ^{:go/pos {:name-pos [315 6]}} mapHas "mapHas is Map.prototype.has ( key ).\n" ^{:tag ^{:go/pos {:name-pos [315 60]}} Value :go/pos {:closing [315 58] :opening [315 12]}} [^{:tag ^{:go/pos {:star [315 16]}} (* ^{:go/pos {:name-pos [315 17]}} Agent) :go/pos {:name-pos [315 13]}} ag ^{:tag ^{:go/pos {:name-pos [315 29]}} Value :go/pos {:name-pos [315 24]}} this ^{:tag ^{:go/pos {:lbrack [315 41]}} (slice ^{:go/pos {:name-pos [315 43]}} Value) :go/pos {:name-pos [315 36]}} args ^{:tag ^{:go/pos {:name-pos [315 52]}} Object :go/pos {:name-pos [315 50]}} _]
+  (let [^{:go/pos {:name-pos [316 2] :tok-pos [316 4]}} m ^{:go/apos {4 [316 35]} :go/pos {:lparen [316 15] :rparen [316 40]}} (^{:go/pos {:name-pos [316 7]}} collThis ^{:go/pos {:name-pos [316 16]}} ag ^{:go/pos {:name-pos [316 20]}} this ^{:go/pos {:name-pos [316 26]}} collMap "has")]
+    ^{:go/pos {:if [317 2] :lbrace [317 14] :rbrace [319 2]}} (when ^{:go/apos {2 [317 10]} :go/pos {:op-pos [317 7]}} (== ^{:go/pos {:name-pos [317 5]}} m nil)
+      ^{:go/apos {1 [318 10]} :go/pos {:return [318 3]}} (return nil))
+
+    ^{:go/apos {2 [320 38]} :go/pos {:op-pos [320 35]}} (>= ^{:go/pos {:dot [320 15] :lparen [320 20] :name-pos [320 16] :rparen [320 33]}} (.find ^{:go/pos {:dot [320 10] :name-pos [320 11]}} (.-data ^{:go/pos {:name-pos [320 9]}} m) ^{:go/apos {2 [320 31]} :go/pos {:lparen [320 24] :rparen [320 32]}} (^{:go/pos {:name-pos [320 21]}} Arg ^{:go/pos {:name-pos [320 25]}} args 0)) 0)))
+
+
+
+^{:go/pos {:doc [323 1] :func [324 1] :lbrace [324 64] :rbrace [330 1] :return [329 2]}} (go/func ^{:go/pos {:name-pos [324 6]}} mapKeys "mapKeys is Map.prototype.keys ( ).\n" ^{:tag ^{:go/pos {:name-pos [324 58]}} Value :go/pos {:closing [324 56] :opening [324 13]}} [^{:tag ^{:go/pos {:star [324 17]}} (* ^{:go/pos {:name-pos [324 18]}} Agent) :go/pos {:name-pos [324 14]}} ag ^{:tag ^{:go/pos {:name-pos [324 30]}} Value :go/pos {:name-pos [324 25]}} this ^{:tag ^{:go/pos {:lbrack [324 39]}} (slice ^{:go/pos {:name-pos [324 41]}} Value) :go/pos {:name-pos [324 37]}} _ ^{:tag ^{:go/pos {:name-pos [324 50]}} Object :go/pos {:name-pos [324 48]}} _]
+  (let [^{:go/pos {:name-pos [325 2] :tok-pos [325 4]}} m ^{:go/apos {4 [325 35]} :go/pos {:lparen [325 15] :rparen [325 41]}} (^{:go/pos {:name-pos [325 7]}} collThis ^{:go/pos {:name-pos [325 16]}} ag ^{:go/pos {:name-pos [325 20]}} this ^{:go/pos {:name-pos [325 26]}} collMap "keys")]
+    ^{:go/pos {:if [326 2] :lbrace [326 14] :rbrace [328 2]}} (when ^{:go/apos {2 [326 10]} :go/pos {:op-pos [326 7]}} (== ^{:go/pos {:name-pos [326 5]}} m nil)
+      ^{:go/apos {1 [327 10]} :go/pos {:return [327 3]}} (return nil))
+
+    ^{:go/pos {:lparen [329 23] :rparen [329 39]}} (^{:go/pos {:name-pos [329 9]}} collIterCreate ^{:go/pos {:name-pos [329 24]}} ag ^{:go/pos {:name-pos [329 28]}} m ^{:go/pos {:name-pos [329 31]}} collKeys)))
+
+
+
+^{:go/pos {:doc [332 1] :func [333 1] :lbrace [333 66] :rbrace [340 1] :return [339 2]}} (go/func ^{:go/pos {:name-pos [333 6]}} mapSet "mapSet is Map.prototype.set ( key, value ): -0 stored as +0.\n" ^{:tag ^{:go/pos {:name-pos [333 60]}} Value :go/pos {:closing [333 58] :opening [333 12]}} [^{:tag ^{:go/pos {:star [333 16]}} (* ^{:go/pos {:name-pos [333 17]}} Agent) :go/pos {:name-pos [333 13]}} ag ^{:tag ^{:go/pos {:name-pos [333 29]}} Value :go/pos {:name-pos [333 24]}} this ^{:tag ^{:go/pos {:lbrack [333 41]}} (slice ^{:go/pos {:name-pos [333 43]}} Value) :go/pos {:name-pos [333 36]}} args ^{:tag ^{:go/pos {:name-pos [333 52]}} Object :go/pos {:name-pos [333 50]}} _]
+  (let [^{:go/pos {:name-pos [334 2] :tok-pos [334 4]}} m ^{:go/apos {4 [334 35]} :go/pos {:lparen [334 15] :rparen [334 40]}} (^{:go/pos {:name-pos [334 7]}} collThis ^{:go/pos {:name-pos [334 16]}} ag ^{:go/pos {:name-pos [334 20]}} this ^{:go/pos {:name-pos [334 26]}} collMap "set")]
+    ^{:go/pos {:if [335 2] :lbrace [335 14] :rbrace [337 2]}} (when ^{:go/apos {2 [335 10]} :go/pos {:op-pos [335 7]}} (== ^{:go/pos {:name-pos [335 5]}} m nil)
+      ^{:go/apos {1 [336 10]} :go/pos {:return [336 3]}} (return nil))
+
+    ^{:go/pos {:dot [338 8] :lparen [338 12] :name-pos [338 9] :rparen [338 39]}} (.set ^{:go/pos {:dot [338 3] :name-pos [338 4]}} (.-data ^{:go/pos {:name-pos [338 2]}} m) ^{:go/apos {2 [338 23]} :go/pos {:lparen [338 16] :rparen [338 24]}} (^{:go/pos {:name-pos [338 13]}} Arg ^{:go/pos {:name-pos [338 17]}} args 0) ^{:go/apos {2 [338 37]} :go/pos {:lparen [338 30] :rparen [338 38]}} (^{:go/pos {:name-pos [338 27]}} Arg ^{:go/pos {:name-pos [338 31]}} args 1))
+    ^{:go/pos {:name-pos [339 9]}} m))
+
+
+
+^{:go/pos {:doc [342 1] :func [343 1] :lbrace [343 42] :rbrace [351 1] :return [344 2]}} (go/func ^{:go/pos {:name-pos [343 6]}} collSize "collSize is get Map.prototype.size and get Set.prototype.size: the live entries.\n" ^{:tag ^{:go/pos {:name-pos [343 30]}} BuiltinFunc :go/pos {:closing [343 28] :opening [343 14]}} [^{:tag ^{:go/pos {:name-pos [343 20]}} collKind :go/pos {:name-pos [343 15]}} kind]
+  ^{:go/pos {:func [344 9] :lbrace [344 64] :rbrace [350 2] :return [349 3]}} (fn ^{:tag ^{:go/pos {:name-pos [344 58]}} Value :go/pos {:closing [344 56] :opening [344 13]}} [^{:tag ^{:go/pos {:star [344 17]}} (* ^{:go/pos {:name-pos [344 18]}} Agent) :go/pos {:name-pos [344 14]}} ag ^{:tag ^{:go/pos {:name-pos [344 30]}} Value :go/pos {:name-pos [344 25]}} this ^{:tag ^{:go/pos {:lbrack [344 39]}} (slice ^{:go/pos {:name-pos [344 41]}} Value) :go/pos {:name-pos [344 37]}} _ ^{:tag ^{:go/pos {:name-pos [344 50]}} Object :go/pos {:name-pos [344 48]}} _]
+    (let [^{:go/pos {:name-pos [345 3] :tok-pos [345 5]}} c ^{:go/apos {4 [345 33]} :go/pos {:lparen [345 16] :rparen [345 39]}} (^{:go/pos {:name-pos [345 8]}} collThis ^{:go/pos {:name-pos [345 17]}} ag ^{:go/pos {:name-pos [345 21]}} this ^{:go/pos {:name-pos [345 27]}} kind "size")]
+      ^{:go/pos {:if [346 3] :lbrace [346 15] :rbrace [348 3]}} (when ^{:go/apos {2 [346 11]} :go/pos {:op-pos [346 8]}} (== ^{:go/pos {:name-pos [346 6]}} c nil)
+        ^{:go/apos {1 [347 11]} :go/pos {:return [347 4]}} (return nil))
+
+      ^{:go/pos {:lparen [349 17] :rparen [349 29]}} (conv ^{:go/pos {:name-pos [349 10]}} float64 ^{:go/pos {:dot [349 24] :name-pos [349 25]}} (.-live ^{:go/pos {:dot [349 19] :name-pos [349 20]}} (.-data ^{:go/pos {:name-pos [349 18]}} c))))))
+
+
+
+
+^{:go/pos {:doc [353 1] :func [354 1] :lbrace [354 66] :rbrace [360 1] :return [359 2]}} (go/func ^{:go/pos {:name-pos [354 6]}} mapValues "mapValues is Map.prototype.values ( ).\n" ^{:tag ^{:go/pos {:name-pos [354 60]}} Value :go/pos {:closing [354 58] :opening [354 15]}} [^{:tag ^{:go/pos {:star [354 19]}} (* ^{:go/pos {:name-pos [354 20]}} Agent) :go/pos {:name-pos [354 16]}} ag ^{:tag ^{:go/pos {:name-pos [354 32]}} Value :go/pos {:name-pos [354 27]}} this ^{:tag ^{:go/pos {:lbrack [354 41]}} (slice ^{:go/pos {:name-pos [354 43]}} Value) :go/pos {:name-pos [354 39]}} _ ^{:tag ^{:go/pos {:name-pos [354 52]}} Object :go/pos {:name-pos [354 50]}} _]
+  (let [^{:go/pos {:name-pos [355 2] :tok-pos [355 4]}} m ^{:go/apos {4 [355 35]} :go/pos {:lparen [355 15] :rparen [355 43]}} (^{:go/pos {:name-pos [355 7]}} collThis ^{:go/pos {:name-pos [355 16]}} ag ^{:go/pos {:name-pos [355 20]}} this ^{:go/pos {:name-pos [355 26]}} collMap "values")]
+    ^{:go/pos {:if [356 2] :lbrace [356 14] :rbrace [358 2]}} (when ^{:go/apos {2 [356 10]} :go/pos {:op-pos [356 7]}} (== ^{:go/pos {:name-pos [356 5]}} m nil)
+      ^{:go/apos {1 [357 10]} :go/pos {:return [357 3]}} (return nil))
+
+    ^{:go/pos {:lparen [359 23] :rparen [359 41]}} (^{:go/pos {:name-pos [359 9]}} collIterCreate ^{:go/pos {:name-pos [359 24]}} ag ^{:go/pos {:name-pos [359 28]}} m ^{:go/pos {:name-pos [359 31]}} collValues)))
+
+
+
+
+^{:go/pos {:doc [362 1] :tok-pos [364 1]}} (go/type ^{:go/pos {:name-pos [364 6]}} collInstaller "collInstaller is an Install function's helpers: a method (writable, non-enumerable, configurable), a getter, a\nconstructor with its prototype, and the iterator prototype from %Iterator.prototype%.\n" ^{:go/pos {:lbrace [364 27] :rbrace [367 1] :struct [364 20]}} (struct
+    ^{:tag ^{:go/pos {:star [365 5]}} (* ^{:go/pos {:name-pos [365 6]}} Agent) :go/pos {:name-pos [365 2]}} ag
+    ^{:tag ^{:go/pos {:star [366 5]}} (* ^{:go/pos {:name-pos [366 6]}} Realm) :go/pos {:name-pos [366 2]}} r))
+
+
+^{:go/pos {:func [369 1] :lbrace [369 90] :rbrace [373 1] :return [372 2]}} (go/method ^{:go/pos {:name-pos [369 25]}} method ^{:tag ^{:go/pos {:name-pos [369 83]}} Object :go/pos {:closing [369 81] :opening [369 31] :recv-closing [369 23] :recv-opening [369 6]}} [^{:tag ^{:go/pos {:name-pos [369 10]}} collInstaller :go/pos {:name-pos [369 7]}} in ^{:tag ^{:go/pos {:name-pos [369 34]}} Object :go/pos {:name-pos [369 32]}} o ^{:tag ^{:go/pos {:name-pos [369 47]}} string :go/pos {:name-pos [369 42]}} name ^{:tag ^{:go/pos {:name-pos [369 58]}} BuiltinFunc :go/pos {:name-pos [369 55]}} fn ^{:tag ^{:go/pos {:name-pos [369 78]}} int :go/pos {:name-pos [369 71]}} length]
+  (let [^{:go/pos {:name-pos [370 2] :tok-pos [370 4]}} f ^{:go/apos {6 [370 71] 7 [370 76]} :go/pos {:lparen [370 28] :rparen [370 81]}} (^{:go/pos {:name-pos [370 7]}} CreateBuiltinFunction ^{:go/pos {:dot [370 31] :name-pos [370 32]}} (.-ag ^{:go/pos {:name-pos [370 29]}} in) ^{:go/pos {:dot [370 38] :name-pos [370 39]}} (.-r ^{:go/pos {:name-pos [370 36]}} in) ^{:go/pos {:name-pos [370 42]}} fn ^{:go/pos {:name-pos [370 46]}} length ^{:go/pos {:lparen [370 63] :rparen [370 68]}} (^{:go/pos {:name-pos [370 54]}} NewString ^{:go/pos {:name-pos [370 64]}} name) nil false)]
+    ^{:go/pos {:lparen [371 23] :rparen [371 77]}} (^{:go/pos {:name-pos [371 2]}} DefinePropertyOrThrow ^{:go/pos {:dot [371 26] :name-pos [371 27]}} (.-ag ^{:go/pos {:name-pos [371 24]}} in) ^{:go/pos {:name-pos [371 31]}} o ^{:go/pos {:lparen [371 39] :rparen [371 44]}} (^{:go/pos {:name-pos [371 34]}} KeyOf ^{:go/pos {:name-pos [371 40]}} name) ^{:go/apos {2 [371 59] 3 [371 65] 4 [371 72]} :go/pos {:lparen [371 55] :rparen [371 76]}} (^{:go/pos {:name-pos [371 47]}} DataDesc ^{:go/pos {:name-pos [371 56]}} f true false true))
+    ^{:go/pos {:name-pos [372 9]}} f))
+
+
+^{:go/pos {:func [375 1] :lbrace [375 78] :rbrace [378 1]}} (go/method ^{:go/pos {:name-pos [375 25]}} getter ^{:go/pos {:closing [375 76] :opening [375 31] :recv-closing [375 23] :recv-opening [375 6]}} [^{:tag ^{:go/pos {:name-pos [375 10]}} collInstaller :go/pos {:name-pos [375 7]}} in ^{:tag ^{:go/pos {:name-pos [375 34]}} Object :go/pos {:name-pos [375 32]}} o ^{:tag ^{:go/pos {:name-pos [375 44]}} Key :go/pos {:name-pos [375 42]}} k ^{:tag ^{:go/pos {:name-pos [375 54]}} string :go/pos {:name-pos [375 49]}} name ^{:tag ^{:go/pos {:name-pos [375 65]}} BuiltinFunc :go/pos {:name-pos [375 62]}} fn]
+  (let [^{:go/pos {:name-pos [376 2] :tok-pos [376 4]}} f ^{:go/apos {4 [376 46] 6 [376 66] 7 [376 71]} :go/pos {:lparen [376 28] :rparen [376 76]}} (^{:go/pos {:name-pos [376 7]}} CreateBuiltinFunction ^{:go/pos {:dot [376 31] :name-pos [376 32]}} (.-ag ^{:go/pos {:name-pos [376 29]}} in) ^{:go/pos {:dot [376 38] :name-pos [376 39]}} (.-r ^{:go/pos {:name-pos [376 36]}} in) ^{:go/pos {:name-pos [376 42]}} fn 0 ^{:go/pos {:lparen [376 58] :rparen [376 63]}} (^{:go/pos {:name-pos [376 49]}} NewString ^{:go/pos {:name-pos [376 59]}} name) nil false)]
+    ^{:go/pos {:lparen [377 23] :rparen [377 78]}} (^{:go/pos {:name-pos [377 2]}} DefinePropertyOrThrow ^{:go/pos {:dot [377 26] :name-pos [377 27]}} (.-ag ^{:go/pos {:name-pos [377 24]}} in) ^{:go/pos {:name-pos [377 31]}} o ^{:go/pos {:name-pos [377 34]}} k ^{:go/apos {3 [377 66] 4 [377 73]} :go/pos {:lparen [377 49] :rparen [377 77]}} (^{:go/pos {:name-pos [377 37]}} AccessorDesc ^{:go/pos {:name-pos [377 50]}} f ^{:go/pos {:lbrace [377 62] :rbrace [377 63]}} (lit ^{:go/pos {:name-pos [377 53]}} Undefined) false true))))
+
+
+^{:go/pos {:func [380 1] :lbrace [380 56] :rbrace [382 1]}} (go/method ^{:go/pos {:name-pos [380 25]}} data ^{:go/pos {:closing [380 54] :opening [380 29] :recv-closing [380 23] :recv-opening [380 6]}} [^{:tag ^{:go/pos {:name-pos [380 10]}} collInstaller :go/pos {:name-pos [380 7]}} in ^{:tag ^{:go/pos {:name-pos [380 32]}} Object :go/pos {:name-pos [380 30]}} o ^{:tag ^{:go/pos {:name-pos [380 42]}} Key :go/pos {:name-pos [380 40]}} k ^{:tag ^{:go/pos {:name-pos [380 49]}} Value :go/pos {:name-pos [380 47]}} v]
+  ^{:go/pos {:lparen [381 23] :rparen [381 67]}} (^{:go/pos {:name-pos [381 2]}} DefinePropertyOrThrow ^{:go/pos {:dot [381 26] :name-pos [381 27]}} (.-ag ^{:go/pos {:name-pos [381 24]}} in) ^{:go/pos {:name-pos [381 31]}} o ^{:go/pos {:name-pos [381 34]}} k ^{:go/apos {2 [381 49] 3 [381 55] 4 [381 62]} :go/pos {:lparen [381 45] :rparen [381 66]}} (^{:go/pos {:name-pos [381 37]}} DataDesc ^{:go/pos {:name-pos [381 46]}} v true false true)))
+
+
+
+
+^{:go/pos {:doc [384 1] :func [386 1] :lbrace [386 111] :rbrace [396 1]}} (go/method ^{:go/pos {:name-pos [386 25]}} class "class makes a constructor (length, [[Prototype]] %Function.prototype%) and its prototype (from %Object.prototype%), the\ntwo intrinsics, \"prototype\" (fixed), \"constructor\" and the global.\n" ^{:go/pos {:closing [386 88] :opening [386 30] :recv-closing [386 23] :recv-opening [386 6]}} [^{:tag ^{:go/pos {:name-pos [386 10]}} collInstaller :go/pos {:name-pos [386 7]}} in ^{:tag ^{:go/pos {:name-pos [386 36]}} string :go/pos {:name-pos [386 31]}} name ^{:tag ^{:go/pos {:name-pos [386 47]}} BuiltinFunc :go/pos {:name-pos [386 44]}} fn ^{:tag ^{:go/pos {:name-pos [386 67]}} int :go/pos {:name-pos [386 60]}} length ^{:tag ^{:go/pos {:name-pos [386 79]}} Intrinsic :go/pos {:name-pos [386 72]}} ci ^{:tag ^{:go/pos {:name-pos [386 79]}} Intrinsic :go/pos {:name-pos [386 76]}} pi] :results ^{:go/pos {:closing [386 109] :opening [386 90]}} [^{:tag ^{:go/pos {:name-pos [386 103]}} Object :go/pos {:name-pos [386 91]}} ctor ^{:tag ^{:go/pos {:name-pos [386 103]}} Object :go/pos {:name-pos [386 97]}} proto]
+  (let [^{:go/pos {:tok-pos [387 8]}} (values ^{:go/pos {:name-pos [387 2]}} ag ^{:go/pos {:name-pos [387 6]}} r) (values ^{:go/pos {:dot [387 13] :name-pos [387 14]}} (.-ag ^{:go/pos {:name-pos [387 11]}} in) ^{:go/pos {:dot [387 20] :name-pos [387 21]}} (.-r ^{:go/pos {:name-pos [387 18]}} in))]
+    ^{:go/pos {:tok-pos [388 8]}} (set! ^{:go/pos {:name-pos [388 2]}} proto ^{:go/pos {:lparen [388 30] :rparen [388 72]}} (^{:go/pos {:name-pos [388 10]}} OrdinaryObjectCreate ^{:go/pos {:name-pos [388 31]}} ag ^{:go/pos {:dot [388 36] :lparen [388 46] :name-pos [388 37] :rparen [388 71]}} (.Intrinsic ^{:go/pos {:name-pos [388 35]}} r ^{:go/pos {:name-pos [388 47]}} IntrinsicObjectPrototype)))
+    ^{:go/pos {:tok-pos [389 7]}} (set! ^{:go/pos {:name-pos [389 2]}} ctor ^{:go/apos {6 [389 67] 7 [389 72]} :go/pos {:lparen [389 30] :rparen [389 76]}} (^{:go/pos {:name-pos [389 9]}} CreateBuiltinFunction ^{:go/pos {:name-pos [389 31]}} ag ^{:go/pos {:name-pos [389 35]}} r ^{:go/pos {:name-pos [389 38]}} fn ^{:go/pos {:name-pos [389 42]}} length ^{:go/pos {:lparen [389 59] :rparen [389 64]}} (^{:go/pos {:name-pos [389 50]}} NewString ^{:go/pos {:name-pos [389 60]}} name) nil true))
+    ^{:go/pos {:dot [390 3] :lparen [390 16] :name-pos [390 4] :rparen [390 25]}} (.SetIntrinsic ^{:go/pos {:name-pos [390 2]}} r ^{:go/pos {:name-pos [390 17]}} ci ^{:go/pos {:name-pos [390 21]}} ctor)
+    ^{:go/pos {:dot [391 3] :lparen [391 16] :name-pos [391 4] :rparen [391 26]}} (.SetIntrinsic ^{:go/pos {:name-pos [391 2]}} r ^{:go/pos {:name-pos [391 17]}} pi ^{:go/pos {:name-pos [391 21]}} proto)
+    ^{:go/pos {:lparen [392 23] :rparen [392 90]}} (^{:go/pos {:name-pos [392 2]}} DefinePropertyOrThrow ^{:go/pos {:name-pos [392 24]}} ag ^{:go/pos {:name-pos [392 28]}} ctor ^{:go/apos {1 [392 40]} :go/pos {:lparen [392 39] :rparen [392 51]}} (^{:go/pos {:name-pos [392 34]}} KeyOf "prototype") ^{:go/apos {2 [392 70] 3 [392 77] 4 [392 84]} :go/pos {:lparen [392 62] :rparen [392 89]}} (^{:go/pos {:name-pos [392 54]}} DataDesc ^{:go/pos {:name-pos [392 63]}} proto false false false))
+    ^{:go/pos {:dot [393 4] :lparen [393 9] :name-pos [393 5] :rparen [393 43]}} (.data ^{:go/pos {:name-pos [393 2]}} in ^{:go/pos {:name-pos [393 10]}} proto ^{:go/apos {1 [393 23]} :go/pos {:lparen [393 22] :rparen [393 36]}} (^{:go/pos {:name-pos [393 17]}} KeyOf "constructor") ^{:go/pos {:name-pos [393 39]}} ctor)
+    ^{:go/pos {:dot [394 4] :lparen [394 9] :name-pos [394 5] :rparen [394 37]}} (.data ^{:go/pos {:name-pos [394 2]}} in ^{:go/pos {:dot [394 11] :name-pos [394 12]}} (.-Global ^{:go/pos {:name-pos [394 10]}} r) ^{:go/pos {:lparen [394 25] :rparen [394 30]}} (^{:go/pos {:name-pos [394 20]}} KeyOf ^{:go/pos {:name-pos [394 26]}} name) ^{:go/pos {:name-pos [394 33]}} ctor)
+    ^{:go/pos {:return [395 2]}} (return ^{:go/pos {:name-pos [395 9]}} ctor ^{:go/pos {:name-pos [395 15]}} proto)))
+
+
+
+^{:go/pos {:doc [398 1] :func [399 1] :lbrace [399 52] :rbrace [401 1]}} (go/method ^{:go/pos {:name-pos [399 25]}} tag "tag defines @@toStringTag (not writable, not enumerable, configurable).\n" ^{:go/pos {:closing [399 50] :opening [399 28] :recv-closing [399 23] :recv-opening [399 6]}} [^{:tag ^{:go/pos {:name-pos [399 10]}} collInstaller :go/pos {:name-pos [399 7]}} in ^{:tag ^{:go/pos {:name-pos [399 31]}} Object :go/pos {:name-pos [399 29]}} o ^{:tag ^{:go/pos {:name-pos [399 44]}} string :go/pos {:name-pos [399 39]}} name]
+  ^{:go/pos {:lparen [400 23] :rparen [400 106]}} (^{:go/pos {:name-pos [400 2]}} DefinePropertyOrThrow ^{:go/pos {:dot [400 26] :name-pos [400 27]}} (.-ag ^{:go/pos {:name-pos [400 24]}} in) ^{:go/pos {:name-pos [400 31]}} o ^{:go/pos {:lparen [400 43] :rparen [400 58]}} (^{:go/pos {:name-pos [400 34]}} SymbolKey ^{:go/pos {:name-pos [400 44]}} SymToStringTag) ^{:go/apos {2 [400 87] 3 [400 94] 4 [400 101]} :go/pos {:lparen [400 69] :rparen [400 105]}} (^{:go/pos {:name-pos [400 61]}} DataDesc ^{:go/pos {:lparen [400 79] :rparen [400 84]}} (^{:go/pos {:name-pos [400 70]}} NewString ^{:go/pos {:name-pos [400 80]}} name) false false true)))
+
+
+
+^{:go/pos {:doc [403 1] :func [404 1] :lbrace [404 78] :rbrace [409 1]}} (go/method ^{:go/pos {:name-pos [404 25]}} iterProto "iterProto makes an iterator prototype ([[Prototype]] %Iterator.prototype%, next, @@toStringTag).\n" ^{:go/pos {:closing [404 76] :opening [404 34] :recv-closing [404 23] :recv-opening [404 6]}} [^{:tag ^{:go/pos {:name-pos [404 10]}} collInstaller :go/pos {:name-pos [404 7]}} in ^{:tag ^{:go/pos {:name-pos [404 37]}} Intrinsic :go/pos {:name-pos [404 35]}} i ^{:tag ^{:go/pos {:name-pos [404 52]}} string :go/pos {:name-pos [404 48]}} tag ^{:tag ^{:go/pos {:name-pos [404 65]}} BuiltinFunc :go/pos {:name-pos [404 60]}} next]
+  (let [^{:go/pos {:name-pos [405 2] :tok-pos [405 5]}} ip ^{:go/pos {:lparen [405 28] :rparen [405 78]}} (^{:go/pos {:name-pos [405 8]}} OrdinaryObjectCreate ^{:go/pos {:dot [405 31] :name-pos [405 32]}} (.-ag ^{:go/pos {:name-pos [405 29]}} in) ^{:go/pos {:dot [405 40] :lparen [405 50] :name-pos [405 41] :rparen [405 77]}} (.Intrinsic ^{:go/pos {:dot [405 38] :name-pos [405 39]}} (.-r ^{:go/pos {:name-pos [405 36]}} in) ^{:go/pos {:name-pos [405 51]}} IntrinsicIteratorPrototype))]
+    ^{:go/apos {3 [406 16] 5 [406 30]} :go/pos {:dot [406 4] :lparen [406 11] :name-pos [406 5] :rparen [406 31]}} (.method ^{:go/pos {:name-pos [406 2]}} in ^{:go/pos {:name-pos [406 12]}} ip "next" ^{:go/pos {:name-pos [406 24]}} next 0)
+    ^{:go/pos {:lparen [407 23] :rparen [407 106]}} (^{:go/pos {:name-pos [407 2]}} DefinePropertyOrThrow ^{:go/pos {:dot [407 26] :name-pos [407 27]}} (.-ag ^{:go/pos {:name-pos [407 24]}} in) ^{:go/pos {:name-pos [407 31]}} ip ^{:go/pos {:lparen [407 44] :rparen [407 59]}} (^{:go/pos {:name-pos [407 35]}} SymbolKey ^{:go/pos {:name-pos [407 45]}} SymToStringTag) ^{:go/apos {2 [407 87] 3 [407 94] 4 [407 101]} :go/pos {:lparen [407 70] :rparen [407 105]}} (^{:go/pos {:name-pos [407 62]}} DataDesc ^{:go/pos {:lparen [407 80] :rparen [407 84]}} (^{:go/pos {:name-pos [407 71]}} NewString ^{:go/pos {:name-pos [407 81]}} tag) false false true))
+    ^{:go/pos {:dot [408 6] :lparen [408 19] :name-pos [408 7] :rparen [408 25]}} (.SetIntrinsic ^{:go/pos {:dot [408 4] :name-pos [408 5]}} (.-r ^{:go/pos {:name-pos [408 2]}} in) ^{:go/pos {:name-pos [408 20]}} i ^{:go/pos {:name-pos [408 23]}} ip)))
+
+
+
+
+
+^{:go/pos {:doc [411 1] :func [414 1] :lbrace [414 38] :rbrace [434 1]}} (go/func ^{:go/pos {:name-pos [414 6]}} InstallMap "InstallMap makes the realm's %Map% (length 0, groupBy, prototype, @@species), %Map.prototype% (its\nmethods in the clause's order, @@iterator the entries function) and %MapIteratorPrototype%, and the global\nMap. NewRealm calls it after InstallArray (which makes %Iterator.prototype%).\n" ^{:go/pos {:closing [414 36] :opening [414 16]}} [^{:tag ^{:go/pos {:star [414 20]}} (* ^{:go/pos {:name-pos [414 21]}} Agent) :go/pos {:name-pos [414 17]}} ag ^{:tag ^{:go/pos {:star [414 30]}} (* ^{:go/pos {:name-pos [414 31]}} Realm) :go/pos {:name-pos [414 28]}} r]
+  (let [^{:go/pos {:name-pos [415 2] :tok-pos [415 5]}} in ^{:go/pos {:lbrace [415 21] :rbrace [415 27]}} (lit ^{:go/pos {:name-pos [415 8]}} collInstaller ^{:go/pos {:name-pos [415 22]}} ag ^{:go/pos {:name-pos [415 26]}} r)
+      ^{:go/pos {:tok-pos [416 7]}} (values ^{:go/pos {:name-pos [416 2]}} m ^{:go/pos {:name-pos [416 5]}} p) ^{:go/apos {2 [416 19] 4 [416 42]} :go/pos {:dot [416 12] :lparen [416 18] :name-pos [416 13] :rparen [416 80]}} (.class ^{:go/pos {:name-pos [416 10]}} in "Map" ^{:go/pos {:name-pos [416 26]}} mapConstructor 0 ^{:go/pos {:name-pos [416 45]}} IntrinsicMap ^{:go/pos {:name-pos [416 59]}} IntrinsicMapPrototype)]
+    ^{:go/apos {3 [417 15] 5 [417 38]} :go/pos {:dot [417 4] :lparen [417 11] :name-pos [417 5] :rparen [417 39]}} (.method ^{:go/pos {:name-pos [417 2]}} in ^{:go/pos {:name-pos [417 12]}} m "groupBy" ^{:go/pos {:name-pos [417 26]}} mapGroupBy 2)
+    ^{:go/apos {4 [418 38]} :go/pos {:dot [418 4] :lparen [418 11] :name-pos [418 5] :rparen [418 73]}} (.getter ^{:go/pos {:name-pos [418 2]}} in ^{:go/pos {:name-pos [418 12]}} m ^{:go/pos {:lparen [418 24] :rparen [418 35]}} (^{:go/pos {:name-pos [418 15]}} SymbolKey ^{:go/pos {:name-pos [418 25]}} SymSpecies) "get [Symbol.species]" ^{:go/pos {:name-pos [418 62]}} collSpecies)
+    ^{:go/apos {3 [419 15] 5 [419 34]} :go/pos {:dot [419 4] :lparen [419 11] :name-pos [419 5] :rparen [419 35]}} (.method ^{:go/pos {:name-pos [419 2]}} in ^{:go/pos {:name-pos [419 12]}} p "clear" ^{:go/pos {:name-pos [419 24]}} mapClear 0)
+    ^{:go/apos {3 [420 15] 5 [420 36]} :go/pos {:dot [420 4] :lparen [420 11] :name-pos [420 5] :rparen [420 37]}} (.method ^{:go/pos {:name-pos [420 2]}} in ^{:go/pos {:name-pos [420 12]}} p "delete" ^{:go/pos {:name-pos [420 25]}} mapDelete 1)
+    (let [^{:go/pos {:name-pos [421 2] :tok-pos [421 10]}} entries ^{:go/apos {3 [421 26] 5 [421 49]} :go/pos {:dot [421 15] :lparen [421 22] :name-pos [421 16] :rparen [421 50]}} (.method ^{:go/pos {:name-pos [421 13]}} in ^{:go/pos {:name-pos [421 23]}} p "entries" ^{:go/pos {:name-pos [421 37]}} mapEntries 0)]
+      ^{:go/apos {3 [422 15] 5 [422 48]} :go/pos {:dot [422 4] :lparen [422 11] :name-pos [422 5] :rparen [422 49]}} (.method ^{:go/pos {:name-pos [422 2]}} in ^{:go/pos {:name-pos [422 12]}} p "forEach" ^{:go/pos {:lparen [422 37] :rparen [422 45]}} (^{:go/pos {:name-pos [422 26]}} collForEach ^{:go/pos {:name-pos [422 38]}} collMap) 1)
+      ^{:go/apos {3 [423 15] 5 [423 30]} :go/pos {:dot [423 4] :lparen [423 11] :name-pos [423 5] :rparen [423 31]}} (.method ^{:go/pos {:name-pos [423 2]}} in ^{:go/pos {:name-pos [423 12]}} p "get" ^{:go/pos {:name-pos [423 22]}} mapGet 1)
+      ^{:go/apos {3 [424 15] 5 [424 46]} :go/pos {:dot [424 4] :lparen [424 11] :name-pos [424 5] :rparen [424 47]}} (.method ^{:go/pos {:name-pos [424 2]}} in ^{:go/pos {:name-pos [424 12]}} p "getOrInsert" ^{:go/pos {:name-pos [424 30]}} mapGetOrInsert 2)
+      ^{:go/apos {3 [425 15] 5 [425 62]} :go/pos {:dot [425 4] :lparen [425 11] :name-pos [425 5] :rparen [425 63]}} (.method ^{:go/pos {:name-pos [425 2]}} in ^{:go/pos {:name-pos [425 12]}} p "getOrInsertComputed" ^{:go/pos {:name-pos [425 38]}} mapGetOrInsertComputed 2)
+      ^{:go/apos {3 [426 15] 5 [426 30]} :go/pos {:dot [426 4] :lparen [426 11] :name-pos [426 5] :rparen [426 31]}} (.method ^{:go/pos {:name-pos [426 2]}} in ^{:go/pos {:name-pos [426 12]}} p "has" ^{:go/pos {:name-pos [426 22]}} mapHas 1)
+      ^{:go/apos {3 [427 15] 5 [427 32]} :go/pos {:dot [427 4] :lparen [427 11] :name-pos [427 5] :rparen [427 33]}} (.method ^{:go/pos {:name-pos [427 2]}} in ^{:go/pos {:name-pos [427 12]}} p "keys" ^{:go/pos {:name-pos [427 23]}} mapKeys 0)
+      ^{:go/apos {3 [428 15] 5 [428 30]} :go/pos {:dot [428 4] :lparen [428 11] :name-pos [428 5] :rparen [428 31]}} (.method ^{:go/pos {:name-pos [428 2]}} in ^{:go/pos {:name-pos [428 12]}} p "set" ^{:go/pos {:name-pos [428 22]}} mapSet 2)
+      ^{:go/apos {4 [429 30]} :go/pos {:dot [429 4] :lparen [429 11] :name-pos [429 5] :rparen [429 59]}} (.getter ^{:go/pos {:name-pos [429 2]}} in ^{:go/pos {:name-pos [429 12]}} p ^{:go/apos {1 [429 21]} :go/pos {:lparen [429 20] :rparen [429 27]}} (^{:go/pos {:name-pos [429 15]}} KeyOf "size") "get size" ^{:go/pos {:lparen [429 50] :rparen [429 58]}} (^{:go/pos {:name-pos [429 42]}} collSize ^{:go/pos {:name-pos [429 51]}} collMap))
+      ^{:go/apos {3 [430 15] 5 [430 36]} :go/pos {:dot [430 4] :lparen [430 11] :name-pos [430 5] :rparen [430 37]}} (.method ^{:go/pos {:name-pos [430 2]}} in ^{:go/pos {:name-pos [430 12]}} p "values" ^{:go/pos {:name-pos [430 25]}} mapValues 0)
+      ^{:go/pos {:dot [431 4] :lparen [431 9] :name-pos [431 5] :rparen [431 44]}} (.data ^{:go/pos {:name-pos [431 2]}} in ^{:go/pos {:name-pos [431 10]}} p ^{:go/pos {:lparen [431 22] :rparen [431 34]}} (^{:go/pos {:name-pos [431 13]}} SymbolKey ^{:go/pos {:name-pos [431 23]}} SymIterator) ^{:go/pos {:name-pos [431 37]}} entries)
+      ^{:go/apos {3 [432 12]} :go/pos {:dot [432 4] :lparen [432 8] :name-pos [432 5] :rparen [432 17]}} (.tag ^{:go/pos {:name-pos [432 2]}} in ^{:go/pos {:name-pos [432 9]}} p "Map")
+      ^{:go/apos {3 [433 46]} :go/pos {:dot [433 4] :lparen [433 14] :name-pos [433 5] :rparen [433 83]}} (.iterProto ^{:go/pos {:name-pos [433 2]}} in ^{:go/pos {:name-pos [433 15]}} IntrinsicMapIteratorPrototype "Map Iterator" ^{:go/pos {:lparen [433 74] :rparen [433 82]}} (^{:go/pos {:name-pos [433 62]}} collIterNext ^{:go/pos {:name-pos [433 75]}} collMap)))))
