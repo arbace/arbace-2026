@@ -174,6 +174,10 @@ Then after JSS52 (a) and JSS53 (a) (the user, 2026-12-11: the extensionless `usi
 `test_line_column_numbers` n/a in `:quickjs-line-column`): eval 95.06 (78,033 / 0 / 4,054; 26 n/a); completeness 73.77, maturity
 79.2, independence 80.0.
 
+Then after JS6.1 and JS6.2 (RegExp's matcher, rt's own, and the plan's RegExp feature skips retired but the property escapes): eval
+97.83 (80,307 / 0 / 1,780; 26 n/a), the `:js6` left 1,362 property-escape skips, 399 Date, 17 `\p` aborts and 2 typeof Date;
+completeness 74.46, maturity 79.2, independence 80.0.
+
 ## 5. Questions
 
 JSS43-JSS46 answered this file's questions of queue 663, JSS47-JSS49 the three they left, JSS50-JSS51 JS5.8's two and JSS52-JSS53
@@ -181,6 +185,9 @@ JS5.9's two (the user, 2026-12-11): `:accept-regex` (14) n/a (JSS47 (a), the por
 (a)), `:strip-module-emit` (2) n/a (JSS49 (a)), `:quickjs-error-stack`, `:quickjs-refcount` and `:quickjs-line-column` (1 each) n/a
 (JSS50 (a), JSS51 (a), JSS53 (a)); the `using` file without its `.js` extension out of the census (JSS52 (a)). The read and print
 cells are at 100; the row's remaining points are the eval cell's `:js6` (JS6) and the AOT cell (JS9); `:js5` was removed at JS5.9.
+
+Open since JS6's plan (doc/js/SPEC.md §13.5), each recommended as written there: JSS54, Date's local time zone, (b); JSS55,
+Date.parse's forms beyond ECMA-262's, (b); JSS56, `test/staging` at JS6's exit, (a).
 
 Left:
 
