@@ -494,3 +494,25 @@ _control/rxm-modifier-leaks regexp:mod-i-scope expect [0 "AB"]
 _control/rxm-duplicate-name-unmatched regexp:grp-duplicate-second expect [["a" undefined]]
 _check/rxm-modifier-scoped regexp:mod-i-scope self
 _check/rxm-duplicate-name-matched regexp:grp-duplicate-second self
+# RegExp's Unicode property escapes (JS6.3a, test/js/jsi/uprops.txt; SPEC §13's two controls and five more): each judged
+# against the value a resolution that departs from ECMA-262 or the UCD gives (ASCII_Hex_Digit's table one range short, \P
+# judged as \p, a General_Category group without one member, UnicodeData.txt's First/Last pairs read as their two ends, \P
+# with v and i complemented within every code point unfolded, [^ ] with u and i taken as \P, /i's set tested by the input
+# alone, Script_Extensions answered by Script): each must fail. The `_check/` lines: the subjects judged against their own
+# EXPECTED.
+_control/up-table-one-range-short uprops:bin-ascii-hex-digit-count expect 16
+_control/up-P-as-p uprops:sem-P-run expect [0 "ab"]
+_control/up-group-member-left-out uprops:gc-l-count expect 145641
+_control/up-first-last-as-ends uprops:gc-cn-count expect 1071495
+_control/up-v-ic-complement-unfolded uprops:ic-v-P-lu-neither expect [true true true]
+_control/up-u-ic-negated-class-as-P uprops:ic-u-neg-class-neither expect [true true true]
+_control/up-u-ic-input-alone uprops:ic-u-lu-matches-lower expect [false true false]
+_control/up-scx-as-sc uprops:wait-scx expect null
+_check/up-table-ranges uprops:bin-ascii-hex-digit-count self
+_check/up-P-complement uprops:sem-P-run self
+_check/up-group-members uprops:gc-l-count self
+_check/up-first-last-ranges uprops:gc-cn-count self
+_check/up-v-ic-complement-folded uprops:ic-v-P-lu-neither self
+_check/up-u-ic-negated-class uprops:ic-u-neg-class-neither self
+_check/up-u-ic-class-of-input uprops:ic-u-lu-matches-lower self
+_check/up-scx-waits uprops:wait-scx self

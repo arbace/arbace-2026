@@ -50,6 +50,8 @@
 # JS6.2 (RegExp's features in the record) added, by the same rule, the runs of the 6 families its features brought a first
 # passing run to (built-ins/RegExp's escape, lookBehind, match-indices, named-groups, regexp-modifiers and unicodeSets): 12 IDs;
 # its controls are the selfcheck's.
+# JS6.3a (the Unicode property escapes from the UCD at hand) added, by the same rule, the runs of the one family its properties
+# brought a first passing run to (built-ins/RegExp/property-escapes): 2 IDs; its controls are the selfcheck's.
 own:call-depth
 own:classes
 own:closures
@@ -329,6 +331,7 @@ test262-strict:test/built-ins/RegExp/escape/cross-realm.js
 test262-strict:test/built-ins/RegExp/lookBehind/alternations.js
 test262-strict:test/built-ins/RegExp/match-indices/indices-array-element.js
 test262-strict:test/built-ins/RegExp/named-groups/duplicate-names-exec.js
+test262-strict:test/built-ins/RegExp/property-escapes/binary-property-with-value-ASCII_-_F-negated.js
 test262-strict:test/built-ins/RegExp/prototype/15.10.6.js
 test262-strict:test/built-ins/RegExp/regexp-modifiers/add-dotAll-does-not-affect-alternatives-outside.js
 test262-strict:test/built-ins/RegExp/unicodeSets/generated/character-class-difference-character-class-escape.js
@@ -803,6 +806,7 @@ test262:test/built-ins/RegExp/escape/cross-realm.js
 test262:test/built-ins/RegExp/lookBehind/alternations.js
 test262:test/built-ins/RegExp/match-indices/indices-array-element.js
 test262:test/built-ins/RegExp/named-groups/duplicate-names-exec.js
+test262:test/built-ins/RegExp/property-escapes/binary-property-with-value-ASCII_-_F-negated.js
 test262:test/built-ins/RegExp/prototype/15.10.6.js
 test262:test/built-ins/RegExp/regexp-modifiers/add-dotAll-does-not-affect-alternatives-outside.js
 test262:test/built-ins/RegExp/unicodeSets/generated/character-class-difference-character-class-escape.js

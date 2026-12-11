@@ -26,7 +26,8 @@
 #                                              tests and jsi's own run cases, judged by arbace.js.check by their own
 #                                              metadata, with test/js/controls-eval.txt, against test/js/check-eval.edn;
 #                                              --essential: test/js/essential-eval.txt's rows alone, each passing as recorded
-#   bin/jsi ucd gen|check [--work DIR]         String's Unicode data from jdk26u's UCD 17.0.0, made or checked (bin/lib/jsi/ucd.bash)
+#   bin/jsi ucd gen|check [--work DIR]         String's Unicode data and RegExp's property tables from jdk26u's UCD 17.0.0, made
+#                                              or checked (bin/lib/jsi/ucd.bash)
 #
 # Memory: build prints the forms (about 1 GB) and runs go build; selfcheck one jsi process (a few MB, under ulimit -v 4 GiB)
 # for the cases and one a shared intrinsic of the controls, then one stage-0 process (about 0.5 GB); lower-check JOBS shards
