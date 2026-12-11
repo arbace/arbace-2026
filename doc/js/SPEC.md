@@ -1805,6 +1805,11 @@ same day:
   (AddToKeptObjects, ClearKeptObjects), so a conforming engine must still return the object: the assert holds only under QuickJS's
   reference counting. (a) n/a, a test of QuickJS's collector, not of the language; (b) `:design`, kept in the denominator.
   *Recommended: (a)*.
+- **JSS52 the `using` test upstream left without its extension**
+  (`language/statements/using/initializer-disposed-at-end-of-each-iteration-of-forofstatementjs`, at test262's pin): a real test
+  whose name ends in `js` without the dot, so test262's runners, which take `*.js` files (its INTERPRETING.md), never run it;
+  JS5.9's census leaves it out as not a test. (a) out, as test262's own runners leave it: the census's rule stands; (b) planned by
+  hand as a test under its upstream name. *Recommended: (a)*.
 
 **Ruled** (the user, 2026-12-11): **JSS43 (a)**: the strip's `invalid-ts` units are verdict agreements, as `invalid-js`'s are (so
 built since JSS42). **JSS44 (a)**: the 4 refusals whose tsc emit is invalid JavaScript are n/a (`:strip-tsc-emit`). **JSS45 (c)**:
@@ -2112,3 +2117,20 @@ work with Arbace's host shim. The eval level: 81,879 rows, 77,817 pass, :js5 emp
 them), two design classes proposed, awaiting the user's rulings (JSS50: test_json's e.stack; JSS51: test_weak_ref's refcounting); 52
 controls, dispose-forward among them (a reverse-order test run with DisposeResources in insertion order fails). The selfcheck:
 iterhelpers.txt and erm.txt, 395 cases, 10 controls; lower-check holds with 125 ops.
+
+**As built: JS5.9** (queue 663, 2026-12-11). JS5's exit. The plan runs test262's test/harness (117 files, 234 rows: 216 pass, 18
+:js6, 16 of them reaching Date or RegExp's matcher and testIntl-getLocaleBaseName.js's 2, whose harness file testIntl.js aborts on
+the matcher, a reason :js6 now matches). test/js/census.bash proves the record's coverage from the corpus, not from the plan: every
+file of test/language, test/built-ins, test/annexB and test/harness at the pin (54,307 with intl402's and staging's, which are out
+whole) is a row of the record, two when it runs in both modes, or is out by a named rule, the first that applies: not a .js file
+(20, one of them a using test upstream left without its extension, which test262's runners never run: JSS52), a _FIXTURE.js (286),
+an out-of-scope feature (849), Temporal pending (4,625), the Date directories (626), CanBlockIsFalse (2); it found test/harness's
+117 files missing and nothing else, and holds now: 42,983 files, 82,076 rows, none missing, none stray (a copy of the record with
+two rows dropped and one renamed fails it). :js5 is removed from test/js/divergences-eval.edn as JS4.6 removed :js4-later, and JS5's
+last notes and aborts leave rt (missing.ae's JS5 globals, CreateDynamicFunction's note for an unknown kind, ScriptEvaluation's "JS5:
+modules"; lower and the dialect unchanged): no reason begins "JS5: ". bin/jsi check's --work is made absolute. The eval level:
+82,113 rows, 78,033 pass (77,817 at JS5.8), :js6 4,055 (RegExp's features skipped 2,406, its matcher reached 1,253, Date 395,
+test_line_column_numbers 1), :caller-extension 23, the two QuickJS rows n/a by JSS50 (a) and JSS51 (a), 52 controls held; the record
+from a passing --record run, a plain run row for row. The essential subset made again by JS4.6's rule over the whole record,
+test/harness's among it: 983 IDs (981). The selfcheck (9,221 cases, 384 controls) and lower-check held. JS6 re-estimated at 7-11
+working days and JS6T at 12-18.
