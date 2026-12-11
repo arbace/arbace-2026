@@ -299,3 +299,33 @@ _check/asyncgen-yield-result-realm asyncgen:next-yield-result-realm self
 _check/asyncgen-sync-rejection-closed asyncgen:fa-sync-rejection-closes self
 _check/asyncgen-close-error-kept asyncgen:fa-throw-return-rejected-ignored self
 _check/asyncgen-from-mapper-closes asyncgen:from-mapper-throw-closes self
+# private names (JS5.3's cases, test/js/jsi/private.txt): each the outcome a wrong machine would give, judged against the
+# case's run: a private name read through another class's instance or through another evaluation of the same class, a
+# private name found on a proxy's target or through its traps, fields added before the methods, a static element read
+# through a subclass, a frozen object refused an element, an element added twice, a private method written, an undeclared
+# name accepted by a direct eval, one method function shared by two evaluations. The `_check/` lines: the subjects judged
+# against their own EXPECTED.
+_control/priv-other-class-read private:pn-distinct-classes expect "no throw"
+_control/priv-other-evaluation-read private:pn-new-each-evaluation expect "no throw"
+_control/priv-other-evaluation-in private:pn-in-new-each-evaluation expect "true,true"
+_control/priv-proxy-target-read private:get-on-proxy-target-absent expect "no throw"
+_control/priv-proxy-trapped private:in-proxy-no-trap expect "true:1"
+_control/priv-fields-before-methods private:methods-then-fields-order expect "field false false"
+_control/priv-static-through-subclass private:static-field-subclass-this expect "s"
+_control/priv-frozen-refused private:field-add-frozen expect throws TypeError
+_control/priv-added-twice private:field-add-twice-return-override expect "no throw"
+_control/priv-method-written private:method-not-writable expect "no throw"
+_control/priv-eval-undeclared-accepted private:eval-undeclared expect undefined
+_control/priv-method-shared-evaluations private:method-function-new-each-evaluation expect true
+_check/priv-other-class private:pn-distinct-classes self
+_check/priv-other-evaluation private:pn-new-each-evaluation self
+_check/priv-other-evaluation-in private:pn-in-new-each-evaluation self
+_check/priv-proxy-target private:get-on-proxy-target-absent self
+_check/priv-proxy-no-trap private:in-proxy-no-trap self
+_check/priv-methods-first private:methods-then-fields-order self
+_check/priv-static-own private:static-field-subclass-this self
+_check/priv-frozen-added private:field-add-frozen self
+_check/priv-add-twice private:field-add-twice-return-override self
+_check/priv-method-readonly private:method-not-writable self
+_check/priv-eval-undeclared private:eval-undeclared self
+_check/priv-method-per-evaluation private:method-function-new-each-evaluation self
