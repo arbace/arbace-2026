@@ -1,10 +1,10 @@
-(in-ns 'go.arbace.js.rt) ^{:go/comments [[3 1 "// Intrinsic names a realm's intrinsic object (§6.1.7.4, Table 6: the well-known intrinsics, then the ones ECMA-262's"] [4 1 "// algorithms name by a property path, %Object.prototype% and the rest). A realm's intrinsics are an array indexed by it."] [80 2 "// the ones the algorithms name by a path"] [122 1 "// the table names every intrinsic: its length is the enumeration's (each array type below is invalid otherwise)"] [130 1 "// IntrinsicByName is the intrinsic of a name such as \"%Object.prototype%\" (false when none)."] [140 1 "// NumIntrinsics is the count of the enumeration."] [143 1 "// ErrorKind is one of the error constructors: Error and the NativeErrors (§20.5.5), and AggregateError."] [173 1 "// ErrorKinds is every ErrorKind."] [176 1 "// Prototype is the kind's prototype's intrinsic."] [179 1 "// Constructor is the kind's constructor's intrinsic."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [] :go/trails [[119 28] [168 79]]} (go/file "intrinsics.go" :imports [])
+(in-ns 'go.arbace.js.rt) ^{:go/comments [[3 1 "// Intrinsic names a realm's intrinsic object (§6.1.7.4, Table 6: the well-known intrinsics, then the ones ECMA-262's"] [4 1 "// algorithms name by a property path, %Object.prototype% and the rest). A realm's intrinsics are an array indexed by it."] [80 2 "// the ones the algorithms name by a path"] [123 1 "// the table names every intrinsic: its length is the enumeration's (each array type below is invalid otherwise)"] [131 1 "// IntrinsicByName is the intrinsic of a name such as \"%Object.prototype%\" (false when none)."] [141 1 "// NumIntrinsics is the count of the enumeration."] [144 1 "// ErrorKind is one of the error constructors: Error and the NativeErrors (§20.5.5), and AggregateError."] [174 1 "// ErrorKinds is every ErrorKind."] [177 1 "// Prototype is the kind's prototype's intrinsic."] [180 1 "// Constructor is the kind's constructor's intrinsic."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [] :go/trails [[120 61] [169 79]]} (go/file "intrinsics.go" :imports [])
 
 
 
 ^{:go/pos {:doc [3 1] :tok-pos [5 1]}} (go/type ^{:go/pos {:name-pos [5 6]}} Intrinsic "Intrinsic names a realm's intrinsic object (§6.1.7.4, Table 6: the well-known intrinsics, then the ones ECMA-262's\nalgorithms name by a property path, %Object.prototype% and the rest). A realm's intrinsics are an array indexed by it.\n" ^{:go/pos {:name-pos [5 16]}} int)
 
-^{:go/pos {:lparen [7 7] :rparen [100 1] :tok-pos [7 1]}} (go/const
+^{:go/pos {:lparen [7 7] :rparen [101 1] :tok-pos [7 1]}} (go/const
   [^{:tag ^{:go/pos {:name-pos [8 26]}} Intrinsic :val 0 :go/pos {:name-pos [8 2]}} IntrinsicAggregateError ^{:go/pos {:name-pos [8 38]}} iota]
   [^{:val 1 :go/pos {:name-pos [9 2]}} IntrinsicArray]
   [^{:val 2 :go/pos {:name-pos [10 2]}} IntrinsicArrayBuffer]
@@ -96,10 +96,11 @@
   [^{:val 87 :go/pos {:name-pos [96 2]}} IntrinsicURIErrorPrototype]
   [^{:val 88 :go/pos {:name-pos [97 2]}} IntrinsicIteratorPrototype]
   [^{:val 89 :go/pos {:name-pos [98 2]}} IntrinsicArrayPrototypeValues]
-  [^{:val 90 :go/pos {:name-pos [99 2]}} numIntrinsics])
+  [^{:val 90 :go/pos {:name-pos [99 2]}} IntrinsicGeneratorFunctionPrototype]
+  [^{:val 91 :go/pos {:name-pos [100 2]}} numIntrinsics])
 
 
-^{:go/pos {:tok-pos [102 1]}} (go/var ^{:go/pos {:name-pos [102 5]}} intrinsicNames ^{:go/apos {2 [103 2] 3 [103 22] 4 [103 33] 5 [103 50] 6 [103 78] 7 [104 2] 8 [104 21] 9 [104 49] 10 [104 78] 11 [104 106] 12 [105 2] 13 [105 14] 14 [105 33] 15 [105 53] 16 [105 66] 17 [105 80] 18 [105 90] 19 [106 2] 20 [106 26] 21 [106 41] 22 [106 65] 23 [106 76] 24 [106 86] 25 [107 2] 26 [107 28] 27 [107 46] 28 [107 64] 29 [107 82] 30 [108 2] 31 [108 16] 32 [108 39] 33 [108 63] 34 [108 78] 35 [108 94] 36 [109 2] 37 [109 16] 38 [109 27] 39 [109 41] 40 [109 70] 41 [109 80] 42 [109 89] 43 [110 2] 44 [110 12] 45 [110 24] 46 [110 36] 47 [110 52] 48 [110 66] 49 [110 79] 50 [110 90] 51 [111 2] 52 [111 22] 53 [111 35] 54 [111 47] 55 [111 82] 56 [111 91] 57 [112 2] 58 [112 25] 59 [112 37] 60 [112 66] 61 [112 78] 62 [112 95] 63 [113 2] 64 [113 18] 65 [113 33] 66 [113 49] 67 [113 72] 68 [113 89] 69 [114 2] 70 [114 16] 71 [114 29] 72 [114 42] 73 [114 55] 74 [115 2] 75 [115 24] 76 [115 48] 77 [115 69] 78 [115 91] 79 [116 2] 80 [116 24] 81 [116 46] 82 [116 68] 83 [117 2] 84 [117 32] 85 [117 57] 86 [117 83] 87 [118 2] 88 [118 29] 89 [118 54] 90 [118 78] 91 [119 2]} :go/pos {:lbrace [102 33] :rbrace [120 1]}} (lit ^{:go/pos {:lbrack [102 22]}} (array ^{:go/pos {:ellipsis [102 23]}} ... ^{:go/pos {:name-pos [102 27]}} string)
+^{:go/pos {:tok-pos [103 1]}} (go/var ^{:go/pos {:name-pos [103 5]}} intrinsicNames ^{:go/apos {2 [104 2] 3 [104 22] 4 [104 33] 5 [104 50] 6 [104 78] 7 [105 2] 8 [105 21] 9 [105 49] 10 [105 78] 11 [105 106] 12 [106 2] 13 [106 14] 14 [106 33] 15 [106 53] 16 [106 66] 17 [106 80] 18 [106 90] 19 [107 2] 20 [107 26] 21 [107 41] 22 [107 65] 23 [107 76] 24 [107 86] 25 [108 2] 26 [108 28] 27 [108 46] 28 [108 64] 29 [108 82] 30 [109 2] 31 [109 16] 32 [109 39] 33 [109 63] 34 [109 78] 35 [109 94] 36 [110 2] 37 [110 16] 38 [110 27] 39 [110 41] 40 [110 70] 41 [110 80] 42 [110 89] 43 [111 2] 44 [111 12] 45 [111 24] 46 [111 36] 47 [111 52] 48 [111 66] 49 [111 79] 50 [111 90] 51 [112 2] 52 [112 22] 53 [112 35] 54 [112 47] 55 [112 82] 56 [112 91] 57 [113 2] 58 [113 25] 59 [113 37] 60 [113 66] 61 [113 78] 62 [113 95] 63 [114 2] 64 [114 18] 65 [114 33] 66 [114 49] 67 [114 72] 68 [114 89] 69 [115 2] 70 [115 16] 71 [115 29] 72 [115 42] 73 [115 55] 74 [116 2] 75 [116 24] 76 [116 48] 77 [116 69] 78 [116 91] 79 [117 2] 80 [117 24] 81 [117 46] 82 [117 68] 83 [118 2] 84 [118 32] 85 [118 57] 86 [118 83] 87 [119 2] 88 [119 29] 89 [119 54] 90 [119 78] 91 [120 2] 92 [120 30]} :go/pos {:lbrace [103 33] :rbrace [121 1]}} (lit ^{:go/pos {:lbrack [103 22]}} (array ^{:go/pos {:ellipsis [103 23]}} ... ^{:go/pos {:name-pos [103 27]}} string)
     "%AggregateError%" "%Array%" "%ArrayBuffer%" "%ArrayIteratorPrototype%" "%AsyncFromSyncIteratorPrototype%"
     "%AsyncFunction%" "%AsyncGeneratorFunction%" "%AsyncGeneratorPrototype%" "%AsyncIteratorPrototype%" "%Atomics%"
     "%BigInt%" "%BigInt64Array%" "%BigUint64Array%" "%Boolean%" "%DataView%" "%Date%" "%decodeURI%"
@@ -116,65 +117,65 @@
     "%Number.prototype%" "%Symbol.prototype%" "%BigInt.prototype%" "%Error.prototype%"
     "%AggregateError.prototype%" "%EvalError.prototype%" "%RangeError.prototype%" "%ReferenceError.prototype%"
     "%SyntaxError.prototype%" "%TypeError.prototype%" "%URIError.prototype%" "%Iterator.prototype%"
-    "%Array.prototype.values%"))
+    "%Array.prototype.values%" "%GeneratorFunction.prototype%"))
 
 
 
-^{:go/pos {:doc [122 1] :lparen [123 5] :rparen [126 1] :tok-pos [123 1]}} (go/var "the table names every intrinsic: its length is the enumeration's (each array type below is invalid otherwise)\n"
-  [^{:tag ^{:go/pos {:lbrack [124 4]}} (array ^{:go/pos {:op-pos [124 25]}} (- ^{:go/pos {:lparen [124 8] :rparen [124 23]}} (^{:go/pos {:name-pos [124 5]}} len ^{:go/pos {:name-pos [124 9]}} intrinsicNames) ^{:go/pos {:lparen [124 30] :rparen [124 44]}} (conv ^{:go/pos {:name-pos [124 27]}} int ^{:go/pos {:name-pos [124 31]}} numIntrinsics)) ^{:go/pos {:lbrace [124 52] :rbrace [124 53] :struct [124 46]}} (struct)) :go/pos {:name-pos [124 2]}} _]
-  [^{:tag ^{:go/pos {:lbrack [125 4]}} (array ^{:go/pos {:op-pos [125 24]}} (- ^{:go/pos {:lparen [125 8] :rparen [125 22]}} (conv ^{:go/pos {:name-pos [125 5]}} int ^{:go/pos {:name-pos [125 9]}} numIntrinsics) ^{:go/pos {:lparen [125 29] :rparen [125 44]}} (^{:go/pos {:name-pos [125 26]}} len ^{:go/pos {:name-pos [125 30]}} intrinsicNames)) ^{:go/pos {:lbrace [125 52] :rbrace [125 53] :struct [125 46]}} (struct)) :go/pos {:name-pos [125 2]}} _])
+^{:go/pos {:doc [123 1] :lparen [124 5] :rparen [127 1] :tok-pos [124 1]}} (go/var "the table names every intrinsic: its length is the enumeration's (each array type below is invalid otherwise)\n"
+  [^{:tag ^{:go/pos {:lbrack [125 4]}} (array ^{:go/pos {:op-pos [125 25]}} (- ^{:go/pos {:lparen [125 8] :rparen [125 23]}} (^{:go/pos {:name-pos [125 5]}} len ^{:go/pos {:name-pos [125 9]}} intrinsicNames) ^{:go/pos {:lparen [125 30] :rparen [125 44]}} (conv ^{:go/pos {:name-pos [125 27]}} int ^{:go/pos {:name-pos [125 31]}} numIntrinsics)) ^{:go/pos {:lbrace [125 52] :rbrace [125 53] :struct [125 46]}} (struct)) :go/pos {:name-pos [125 2]}} _]
+  [^{:tag ^{:go/pos {:lbrack [126 4]}} (array ^{:go/pos {:op-pos [126 24]}} (- ^{:go/pos {:lparen [126 8] :rparen [126 22]}} (conv ^{:go/pos {:name-pos [126 5]}} int ^{:go/pos {:name-pos [126 9]}} numIntrinsics) ^{:go/pos {:lparen [126 29] :rparen [126 44]}} (^{:go/pos {:name-pos [126 26]}} len ^{:go/pos {:name-pos [126 30]}} intrinsicNames)) ^{:go/pos {:lbrace [126 52] :rbrace [126 53] :struct [126 46]}} (struct)) :go/pos {:name-pos [126 2]}} _])
 
 
-^{:go/pos {:func [128 1] :lbrace [128 36] :rbrace [128 63] :return [128 38]}} (go/method ^{:go/pos {:name-pos [128 20]}} String ^{:tag ^{:go/pos {:name-pos [128 29]}} string :go/pos {:closing [128 27] :opening [128 26] :recv-closing [128 18] :recv-opening [128 6]}} [^{:tag ^{:go/pos {:name-pos [128 9]}} Intrinsic :go/pos {:name-pos [128 7]}} i] ^{:go/pos {:lbrack [128 59] :rbrack [128 61]}} (aget ^{:go/pos {:name-pos [128 45]}} intrinsicNames ^{:go/pos {:name-pos [128 60]}} i))
+^{:go/pos {:func [129 1] :lbrace [129 36] :rbrace [129 63] :return [129 38]}} (go/method ^{:go/pos {:name-pos [129 20]}} String ^{:tag ^{:go/pos {:name-pos [129 29]}} string :go/pos {:closing [129 27] :opening [129 26] :recv-closing [129 18] :recv-opening [129 6]}} [^{:tag ^{:go/pos {:name-pos [129 9]}} Intrinsic :go/pos {:name-pos [129 7]}} i] ^{:go/pos {:lbrack [129 59] :rbrack [129 61]}} (aget ^{:go/pos {:name-pos [129 45]}} intrinsicNames ^{:go/pos {:name-pos [129 60]}} i))
 
 
-^{:go/pos {:doc [130 1] :func [131 1] :lbrace [131 53] :rbrace [138 1]}} (go/func ^{:go/pos {:name-pos [131 6]}} IntrinsicByName "IntrinsicByName is the intrinsic of a name such as \"%Object.prototype%\" (false when none).\n" ^{:go/pos {:closing [131 33] :opening [131 21]}} [^{:tag ^{:go/pos {:name-pos [131 27]}} string :go/pos {:name-pos [131 22]}} name] :results ^{:go/pos {:closing [131 51] :opening [131 35]}} [^{:go/pos {:name-pos [131 36]}} Intrinsic ^{:go/pos {:name-pos [131 47]}} bool]
-  ^{:go/pos {:for [132 2] :lbrace [132 35] :range [132 14] :rbrace [136 2] :tok-pos [132 11]}} (range [^{:go/pos {:name-pos [132 6]}} i ^{:go/pos {:name-pos [132 9]}} n ^{:go/pos {:name-pos [132 20]}} intrinsicNames]
-    ^{:go/pos {:if [133 3] :lbrace [133 16] :rbrace [135 3]}} (when ^{:go/pos {:op-pos [133 8]}} (== ^{:go/pos {:name-pos [133 6]}} n ^{:go/pos {:name-pos [133 11]}} name)
-      ^{:go/apos {2 [134 25]} :go/pos {:return [134 4]}} (return ^{:go/pos {:lparen [134 20] :rparen [134 22]}} (conv ^{:go/pos {:name-pos [134 11]}} Intrinsic ^{:go/pos {:name-pos [134 21]}} i) true)))
+^{:go/pos {:doc [131 1] :func [132 1] :lbrace [132 53] :rbrace [139 1]}} (go/func ^{:go/pos {:name-pos [132 6]}} IntrinsicByName "IntrinsicByName is the intrinsic of a name such as \"%Object.prototype%\" (false when none).\n" ^{:go/pos {:closing [132 33] :opening [132 21]}} [^{:tag ^{:go/pos {:name-pos [132 27]}} string :go/pos {:name-pos [132 22]}} name] :results ^{:go/pos {:closing [132 51] :opening [132 35]}} [^{:go/pos {:name-pos [132 36]}} Intrinsic ^{:go/pos {:name-pos [132 47]}} bool]
+  ^{:go/pos {:for [133 2] :lbrace [133 35] :range [133 14] :rbrace [137 2] :tok-pos [133 11]}} (range [^{:go/pos {:name-pos [133 6]}} i ^{:go/pos {:name-pos [133 9]}} n ^{:go/pos {:name-pos [133 20]}} intrinsicNames]
+    ^{:go/pos {:if [134 3] :lbrace [134 16] :rbrace [136 3]}} (when ^{:go/pos {:op-pos [134 8]}} (== ^{:go/pos {:name-pos [134 6]}} n ^{:go/pos {:name-pos [134 11]}} name)
+      ^{:go/apos {2 [135 25]} :go/pos {:return [135 4]}} (return ^{:go/pos {:lparen [135 20] :rparen [135 22]}} (conv ^{:go/pos {:name-pos [135 11]}} Intrinsic ^{:go/pos {:name-pos [135 21]}} i) true)))
 
 
-  ^{:go/apos {1 [137 9] 2 [137 12]} :go/pos {:return [137 2]}} (return 0 false))
+  ^{:go/apos {1 [138 9] 2 [138 12]} :go/pos {:return [138 2]}} (return 0 false))
 
 
 
-^{:go/pos {:doc [140 1] :tok-pos [141 1]}} (go/const ^{:val 90 :doc "NumIntrinsics is the count of the enumeration.\n" :go/pos {:name-pos [141 7]}} NumIntrinsics ^{:go/pos {:lparen [141 26] :rparen [141 40]}} (conv ^{:go/pos {:name-pos [141 23]}} int ^{:go/pos {:name-pos [141 27]}} numIntrinsics))
+^{:go/pos {:doc [141 1] :tok-pos [142 1]}} (go/const ^{:val 91 :doc "NumIntrinsics is the count of the enumeration.\n" :go/pos {:name-pos [142 7]}} NumIntrinsics ^{:go/pos {:lparen [142 26] :rparen [142 40]}} (conv ^{:go/pos {:name-pos [142 23]}} int ^{:go/pos {:name-pos [142 27]}} numIntrinsics))
 
 
-^{:go/pos {:doc [143 1] :tok-pos [144 1]}} (go/type ^{:go/pos {:name-pos [144 6]}} ErrorKind "ErrorKind is one of the error constructors: Error and the NativeErrors (§20.5.5), and AggregateError.\n" ^{:go/pos {:name-pos [144 16]}} uint8)
+^{:go/pos {:doc [144 1] :tok-pos [145 1]}} (go/type ^{:go/pos {:name-pos [145 6]}} ErrorKind "ErrorKind is one of the error constructors: Error and the NativeErrors (§20.5.5), and AggregateError.\n" ^{:go/pos {:name-pos [145 16]}} uint8)
 
-^{:go/pos {:lparen [146 7] :rparen [155 1] :tok-pos [146 1]}} (go/const
-  [^{:tag ^{:go/pos {:name-pos [147 8]}} ErrorKind :val 0 :go/pos {:name-pos [147 2]}} Error ^{:go/pos {:name-pos [147 20]}} iota]
-  [^{:val 1 :go/pos {:name-pos [148 2]}} EvalError]
-  [^{:val 2 :go/pos {:name-pos [149 2]}} RangeError]
-  [^{:val 3 :go/pos {:name-pos [150 2]}} ReferenceError]
-  [^{:val 4 :go/pos {:name-pos [151 2]}} SyntaxError]
-  [^{:val 5 :go/pos {:name-pos [152 2]}} TypeError]
-  [^{:val 6 :go/pos {:name-pos [153 2]}} URIError]
-  [^{:val 7 :go/pos {:name-pos [154 2]}} AggregateError])
-
-
-^{:go/pos {:tok-pos [157 1]}} (go/var ^{:go/pos {:name-pos [157 5]}} errorKinds ^{:go/pos {:lbrace [160 2] :rbrace [169 1]}} (lit ^{:go/pos {:lbrack [157 18]}} (array ^{:go/pos {:ellipsis [157 19]}} ... ^{:go/pos {:lbrace [157 30] :rbrace [160 1] :struct [157 23]}} (struct
-        ^{:tag ^{:go/pos {:name-pos [158 14]}} string :go/pos {:name-pos [158 2]}} name
-        ^{:tag ^{:go/pos {:name-pos [159 14]}} Intrinsic :go/pos {:name-pos [159 2]}} ctor ^{:tag ^{:go/pos {:name-pos [159 14]}} Intrinsic :go/pos {:name-pos [159 8]}} proto))
-
-    ^{:go/apos {2 [161 3]} :go/pos {:lbrace [161 2] :rbrace [161 51]}} (lit _ "Error" ^{:go/pos {:name-pos [161 12]}} IntrinsicError ^{:go/pos {:name-pos [161 28]}} IntrinsicErrorPrototype)
-    ^{:go/apos {2 [162 3]} :go/pos {:lbrace [162 2] :rbrace [162 63]}} (lit _ "EvalError" ^{:go/pos {:name-pos [162 16]}} IntrinsicEvalError ^{:go/pos {:name-pos [162 36]}} IntrinsicEvalErrorPrototype)
-    ^{:go/apos {2 [163 3]} :go/pos {:lbrace [163 2] :rbrace [163 66]}} (lit _ "RangeError" ^{:go/pos {:name-pos [163 17]}} IntrinsicRangeError ^{:go/pos {:name-pos [163 38]}} IntrinsicRangeErrorPrototype)
-    ^{:go/apos {2 [164 3]} :go/pos {:lbrace [164 2] :rbrace [164 78]}} (lit _ "ReferenceError" ^{:go/pos {:name-pos [164 21]}} IntrinsicReferenceError ^{:go/pos {:name-pos [164 46]}} IntrinsicReferenceErrorPrototype)
-    ^{:go/apos {2 [165 3]} :go/pos {:lbrace [165 2] :rbrace [165 69]}} (lit _ "SyntaxError" ^{:go/pos {:name-pos [165 18]}} IntrinsicSyntaxError ^{:go/pos {:name-pos [165 40]}} IntrinsicSyntaxErrorPrototype)
-    ^{:go/apos {2 [166 3]} :go/pos {:lbrace [166 2] :rbrace [166 63]}} (lit _ "TypeError" ^{:go/pos {:name-pos [166 16]}} IntrinsicTypeError ^{:go/pos {:name-pos [166 36]}} IntrinsicTypeErrorPrototype)
-    ^{:go/apos {2 [167 3]} :go/pos {:lbrace [167 2] :rbrace [167 60]}} (lit _ "URIError" ^{:go/pos {:name-pos [167 15]}} IntrinsicURIError ^{:go/pos {:name-pos [167 34]}} IntrinsicURIErrorPrototype)
-    ^{:go/apos {2 [168 3]} :go/pos {:lbrace [168 2] :rbrace [168 78]}} (lit _ "AggregateError" ^{:go/pos {:name-pos [168 21]}} IntrinsicAggregateError ^{:go/pos {:name-pos [168 46]}} IntrinsicAggregateErrorPrototype)))
+^{:go/pos {:lparen [147 7] :rparen [156 1] :tok-pos [147 1]}} (go/const
+  [^{:tag ^{:go/pos {:name-pos [148 8]}} ErrorKind :val 0 :go/pos {:name-pos [148 2]}} Error ^{:go/pos {:name-pos [148 20]}} iota]
+  [^{:val 1 :go/pos {:name-pos [149 2]}} EvalError]
+  [^{:val 2 :go/pos {:name-pos [150 2]}} RangeError]
+  [^{:val 3 :go/pos {:name-pos [151 2]}} ReferenceError]
+  [^{:val 4 :go/pos {:name-pos [152 2]}} SyntaxError]
+  [^{:val 5 :go/pos {:name-pos [153 2]}} TypeError]
+  [^{:val 6 :go/pos {:name-pos [154 2]}} URIError]
+  [^{:val 7 :go/pos {:name-pos [155 2]}} AggregateError])
 
 
-^{:go/pos {:func [171 1] :lbrace [171 36] :rbrace [171 64] :return [171 38]}} (go/method ^{:go/pos {:name-pos [171 20]}} String ^{:tag ^{:go/pos {:name-pos [171 29]}} string :go/pos {:closing [171 27] :opening [171 26] :recv-closing [171 18] :recv-opening [171 6]}} [^{:tag ^{:go/pos {:name-pos [171 9]}} ErrorKind :go/pos {:name-pos [171 7]}} k] ^{:go/pos {:dot [171 58] :name-pos [171 59]}} (.-name ^{:go/pos {:lbrack [171 55] :rbrack [171 57]}} (aget ^{:go/pos {:name-pos [171 45]}} errorKinds ^{:go/pos {:name-pos [171 56]}} k)))
+^{:go/pos {:tok-pos [158 1]}} (go/var ^{:go/pos {:name-pos [158 5]}} errorKinds ^{:go/pos {:lbrace [161 2] :rbrace [170 1]}} (lit ^{:go/pos {:lbrack [158 18]}} (array ^{:go/pos {:ellipsis [158 19]}} ... ^{:go/pos {:lbrace [158 30] :rbrace [161 1] :struct [158 23]}} (struct
+        ^{:tag ^{:go/pos {:name-pos [159 14]}} string :go/pos {:name-pos [159 2]}} name
+        ^{:tag ^{:go/pos {:name-pos [160 14]}} Intrinsic :go/pos {:name-pos [160 2]}} ctor ^{:tag ^{:go/pos {:name-pos [160 14]}} Intrinsic :go/pos {:name-pos [160 8]}} proto))
+
+    ^{:go/apos {2 [162 3]} :go/pos {:lbrace [162 2] :rbrace [162 51]}} (lit _ "Error" ^{:go/pos {:name-pos [162 12]}} IntrinsicError ^{:go/pos {:name-pos [162 28]}} IntrinsicErrorPrototype)
+    ^{:go/apos {2 [163 3]} :go/pos {:lbrace [163 2] :rbrace [163 63]}} (lit _ "EvalError" ^{:go/pos {:name-pos [163 16]}} IntrinsicEvalError ^{:go/pos {:name-pos [163 36]}} IntrinsicEvalErrorPrototype)
+    ^{:go/apos {2 [164 3]} :go/pos {:lbrace [164 2] :rbrace [164 66]}} (lit _ "RangeError" ^{:go/pos {:name-pos [164 17]}} IntrinsicRangeError ^{:go/pos {:name-pos [164 38]}} IntrinsicRangeErrorPrototype)
+    ^{:go/apos {2 [165 3]} :go/pos {:lbrace [165 2] :rbrace [165 78]}} (lit _ "ReferenceError" ^{:go/pos {:name-pos [165 21]}} IntrinsicReferenceError ^{:go/pos {:name-pos [165 46]}} IntrinsicReferenceErrorPrototype)
+    ^{:go/apos {2 [166 3]} :go/pos {:lbrace [166 2] :rbrace [166 69]}} (lit _ "SyntaxError" ^{:go/pos {:name-pos [166 18]}} IntrinsicSyntaxError ^{:go/pos {:name-pos [166 40]}} IntrinsicSyntaxErrorPrototype)
+    ^{:go/apos {2 [167 3]} :go/pos {:lbrace [167 2] :rbrace [167 63]}} (lit _ "TypeError" ^{:go/pos {:name-pos [167 16]}} IntrinsicTypeError ^{:go/pos {:name-pos [167 36]}} IntrinsicTypeErrorPrototype)
+    ^{:go/apos {2 [168 3]} :go/pos {:lbrace [168 2] :rbrace [168 60]}} (lit _ "URIError" ^{:go/pos {:name-pos [168 15]}} IntrinsicURIError ^{:go/pos {:name-pos [168 34]}} IntrinsicURIErrorPrototype)
+    ^{:go/apos {2 [169 3]} :go/pos {:lbrace [169 2] :rbrace [169 78]}} (lit _ "AggregateError" ^{:go/pos {:name-pos [169 21]}} IntrinsicAggregateError ^{:go/pos {:name-pos [169 46]}} IntrinsicAggregateErrorPrototype)))
 
 
-^{:go/pos {:doc [173 1] :tok-pos [174 1]}} (go/var ^{:doc "ErrorKinds is every ErrorKind.\n" :go/pos {:name-pos [174 5]}} ErrorKinds ^{:go/pos {:lbrace [174 29] :rbrace [174 124]}} (lit ^{:go/pos {:lbrack [174 18]}} (slice ^{:go/pos {:name-pos [174 20]}} ErrorKind) ^{:go/pos {:name-pos [174 30]}} Error ^{:go/pos {:name-pos [174 37]}} EvalError ^{:go/pos {:name-pos [174 48]}} RangeError ^{:go/pos {:name-pos [174 60]}} ReferenceError ^{:go/pos {:name-pos [174 76]}} SyntaxError ^{:go/pos {:name-pos [174 89]}} TypeError ^{:go/pos {:name-pos [174 100]}} URIError ^{:go/pos {:name-pos [174 110]}} AggregateError))
+^{:go/pos {:func [172 1] :lbrace [172 36] :rbrace [172 64] :return [172 38]}} (go/method ^{:go/pos {:name-pos [172 20]}} String ^{:tag ^{:go/pos {:name-pos [172 29]}} string :go/pos {:closing [172 27] :opening [172 26] :recv-closing [172 18] :recv-opening [172 6]}} [^{:tag ^{:go/pos {:name-pos [172 9]}} ErrorKind :go/pos {:name-pos [172 7]}} k] ^{:go/pos {:dot [172 58] :name-pos [172 59]}} (.-name ^{:go/pos {:lbrack [172 55] :rbrack [172 57]}} (aget ^{:go/pos {:name-pos [172 45]}} errorKinds ^{:go/pos {:name-pos [172 56]}} k)))
 
 
-^{:go/pos {:doc [176 1] :func [177 1] :lbrace [177 42] :rbrace [177 71] :return [177 44]}} (go/method ^{:go/pos {:name-pos [177 20]}} Prototype "Prototype is the kind's prototype's intrinsic.\n" ^{:tag ^{:go/pos {:name-pos [177 32]}} Intrinsic :go/pos {:closing [177 30] :opening [177 29] :recv-closing [177 18] :recv-opening [177 6]}} [^{:tag ^{:go/pos {:name-pos [177 9]}} ErrorKind :go/pos {:name-pos [177 7]}} k] ^{:go/pos {:dot [177 64] :name-pos [177 65]}} (.-proto ^{:go/pos {:lbrack [177 61] :rbrack [177 63]}} (aget ^{:go/pos {:name-pos [177 51]}} errorKinds ^{:go/pos {:name-pos [177 62]}} k)))
+^{:go/pos {:doc [174 1] :tok-pos [175 1]}} (go/var ^{:doc "ErrorKinds is every ErrorKind.\n" :go/pos {:name-pos [175 5]}} ErrorKinds ^{:go/pos {:lbrace [175 29] :rbrace [175 124]}} (lit ^{:go/pos {:lbrack [175 18]}} (slice ^{:go/pos {:name-pos [175 20]}} ErrorKind) ^{:go/pos {:name-pos [175 30]}} Error ^{:go/pos {:name-pos [175 37]}} EvalError ^{:go/pos {:name-pos [175 48]}} RangeError ^{:go/pos {:name-pos [175 60]}} ReferenceError ^{:go/pos {:name-pos [175 76]}} SyntaxError ^{:go/pos {:name-pos [175 89]}} TypeError ^{:go/pos {:name-pos [175 100]}} URIError ^{:go/pos {:name-pos [175 110]}} AggregateError))
 
 
-^{:go/pos {:doc [179 1] :func [180 1] :lbrace [180 44] :rbrace [180 72] :return [180 46]}} (go/method ^{:go/pos {:name-pos [180 20]}} Constructor "Constructor is the kind's constructor's intrinsic.\n" ^{:tag ^{:go/pos {:name-pos [180 34]}} Intrinsic :go/pos {:closing [180 32] :opening [180 31] :recv-closing [180 18] :recv-opening [180 6]}} [^{:tag ^{:go/pos {:name-pos [180 9]}} ErrorKind :go/pos {:name-pos [180 7]}} k] ^{:go/pos {:dot [180 66] :name-pos [180 67]}} (.-ctor ^{:go/pos {:lbrack [180 63] :rbrack [180 65]}} (aget ^{:go/pos {:name-pos [180 53]}} errorKinds ^{:go/pos {:name-pos [180 64]}} k)))
+^{:go/pos {:doc [177 1] :func [178 1] :lbrace [178 42] :rbrace [178 71] :return [178 44]}} (go/method ^{:go/pos {:name-pos [178 20]}} Prototype "Prototype is the kind's prototype's intrinsic.\n" ^{:tag ^{:go/pos {:name-pos [178 32]}} Intrinsic :go/pos {:closing [178 30] :opening [178 29] :recv-closing [178 18] :recv-opening [178 6]}} [^{:tag ^{:go/pos {:name-pos [178 9]}} ErrorKind :go/pos {:name-pos [178 7]}} k] ^{:go/pos {:dot [178 64] :name-pos [178 65]}} (.-proto ^{:go/pos {:lbrack [178 61] :rbrack [178 63]}} (aget ^{:go/pos {:name-pos [178 51]}} errorKinds ^{:go/pos {:name-pos [178 62]}} k)))
+
+
+^{:go/pos {:doc [180 1] :func [181 1] :lbrace [181 44] :rbrace [181 72] :return [181 46]}} (go/method ^{:go/pos {:name-pos [181 20]}} Constructor "Constructor is the kind's constructor's intrinsic.\n" ^{:tag ^{:go/pos {:name-pos [181 34]}} Intrinsic :go/pos {:closing [181 32] :opening [181 31] :recv-closing [181 18] :recv-opening [181 6]}} [^{:tag ^{:go/pos {:name-pos [181 9]}} ErrorKind :go/pos {:name-pos [181 7]}} k] ^{:go/pos {:dot [181 66] :name-pos [181 67]}} (.-ctor ^{:go/pos {:lbrack [181 63] :rbrack [181 65]}} (aget ^{:go/pos {:name-pos [181 53]}} errorKinds ^{:go/pos {:name-pos [181 64]}} k)))

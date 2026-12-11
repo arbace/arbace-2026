@@ -1,0 +1,34 @@
+(in-ns 'go.arbace.js.rt) ^{:go/comments [[5 1 "// The cases of suspension in a generator (doc/js/SPEC.md §11.2.3, §11.4.4; ECMA-262 §15.5, §27.5; JS5.1): js.generator-start"] [6 1 "// and js.yield on the body's coroutine (coro.go, generator.go). An async function's or async generator's start is still"] [7 1 "// JS5.2's, aborting the run."] [9 1 "// op_generator_start is js.generator-start's case: the generator object made and handed out, the body's first suspension"] [10 1 "// (§15.5.2 EvaluateGeneratorBody); an async function's or async generator's is JS5.2's."] [28 1 "// op_yield is js.yield's case (§15.5.5): yield's GeneratorYield(CreateIteratorResultObject(v, false)), or yield*'s loop;"] [29 1 "// its value the one sent in, or the completion sent in as its control."]] :go/pos {:name [1 9] :package [1 1]} :go/semis []} (go/file "ops_generator.go" :imports [
+
+    ^{:go/apos {1 [3 8]} :go/pos {:tok-pos [3 1]}} [ir "arbace/js/ir"]])
+
+;; The cases of suspension in a generator (doc/js/SPEC.md §11.2.3, §11.4.4; ECMA-262 §15.5, §27.5; JS5.1): js.generator-start
+;; and js.yield on the body's coroutine (coro.go, generator.go). An async function's or async generator's start is still
+;; JS5.2's, aborting the run.
+
+
+
+^{:go/pos {:doc [9 1] :func [11 1] :lbrace [11 50] :rbrace [22 1] :return [21 2]}} (go/func ^{:go/pos {:name-pos [11 6]}} op_generator_start "op_generator_start is js.generator-start's case: the generator object made and handed out, the body's first suspension\n(§15.5.2 EvaluateGeneratorBody); an async function's or async generator's is JS5.2's.\n" ^{:tag ^{:go/pos {:name-pos [11 46]}} Ctl :go/pos {:closing [11 44] :opening [11 24]}} [^{:tag ^{:go/pos {:star [11 28]}} (* ^{:go/pos {:name-pos [11 29]}} Agent) :go/pos {:name-pos [11 25]}} ag ^{:tag ^{:go/pos {:star [11 38]}} (* ^{:go/pos {:name-pos [11 39]}} Frame) :go/pos {:name-pos [11 36]}} f]
+  ^{:go/pos {:lbrace [12 21] :rbrace [17 2] :switch [12 2]}} (switch ^{:go/pos {:dot [12 15] :name-pos [12 16]}} (.-Kind ^{:go/pos {:dot [12 10] :name-pos [12 11]}} (.-Code ^{:go/pos {:name-pos [12 9]}} f))
+    ^{:go/pos {:case [13 2] :colon [13 45]}} (case ^{:go/apos {0 [13 7] 1 [13 16] 2 [13 31]}} ["async" "async-arrow" "async-method"]
+      ^{:go/apos {1 [14 9]} :go/pos {:lparen [14 8] :rparen [14 31]}} (^{:go/pos {:name-pos [14 3]}} later "JS5: async functions"))
+    ^{:go/pos {:case [15 2] :colon [15 50]}} (case ^{:go/apos {0 [15 7] 1 [15 26]}} ["async-generator" "async-generator-method"]
+      ^{:go/apos {1 [16 9]} :go/pos {:lparen [16 8] :rparen [16 32]}} (^{:go/pos {:name-pos [16 3]}} later "JS5: async generators")))
+
+  ^{:go/pos {:if [18 2] :lbrace [18 22] :rbrace [20 2]}} (when ^{:go/pos {:op-pos [18 5]}} (not ^{:go/pos {:lparen [18 14] :rparen [18 20]}} (^{:go/pos {:name-pos [18 6]}} genStart ^{:go/pos {:name-pos [18 15]}} ag ^{:go/pos {:name-pos [18 19]}} f))
+    ^{:go/pos {:return [19 3]}} (return ^{:go/pos {:name-pos [19 10]}} CtlThrow))
+
+  ^{:go/pos {:name-pos [21 9]}} CtlNormal)
+
+
+^{:go/pos {:tok-pos [24 1]}} (go/type ^{:go/pos {:name-pos [24 6]}} static_yield ^{:go/pos {:lbrace [24 25] :rbrace [24 41] :struct [24 19]}} (struct ^{:tag ^{:go/pos {:name-pos [24 36]}} bool :go/pos {:name-pos [24 27]}} delegate))
+
+^{:go/pos {:func [26 1] :lbrace [26 48] :rbrace [26 91] :return [26 50]}} (go/func ^{:go/pos {:name-pos [26 6]}} make_static_yield ^{:tag ^{:go/pos {:name-pos [26 35]}} static_yield :go/pos {:closing [26 33] :opening [26 23]}} [^{:tag ^{:go/pos {:star [26 27]}} (* ^{:go/pos {:dot [26 30] :name-pos [26 31] :x-pos [26 28]}} ir/Op) :go/pos {:name-pos [26 24]}} op] ^{:go/pos {:lbrace [26 69] :rbrace [26 89]}} (lit ^{:go/pos {:name-pos [26 57]}} static_yield ^{:go/apos {2 [26 78]} :go/pos {:dot [26 72] :lparen [26 77] :name-pos [26 73] :rparen [26 88]}} (.Bool ^{:go/pos {:name-pos [26 70]}} op "delegate")))
+
+
+
+^{:go/pos {:doc [28 1] :func [30 1] :lbrace [30 75] :rbrace [35 1] :return [34 2]}} (go/func ^{:go/pos {:name-pos [30 6]}} op_yield "op_yield is js.yield's case (§15.5.5): yield's GeneratorYield(CreateIteratorResultObject(v, false)), or yield*'s loop;\nits value the one sent in, or the completion sent in as its control.\n" ^{:go/pos {:closing [30 60] :opening [30 14]}} [^{:tag ^{:go/pos {:star [30 18]}} (* ^{:go/pos {:name-pos [30 19]}} Agent) :go/pos {:name-pos [30 15]}} ag ^{:tag ^{:go/pos {:star [30 28]}} (* ^{:go/pos {:name-pos [30 29]}} Frame) :go/pos {:name-pos [30 26]}} f ^{:tag ^{:go/pos {:star [30 38]}} (* ^{:go/pos {:name-pos [30 39]}} static_yield) :go/pos {:name-pos [30 36]}} s ^{:tag ^{:go/pos {:name-pos [30 55]}} Value :go/pos {:name-pos [30 53]}} v] :results ^{:go/pos {:closing [30 73] :opening [30 62]}} [^{:go/pos {:name-pos [30 63]}} Value ^{:go/pos {:name-pos [30 70]}} Ctl]
+  ^{:go/pos {:if [31 2] :lbrace [31 16] :rbrace [33 2]}} (when ^{:go/pos {:dot [31 6] :name-pos [31 7]}} (.-delegate ^{:go/pos {:name-pos [31 5]}} s)
+    ^{:go/pos {:return [32 3]}} (return ^{:go/pos {:lparen [32 22] :rparen [32 31]}} (^{:go/pos {:name-pos [32 10]}} genYieldStar ^{:go/pos {:name-pos [32 23]}} ag ^{:go/pos {:name-pos [32 27]}} f ^{:go/pos {:name-pos [32 30]}} v)))
+
+  ^{:go/pos {:lparen [34 17] :rparen [34 54]}} (^{:go/pos {:name-pos [34 9]}} genYield ^{:go/pos {:name-pos [34 18]}} ag ^{:go/pos {:name-pos [34 22]}} f ^{:go/apos {3 [34 48]} :go/pos {:lparen [34 40] :rparen [34 53]}} (^{:go/pos {:name-pos [34 25]}} arrayIterResult ^{:go/pos {:name-pos [34 41]}} ag ^{:go/pos {:name-pos [34 45]}} v false)))
