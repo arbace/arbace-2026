@@ -148,10 +148,12 @@
 
 (defn judge-run
   "a test262 run's row: its outcome (OUT: [OUTCOME MISSING ...] or nil) against its metadata (NEG the negative phase or \"\",
-  NTYPE its type); a run that reached a standard built-in not built yet is that slice's (REASON the note), whatever its verdict"
+  NTYPE its type); a run that reached a standard built-in not built yet is that slice's (REASON the note), whatever its verdict;
+  a resolution negative (JS5.7) wants a module's load or link to fail with its type (jsi's outcome unresolved CTOR: MSG)"
   [id neg ntype out]
   (let [[^String o ^String missing] out
-        want (case neg "parse" (str "rejected " ntype) "runtime" (str "threw " ntype) "completed")
+        want (case neg "parse" (str "rejected " ntype) "runtime" (str "threw " ntype) "resolution" (str "unresolved " ntype)
+               "completed")
         ok (and o (if (= want "completed") (= o "completed") (or (= o want) (.startsWith o (str want ":")))))]
     (cond (nil? o) [id :fail "no outcome"]
           (and missing (not= missing "-")) [id :fail (short-reason (str missing " (not built yet)"))]
@@ -192,10 +194,10 @@
           :else [id :fail "completed without Test262:AsyncTestComplete"])))
 
 (defn- judge-planned
-  "a planned run's row by its mode: a QuickJS test's by its asserts, an async test's by its printed completion, else
-  test262's judge"
+  "a planned run's row by its mode: a QuickJS test's (a module too, JS5.7) by its asserts, an async test's by its printed
+  completion, else test262's judge"
   [id mode neg ntype out]
-  (cond (= mode "quickjs") (judge-quickjs id out)
+  (cond (#{"quickjs" "quickjs-module"} mode) (judge-quickjs id out)
         (async-mode? mode) (judge-async id neg ntype out)
         :else (judge-run id neg ntype out)))
 
@@ -214,7 +216,8 @@
   file run strict or without that include, judged against the subject's metadata), shared PRIOR (its run in the realm PRIOR's
   run left), assert-changed (a QuickJS test's copy whose first assert expects another value, its own run, judged by its
   asserts), nodone and nodrain (JS5.2a: an async test's own run with a $DONE that prints nothing, or with its job queue never
-  drained, judged by the async judge)"
+  drained, judged by the async judge), phase PHASE[:TYPE] (JS5.7: its outcome judged as a negative of that phase and type,
+  the subject's type when none), script (JS5.7: a module test's own run as a sloppy script, judged against its metadata)"
   [path plan outs ctl-outs]
   (for [^String l (lines-of path)]
     (let [[id subject mode arg] (vec (.split (str/trim l) " +"))
@@ -229,7 +232,8 @@
                   "positive" (judge-run subject "" "" (outs subject))
                   "meta" (let [[_ _ _ _ _ n2 t2] (plan arg)] (judge-run subject n2 t2 (outs subject)))
                   "type" (judge-run subject neg arg (outs subject))
-                  ("strict" "no-include" "shared") (judge-run subject neg ntype (ctl-outs id))
+                  "phase" (let [[p t] (str/split (str arg) #":")] (judge-run subject p (or t ntype) (outs subject)))
+                  ("strict" "no-include" "shared" "script") (judge-run subject neg ntype (ctl-outs id))
                   ("assert-changed" "nodone" "nodrain") (judge-planned subject pmode neg ntype (ctl-outs id))
                   [id :none (str "unknown mode " mode)]))]
       [id (= verdict want) (str subject " " mode (when arg (str " " arg)) " judged " (name verdict)

@@ -3,7 +3,7 @@
 ;; keyword's values after), its regions ([NAME KIND]; :repeat: the list repeats), its traits and what it does. Compared
 ;; with a fresh print by bin/jsi lower-check; read by arbace.js.dialect's verifier. Read with the Clojure reader.
 {:dialect js
- :count 122
+ :count 123
  :ops
  [{:name js.const :operands 0 :results 1 :attrs [[:value :value true]] :regions [] :traits [:pure]
    :doc "a constant"}
@@ -241,6 +241,8 @@
    :doc "import(): the specifier, the options (JS5)"}
   {:name js.import-meta :operands 0 :results 1 :attrs [] :regions [] :traits []
    :doc "import.meta (JS5)"}
+  {:name js.module-body :operands 0 :results 0 :attrs [[:requests :strings false] [:attr-counts :ints false] [:attr-keys :strings false] [:attr-values :strings false] [:import-requests :ints false] [:import-names :nstrings false] [:import-slots :slots false] [:export-names :strings false] [:export-slots :slots false] [:indirect-names :strings false] [:indirect-requests :ints false] [:indirect-imports :nstrings false] [:star-requests :ints false] [:cells :slots false] [:async :bool false]] :regions [[:body :statement]] :traits []
+   :doc "a module's execution (JS5.7): its statements, run by ExecuteModule after InitializeEnvironment's ops before it; ParseModule's entries: :requests the specifiers in order with their attributes (:attr-counts a request's, :attr-keys and :attr-values in order), the [[ImportEntries]] (:import-requests a request's index, :import-names its import name, nil the namespace, :import-slots the local cell's slot), the local exports (:export-names, :export-slots the local cell's slot), the indirect exports (:indirect-names the export name, :indirect-requests, :indirect-imports the import name, nil all: export * as ns), the star exports (:star-requests); :cells the slots of the module's own cells; :async: [[HasTLA]]"}
   {:name js.generator-start :operands 0 :results 0 :attrs [] :regions [] :traits [:suspends]
    :doc "a generator's or async function's start: its object made, the first suspension"}
   {:name js.yield :operands 1 :results 1 :attrs [[:delegate :bool false]] :regions [] :traits [:throws :suspends]

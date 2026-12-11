@@ -1,0 +1,38 @@
+(in-ns 'go.arbace.js.rt) ^{:go/comments [[5 1 "// The cases of the module ops (doc/js/SPEC.md §11.2.2, §12; JS5.7): js.module-body, js.import-meta and js.import-call. The"] [6 1 "// Module Records they reach are module.go's."] [12 1 "// op_module_body is js.module-body's case: InitializeEnvironment's code ends here; the region is kept for ExecuteModule."] [22 1 "// op_import_meta is js.import-meta's case (ImportMeta's evaluation): the running module's [[ImportMeta]], made once, an"] [23 1 "// object with a null prototype (HostGetImportMetaProperties: none)."] [35 1 "// op_import_call is js.import-call's case: EvaluateImportCall with the specifier and the options' value, the referrer the"] [36 1 "// running code's module (nil: a script or a realm); the promise of ContinueDynamicImport."]] :go/pos {:name [1 9] :package [1 1]} :go/semis []} (go/file "ops_module.go" :imports [
+
+    ^{:go/apos {1 [3 8]} :go/pos {:tok-pos [3 1]}} [ir "arbace/js/ir"]])
+
+;; The cases of the module ops (doc/js/SPEC.md §11.2.2, §12; JS5.7): js.module-body, js.import-meta and js.import-call. The
+;; Module Records they reach are module.go's.
+
+^{:go/pos {:tok-pos [8 1]}} (go/type ^{:go/pos {:name-pos [8 6]}} static_module_body ^{:go/pos {:lbrace [8 31] :rbrace [8 32] :struct [8 25]}} (struct))
+
+^{:go/pos {:func [10 1] :lbrace [10 60] :rbrace [10 90] :return [10 62]}} (go/func ^{:go/pos {:name-pos [10 6]}} make_static_module_body ^{:tag ^{:go/pos {:name-pos [10 41]}} static_module_body :go/pos {:closing [10 39] :opening [10 29]}} [^{:tag ^{:go/pos {:star [10 33]}} (* ^{:go/pos {:dot [10 36] :name-pos [10 37] :x-pos [10 34]}} ir/Op) :go/pos {:name-pos [10 30]}} op] ^{:go/pos {:lbrace [10 87] :rbrace [10 88]}} (lit ^{:go/pos {:name-pos [10 69]}} static_module_body))
+
+
+^{:go/pos {:doc [12 1] :func [13 1] :lbrace [13 82] :rbrace [20 1] :return [19 2]}} (go/func ^{:go/pos {:name-pos [13 6]}} op_module_body "op_module_body is js.module-body's case: InitializeEnvironment's code ends here; the region is kept for ExecuteModule.\n" ^{:tag ^{:go/pos {:name-pos [13 78]}} Ctl :go/pos {:closing [13 76] :opening [13 20]}} [^{:tag ^{:go/pos {:star [13 24]}} (* ^{:go/pos {:name-pos [13 25]}} Agent) :go/pos {:name-pos [13 21]}} ag ^{:tag ^{:go/pos {:star [13 34]}} (* ^{:go/pos {:name-pos [13 35]}} Frame) :go/pos {:name-pos [13 32]}} f ^{:tag ^{:go/pos {:star [13 44]}} (* ^{:go/pos {:name-pos [13 45]}} static_module_body) :go/pos {:name-pos [13 42]}} _ ^{:tag ^{:go/pos {:name-pos [13 70]}} Region :go/pos {:name-pos [13 65]}} body]
+  (let [^{:go/pos {:name-pos [14 2] :tok-pos [14 4]}} m ^{:go/pos {:lparen [14 15] :rparen [14 21]}} (^{:go/pos {:name-pos [14 7]}} ModuleOf ^{:go/pos {:name-pos [14 16]}} ag ^{:go/pos {:name-pos [14 20]}} f)]
+    ^{:go/pos {:if [15 2] :lbrace [15 14] :rbrace [17 2]}} (when ^{:go/apos {2 [15 10]} :go/pos {:op-pos [15 7]}} (== ^{:go/pos {:name-pos [15 5]}} m nil)
+      ^{:go/apos {1 [16 9]} :go/pos {:lparen [16 8] :rparen [16 51]}} (^{:go/pos {:name-pos [16 3]}} fault "js.module-body outside a module's record"))
+
+    ^{:go/pos {:tok-pos [18 9]}} (set! ^{:go/pos {:dot [18 3] :name-pos [18 4]}} (.-body ^{:go/pos {:name-pos [18 2]}} m) ^{:go/pos {:name-pos [18 11]}} body)
+    ^{:go/pos {:name-pos [19 9]}} CtlNormal))
+
+
+
+
+^{:go/pos {:doc [22 1] :func [24 1] :lbrace [24 48] :rbrace [33 1] :return [32 2]}} (go/func ^{:go/pos {:name-pos [24 6]}} op_import_meta "op_import_meta is js.import-meta's case (ImportMeta's evaluation): the running module's [[ImportMeta]], made once, an\nobject with a null prototype (HostGetImportMetaProperties: none).\n" ^{:tag ^{:go/pos {:name-pos [24 42]}} Value :go/pos {:closing [24 40] :opening [24 20]}} [^{:tag ^{:go/pos {:star [24 24]}} (* ^{:go/pos {:name-pos [24 25]}} Agent) :go/pos {:name-pos [24 21]}} ag ^{:tag ^{:go/pos {:star [24 34]}} (* ^{:go/pos {:name-pos [24 35]}} Frame) :go/pos {:name-pos [24 32]}} f]
+  (let [^{:go/pos {:name-pos [25 2] :tok-pos [25 4]}} m ^{:go/pos {:lparen [25 15] :rparen [25 21]}} (^{:go/pos {:name-pos [25 7]}} ModuleOf ^{:go/pos {:name-pos [25 16]}} ag ^{:go/pos {:name-pos [25 20]}} f)]
+    ^{:go/pos {:if [26 2] :lbrace [26 14] :rbrace [28 2]}} (when ^{:go/apos {2 [26 10]} :go/pos {:op-pos [26 7]}} (== ^{:go/pos {:name-pos [26 5]}} m nil)
+      ^{:go/apos {1 [27 9]} :go/pos {:lparen [27 8] :rparen [27 46]}} (^{:go/pos {:name-pos [27 3]}} fault "import.meta outside a module's code"))
+
+    ^{:go/pos {:if [29 2] :lbrace [29 19] :rbrace [31 2]}} (when ^{:go/apos {2 [29 15]} :go/pos {:op-pos [29 12]}} (== ^{:go/pos {:dot [29 6] :name-pos [29 7]}} (.-meta ^{:go/pos {:name-pos [29 5]}} m) nil)
+      ^{:go/pos {:tok-pos [30 10]}} (set! ^{:go/pos {:dot [30 4] :name-pos [30 5]}} (.-meta ^{:go/pos {:name-pos [30 3]}} m) ^{:go/apos {2 [30 37]} :go/pos {:lparen [30 32] :rparen [30 40]}} (^{:go/pos {:name-pos [30 12]}} OrdinaryObjectCreate ^{:go/pos {:name-pos [30 33]}} ag nil)))
+
+    ^{:go/pos {:dot [32 10] :name-pos [32 11]}} (.-meta ^{:go/pos {:name-pos [32 9]}} m)))
+
+
+
+
+^{:go/pos {:doc [35 1] :func [37 1] :lbrace [37 74] :rbrace [39 1] :return [38 2]}} (go/func ^{:go/pos {:name-pos [37 6]}} op_import_call "op_import_call is js.import-call's case: EvaluateImportCall with the specifier and the options' value, the referrer the\nrunning code's module (nil: a script or a realm); the promise of ContinueDynamicImport.\n" ^{:tag ^{:go/pos {:name-pos [37 68]}} Value :go/pos {:closing [37 66] :opening [37 20]}} [^{:tag ^{:go/pos {:star [37 24]}} (* ^{:go/pos {:name-pos [37 25]}} Agent) :go/pos {:name-pos [37 21]}} ag ^{:tag ^{:go/pos {:star [37 34]}} (* ^{:go/pos {:name-pos [37 35]}} Frame) :go/pos {:name-pos [37 32]}} f ^{:tag ^{:go/pos {:name-pos [37 47]}} Value :go/pos {:name-pos [37 42]}} spec ^{:tag ^{:go/pos {:lbrack [37 59]}} (slice ^{:go/pos {:name-pos [37 61]}} Value) :go/pos {:name-pos [37 54]}} opts]
+  ^{:go/pos {:lparen [38 27] :rparen [38 67]}} (^{:go/pos {:name-pos [38 9]}} EvaluateImportCall ^{:go/pos {:name-pos [38 28]}} ag ^{:go/pos {:lparen [38 40] :rparen [38 46]}} (^{:go/pos {:name-pos [38 32]}} ModuleOf ^{:go/pos {:name-pos [38 41]}} ag ^{:go/pos {:name-pos [38 45]}} f) ^{:go/pos {:name-pos [38 49]}} spec ^{:go/apos {2 [38 65]} :go/pos {:lparen [38 58] :rparen [38 66]}} (^{:go/pos {:name-pos [38 55]}} Arg ^{:go/pos {:name-pos [38 59]}} opts 0)))

@@ -13,7 +13,8 @@
 ;;                :check (a TypeError on undefined and null)
 ;;   :dispatch    :none, :name-lookup (records by name), :prototype-chain (ordinary and exotic [[Get]], [[Set]]),
 ;;                :own-property, :home-object (super), :protocol (a well-known symbol's or valueOf's method), :dynamic-call
-;;   :modules     :none, :global-scope, :run-time-code (eval), :dynamic-import, :module-meta, :unit (a function of the unit)
+;;   :modules     :none, :global-scope, :run-time-code (eval), :dynamic-import, :module-meta, :unit (a function of the unit),
+;;                :module-record (a module's execution and ParseModule's entries: its cells shared with its importers; JS5.7)
 ;;   :numerics    :none, :literal, :double-or-bigint (IEEE 754 binary64 or arbitrary precision, by the operands)
 ;;   :strings     :none, :utf16 (UTF-16 code units, lone surrogates kept)
 ;;   :concurrency :none, :job-queue (promises' jobs: one thread, run to completion)
@@ -259,6 +260,8 @@
    :core [core.load-unit managed.promise]}
   {:name js.import-meta :evaluation :strict :control :none :memory :managed-object :typing :dynamic :dispatch :none :modules :module-meta :numerics :none :strings :none :concurrency :none
    :core [core.unit-meta]}
+  {:name js.module-body :evaluation :declaration :control :structured :memory :cell :typing :dynamic :dispatch :none :modules :module-record :numerics :none :strings :none :concurrency :job-queue
+   :core [core.load-unit control.prompt]}
   {:name js.generator-start :evaluation :strict :control :suspend :memory :managed-object :typing :dynamic :dispatch :none :modules :none :numerics :none :strings :none :concurrency :none
    :core [control.prompt]}
   {:name js.yield :evaluation :strict :control :suspend :memory :none :typing :dynamic :dispatch :none :modules :none :numerics :none :strings :none :concurrency :none

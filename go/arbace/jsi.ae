@@ -4,14 +4,15 @@
 (go/package main
   :path "arbace/jsi"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["agents.go" "host.go" "lower.go" "main.go" "run.go" "selfcheck.go" "selfcheckarray.go" "selfcheckasync.go" "selfcheckatm.go" "selfcheckbig.go" "selfcheckbuf.go" "selfcheckcoll.go" "selfcheckexc.go" "selfcheckgen.go" "selfcheckhost.go" "selfcheckjson.go" "selfchecknum.go" "selfcheckobject.go" "selfcheckproxy.go" "selfcheckregexp.go" "selfchecksloppy.go" "selfcheckstring.go" "tscase.go" "tscodes.go" "ucdcheck.go"]
-  :init-order [optionRe lineRe linkRe tsMsgRe tsFuncRe tsUseRe]
+  :files ["agents.go" "host.go" "lower.go" "main.go" "modhost.go" "run.go" "selfcheck.go" "selfcheckarray.go" "selfcheckasync.go" "selfcheckatm.go" "selfcheckbig.go" "selfcheckbuf.go" "selfcheckcoll.go" "selfcheckexc.go" "selfcheckgen.go" "selfcheckhost.go" "selfcheckjson.go" "selfcheckmod.go" "selfchecknum.go" "selfcheckobject.go" "selfcheckproxy.go" "selfcheckregexp.go" "selfchecksloppy.go" "selfcheckstring.go" "tscase.go" "tscodes.go" "ucdcheck.go"]
+  :init-order [modCases optionRe lineRe linkRe tsMsgRe tsFuncRe tsUseRe]
   :positions :full)
 
 (load "jsi/agents")
 (load "jsi/host")
 (load "jsi/lower")
 (load "jsi/main")
+(load "jsi/modhost")
 (load "jsi/run")
 (load "jsi/selfcheck")
 (load "jsi/selfcheckarray")
@@ -24,6 +25,7 @@
 (load "jsi/selfcheckgen")
 (load "jsi/selfcheckhost")
 (load "jsi/selfcheckjson")
+(load "jsi/selfcheckmod")
 (load "jsi/selfchecknum")
 (load "jsi/selfcheckobject")
 (load "jsi/selfcheckproxy")

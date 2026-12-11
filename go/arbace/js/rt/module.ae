@@ -1,0 +1,898 @@
+(in-ns 'go.arbace.js.rt) ^{:go/comments [[3 1 "// Modules (ECMA-262 §16.2; doc/js/SPEC.md §11.4.4, §12; JS5.7): Module Records, as one type for the Source Text Module Records"] [4 1 "// (Cyclic Module Records) and the Synthetic Module Records of JSON modules. A source text module's record is ParseModule's:"] [5 1 "// its unit's js.module-body op gives the entries, and its frame (the unit's own code's) is made with the record, every cell of"] [6 1 "// the module's scope in its slot, so that an importer linked first (a cycle) binds to the exporter's cells before the"] [7 1 "// exporter's InitializeEnvironment: an import binding is the exporter's cell itself in the importer's slot (CreateImportBinding's"] [8 1 "// indirection made once), live and in the TDZ until the exporter's code initializes it. InitializeEnvironment fills the import"] [9 1 "// slots, then runs the unit's own code up to js.module-body (the vars made undefined, the functions instantiated), which keeps"] [10 1 "// its region: ExecuteModule runs that region, on a coroutine as an async function's body when the module has [[HasTLA]]."] [11 1 "//"] [12 1 "// Loading is the host's (ModuleHost: HostLoadImportedModule, which answers at once, so FinishLoadingImportedModule is called"] [13 1 "// inside it and LoadRequestedModules' promise is settled when it returns); LoadRequestedModules, Link, Evaluate,"] [14 1 "// GetExportedNames, ResolveExport, GetModuleNamespace and the asynchronous evaluation (ExecuteAsyncModule,"] [15 1 "// GatherAvailableAncestors, AsyncModuleExecutionFulfilled and AsyncModuleExecutionRejected) are ECMA-262's, step by step."] [16 1 "// GetActiveScriptOrModule is the running code's unit: a function's code knows its unit, and the agent maps a module's unit to"] [17 1 "// its record (a module's unit is compiled for its record alone, never shared through the unit cache)."] [26 1 "// modStatus is a Cyclic Module Record's [[Status]]."] [39 1 "// [[AsyncEvaluationOrder]]'s two values that are not an integer."] [45 1 "// ModAttr is an ImportAttribute Record."] [48 1 "// ModRequest is a ModuleRequest Record: the specifier and the attributes."] [54 1 "// modImport is an ImportEntry: the request's index, the import name (nil: namespace-object), the local binding's slot."] [61 1 "// modLocal is a local ExportEntry: the export name and the local binding's slot."] [67 1 "// modIndirect is an indirect ExportEntry: the export name, the request's index and the import name (nil: all-but-default)."] [74 1 "// modInfo is ParseModule's entries."] [85 1 "// Module is a Module Record."] [88 2 "// Path is the host's [[HostDefined]]: the module's file"] [92 2 "// frame is the module's environment: the unit's own code's frame, its cells in its slots"] [94 2 "// body is the module's execution, js.module-body's region (kept when InitializeEnvironment's code reached it)"] [96 2 "// loaded is [[LoadedModules]] by request index"] [99 20 "// [[EvaluationError]]'s value (nil: empty)"] [104 23 "// [[TopLevelCapability]]'s promise (nil: empty)"] [109 2 "// synthetic: a Synthetic Module Record (a JSON module), its one export \"default\" in cell"] [115 1 "// ModuleHost is the host's part of modules: HostLoadImportedModule (the module of the request from the referrer, nil a"] [116 1 "// script or a realm; nil returned with a throw in the register when it cannot be loaded) and HostGetSupportedImportAttributes."] [122 1 "// modState is the agent's modules: the host, each module's unit's record, the agent's async evaluation count."] [136 1 "// SetModuleHost sets the agent's module host."] [139 1 "// modDefault is \"default\"."] [142 1 "// modStrs is a :strings or :nstrings attribute's atoms (a nil entry nil)."] [159 1 "// modParseInfo is the entries of a module unit's js.module-body."] [200 1 "// NewSourceTextModule is ParseModule's record of a module's unit (its parse and lower done by the host) in the realm: its"] [201 1 "// entries, its frame with its cells (each in the TDZ; a namespace import's cell filled by InitializeEnvironment)."] [224 1 "// NewJSONModule is ParseJSONModule (§16.2.1.8.1): the text parsed by ParseJSON in the realm (a SyntaxError thrown, nil"] [225 1 "// returned), then CreateDefaultExportSyntheticModule: a Synthetic Module Record whose one export, \"default\", is the value."] [237 1 "// ModuleOf is the module record of a function's code's unit (nil: the code is a script's or an eval's)."] [245 1 "// Requests is the module's [[RequestedModules]]."] [253 1 "// ---- loading"] [255 1 "// modLoadState is a GraphLoadingState Record."] [263 1 "// LoadRequestedModules is the module's (§16.2.1.5.1): the promise of its graph's loading (settled when it returns: the host"] [264 1 "// answers at once)."] [272 1 "// modAttrsSupported is AllImportAttributesSupported: every key one the host supports."] [292 1 "// modLoad is HostLoadImportedModule: the host's module or its error (a TypeError when the agent has no host)."] [309 1 "// modInnerLoading is InnerModuleLoading (§16.2.1.5.1.1)."] [324 5 "// FinishLoadingImportedModule (§16.2.1.10)"] [347 1 "// modContinueLoading is ContinueModuleLoading (§16.2.1.5.1.2): the loaded module's graph, or the error rejecting the promise."] [360 1 "// ---- exports"] [362 1 "// modBinding is a ResolvedBinding Record: the module and its binding's slot (modNS: the namespace, [[BindingName]]"] [363 1 "// NAMESPACE; a synthetic module's default modSynth)."] [374 1 "// modAmbiguous is ResolveExport's ~ambiguous~."] [377 1 "// cell is the binding's cell."] [385 1 "// GetExportedNames is §16.2.1.6.2's (a synthetic module's: its one name)."] [420 1 "// ResolveExport is §16.2.1.6.3's (nil: null; modAmbiguous: ~ambiguous~). Names are atoms: compared as pointers."] [430 15 "// a circular import request"] [468 1 "// modResolve is ResolveExport with a new resolve set."] [474 1 "// GetModuleNamespace is §16.2.1.12's: the module's namespace object, made once."] [491 1 "// ---- linking"] [493 1 "// ModuleLink is Link (§16.2.1.5.2): false with the error thrown (the stack's modules unlinked again)."] [505 1 "// modInnerLinking is InnerModuleLinking (§16.2.1.5.2.1)."] [508 24 "// Link of a Synthetic Module Record: its binding made, undefined"] [546 1 "// modResolveError throws the SyntaxError of an import or indirect export that does not resolve."] [556 1 "// modInitializeEnvironment is InitializeEnvironment (§16.2.1.7.3.1): the indirect exports checked, the import slots given"] [557 1 "// their cells (a namespace import's cell its namespace), then the unit's own code to js.module-body."] [596 1 "// ---- evaluation"] [598 1 "// ModuleEvaluate is Evaluate (§16.2.1.5.3): the promise of the module's evaluation (its cycle root's)."] [624 1 "// modSyntheticEvaluate is a Synthetic Module Record's Evaluate: SetSyntheticModuleExport of its value, a fulfilled promise."] [633 1 "// modInnerEvaluation is InnerModuleEvaluation (§16.2.1.5.3.1): the index, or the throw's value (the register clear)."] [702 1 "// modExecute is ExecuteModule without a capability: the region run in the module's realm; the throw's value or nil."] [718 1 "// modExecuteAsync is ExecuteAsyncModule (§16.2.1.5.3.2): a promise whose reactions are AsyncModuleExecutionFulfilled and"] [719 1 "// AsyncModuleExecutionRejected, settled by ExecuteModule with it: the region run on a coroutine as AsyncBlockStart runs an"] [720 1 "// async body (async.go), its first await or its end reached before this returns."] [745 1 "// modGatherAncestors is GatherAvailableAncestors (§16.2.1.5.3.3)."] [761 1 "// modAsyncFulfilled is AsyncModuleExecutionFulfilled (§16.2.1.5.3.4)."] [793 1 "// modAsyncRejected is AsyncModuleExecutionRejected (§16.2.1.5.3.5)."] [801 2 "// AsyncModuleExecutionRejected's order: its [[TopLevelCapability]] rejected, then its [[AsyncParentModules]]"] [810 1 "// ---- import.meta and import()"] [812 1 "// EvaluateImportCall is §13.3.10.2's steps after the arguments' evaluation."] [867 1 "// modContinueDynamicImport is ContinueDynamicImport (§16.2.1.11): the module's graph loaded, linked and evaluated, the"] [868 1 "// promise fulfilled with its namespace or rejected with the first error, each step a reaction of the one before."] [892 1 "// ModuleState is the module's [[Status]] and [[EvaluationError]] (the selfcheck's and the host's view)."] [897 1 "// Namespace is GetModuleNamespace of the module."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[178 14] [178 29] [275 27] [482 27] [496 47] [522 56] [563 32] [612 51] [653 60] [680 36] [780 31] [824 36] [834 31]]} (go/file "module.go" :imports [
+
+    ;; Modules (ECMA-262 §16.2; doc/js/SPEC.md §11.4.4, §12; JS5.7): Module Records, as one type for the Source Text Module Records
+    ;; (Cyclic Module Records) and the Synthetic Module Records of JSON modules. A source text module's record is ParseModule's:
+    ;; its unit's js.module-body op gives the entries, and its frame (the unit's own code's) is made with the record, every cell of
+    ;; the module's scope in its slot, so that an importer linked first (a cycle) binds to the exporter's cells before the
+    ;; exporter's InitializeEnvironment: an import binding is the exporter's cell itself in the importer's slot (CreateImportBinding's
+    ;; indirection made once), live and in the TDZ until the exporter's code initializes it. InitializeEnvironment fills the import
+    ;; slots, then runs the unit's own code up to js.module-body (the vars made undefined, the functions instantiated), which keeps
+    ;; its region: ExecuteModule runs that region, on a coroutine as an async function's body when the module has [[HasTLA]].
+    ;;
+    ;; Loading is the host's (ModuleHost: HostLoadImportedModule, which answers at once, so FinishLoadingImportedModule is called
+    ;; inside it and LoadRequestedModules' promise is settled when it returns); LoadRequestedModules, Link, Evaluate,
+    ;; GetExportedNames, ResolveExport, GetModuleNamespace and the asynchronous evaluation (ExecuteAsyncModule,
+    ;; GatherAvailableAncestors, AsyncModuleExecutionFulfilled and AsyncModuleExecutionRejected) are ECMA-262's, step by step.
+    ;; GetActiveScriptOrModule is the running code's unit: a function's code knows its unit, and the agent maps a module's unit to
+    ;; its record (a module's unit is compiled for its record alone, never shared through the unit cache).
+
+
+    ^{:go/apos {1 [20 2]} :go/pos {:lparen [19 8] :rparen [24 1] :tok-pos [19 1]}} [iter "iter"]
+    ^{:go/apos {1 [21 2]}} [sort "sort"]
+
+    ^{:go/apos {1 [23 2]}} [ir "arbace/js/ir"]])
+
+
+
+^{:go/pos {:doc [26 1] :tok-pos [27 1]}} (go/type ^{:go/pos {:name-pos [27 6]}} modStatus "modStatus is a Cyclic Module Record's [[Status]].\n" ^{:go/pos {:name-pos [27 16]}} uint8)
+
+^{:go/pos {:lparen [29 7] :rparen [37 1] :tok-pos [29 1]}} (go/const
+  [^{:tag ^{:go/pos {:name-pos [30 9]}} modStatus :val 0 :go/pos {:name-pos [30 2]}} modNew ^{:go/pos {:name-pos [30 21]}} iota]
+  [^{:val 1 :go/pos {:name-pos [31 2]}} modUnlinked]
+  [^{:val 2 :go/pos {:name-pos [32 2]}} modLinking]
+  [^{:val 3 :go/pos {:name-pos [33 2]}} modLinked]
+  [^{:val 4 :go/pos {:name-pos [34 2]}} modEvaluating]
+  [^{:val 5 :go/pos {:name-pos [35 2]}} modEvaluatingAsync]
+  [^{:val 6 :go/pos {:name-pos [36 2]}} modEvaluated])
+
+
+
+^{:go/pos {:doc [39 1] :lparen [40 7] :rparen [43 1] :tok-pos [40 1]}} (go/const "[[AsyncEvaluationOrder]]'s two values that are not an integer.\n"
+  ^{:go/apos {1 [41 24]}} [^{:tag ^{:go/pos {:name-pos [41 16]}} int64 :val 0 :go/pos {:name-pos [41 2]}} modOrderUnset 0]
+  ^{:go/apos {1 [42 24]}} [^{:tag ^{:go/pos {:name-pos [42 16]}} int64 :val -1 :go/pos {:name-pos [42 2]}} modOrderDone -1])
+
+
+
+^{:go/pos {:doc [45 1] :tok-pos [46 1]}} (go/type ^{:go/pos {:name-pos [46 6]}} ModAttr "ModAttr is an ImportAttribute Record.\n" ^{:go/pos {:lbrace [46 20] :rbrace [46 41] :struct [46 14]}} (struct ^{:tag ^{:go/pos {:star [46 33]}} (* ^{:go/pos {:name-pos [46 34]}} String) :go/pos {:name-pos [46 22]}} Key ^{:tag ^{:go/pos {:star [46 33]}} (* ^{:go/pos {:name-pos [46 34]}} String) :go/pos {:name-pos [46 27]}} Value))
+
+
+^{:go/pos {:doc [48 1] :tok-pos [49 1]}} (go/type ^{:go/pos {:name-pos [49 6]}} ModRequest "ModRequest is a ModuleRequest Record: the specifier and the attributes.\n" ^{:go/pos {:lbrace [49 24] :rbrace [52 1] :struct [49 17]}} (struct
+    ^{:tag ^{:go/pos {:star [50 12]}} (* ^{:go/pos {:name-pos [50 13]}} String) :go/pos {:name-pos [50 2]}} Specifier
+    ^{:tag ^{:go/pos {:lbrack [51 12]}} (slice ^{:go/pos {:name-pos [51 14]}} ModAttr) :go/pos {:name-pos [51 2]}} Attrs))
+
+
+
+^{:go/pos {:doc [54 1] :tok-pos [55 1]}} (go/type ^{:go/pos {:name-pos [55 6]}} modImport "modImport is an ImportEntry: the request's index, the import name (nil: namespace-object), the local binding's slot.\n" ^{:go/pos {:lbrace [55 23] :rbrace [59 1] :struct [55 16]}} (struct
+    ^{:tag ^{:go/pos {:name-pos [56 7]}} int :go/pos {:name-pos [56 2]}} req
+    ^{:tag ^{:go/pos {:star [57 7]}} (* ^{:go/pos {:name-pos [57 8]}} String) :go/pos {:name-pos [57 2]}} name
+    ^{:tag ^{:go/pos {:name-pos [58 7]}} int :go/pos {:name-pos [58 2]}} slot))
+
+
+
+^{:go/pos {:doc [61 1] :tok-pos [62 1]}} (go/type ^{:go/pos {:name-pos [62 6]}} modLocal "modLocal is a local ExportEntry: the export name and the local binding's slot.\n" ^{:go/pos {:lbrace [62 22] :rbrace [65 1] :struct [62 15]}} (struct
+    ^{:tag ^{:go/pos {:star [63 7]}} (* ^{:go/pos {:name-pos [63 8]}} String) :go/pos {:name-pos [63 2]}} name
+    ^{:tag ^{:go/pos {:name-pos [64 7]}} int :go/pos {:name-pos [64 2]}} slot))
+
+
+
+^{:go/pos {:doc [67 1] :tok-pos [68 1]}} (go/type ^{:go/pos {:name-pos [68 6]}} modIndirect "modIndirect is an indirect ExportEntry: the export name, the request's index and the import name (nil: all-but-default).\n" ^{:go/pos {:lbrace [68 25] :rbrace [72 1] :struct [68 18]}} (struct
+    ^{:tag ^{:go/pos {:star [69 7]}} (* ^{:go/pos {:name-pos [69 8]}} String) :go/pos {:name-pos [69 2]}} name
+    ^{:tag ^{:go/pos {:name-pos [70 7]}} int :go/pos {:name-pos [70 2]}} req
+    ^{:tag ^{:go/pos {:star [71 7]}} (* ^{:go/pos {:name-pos [71 8]}} String) :go/pos {:name-pos [71 2]}} imp))
+
+
+
+^{:go/pos {:doc [74 1] :tok-pos [75 1]}} (go/type ^{:go/pos {:name-pos [75 6]}} modInfo "modInfo is ParseModule's entries.\n" ^{:go/pos {:lbrace [75 21] :rbrace [83 1] :struct [75 14]}} (struct
+    ^{:tag ^{:go/pos {:lbrack [76 11]}} (slice ^{:go/pos {:name-pos [76 13]}} ModRequest) :go/pos {:name-pos [76 2]}} requests
+    ^{:tag ^{:go/pos {:lbrack [77 11]}} (slice ^{:go/pos {:name-pos [77 13]}} modImport) :go/pos {:name-pos [77 2]}} imports
+    ^{:tag ^{:go/pos {:lbrack [78 11]}} (slice ^{:go/pos {:name-pos [78 13]}} modLocal) :go/pos {:name-pos [78 2]}} locals
+    ^{:tag ^{:go/pos {:lbrack [79 11]}} (slice ^{:go/pos {:name-pos [79 13]}} modIndirect) :go/pos {:name-pos [79 2]}} indirect
+    ^{:tag ^{:go/pos {:lbrack [80 11]}} (slice ^{:go/pos {:name-pos [80 13]}} int) :go/pos {:name-pos [80 2]}} stars
+    ^{:tag ^{:go/pos {:lbrack [81 11]}} (slice ^{:go/pos {:name-pos [81 13]}} int) :go/pos {:name-pos [81 2]}} cells
+    ^{:tag ^{:go/pos {:name-pos [82 11]}} bool :go/pos {:name-pos [82 2]}} async))
+
+
+
+^{:go/pos {:doc [85 1] :tok-pos [86 1]}} (go/type ^{:go/pos {:name-pos [86 6]}} Module "Module is a Module Record.\n" ^{:go/pos {:lbrace [86 20] :rbrace [113 1] :struct [86 13]}} (struct
+    ^{:tag ^{:go/pos {:star [87 8]}} (* ^{:go/pos {:name-pos [87 9]}} Realm) :go/pos {:name-pos [87 2]}} Realm
+
+    ^{:tag ^{:go/pos {:name-pos [89 7]}} string :doc "Path is the host's [[HostDefined]]: the module's file\n" :go/pos {:name-pos [89 2]}} Path
+    ^{:tag ^{:go/pos {:star [90 7]}} (* ^{:go/pos {:name-pos [90 8]}} UnitCode) :go/pos {:name-pos [90 2]}} uc
+    ^{:tag ^{:go/pos {:star [91 7]}} (* ^{:go/pos {:name-pos [91 8]}} modInfo) :go/pos {:name-pos [91 2]}} info
+
+    ^{:tag ^{:go/pos {:star [93 8]}} (* ^{:go/pos {:name-pos [93 9]}} Frame) :doc "frame is the module's environment: the unit's own code's frame, its cells in its slots\n" :go/pos {:name-pos [93 2]}} frame
+
+    ^{:tag ^{:go/pos {:name-pos [95 7]}} Region :doc "body is the module's execution, js.module-body's region (kept when InitializeEnvironment's code reached it)\n" :go/pos {:name-pos [95 2]}} body
+
+    ^{:tag ^{:go/pos {:lbrack [97 14]}} (slice ^{:go/pos {:star [97 16]}} (* ^{:go/pos {:name-pos [97 17]}} Module)) :doc "loaded is [[LoadedModules]] by request index\n" :go/pos {:name-pos [97 2]}} loaded
+    ^{:tag ^{:go/pos {:name-pos [98 14]}} modStatus :go/pos {:name-pos [98 2]}} status
+    ^{:tag ^{:go/pos {:name-pos [99 14]}} Value :go/pos {:name-pos [99 2]}} evalError ; [[EvaluationError]]'s value (nil: empty)
+    ^{:tag ^{:go/pos {:name-pos [100 14]}} int :go/pos {:name-pos [100 2]}} dfsIndex
+    ^{:tag ^{:go/pos {:name-pos [101 14]}} int :go/pos {:name-pos [101 2]}} dfsAncestor
+    ^{:tag ^{:go/pos {:star [102 14]}} (* ^{:go/pos {:name-pos [102 15]}} Module) :go/pos {:name-pos [102 2]}} cycleRoot
+    ^{:tag ^{:go/pos {:name-pos [103 14]}} int64 :go/pos {:name-pos [103 2]}} asyncOrder
+    ^{:tag ^{:go/pos {:star [104 14]}} (* ^{:go/pos {:name-pos [104 15]}} Promise) :go/pos {:name-pos [104 2]}} topLevel ; [[TopLevelCapability]]'s promise (nil: empty)
+    ^{:tag ^{:go/pos {:lbrack [105 14]}} (slice ^{:go/pos {:star [105 16]}} (* ^{:go/pos {:name-pos [105 17]}} Module)) :go/pos {:name-pos [105 2]}} parents
+    ^{:tag ^{:go/pos {:name-pos [106 14]}} int :go/pos {:name-pos [106 2]}} pendingDeps
+    ^{:tag ^{:go/pos {:star [107 14]}} (* ^{:go/pos {:name-pos [107 15]}} ModuleNamespace) :go/pos {:name-pos [107 2]}} namespace
+    ^{:tag ^{:go/pos {:name-pos [108 14]}} Object :go/pos {:name-pos [108 2]}} meta
+
+    ^{:tag ^{:go/pos {:name-pos [110 12]}} bool :doc "synthetic: a Synthetic Module Record (a JSON module), its one export \"default\" in cell\n" :go/pos {:name-pos [110 2]}} synthetic
+    ^{:tag ^{:go/pos {:star [111 12]}} (* ^{:go/pos {:name-pos [111 13]}} Cell) :go/pos {:name-pos [111 2]}} synthCell
+    ^{:tag ^{:go/pos {:name-pos [112 12]}} Value :go/pos {:name-pos [112 2]}} synthVal))
+
+
+
+
+^{:go/pos {:doc [115 1] :tok-pos [117 1]}} (go/type ^{:go/pos {:name-pos [117 6]}} ModuleHost "ModuleHost is the host's part of modules: HostLoadImportedModule (the module of the request from the referrer, nil a\nscript or a realm; nil returned with a throw in the register when it cannot be loaded) and HostGetSupportedImportAttributes.\n" ^{:go/pos {:interface [117 17] :lbrace [117 27] :rbrace [120 1]}} (interface
+    (^{:go/pos {:name-pos [118 2]}} LoadImportedModule ^{:tag ^{:go/pos {:star [118 67]}} (* ^{:go/pos {:name-pos [118 68]}} Module) :go/pos {:closing [118 65] :opening [118 20]}} [^{:tag ^{:go/pos {:star [118 24]}} (* ^{:go/pos {:name-pos [118 25]}} Agent) :go/pos {:name-pos [118 21]}} ag ^{:tag ^{:go/pos {:star [118 41]}} (* ^{:go/pos {:name-pos [118 42]}} Module) :go/pos {:name-pos [118 32]}} referrer ^{:tag ^{:go/pos {:star [118 54]}} (* ^{:go/pos {:name-pos [118 55]}} ModRequest) :go/pos {:name-pos [118 50]}} req])
+    (^{:go/pos {:name-pos [119 2]}} SupportedImportAttributes ^{:tag ^{:go/pos {:lbrack [119 30]}} (slice ^{:go/pos {:name-pos [119 32]}} string) :go/pos {:closing [119 28] :opening [119 27]}} [])))
+
+
+
+^{:go/pos {:doc [122 1] :tok-pos [123 1]}} (go/type ^{:go/pos {:name-pos [123 6]}} modState "modState is the agent's modules: the host, each module's unit's record, the agent's async evaluation count.\n" ^{:go/pos {:lbrace [123 22] :rbrace [127 1] :struct [123 15]}} (struct
+    ^{:tag ^{:go/pos {:name-pos [124 9]}} ModuleHost :go/pos {:name-pos [124 2]}} host
+    ^{:tag ^{:go/pos {:map [125 9]}} (map ^{:go/pos {:star [125 13]}} (* ^{:go/pos {:name-pos [125 14]}} UnitCode) ^{:go/pos {:star [125 23]}} (* ^{:go/pos {:name-pos [125 24]}} Module)) :go/pos {:name-pos [125 2]}} byUnit
+    ^{:tag ^{:go/pos {:name-pos [126 9]}} int64 :go/pos {:name-pos [126 2]}} count))
+
+
+^{:go/pos {:func [129 1] :lbrace [129 38] :rbrace [134 1] :return [133 2]}} (go/method ^{:go/pos {:name-pos [129 18]}} modules ^{:tag ^{:go/pos {:star [129 28]}} (* ^{:go/pos {:name-pos [129 29]}} modState) :go/pos {:closing [129 26] :opening [129 25] :recv-closing [129 16] :recv-opening [129 6]}} [^{:tag ^{:go/pos {:star [129 10]}} (* ^{:go/pos {:name-pos [129 11]}} Agent) :go/pos {:name-pos [129 7]}} ag]
+  ^{:go/pos {:if [130 2] :lbrace [130 22] :rbrace [132 2]}} (when ^{:go/apos {2 [130 18]} :go/pos {:op-pos [130 15]}} (== ^{:go/pos {:dot [130 9] :name-pos [130 10]}} (.-mods ^{:go/pos {:dot [130 7] :name-pos [130 8]}} (.-M ^{:go/pos {:name-pos [130 5]}} ag)) nil)
+    ^{:go/pos {:tok-pos [131 13]}} (set! ^{:go/pos {:dot [131 7] :name-pos [131 8]}} (.-mods ^{:go/pos {:dot [131 5] :name-pos [131 6]}} (.-M ^{:go/pos {:name-pos [131 3]}} ag)) ^{:go/pos {:op-pos [131 15]}} (addr ^{:go/acolon {2 [131 31]} :go/apos {2 [131 25]} :go/pos {:lbrace [131 24] :rbrace [131 56]}} (lit ^{:go/pos {:name-pos [131 16]}} modState :byUnit ^{:go/pos {:lbrace [131 54] :rbrace [131 55]}} (lit ^{:go/pos {:map [131 33]}} (map ^{:go/pos {:star [131 37]}} (* ^{:go/pos {:name-pos [131 38]}} UnitCode) ^{:go/pos {:star [131 47]}} (* ^{:go/pos {:name-pos [131 48]}} Module)))))))
+
+  ^{:go/pos {:dot [133 13] :name-pos [133 14]}} (.-mods ^{:go/pos {:dot [133 11] :name-pos [133 12]}} (.-M ^{:go/pos {:name-pos [133 9]}} ag)))
+
+
+
+^{:go/pos {:doc [136 1] :func [137 1] :lbrace [137 45] :rbrace [137 69]}} (go/func ^{:go/pos {:name-pos [137 6]}} SetModuleHost "SetModuleHost sets the agent's module host.\n" ^{:go/pos {:closing [137 43] :opening [137 19]}} [^{:tag ^{:go/pos {:star [137 23]}} (* ^{:go/pos {:name-pos [137 24]}} Agent) :go/pos {:name-pos [137 20]}} ag ^{:tag ^{:go/pos {:name-pos [137 33]}} ModuleHost :go/pos {:name-pos [137 31]}} h] ^{:go/pos {:tok-pos [137 65]}} (set! ^{:go/pos {:dot [137 59] :name-pos [137 60]}} (.-host ^{:go/pos {:dot [137 49] :lparen [137 57] :name-pos [137 50] :rparen [137 58]}} (.modules ^{:go/pos {:name-pos [137 47]}} ag)) ^{:go/pos {:name-pos [137 67]}} h))
+
+
+^{:go/pos {:doc [139 1] :tok-pos [140 1]}} (go/var ^{:doc "modDefault is \"default\".\n" :go/pos {:name-pos [140 5]}} modDefault ^{:go/pos {:lparen [140 24] :rparen [140 45]}} (^{:go/pos {:name-pos [140 18]}} Intern ^{:go/apos {1 [140 35]} :go/pos {:lparen [140 34] :rparen [140 44]}} (^{:go/pos {:name-pos [140 25]}} NewString "default")))
+
+
+^{:go/pos {:doc [142 1] :func [143 1] :lbrace [143 47] :rbrace [152 1] :return [151 2]}} (go/func ^{:go/pos {:name-pos [143 6]}} modStrs "modStrs is a :strings or :nstrings attribute's atoms (a nil entry nil).\n" ^{:tag ^{:go/pos {:lbrack [143 37]}} (slice ^{:go/pos {:star [143 39]}} (* ^{:go/pos {:name-pos [143 40]}} String)) :go/pos {:closing [143 35] :opening [143 13]}} [^{:tag ^{:go/pos {:star [143 17]}} (* ^{:go/pos {:dot [143 20] :name-pos [143 21] :x-pos [143 18]}} ir/Op) :go/pos {:name-pos [143 14]}} op ^{:tag ^{:go/pos {:name-pos [143 29]}} string :go/pos {:name-pos [143 25]}} key]
+  (let [^{:go/pos {:tok-pos [144 8]}} (values ^{:go/pos {:name-pos [144 2]}} xs ^{:go/pos {:name-pos [144 6]}} _) ^{:go/pos {:dot [144 23] :lparen [144 24] :rparen [144 33]}} (assert ^{:go/pos {:lbrack [144 25]}} (slice ^{:go/pos {:dot [144 29] :name-pos [144 30] :x-pos [144 27]}} ir/Str) ^{:go/pos {:dot [144 13] :lparen [144 18] :name-pos [144 14] :rparen [144 22]}} (.Attr ^{:go/pos {:name-pos [144 11]}} op ^{:go/pos {:name-pos [144 19]}} key))
+      ^{:go/pos {:name-pos [145 2] :tok-pos [145 6]}} out ^{:go/pos {:lparen [145 13] :rparen [145 32]}} (^{:go/pos {:name-pos [145 9]}} make ^{:go/pos {:lbrack [145 14]}} (slice ^{:go/pos {:star [145 16]}} (* ^{:go/pos {:name-pos [145 17]}} String)) ^{:go/pos {:lparen [145 28] :rparen [145 31]}} (^{:go/pos {:name-pos [145 25]}} len ^{:go/pos {:name-pos [145 29]}} xs))]
+    ^{:go/pos {:for [146 2] :lbrace [146 23] :range [146 14] :rbrace [150 2] :tok-pos [146 11]}} (range [^{:go/pos {:name-pos [146 6]}} i ^{:go/pos {:name-pos [146 9]}} x ^{:go/pos {:name-pos [146 20]}} xs]
+      ^{:go/pos {:if [147 3] :lbrace [147 15] :rbrace [149 3]}} (when ^{:go/apos {2 [147 11]} :go/pos {:op-pos [147 8]}} (!= ^{:go/pos {:name-pos [147 6]}} x nil)
+        ^{:go/pos {:lbrack [148 7] :rbrack [148 9] :tok-pos [148 11]}} (aset ^{:go/pos {:name-pos [148 4]}} out ^{:go/pos {:name-pos [148 8]}} i ^{:go/pos {:lparen [148 19] :rparen [148 21]}} (^{:go/pos {:name-pos [148 13]}} atomOf ^{:go/pos {:name-pos [148 20]}} x))))
+
+
+    ^{:go/pos {:name-pos [151 9]}} out))
+
+
+^{:go/pos {:func [154 1] :lbrace [154 43] :rbrace [157 1] :return [156 2]}} (go/func ^{:go/pos {:name-pos [154 6]}} modInts ^{:tag ^{:go/pos {:lbrack [154 37]}} (slice ^{:go/pos {:name-pos [154 39]}} int) :go/pos {:closing [154 35] :opening [154 13]}} [^{:tag ^{:go/pos {:star [154 17]}} (* ^{:go/pos {:dot [154 20] :name-pos [154 21] :x-pos [154 18]}} ir/Op) :go/pos {:name-pos [154 14]}} op ^{:tag ^{:go/pos {:name-pos [154 29]}} string :go/pos {:name-pos [154 25]}} key]
+  (let [^{:go/pos {:tok-pos [155 8]}} (values ^{:go/pos {:name-pos [155 2]}} xs ^{:go/pos {:name-pos [155 6]}} _) ^{:go/pos {:dot [155 23] :lparen [155 24] :rparen [155 30]}} (assert ^{:go/pos {:lbrack [155 25]}} (slice ^{:go/pos {:name-pos [155 27]}} int) ^{:go/pos {:dot [155 13] :lparen [155 18] :name-pos [155 14] :rparen [155 22]}} (.Attr ^{:go/pos {:name-pos [155 11]}} op ^{:go/pos {:name-pos [155 19]}} key))]
+    ^{:go/pos {:name-pos [156 9]}} xs))
+
+
+
+^{:go/pos {:doc [159 1] :func [160 1] :lbrace [160 42] :rbrace [198 1] :return [197 2]}} (go/func ^{:go/pos {:name-pos [160 6]}} modParseInfo "modParseInfo is the entries of a module unit's js.module-body.\n" ^{:tag ^{:go/pos {:star [160 33]}} (* ^{:go/pos {:name-pos [160 34]}} modInfo) :go/pos {:closing [160 31] :opening [160 18]}} [^{:tag ^{:go/pos {:star [160 22]}} (* ^{:go/pos {:name-pos [160 23]}} FuncCode) :go/pos {:name-pos [160 19]}} fc]
+  (let [^{:tag ^{:go/pos {:star [161 9]}} (* ^{:go/pos {:dot [161 12] :name-pos [161 13] :x-pos [161 10]}} ir/Op) :go/pos {:name-pos [161 6] :tok-pos [161 2]}} op (zero ^{:go/pos {:star [161 9]}} (* ^{:go/pos {:dot [161 12] :name-pos [161 13] :x-pos [161 10]}} ir/Op))]
+    ^{:go/pos {:for [162 2] :lbrace [162 51] :range [162 14] :rbrace [166 2] :tok-pos [162 11]}} (range [^{:go/pos {:name-pos [162 6]}} _ ^{:go/pos {:name-pos [162 9]}} o ^{:go/pos {:dot [162 46] :name-pos [162 47]}} (.-Ops ^{:go/apos {2 [162 44]} :go/pos {:lbrack [162 43] :rbrack [162 45]}} (aget ^{:go/pos {:dot [162 36] :name-pos [162 37]}} (.-Blocks ^{:go/apos {2 [162 34]} :go/pos {:lbrack [162 33] :rbrack [162 35]}} (aget ^{:go/pos {:dot [162 25] :name-pos [162 26]}} (.-Regions ^{:go/pos {:dot [162 22] :name-pos [162 23]}} (.-Op ^{:go/pos {:name-pos [162 20]}} fc)) 0)) 0))]
+      ^{:go/pos {:if [163 3] :lbrace [163 30] :rbrace [165 3]}} (when ^{:go/pos {:op-pos [163 13]}} (== ^{:go/pos {:dot [163 7] :name-pos [163 8]}} (.-Code ^{:go/pos {:name-pos [163 6]}} o) ^{:go/pos {:dot [163 18] :name-pos [163 19] :x-pos [163 16]}} ir/ModuleBody)
+        ^{:go/pos {:tok-pos [164 7]}} (set! ^{:go/pos {:name-pos [164 4]}} op ^{:go/pos {:name-pos [164 9]}} o)))
+
+
+    ^{:go/pos {:if [167 2] :lbrace [167 15] :rbrace [169 2]}} (when ^{:go/apos {2 [167 11]} :go/pos {:op-pos [167 8]}} (== ^{:go/pos {:name-pos [167 5]}} op nil)
+      ^{:go/apos {1 [168 9]} :go/pos {:lparen [168 8] :rparen [168 49]}} (^{:go/pos {:name-pos [168 3]}} fault "a module's unit without js.module-body"))
+
+    (let ^{:go/apos {9 [174 7]}} [^{:go/pos {:name-pos [170 2] :tok-pos [170 5]}} in ^{:go/pos {:op-pos [170 8]}} (addr ^{:go/acolon {2 [170 22] 4 [170 47] 6 [170 76]} :go/apos {2 [170 17] 4 [170 42] 6 [170 71]} :go/pos {:lbrace [170 16] :rbrace [170 106]}} (lit ^{:go/pos {:name-pos [170 9]}} modInfo :async ^{:go/apos {2 [170 32]} :go/pos {:dot [170 26] :lparen [170 31] :name-pos [170 27] :rparen [170 39]}} (.Bool ^{:go/pos {:name-pos [170 24]}} op "async") :cells ^{:go/apos {2 [170 61]} :go/pos {:lparen [170 56] :rparen [170 68]}} (^{:go/pos {:name-pos [170 49]}} modInts ^{:go/pos {:name-pos [170 57]}} op "cells") :stars ^{:go/apos {2 [170 90]} :go/pos {:lparen [170 85] :rparen [170 105]}} (^{:go/pos {:name-pos [170 78]}} modInts ^{:go/pos {:name-pos [170 86]}} op "star-requests")))
+        ^{:go/pos {:name-pos [171 2] :tok-pos [171 8]}} specs ^{:go/apos {2 [171 23]} :go/pos {:lparen [171 18] :rparen [171 33]}} (^{:go/pos {:name-pos [171 11]}} modStrs ^{:go/pos {:name-pos [171 19]}} op "requests")
+        ^{:go/pos {:name-pos [172 2] :tok-pos [172 9]}} counts ^{:go/apos {2 [172 24]} :go/pos {:lparen [172 19] :rparen [172 37]}} (^{:go/pos {:name-pos [172 12]}} modInts ^{:go/pos {:name-pos [172 20]}} op "attr-counts")
+        ^{:go/pos {:tok-pos [173 15]}} (values ^{:go/pos {:name-pos [173 2]}} keys ^{:go/pos {:name-pos [173 8]}} values) (values ^{:go/apos {2 [173 30]} :go/pos {:lparen [173 25] :rparen [173 41]}} (^{:go/pos {:name-pos [173 18]}} modStrs ^{:go/pos {:name-pos [173 26]}} op "attr-keys") ^{:go/apos {2 [173 56]} :go/pos {:lparen [173 51] :rparen [173 69]}} (^{:go/pos {:name-pos [173 44]}} modStrs ^{:go/pos {:name-pos [173 52]}} op "attr-values"))
+        ^{:go/pos {:name-pos [174 2] :tok-pos [174 4]}} k 0]
+      ^{:go/pos {:for [175 2] :lbrace [175 26] :range [175 14] :rbrace [184 2] :tok-pos [175 11]}} (range [^{:go/pos {:name-pos [175 6]}} i ^{:go/pos {:name-pos [175 9]}} s ^{:go/pos {:name-pos [175 20]}} specs]
+        (let [^{:go/pos {:name-pos [176 3] :tok-pos [176 5]}} r ^{:go/acolon {2 [176 28]} :go/apos {2 [176 19]} :go/pos {:lbrace [176 18] :rbrace [176 31]}} (lit ^{:go/pos {:name-pos [176 8]}} ModRequest :Specifier ^{:go/pos {:name-pos [176 30]}} s)]
+          ^{:go/pos {:if [177 3] :lbrace [177 22] :rbrace [182 3]}} (when ^{:go/pos {:op-pos [177 8]}} (< ^{:go/pos {:name-pos [177 6]}} i ^{:go/pos {:lparen [177 13] :rparen [177 20]}} (^{:go/pos {:name-pos [177 10]}} len ^{:go/pos {:name-pos [177 14]}} counts))
+            ^{:go/pos {:for [178 4] :lbrace [178 35] :rbrace [181 4]}} (for ^{:go/apos {1 [178 13]}} [^{:go/pos {:name-pos [178 8] :tok-pos [178 10]}} j 0] ^{:go/pos {:op-pos [178 18]}} (< ^{:go/pos {:name-pos [178 16]}} j ^{:go/pos {:lbrack [178 26] :rbrack [178 28]}} (aget ^{:go/pos {:name-pos [178 20]}} counts ^{:go/pos {:name-pos [178 27]}} i)) ^{:go/pos {:tok-pos [178 32]}} (inc! ^{:go/pos {:name-pos [178 31]}} j)
+              ^{:go/pos {:tok-pos [179 13]}} (set! ^{:go/pos {:dot [179 6] :name-pos [179 7]}} (.-Attrs ^{:go/pos {:name-pos [179 5]}} r) ^{:go/pos {:lparen [179 21] :rparen [179 58]}} (^{:go/pos {:name-pos [179 15]}} append ^{:go/pos {:dot [179 23] :name-pos [179 24]}} (.-Attrs ^{:go/pos {:name-pos [179 22]}} r) ^{:go/pos {:lbrace [179 38] :rbrace [179 57]}} (lit ^{:go/pos {:name-pos [179 31]}} ModAttr ^{:go/pos {:lbrack [179 43] :rbrack [179 45]}} (aget ^{:go/pos {:name-pos [179 39]}} keys ^{:go/pos {:name-pos [179 44]}} k) ^{:go/pos {:lbrack [179 54] :rbrack [179 56]}} (aget ^{:go/pos {:name-pos [179 48]}} values ^{:go/pos {:name-pos [179 55]}} k))))
+              ^{:go/pos {:tok-pos [180 6]}} (inc! ^{:go/pos {:name-pos [180 5]}} k)))
+
+
+          ^{:go/pos {:tok-pos [183 15]}} (set! ^{:go/pos {:dot [183 5] :name-pos [183 6]}} (.-requests ^{:go/pos {:name-pos [183 3]}} in) ^{:go/pos {:lparen [183 23] :rparen [183 38]}} (^{:go/pos {:name-pos [183 17]}} append ^{:go/pos {:dot [183 26] :name-pos [183 27]}} (.-requests ^{:go/pos {:name-pos [183 24]}} in) ^{:go/pos {:name-pos [183 37]}} r))))
+
+      (let [^{:go/pos {:tok-pos [185 21]}} (values ^{:go/pos {:name-pos [185 2]}} irq ^{:go/pos {:name-pos [185 7]}} names ^{:go/pos {:name-pos [185 14]}} islots) (values ^{:go/apos {2 [185 36]} :go/pos {:lparen [185 31] :rparen [185 53]}} (^{:go/pos {:name-pos [185 24]}} modInts ^{:go/pos {:name-pos [185 32]}} op "import-requests") ^{:go/apos {2 [185 68]} :go/pos {:lparen [185 63] :rparen [185 82]}} (^{:go/pos {:name-pos [185 56]}} modStrs ^{:go/pos {:name-pos [185 64]}} op "import-names") ^{:go/apos {2 [185 97]} :go/pos {:lparen [185 92] :rparen [185 111]}} (^{:go/pos {:name-pos [185 85]}} modInts ^{:go/pos {:name-pos [185 93]}} op "import-slots"))]
+        ^{:go/pos {:for [186 2] :lbrace [186 21] :range [186 11] :rbrace [188 2] :tok-pos [186 8]}} (range [^{:go/pos {:name-pos [186 6]}} i ^{:go/pos {:name-pos [186 17]}} irq]
+          ^{:go/pos {:tok-pos [187 14]}} (set! ^{:go/pos {:dot [187 5] :name-pos [187 6]}} (.-imports ^{:go/pos {:name-pos [187 3]}} in) ^{:go/pos {:lparen [187 22] :rparen [187 73]}} (^{:go/pos {:name-pos [187 16]}} append ^{:go/pos {:dot [187 25] :name-pos [187 26]}} (.-imports ^{:go/pos {:name-pos [187 23]}} in) ^{:go/pos {:lbrace [187 44] :rbrace [187 72]}} (lit ^{:go/pos {:name-pos [187 35]}} modImport ^{:go/pos {:lbrack [187 48] :rbrack [187 50]}} (aget ^{:go/pos {:name-pos [187 45]}} irq ^{:go/pos {:name-pos [187 49]}} i) ^{:go/pos {:lbrack [187 58] :rbrack [187 60]}} (aget ^{:go/pos {:name-pos [187 53]}} names ^{:go/pos {:name-pos [187 59]}} i) ^{:go/pos {:lbrack [187 69] :rbrack [187 71]}} (aget ^{:go/pos {:name-pos [187 63]}} islots ^{:go/pos {:name-pos [187 70]}} i)))))
+
+        (let [^{:go/pos {:tok-pos [189 9]}} (values ^{:go/pos {:name-pos [189 2]}} en ^{:go/pos {:name-pos [189 6]}} es) (values ^{:go/apos {2 [189 24]} :go/pos {:lparen [189 19] :rparen [189 38]}} (^{:go/pos {:name-pos [189 12]}} modStrs ^{:go/pos {:name-pos [189 20]}} op "export-names") ^{:go/apos {2 [189 53]} :go/pos {:lparen [189 48] :rparen [189 67]}} (^{:go/pos {:name-pos [189 41]}} modInts ^{:go/pos {:name-pos [189 49]}} op "export-slots"))]
+          ^{:go/pos {:for [190 2] :lbrace [190 20] :range [190 11] :rbrace [192 2] :tok-pos [190 8]}} (range [^{:go/pos {:name-pos [190 6]}} i ^{:go/pos {:name-pos [190 17]}} en]
+            ^{:go/pos {:tok-pos [191 13]}} (set! ^{:go/pos {:dot [191 5] :name-pos [191 6]}} (.-locals ^{:go/pos {:name-pos [191 3]}} in) ^{:go/pos {:lparen [191 21] :rparen [191 55]}} (^{:go/pos {:name-pos [191 15]}} append ^{:go/pos {:dot [191 24] :name-pos [191 25]}} (.-locals ^{:go/pos {:name-pos [191 22]}} in) ^{:go/pos {:lbrace [191 41] :rbrace [191 54]}} (lit ^{:go/pos {:name-pos [191 33]}} modLocal ^{:go/pos {:lbrack [191 44] :rbrack [191 46]}} (aget ^{:go/pos {:name-pos [191 42]}} en ^{:go/pos {:name-pos [191 45]}} i) ^{:go/pos {:lbrack [191 51] :rbrack [191 53]}} (aget ^{:go/pos {:name-pos [191 49]}} es ^{:go/pos {:name-pos [191 52]}} i)))))
+
+          (let [^{:go/pos {:tok-pos [193 13]}} (values ^{:go/pos {:name-pos [193 2]}} dn ^{:go/pos {:name-pos [193 6]}} dr ^{:go/pos {:name-pos [193 10]}} di) (values ^{:go/apos {2 [193 28]} :go/pos {:lparen [193 23] :rparen [193 44]}} (^{:go/pos {:name-pos [193 16]}} modStrs ^{:go/pos {:name-pos [193 24]}} op "indirect-names") ^{:go/apos {2 [193 59]} :go/pos {:lparen [193 54] :rparen [193 78]}} (^{:go/pos {:name-pos [193 47]}} modInts ^{:go/pos {:name-pos [193 55]}} op "indirect-requests") ^{:go/apos {2 [193 93]} :go/pos {:lparen [193 88] :rparen [193 111]}} (^{:go/pos {:name-pos [193 81]}} modStrs ^{:go/pos {:name-pos [193 89]}} op "indirect-imports"))]
+            ^{:go/pos {:for [194 2] :lbrace [194 20] :range [194 11] :rbrace [196 2] :tok-pos [194 8]}} (range [^{:go/pos {:name-pos [194 6]}} i ^{:go/pos {:name-pos [194 17]}} dn]
+              ^{:go/pos {:tok-pos [195 15]}} (set! ^{:go/pos {:dot [195 5] :name-pos [195 6]}} (.-indirect ^{:go/pos {:name-pos [195 3]}} in) ^{:go/pos {:lparen [195 23] :rparen [195 69]}} (^{:go/pos {:name-pos [195 17]}} append ^{:go/pos {:dot [195 26] :name-pos [195 27]}} (.-indirect ^{:go/pos {:name-pos [195 24]}} in) ^{:go/pos {:lbrace [195 48] :rbrace [195 68]}} (lit ^{:go/pos {:name-pos [195 37]}} modIndirect ^{:go/pos {:lbrack [195 51] :rbrack [195 53]}} (aget ^{:go/pos {:name-pos [195 49]}} dn ^{:go/pos {:name-pos [195 52]}} i) ^{:go/pos {:lbrack [195 58] :rbrack [195 60]}} (aget ^{:go/pos {:name-pos [195 56]}} dr ^{:go/pos {:name-pos [195 59]}} i) ^{:go/pos {:lbrack [195 65] :rbrack [195 67]}} (aget ^{:go/pos {:name-pos [195 63]}} di ^{:go/pos {:name-pos [195 66]}} i)))))
+
+            ^{:go/pos {:name-pos [197 9]}} in))))))
+
+
+
+
+^{:go/pos {:doc [200 1] :func [202 1] :lbrace [202 86] :rbrace [222 1] :return [221 2]}} (go/func ^{:go/pos {:name-pos [202 6]}} NewSourceTextModule "NewSourceTextModule is ParseModule's record of a module's unit (its parse and lower done by the host) in the realm: its\nentries, its frame with its cells (each in the TDZ; a namespace import's cell filled by InitializeEnvironment).\n" ^{:tag ^{:go/pos {:star [202 78]}} (* ^{:go/pos {:name-pos [202 79]}} Module) :go/pos {:closing [202 76] :opening [202 25]}} [^{:tag ^{:go/pos {:star [202 29]}} (* ^{:go/pos {:name-pos [202 30]}} Agent) :go/pos {:name-pos [202 26]}} ag ^{:tag ^{:go/pos {:star [202 43]}} (* ^{:go/pos {:name-pos [202 44]}} Realm) :go/pos {:name-pos [202 37]}} realm ^{:tag ^{:go/pos {:star [202 54]}} (* ^{:go/pos {:name-pos [202 55]}} UnitCode) :go/pos {:name-pos [202 51]}} uc ^{:tag ^{:go/pos {:name-pos [202 70]}} string :go/pos {:name-pos [202 65]}} path]
+  ^{:go/pos {:if [203 2] :lbrace [203 30] :rbrace [205 2]}} (when ^{:go/apos {2 [203 21]} :go/pos {:op-pos [203 18]}} (!= ^{:go/pos {:dot [203 12] :name-pos [203 13]}} (.-Goal ^{:go/pos {:dot [203 7] :name-pos [203 8]}} (.-Unit ^{:go/pos {:name-pos [203 5]}} uc)) "module")
+    ^{:go/pos {:lparen [204 8] :rparen [204 59]}} (^{:go/pos {:name-pos [204 3]}} fault ^{:go/apos {1 [204 9] 3 [204 50]} :go/ops [[204 33] [204 48]] :go/pos {:op-pos [204 48]}} (+ "a module record of a " ^{:go/pos {:dot [204 42] :name-pos [204 43]}} (.-Goal ^{:go/pos {:dot [204 37] :name-pos [204 38]}} (.-Unit ^{:go/pos {:name-pos [204 35]}} uc)) "'s unit")))
+
+  (let [^{:go/pos {:name-pos [206 2] :tok-pos [206 5]}} fc ^{:go/apos {2 [206 17]} :go/pos {:lbrack [206 16] :rbrack [206 18]}} (aget ^{:go/pos {:dot [206 10] :name-pos [206 11]}} (.-Funcs ^{:go/pos {:name-pos [206 8]}} uc) 0)
+      ^{:go/pos {:name-pos [207 2] :tok-pos [207 4]}} m ^{:go/pos {:op-pos [207 7]}} (addr ^{:go/acolon {2 [207 20] 4 [207 33] 6 [207 43] 8 [207 53]} :go/apos {2 [207 15] 4 [207 29] 6 [207 41] 8 [207 49]} :go/pos {:lbrace [207 14] :rbrace [207 71]}} (lit ^{:go/pos {:name-pos [207 8]}} Module :Realm ^{:go/pos {:name-pos [207 22]}} realm :Path ^{:go/pos {:name-pos [207 35]}} path :uc ^{:go/pos {:name-pos [207 45]}} uc :info ^{:go/pos {:lparen [207 67] :rparen [207 70]}} (^{:go/pos {:name-pos [207 55]}} modParseInfo ^{:go/pos {:name-pos [207 68]}} fc)))]
+    ^{:go/pos {:tok-pos [208 11]}} (set! ^{:go/pos {:dot [208 3] :name-pos [208 4]}} (.-loaded ^{:go/pos {:name-pos [208 2]}} m) ^{:go/pos {:lparen [208 17] :rparen [208 49]}} (^{:go/pos {:name-pos [208 13]}} make ^{:go/pos {:lbrack [208 18]}} (slice ^{:go/pos {:star [208 20]}} (* ^{:go/pos {:name-pos [208 21]}} Module)) ^{:go/pos {:lparen [208 32] :rparen [208 48]}} (^{:go/pos {:name-pos [208 29]}} len ^{:go/pos {:dot [208 39] :name-pos [208 40]}} (.-requests ^{:go/pos {:dot [208 34] :name-pos [208 35]}} (.-info ^{:go/pos {:name-pos [208 33]}} m)))))
+    (let [^{:go/pos {:name-pos [209 2] :tok-pos [209 4]}} f ^{:go/pos {:lparen [209 15] :rparen [209 22]}} (^{:go/pos {:name-pos [209 7]}} newFrame ^{:go/pos {:name-pos [209 16]}} ag ^{:go/pos {:name-pos [209 20]}} fc)]
+      ^{:go/pos {:tok-pos [210 9]}} (set! ^{:go/pos {:dot [210 3] :name-pos [210 4]}} (.-This ^{:go/pos {:name-pos [210 2]}} f) ^{:go/pos {:lbrace [210 20] :rbrace [210 21]}} (lit ^{:go/pos {:name-pos [210 11]}} Undefined))
+      ^{:go/pos {:for [211 2] :lbrace [211 33] :range [211 14] :rbrace [213 2] :tok-pos [211 11]}} (range [^{:go/pos {:name-pos [211 6]}} _ ^{:go/pos {:name-pos [211 9]}} s ^{:go/pos {:dot [211 26] :name-pos [211 27]}} (.-cells ^{:go/pos {:dot [211 21] :name-pos [211 22]}} (.-info ^{:go/pos {:name-pos [211 20]}} m))]
+        ^{:go/pos {:lbrack [212 10] :rbrack [212 12] :tok-pos [212 14]}} (aset ^{:go/pos {:dot [212 4] :name-pos [212 5]}} (.-Slots ^{:go/pos {:name-pos [212 3]}} f) ^{:go/pos {:name-pos [212 11]}} s ^{:go/pos {:op-pos [212 16]}} (addr ^{:go/acolon {2 [212 23]} :go/apos {2 [212 22]} :go/pos {:lbrace [212 21] :rbrace [212 29]}} (lit ^{:go/pos {:name-pos [212 17]}} Cell :V ^{:go/pos {:name-pos [212 25]}} hole))))
+
+      ^{:go/pos {:for [214 2] :lbrace [214 36] :range [214 15] :rbrace [218 2] :tok-pos [214 12]}} (range [^{:go/pos {:name-pos [214 6]}} _ ^{:go/pos {:name-pos [214 9]}} im ^{:go/pos {:dot [214 27] :name-pos [214 28]}} (.-imports ^{:go/pos {:dot [214 22] :name-pos [214 23]}} (.-info ^{:go/pos {:name-pos [214 21]}} m))]
+        ^{:go/pos {:if [215 3] :lbrace [215 21] :rbrace [217 3]}} (when ^{:go/apos {2 [215 17]} :go/pos {:op-pos [215 14]}} (== ^{:go/pos {:dot [215 8] :name-pos [215 9]}} (.-name ^{:go/pos {:name-pos [215 6]}} im) nil)
+          ^{:go/pos {:lbrack [216 11] :rbrack [216 19] :tok-pos [216 21]}} (aset ^{:go/pos {:dot [216 5] :name-pos [216 6]}} (.-Slots ^{:go/pos {:name-pos [216 4]}} f) ^{:go/pos {:dot [216 14] :name-pos [216 15]}} (.-slot ^{:go/pos {:name-pos [216 12]}} im) ^{:go/pos {:op-pos [216 23]}} (addr ^{:go/acolon {2 [216 30]} :go/apos {2 [216 29]} :go/pos {:lbrace [216 28] :rbrace [216 36]}} (lit ^{:go/pos {:name-pos [216 24]}} Cell :V ^{:go/pos {:name-pos [216 32]}} hole)))))
+
+
+      ^{:go/pos {:tok-pos [219 10]}} (set! ^{:go/pos {:dot [219 3] :name-pos [219 4]}} (.-frame ^{:go/pos {:name-pos [219 2]}} m) ^{:go/pos {:name-pos [219 12]}} f)
+      ^{:go/pos {:lbrack [220 21] :rbrack [220 24] :tok-pos [220 26]}} (aset ^{:go/pos {:dot [220 14] :name-pos [220 15]}} (.-byUnit ^{:go/pos {:dot [220 4] :lparen [220 12] :name-pos [220 5] :rparen [220 13]}} (.modules ^{:go/pos {:name-pos [220 2]}} ag)) ^{:go/pos {:name-pos [220 22]}} uc ^{:go/pos {:name-pos [220 28]}} m)
+      ^{:go/pos {:name-pos [221 9]}} m)))
+
+
+
+
+^{:go/pos {:doc [224 1] :func [226 1] :lbrace [226 80] :rbrace [235 1] :return [234 2]}} (go/func ^{:go/pos {:name-pos [226 6]}} NewJSONModule "NewJSONModule is ParseJSONModule (§16.2.1.8.1): the text parsed by ParseJSON in the realm (a SyntaxError thrown, nil\nreturned), then CreateDefaultExportSyntheticModule: a Synthetic Module Record whose one export, \"default\", is the value.\n" ^{:tag ^{:go/pos {:star [226 72]}} (* ^{:go/pos {:name-pos [226 73]}} Module) :go/pos {:closing [226 70] :opening [226 19]}} [^{:tag ^{:go/pos {:star [226 23]}} (* ^{:go/pos {:name-pos [226 24]}} Agent) :go/pos {:name-pos [226 20]}} ag ^{:tag ^{:go/pos {:star [226 37]}} (* ^{:go/pos {:name-pos [226 38]}} Realm) :go/pos {:name-pos [226 31]}} realm ^{:tag ^{:go/pos {:star [226 50]}} (* ^{:go/pos {:name-pos [226 51]}} String) :go/pos {:name-pos [226 45]}} text ^{:tag ^{:go/pos {:name-pos [226 64]}} string :go/pos {:name-pos [226 59]}} path]
+  (let [^{:go/pos {:name-pos [227 2] :tok-pos [227 9]}} caller ^{:go/pos {:dot [227 14] :name-pos [227 15]}} (.-Realm ^{:go/pos {:name-pos [227 12]}} ag)]
+    ^{:go/pos {:tok-pos [228 11]}} (set! ^{:go/pos {:dot [228 4] :name-pos [228 5]}} (.-Realm ^{:go/pos {:name-pos [228 2]}} ag) ^{:go/pos {:name-pos [228 13]}} realm)
+    (let [^{:go/pos {:tok-pos [229 7]}} (values ^{:go/pos {:name-pos [229 2]}} v ^{:go/pos {:name-pos [229 5]}} _) ^{:go/apos {3 [229 34]} :go/pos {:lparen [229 23] :rparen [229 39]}} (^{:go/pos {:name-pos [229 10]}} jsonParseText ^{:go/pos {:name-pos [229 24]}} ag ^{:go/pos {:name-pos [229 28]}} text false)]
+      ^{:go/pos {:tok-pos [230 11]}} (set! ^{:go/pos {:dot [230 4] :name-pos [230 5]}} (.-Realm ^{:go/pos {:name-pos [230 2]}} ag) ^{:go/pos {:name-pos [230 13]}} caller)
+      ^{:go/pos {:if [231 2] :lbrace [231 14] :rbrace [233 2]}} (when ^{:go/pos {:dot [231 7] :name-pos [231 8]}} (.-threw ^{:go/pos {:name-pos [231 5]}} ag)
+        ^{:go/apos {1 [232 10]} :go/pos {:return [232 3]}} (return nil))
+
+      ^{:go/pos {:op-pos [234 9]}} (addr ^{:go/acolon {2 [234 22] 4 [234 35] 6 [234 52] 8 [234 69] 10 [234 102] 12 [234 113]} :go/apos {2 [234 17] 4 [234 31] 6 [234 43] 7 [234 54] 8 [234 60] 10 [234 94] 12 [234 107]} :go/pos {:lbrace [234 16] :rbrace [234 126]}} (lit ^{:go/pos {:name-pos [234 10]}} Module :Realm ^{:go/pos {:name-pos [234 24]}} realm :Path ^{:go/pos {:name-pos [234 37]}} path :synthetic true :synthCell ^{:go/pos {:op-pos [234 71]}} (addr ^{:go/acolon {2 [234 78]} :go/apos {2 [234 77]} :go/pos {:lbrace [234 76] :rbrace [234 91]}} (lit ^{:go/pos {:name-pos [234 72]}} Cell :V ^{:go/pos {:lbrace [234 89] :rbrace [234 90]}} (lit ^{:go/pos {:name-pos [234 80]}} Undefined))) :synthVal ^{:go/pos {:name-pos [234 104]}} v :status ^{:go/pos {:name-pos [234 115]}} modUnlinked)))))
+
+
+
+^{:go/pos {:doc [237 1] :func [238 1] :lbrace [238 44] :rbrace [243 1] :return [242 2]}} (go/func ^{:go/pos {:name-pos [238 6]}} ModuleOf "ModuleOf is the module record of a function's code's unit (nil: the code is a script's or an eval's).\n" ^{:tag ^{:go/pos {:star [238 36]}} (* ^{:go/pos {:name-pos [238 37]}} Module) :go/pos {:closing [238 34] :opening [238 14]}} [^{:tag ^{:go/pos {:star [238 18]}} (* ^{:go/pos {:name-pos [238 19]}} Agent) :go/pos {:name-pos [238 15]}} ag ^{:tag ^{:go/pos {:star [238 28]}} (* ^{:go/pos {:name-pos [238 29]}} Frame) :go/pos {:name-pos [238 26]}} f]
+  ^{:go/pos {:if [239 2] :lbrace [239 51] :rbrace [241 2]}} (when ^{:go/ops [[239 14] [239 31]] :go/pos {:op-pos [239 31]}} (or ^{:go/apos {2 [239 10]} :go/pos {:op-pos [239 7]}} (== ^{:go/pos {:name-pos [239 5]}} f nil) ^{:go/apos {2 [239 27]} :go/pos {:op-pos [239 24]}} (== ^{:go/pos {:dot [239 18] :name-pos [239 19]}} (.-Code ^{:go/pos {:name-pos [239 17]}} f) nil) ^{:go/apos {2 [239 47]} :go/pos {:op-pos [239 44]}} (== ^{:go/pos {:dot [239 38] :name-pos [239 39]}} (.-mods ^{:go/pos {:dot [239 36] :name-pos [239 37]}} (.-M ^{:go/pos {:name-pos [239 34]}} ag)) nil))
+    ^{:go/apos {1 [240 10]} :go/pos {:return [240 3]}} (return nil))
+
+  ^{:go/pos {:lbrack [242 25] :rbrack [242 37]}} (aget ^{:go/pos {:dot [242 18] :name-pos [242 19]}} (.-byUnit ^{:go/pos {:dot [242 13] :name-pos [242 14]}} (.-mods ^{:go/pos {:dot [242 11] :name-pos [242 12]}} (.-M ^{:go/pos {:name-pos [242 9]}} ag))) ^{:go/pos {:dot [242 32] :name-pos [242 33]}} (.-Unit ^{:go/pos {:dot [242 27] :name-pos [242 28]}} (.-Code ^{:go/pos {:name-pos [242 26]}} f))))
+
+
+
+^{:go/pos {:doc [245 1] :func [246 1] :lbrace [246 42] :rbrace [251 1] :return [250 2]}} (go/method ^{:go/pos {:name-pos [246 18]}} Requests "Requests is the module's [[RequestedModules]].\n" ^{:tag ^{:go/pos {:lbrack [246 29]}} (slice ^{:go/pos {:name-pos [246 31]}} ModRequest) :go/pos {:closing [246 27] :opening [246 26] :recv-closing [246 16] :recv-opening [246 6]}} [^{:tag ^{:go/pos {:star [246 9]}} (* ^{:go/pos {:name-pos [246 10]}} Module) :go/pos {:name-pos [246 7]}} m]
+  ^{:go/pos {:if [247 2] :lbrace [247 19] :rbrace [249 2]}} (when ^{:go/apos {2 [247 15]} :go/pos {:op-pos [247 12]}} (== ^{:go/pos {:dot [247 6] :name-pos [247 7]}} (.-info ^{:go/pos {:name-pos [247 5]}} m) nil)
+    ^{:go/apos {1 [248 10]} :go/pos {:return [248 3]}} (return nil))
+
+  ^{:go/pos {:dot [250 15] :name-pos [250 16]}} (.-requests ^{:go/pos {:dot [250 10] :name-pos [250 11]}} (.-info ^{:go/pos {:name-pos [250 9]}} m)))
+
+
+;; ---- loading
+
+
+^{:go/pos {:doc [255 1] :tok-pos [256 1]}} (go/type ^{:go/pos {:name-pos [256 6]}} modLoadState "modLoadState is a GraphLoadingState Record.\n" ^{:go/pos {:lbrace [256 26] :rbrace [261 1] :struct [256 19]}} (struct
+    ^{:tag ^{:go/pos {:name-pos [257 10]}} bool :go/pos {:name-pos [257 2]}} loading
+    ^{:tag ^{:go/pos {:name-pos [258 10]}} int :go/pos {:name-pos [258 2]}} pending
+    ^{:tag ^{:go/pos {:star [259 10]}} (* ^{:go/pos {:name-pos [259 11]}} Promise) :go/pos {:name-pos [259 2]}} promise
+    ^{:tag ^{:go/pos {:map [260 10]}} (map ^{:go/pos {:star [260 14]}} (* ^{:go/pos {:name-pos [260 15]}} Module) ^{:go/pos {:name-pos [260 22]}} bool) :go/pos {:name-pos [260 2]}} visited))
+
+
+
+
+^{:go/pos {:doc [263 1] :func [265 1] :lbrace [265 58] :rbrace [270 1] :return [269 2]}} (go/func ^{:go/pos {:name-pos [265 6]}} LoadRequestedModules "LoadRequestedModules is the module's (§16.2.1.5.1): the promise of its graph's loading (settled when it returns: the host\nanswers at once).\n" ^{:tag ^{:go/pos {:star [265 49]}} (* ^{:go/pos {:name-pos [265 50]}} Promise) :go/pos {:closing [265 47] :opening [265 26]}} [^{:tag ^{:go/pos {:star [265 30]}} (* ^{:go/pos {:name-pos [265 31]}} Agent) :go/pos {:name-pos [265 27]}} ag ^{:tag ^{:go/pos {:star [265 40]}} (* ^{:go/pos {:name-pos [265 41]}} Module) :go/pos {:name-pos [265 38]}} m]
+  (let [^{:go/pos {:name-pos [266 2] :tok-pos [266 4]}} p ^{:go/pos {:lparen [266 16] :rparen [266 66]}} (^{:go/pos {:name-pos [266 7]}} promAlloc ^{:go/pos {:name-pos [266 17]}} ag ^{:go/pos {:dot [266 29] :lparen [266 39] :name-pos [266 30] :rparen [266 65]}} (.Intrinsic ^{:go/pos {:dot [266 23] :name-pos [266 24]}} (.-Realm ^{:go/pos {:name-pos [266 21]}} ag) ^{:go/pos {:name-pos [266 40]}} IntrinsicPromisePrototype))
+      ^{:go/pos {:name-pos [267 2] :tok-pos [267 5]}} st ^{:go/pos {:op-pos [267 8]}} (addr ^{:go/acolon {2 [267 29] 4 [267 44] 6 [267 56] 8 [267 68]} :go/apos {2 [267 22] 3 [267 31] 4 [267 37] 5 [267 46] 6 [267 49] 8 [267 61]} :go/pos {:lbrace [267 21] :rbrace [267 88]}} (lit ^{:go/pos {:name-pos [267 9]}} modLoadState :loading true :pending 1 :promise ^{:go/pos {:name-pos [267 58]}} p :visited ^{:go/pos {:lbrace [267 86] :rbrace [267 87]}} (lit ^{:go/pos {:map [267 70]}} (map ^{:go/pos {:star [267 74]}} (* ^{:go/pos {:name-pos [267 75]}} Module) ^{:go/pos {:name-pos [267 82]}} bool))))]
+    ^{:go/pos {:lparen [268 17] :rparen [268 27]}} (^{:go/pos {:name-pos [268 2]}} modInnerLoading ^{:go/pos {:name-pos [268 18]}} ag ^{:go/pos {:name-pos [268 22]}} st ^{:go/pos {:name-pos [268 26]}} m)
+    ^{:go/pos {:name-pos [269 9]}} p))
+
+
+
+^{:go/pos {:doc [272 1] :func [273 1] :lbrace [273 57] :rbrace [290 1] :return [289 2]}} (go/func ^{:go/pos {:name-pos [273 6]}} modAttrsSupported "modAttrsSupported is AllImportAttributesSupported: every key one the host supports.\n" ^{:tag ^{:go/pos {:name-pos [273 52]}} bool :go/pos {:closing [273 50] :opening [273 23]}} [^{:tag ^{:go/pos {:star [273 27]}} (* ^{:go/pos {:name-pos [273 28]}} Agent) :go/pos {:name-pos [273 24]}} ag ^{:tag ^{:go/pos {:lbrack [273 41]}} (slice ^{:go/pos {:name-pos [273 43]}} ModAttr) :go/pos {:name-pos [273 35]}} attrs]
+  ^{:go/apos {4 [289 9]}} (let [^{:tag ^{:go/pos {:lbrack [274 11]}} (slice ^{:go/pos {:name-pos [274 13]}} string) :go/pos {:name-pos [274 6] :tok-pos [274 2]}} keys (zero ^{:go/pos {:lbrack [274 11]}} (slice ^{:go/pos {:name-pos [274 13]}} string))]
+    ^{:go/pos {:if [275 2] :lbrace [275 38] :rbrace [277 2]}} (when [^{:go/pos {:name-pos [275 5] :tok-pos [275 7]}} h ^{:go/pos {:dot [275 22] :name-pos [275 23]}} (.-host ^{:go/pos {:dot [275 12] :lparen [275 20] :name-pos [275 13] :rparen [275 21]}} (.modules ^{:go/pos {:name-pos [275 10]}} ag))] ^{:go/apos {2 [275 34]} :go/pos {:op-pos [275 31]}} (!= ^{:go/pos {:name-pos [275 29]}} h nil)
+      ^{:go/pos {:tok-pos [276 8]}} (set! ^{:go/pos {:name-pos [276 3]}} keys ^{:go/pos {:dot [276 11] :lparen [276 37] :name-pos [276 12] :rparen [276 38]}} (.SupportedImportAttributes ^{:go/pos {:name-pos [276 10]}} h)))
+
+    ^{:go/pos {:for [278 2] :lbrace [278 26] :range [278 14] :rbrace [288 2] :tok-pos [278 11]}} (range [^{:go/pos {:name-pos [278 6]}} _ ^{:go/pos {:name-pos [278 9]}} a ^{:go/pos {:name-pos [278 20]}} attrs]
+      (let ^{:go/apos {1 [279 9]}} [^{:go/pos {:name-pos [279 3] :tok-pos [279 6]}} ok false]
+        ^{:go/pos {:for [280 3] :lbrace [280 26] :range [280 15] :rbrace [284 3] :tok-pos [280 12]}} (range [^{:go/pos {:name-pos [280 7]}} _ ^{:go/pos {:name-pos [280 10]}} k ^{:go/pos {:name-pos [280 21]}} keys]
+          ^{:go/pos {:if [281 4] :lbrace [281 29] :rbrace [283 4]}} (when ^{:go/pos {:op-pos [281 24]}} (== ^{:go/pos {:dot [281 12] :lparen [281 21] :name-pos [281 13] :rparen [281 22]}} (.GoString ^{:go/pos {:dot [281 8] :name-pos [281 9]}} (.-Key ^{:go/pos {:name-pos [281 7]}} a)) ^{:go/pos {:name-pos [281 27]}} k)
+            ^{:go/apos {2 [282 10]} :go/pos {:tok-pos [282 8]}} (set! ^{:go/pos {:name-pos [282 5]}} ok true)))
+
+
+        ^{:go/pos {:if [285 3] :lbrace [285 10] :rbrace [287 3]}} (when ^{:go/pos {:op-pos [285 6]}} (not ^{:go/pos {:name-pos [285 7]}} ok)
+          ^{:go/apos {1 [286 11]} :go/pos {:return [286 4]}} (return false))))
+
+
+    true))
+
+
+
+^{:go/pos {:doc [292 1] :func [293 1] :lbrace [293 77] :rbrace [307 1]}} (go/func ^{:go/pos {:name-pos [293 6]}} modLoad "modLoad is HostLoadImportedModule: the host's module or its error (a TypeError when the agent has no host).\n" ^{:go/pos {:closing [293 58] :opening [293 13]}} [^{:tag ^{:go/pos {:star [293 17]}} (* ^{:go/pos {:name-pos [293 18]}} Agent) :go/pos {:name-pos [293 14]}} ag ^{:tag ^{:go/pos {:star [293 34]}} (* ^{:go/pos {:name-pos [293 35]}} Module) :go/pos {:name-pos [293 25]}} referrer ^{:tag ^{:go/pos {:star [293 47]}} (* ^{:go/pos {:name-pos [293 48]}} ModRequest) :go/pos {:name-pos [293 43]}} req] :results ^{:go/pos {:closing [293 75] :opening [293 60]}} [^{:go/pos {:star [293 61]}} (* ^{:go/pos {:name-pos [293 62]}} Module) ^{:go/pos {:name-pos [293 70]}} Value]
+  (let [^{:go/pos {:name-pos [294 2] :tok-pos [294 4]}} h ^{:go/pos {:dot [294 19] :name-pos [294 20]}} (.-host ^{:go/pos {:dot [294 9] :lparen [294 17] :name-pos [294 10] :rparen [294 18]}} (.modules ^{:go/pos {:name-pos [294 7]}} ag))]
+    ^{:go/pos {:if [295 2] :lbrace [295 14] :rbrace [298 2]}} (when ^{:go/apos {2 [295 10]} :go/pos {:op-pos [295 7]}} (== ^{:go/pos {:name-pos [295 5]}} h nil)
+      ^{:go/pos {:dot [296 5] :lparen [296 11] :name-pos [296 6] :rparen [296 90]}} (.Throw ^{:go/pos {:name-pos [296 3]}} ag ^{:go/pos {:name-pos [296 12]}} TypeError ^{:go/apos {1 [296 23] 3 [296 71]} :go/ops [[296 45] [296 70]] :go/pos {:op-pos [296 70]}} (+ "Cannot load module '" ^{:go/pos {:dot [296 59] :lparen [296 68] :name-pos [296 60] :rparen [296 69]}} (.GoString ^{:go/pos {:dot [296 49] :name-pos [296 50]}} (.-Specifier ^{:go/pos {:name-pos [296 46]}} req)) "': no module host"))
+      ^{:go/apos {1 [297 10]} :go/pos {:return [297 3]}} (return nil ^{:go/pos {:dot [297 17] :lparen [297 23] :name-pos [297 18] :rparen [297 24]}} (.Catch ^{:go/pos {:name-pos [297 15]}} ag)))
+
+    (let [^{:go/pos {:name-pos [299 2] :tok-pos [299 4]}} m ^{:go/pos {:dot [299 8] :lparen [299 27] :name-pos [299 9] :rparen [299 45]}} (.LoadImportedModule ^{:go/pos {:name-pos [299 7]}} h ^{:go/pos {:name-pos [299 28]}} ag ^{:go/pos {:name-pos [299 32]}} referrer ^{:go/pos {:name-pos [299 42]}} req)]
+      ^{:go/pos {:if [300 2] :lbrace [300 14] :rbrace [302 2]}} (when ^{:go/pos {:dot [300 7] :name-pos [300 8]}} (.-threw ^{:go/pos {:name-pos [300 5]}} ag)
+        ^{:go/apos {1 [301 10]} :go/pos {:return [301 3]}} (return nil ^{:go/pos {:dot [301 17] :lparen [301 23] :name-pos [301 18] :rparen [301 24]}} (.Catch ^{:go/pos {:name-pos [301 15]}} ag)))
+
+      ^{:go/pos {:if [303 2] :lbrace [303 14] :rbrace [305 2]}} (when ^{:go/apos {2 [303 10]} :go/pos {:op-pos [303 7]}} (== ^{:go/pos {:name-pos [303 5]}} m nil)
+        ^{:go/apos {1 [304 9]} :go/pos {:lparen [304 8] :rparen [304 54]}} (^{:go/pos {:name-pos [304 3]}} fault "the module host gave no module and no error"))
+
+      ^{:go/apos {2 [306 12]} :go/pos {:return [306 2]}} (return ^{:go/pos {:name-pos [306 9]}} m nil))))
+
+
+
+^{:go/pos {:doc [309 1] :func [310 1] :lbrace [310 62] :rbrace [345 1]}} (go/func ^{:go/pos {:name-pos [310 6]}} modInnerLoading "modInnerLoading is InnerModuleLoading (§16.2.1.5.1.1).\n" ^{:go/pos {:closing [310 60] :opening [310 21]}} [^{:tag ^{:go/pos {:star [310 25]}} (* ^{:go/pos {:name-pos [310 26]}} Agent) :go/pos {:name-pos [310 22]}} ag ^{:tag ^{:go/pos {:star [310 36]}} (* ^{:go/pos {:name-pos [310 37]}} modLoadState) :go/pos {:name-pos [310 33]}} st ^{:tag ^{:go/pos {:star [310 53]}} (* ^{:go/pos {:name-pos [310 54]}} Module) :go/pos {:name-pos [310 51]}} m]
+  ^{:go/pos {:if [311 2] :lbrace [311 58] :rbrace [334 2]}} (when ^{:go/ops [[311 18] [311 40]] :go/pos {:op-pos [311 40]}} (and ^{:go/pos {:op-pos [311 5]}} (not ^{:go/pos {:dot [311 7] :name-pos [311 8]}} (.-synthetic ^{:go/pos {:name-pos [311 6]}} m)) ^{:go/pos {:op-pos [311 30]}} (== ^{:go/pos {:dot [311 22] :name-pos [311 23]}} (.-status ^{:go/pos {:name-pos [311 21]}} m) ^{:go/pos {:name-pos [311 33]}} modNew) ^{:go/pos {:op-pos [311 43]}} (not ^{:go/pos {:lbrack [311 54] :rbrack [311 56]}} (aget ^{:go/pos {:dot [311 46] :name-pos [311 47]}} (.-visited ^{:go/pos {:name-pos [311 44]}} st) ^{:go/pos {:name-pos [311 55]}} m)))
+    ^{:go/apos {3 [312 19]} :go/pos {:lbrack [312 13] :rbrack [312 15] :tok-pos [312 17]}} (aset ^{:go/pos {:dot [312 5] :name-pos [312 6]}} (.-visited ^{:go/pos {:name-pos [312 3]}} st) ^{:go/pos {:name-pos [312 14]}} m true)
+    ^{:go/pos {:tok-pos [313 14]}} (set! ^{:go/pos {:dot [313 5] :name-pos [313 6]}} (.-pending ^{:go/pos {:name-pos [313 3]}} st) + ^{:go/pos {:lparen [313 20] :rparen [313 36]}} (^{:go/pos {:name-pos [313 17]}} len ^{:go/pos {:dot [313 27] :name-pos [313 28]}} (.-requests ^{:go/pos {:dot [313 22] :name-pos [313 23]}} (.-info ^{:go/pos {:name-pos [313 21]}} m))))
+    ^{:go/pos {:for [314 3] :lbrace [314 34] :range [314 12] :rbrace [333 3] :tok-pos [314 9]}} (range [^{:go/pos {:name-pos [314 7]}} i ^{:go/pos {:dot [314 24] :name-pos [314 25]}} (.-requests ^{:go/pos {:dot [314 19] :name-pos [314 20]}} (.-info ^{:go/pos {:name-pos [314 18]}} m))]
+      (let [^{:go/pos {:name-pos [315 4] :tok-pos [315 8]}} req ^{:go/pos {:op-pos [315 11]}} (addr ^{:go/pos {:lbrack [315 27] :rbrack [315 29]}} (aget ^{:go/pos {:dot [315 18] :name-pos [315 19]}} (.-requests ^{:go/pos {:dot [315 13] :name-pos [315 14]}} (.-info ^{:go/pos {:name-pos [315 12]}} m)) ^{:go/pos {:name-pos [315 28]}} i))]
+        ^{:go/pos {:lbrace [316 11] :rbrace [329 4] :switch [316 4]}} (switch
+          ^{:go/pos {:case [317 4] :colon [317 42]}} (case [^{:go/pos {:op-pos [317 9]}} (not ^{:go/pos {:lparen [317 27] :rparen [317 41]}} (^{:go/pos {:name-pos [317 10]}} modAttrsSupported ^{:go/pos {:name-pos [317 28]}} ag ^{:go/pos {:dot [317 35] :name-pos [317 36]}} (.-Attrs ^{:go/pos {:name-pos [317 32]}} req)))]
+            ^{:go/pos {:dot [318 7] :lparen [318 13] :name-pos [318 8] :rparen [318 105]}} (.Throw ^{:go/pos {:name-pos [318 5]}} ag ^{:go/pos {:name-pos [318 14]}} SyntaxError ^{:go/apos {1 [318 27] 3 [318 102]} :go/ops [[318 76] [318 101]] :go/pos {:op-pos [318 101]}} (+ "Unsupported import attribute in the import of '" ^{:go/pos {:dot [318 90] :lparen [318 99] :name-pos [318 91] :rparen [318 100]}} (.GoString ^{:go/pos {:dot [318 80] :name-pos [318 81]}} (.-Specifier ^{:go/pos {:name-pos [318 77]}} req)) "'"))
+            ^{:go/apos {3 [319 32]} :go/pos {:lparen [319 23] :rparen [319 47]}} (^{:go/pos {:name-pos [319 5]}} modContinueLoading ^{:go/pos {:name-pos [319 24]}} ag ^{:go/pos {:name-pos [319 28]}} st nil ^{:go/pos {:dot [319 39] :lparen [319 45] :name-pos [319 40] :rparen [319 46]}} (.Catch ^{:go/pos {:name-pos [319 37]}} ag)))
+          ^{:go/pos {:case [320 4] :colon [320 27]}} (case [^{:go/apos {2 [320 24]} :go/pos {:op-pos [320 21]}} (!= ^{:go/pos {:lbrack [320 17] :rbrack [320 19]}} (aget ^{:go/pos {:dot [320 10] :name-pos [320 11]}} (.-loaded ^{:go/pos {:name-pos [320 9]}} m) ^{:go/pos {:name-pos [320 18]}} i) nil)]
+            ^{:go/pos {:lparen [321 20] :rparen [321 40]}} (^{:go/pos {:name-pos [321 5]}} modInnerLoading ^{:go/pos {:name-pos [321 21]}} ag ^{:go/pos {:name-pos [321 25]}} st ^{:go/pos {:lbrack [321 37] :rbrack [321 39]}} (aget ^{:go/pos {:dot [321 30] :name-pos [321 31]}} (.-loaded ^{:go/pos {:name-pos [321 29]}} m) ^{:go/pos {:name-pos [321 38]}} i)))
+          ^{:go/pos {:case [322 4] :colon [322 11]}} (default
+            (let [^{:go/pos {:tok-pos [323 14]}} (values ^{:go/pos {:name-pos [323 5]}} got ^{:go/pos {:name-pos [323 10]}} err) ^{:go/pos {:lparen [323 24] :rparen [323 35]}} (^{:go/pos {:name-pos [323 17]}} modLoad ^{:go/pos {:name-pos [323 25]}} ag ^{:go/pos {:name-pos [323 29]}} m ^{:go/pos {:name-pos [323 32]}} req)]
+              ;; FinishLoadingImportedModule (§16.2.1.10)
+              ^{:go/pos {:if [325 5] :lbrace [325 41] :rbrace [327 5]}} (when ^{:go/pos {:op-pos [325 19]}} (and ^{:go/apos {2 [325 15]} :go/pos {:op-pos [325 12]}} (== ^{:go/pos {:name-pos [325 8]}} err nil) ^{:go/apos {2 [325 37]} :go/pos {:op-pos [325 34]}} (== ^{:go/pos {:lbrack [325 30] :rbrack [325 32]}} (aget ^{:go/pos {:dot [325 23] :name-pos [325 24]}} (.-loaded ^{:go/pos {:name-pos [325 22]}} m) ^{:go/pos {:name-pos [325 31]}} i) nil))
+                ^{:go/pos {:lbrack [326 14] :rbrack [326 16] :tok-pos [326 18]}} (aset ^{:go/pos {:dot [326 7] :name-pos [326 8]}} (.-loaded ^{:go/pos {:name-pos [326 6]}} m) ^{:go/pos {:name-pos [326 15]}} i ^{:go/pos {:name-pos [326 20]}} got))
+
+              ^{:go/pos {:lparen [328 23] :rparen [328 40]}} (^{:go/pos {:name-pos [328 5]}} modContinueLoading ^{:go/pos {:name-pos [328 24]}} ag ^{:go/pos {:name-pos [328 28]}} st ^{:go/pos {:name-pos [328 32]}} got ^{:go/pos {:name-pos [328 37]}} err))))
+
+        ^{:go/pos {:if [330 4] :lbrace [330 19] :rbrace [332 4]}} (when ^{:go/pos {:op-pos [330 7]}} (not ^{:go/pos {:dot [330 10] :name-pos [330 11]}} (.-loading ^{:go/pos {:name-pos [330 8]}} st))
+          ^{:go/pos {:return [331 5]}} (return)))))
+
+
+
+  ^{:go/pos {:tok-pos [335 12]}} (dec! ^{:go/pos {:dot [335 4] :name-pos [335 5]}} (.-pending ^{:go/pos {:name-pos [335 2]}} st))
+  ^{:go/pos {:if [336 2] :lbrace [336 21] :rbrace [344 2]}} (when ^{:go/apos {2 [336 19]} :go/pos {:op-pos [336 16]}} (== ^{:go/pos {:dot [336 7] :name-pos [336 8]}} (.-pending ^{:go/pos {:name-pos [336 5]}} st) 0)
+    ^{:go/apos {2 [337 16]} :go/pos {:tok-pos [337 14]}} (set! ^{:go/pos {:dot [337 5] :name-pos [337 6]}} (.-loading ^{:go/pos {:name-pos [337 3]}} st) false)
+    ^{:go/pos {:for [338 3] :lbrace [338 29] :range [338 12] :rbrace [342 3] :tok-pos [338 9]}} (range [^{:go/pos {:name-pos [338 7]}} v ^{:go/pos {:dot [338 20] :name-pos [338 21]}} (.-visited ^{:go/pos {:name-pos [338 18]}} st)]
+      ^{:go/pos {:if [339 4] :lbrace [339 26] :rbrace [341 4]}} (when ^{:go/pos {:op-pos [339 16]}} (== ^{:go/pos {:dot [339 8] :name-pos [339 9]}} (.-status ^{:go/pos {:name-pos [339 7]}} v) ^{:go/pos {:name-pos [339 19]}} modNew)
+        ^{:go/pos {:tok-pos [340 14]}} (set! ^{:go/pos {:dot [340 6] :name-pos [340 7]}} (.-status ^{:go/pos {:name-pos [340 5]}} v) ^{:go/pos {:name-pos [340 16]}} modUnlinked)))
+
+
+    ^{:go/pos {:lparen [343 19] :rparen [343 47]}} (^{:go/pos {:name-pos [343 3]}} promResolveSteps ^{:go/pos {:name-pos [343 20]}} ag ^{:go/pos {:dot [343 26] :name-pos [343 27]}} (.-promise ^{:go/pos {:name-pos [343 24]}} st) ^{:go/pos {:lbrace [343 45] :rbrace [343 46]}} (lit ^{:go/pos {:name-pos [343 36]}} Undefined))))
+
+
+
+
+^{:go/pos {:doc [347 1] :func [348 1] :lbrace [348 76] :rbrace [358 1]}} (go/func ^{:go/pos {:name-pos [348 6]}} modContinueLoading "modContinueLoading is ContinueModuleLoading (§16.2.1.5.1.2): the loaded module's graph, or the error rejecting the promise.\n" ^{:go/pos {:closing [348 74] :opening [348 24]}} [^{:tag ^{:go/pos {:star [348 28]}} (* ^{:go/pos {:name-pos [348 29]}} Agent) :go/pos {:name-pos [348 25]}} ag ^{:tag ^{:go/pos {:star [348 39]}} (* ^{:go/pos {:name-pos [348 40]}} modLoadState) :go/pos {:name-pos [348 36]}} st ^{:tag ^{:go/pos {:star [348 56]}} (* ^{:go/pos {:name-pos [348 57]}} Module) :go/pos {:name-pos [348 54]}} m ^{:tag ^{:go/pos {:name-pos [348 69]}} Value :go/pos {:name-pos [348 65]}} err]
+  ^{:go/pos {:if [349 2] :lbrace [349 17] :rbrace [351 2]}} (when ^{:go/pos {:op-pos [349 5]}} (not ^{:go/pos {:dot [349 8] :name-pos [349 9]}} (.-loading ^{:go/pos {:name-pos [349 6]}} st))
+    ^{:go/pos {:return [350 3]}} (return))
+
+  ^{:go/pos {:if [352 2] :lbrace [352 16] :rbrace [355 2]}} (when ^{:go/apos {2 [352 12]} :go/pos {:op-pos [352 9]}} (== ^{:go/pos {:name-pos [352 5]}} err nil)
+    ^{:go/pos {:lparen [353 18] :rparen [353 28]}} (^{:go/pos {:name-pos [353 3]}} modInnerLoading ^{:go/pos {:name-pos [353 19]}} ag ^{:go/pos {:name-pos [353 23]}} st ^{:go/pos {:name-pos [353 27]}} m)
+    ^{:go/pos {:return [354 3]}} (return))
+
+  ^{:go/apos {2 [356 15]} :go/pos {:tok-pos [356 13]}} (set! ^{:go/pos {:dot [356 4] :name-pos [356 5]}} (.-loading ^{:go/pos {:name-pos [356 2]}} st) false)
+  ^{:go/pos {:lparen [357 15] :rparen [357 35]}} (^{:go/pos {:name-pos [357 2]}} RejectPromise ^{:go/pos {:name-pos [357 16]}} ag ^{:go/pos {:dot [357 22] :name-pos [357 23]}} (.-promise ^{:go/pos {:name-pos [357 20]}} st) ^{:go/pos {:name-pos [357 32]}} err))
+
+
+;; ---- exports
+
+
+
+^{:go/pos {:doc [362 1] :tok-pos [364 1]}} (go/type ^{:go/pos {:name-pos [364 6]}} modBinding "modBinding is a ResolvedBinding Record: the module and its binding's slot (modNS: the namespace, [[BindingName]]\nNAMESPACE; a synthetic module's default modSynth).\n" ^{:go/pos {:lbrace [364 24] :rbrace [367 1] :struct [364 17]}} (struct
+    ^{:tag ^{:go/pos {:star [365 7]}} (* ^{:go/pos {:name-pos [365 8]}} Module) :go/pos {:name-pos [365 2]}} m
+    ^{:tag ^{:go/pos {:name-pos [366 7]}} int :go/pos {:name-pos [366 2]}} slot))
+
+
+^{:go/pos {:lparen [369 7] :rparen [372 1] :tok-pos [369 1]}} (go/const
+  ^{:go/apos {1 [370 13]}} [^{:val -1 :go/pos {:name-pos [370 2]}} modNS -1]
+  ^{:go/apos {1 [371 13]}} [^{:val -2 :go/pos {:name-pos [371 2]}} modSynth -2])
+
+
+
+^{:go/pos {:doc [374 1] :tok-pos [375 1]}} (go/var ^{:doc "modAmbiguous is ResolveExport's ~ambiguous~.\n" :go/pos {:name-pos [375 5]}} modAmbiguous ^{:go/pos {:op-pos [375 20]}} (addr ^{:go/pos {:lbrace [375 31] :rbrace [375 32]}} (lit ^{:go/pos {:name-pos [375 21]}} modBinding)))
+
+
+^{:go/pos {:doc [377 1] :func [378 1] :lbrace [378 35] :rbrace [383 1] :return [382 2]}} (go/method ^{:go/pos {:name-pos [378 22]}} cell "cell is the binding's cell.\n" ^{:tag ^{:go/pos {:star [378 29]}} (* ^{:go/pos {:name-pos [378 30]}} Cell) :go/pos {:closing [378 27] :opening [378 26] :recv-closing [378 20] :recv-opening [378 6]}} [^{:tag ^{:go/pos {:star [378 9]}} (* ^{:go/pos {:name-pos [378 10]}} modBinding) :go/pos {:name-pos [378 7]}} b]
+  ^{:go/pos {:if [379 2] :lbrace [379 24] :rbrace [381 2]}} (when ^{:go/pos {:op-pos [379 12]}} (== ^{:go/pos {:dot [379 6] :name-pos [379 7]}} (.-slot ^{:go/pos {:name-pos [379 5]}} b) ^{:go/pos {:name-pos [379 15]}} modSynth)
+    ^{:go/pos {:return [380 3]}} (return ^{:go/pos {:dot [380 13] :name-pos [380 14]}} (.-synthCell ^{:go/pos {:dot [380 11] :name-pos [380 12]}} (.-m ^{:go/pos {:name-pos [380 10]}} b))))
+
+  ^{:go/pos {:lparen [382 15] :rparen [382 33]}} (^{:go/pos {:name-pos [382 9]}} cellAt ^{:go/pos {:dot [382 19] :name-pos [382 20]}} (.-frame ^{:go/pos {:dot [382 17] :name-pos [382 18]}} (.-m ^{:go/pos {:name-pos [382 16]}} b)) ^{:go/pos {:dot [382 28] :name-pos [382 29]}} (.-slot ^{:go/pos {:name-pos [382 27]}} b)))
+
+
+
+^{:go/pos {:doc [385 1] :func [386 1] :lbrace [386 66] :rbrace [413 1] :return [412 2]}} (go/func ^{:go/pos {:name-pos [386 6]}} GetExportedNames "GetExportedNames is §16.2.1.6.2's (a synthetic module's: its one name).\n" ^{:tag ^{:go/pos {:lbrack [386 56]}} (slice ^{:go/pos {:star [386 58]}} (* ^{:go/pos {:name-pos [386 59]}} String)) :go/pos {:closing [386 54] :opening [386 22]}} [^{:tag ^{:go/pos {:star [386 25]}} (* ^{:go/pos {:name-pos [386 26]}} Module) :go/pos {:name-pos [386 23]}} m ^{:tag ^{:go/pos {:map [386 38]}} (map ^{:go/pos {:star [386 42]}} (* ^{:go/pos {:name-pos [386 43]}} Module) ^{:go/pos {:name-pos [386 50]}} bool) :go/pos {:name-pos [386 34]}} set]
+  ^{:go/pos {:if [387 2] :lbrace [387 17] :rbrace [389 2]}} (when ^{:go/pos {:dot [387 6] :name-pos [387 7]}} (.-synthetic ^{:go/pos {:name-pos [387 5]}} m)
+    ^{:go/pos {:return [388 3]}} (return ^{:go/pos {:lbrace [388 19] :rbrace [388 30]}} (lit ^{:go/pos {:lbrack [388 10]}} (slice ^{:go/pos {:star [388 12]}} (* ^{:go/pos {:name-pos [388 13]}} String)) ^{:go/pos {:name-pos [388 20]}} modDefault)))
+
+  ^{:go/pos {:if [390 2] :lbrace [390 12] :rbrace [392 2]}} (when ^{:go/pos {:lbrack [390 8] :rbrack [390 10]}} (aget ^{:go/pos {:name-pos [390 5]}} set ^{:go/pos {:name-pos [390 9]}} m)
+    ^{:go/apos {1 [391 10]} :go/pos {:return [391 3]}} (return nil))
+
+  ^{:go/apos {3 [393 11]} :go/pos {:lbrack [393 5] :rbrack [393 7] :tok-pos [393 9]}} (aset ^{:go/pos {:name-pos [393 2]}} set ^{:go/pos {:name-pos [393 6]}} m true)
+  (let [^{:tag ^{:go/pos {:lbrack [394 12]}} (slice ^{:go/pos {:star [394 14]}} (* ^{:go/pos {:name-pos [394 15]}} String)) :go/pos {:name-pos [394 6] :tok-pos [394 2]}} names (zero ^{:go/pos {:lbrack [394 12]}} (slice ^{:go/pos {:star [394 14]}} (* ^{:go/pos {:name-pos [394 15]}} String)))
+      ^{:go/pos {:name-pos [395 2] :tok-pos [395 6]}} has ^{:go/pos {:lbrace [395 25] :rbrace [395 26]}} (lit ^{:go/pos {:map [395 9]}} (map ^{:go/pos {:star [395 13]}} (* ^{:go/pos {:name-pos [395 14]}} String) ^{:go/pos {:name-pos [395 21]}} bool))]
+    ^{:go/pos {:for [396 2] :lbrace [396 34] :range [396 14] :rbrace [399 2] :tok-pos [396 11]}} (range [^{:go/pos {:name-pos [396 6]}} _ ^{:go/pos {:name-pos [396 9]}} e ^{:go/pos {:dot [396 26] :name-pos [396 27]}} (.-locals ^{:go/pos {:dot [396 21] :name-pos [396 22]}} (.-info ^{:go/pos {:name-pos [396 20]}} m))]
+      ^{:go/pos {:tok-pos [397 9]}} (set! ^{:go/pos {:name-pos [397 3]}} names ^{:go/pos {:lparen [397 17] :rparen [397 31]}} (^{:go/pos {:name-pos [397 11]}} append ^{:go/pos {:name-pos [397 18]}} names ^{:go/pos {:dot [397 26] :name-pos [397 27]}} (.-name ^{:go/pos {:name-pos [397 25]}} e)))
+      ^{:go/apos {3 [398 17]} :go/pos {:lbrack [398 6] :rbrack [398 13] :tok-pos [398 15]}} (aset ^{:go/pos {:name-pos [398 3]}} has ^{:go/pos {:dot [398 8] :name-pos [398 9]}} (.-name ^{:go/pos {:name-pos [398 7]}} e) true))
+
+    ^{:go/pos {:for [400 2] :lbrace [400 36] :range [400 14] :rbrace [403 2] :tok-pos [400 11]}} (range [^{:go/pos {:name-pos [400 6]}} _ ^{:go/pos {:name-pos [400 9]}} e ^{:go/pos {:dot [400 26] :name-pos [400 27]}} (.-indirect ^{:go/pos {:dot [400 21] :name-pos [400 22]}} (.-info ^{:go/pos {:name-pos [400 20]}} m))]
+      ^{:go/pos {:tok-pos [401 9]}} (set! ^{:go/pos {:name-pos [401 3]}} names ^{:go/pos {:lparen [401 17] :rparen [401 31]}} (^{:go/pos {:name-pos [401 11]}} append ^{:go/pos {:name-pos [401 18]}} names ^{:go/pos {:dot [401 26] :name-pos [401 27]}} (.-name ^{:go/pos {:name-pos [401 25]}} e)))
+      ^{:go/apos {3 [402 17]} :go/pos {:lbrack [402 6] :rbrack [402 13] :tok-pos [402 15]}} (aset ^{:go/pos {:name-pos [402 3]}} has ^{:go/pos {:dot [402 8] :name-pos [402 9]}} (.-name ^{:go/pos {:name-pos [402 7]}} e) true))
+
+    ^{:go/pos {:for [404 2] :lbrace [404 33] :range [404 14] :rbrace [411 2] :tok-pos [404 11]}} (range [^{:go/pos {:name-pos [404 6]}} _ ^{:go/pos {:name-pos [404 9]}} r ^{:go/pos {:dot [404 26] :name-pos [404 27]}} (.-stars ^{:go/pos {:dot [404 21] :name-pos [404 22]}} (.-info ^{:go/pos {:name-pos [404 20]}} m))]
+      ^{:go/pos {:for [405 3] :lbrace [405 56] :range [405 15] :rbrace [410 3] :tok-pos [405 12]}} (range [^{:go/pos {:name-pos [405 7]}} _ ^{:go/pos {:name-pos [405 10]}} n ^{:go/pos {:lparen [405 37] :rparen [405 54]}} (^{:go/pos {:name-pos [405 21]}} GetExportedNames ^{:go/pos {:lbrack [405 46] :rbrack [405 48]}} (aget ^{:go/pos {:dot [405 39] :name-pos [405 40]}} (.-loaded ^{:go/pos {:name-pos [405 38]}} m) ^{:go/pos {:name-pos [405 47]}} r) ^{:go/pos {:name-pos [405 51]}} set)]
+        ^{:go/pos {:if [406 4] :lbrace [406 34] :rbrace [409 4]}} (when ^{:go/pos {:op-pos [406 23]}} (and ^{:go/pos {:op-pos [406 9]}} (!= ^{:go/pos {:name-pos [406 7]}} n ^{:go/pos {:name-pos [406 12]}} modDefault) ^{:go/pos {:op-pos [406 26]}} (not ^{:go/pos {:lbrack [406 30] :rbrack [406 32]}} (aget ^{:go/pos {:name-pos [406 27]}} has ^{:go/pos {:name-pos [406 31]}} n)))
+          ^{:go/pos {:tok-pos [407 11]}} (set! ^{:go/pos {:name-pos [407 5]}} names ^{:go/pos {:lparen [407 19] :rparen [407 28]}} (^{:go/pos {:name-pos [407 13]}} append ^{:go/pos {:name-pos [407 20]}} names ^{:go/pos {:name-pos [407 27]}} n))
+          ^{:go/apos {3 [408 14]} :go/pos {:lbrack [408 8] :rbrack [408 10] :tok-pos [408 12]}} (aset ^{:go/pos {:name-pos [408 5]}} has ^{:go/pos {:name-pos [408 9]}} n true))))
+
+
+
+    ^{:go/pos {:name-pos [412 9]}} names))
+
+
+^{:go/pos {:tok-pos [415 1]}} (go/type ^{:go/pos {:name-pos [415 6]}} modResolving ^{:go/pos {:lbrace [415 26] :rbrace [418 1] :struct [415 19]}} (struct
+    ^{:tag ^{:go/pos {:star [416 7]}} (* ^{:go/pos {:name-pos [416 8]}} Module) :go/pos {:name-pos [416 2]}} m
+    ^{:tag ^{:go/pos {:star [417 7]}} (* ^{:go/pos {:name-pos [417 8]}} String) :go/pos {:name-pos [417 2]}} name))
+
+
+
+^{:go/pos {:doc [420 1] :func [421 1] :lbrace [421 78] :rbrace [466 1] :return [465 2]}} (go/func ^{:go/pos {:name-pos [421 6]}} ResolveExport "ResolveExport is §16.2.1.6.3's (nil: null; modAmbiguous: ~ambiguous~). Names are atoms: compared as pointers.\n" ^{:tag ^{:go/pos {:star [421 66]}} (* ^{:go/pos {:name-pos [421 67]}} modBinding) :go/pos {:closing [421 64] :opening [421 19]}} [^{:tag ^{:go/pos {:star [421 22]}} (* ^{:go/pos {:name-pos [421 23]}} Module) :go/pos {:name-pos [421 20]}} m ^{:tag ^{:go/pos {:star [421 36]}} (* ^{:go/pos {:name-pos [421 37]}} String) :go/pos {:name-pos [421 31]}} name ^{:tag ^{:go/pos {:star [421 49]}} (* ^{:go/pos {:lbrack [421 50]}} (slice ^{:go/pos {:name-pos [421 52]}} modResolving)) :go/pos {:name-pos [421 45]}} set]
+  ^{:go/pos {:if [422 2] :lbrace [422 17] :rbrace [427 2]}} (when ^{:go/pos {:dot [422 6] :name-pos [422 7]}} (.-synthetic ^{:go/pos {:name-pos [422 5]}} m)
+    ^{:go/pos {:if [423 3] :lbrace [423 25] :rbrace [425 3]}} (when ^{:go/pos {:op-pos [423 11]}} (== ^{:go/pos {:name-pos [423 6]}} name ^{:go/pos {:name-pos [423 14]}} modDefault)
+      ^{:go/pos {:return [424 4]}} (return ^{:go/pos {:op-pos [424 11]}} (addr ^{:go/pos {:lbrace [424 22] :rbrace [424 34]}} (lit ^{:go/pos {:name-pos [424 12]}} modBinding ^{:go/pos {:name-pos [424 23]}} m ^{:go/pos {:name-pos [424 26]}} modSynth))))
+
+    ^{:go/apos {1 [426 10]} :go/pos {:return [426 3]}} (return nil))
+
+  ^{:go/pos {:for [428 2] :lbrace [428 25] :range [428 14] :rbrace [432 2] :tok-pos [428 11]}} (range [^{:go/pos {:name-pos [428 6]}} _ ^{:go/pos {:name-pos [428 9]}} r ^{:go/pos {:star [428 20]}} @^{:go/pos {:name-pos [428 21]}} set]
+    ^{:go/pos {:if [429 3] :lbrace [429 33] :rbrace [431 3]}} (when ^{:go/pos {:op-pos [429 15]}} (and ^{:go/pos {:op-pos [429 10]}} (== ^{:go/pos {:dot [429 7] :name-pos [429 8]}} (.-m ^{:go/pos {:name-pos [429 6]}} r) ^{:go/pos {:name-pos [429 13]}} m) ^{:go/pos {:op-pos [429 25]}} (== ^{:go/pos {:dot [429 19] :name-pos [429 20]}} (.-name ^{:go/pos {:name-pos [429 18]}} r) ^{:go/pos {:name-pos [429 28]}} name))
+      ^{:go/apos {1 [430 11]} :go/pos {:return [430 4]}} (return nil))) ; a circular import request
+
+
+  ^{:go/pos {:tok-pos [433 7]}} (set! ^{:go/pos {:star [433 2]}} @^{:go/pos {:name-pos [433 3]}} set ^{:go/pos {:lparen [433 15] :rparen [433 43]}} (^{:go/pos {:name-pos [433 9]}} append ^{:go/pos {:star [433 16]}} @^{:go/pos {:name-pos [433 17]}} set ^{:go/pos {:lbrace [433 34] :rbrace [433 42]}} (lit ^{:go/pos {:name-pos [433 22]}} modResolving ^{:go/pos {:name-pos [433 35]}} m ^{:go/pos {:name-pos [433 38]}} name)))
+  ^{:go/pos {:for [434 2] :lbrace [434 34] :range [434 14] :rbrace [438 2] :tok-pos [434 11]}} (range [^{:go/pos {:name-pos [434 6]}} _ ^{:go/pos {:name-pos [434 9]}} e ^{:go/pos {:dot [434 26] :name-pos [434 27]}} (.-locals ^{:go/pos {:dot [434 21] :name-pos [434 22]}} (.-info ^{:go/pos {:name-pos [434 20]}} m))]
+    ^{:go/pos {:if [435 3] :lbrace [435 21] :rbrace [437 3]}} (when ^{:go/pos {:op-pos [435 13]}} (== ^{:go/pos {:dot [435 7] :name-pos [435 8]}} (.-name ^{:go/pos {:name-pos [435 6]}} e) ^{:go/pos {:name-pos [435 16]}} name)
+      ^{:go/pos {:return [436 4]}} (return ^{:go/pos {:op-pos [436 11]}} (addr ^{:go/pos {:lbrace [436 22] :rbrace [436 32]}} (lit ^{:go/pos {:name-pos [436 12]}} modBinding ^{:go/pos {:name-pos [436 23]}} m ^{:go/pos {:dot [436 27] :name-pos [436 28]}} (.-slot ^{:go/pos {:name-pos [436 26]}} e))))))
+
+
+  ^{:go/pos {:for [439 2] :lbrace [439 36] :range [439 14] :rbrace [447 2] :tok-pos [439 11]}} (range [^{:go/pos {:name-pos [439 6]}} _ ^{:go/pos {:name-pos [439 9]}} e ^{:go/pos {:dot [439 26] :name-pos [439 27]}} (.-indirect ^{:go/pos {:dot [439 21] :name-pos [439 22]}} (.-info ^{:go/pos {:name-pos [439 20]}} m))]
+    ^{:go/pos {:if [440 3] :lbrace [440 21] :rbrace [446 3]}} (when ^{:go/pos {:op-pos [440 13]}} (== ^{:go/pos {:dot [440 7] :name-pos [440 8]}} (.-name ^{:go/pos {:name-pos [440 6]}} e) ^{:go/pos {:name-pos [440 16]}} name)
+      (let [^{:go/pos {:name-pos [441 4] :tok-pos [441 13]}} imported ^{:go/pos {:lbrack [441 24] :rbrack [441 30]}} (aget ^{:go/pos {:dot [441 17] :name-pos [441 18]}} (.-loaded ^{:go/pos {:name-pos [441 16]}} m) ^{:go/pos {:dot [441 26] :name-pos [441 27]}} (.-req ^{:go/pos {:name-pos [441 25]}} e))]
+        ^{:go/pos {:if [442 4] :lbrace [442 20] :rbrace [444 4]}} (when ^{:go/apos {2 [442 16]} :go/pos {:op-pos [442 13]}} (== ^{:go/pos {:dot [442 8] :name-pos [442 9]}} (.-imp ^{:go/pos {:name-pos [442 7]}} e) nil)
+          ^{:go/pos {:return [443 5]}} (return ^{:go/pos {:op-pos [443 12]}} (addr ^{:go/pos {:lbrace [443 23] :rbrace [443 39]}} (lit ^{:go/pos {:name-pos [443 13]}} modBinding ^{:go/pos {:name-pos [443 24]}} imported ^{:go/pos {:name-pos [443 34]}} modNS))))
+
+        ^{:go/pos {:return [445 4]}} (return ^{:go/pos {:lparen [445 24] :rparen [445 45]}} (^{:go/pos {:name-pos [445 11]}} ResolveExport ^{:go/pos {:name-pos [445 25]}} imported ^{:go/pos {:dot [445 36] :name-pos [445 37]}} (.-imp ^{:go/pos {:name-pos [445 35]}} e) ^{:go/pos {:name-pos [445 42]}} set)))))
+
+
+  ^{:go/pos {:if [448 2] :lbrace [448 24] :rbrace [450 2]}} (when ^{:go/pos {:op-pos [448 10]}} (== ^{:go/pos {:name-pos [448 5]}} name ^{:go/pos {:name-pos [448 13]}} modDefault)
+    ^{:go/apos {1 [449 10]} :go/pos {:return [449 3]}} (return nil))
+
+  (let [^{:tag ^{:go/pos {:star [451 11]}} (* ^{:go/pos {:name-pos [451 12]}} modBinding) :go/pos {:name-pos [451 6] :tok-pos [451 2]}} star (zero ^{:go/pos {:star [451 11]}} (* ^{:go/pos {:name-pos [451 12]}} modBinding))]
+    ^{:go/pos {:for [452 2] :lbrace [452 33] :range [452 14] :rbrace [464 2] :tok-pos [452 11]}} (range [^{:go/pos {:name-pos [452 6]}} _ ^{:go/pos {:name-pos [452 9]}} r ^{:go/pos {:dot [452 26] :name-pos [452 27]}} (.-stars ^{:go/pos {:dot [452 21] :name-pos [452 22]}} (.-info ^{:go/pos {:name-pos [452 20]}} m))]
+      (let [^{:go/pos {:name-pos [453 3] :tok-pos [453 7]}} res ^{:go/pos {:lparen [453 23] :rparen [453 46]}} (^{:go/pos {:name-pos [453 10]}} ResolveExport ^{:go/pos {:lbrack [453 32] :rbrack [453 34]}} (aget ^{:go/pos {:dot [453 25] :name-pos [453 26]}} (.-loaded ^{:go/pos {:name-pos [453 24]}} m) ^{:go/pos {:name-pos [453 33]}} r) ^{:go/pos {:name-pos [453 37]}} name ^{:go/pos {:name-pos [453 43]}} set)]
+        ^{:go/pos {:if [454 3] :lbrace [454 26] :rbrace [456 3]}} (when ^{:go/pos {:op-pos [454 10]}} (== ^{:go/pos {:name-pos [454 6]}} res ^{:go/pos {:name-pos [454 13]}} modAmbiguous)
+          ^{:go/pos {:return [455 4]}} (return ^{:go/pos {:name-pos [455 11]}} modAmbiguous))
+
+        ^{:go/pos {:if [457 3] :lbrace [457 17] :rbrace [463 3]}} (when ^{:go/apos {2 [457 13]} :go/pos {:op-pos [457 10]}} (!= ^{:go/pos {:name-pos [457 6]}} res nil)
+          ^{:go/cond [[[458 4] [458 19] [460 4]] [[460 11] [460 55] [462 4]]] :go/pos {:if [458 4]}} (cond ^{:go/apos {2 [458 15]} :go/pos {:op-pos [458 12]}} (== ^{:go/pos {:name-pos [458 7]}} star nil)
+            ^{:go/pos {:tok-pos [459 10]}} (set! ^{:go/pos {:name-pos [459 5]}} star ^{:go/pos {:name-pos [459 12]}} res)
+            ^{:go/pos {:op-pos [460 30]}} (or ^{:go/pos {:op-pos [460 20]}} (!= ^{:go/pos {:dot [460 17] :name-pos [460 18]}} (.-m ^{:go/pos {:name-pos [460 14]}} res) ^{:go/pos {:dot [460 27] :name-pos [460 28]}} (.-m ^{:go/pos {:name-pos [460 23]}} star)) ^{:go/pos {:op-pos [460 42]}} (!= ^{:go/pos {:dot [460 36] :name-pos [460 37]}} (.-slot ^{:go/pos {:name-pos [460 33]}} res) ^{:go/pos {:dot [460 49] :name-pos [460 50]}} (.-slot ^{:go/pos {:name-pos [460 45]}} star)))
+            ^{:go/pos {:return [461 5]}} (return ^{:go/pos {:name-pos [461 12]}} modAmbiguous)))))
+
+
+
+    ^{:go/pos {:name-pos [465 9]}} star))
+
+
+
+^{:go/pos {:doc [468 1] :func [469 1] :lbrace [469 54] :rbrace [472 1] :return [471 2]}} (go/func ^{:go/pos {:name-pos [469 6]}} modResolve "modResolve is ResolveExport with a new resolve set.\n" ^{:tag ^{:go/pos {:star [469 42]}} (* ^{:go/pos {:name-pos [469 43]}} modBinding) :go/pos {:closing [469 40] :opening [469 16]}} [^{:tag ^{:go/pos {:star [469 19]}} (* ^{:go/pos {:name-pos [469 20]}} Module) :go/pos {:name-pos [469 17]}} m ^{:tag ^{:go/pos {:star [469 33]}} (* ^{:go/pos {:name-pos [469 34]}} String) :go/pos {:name-pos [469 28]}} name]
+  (let [^{:tag ^{:go/pos {:lbrack [470 10]}} (slice ^{:go/pos {:name-pos [470 12]}} modResolving) :go/pos {:name-pos [470 6] :tok-pos [470 2]}} set (zero ^{:go/pos {:lbrack [470 10]}} (slice ^{:go/pos {:name-pos [470 12]}} modResolving))]
+    ^{:go/pos {:lparen [471 22] :rparen [471 36]}} (^{:go/pos {:name-pos [471 9]}} ResolveExport ^{:go/pos {:name-pos [471 23]}} m ^{:go/pos {:name-pos [471 26]}} name ^{:go/pos {:op-pos [471 32]}} (addr ^{:go/pos {:name-pos [471 33]}} set))))
+
+
+
+^{:go/pos {:doc [474 1] :func [475 1] :lbrace [475 64] :rbrace [489 1] :return [488 2]}} (go/func ^{:go/pos {:name-pos [475 6]}} GetModuleNamespace "GetModuleNamespace is §16.2.1.12's: the module's namespace object, made once.\n" ^{:tag ^{:go/pos {:star [475 47]}} (* ^{:go/pos {:name-pos [475 48]}} ModuleNamespace) :go/pos {:closing [475 45] :opening [475 24]}} [^{:tag ^{:go/pos {:star [475 28]}} (* ^{:go/pos {:name-pos [475 29]}} Agent) :go/pos {:name-pos [475 25]}} ag ^{:tag ^{:go/pos {:star [475 38]}} (* ^{:go/pos {:name-pos [475 39]}} Module) :go/pos {:name-pos [475 36]}} m]
+  ^{:go/pos {:if [476 2] :lbrace [476 24] :rbrace [478 2]}} (when ^{:go/apos {2 [476 20]} :go/pos {:op-pos [476 17]}} (!= ^{:go/pos {:dot [476 6] :name-pos [476 7]}} (.-namespace ^{:go/pos {:name-pos [476 5]}} m) nil)
+    ^{:go/pos {:return [477 3]}} (return ^{:go/pos {:dot [477 11] :name-pos [477 12]}} (.-namespace ^{:go/pos {:name-pos [477 10]}} m)))
+
+  (let [^{:tag ^{:go/pos {:lbrack [479 12]}} (slice ^{:go/pos {:star [479 14]}} (* ^{:go/pos {:name-pos [479 15]}} String)) :go/pos {:name-pos [479 6] :tok-pos [479 2]}} names (zero ^{:go/pos {:lbrack [479 12]}} (slice ^{:go/pos {:star [479 14]}} (* ^{:go/pos {:name-pos [479 15]}} String)))
+      ^{:tag ^{:go/pos {:lbrack [480 12]}} (slice ^{:go/pos {:star [480 14]}} (* ^{:go/pos {:name-pos [480 15]}} modBinding)) :go/pos {:name-pos [480 6] :tok-pos [480 2]}} binds (zero ^{:go/pos {:lbrack [480 12]}} (slice ^{:go/pos {:star [480 14]}} (* ^{:go/pos {:name-pos [480 15]}} modBinding)))]
+    ^{:go/pos {:for [481 2] :lbrace [481 60] :range [481 14] :rbrace [486 2] :tok-pos [481 11]}} (range [^{:go/pos {:name-pos [481 6]}} _ ^{:go/pos {:name-pos [481 9]}} n ^{:go/pos {:lparen [481 36] :rparen [481 58]}} (^{:go/pos {:name-pos [481 20]}} GetExportedNames ^{:go/pos {:name-pos [481 37]}} m ^{:go/pos {:lbrace [481 56] :rbrace [481 57]}} (lit ^{:go/pos {:map [481 40]}} (map ^{:go/pos {:star [481 44]}} (* ^{:go/pos {:name-pos [481 45]}} Module) ^{:go/pos {:name-pos [481 52]}} bool)))]
+      ^{:go/pos {:if [482 3] :lbrace [482 59] :rbrace [485 3]}} (when [^{:go/pos {:name-pos [482 6] :tok-pos [482 8]}} b ^{:go/pos {:lparen [482 21] :rparen [482 26]}} (^{:go/pos {:name-pos [482 11]}} modResolve ^{:go/pos {:name-pos [482 22]}} m ^{:go/pos {:name-pos [482 25]}} n)] ^{:go/pos {:op-pos [482 38]}} (and ^{:go/apos {2 [482 34]} :go/pos {:op-pos [482 31]}} (!= ^{:go/pos {:name-pos [482 29]}} b nil) ^{:go/pos {:op-pos [482 43]}} (!= ^{:go/pos {:name-pos [482 41]}} b ^{:go/pos {:name-pos [482 46]}} modAmbiguous))
+        ^{:go/pos {:tok-pos [483 10]}} (set! ^{:go/pos {:name-pos [483 4]}} names ^{:go/pos {:lparen [483 18] :rparen [483 27]}} (^{:go/pos {:name-pos [483 12]}} append ^{:go/pos {:name-pos [483 19]}} names ^{:go/pos {:name-pos [483 26]}} n))
+        ^{:go/pos {:tok-pos [484 10]}} (set! ^{:go/pos {:name-pos [484 4]}} binds ^{:go/pos {:lparen [484 18] :rparen [484 27]}} (^{:go/pos {:name-pos [484 12]}} append ^{:go/pos {:name-pos [484 19]}} binds ^{:go/pos {:name-pos [484 26]}} b))))
+
+
+    ^{:go/pos {:tok-pos [487 14]}} (set! ^{:go/pos {:dot [487 3] :name-pos [487 4]}} (.-namespace ^{:go/pos {:name-pos [487 2]}} m) ^{:go/pos {:lparen [487 34] :rparen [487 54]}} (^{:go/pos {:name-pos [487 16]}} modNamespaceCreate ^{:go/pos {:name-pos [487 35]}} ag ^{:go/pos {:name-pos [487 39]}} m ^{:go/pos {:name-pos [487 42]}} names ^{:go/pos {:name-pos [487 49]}} binds))
+    ^{:go/pos {:dot [488 10] :name-pos [488 11]}} (.-namespace ^{:go/pos {:name-pos [488 9]}} m)))
+
+
+;; ---- linking
+
+
+^{:go/pos {:doc [493 1] :func [494 1] :lbrace [494 44] :rbrace [503 1] :return [502 2]}} (go/func ^{:go/pos {:name-pos [494 6]}} ModuleLink "ModuleLink is Link (§16.2.1.5.2): false with the error thrown (the stack's modules unlinked again).\n" ^{:tag ^{:go/pos {:name-pos [494 39]}} bool :go/pos {:closing [494 37] :opening [494 16]}} [^{:tag ^{:go/pos {:star [494 20]}} (* ^{:go/pos {:name-pos [494 21]}} Agent) :go/pos {:name-pos [494 17]}} ag ^{:tag ^{:go/pos {:star [494 30]}} (* ^{:go/pos {:name-pos [494 31]}} Module) :go/pos {:name-pos [494 28]}} m]
+  ^{:go/apos {3 [502 9]}} (let [^{:tag ^{:go/pos {:lbrack [495 12]}} (slice ^{:go/pos {:star [495 14]}} (* ^{:go/pos {:name-pos [495 15]}} Module)) :go/pos {:name-pos [495 6] :tok-pos [495 2]}} stack (zero ^{:go/pos {:lbrack [495 12]}} (slice ^{:go/pos {:star [495 14]}} (* ^{:go/pos {:name-pos [495 15]}} Module)))]
+    ^{:go/pos {:if [496 2] :lbrace [496 53] :rbrace [501 2]}} (when [^{:go/pos {:tok-pos [496 11]}} (values ^{:go/pos {:name-pos [496 5]}} _ ^{:go/pos {:name-pos [496 8]}} ok) ^{:go/apos {4 [496 45]} :go/pos {:lparen [496 29] :rparen [496 46]}} (^{:go/pos {:name-pos [496 14]}} modInnerLinking ^{:go/pos {:name-pos [496 30]}} ag ^{:go/pos {:name-pos [496 34]}} m ^{:go/pos {:op-pos [496 37]}} (addr ^{:go/pos {:name-pos [496 38]}} stack) 0)] ^{:go/pos {:op-pos [496 49]}} (not ^{:go/pos {:name-pos [496 50]}} ok)
+      ^{:go/pos {:for [497 3] :lbrace [497 27] :range [497 15] :rbrace [499 3] :tok-pos [497 12]}} (range [^{:go/pos {:name-pos [497 7]}} _ ^{:go/pos {:name-pos [497 10]}} x ^{:go/pos {:name-pos [497 21]}} stack]
+        ^{:go/pos {:tok-pos [498 13]}} (set! ^{:go/pos {:dot [498 5] :name-pos [498 6]}} (.-status ^{:go/pos {:name-pos [498 4]}} x) ^{:go/pos {:name-pos [498 15]}} modUnlinked))
+
+      ^{:go/apos {1 [500 10]} :go/pos {:return [500 3]}} (return false))
+
+    true))
+
+
+
+^{:go/pos {:doc [505 1] :func [506 1] :lbrace [506 85] :rbrace [544 1]}} (go/func ^{:go/pos {:name-pos [506 6]}} modInnerLinking "modInnerLinking is InnerModuleLinking (§16.2.1.5.2.1).\n" ^{:go/pos {:closing [506 71] :opening [506 21]}} [^{:tag ^{:go/pos {:star [506 25]}} (* ^{:go/pos {:name-pos [506 26]}} Agent) :go/pos {:name-pos [506 22]}} ag ^{:tag ^{:go/pos {:star [506 35]}} (* ^{:go/pos {:name-pos [506 36]}} Module) :go/pos {:name-pos [506 33]}} m ^{:tag ^{:go/pos {:star [506 50]}} (* ^{:go/pos {:lbrack [506 51]}} (slice ^{:go/pos {:star [506 53]}} (* ^{:go/pos {:name-pos [506 54]}} Module))) :go/pos {:name-pos [506 44]}} stack ^{:tag ^{:go/pos {:name-pos [506 68]}} int :go/pos {:name-pos [506 62]}} index] :results ^{:go/pos {:closing [506 83] :opening [506 73]}} [^{:go/pos {:name-pos [506 74]}} int ^{:go/pos {:name-pos [506 79]}} bool]
+  ^{:go/pos {:if [507 2] :lbrace [507 17] :rbrace [510 2]}} (when ^{:go/pos {:dot [507 6] :name-pos [507 7]}} (.-synthetic ^{:go/pos {:name-pos [507 5]}} m)
+    ^{:go/pos {:tok-pos [508 12]}} (set! ^{:go/pos {:dot [508 4] :name-pos [508 5]}} (.-status ^{:go/pos {:name-pos [508 3]}} m) ^{:go/pos {:name-pos [508 14]}} modLinked) ; Link of a Synthetic Module Record: its binding made, undefined
+    ^{:go/apos {2 [509 17]} :go/pos {:return [509 3]}} (return ^{:go/pos {:name-pos [509 10]}} index true))
+
+  ^{:go/pos {:lbrace [511 18] :rbrace [514 2] :switch [511 2]}} (switch ^{:go/pos {:dot [511 10] :name-pos [511 11]}} (.-status ^{:go/pos {:name-pos [511 9]}} m)
+    ^{:go/pos {:case [512 2] :colon [512 62]}} (case [^{:go/pos {:name-pos [512 7]}} modLinking ^{:go/pos {:name-pos [512 19]}} modLinked ^{:go/pos {:name-pos [512 30]}} modEvaluatingAsync ^{:go/pos {:name-pos [512 50]}} modEvaluated]
+      ^{:go/apos {2 [513 17]} :go/pos {:return [513 3]}} (return ^{:go/pos {:name-pos [513 10]}} index true)))
+
+  ^{:go/pos {:tok-pos [515 11]}} (set! ^{:go/pos {:dot [515 3] :name-pos [515 4]}} (.-status ^{:go/pos {:name-pos [515 2]}} m) ^{:go/pos {:name-pos [515 13]}} modLinking)
+  ^{:go/pos {:tok-pos [516 28]}} (set! (values ^{:go/pos {:dot [516 3] :name-pos [516 4]}} (.-dfsIndex ^{:go/pos {:name-pos [516 2]}} m) ^{:go/pos {:dot [516 15] :name-pos [516 16]}} (.-dfsAncestor ^{:go/pos {:name-pos [516 14]}} m)) (values ^{:go/pos {:name-pos [516 30]}} index ^{:go/pos {:name-pos [516 37]}} index))
+  ^{:go/pos {:tok-pos [517 7]}} (inc! ^{:go/pos {:name-pos [517 2]}} index)
+  ^{:go/pos {:tok-pos [518 9]}} (set! ^{:go/pos {:star [518 2]}} @^{:go/pos {:name-pos [518 3]}} stack ^{:go/pos {:lparen [518 17] :rparen [518 27]}} (^{:go/pos {:name-pos [518 11]}} append ^{:go/pos {:star [518 18]}} @^{:go/pos {:name-pos [518 19]}} stack ^{:go/pos {:name-pos [518 26]}} m))
+  ^{:go/pos {:for [519 2] :lbrace [519 33] :range [519 11] :rbrace [528 2] :tok-pos [519 8]}} (range [^{:go/pos {:name-pos [519 6]}} i ^{:go/pos {:dot [519 23] :name-pos [519 24]}} (.-requests ^{:go/pos {:dot [519 18] :name-pos [519 19]}} (.-info ^{:go/pos {:name-pos [519 17]}} m))]
+    (let [^{:go/pos {:name-pos [520 3] :tok-pos [520 7]}} req ^{:go/pos {:lbrack [520 18] :rbrack [520 20]}} (aget ^{:go/pos {:dot [520 11] :name-pos [520 12]}} (.-loaded ^{:go/pos {:name-pos [520 10]}} m) ^{:go/pos {:name-pos [520 19]}} i)
+        ^{:tag ^{:go/pos {:name-pos [521 10]}} bool :go/pos {:name-pos [521 7] :tok-pos [521 3]}} ok (zero ^{:go/pos {:name-pos [521 10]}} bool)]
+      ^{:go/pos {:if [522 3] :lbrace [522 62] :rbrace [524 3]}} (when [^{:go/pos {:tok-pos [522 16]}} (set! (values ^{:go/pos {:name-pos [522 6]}} index ^{:go/pos {:name-pos [522 13]}} ok) ^{:go/pos {:lparen [522 33] :rparen [522 55]}} (^{:go/pos {:name-pos [522 18]}} modInnerLinking ^{:go/pos {:name-pos [522 34]}} ag ^{:go/pos {:name-pos [522 38]}} req ^{:go/pos {:name-pos [522 43]}} stack ^{:go/pos {:name-pos [522 50]}} index))] ^{:go/pos {:op-pos [522 58]}} (not ^{:go/pos {:name-pos [522 59]}} ok)
+        ^{:go/apos {2 [523 18]} :go/pos {:return [523 4]}} (return ^{:go/pos {:name-pos [523 11]}} index false))
+
+      ^{:go/pos {:if [525 3] :lbrace [525 49] :rbrace [527 3]}} (when ^{:go/pos {:op-pos [525 21]}} (and ^{:go/pos {:op-pos [525 6]}} (not ^{:go/pos {:dot [525 10] :name-pos [525 11]}} (.-synthetic ^{:go/pos {:name-pos [525 7]}} req)) ^{:go/pos {:op-pos [525 35]}} (== ^{:go/pos {:dot [525 27] :name-pos [525 28]}} (.-status ^{:go/pos {:name-pos [525 24]}} req) ^{:go/pos {:name-pos [525 38]}} modLinking))
+        ^{:go/pos {:tok-pos [526 18]}} (set! ^{:go/pos {:dot [526 5] :name-pos [526 6]}} (.-dfsAncestor ^{:go/pos {:name-pos [526 4]}} m) ^{:go/pos {:lparen [526 23] :rparen [526 54]}} (^{:go/pos {:name-pos [526 20]}} min ^{:go/pos {:dot [526 25] :name-pos [526 26]}} (.-dfsAncestor ^{:go/pos {:name-pos [526 24]}} m) ^{:go/pos {:dot [526 42] :name-pos [526 43]}} (.-dfsAncestor ^{:go/pos {:name-pos [526 39]}} req))))))
+
+
+  ^{:go/pos {:if [529 2] :lbrace [529 38] :rbrace [531 2]}} (when ^{:go/pos {:op-pos [529 5]}} (not ^{:go/pos {:lparen [529 30] :rparen [529 36]}} (^{:go/pos {:name-pos [529 6]}} modInitializeEnvironment ^{:go/pos {:name-pos [529 31]}} ag ^{:go/pos {:name-pos [529 35]}} m))
+    ^{:go/apos {2 [530 17]} :go/pos {:return [530 3]}} (return ^{:go/pos {:name-pos [530 10]}} index false))
+
+  ^{:go/pos {:if [532 2] :lbrace [532 33] :rbrace [542 2]}} (when ^{:go/pos {:op-pos [532 19]}} (== ^{:go/pos {:dot [532 6] :name-pos [532 7]}} (.-dfsAncestor ^{:go/pos {:name-pos [532 5]}} m) ^{:go/pos {:dot [532 23] :name-pos [532 24]}} (.-dfsIndex ^{:go/pos {:name-pos [532 22]}} m))
+    ^{:go/pos {:for [533 3] :lbrace [533 7] :rbrace [541 3]}} (while true
+      (let [^{:go/pos {:name-pos [534 4] :tok-pos [534 6]}} s ^{:go/pos {:star [534 9]}} @^{:go/pos {:name-pos [534 10]}} stack
+          ^{:go/pos {:name-pos [535 4] :tok-pos [535 6]}} r ^{:go/pos {:lbrack [535 10] :rbrack [535 19]}} (aget ^{:go/pos {:name-pos [535 9]}} s ^{:go/apos {2 [535 18]} :go/pos {:op-pos [535 17]}} (- ^{:go/pos {:lparen [535 14] :rparen [535 16]}} (^{:go/pos {:name-pos [535 11]}} len ^{:go/pos {:name-pos [535 15]}} s) 1))]
+        ^{:go/pos {:tok-pos [536 11]}} (set! ^{:go/pos {:star [536 4]}} @^{:go/pos {:name-pos [536 5]}} stack ^{:go/pos {:lbrack [536 14] :rbrack [536 24]}} (subslice ^{:go/pos {:name-pos [536 13]}} s _ ^{:go/apos {2 [536 23]} :go/pos {:op-pos [536 22]}} (- ^{:go/pos {:lparen [536 19] :rparen [536 21]}} (^{:go/pos {:name-pos [536 16]}} len ^{:go/pos {:name-pos [536 20]}} s) 1)))
+        ^{:go/pos {:tok-pos [537 13]}} (set! ^{:go/pos {:dot [537 5] :name-pos [537 6]}} (.-status ^{:go/pos {:name-pos [537 4]}} r) ^{:go/pos {:name-pos [537 15]}} modLinked)
+        ^{:go/pos {:if [538 4] :lbrace [538 14] :rbrace [540 4]}} (when ^{:go/pos {:op-pos [538 9]}} (== ^{:go/pos {:name-pos [538 7]}} r ^{:go/pos {:name-pos [538 12]}} m)
+          ^{:go/pos {:tok-pos [539 5]}} (break)))))
+
+
+
+  ^{:go/apos {2 [543 16]} :go/pos {:return [543 2]}} (return ^{:go/pos {:name-pos [543 9]}} index true))
+
+
+
+^{:go/pos {:doc [546 1] :func [547 1] :lbrace [547 79] :rbrace [554 1]}} (go/func ^{:go/pos {:name-pos [547 6]}} modResolveError "modResolveError throws the SyntaxError of an import or indirect export that does not resolve.\n" ^{:go/pos {:closing [547 77] :opening [547 21]}} [^{:tag ^{:go/pos {:star [547 25]}} (* ^{:go/pos {:name-pos [547 26]}} Agent) :go/pos {:name-pos [547 22]}} ag ^{:tag ^{:go/pos {:star [547 37]}} (* ^{:go/pos {:name-pos [547 38]}} ModRequest) :go/pos {:name-pos [547 33]}} req ^{:tag ^{:go/pos {:star [547 55]}} (* ^{:go/pos {:name-pos [547 56]}} String) :go/pos {:name-pos [547 50]}} name ^{:tag ^{:go/pos {:star [547 66]}} (* ^{:go/pos {:name-pos [547 67]}} modBinding) :go/pos {:name-pos [547 64]}} b]
+  ^{:go/pos {:if [548 2] :lbrace [548 23] :rbrace [552 2]}} (when ^{:go/pos {:op-pos [548 7]}} (== ^{:go/pos {:name-pos [548 5]}} b ^{:go/pos {:name-pos [548 10]}} modAmbiguous)
+    ^{:go/pos {:dot [549 5] :lparen [549 11] :name-pos [549 6] :rparen [550 23]}} (.Throw ^{:go/pos {:name-pos [549 3]}} ag ^{:go/pos {:name-pos [549 12]}} SyntaxError ^{:go/apos {1 [549 25] 3 [549 75] 5 [550 20]} :go/ops [[549 49] [549 74] [549 123] [550 19]] :go/pos {:op-pos [550 19]}} (+ "The requested module '" ^{:go/pos {:dot [549 63] :lparen [549 72] :name-pos [549 64] :rparen [549 73]}} (.GoString ^{:go/pos {:dot [549 53] :name-pos [549 54]}} (.-Specifier ^{:go/pos {:name-pos [549 50]}} req)) "' contains conflicting star exports for name '"
+        ^{:go/pos {:dot [550 8] :lparen [550 17] :name-pos [550 9] :rparen [550 18]}} (.GoString ^{:go/pos {:name-pos [550 4]}} name) "'"))
+    ^{:go/pos {:return [551 3]}} (return))
+
+  ^{:go/pos {:dot [553 4] :lparen [553 10] :name-pos [553 5] :rparen [553 132]}} (.Throw ^{:go/pos {:name-pos [553 2]}} ag ^{:go/pos {:name-pos [553 11]}} SyntaxError ^{:go/apos {1 [553 24] 3 [553 74] 5 [553 129]} :go/ops [[553 48] [553 73] [553 112] [553 128]] :go/pos {:op-pos [553 128]}} (+ "The requested module '" ^{:go/pos {:dot [553 62] :lparen [553 71] :name-pos [553 63] :rparen [553 72]}} (.GoString ^{:go/pos {:dot [553 52] :name-pos [553 53]}} (.-Specifier ^{:go/pos {:name-pos [553 49]}} req)) "' does not provide an export named '" ^{:go/pos {:dot [553 117] :lparen [553 126] :name-pos [553 118] :rparen [553 127]}} (.GoString ^{:go/pos {:name-pos [553 113]}} name) "'")))
+
+
+
+
+^{:go/pos {:doc [556 1] :func [558 1] :lbrace [558 58] :rbrace [594 1] :return [593 2]}} (go/func ^{:go/pos {:name-pos [558 6]}} modInitializeEnvironment "modInitializeEnvironment is InitializeEnvironment (§16.2.1.7.3.1): the indirect exports checked, the import slots given\ntheir cells (a namespace import's cell its namespace), then the unit's own code to js.module-body.\n" ^{:tag ^{:go/pos {:name-pos [558 53]}} bool :go/pos {:closing [558 51] :opening [558 30]}} [^{:tag ^{:go/pos {:star [558 34]}} (* ^{:go/pos {:name-pos [558 35]}} Agent) :go/pos {:name-pos [558 31]}} ag ^{:tag ^{:go/pos {:star [558 44]}} (* ^{:go/pos {:name-pos [558 45]}} Module) :go/pos {:name-pos [558 42]}} m]
+  ^{:go/pos {:for [559 2] :lbrace [559 36] :range [559 14] :rbrace [567 2] :tok-pos [559 11]}} (range [^{:go/pos {:name-pos [559 6]}} _ ^{:go/pos {:name-pos [559 9]}} e ^{:go/pos {:dot [559 26] :name-pos [559 27]}} (.-indirect ^{:go/pos {:dot [559 21] :name-pos [559 22]}} (.-info ^{:go/pos {:name-pos [559 20]}} m))]
+    ^{:go/pos {:if [560 3] :lbrace [560 19] :rbrace [562 3]}} (when ^{:go/apos {2 [560 15]} :go/pos {:op-pos [560 12]}} (== ^{:go/pos {:dot [560 7] :name-pos [560 8]}} (.-imp ^{:go/pos {:name-pos [560 6]}} e) nil)
+      ^{:go/pos {:tok-pos [561 4]}} (continue))
+
+    ^{:go/pos {:if [563 3] :lbrace [563 64] :rbrace [566 3]}} (when [^{:go/pos {:name-pos [563 6] :tok-pos [563 8]}} b ^{:go/pos {:lparen [563 21] :rparen [563 31]}} (^{:go/pos {:name-pos [563 11]}} modResolve ^{:go/pos {:name-pos [563 22]}} m ^{:go/pos {:dot [563 26] :name-pos [563 27]}} (.-name ^{:go/pos {:name-pos [563 25]}} e))] ^{:go/pos {:op-pos [563 43]}} (or ^{:go/apos {2 [563 39]} :go/pos {:op-pos [563 36]}} (== ^{:go/pos {:name-pos [563 34]}} b nil) ^{:go/pos {:op-pos [563 48]}} (== ^{:go/pos {:name-pos [563 46]}} b ^{:go/pos {:name-pos [563 51]}} modAmbiguous))
+      ^{:go/pos {:lparen [564 19] :rparen [564 57]}} (^{:go/pos {:name-pos [564 4]}} modResolveError ^{:go/pos {:name-pos [564 20]}} ag ^{:go/pos {:op-pos [564 24]}} (addr ^{:go/pos {:lbrack [564 40] :rbrack [564 46]}} (aget ^{:go/pos {:dot [564 31] :name-pos [564 32]}} (.-requests ^{:go/pos {:dot [564 26] :name-pos [564 27]}} (.-info ^{:go/pos {:name-pos [564 25]}} m)) ^{:go/pos {:dot [564 42] :name-pos [564 43]}} (.-req ^{:go/pos {:name-pos [564 41]}} e))) ^{:go/pos {:dot [564 50] :name-pos [564 51]}} (.-imp ^{:go/pos {:name-pos [564 49]}} e) ^{:go/pos {:name-pos [564 56]}} b)
+      ^{:go/apos {1 [565 11]} :go/pos {:return [565 4]}} (return false)))
+
+
+  (let [^{:go/pos {:name-pos [568 2] :tok-pos [568 4]}} f ^{:go/pos {:dot [568 8] :name-pos [568 9]}} (.-frame ^{:go/pos {:name-pos [568 7]}} m)]
+    ^{:go/pos {:for [569 2] :lbrace [569 36] :range [569 15] :rbrace [585 2] :tok-pos [569 12]}} (range [^{:go/pos {:name-pos [569 6]}} _ ^{:go/pos {:name-pos [569 9]}} im ^{:go/pos {:dot [569 27] :name-pos [569 28]}} (.-imports ^{:go/pos {:dot [569 22] :name-pos [569 23]}} (.-info ^{:go/pos {:name-pos [569 21]}} m))]
+      (let [^{:go/pos {:name-pos [570 3] :tok-pos [570 12]}} imported ^{:go/pos {:lbrack [570 23] :rbrack [570 30]}} (aget ^{:go/pos {:dot [570 16] :name-pos [570 17]}} (.-loaded ^{:go/pos {:name-pos [570 15]}} m) ^{:go/pos {:dot [570 26] :name-pos [570 27]}} (.-req ^{:go/pos {:name-pos [570 24]}} im))]
+        ^{:go/pos {:if [571 3] :lbrace [571 21] :rbrace [574 3]}} (when ^{:go/apos {2 [571 17]} :go/pos {:op-pos [571 14]}} (== ^{:go/pos {:dot [571 8] :name-pos [571 9]}} (.-name ^{:go/pos {:name-pos [571 6]}} im) nil)
+          ^{:go/pos {:tok-pos [572 25]}} (set! ^{:go/pos {:dot [572 22] :name-pos [572 23]}} (.-V ^{:go/pos {:lparen [572 10] :rparen [572 21]}} (^{:go/pos {:name-pos [572 4]}} cellAt ^{:go/pos {:name-pos [572 11]}} f ^{:go/pos {:dot [572 16] :name-pos [572 17]}} (.-slot ^{:go/pos {:name-pos [572 14]}} im))) ^{:go/pos {:lparen [572 45] :rparen [572 58]}} (^{:go/pos {:name-pos [572 27]}} GetModuleNamespace ^{:go/pos {:name-pos [572 46]}} ag ^{:go/pos {:name-pos [572 50]}} imported))
+          ^{:go/pos {:tok-pos [573 4]}} (continue))
+
+        (let [^{:go/pos {:name-pos [575 3] :tok-pos [575 5]}} b ^{:go/pos {:lparen [575 18] :rparen [575 36]}} (^{:go/pos {:name-pos [575 8]}} modResolve ^{:go/pos {:name-pos [575 19]}} imported ^{:go/pos {:dot [575 31] :name-pos [575 32]}} (.-name ^{:go/pos {:name-pos [575 29]}} im))]
+          ^{:go/pos {:if [576 3] :lbrace [576 36] :rbrace [579 3]}} (when ^{:go/pos {:op-pos [576 15]}} (or ^{:go/apos {2 [576 11]} :go/pos {:op-pos [576 8]}} (== ^{:go/pos {:name-pos [576 6]}} b nil) ^{:go/pos {:op-pos [576 20]}} (== ^{:go/pos {:name-pos [576 18]}} b ^{:go/pos {:name-pos [576 23]}} modAmbiguous))
+            ^{:go/pos {:lparen [577 19] :rparen [577 60]}} (^{:go/pos {:name-pos [577 4]}} modResolveError ^{:go/pos {:name-pos [577 20]}} ag ^{:go/pos {:op-pos [577 24]}} (addr ^{:go/pos {:lbrack [577 40] :rbrack [577 47]}} (aget ^{:go/pos {:dot [577 31] :name-pos [577 32]}} (.-requests ^{:go/pos {:dot [577 26] :name-pos [577 27]}} (.-info ^{:go/pos {:name-pos [577 25]}} m)) ^{:go/pos {:dot [577 43] :name-pos [577 44]}} (.-req ^{:go/pos {:name-pos [577 41]}} im))) ^{:go/pos {:dot [577 52] :name-pos [577 53]}} (.-name ^{:go/pos {:name-pos [577 50]}} im) ^{:go/pos {:name-pos [577 59]}} b)
+            ^{:go/apos {1 [578 11]} :go/pos {:return [578 4]}} (return false))
+
+          ^{:go/pos {:else-lbrace [582 10] :else-rbrace [584 3] :if [580 3] :lbrace [580 22] :rbrace [582 3]}} (if ^{:go/pos {:op-pos [580 13]}} (== ^{:go/pos {:dot [580 7] :name-pos [580 8]}} (.-slot ^{:go/pos {:name-pos [580 6]}} b) ^{:go/pos {:name-pos [580 16]}} modNS)
+            ^{:go/pos {:lbrack [581 11] :rbrack [581 19] :tok-pos [581 21]}} (aset ^{:go/pos {:dot [581 5] :name-pos [581 6]}} (.-Slots ^{:go/pos {:name-pos [581 4]}} f) ^{:go/pos {:dot [581 14] :name-pos [581 15]}} (.-slot ^{:go/pos {:name-pos [581 12]}} im) ^{:go/pos {:op-pos [581 23]}} (addr ^{:go/acolon {2 [581 30]} :go/apos {2 [581 29]} :go/pos {:lbrace [581 28] :rbrace [581 59]}} (lit ^{:go/pos {:name-pos [581 24]}} Cell :V ^{:go/pos {:lparen [581 50] :rparen [581 58]}} (^{:go/pos {:name-pos [581 32]}} GetModuleNamespace ^{:go/pos {:name-pos [581 51]}} ag ^{:go/pos {:dot [581 56] :name-pos [581 57]}} (.-m ^{:go/pos {:name-pos [581 55]}} b)))))
+
+            ^{:go/pos {:lbrack [583 11] :rbrack [583 19] :tok-pos [583 21]}} (aset ^{:go/pos {:dot [583 5] :name-pos [583 6]}} (.-Slots ^{:go/pos {:name-pos [583 4]}} f) ^{:go/pos {:dot [583 14] :name-pos [583 15]}} (.-slot ^{:go/pos {:name-pos [583 12]}} im) ^{:go/pos {:dot [583 24] :lparen [583 29] :name-pos [583 25] :rparen [583 30]}} (.cell ^{:go/pos {:name-pos [583 23]}} b))))))
+
+
+    (let [^{:go/pos {:name-pos [586 2] :tok-pos [586 9]}} caller ^{:go/pos {:dot [586 14] :name-pos [586 15]}} (.-Realm ^{:go/pos {:name-pos [586 12]}} ag)]
+      ^{:go/pos {:tok-pos [587 11]}} (set! ^{:go/pos {:dot [587 4] :name-pos [587 5]}} (.-Realm ^{:go/pos {:name-pos [587 2]}} ag) ^{:go/pos {:dot [587 14] :name-pos [587 15]}} (.-Realm ^{:go/pos {:name-pos [587 13]}} m))
+      ^{:go/apos {4 [593 9]}} (let [^{:go/pos {:tok-pos [588 9]}} (values ^{:go/pos {:name-pos [588 2]}} _ ^{:go/pos {:name-pos [588 5]}} ctl) ^{:go/apos {2 [588 36]} :go/pos {:lparen [588 32] :rparen [588 39]}} (^{:go/pos {:dot [588 25] :lparen [588 30] :name-pos [588 26] :rparen [588 31]}} (.Body ^{:go/apos {2 [588 23]} :go/pos {:lbrack [588 22] :rbrack [588 24]}} (aget ^{:go/pos {:dot [588 16] :name-pos [588 17]}} (.-Funcs ^{:go/pos {:dot [588 13] :name-pos [588 14]}} (.-uc ^{:go/pos {:name-pos [588 12]}} m)) 0)) ^{:go/pos {:name-pos [588 33]}} f nil)]
+        ^{:go/pos {:tok-pos [589 11]}} (set! ^{:go/pos {:dot [589 4] :name-pos [589 5]}} (.-Realm ^{:go/pos {:name-pos [589 2]}} ag) ^{:go/pos {:name-pos [589 13]}} caller)
+        ^{:go/pos {:if [590 2] :lbrace [590 39] :rbrace [592 2]}} (when ^{:go/pos {:op-pos [590 22]}} (or ^{:go/pos {:op-pos [590 9]}} (!= ^{:go/pos {:name-pos [590 5]}} ctl ^{:go/pos {:name-pos [590 12]}} CtlNormal) ^{:go/apos {2 [590 35]} :go/pos {:op-pos [590 32]}} (== ^{:go/pos {:dot [590 26] :name-pos [590 27]}} (.-body ^{:go/pos {:name-pos [590 25]}} m) nil))
+          ^{:go/apos {1 [591 9]} :go/pos {:lparen [591 8] :rparen [591 72]}} (^{:go/pos {:name-pos [591 3]}} fault "a module's InitializeEnvironment did not reach js.module-body"))
+
+        true))))
+
+
+;; ---- evaluation
+
+
+^{:go/pos {:doc [598 1] :func [599 1] :lbrace [599 52] :rbrace [622 1] :return [621 2]}} (go/func ^{:go/pos {:name-pos [599 6]}} ModuleEvaluate "ModuleEvaluate is Evaluate (§16.2.1.5.3): the promise of the module's evaluation (its cycle root's).\n" ^{:tag ^{:go/pos {:star [599 43]}} (* ^{:go/pos {:name-pos [599 44]}} Promise) :go/pos {:closing [599 41] :opening [599 20]}} [^{:tag ^{:go/pos {:star [599 24]}} (* ^{:go/pos {:name-pos [599 25]}} Agent) :go/pos {:name-pos [599 21]}} ag ^{:tag ^{:go/pos {:star [599 34]}} (* ^{:go/pos {:name-pos [599 35]}} Module) :go/pos {:name-pos [599 32]}} m]
+  ^{:go/pos {:if [600 2] :lbrace [600 17] :rbrace [602 2]}} (when ^{:go/pos {:dot [600 6] :name-pos [600 7]}} (.-synthetic ^{:go/pos {:name-pos [600 5]}} m)
+    ^{:go/pos {:return [601 3]}} (return ^{:go/pos {:lparen [601 30] :rparen [601 36]}} (^{:go/pos {:name-pos [601 10]}} modSyntheticEvaluate ^{:go/pos {:name-pos [601 31]}} ag ^{:go/pos {:name-pos [601 35]}} m)))
+
+  ^{:go/pos {:if [603 2] :lbrace [603 88] :rbrace [605 2]}} (when ^{:go/pos {:op-pos [603 66]}} (and ^:go/paren ^{:go/parens [[[603 5] [603 64]]] :go/pos {:op-pos [603 37]}} (or ^{:go/pos {:op-pos [603 15]}} (== ^{:go/pos {:dot [603 7] :name-pos [603 8]}} (.-status ^{:go/pos {:name-pos [603 6]}} m) ^{:go/pos {:name-pos [603 18]}} modEvaluatingAsync) ^{:go/pos {:op-pos [603 49]}} (== ^{:go/pos {:dot [603 41] :name-pos [603 42]}} (.-status ^{:go/pos {:name-pos [603 40]}} m) ^{:go/pos {:name-pos [603 52]}} modEvaluated)) ^{:go/apos {2 [603 84]} :go/pos {:op-pos [603 81]}} (!= ^{:go/pos {:dot [603 70] :name-pos [603 71]}} (.-cycleRoot ^{:go/pos {:name-pos [603 69]}} m) nil))
+    ^{:go/pos {:tok-pos [604 5]}} (set! ^{:go/pos {:name-pos [604 3]}} m ^{:go/pos {:dot [604 8] :name-pos [604 9]}} (.-cycleRoot ^{:go/pos {:name-pos [604 7]}} m)))
+
+  ^{:go/pos {:if [606 2] :lbrace [606 23] :rbrace [608 2]}} (when ^{:go/apos {2 [606 19]} :go/pos {:op-pos [606 16]}} (!= ^{:go/pos {:dot [606 6] :name-pos [606 7]}} (.-topLevel ^{:go/pos {:name-pos [606 5]}} m) nil)
+    ^{:go/pos {:return [607 3]}} (return ^{:go/pos {:dot [607 11] :name-pos [607 12]}} (.-topLevel ^{:go/pos {:name-pos [607 10]}} m)))
+
+  (let [^{:tag ^{:go/pos {:lbrack [609 12]}} (slice ^{:go/pos {:star [609 14]}} (* ^{:go/pos {:name-pos [609 15]}} Module)) :go/pos {:name-pos [609 6] :tok-pos [609 2]}} stack (zero ^{:go/pos {:lbrack [609 12]}} (slice ^{:go/pos {:star [609 14]}} (* ^{:go/pos {:name-pos [609 15]}} Module)))
+      ^{:go/pos {:name-pos [610 2] :tok-pos [610 4]}} p ^{:go/pos {:lparen [610 16] :rparen [610 66]}} (^{:go/pos {:name-pos [610 7]}} promAlloc ^{:go/pos {:name-pos [610 17]}} ag ^{:go/pos {:dot [610 29] :lparen [610 39] :name-pos [610 30] :rparen [610 65]}} (.Intrinsic ^{:go/pos {:dot [610 23] :name-pos [610 24]}} (.-Realm ^{:go/pos {:name-pos [610 21]}} ag) ^{:go/pos {:name-pos [610 40]}} IntrinsicPromisePrototype))]
+    ^{:go/pos {:tok-pos [611 13]}} (set! ^{:go/pos {:dot [611 3] :name-pos [611 4]}} (.-topLevel ^{:go/pos {:name-pos [611 2]}} m) ^{:go/pos {:name-pos [611 15]}} p)
+    ^{:go/pos {:if [612 2] :lbrace [612 64] :rbrace [618 2]}} (if [^{:go/pos {:tok-pos [612 12]}} (values ^{:go/pos {:name-pos [612 5]}} _ ^{:go/pos {:name-pos [612 8]}} err) ^{:go/apos {4 [612 49]} :go/pos {:lparen [612 33] :rparen [612 50]}} (^{:go/pos {:name-pos [612 15]}} modInnerEvaluation ^{:go/pos {:name-pos [612 34]}} ag ^{:go/pos {:name-pos [612 38]}} m ^{:go/pos {:op-pos [612 41]}} (addr ^{:go/pos {:name-pos [612 42]}} stack) 0)] ^{:go/apos {2 [612 60]} :go/pos {:op-pos [612 57]}} (!= ^{:go/pos {:name-pos [612 53]}} err nil) ^{:go/pos {:lbrace [612 64] :rbrace [618 2]}} (do
+        ^{:go/pos {:for [613 3] :lbrace [613 27] :range [613 15] :rbrace [616 3] :tok-pos [613 12]}} (range [^{:go/pos {:name-pos [613 7]}} _ ^{:go/pos {:name-pos [613 10]}} x ^{:go/pos {:name-pos [613 21]}} stack]
+          ^{:go/pos {:tok-pos [614 13]}} (set! ^{:go/pos {:dot [614 5] :name-pos [614 6]}} (.-status ^{:go/pos {:name-pos [614 4]}} x) ^{:go/pos {:name-pos [614 15]}} modEvaluated)
+          ^{:go/pos {:tok-pos [615 16]}} (set! ^{:go/pos {:dot [615 5] :name-pos [615 6]}} (.-evalError ^{:go/pos {:name-pos [615 4]}} x) ^{:go/pos {:name-pos [615 18]}} err))
+
+        ^{:go/pos {:lparen [617 16] :rparen [617 27]}} (^{:go/pos {:name-pos [617 3]}} RejectPromise ^{:go/pos {:name-pos [617 17]}} ag ^{:go/pos {:name-pos [617 21]}} p ^{:go/pos {:name-pos [617 24]}} err))
+      ^{:go/pos {:if [618 9] :lbrace [618 42] :rbrace [620 2]}} (when ^{:go/pos {:op-pos [618 25]}} (== ^{:go/pos {:dot [618 13] :name-pos [618 14]}} (.-asyncOrder ^{:go/pos {:name-pos [618 12]}} m) ^{:go/pos {:name-pos [618 28]}} modOrderUnset)
+        ^{:go/pos {:lparen [619 19] :rparen [619 38]}} (^{:go/pos {:name-pos [619 3]}} promResolveSteps ^{:go/pos {:name-pos [619 20]}} ag ^{:go/pos {:name-pos [619 24]}} p ^{:go/pos {:lbrace [619 36] :rbrace [619 37]}} (lit ^{:go/pos {:name-pos [619 27]}} Undefined))))
+
+    ^{:go/pos {:name-pos [621 9]}} p))
+
+
+
+^{:go/pos {:doc [624 1] :func [625 1] :lbrace [625 58] :rbrace [631 1] :return [630 2]}} (go/func ^{:go/pos {:name-pos [625 6]}} modSyntheticEvaluate "modSyntheticEvaluate is a Synthetic Module Record's Evaluate: SetSyntheticModuleExport of its value, a fulfilled promise.\n" ^{:tag ^{:go/pos {:star [625 49]}} (* ^{:go/pos {:name-pos [625 50]}} Promise) :go/pos {:closing [625 47] :opening [625 26]}} [^{:tag ^{:go/pos {:star [625 30]}} (* ^{:go/pos {:name-pos [625 31]}} Agent) :go/pos {:name-pos [625 27]}} ag ^{:tag ^{:go/pos {:star [625 40]}} (* ^{:go/pos {:name-pos [625 41]}} Module) :go/pos {:name-pos [625 38]}} m]
+  ^{:go/pos {:tok-pos [626 16]}} (set! ^{:go/pos {:dot [626 13] :name-pos [626 14]}} (.-V ^{:go/pos {:dot [626 3] :name-pos [626 4]}} (.-synthCell ^{:go/pos {:name-pos [626 2]}} m)) ^{:go/pos {:dot [626 19] :name-pos [626 20]}} (.-synthVal ^{:go/pos {:name-pos [626 18]}} m))
+  ^{:go/pos {:tok-pos [627 11]}} (set! ^{:go/pos {:dot [627 3] :name-pos [627 4]}} (.-status ^{:go/pos {:name-pos [627 2]}} m) ^{:go/pos {:name-pos [627 13]}} modEvaluated)
+  (let [^{:go/pos {:name-pos [628 2] :tok-pos [628 4]}} p ^{:go/pos {:lparen [628 16] :rparen [628 66]}} (^{:go/pos {:name-pos [628 7]}} promAlloc ^{:go/pos {:name-pos [628 17]}} ag ^{:go/pos {:dot [628 29] :lparen [628 39] :name-pos [628 30] :rparen [628 65]}} (.Intrinsic ^{:go/pos {:dot [628 23] :name-pos [628 24]}} (.-Realm ^{:go/pos {:name-pos [628 21]}} ag) ^{:go/pos {:name-pos [628 40]}} IntrinsicPromisePrototype))]
+    ^{:go/pos {:lparen [629 18] :rparen [629 37]}} (^{:go/pos {:name-pos [629 2]}} promResolveSteps ^{:go/pos {:name-pos [629 19]}} ag ^{:go/pos {:name-pos [629 23]}} p ^{:go/pos {:lbrace [629 35] :rbrace [629 36]}} (lit ^{:go/pos {:name-pos [629 26]}} Undefined))
+    ^{:go/pos {:name-pos [630 9]}} p))
+
+
+
+^{:go/pos {:doc [633 1] :func [634 1] :lbrace [634 89] :rbrace [700 1]}} (go/func ^{:go/pos {:name-pos [634 6]}} modInnerEvaluation "modInnerEvaluation is InnerModuleEvaluation (§16.2.1.5.3.1): the index, or the throw's value (the register clear).\n" ^{:go/pos {:closing [634 74] :opening [634 24]}} [^{:tag ^{:go/pos {:star [634 28]}} (* ^{:go/pos {:name-pos [634 29]}} Agent) :go/pos {:name-pos [634 25]}} ag ^{:tag ^{:go/pos {:star [634 38]}} (* ^{:go/pos {:name-pos [634 39]}} Module) :go/pos {:name-pos [634 36]}} m ^{:tag ^{:go/pos {:star [634 53]}} (* ^{:go/pos {:lbrack [634 54]}} (slice ^{:go/pos {:star [634 56]}} (* ^{:go/pos {:name-pos [634 57]}} Module))) :go/pos {:name-pos [634 47]}} stack ^{:tag ^{:go/pos {:name-pos [634 71]}} int :go/pos {:name-pos [634 65]}} index] :results ^{:go/pos {:closing [634 87] :opening [634 76]}} [^{:go/pos {:name-pos [634 77]}} int ^{:go/pos {:name-pos [634 82]}} Value]
+  ^{:go/pos {:if [635 2] :lbrace [635 17] :rbrace [638 2]}} (when ^{:go/pos {:dot [635 6] :name-pos [635 7]}} (.-synthetic ^{:go/pos {:name-pos [635 5]}} m)
+    ^{:go/pos {:lparen [636 23] :rparen [636 29]}} (^{:go/pos {:name-pos [636 3]}} modSyntheticEvaluate ^{:go/pos {:name-pos [636 24]}} ag ^{:go/pos {:name-pos [636 28]}} m)
+    ^{:go/apos {2 [637 17]} :go/pos {:return [637 3]}} (return ^{:go/pos {:name-pos [637 10]}} index nil))
+
+  ^{:go/pos {:lbrace [639 18] :rbrace [644 2] :switch [639 2]}} (switch ^{:go/pos {:dot [639 10] :name-pos [639 11]}} (.-status ^{:go/pos {:name-pos [639 9]}} m)
+    ^{:go/pos {:case [640 2] :colon [640 39]}} (case [^{:go/pos {:name-pos [640 7]}} modEvaluatingAsync ^{:go/pos {:name-pos [640 27]}} modEvaluated]
+      ^{:go/pos {:return [641 3]}} (return ^{:go/pos {:name-pos [641 10]}} index ^{:go/pos {:dot [641 18] :name-pos [641 19]}} (.-evalError ^{:go/pos {:name-pos [641 17]}} m)))
+    ^{:go/pos {:case [642 2] :colon [642 20]}} (case [^{:go/pos {:name-pos [642 7]}} modEvaluating]
+      ^{:go/apos {2 [643 17]} :go/pos {:return [643 3]}} (return ^{:go/pos {:name-pos [643 10]}} index nil)))
+
+  ^{:go/pos {:tok-pos [645 11]}} (set! ^{:go/pos {:dot [645 3] :name-pos [645 4]}} (.-status ^{:go/pos {:name-pos [645 2]}} m) ^{:go/pos {:name-pos [645 13]}} modEvaluating)
+  ^{:go/pos {:tok-pos [646 28]}} (set! (values ^{:go/pos {:dot [646 3] :name-pos [646 4]}} (.-dfsIndex ^{:go/pos {:name-pos [646 2]}} m) ^{:go/pos {:dot [646 15] :name-pos [646 16]}} (.-dfsAncestor ^{:go/pos {:name-pos [646 14]}} m)) (values ^{:go/pos {:name-pos [646 30]}} index ^{:go/pos {:name-pos [646 37]}} index))
+  ^{:go/apos {2 [647 18]} :go/pos {:tok-pos [647 16]}} (set! ^{:go/pos {:dot [647 3] :name-pos [647 4]}} (.-pendingDeps ^{:go/pos {:name-pos [647 2]}} m) 0)
+  ^{:go/pos {:tok-pos [648 7]}} (inc! ^{:go/pos {:name-pos [648 2]}} index)
+  ^{:go/pos {:tok-pos [649 9]}} (set! ^{:go/pos {:star [649 2]}} @^{:go/pos {:name-pos [649 3]}} stack ^{:go/pos {:lparen [649 17] :rparen [649 27]}} (^{:go/pos {:name-pos [649 11]}} append ^{:go/pos {:star [649 18]}} @^{:go/pos {:name-pos [649 19]}} stack ^{:go/pos {:name-pos [649 26]}} m))
+  ^{:go/pos {:for [650 2] :lbrace [650 33] :range [650 11] :rbrace [673 2] :tok-pos [650 8]}} (range [^{:go/pos {:name-pos [650 6]}} i ^{:go/pos {:dot [650 23] :name-pos [650 24]}} (.-requests ^{:go/pos {:dot [650 18] :name-pos [650 19]}} (.-info ^{:go/pos {:name-pos [650 17]}} m))]
+    (let [^{:go/pos {:name-pos [651 3] :tok-pos [651 7]}} req ^{:go/pos {:lbrack [651 18] :rbrack [651 20]}} (aget ^{:go/pos {:dot [651 11] :name-pos [651 12]}} (.-loaded ^{:go/pos {:name-pos [651 10]}} m) ^{:go/pos {:name-pos [651 19]}} i)
+        ^{:tag ^{:go/pos {:name-pos [652 11]}} Value :go/pos {:name-pos [652 7] :tok-pos [652 3]}} err (zero ^{:go/pos {:name-pos [652 11]}} Value)]
+      ^{:go/pos {:if [653 3] :lbrace [653 73] :rbrace [655 3]}} (when [^{:go/pos {:tok-pos [653 17]}} (set! (values ^{:go/pos {:name-pos [653 6]}} index ^{:go/pos {:name-pos [653 13]}} err) ^{:go/pos {:lparen [653 37] :rparen [653 59]}} (^{:go/pos {:name-pos [653 19]}} modInnerEvaluation ^{:go/pos {:name-pos [653 38]}} ag ^{:go/pos {:name-pos [653 42]}} req ^{:go/pos {:name-pos [653 47]}} stack ^{:go/pos {:name-pos [653 54]}} index))] ^{:go/apos {2 [653 69]} :go/pos {:op-pos [653 66]}} (!= ^{:go/pos {:name-pos [653 62]}} err nil)
+        ^{:go/pos {:return [654 4]}} (return ^{:go/pos {:name-pos [654 11]}} index ^{:go/pos {:name-pos [654 18]}} err))
+
+      ^{:go/pos {:if [656 3] :lbrace [656 20] :rbrace [658 3]}} (when ^{:go/pos {:dot [656 9] :name-pos [656 10]}} (.-synthetic ^{:go/pos {:name-pos [656 6]}} req)
+        ^{:go/pos {:tok-pos [657 4]}} (continue))
+
+      ^{:go/pos {:else-lbrace [661 10] :else-rbrace [668 3] :if [659 3] :lbrace [659 34] :rbrace [661 3]}} (if ^{:go/pos {:op-pos [659 17]}} (== ^{:go/pos {:dot [659 9] :name-pos [659 10]}} (.-status ^{:go/pos {:name-pos [659 6]}} req) ^{:go/pos {:name-pos [659 20]}} modEvaluating)
+        ^{:go/pos {:tok-pos [660 18]}} (set! ^{:go/pos {:dot [660 5] :name-pos [660 6]}} (.-dfsAncestor ^{:go/pos {:name-pos [660 4]}} m) ^{:go/pos {:lparen [660 23] :rparen [660 54]}} (^{:go/pos {:name-pos [660 20]}} min ^{:go/pos {:dot [660 25] :name-pos [660 26]}} (.-dfsAncestor ^{:go/pos {:name-pos [660 24]}} m) ^{:go/pos {:dot [660 42] :name-pos [660 43]}} (.-dfsAncestor ^{:go/pos {:name-pos [660 39]}} req)))
+        ^{:go/pos {:lbrace [661 10] :rbrace [668 3]}} (do
+          ^{:go/pos {:if [662 4] :lbrace [662 28] :rbrace [664 4]}} (when ^{:go/apos {2 [662 24]} :go/pos {:op-pos [662 21]}} (!= ^{:go/pos {:dot [662 10] :name-pos [662 11]}} (.-cycleRoot ^{:go/pos {:name-pos [662 7]}} req) nil)
+            ^{:go/pos {:tok-pos [663 9]}} (set! ^{:go/pos {:name-pos [663 5]}} req ^{:go/pos {:dot [663 14] :name-pos [663 15]}} (.-cycleRoot ^{:go/pos {:name-pos [663 11]}} req)))
+
+          ^{:go/pos {:if [665 4] :lbrace [665 28] :rbrace [667 4]}} (when ^{:go/apos {2 [665 24]} :go/pos {:op-pos [665 21]}} (!= ^{:go/pos {:dot [665 10] :name-pos [665 11]}} (.-evalError ^{:go/pos {:name-pos [665 7]}} req) nil)
+            ^{:go/pos {:return [666 5]}} (return ^{:go/pos {:name-pos [666 12]}} index ^{:go/pos {:dot [666 22] :name-pos [666 23]}} (.-evalError ^{:go/pos {:name-pos [666 19]}} req)))))
+
+
+      ^{:go/pos {:if [669 3] :lbrace [669 25] :rbrace [672 3]}} (when ^{:go/apos {2 [669 23]} :go/pos {:op-pos [669 21]}} (> ^{:go/pos {:dot [669 9] :name-pos [669 10]}} (.-asyncOrder ^{:go/pos {:name-pos [669 6]}} req) 0)
+        ^{:go/pos {:tok-pos [670 17]}} (inc! ^{:go/pos {:dot [670 5] :name-pos [670 6]}} (.-pendingDeps ^{:go/pos {:name-pos [670 4]}} m))
+        ^{:go/pos {:tok-pos [671 16]}} (set! ^{:go/pos {:dot [671 7] :name-pos [671 8]}} (.-parents ^{:go/pos {:name-pos [671 4]}} req) ^{:go/pos {:lparen [671 24] :rparen [671 39]}} (^{:go/pos {:name-pos [671 18]}} append ^{:go/pos {:dot [671 28] :name-pos [671 29]}} (.-parents ^{:go/pos {:name-pos [671 25]}} req) ^{:go/pos {:name-pos [671 38]}} m)))))
+
+
+  ^{:go/pos {:if [674 2] :lbrace [674 39] :rbrace [680 2]}} (if ^{:go/pos {:op-pos [674 23]}} (or ^{:go/apos {2 [674 21]} :go/pos {:op-pos [674 19]}} (> ^{:go/pos {:dot [674 6] :name-pos [674 7]}} (.-pendingDeps ^{:go/pos {:name-pos [674 5]}} m) 0) ^{:go/pos {:dot [674 32] :name-pos [674 33]}} (.-async ^{:go/pos {:dot [674 27] :name-pos [674 28]}} (.-info ^{:go/pos {:name-pos [674 26]}} m))) ^{:go/pos {:lbrace [674 39] :rbrace [680 2]}} (do
+      ^{:go/pos {:tok-pos [675 21]}} (inc! ^{:go/pos {:dot [675 15] :name-pos [675 16]}} (.-count ^{:go/pos {:dot [675 5] :lparen [675 13] :name-pos [675 6] :rparen [675 14]}} (.modules ^{:go/pos {:name-pos [675 3]}} ag)))
+      ^{:go/pos {:tok-pos [676 16]}} (set! ^{:go/pos {:dot [676 4] :name-pos [676 5]}} (.-asyncOrder ^{:go/pos {:name-pos [676 3]}} m) ^{:go/pos {:dot [676 30] :name-pos [676 31]}} (.-count ^{:go/pos {:dot [676 20] :lparen [676 28] :name-pos [676 21] :rparen [676 29]}} (.modules ^{:go/pos {:name-pos [676 18]}} ag)))
+      ^{:go/pos {:if [677 3] :lbrace [677 25] :rbrace [679 3]}} (when ^{:go/apos {2 [677 23]} :go/pos {:op-pos [677 20]}} (== ^{:go/pos {:dot [677 7] :name-pos [677 8]}} (.-pendingDeps ^{:go/pos {:name-pos [677 6]}} m) 0)
+        ^{:go/pos {:lparen [678 19] :rparen [678 25]}} (^{:go/pos {:name-pos [678 4]}} modExecuteAsync ^{:go/pos {:name-pos [678 20]}} ag ^{:go/pos {:name-pos [678 24]}} m)))
+
+    ^{:go/pos {:if [680 9] :lbrace [680 49] :rbrace [682 2]}} (when [^{:go/pos {:name-pos [680 12] :tok-pos [680 16]}} err ^{:go/pos {:lparen [680 29] :rparen [680 35]}} (^{:go/pos {:name-pos [680 19]}} modExecute ^{:go/pos {:name-pos [680 30]}} ag ^{:go/pos {:name-pos [680 34]}} m)] ^{:go/apos {2 [680 45]} :go/pos {:op-pos [680 42]}} (!= ^{:go/pos {:name-pos [680 38]}} err nil)
+      ^{:go/pos {:return [681 3]}} (return ^{:go/pos {:name-pos [681 10]}} index ^{:go/pos {:name-pos [681 17]}} err)))
+
+  ^{:go/pos {:if [683 2] :lbrace [683 33] :rbrace [698 2]}} (when ^{:go/pos {:op-pos [683 19]}} (== ^{:go/pos {:dot [683 6] :name-pos [683 7]}} (.-dfsAncestor ^{:go/pos {:name-pos [683 5]}} m) ^{:go/pos {:dot [683 23] :name-pos [683 24]}} (.-dfsIndex ^{:go/pos {:name-pos [683 22]}} m))
+    ^{:go/pos {:for [684 3] :lbrace [684 7] :rbrace [697 3]}} (while true
+      (let [^{:go/pos {:name-pos [685 4] :tok-pos [685 6]}} s ^{:go/pos {:star [685 9]}} @^{:go/pos {:name-pos [685 10]}} stack
+          ^{:go/pos {:name-pos [686 4] :tok-pos [686 6]}} r ^{:go/pos {:lbrack [686 10] :rbrack [686 19]}} (aget ^{:go/pos {:name-pos [686 9]}} s ^{:go/apos {2 [686 18]} :go/pos {:op-pos [686 17]}} (- ^{:go/pos {:lparen [686 14] :rparen [686 16]}} (^{:go/pos {:name-pos [686 11]}} len ^{:go/pos {:name-pos [686 15]}} s) 1))]
+        ^{:go/pos {:tok-pos [687 11]}} (set! ^{:go/pos {:star [687 4]}} @^{:go/pos {:name-pos [687 5]}} stack ^{:go/pos {:lbrack [687 14] :rbrack [687 24]}} (subslice ^{:go/pos {:name-pos [687 13]}} s _ ^{:go/apos {2 [687 23]} :go/pos {:op-pos [687 22]}} (- ^{:go/pos {:lparen [687 19] :rparen [687 21]}} (^{:go/pos {:name-pos [687 16]}} len ^{:go/pos {:name-pos [687 20]}} s) 1)))
+        ^{:go/pos {:else-lbrace [690 11] :else-rbrace [692 4] :if [688 4] :lbrace [688 37] :rbrace [690 4]}} (if ^{:go/pos {:op-pos [688 20]}} (== ^{:go/pos {:dot [688 8] :name-pos [688 9]}} (.-asyncOrder ^{:go/pos {:name-pos [688 7]}} r) ^{:go/pos {:name-pos [688 23]}} modOrderUnset)
+          ^{:go/pos {:tok-pos [689 14]}} (set! ^{:go/pos {:dot [689 6] :name-pos [689 7]}} (.-status ^{:go/pos {:name-pos [689 5]}} r) ^{:go/pos {:name-pos [689 16]}} modEvaluated)
+
+          ^{:go/pos {:tok-pos [691 14]}} (set! ^{:go/pos {:dot [691 6] :name-pos [691 7]}} (.-status ^{:go/pos {:name-pos [691 5]}} r) ^{:go/pos {:name-pos [691 16]}} modEvaluatingAsync))
+
+        ^{:go/pos {:tok-pos [693 16]}} (set! ^{:go/pos {:dot [693 5] :name-pos [693 6]}} (.-cycleRoot ^{:go/pos {:name-pos [693 4]}} r) ^{:go/pos {:name-pos [693 18]}} m)
+        ^{:go/pos {:if [694 4] :lbrace [694 14] :rbrace [696 4]}} (when ^{:go/pos {:op-pos [694 9]}} (== ^{:go/pos {:name-pos [694 7]}} r ^{:go/pos {:name-pos [694 12]}} m)
+          ^{:go/pos {:tok-pos [695 5]}} (break)))))
+
+
+
+  ^{:go/apos {2 [699 16]} :go/pos {:return [699 2]}} (return ^{:go/pos {:name-pos [699 9]}} index nil))
+
+
+
+^{:go/pos {:doc [702 1] :func [703 1] :lbrace [703 45] :rbrace [716 1] :return [715 2]}} (go/func ^{:go/pos {:name-pos [703 6]}} modExecute "modExecute is ExecuteModule without a capability: the region run in the module's realm; the throw's value or nil.\n" ^{:tag ^{:go/pos {:name-pos [703 39]}} Value :go/pos {:closing [703 37] :opening [703 16]}} [^{:tag ^{:go/pos {:star [703 20]}} (* ^{:go/pos {:name-pos [703 21]}} Agent) :go/pos {:name-pos [703 17]}} ag ^{:tag ^{:go/pos {:star [703 30]}} (* ^{:go/pos {:name-pos [703 31]}} Module) :go/pos {:name-pos [703 28]}} m]
+  (let [^{:go/pos {:name-pos [704 2] :tok-pos [704 9]}} caller ^{:go/pos {:dot [704 14] :name-pos [704 15]}} (.-Realm ^{:go/pos {:name-pos [704 12]}} ag)]
+    ^{:go/pos {:tok-pos [705 11]}} (set! ^{:go/pos {:dot [705 4] :name-pos [705 5]}} (.-Realm ^{:go/pos {:name-pos [705 2]}} ag) ^{:go/pos {:dot [705 14] :name-pos [705 15]}} (.-Realm ^{:go/pos {:name-pos [705 13]}} m))
+    ^{:go/apos {5 [715 9]}} (let [^{:go/pos {:tok-pos [706 9]}} (values ^{:go/pos {:name-pos [706 2]}} _ ^{:go/pos {:name-pos [706 5]}} ctl) ^{:go/apos {2 [706 28]} :go/pos {:lparen [706 18] :rparen [706 31]}} (^{:go/pos {:dot [706 13] :name-pos [706 14]}} (.-body ^{:go/pos {:name-pos [706 12]}} m) ^{:go/pos {:dot [706 20] :name-pos [706 21]}} (.-frame ^{:go/pos {:name-pos [706 19]}} m) nil)]
+      ^{:go/pos {:tok-pos [707 11]}} (set! ^{:go/pos {:dot [707 4] :name-pos [707 5]}} (.-Realm ^{:go/pos {:name-pos [707 2]}} ag) ^{:go/pos {:name-pos [707 13]}} caller)
+      ^{:go/pos {:lbrace [708 13] :rbrace [713 2] :switch [708 2]}} (switch ^{:go/pos {:name-pos [708 9]}} ctl
+        ^{:go/pos {:case [709 2] :colon [709 16]}} (case [^{:go/pos {:name-pos [709 7]}} CtlNormal]
+          ^{:go/apos {1 [710 10]} :go/pos {:return [710 3]}} (return nil))
+        ^{:go/pos {:case [711 2] :colon [711 15]}} (case [^{:go/pos {:name-pos [711 7]}} CtlThrow]
+          ^{:go/pos {:return [712 3]}} (return ^{:go/pos {:dot [712 12] :lparen [712 18] :name-pos [712 13] :rparen [712 19]}} (.Catch ^{:go/pos {:name-pos [712 10]}} ag))))
+
+      ^{:go/pos {:lparen [714 7] :rparen [714 64]}} (^{:go/pos {:name-pos [714 2]}} fault ^{:go/apos {1 [714 8]} :go/pos {:op-pos [714 50]}} (+ "a module's body completed with control " ^{:go/pos {:lparen [714 59] :rparen [714 63]}} (^{:go/pos {:name-pos [714 52]}} ctlName ^{:go/pos {:name-pos [714 60]}} ctl)))
+      nil)))
+
+
+
+
+
+^{:go/pos {:doc [718 1] :func [721 1] :lbrace [721 44] :rbrace [743 1]}} (go/func ^{:go/pos {:name-pos [721 6]}} modExecuteAsync "modExecuteAsync is ExecuteAsyncModule (§16.2.1.5.3.2): a promise whose reactions are AsyncModuleExecutionFulfilled and\nAsyncModuleExecutionRejected, settled by ExecuteModule with it: the region run on a coroutine as AsyncBlockStart runs an\nasync body (async.go), its first await or its end reached before this returns.\n" ^{:go/pos {:closing [721 42] :opening [721 21]}} [^{:tag ^{:go/pos {:star [721 25]}} (* ^{:go/pos {:name-pos [721 26]}} Agent) :go/pos {:name-pos [721 22]}} ag ^{:tag ^{:go/pos {:star [721 35]}} (* ^{:go/pos {:name-pos [721 36]}} Module) :go/pos {:name-pos [721 33]}} m]
+  (let [^{:go/pos {:name-pos [722 2] :tok-pos [722 4]}} p ^{:go/pos {:lparen [722 16] :rparen [722 66]}} (^{:go/pos {:name-pos [722 7]}} promAlloc ^{:go/pos {:name-pos [722 17]}} ag ^{:go/pos {:dot [722 29] :lparen [722 39] :name-pos [722 30] :rparen [722 65]}} (.Intrinsic ^{:go/pos {:dot [722 23] :name-pos [722 24]}} (.-Realm ^{:go/pos {:name-pos [722 21]}} ag) ^{:go/pos {:name-pos [722 40]}} IntrinsicPromisePrototype))]
+    ^{:go/pos {:lparen [723 18] :rparen [724 112]}} (^{:go/pos {:name-pos [723 2]}} promAddReactions ^{:go/pos {:name-pos [723 19]}} ag ^{:go/pos {:name-pos [723 23]}} p ^{:go/pos {:op-pos [723 26]}} (addr ^{:go/acolon {2 [723 45] 4 [723 107]} :go/apos {2 [723 40] 4 [723 102]} :go/pos {:lbrace [723 39] :rbrace [723 117]}} (lit ^{:go/pos {:name-pos [723 27]}} promReaction :inner ^{:go/pos {:func [723 47] :lbrace [723 72] :rbrace [723 99]}} (fn ^{:go/pos {:closing [723 70] :opening [723 51]}} [^{:tag ^{:go/pos {:star [723 55]}} (* ^{:go/pos {:name-pos [723 56]}} Agent) :go/pos {:name-pos [723 52]}} ag ^{:tag ^{:go/pos {:name-pos [723 65]}} Value :go/pos {:name-pos [723 63]}} _] ^{:go/pos {:lparen [723 91] :rparen [723 97]}} (^{:go/pos {:name-pos [723 74]}} modAsyncFulfilled ^{:go/pos {:name-pos [723 92]}} ag ^{:go/pos {:name-pos [723 96]}} m)) :realm ^{:go/pos {:dot [723 111] :name-pos [723 112]}} (.-Realm ^{:go/pos {:name-pos [723 109]}} ag)))
+      ^{:go/pos {:op-pos [724 3]}} (addr ^{:go/acolon {2 [724 24] 4 [724 37] 6 [724 101]} :go/apos {2 [724 17] 3 [724 26] 4 [724 32] 6 [724 96]} :go/pos {:lbrace [724 16] :rbrace [724 111]}} (lit ^{:go/pos {:name-pos [724 4]}} promReaction :rejects true :inner ^{:go/pos {:func [724 39] :lbrace [724 64] :rbrace [724 93]}} (fn ^{:go/pos {:closing [724 62] :opening [724 43]}} [^{:tag ^{:go/pos {:star [724 47]}} (* ^{:go/pos {:name-pos [724 48]}} Agent) :go/pos {:name-pos [724 44]}} ag ^{:tag ^{:go/pos {:name-pos [724 57]}} Value :go/pos {:name-pos [724 55]}} v] ^{:go/pos {:lparen [724 82] :rparen [724 91]}} (^{:go/pos {:name-pos [724 66]}} modAsyncRejected ^{:go/pos {:name-pos [724 83]}} ag ^{:go/pos {:name-pos [724 87]}} m ^{:go/pos {:name-pos [724 90]}} v)) :realm ^{:go/pos {:dot [724 105] :name-pos [724 106]}} (.-Realm ^{:go/pos {:name-pos [724 103]}} ag))))
+    (let [^{:go/pos {:name-pos [725 2] :tok-pos [725 6]}} set ^{:go/pos {:dot [725 11] :lparen [725 17] :name-pos [725 12] :rparen [725 18]}} (.coros ^{:go/pos {:name-pos [725 9]}} ag)]
+      ^{:go/pos {:dot [726 5] :lparen [726 11] :name-pos [726 6] :rparen [726 12]}} (.drain ^{:go/pos {:name-pos [726 2]}} set)
+      (let [^{:go/pos {:name-pos [727 2] :tok-pos [727 5]}} co ^{:go/pos {:op-pos [727 8]}} (addr ^{:go/acolon {2 [727 22] 4 [727 34] 6 [727 50] 8 [727 72]} :go/apos {2 [727 19] 4 [727 29] 6 [727 45] 8 [727 67]} :go/pos {:lbrace [727 18] :rbrace [727 97]}} (lit ^{:go/pos {:name-pos [727 9]}} coroutine :set ^{:go/pos {:name-pos [727 24]}} set :realm ^{:go/pos {:dot [727 37] :name-pos [727 38]}} (.-Realm ^{:go/pos {:name-pos [727 36]}} m) :state ^{:go/pos {:name-pos [727 52]}} coroExecuting :async ^{:go/pos {:op-pos [727 74]}} (addr ^{:go/acolon {2 [727 93]} :go/apos {2 [727 86]} :go/pos {:lbrace [727 85] :rbrace [727 96]}} (lit ^{:go/pos {:name-pos [727 75]}} asyncState :promise ^{:go/pos {:name-pos [727 95]}} p))))
+          ^{:go/pos {:name-pos [728 2] :tok-pos [728 4]}} f ^{:go/pos {:dot [728 8] :name-pos [728 9]}} (.-frame ^{:go/pos {:name-pos [728 7]}} m)]
+        ^{:go/pos {:tok-pos [729 9]}} (set! ^{:go/pos {:dot [729 3] :name-pos [729 4]}} (.-coro ^{:go/pos {:name-pos [729 2]}} f) ^{:go/pos {:name-pos [729 11]}} co)
+        (let [^{:go/pos {:name-pos [730 2] :tok-pos [730 7]}} body ^{:go/pos {:dot [730 11] :name-pos [730 12]}} (.-body ^{:go/pos {:name-pos [730 10]}} m)]
+          ^{:go/pos {:tok-pos [731 19]}} (set! (values ^{:go/pos {:dot [731 4] :name-pos [731 5]}} (.-next ^{:go/pos {:name-pos [731 2]}} co) ^{:go/pos {:dot [731 13] :name-pos [731 14]}} (.-stop ^{:go/pos {:name-pos [731 11]}} co)) ^{:go/pos {:lparen [731 30] :rparen [731 89]}} (^{:inst [(struct)] :go/pos {:dot [731 25] :name-pos [731 26] :x-pos [731 21]}} iter/Pull ^{:go/pos {:func [731 31] :lbrace [731 63] :rbrace [731 88]}} (fn ^{:go/pos {:closing [731 61] :opening [731 35]}} [^{:tag ^{:go/pos {:func [731 42]}} (func ^{:go/pos {:closing [731 55] :opening [731 46]}} [^{:go/pos {:lbrace [731 53] :rbrace [731 54] :struct [731 47]}} (struct)] [^{:go/pos {:name-pos [731 57]}} bool]) :go/pos {:name-pos [731 36]}} yield] ^{:go/pos {:dot [731 67] :lparen [731 71] :name-pos [731 68] :rparen [731 86]}} (.run ^{:go/pos {:name-pos [731 65]}} co ^{:go/pos {:name-pos [731 72]}} f ^{:go/pos {:name-pos [731 75]}} body ^{:go/pos {:name-pos [731 81]}} yield))))
+          ^{:go/pos {:lbrack [732 10] :rbrack [732 13] :tok-pos [732 15]}} (aset ^{:go/pos {:dot [732 5] :name-pos [732 6]}} (.-live ^{:go/pos {:name-pos [732 2]}} set) ^{:go/pos {:name-pos [732 11]}} co ^{:go/pos {:lbrace [732 25] :rbrace [732 26]}} (lit ^{:go/pos {:lbrace [732 23] :rbrace [732 24] :struct [732 17]}} (struct)))
+          (let [^{:go/pos {:name-pos [733 2] :tok-pos [733 9]}} caller ^{:go/pos {:dot [733 14] :name-pos [733 15]}} (.-Realm ^{:go/pos {:name-pos [733 12]}} ag)]
+            ^{:go/pos {:tok-pos [734 11]}} (set! ^{:go/pos {:dot [734 4] :name-pos [734 5]}} (.-Realm ^{:go/pos {:name-pos [734 2]}} ag) ^{:go/pos {:dot [734 14] :name-pos [734 15]}} (.-Realm ^{:go/pos {:name-pos [734 13]}} m))
+            ^{:go/pos {:lparen [735 9] :rparen [735 10]}} (^{:go/pos {:dot [735 4] :name-pos [735 5]}} (.-next ^{:go/pos {:name-pos [735 2]}} co))
+            ^{:go/pos {:tok-pos [736 11]}} (set! ^{:go/pos {:dot [736 4] :name-pos [736 5]}} (.-Realm ^{:go/pos {:name-pos [736 2]}} ag) ^{:go/pos {:name-pos [736 13]}} caller)
+            (let [^{:go/pos {:name-pos [737 2] :tok-pos [737 6]}} out ^{:go/pos {:dot [737 11] :name-pos [737 12]}} (.-out ^{:go/pos {:name-pos [737 9]}} co)]
+              ^{:go/apos {2 [738 11]} :go/pos {:tok-pos [738 9]}} (set! ^{:go/pos {:dot [738 4] :name-pos [738 5]}} (.-out ^{:go/pos {:name-pos [738 2]}} co) nil)
+              ^{:go/pos {:if [739 2] :lbrace [739 14] :rbrace [741 2]}} (when ^{:go/pos {:dot [739 7] :name-pos [739 8]}} (.-ended ^{:go/pos {:name-pos [739 5]}} co)
+                ^{:go/pos {:lparen [740 9] :rparen [740 22]}} (^{:go/pos {:name-pos [740 3]}} delete ^{:go/pos {:dot [740 13] :name-pos [740 14]}} (.-live ^{:go/pos {:name-pos [740 10]}} set) ^{:go/pos {:name-pos [740 20]}} co))
+
+              ^{:go/pos {:lparen [742 13] :rparen [742 35]}} (^{:go/pos {:name-pos [742 2]}} asyncSettle ^{:go/pos {:name-pos [742 14]}} ag ^{:go/pos {:name-pos [742 18]}} co ^{:go/pos {:name-pos [742 22]}} out ^{:go/pos {:dot [742 29] :name-pos [742 30]}} (.-ended ^{:go/pos {:name-pos [742 27]}} co)))))))))
+
+
+
+^{:go/pos {:doc [745 1] :func [746 1] :lbrace [746 74] :rbrace [759 1]}} (go/func ^{:go/pos {:name-pos [746 6]}} modGatherAncestors "modGatherAncestors is GatherAvailableAncestors (§16.2.1.5.3.3).\n" ^{:go/pos {:closing [746 72] :opening [746 24]}} [^{:tag ^{:go/pos {:star [746 27]}} (* ^{:go/pos {:name-pos [746 28]}} Module) :go/pos {:name-pos [746 25]}} m ^{:tag ^{:go/pos {:star [746 41]}} (* ^{:go/pos {:lbrack [746 42]}} (slice ^{:go/pos {:star [746 44]}} (* ^{:go/pos {:name-pos [746 45]}} Module))) :go/pos {:name-pos [746 36]}} exec ^{:tag ^{:go/pos {:map [746 56]}} (map ^{:go/pos {:star [746 60]}} (* ^{:go/pos {:name-pos [746 61]}} Module) ^{:go/pos {:name-pos [746 68]}} bool) :go/pos {:name-pos [746 53]}} in]
+  ^{:go/pos {:for [747 2] :lbrace [747 30] :range [747 14] :rbrace [758 2] :tok-pos [747 11]}} (range [^{:go/pos {:name-pos [747 6]}} _ ^{:go/pos {:name-pos [747 9]}} p ^{:go/pos {:dot [747 21] :name-pos [747 22]}} (.-parents ^{:go/pos {:name-pos [747 20]}} m)]
+    ^{:go/pos {:if [748 3] :lbrace [748 45] :rbrace [757 3]}} (when ^{:go/pos {:op-pos [748 13]}} (and ^{:go/pos {:op-pos [748 6]}} (not ^{:go/pos {:lbrack [748 9] :rbrack [748 11]}} (aget ^{:go/pos {:name-pos [748 7]}} in ^{:go/pos {:name-pos [748 10]}} p)) ^{:go/apos {2 [748 41]} :go/pos {:op-pos [748 38]}} (== ^{:go/pos {:dot [748 27] :name-pos [748 28]}} (.-evalError ^{:go/pos {:dot [748 17] :name-pos [748 18]}} (.-cycleRoot ^{:go/pos {:name-pos [748 16]}} p)) nil))
+      ^{:go/pos {:tok-pos [749 17]}} (dec! ^{:go/pos {:dot [749 5] :name-pos [749 6]}} (.-pendingDeps ^{:go/pos {:name-pos [749 4]}} p))
+      ^{:go/pos {:if [750 4] :lbrace [750 26] :rbrace [756 4]}} (when ^{:go/apos {2 [750 24]} :go/pos {:op-pos [750 21]}} (== ^{:go/pos {:dot [750 8] :name-pos [750 9]}} (.-pendingDeps ^{:go/pos {:name-pos [750 7]}} p) 0)
+        ^{:go/pos {:tok-pos [751 11]}} (set! ^{:go/pos {:star [751 5]}} @^{:go/pos {:name-pos [751 6]}} exec ^{:go/pos {:lparen [751 19] :rparen [751 28]}} (^{:go/pos {:name-pos [751 13]}} append ^{:go/pos {:star [751 20]}} @^{:go/pos {:name-pos [751 21]}} exec ^{:go/pos {:name-pos [751 27]}} p))
+        ^{:go/apos {3 [752 13]} :go/pos {:lbrack [752 7] :rbrack [752 9] :tok-pos [752 11]}} (aset ^{:go/pos {:name-pos [752 5]}} in ^{:go/pos {:name-pos [752 8]}} p true)
+        ^{:go/pos {:if [753 5] :lbrace [753 22] :rbrace [755 5]}} (when ^{:go/pos {:op-pos [753 8]}} (not ^{:go/pos {:dot [753 15] :name-pos [753 16]}} (.-async ^{:go/pos {:dot [753 10] :name-pos [753 11]}} (.-info ^{:go/pos {:name-pos [753 9]}} p)))
+          ^{:go/pos {:lparen [754 24] :rparen [754 36]}} (^{:go/pos {:name-pos [754 6]}} modGatherAncestors ^{:go/pos {:name-pos [754 25]}} p ^{:go/pos {:name-pos [754 28]}} exec ^{:go/pos {:name-pos [754 34]}} in))))))
+
+
+
+
+
+
+
+^{:go/pos {:doc [761 1] :func [762 1] :lbrace [762 46] :rbrace [791 1]}} (go/func ^{:go/pos {:name-pos [762 6]}} modAsyncFulfilled "modAsyncFulfilled is AsyncModuleExecutionFulfilled (§16.2.1.5.3.4).\n" ^{:go/pos {:closing [762 44] :opening [762 23]}} [^{:tag ^{:go/pos {:star [762 27]}} (* ^{:go/pos {:name-pos [762 28]}} Agent) :go/pos {:name-pos [762 24]}} ag ^{:tag ^{:go/pos {:star [762 37]}} (* ^{:go/pos {:name-pos [762 38]}} Module) :go/pos {:name-pos [762 35]}} m]
+  ^{:go/pos {:if [763 2] :lbrace [763 30] :rbrace [765 2]}} (when ^{:go/pos {:op-pos [763 14]}} (== ^{:go/pos {:dot [763 6] :name-pos [763 7]}} (.-status ^{:go/pos {:name-pos [763 5]}} m) ^{:go/pos {:name-pos [763 17]}} modEvaluated)
+    ^{:go/pos {:return [764 3]}} (return))
+
+  ^{:go/pos {:tok-pos [766 15]}} (set! ^{:go/pos {:dot [766 3] :name-pos [766 4]}} (.-asyncOrder ^{:go/pos {:name-pos [766 2]}} m) ^{:go/pos {:name-pos [766 17]}} modOrderDone)
+  ^{:go/pos {:tok-pos [767 11]}} (set! ^{:go/pos {:dot [767 3] :name-pos [767 4]}} (.-status ^{:go/pos {:name-pos [767 2]}} m) ^{:go/pos {:name-pos [767 13]}} modEvaluated)
+  ^{:go/pos {:if [768 2] :lbrace [768 23] :rbrace [770 2]}} (when ^{:go/apos {2 [768 19]} :go/pos {:op-pos [768 16]}} (!= ^{:go/pos {:dot [768 6] :name-pos [768 7]}} (.-topLevel ^{:go/pos {:name-pos [768 5]}} m) nil)
+    ^{:go/pos {:lparen [769 19] :rparen [769 47]}} (^{:go/pos {:name-pos [769 3]}} promResolveSteps ^{:go/pos {:name-pos [769 20]}} ag ^{:go/pos {:dot [769 25] :name-pos [769 26]}} (.-topLevel ^{:go/pos {:name-pos [769 24]}} m) ^{:go/pos {:lbrace [769 45] :rbrace [769 46]}} (lit ^{:go/pos {:name-pos [769 36]}} Undefined)))
+
+  (let [^{:tag ^{:go/pos {:lbrack [771 11]}} (slice ^{:go/pos {:star [771 13]}} (* ^{:go/pos {:name-pos [771 14]}} Module)) :go/pos {:name-pos [771 6] :tok-pos [771 2]}} exec (zero ^{:go/pos {:lbrack [771 11]}} (slice ^{:go/pos {:star [771 13]}} (* ^{:go/pos {:name-pos [771 14]}} Module)))]
+    ^{:go/pos {:lparen [772 20] :rparen [772 49]}} (^{:go/pos {:name-pos [772 2]}} modGatherAncestors ^{:go/pos {:name-pos [772 21]}} m ^{:go/pos {:op-pos [772 24]}} (addr ^{:go/pos {:name-pos [772 25]}} exec) ^{:go/pos {:lbrace [772 47] :rbrace [772 48]}} (lit ^{:go/pos {:map [772 31]}} (map ^{:go/pos {:star [772 35]}} (* ^{:go/pos {:name-pos [772 36]}} Module) ^{:go/pos {:name-pos [772 43]}} bool)))
+    ^{:go/pos {:lparen [773 18] :rparen [773 95]}} (^{:go/pos {:dot [773 6] :name-pos [773 7] :x-pos [773 2]}} sort/SliceStable ^{:go/pos {:name-pos [773 19]}} exec ^{:go/pos {:func [773 25] :lbrace [773 45] :rbrace [773 94] :return [773 47]}} (fn ^{:tag ^{:go/pos {:name-pos [773 40]}} bool :go/pos {:closing [773 38] :opening [773 29]}} [^{:tag ^{:go/pos {:name-pos [773 35]}} int :go/pos {:name-pos [773 30]}} i ^{:tag ^{:go/pos {:name-pos [773 35]}} int :go/pos {:name-pos [773 33]}} j] ^{:go/pos {:op-pos [773 73]}} (< ^{:go/pos {:dot [773 61] :name-pos [773 62]}} (.-asyncOrder ^{:go/pos {:lbrack [773 58] :rbrack [773 60]}} (aget ^{:go/pos {:name-pos [773 54]}} exec ^{:go/pos {:name-pos [773 59]}} i)) ^{:go/pos {:dot [773 82] :name-pos [773 83]}} (.-asyncOrder ^{:go/pos {:lbrack [773 79] :rbrack [773 81]}} (aget ^{:go/pos {:name-pos [773 75]}} exec ^{:go/pos {:name-pos [773 80]}} j)))))
+    ^{:go/pos {:for [774 2] :lbrace [774 25] :range [774 14] :rbrace [790 2] :tok-pos [774 11]}} (range [^{:go/pos {:name-pos [774 6]}} _ ^{:go/pos {:name-pos [774 9]}} x ^{:go/pos {:name-pos [774 20]}} exec]
+      ^{:go/pos {:lbrace [775 10] :rbrace [789 3] :switch [775 3]}} (switch
+        ^{:go/pos {:case [776 3] :colon [776 32]}} (case [^{:go/pos {:op-pos [776 17]}} (== ^{:go/pos {:dot [776 9] :name-pos [776 10]}} (.-status ^{:go/pos {:name-pos [776 8]}} x) ^{:go/pos {:name-pos [776 20]}} modEvaluated)])
+        ^{:go/pos {:case [777 3] :colon [777 20]}} (case [^{:go/pos {:dot [777 14] :name-pos [777 15]}} (.-async ^{:go/pos {:dot [777 9] :name-pos [777 10]}} (.-info ^{:go/pos {:name-pos [777 8]}} x))]
+          ^{:go/pos {:lparen [778 19] :rparen [778 25]}} (^{:go/pos {:name-pos [778 4]}} modExecuteAsync ^{:go/pos {:name-pos [778 20]}} ag ^{:go/pos {:name-pos [778 24]}} x))
+        ^{:go/pos {:case [779 3] :colon [779 10]}} (default
+          ^{:go/pos {:else-lbrace [782 11] :else-rbrace [788 4] :if [780 4] :lbrace [780 44] :rbrace [782 4]}} (if [^{:go/pos {:name-pos [780 7] :tok-pos [780 11]}} err ^{:go/pos {:lparen [780 24] :rparen [780 30]}} (^{:go/pos {:name-pos [780 14]}} modExecute ^{:go/pos {:name-pos [780 25]}} ag ^{:go/pos {:name-pos [780 29]}} x)] ^{:go/apos {2 [780 40]} :go/pos {:op-pos [780 37]}} (!= ^{:go/pos {:name-pos [780 33]}} err nil)
+            ^{:go/pos {:lparen [781 21] :rparen [781 32]}} (^{:go/pos {:name-pos [781 5]}} modAsyncRejected ^{:go/pos {:name-pos [781 22]}} ag ^{:go/pos {:name-pos [781 26]}} x ^{:go/pos {:name-pos [781 29]}} err)
+            ^{:go/pos {:lbrace [782 11] :rbrace [788 4]}} (do
+              ^{:go/pos {:tok-pos [783 18]}} (set! ^{:go/pos {:dot [783 6] :name-pos [783 7]}} (.-asyncOrder ^{:go/pos {:name-pos [783 5]}} x) ^{:go/pos {:name-pos [783 20]}} modOrderDone)
+              ^{:go/pos {:tok-pos [784 14]}} (set! ^{:go/pos {:dot [784 6] :name-pos [784 7]}} (.-status ^{:go/pos {:name-pos [784 5]}} x) ^{:go/pos {:name-pos [784 16]}} modEvaluated)
+              ^{:go/pos {:if [785 5] :lbrace [785 26] :rbrace [787 5]}} (when ^{:go/apos {2 [785 22]} :go/pos {:op-pos [785 19]}} (!= ^{:go/pos {:dot [785 9] :name-pos [785 10]}} (.-topLevel ^{:go/pos {:name-pos [785 8]}} x) nil)
+                ^{:go/pos {:lparen [786 22] :rparen [786 50]}} (^{:go/pos {:name-pos [786 6]}} promResolveSteps ^{:go/pos {:name-pos [786 23]}} ag ^{:go/pos {:dot [786 28] :name-pos [786 29]}} (.-topLevel ^{:go/pos {:name-pos [786 27]}} x) ^{:go/pos {:lbrace [786 48] :rbrace [786 49]}} (lit ^{:go/pos {:name-pos [786 39]}} Undefined))))))))))
+
+
+
+
+
+
+
+^{:go/pos {:doc [793 1] :func [794 1] :lbrace [794 56] :rbrace [808 1]}} (go/func ^{:go/pos {:name-pos [794 6]}} modAsyncRejected "modAsyncRejected is AsyncModuleExecutionRejected (§16.2.1.5.3.5).\n" ^{:go/pos {:closing [794 54] :opening [794 22]}} [^{:tag ^{:go/pos {:star [794 26]}} (* ^{:go/pos {:name-pos [794 27]}} Agent) :go/pos {:name-pos [794 23]}} ag ^{:tag ^{:go/pos {:star [794 36]}} (* ^{:go/pos {:name-pos [794 37]}} Module) :go/pos {:name-pos [794 34]}} m ^{:tag ^{:go/pos {:name-pos [794 49]}} Value :go/pos {:name-pos [794 45]}} err]
+  ^{:go/pos {:if [795 2] :lbrace [795 30] :rbrace [797 2]}} (when ^{:go/pos {:op-pos [795 14]}} (== ^{:go/pos {:dot [795 6] :name-pos [795 7]}} (.-status ^{:go/pos {:name-pos [795 5]}} m) ^{:go/pos {:name-pos [795 17]}} modEvaluated)
+    ^{:go/pos {:return [796 3]}} (return))
+
+  ^{:go/pos {:tok-pos [798 14]}} (set! ^{:go/pos {:dot [798 3] :name-pos [798 4]}} (.-evalError ^{:go/pos {:name-pos [798 2]}} m) ^{:go/pos {:name-pos [798 16]}} err)
+  ^{:go/pos {:tok-pos [799 11]}} (set! ^{:go/pos {:dot [799 3] :name-pos [799 4]}} (.-status ^{:go/pos {:name-pos [799 2]}} m) ^{:go/pos {:name-pos [799 13]}} modEvaluated)
+  ^{:go/pos {:tok-pos [800 15]}} (set! ^{:go/pos {:dot [800 3] :name-pos [800 4]}} (.-asyncOrder ^{:go/pos {:name-pos [800 2]}} m) ^{:go/pos {:name-pos [800 17]}} modOrderDone)
+  ;; AsyncModuleExecutionRejected's order: its [[TopLevelCapability]] rejected, then its [[AsyncParentModules]]
+  ^{:go/pos {:if [802 2] :lbrace [802 23] :rbrace [804 2]}} (when ^{:go/apos {2 [802 19]} :go/pos {:op-pos [802 16]}} (!= ^{:go/pos {:dot [802 6] :name-pos [802 7]}} (.-topLevel ^{:go/pos {:name-pos [802 5]}} m) nil)
+    ^{:go/pos {:lparen [803 16] :rparen [803 36]}} (^{:go/pos {:name-pos [803 3]}} RejectPromise ^{:go/pos {:name-pos [803 17]}} ag ^{:go/pos {:dot [803 22] :name-pos [803 23]}} (.-topLevel ^{:go/pos {:name-pos [803 21]}} m) ^{:go/pos {:name-pos [803 33]}} err))
+
+  ^{:go/pos {:for [805 2] :lbrace [805 30] :range [805 14] :rbrace [807 2] :tok-pos [805 11]}} (range [^{:go/pos {:name-pos [805 6]}} _ ^{:go/pos {:name-pos [805 9]}} p ^{:go/pos {:dot [805 21] :name-pos [805 22]}} (.-parents ^{:go/pos {:name-pos [805 20]}} m)]
+    ^{:go/pos {:lparen [806 19] :rparen [806 30]}} (^{:go/pos {:name-pos [806 3]}} modAsyncRejected ^{:go/pos {:name-pos [806 20]}} ag ^{:go/pos {:name-pos [806 24]}} p ^{:go/pos {:name-pos [806 27]}} err)))
+
+
+
+;; ---- import.meta and import()
+
+
+^{:go/pos {:doc [812 1] :func [813 1] :lbrace [813 81] :rbrace [865 1] :return [864 2]}} (go/func ^{:go/pos {:name-pos [813 6]}} EvaluateImportCall "EvaluateImportCall is §13.3.10.2's steps after the arguments' evaluation.\n" ^{:tag ^{:go/pos {:name-pos [813 75]}} Value :go/pos {:closing [813 73] :opening [813 24]}} [^{:tag ^{:go/pos {:star [813 28]}} (* ^{:go/pos {:name-pos [813 29]}} Agent) :go/pos {:name-pos [813 25]}} ag ^{:tag ^{:go/pos {:star [813 45]}} (* ^{:go/pos {:name-pos [813 46]}} Module) :go/pos {:name-pos [813 36]}} referrer ^{:tag ^{:go/pos {:name-pos [813 68]}} Value :go/pos {:name-pos [813 54]}} spec ^{:tag ^{:go/pos {:name-pos [813 68]}} Value :go/pos {:name-pos [813 60]}} options]
+  (let [^{:go/pos {:name-pos [814 2] :tok-pos [814 4]}} p ^{:go/pos {:lparen [814 16] :rparen [814 66]}} (^{:go/pos {:name-pos [814 7]}} promAlloc ^{:go/pos {:name-pos [814 17]}} ag ^{:go/pos {:dot [814 29] :lparen [814 39] :name-pos [814 30] :rparen [814 65]}} (.Intrinsic ^{:go/pos {:dot [814 23] :name-pos [814 24]}} (.-Realm ^{:go/pos {:name-pos [814 21]}} ag) ^{:go/pos {:name-pos [814 40]}} IntrinsicPromisePrototype))
+      ^{:go/pos {:name-pos [815 2] :tok-pos [815 9]}} reject ^{:go/pos {:func [815 12] :lbrace [815 25] :rbrace [818 2] :return [817 3]}} (fn ^{:tag ^{:go/pos {:name-pos [815 19]}} Value :go/pos {:closing [815 17] :opening [815 16]}} []
+        ^{:go/pos {:lparen [816 16] :rparen [816 34]}} (^{:go/pos {:name-pos [816 3]}} RejectPromise ^{:go/pos {:name-pos [816 17]}} ag ^{:go/pos {:name-pos [816 21]}} p ^{:go/pos {:dot [816 26] :lparen [816 32] :name-pos [816 27] :rparen [816 33]}} (.Catch ^{:go/pos {:name-pos [816 24]}} ag))
+        ^{:go/pos {:name-pos [817 10]}} p)
+
+      ^{:go/pos {:name-pos [819 2] :tok-pos [819 4]}} s ^{:go/pos {:lparen [819 15] :rparen [819 24]}} (^{:go/pos {:name-pos [819 7]}} ToString ^{:go/pos {:name-pos [819 16]}} ag ^{:go/pos {:name-pos [819 20]}} spec)]
+    ^{:go/pos {:if [820 2] :lbrace [820 14] :rbrace [822 2]}} (when ^{:go/pos {:dot [820 7] :name-pos [820 8]}} (.-threw ^{:go/pos {:name-pos [820 5]}} ag)
+      ^{:go/pos {:return [821 3]}} (return ^{:go/pos {:lparen [821 16] :rparen [821 17]}} (^{:go/pos {:name-pos [821 10]}} reject)))
+
+    (let [^{:tag ^{:go/pos {:lbrack [823 12]}} (slice ^{:go/pos {:name-pos [823 14]}} ModAttr) :go/pos {:name-pos [823 6] :tok-pos [823 2]}} attrs (zero ^{:go/pos {:lbrack [823 12]}} (slice ^{:go/pos {:name-pos [823 14]}} ModAttr))]
+      ^{:go/pos {:if [824 2] :lbrace [824 45] :rbrace [860 2]}} (when [^{:go/pos {:tok-pos [824 14]}} (values ^{:go/pos {:name-pos [824 5]}} _ ^{:go/pos {:name-pos [824 8]}} undef) ^{:go/pos {:dot [824 24] :lparen [824 25] :rparen [824 35]}} (assert ^{:go/pos {:name-pos [824 26]}} Undefined ^{:go/pos {:name-pos [824 17]}} options)] ^{:go/pos {:op-pos [824 38]}} (not ^{:go/pos {:name-pos [824 39]}} undef)
+        (let [^{:go/pos {:tok-pos [825 9]}} (values ^{:go/pos {:name-pos [825 3]}} o ^{:go/pos {:name-pos [825 6]}} ok) ^{:go/pos {:dot [825 19] :lparen [825 20] :rparen [825 27]}} (assert ^{:go/pos {:name-pos [825 21]}} Object ^{:go/pos {:name-pos [825 12]}} options)]
+          ^{:go/pos {:if [826 3] :lbrace [826 10] :rbrace [829 3]}} (when ^{:go/pos {:op-pos [826 6]}} (not ^{:go/pos {:name-pos [826 7]}} ok)
+            ^{:go/apos {3 [827 24]} :go/pos {:dot [827 6] :lparen [827 12] :name-pos [827 7] :rparen [827 75]}} (.Throw ^{:go/pos {:name-pos [827 4]}} ag ^{:go/pos {:name-pos [827 13]}} TypeError "The second argument of import() must be an object")
+            ^{:go/pos {:return [828 4]}} (return ^{:go/pos {:lparen [828 17] :rparen [828 18]}} (^{:go/pos {:name-pos [828 11]}} reject)))
+
+          (let [^{:go/pos {:name-pos [830 3] :tok-pos [830 5]}} w ^{:go/pos {:lparen [830 11] :rparen [830 32]}} (^{:go/pos {:name-pos [830 8]}} Get ^{:go/pos {:name-pos [830 12]}} ag ^{:go/pos {:name-pos [830 16]}} o ^{:go/apos {1 [830 25]} :go/pos {:lparen [830 24] :rparen [830 31]}} (^{:go/pos {:name-pos [830 19]}} KeyOf "with"))]
+            ^{:go/pos {:if [831 3] :lbrace [831 15] :rbrace [833 3]}} (when ^{:go/pos {:dot [831 8] :name-pos [831 9]}} (.-threw ^{:go/pos {:name-pos [831 6]}} ag)
+              ^{:go/pos {:return [832 4]}} (return ^{:go/pos {:lparen [832 17] :rparen [832 18]}} (^{:go/pos {:name-pos [832 11]}} reject)))
+
+            ^{:go/pos {:if [834 3] :lbrace [834 40] :rbrace [854 3]}} (when [^{:go/pos {:tok-pos [834 15]}} (values ^{:go/pos {:name-pos [834 6]}} _ ^{:go/pos {:name-pos [834 9]}} undef) ^{:go/pos {:dot [834 19] :lparen [834 20] :rparen [834 30]}} (assert ^{:go/pos {:name-pos [834 21]}} Undefined ^{:go/pos {:name-pos [834 18]}} w)] ^{:go/pos {:op-pos [834 33]}} (not ^{:go/pos {:name-pos [834 34]}} undef)
+              (let [^{:go/pos {:tok-pos [835 11]}} (values ^{:go/pos {:name-pos [835 4]}} wo ^{:go/pos {:name-pos [835 8]}} ok) ^{:go/pos {:dot [835 15] :lparen [835 16] :rparen [835 23]}} (assert ^{:go/pos {:name-pos [835 17]}} Object ^{:go/pos {:name-pos [835 14]}} w)]
+                ^{:go/pos {:if [836 4] :lbrace [836 11] :rbrace [839 4]}} (when ^{:go/pos {:op-pos [836 7]}} (not ^{:go/pos {:name-pos [836 8]}} ok)
+                  ^{:go/apos {3 [837 25]} :go/pos {:dot [837 7] :lparen [837 13] :name-pos [837 8] :rparen [837 74]}} (.Throw ^{:go/pos {:name-pos [837 5]}} ag ^{:go/pos {:name-pos [837 14]}} TypeError "The 'with' option of import() must be an object")
+                  ^{:go/pos {:return [838 5]}} (return ^{:go/pos {:lparen [838 18] :rparen [838 19]}} (^{:go/pos {:name-pos [838 12]}} reject)))
+
+                (let [^{:go/pos {:name-pos [840 4] :tok-pos [840 12]}} entries ^{:go/pos {:lparen [840 38] :rparen [840 59]}} (^{:go/pos {:name-pos [840 15]}} EnumerableOwnProperties ^{:go/pos {:name-pos [840 39]}} ag ^{:go/pos {:name-pos [840 43]}} wo ^{:go/pos {:name-pos [840 47]}} objKindEntry)]
+                  ^{:go/pos {:if [841 4] :lbrace [841 16] :rbrace [843 4]}} (when ^{:go/pos {:dot [841 9] :name-pos [841 10]}} (.-threw ^{:go/pos {:name-pos [841 7]}} ag)
+                    ^{:go/pos {:return [842 5]}} (return ^{:go/pos {:lparen [842 18] :rparen [842 19]}} (^{:go/pos {:name-pos [842 12]}} reject)))
+
+                  ^{:go/pos {:for [844 4] :lbrace [844 30] :range [844 16] :rbrace [853 4] :tok-pos [844 13]}} (range [^{:go/pos {:name-pos [844 8]}} _ ^{:go/pos {:name-pos [844 11]}} e ^{:go/pos {:name-pos [844 22]}} entries]
+                    (let [^{:go/pos {:name-pos [845 5] :tok-pos [845 8]}} ea ^{:go/pos {:dot [845 12] :lparen [845 13] :rparen [845 20]}} (assert ^{:go/pos {:name-pos [845 14]}} Object ^{:go/pos {:name-pos [845 11]}} e)
+                        ^{:go/pos {:name-pos [846 5] :tok-pos [846 7]}} k ^{:go/pos {:dot [846 33] :lparen [846 34] :rparen [846 42]}} (assert ^{:go/pos {:star [846 35]}} (* ^{:go/pos {:name-pos [846 36]}} String) ^{:go/pos {:lparen [846 13] :rparen [846 32]}} (^{:go/pos {:name-pos [846 10]}} Get ^{:go/pos {:name-pos [846 14]}} ag ^{:go/pos {:name-pos [846 18]}} ea ^{:go/apos {1 [846 28]} :go/pos {:lparen [846 27] :rparen [846 31]}} (^{:go/pos {:name-pos [846 22]}} KeyOf "0")))
+                        ^{:go/pos {:tok-pos [847 11]}} (values ^{:go/pos {:name-pos [847 5]}} v ^{:go/pos {:name-pos [847 8]}} ok) ^{:go/pos {:dot [847 37] :lparen [847 38] :rparen [847 46]}} (assert ^{:go/pos {:star [847 39]}} (* ^{:go/pos {:name-pos [847 40]}} String) ^{:go/pos {:lparen [847 17] :rparen [847 36]}} (^{:go/pos {:name-pos [847 14]}} Get ^{:go/pos {:name-pos [847 18]}} ag ^{:go/pos {:name-pos [847 22]}} ea ^{:go/apos {1 [847 32]} :go/pos {:lparen [847 31] :rparen [847 35]}} (^{:go/pos {:name-pos [847 26]}} KeyOf "1")))]
+                      ^{:go/pos {:if [848 5] :lbrace [848 12] :rbrace [851 5]}} (when ^{:go/pos {:op-pos [848 8]}} (not ^{:go/pos {:name-pos [848 9]}} ok)
+                        ^{:go/pos {:dot [849 8] :lparen [849 14] :name-pos [849 9] :rparen [849 84]}} (.Throw ^{:go/pos {:name-pos [849 6]}} ag ^{:go/pos {:name-pos [849 15]}} TypeError ^{:go/apos {1 [849 26] 3 [849 64]} :go/ops [[849 50] [849 63]] :go/pos {:op-pos [849 63]}} (+ "The import attribute '" ^{:go/pos {:dot [849 52] :lparen [849 61] :name-pos [849 53] :rparen [849 62]}} (.GoString ^{:go/pos {:name-pos [849 51]}} k) "' must be a string"))
+                        ^{:go/pos {:return [850 6]}} (return ^{:go/pos {:lparen [850 19] :rparen [850 20]}} (^{:go/pos {:name-pos [850 13]}} reject)))
+
+                      ^{:go/pos {:tok-pos [852 11]}} (set! ^{:go/pos {:name-pos [852 5]}} attrs ^{:go/pos {:lparen [852 19] :rparen [852 56]}} (^{:go/pos {:name-pos [852 13]}} append ^{:go/pos {:name-pos [852 20]}} attrs ^{:go/pos {:lbrace [852 34] :rbrace [852 55]}} (lit ^{:go/pos {:name-pos [852 27]}} ModAttr ^{:go/pos {:lparen [852 41] :rparen [852 43]}} (^{:go/pos {:name-pos [852 35]}} Intern ^{:go/pos {:name-pos [852 42]}} k) ^{:go/pos {:lparen [852 52] :rparen [852 54]}} (^{:go/pos {:name-pos [852 46]}} Intern ^{:go/pos {:name-pos [852 53]}} v)))))))))
+
+
+            ^{:go/pos {:if [855 3] :lbrace [855 36] :rbrace [858 3]}} (when ^{:go/pos {:op-pos [855 6]}} (not ^{:go/pos {:lparen [855 24] :rparen [855 34]}} (^{:go/pos {:name-pos [855 7]}} modAttrsSupported ^{:go/pos {:name-pos [855 25]}} ag ^{:go/pos {:name-pos [855 29]}} attrs))
+              ^{:go/apos {3 [856 26]} :go/pos {:dot [856 6] :lparen [856 12] :name-pos [856 7] :rparen [856 68]}} (.Throw ^{:go/pos {:name-pos [856 4]}} ag ^{:go/pos {:name-pos [856 13]}} SyntaxError "Unsupported import attribute in import()")
+              ^{:go/pos {:return [857 4]}} (return ^{:go/pos {:lparen [857 17] :rparen [857 18]}} (^{:go/pos {:name-pos [857 11]}} reject)))
+
+            ^{:go/pos {:lparen [859 19] :rparen [859 96]}} (^{:go/pos {:dot [859 7] :name-pos [859 8] :x-pos [859 3]}} sort/SliceStable ^{:go/pos {:name-pos [859 20]}} attrs ^{:go/pos {:func [859 27] :lbrace [859 47] :rbrace [859 95] :return [859 49]}} (fn ^{:tag ^{:go/pos {:name-pos [859 42]}} bool :go/pos {:closing [859 40] :opening [859 31]}} [^{:tag ^{:go/pos {:name-pos [859 37]}} int :go/pos {:name-pos [859 32]}} i ^{:tag ^{:go/pos {:name-pos [859 37]}} int :go/pos {:name-pos [859 35]}} j] ^{:go/pos {:lparen [859 66] :rparen [859 93]}} (^{:go/pos {:name-pos [859 56]}} StringLess ^{:go/pos {:dot [859 75] :name-pos [859 76]}} (.-Key ^{:go/pos {:lbrack [859 72] :rbrack [859 74]}} (aget ^{:go/pos {:name-pos [859 67]}} attrs ^{:go/pos {:name-pos [859 73]}} i)) ^{:go/pos {:dot [859 89] :name-pos [859 90]}} (.-Key ^{:go/pos {:lbrack [859 86] :rbrack [859 88]}} (aget ^{:go/pos {:name-pos [859 81]}} attrs ^{:go/pos {:name-pos [859 87]}} j))))))))
+
+      (let [^{:go/pos {:name-pos [861 2] :tok-pos [861 6]}} req ^{:go/pos {:op-pos [861 9]}} (addr ^{:go/acolon {2 [861 30] 4 [861 48]} :go/apos {2 [861 21] 4 [861 43]} :go/pos {:lbrace [861 20] :rbrace [861 55]}} (lit ^{:go/pos {:name-pos [861 10]}} ModRequest :Specifier ^{:go/pos {:lparen [861 38] :rparen [861 40]}} (^{:go/pos {:name-pos [861 32]}} Intern ^{:go/pos {:name-pos [861 39]}} s) :Attrs ^{:go/pos {:name-pos [861 50]}} attrs))
+          ^{:go/pos {:tok-pos [862 9]}} (values ^{:go/pos {:name-pos [862 2]}} m ^{:go/pos {:name-pos [862 5]}} err) ^{:go/pos {:lparen [862 19] :rparen [862 37]}} (^{:go/pos {:name-pos [862 12]}} modLoad ^{:go/pos {:name-pos [862 20]}} ag ^{:go/pos {:name-pos [862 24]}} referrer ^{:go/pos {:name-pos [862 34]}} req)]
+        ^{:go/pos {:lparen [863 26] :rparen [863 40]}} (^{:go/pos {:name-pos [863 2]}} modContinueDynamicImport ^{:go/pos {:name-pos [863 27]}} ag ^{:go/pos {:name-pos [863 31]}} p ^{:go/pos {:name-pos [863 34]}} m ^{:go/pos {:name-pos [863 37]}} err)
+        ^{:go/pos {:name-pos [864 9]}} p))))
+
+
+
+
+^{:go/pos {:doc [867 1] :func [869 1] :lbrace [869 76] :rbrace [890 1]}} (go/func ^{:go/pos {:name-pos [869 6]}} modContinueDynamicImport "modContinueDynamicImport is ContinueDynamicImport (§16.2.1.11): the module's graph loaded, linked and evaluated, the\npromise fulfilled with its namespace or rejected with the first error, each step a reaction of the one before.\n" ^{:go/pos {:closing [869 74] :opening [869 30]}} [^{:tag ^{:go/pos {:star [869 34]}} (* ^{:go/pos {:name-pos [869 35]}} Agent) :go/pos {:name-pos [869 31]}} ag ^{:tag ^{:go/pos {:star [869 44]}} (* ^{:go/pos {:name-pos [869 45]}} Promise) :go/pos {:name-pos [869 42]}} p ^{:tag ^{:go/pos {:star [869 56]}} (* ^{:go/pos {:name-pos [869 57]}} Module) :go/pos {:name-pos [869 54]}} m ^{:tag ^{:go/pos {:name-pos [869 69]}} Value :go/pos {:name-pos [869 65]}} err]
+  ^{:go/pos {:if [870 2] :lbrace [870 16] :rbrace [873 2]}} (when ^{:go/apos {2 [870 12]} :go/pos {:op-pos [870 9]}} (!= ^{:go/pos {:name-pos [870 5]}} err nil)
+    ^{:go/pos {:lparen [871 16] :rparen [871 27]}} (^{:go/pos {:name-pos [871 3]}} RejectPromise ^{:go/pos {:name-pos [871 17]}} ag ^{:go/pos {:name-pos [871 21]}} p ^{:go/pos {:name-pos [871 24]}} err)
+    ^{:go/pos {:return [872 3]}} (return))
+
+  (let [^{:go/pos {:name-pos [874 2] :tok-pos [874 7]}} load ^{:go/pos {:lparen [874 30] :rparen [874 36]}} (^{:go/pos {:name-pos [874 10]}} LoadRequestedModules ^{:go/pos {:name-pos [874 31]}} ag ^{:go/pos {:name-pos [874 35]}} m)
+      ^{:go/pos {:name-pos [875 2] :tok-pos [875 8]}} realm ^{:go/pos {:dot [875 13] :name-pos [875 14]}} (.-Realm ^{:go/pos {:name-pos [875 11]}} ag)
+      ^{:go/pos {:name-pos [876 2] :tok-pos [876 11]}} rejected ^{:go/pos {:func [876 14] :lbrace [876 35] :rbrace [878 2] :return [877 3]}} (fn ^{:tag ^{:go/pos {:star [876 21]}} (* ^{:go/pos {:name-pos [876 22]}} promReaction) :go/pos {:closing [876 19] :opening [876 18]}} []
+        ^{:go/pos {:op-pos [877 10]}} (addr ^{:go/acolon {2 [877 31] 4 [877 44] 6 [877 105]} :go/apos {2 [877 24] 3 [877 33] 4 [877 39] 6 [877 100]} :go/pos {:lbrace [877 23] :rbrace [877 112]}} (lit ^{:go/pos {:name-pos [877 11]}} promReaction :rejects true :inner ^{:go/pos {:func [877 46] :lbrace [877 71] :rbrace [877 97]}} (fn ^{:go/pos {:closing [877 69] :opening [877 50]}} [^{:tag ^{:go/pos {:star [877 54]}} (* ^{:go/pos {:name-pos [877 55]}} Agent) :go/pos {:name-pos [877 51]}} ag ^{:tag ^{:go/pos {:name-pos [877 64]}} Value :go/pos {:name-pos [877 62]}} v] ^{:go/pos {:lparen [877 86] :rparen [877 95]}} (^{:go/pos {:name-pos [877 73]}} RejectPromise ^{:go/pos {:name-pos [877 87]}} ag ^{:go/pos {:name-pos [877 91]}} p ^{:go/pos {:name-pos [877 94]}} v)) :realm ^{:go/pos {:name-pos [877 107]}} realm)))
+
+      ^{:go/pos {:name-pos [879 2] :tok-pos [879 18]}} linkAndEvaluate ^{:go/pos {:func [879 21] :lbrace [879 46] :rbrace [888 2]}} (fn ^{:go/pos {:closing [879 44] :opening [879 25]}} [^{:tag ^{:go/pos {:star [879 29]}} (* ^{:go/pos {:name-pos [879 30]}} Agent) :go/pos {:name-pos [879 26]}} ag ^{:tag ^{:go/pos {:name-pos [879 39]}} Value :go/pos {:name-pos [879 37]}} _]
+        ^{:go/pos {:if [880 3] :lbrace [880 25] :rbrace [883 3]}} (when ^{:go/pos {:op-pos [880 6]}} (not ^{:go/pos {:lparen [880 17] :rparen [880 23]}} (^{:go/pos {:name-pos [880 7]}} ModuleLink ^{:go/pos {:name-pos [880 18]}} ag ^{:go/pos {:name-pos [880 22]}} m))
+          ^{:go/pos {:lparen [881 17] :rparen [881 35]}} (^{:go/pos {:name-pos [881 4]}} RejectPromise ^{:go/pos {:name-pos [881 18]}} ag ^{:go/pos {:name-pos [881 22]}} p ^{:go/pos {:dot [881 27] :lparen [881 33] :name-pos [881 28] :rparen [881 34]}} (.Catch ^{:go/pos {:name-pos [881 25]}} ag))
+          ^{:go/pos {:return [882 4]}} (return))
+
+        (let [^{:go/pos {:name-pos [884 3] :tok-pos [884 6]}} ev ^{:go/pos {:lparen [884 23] :rparen [884 29]}} (^{:go/pos {:name-pos [884 9]}} ModuleEvaluate ^{:go/pos {:name-pos [884 24]}} ag ^{:go/pos {:name-pos [884 28]}} m)]
+          ^{:go/pos {:lparen [885 19] :rparen [887 31]}} (^{:go/pos {:name-pos [885 3]}} promAddReactions ^{:go/pos {:name-pos [885 20]}} ag ^{:go/pos {:name-pos [885 24]}} ev ^{:go/pos {:op-pos [885 28]}} (addr ^{:go/acolon {2 [885 47] 4 [887 11]} :go/apos {2 [885 42] 4 [887 6]} :go/pos {:lbrace [885 41] :rbrace [887 18]}} (lit ^{:go/pos {:name-pos [885 29]}} promReaction :inner ^{:go/pos {:func [885 49] :lbrace [885 74] :rbrace [887 3]}} (fn ^{:go/pos {:closing [885 72] :opening [885 53]}} [^{:tag ^{:go/pos {:star [885 57]}} (* ^{:go/pos {:name-pos [885 58]}} Agent) :go/pos {:name-pos [885 54]}} ag ^{:tag ^{:go/pos {:name-pos [885 67]}} Value :go/pos {:name-pos [885 65]}} _]
+                  ^{:go/pos {:lparen [886 20] :rparen [886 53]}} (^{:go/pos {:name-pos [886 4]}} promResolveSteps ^{:go/pos {:name-pos [886 21]}} ag ^{:go/pos {:name-pos [886 25]}} p ^{:go/pos {:lparen [886 46] :rparen [886 52]}} (^{:go/pos {:name-pos [886 28]}} GetModuleNamespace ^{:go/pos {:name-pos [886 47]}} ag ^{:go/pos {:name-pos [886 51]}} m)))
+                :realm ^{:go/pos {:name-pos [887 13]}} realm)) ^{:go/pos {:lparen [887 29] :rparen [887 30]}} (^{:go/pos {:name-pos [887 21]}} rejected))))]
+
+    ^{:go/pos {:lparen [889 18] :rparen [889 92]}} (^{:go/pos {:name-pos [889 2]}} promAddReactions ^{:go/pos {:name-pos [889 19]}} ag ^{:go/pos {:name-pos [889 23]}} load ^{:go/pos {:op-pos [889 29]}} (addr ^{:go/acolon {2 [889 48] 4 [889 72]} :go/apos {2 [889 43] 4 [889 67]} :go/pos {:lbrace [889 42] :rbrace [889 79]}} (lit ^{:go/pos {:name-pos [889 30]}} promReaction :inner ^{:go/pos {:name-pos [889 50]}} linkAndEvaluate :realm ^{:go/pos {:name-pos [889 74]}} realm)) ^{:go/pos {:lparen [889 90] :rparen [889 91]}} (^{:go/pos {:name-pos [889 82]}} rejected))))
+
+
+
+^{:go/pos {:doc [892 1] :func [893 1] :lbrace [893 48] :rbrace [895 1]}} (go/method ^{:go/pos {:name-pos [893 18]}} ModuleState "ModuleState is the module's [[Status]] and [[EvaluationError]] (the selfcheck's and the host's view).\n" ^{:go/pos {:closing [893 30] :opening [893 29] :recv-closing [893 16] :recv-opening [893 6]}} [^{:tag ^{:go/pos {:star [893 9]}} (* ^{:go/pos {:name-pos [893 10]}} Module) :go/pos {:name-pos [893 7]}} m] :results ^{:go/pos {:closing [893 46] :opening [893 32]}} [^{:go/pos {:name-pos [893 33]}} string ^{:go/pos {:name-pos [893 41]}} Value]
+  ^{:go/pos {:return [894 2]}} (return ^{:go/pos {:lbrack [894 107] :rbrack [894 116]}} (aget ^{:go/apos {2 [894 21] 3 [894 28] 4 [894 40] 5 [894 51] 6 [894 61] 7 [894 75] 8 [894 95]} :go/pos {:lbrace [894 20] :rbrace [894 106]}} (lit ^{:go/pos {:lbrack [894 9]}} (array ^{:go/pos {:ellipsis [894 10]}} ... ^{:go/pos {:name-pos [894 14]}} string) "new" "unlinked" "linking" "linked" "evaluating" "evaluating-async" "evaluated") ^{:go/pos {:dot [894 109] :name-pos [894 110]}} (.-status ^{:go/pos {:name-pos [894 108]}} m)) ^{:go/pos {:dot [894 120] :name-pos [894 121]}} (.-evalError ^{:go/pos {:name-pos [894 119]}} m)))
+
+
+
+^{:go/pos {:doc [897 1] :func [898 1] :lbrace [898 46] :rbrace [898 81] :return [898 48]}} (go/method ^{:go/pos {:name-pos [898 18]}} Namespace "Namespace is GetModuleNamespace of the module.\n" ^{:tag ^{:go/pos {:name-pos [898 39]}} Object :go/pos {:closing [898 37] :opening [898 27] :recv-closing [898 16] :recv-opening [898 6]}} [^{:tag ^{:go/pos {:star [898 9]}} (* ^{:go/pos {:name-pos [898 10]}} Module) :go/pos {:name-pos [898 7]}} m ^{:tag ^{:go/pos {:star [898 31]}} (* ^{:go/pos {:name-pos [898 32]}} Agent) :go/pos {:name-pos [898 28]}} ag] ^{:go/pos {:lparen [898 73] :rparen [898 79]}} (^{:go/pos {:name-pos [898 55]}} GetModuleNamespace ^{:go/pos {:name-pos [898 74]}} ag ^{:go/pos {:name-pos [898 78]}} m))
