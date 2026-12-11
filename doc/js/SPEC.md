@@ -1660,3 +1660,29 @@ each case passes or is classed; QuickJS's `test_builtin`, `test_bigint` and `tes
   (b) judged by its front matter (jsi would have to reproduce the bug); (c) left out of the exit. *Recommended: (a)*.
 
 None of the three blocks JS5.1-JS5.6; each slice continues with what does not depend on them.
+
+**As built: JS5.1** (queue 663, 2026-12-11). Generators run on a one-shot coroutine (rt's `coro.ae` over Go's `iter.Pull`): [[Call]]
+of a generator function starts its whole body on it, FunctionDeclarationInstantiation included, and `js.generator-start` makes the
+generator object (OrdinaryCreateFromConstructor with %GeneratorPrototype%), hands it out and suspends in suspended-start; `js.yield`
+hands out its iterator result, made in the generator's realm, and suspends with the heap frame left as it is; `next`, `throw` and
+`return` resume it with a completion (GeneratorResume, GeneratorResumeAbrupt, `generator.ae`), GeneratorValidate's TypeError on a
+non-generator or on re-entrancy, a completed body's result made in the resumer's realm. `yield*` is §15.5.5's loop over the inner
+iterator's `next`, `throw` and `return`, IteratorClose then a TypeError when `throw` is missing. %GeneratorFunction%,
+%GeneratorFunction.prototype% (a new enumeration name) and %GeneratorPrototype% are `lib_generator.ae`'s, with
+CreateDynamicFunction's generator kind; generator functions and methods have %GeneratorFunction.prototype% as [[Prototype]] and a
+"prototype" from %GeneratorPrototype%, made after the name for a computed one. Lower and the dialect are unchanged:
+`op_generator_start` has the shape `(Agent, Frame) Ctl` and `op_yield` returns `(Value, Ctl)`, built by `c0n` and `vc1`. A suspended
+coroutine is stopped without running `finally` (its yield returns false and a recovered panic, `coroKilled`, unwinds it; only the
+driver's `Protect` recovers otherwise, never between a body and its yield): when its generator is collected (`runtime.AddCleanup`
+queues it, the agent stops it at its next safe point, a generator's start or `CoroutinesLive`), and every one left at the run's end
+(`ReleaseCoroutines` in `jsi run`, `run-batch` and the selfcheck), so no goroutine outlives its run and Go's exit never waits for
+one; a suspended generator costs about 6 KiB; one its own frame reaches lives until it completes or the run ends.
+`bin/lib/jsi/check.bash`'s generators rules are gone and `built-ins/GeneratorFunction` and `built-ins/GeneratorPrototype` are
+planned. The record: 69,656 rows, 45,270 pass (40,085 at JS4.6), every other row classed (`:js5` 20,417, `:js6` 3,946,
+`:caller-extension` 23), 17 controls held; of the 4,905 "generators" rows 4,895 pass, 8 reach RegExp's matcher and 2 skip for
+explicit resource management; of the 188 "generator function objects" rows 124 pass and 64 make an async function or async generator
+(JS5.2's); the new directories' 168 runs: 166 pass, 2 reach ArrayBuffer. QuickJS's `test_language.js` completes its generators; its
+row stays `:js5` for "JS5: async function objects" (`test_parse_semicolon`'s `async function g`, `test_parse_arrow_function`'s async
+arrows), JS5.2's. `test/js/jsi/generators.txt` holds 239 own-verdict cases, among them the coroutines counted, collected and
+released (`selfcheckgen.ae`'s `genLive`, `genCollect`, `genRelease`, `genGoroutines`), with 9 controls: 5,962 cases pass and 214
+controls hold. The essential subset adds 18 runs by JS4.6's rule (691 IDs); realm.txt's census counts 54 intrinsics.
