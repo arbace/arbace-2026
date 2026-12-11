@@ -18,8 +18,10 @@
 #                                              again equal by arbace.js.dialect on stage 0, the table and the inventory, the
 #                                              negative controls of test/js/controls-lower.txt, rt's cases' shape
 #                                              (arbace.js.cases, test/js/controls-cases.txt), against test/js/check-lower.edn
-#   bin/jsi run [--strict] [--module] FILE... JS4.2b: the files run as scripts of one realm on test262's host (`print`, `$262`), then
-#                                              the outcome (completed, threw CTOR: MSG, rejected CTOR: MSG, aborted: REASON);
+#   bin/jsi run [--strict] [--module] [--zone host|utc] FILE...
+#                                              JS4.2b: the files run as scripts of one realm on test262's host (`print`, `$262`), then
+#                                              the outcome (completed, threw CTOR: MSG, rejected CTOR: MSG, aborted: REASON); Date's
+#                                              local time zone the host's (JSS54 (b)), every check's UTC (--zone utc, run-batch);
 #                                              bin/lib/jsi/check.bash
 #   bin/jsi check [--record] [--jobs N] [--only LIST | --essential] [--work DIR]
 #                                              the eval level: test262's runs of JS4's directories (§11.7.4), QuickJS's three

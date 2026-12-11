@@ -516,3 +516,35 @@ _check/up-v-ic-complement-folded uprops:ic-v-P-lu-neither self
 _check/up-u-ic-negated-class uprops:ic-u-neg-class-neither self
 _check/up-u-ic-class-of-input uprops:ic-u-lu-matches-lower self
 _check/up-scx-waits uprops:wait-scx self
+# Date (JS6.4, test/js/jsi/date.txt; SPEC §13's controls and more): each judged against the value a departure from ECMA-262
+# or from a ruling gives (a local field in another zone, the setters' order reversed, year -1 not a leap year, TimeClip past
+# its bound, two-digit years left unmapped, a year past 9999 unexpanded, a fraction rounded where JSS55 (b) truncates,
+# MakeFullYear of NaN kept, the setters' arguments converted before the value read, MakeDate's product fused into its sum, the
+# gap's and the overlap's local times given the later offset, getTimezoneOffset's sign reversed): each must fail. The
+# `_check/` lines: the subjects judged against their own EXPECTED.
+_control/dt-zone-offset-against-utc date:get-local-3 expect "2000,0,1,6,1,0,0,0"
+_control/dt-setter-order-reversed date:set-order expect "ms,s,m,h"
+_control/dt-year-minus-one-leap date:utc-12 expect -62198668800000
+_control/dt-time-clip-past-max date:utc-23 expect 8640000000000001
+_control/dt-two-digit-year-unmapped date:utc-two-digit-99 expect -59011545600000
+_control/dt-iso-year-unexpanded date:iso-14 expect "10000-01-01T00:00:00.000Z"
+_control/dt-fraction-rounded date:parse-fraction-truncated expect 946684801000
+_control/dt-full-year-from-nan-stays date:set-full-year-from-nan expect NaN
+_control/dt-value-read-after-convert date:set-reads-value-first expect 946688400000
+_control/dt-make-date-fused date:utc-fp-make-date expect 34448384
+_control/dt-gap-later-offset date:zone-rule-gap expect 1711845000000
+_control/dt-overlap-later-offset date:zone-rule-overlap-first expect 1729992600000
+_control/dt-zone-offset-sign date:zone-fixed-hours expect "5,30,0,330"
+_check/dt-utc-local-fields date:get-local-3 self
+_check/dt-setter-order date:set-order self
+_check/dt-year-minus-one-common date:utc-12 self
+_check/dt-time-clip-max date:utc-23 self
+_check/dt-two-digit-year date:utc-two-digit-99 self
+_check/dt-iso-year-expanded date:iso-14 self
+_check/dt-fraction-truncated date:parse-fraction-truncated self
+_check/dt-full-year-from-nan date:set-full-year-from-nan self
+_check/dt-value-read-first date:set-reads-value-first self
+_check/dt-make-date-rounded date:utc-fp-make-date self
+_check/dt-gap-before-offset date:zone-rule-gap self
+_check/dt-overlap-earlier-offset date:zone-rule-overlap-first self
+_check/dt-zone-offset-sign date:zone-fixed-hours self

@@ -52,6 +52,8 @@
 # its controls are the selfcheck's.
 # JS6.3a (the Unicode property escapes from the UCD at hand) added, by the same rule, the runs of the one family its properties
 # brought a first passing run to (built-ins/RegExp/property-escapes): 2 IDs; its controls are the selfcheck's.
+# JS6.4 (Date) added, by the same rule, the runs of the six families Date brought a first passing run to (built-ins/Date,
+# its UTC, now, parse and prototype, annexB/built-ins/Date/prototype): 12 IDs; its controls are the selfcheck's.
 own:call-depth
 own:classes
 own:closures
@@ -85,6 +87,7 @@ quickjs:tests/test_cyclic_import.js
 quickjs:tests/test_language.js
 quickjs:tests/test_loop.js
 test262-strict:test/annexB/built-ins/Array/from/iterator-method-emulates-undefined.js
+test262-strict:test/annexB/built-ins/Date/prototype/getYear/B.2.4.js
 test262-strict:test/annexB/built-ins/Function/createdynfn-html-close-comment-body.js
 test262-strict:test/annexB/built-ins/Object/is/emulates-undefined.js
 test262-strict:test/annexB/built-ins/RegExp/RegExp-leading-escape.js
@@ -152,6 +155,11 @@ test262-strict:test/built-ins/Boolean/S15.6.1.1_A1_T1.js
 test262-strict:test/built-ins/Boolean/prototype/S15.6.3.1_A1.js
 test262-strict:test/built-ins/DataView/buffer-does-not-have-arraybuffer-data-throws-sab.js
 test262-strict:test/built-ins/DataView/prototype/Symbol.toStringTag.js
+test262-strict:test/built-ins/Date/15.9.1.15-1.js
+test262-strict:test/built-ins/Date/UTC/coercion-errors.js
+test262-strict:test/built-ins/Date/now/15.9.4.4-0-1.js
+test262-strict:test/built-ins/Date/parse/length.js
+test262-strict:test/built-ins/Date/prototype/S15.9.5_A01_T1.js
 test262-strict:test/built-ins/DisposableStack/constructor.js
 test262-strict:test/built-ins/DisposableStack/prototype/Symbol.dispose.js
 test262-strict:test/built-ins/DisposableStack/prototype/dispose/disposes-resources-in-reverse-order.js
@@ -559,6 +567,7 @@ test262-strict:test/language/types/string/S8.4_A1.js
 test262-strict:test/language/types/undefined/S8.1_A1_T1.js
 test262-strict:test/language/white-space/S7.2_A2.1_T2.js
 test262:test/annexB/built-ins/Array/from/iterator-method-emulates-undefined.js
+test262:test/annexB/built-ins/Date/prototype/getYear/B.2.4.js
 test262:test/annexB/built-ins/Function/createdynfn-html-close-comment-body.js
 test262:test/annexB/built-ins/Object/is/emulates-undefined.js
 test262:test/annexB/built-ins/RegExp/RegExp-leading-escape.js
@@ -628,6 +637,11 @@ test262:test/built-ins/Boolean/S15.6.1.1_A1_T1.js
 test262:test/built-ins/Boolean/prototype/S15.6.3.1_A1.js
 test262:test/built-ins/DataView/buffer-does-not-have-arraybuffer-data-throws-sab.js
 test262:test/built-ins/DataView/prototype/Symbol.toStringTag.js
+test262:test/built-ins/Date/15.9.1.15-1.js
+test262:test/built-ins/Date/UTC/coercion-errors.js
+test262:test/built-ins/Date/now/15.9.4.4-0-1.js
+test262:test/built-ins/Date/parse/length.js
+test262:test/built-ins/Date/prototype/S15.9.5_A01_T1.js
 test262:test/built-ins/DisposableStack/constructor.js
 test262:test/built-ins/DisposableStack/prototype/Symbol.dispose.js
 test262:test/built-ins/Error/cause_abrupt.js
