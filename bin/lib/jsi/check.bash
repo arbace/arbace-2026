@@ -120,6 +120,19 @@ jsi_check_plan() {
     [ -f "$qjs/tests/$f" ] || { echo "jsi check: no $qjs/tests/$f (QuickJS at the C crop's pin: GOMODCACHE)" >&2; return 1; }
     printf 'quickjs:tests/%s\trun\t%s/tests/%s\tquickjs\t-\t\t\t\n' "$f" "$qjs" "$f"
   done >> "$work/plan0.tsv"
+  # QuickJS's test_builtin.js (JSS37 (b), JS5.8): a row a test function, quickjs:tests/test_builtin.js:NAME, NAME taken from the
+  # file's top-level calls; each run is a copy made here, in the work, never committed: the file without those calls, then
+  # the QuickJS host shim (qjs --std's std.gc as $262.gc, os.setTimeout a job on the queue, JSS37; Arbace's own lines) and the
+  # one call, judged by its own asserts as the other QuickJS tests
+  local fn copy
+  mkdir -p "$work/qjs-fn"
+  [ -f "$qjs/tests/test_builtin.js" ] || { echo "jsi check: no $qjs/tests/test_builtin.js" >&2; return 1; }
+  for fn in $(sed -n 's/^\(test[A-Za-z0-9_]*\)();$/\1/p' "$qjs/tests/test_builtin.js"); do
+    copy=$work/qjs-fn/test_builtin.$fn.js
+    { grep -v '^test[A-Za-z0-9_]*();$' "$qjs/tests/test_builtin.js"
+      printf '%s\n' 'var std = { gc: function () { $262.gc(); } }, os = { setTimeout: function (f) { Promise.resolve().then(f); } };' "$fn();"; } > "$copy"
+    printf 'quickjs:tests/test_builtin.js:%s\trun\t%s\tquickjs\t-\t\t\t\n' "$fn" "$copy"
+  done >> "$work/plan0.tsv"
   # QuickJS's module test (JSS38 (a)): run as a module (mode quickjs-module), judged by ECMA-262: it passes when it completes
   # (its front matter's negative, QuickJS's divergence, a design class of test/js/divergences-eval.edn)
   for f in $jsi_check_quickjs_modules; do

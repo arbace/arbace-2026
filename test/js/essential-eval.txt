@@ -34,6 +34,11 @@
 # export, import, import/import-attributes, expressions/dynamic-import, expressions/import.meta, module-code and its
 # ambiguous-export-bindings, import-attributes, namespace and top-level-await): 13 IDs, and its controls' subjects (5 more,
 # test_cyclic_import.js among them).
+# JS5.8 (the iterator helpers and explicit resource management) added, by the same rule, the runs of the 17 families its
+# built-ins and declarations brought a first passing run to (built-ins/Iterator with concat, from, prototype, zip and zipKeyed,
+# SuppressedError and its prototype, DisposableStack and AsyncDisposableStack with their prototypes, AsyncIteratorPrototype/
+# Symbol.asyncDispose, Symbol/dispose and asyncDispose, statements/using and await-using): 34 IDs, its controls' subjects (4
+# more), and test_builtin.js's 16 passing functions (JSS37 (b), quickjs:tests/test_builtin.js:NAME).
 own:call-depth
 own:classes
 own:closures
@@ -46,6 +51,22 @@ own:missing
 own:tail-calls
 own:templates
 quickjs:tests/test_bigint.js
+quickjs:tests/test_builtin.js:test
+quickjs:tests/test_builtin.js:test_array
+quickjs:tests/test_builtin.js:test_enum
+quickjs:tests/test_builtin.js:test_eval
+quickjs:tests/test_builtin.js:test_finalization_registry
+quickjs:tests/test_builtin.js:test_function
+quickjs:tests/test_builtin.js:test_generator
+quickjs:tests/test_builtin.js:test_map
+quickjs:tests/test_builtin.js:test_math
+quickjs:tests/test_builtin.js:test_number
+quickjs:tests/test_builtin.js:test_rope
+quickjs:tests/test_builtin.js:test_string
+quickjs:tests/test_builtin.js:test_symbol
+quickjs:tests/test_builtin.js:test_typed_array
+quickjs:tests/test_builtin.js:test_weak_map
+quickjs:tests/test_builtin.js:test_weak_map_cycles
 quickjs:tests/test_closure.js
 quickjs:tests/test_cyclic_import.js
 quickjs:tests/test_language.js
@@ -78,6 +99,9 @@ test262-strict:test/built-ins/ArrayBuffer/isView/arg-has-no-viewedarraybuffer.js
 test262-strict:test/built-ins/ArrayBuffer/prototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/ArrayIteratorPrototype/Symbol.toStringTag/property-descriptor.js
 test262-strict:test/built-ins/ArrayIteratorPrototype/next/iteration-mutable.js
+test262-strict:test/built-ins/AsyncDisposableStack/constructor.js
+test262-strict:test/built-ins/AsyncDisposableStack/prototype/Symbol.asyncDispose.js
+test262-strict:test/built-ins/AsyncDisposableStack/prototype/disposeAsync/disposes-resources-in-reverse-order.js
 test262-strict:test/built-ins/AsyncFromSyncIteratorPrototype/next/absent-value-not-passed.js
 test262-strict:test/built-ins/AsyncFromSyncIteratorPrototype/return/absent-value-not-passed.js
 test262-strict:test/built-ins/AsyncFromSyncIteratorPrototype/throw/iterator-result-poisoned-done.js
@@ -88,6 +112,7 @@ test262-strict:test/built-ins/AsyncGeneratorPrototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/AsyncGeneratorPrototype/next/iterator-result-prototype.js
 test262-strict:test/built-ins/AsyncGeneratorPrototype/return/iterator-result-prototype.js
 test262-strict:test/built-ins/AsyncGeneratorPrototype/throw/length.js
+test262-strict:test/built-ins/AsyncIteratorPrototype/Symbol.asyncDispose/invokes-return.js
 test262-strict:test/built-ins/AsyncIteratorPrototype/Symbol.asyncIterator/length.js
 test262-strict:test/built-ins/Atomics/Symbol.toStringTag.js
 test262-strict:test/built-ins/Atomics/add/bad-range.js
@@ -113,6 +138,9 @@ test262-strict:test/built-ins/Boolean/S15.6.1.1_A1_T1.js
 test262-strict:test/built-ins/Boolean/prototype/S15.6.3.1_A1.js
 test262-strict:test/built-ins/DataView/buffer-does-not-have-arraybuffer-data-throws.js
 test262-strict:test/built-ins/DataView/prototype/Symbol.toStringTag.js
+test262-strict:test/built-ins/DisposableStack/constructor.js
+test262-strict:test/built-ins/DisposableStack/prototype/Symbol.dispose.js
+test262-strict:test/built-ins/DisposableStack/prototype/dispose/disposes-resources-in-reverse-order.js
 test262-strict:test/built-ins/Error/cause_abrupt.js
 test262-strict:test/built-ins/Error/isError/error-subclass.js
 test262-strict:test/built-ins/Error/prototype/S15.11.3.1_A1_T1.js
@@ -129,6 +157,12 @@ test262-strict:test/built-ins/GeneratorPrototype/next/consecutive-yields.js
 test262-strict:test/built-ins/GeneratorPrototype/return/from-state-completed.js
 test262-strict:test/built-ins/GeneratorPrototype/throw/from-state-completed.js
 test262-strict:test/built-ins/Infinity/15.1.1.2-0.js
+test262-strict:test/built-ins/Iterator/concat/arguments-checked-in-order.js
+test262-strict:test/built-ins/Iterator/constructor.js
+test262-strict:test/built-ins/Iterator/from/callable.js
+test262-strict:test/built-ins/Iterator/prototype/Symbol.dispose/invokes-return.js
+test262-strict:test/built-ins/Iterator/zip/is-function.js
+test262-strict:test/built-ins/Iterator/zipKeyed/is-function.js
 test262-strict:test/built-ins/JSON/15.12-0-1.js
 test262-strict:test/built-ins/JSON/isRawJSON/basic.js
 test262-strict:test/built-ins/JSON/parse/15.12.1.1-0-1.js
@@ -294,8 +328,12 @@ test262-strict:test/built-ins/String/prototype/S15.5.3.1_A1.js
 test262-strict:test/built-ins/String/raw/length.js
 test262-strict:test/built-ins/StringIteratorPrototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/StringIteratorPrototype/next/length.js
+test262-strict:test/built-ins/SuppressedError/is-a-constructor.js
+test262-strict:test/built-ins/SuppressedError/prototype/constructor.js
+test262-strict:test/built-ins/Symbol/asyncDispose/cross-realm.js
 test262-strict:test/built-ins/Symbol/asyncIterator/cross-realm.js
 test262-strict:test/built-ins/Symbol/constructor.js
+test262-strict:test/built-ins/Symbol/dispose/cross-realm.js
 test262-strict:test/built-ins/Symbol/for/create-value.js
 test262-strict:test/built-ins/Symbol/hasInstance/cross-realm.js
 test262-strict:test/built-ins/Symbol/isConcatSpreadable/cross-realm.js
@@ -459,6 +497,7 @@ test262-strict:test/language/source-text/6.1.js
 test262-strict:test/language/statementList/block-array-literal-with-item.js
 test262-strict:test/language/statements/async-function/array-destructuring-param-strict-body.js
 test262-strict:test/language/statements/async-generator/array-destructuring-param-strict-body.js
+test262-strict:test/language/statements/await-using/Symbol.asyncDispose-getter.js
 test262-strict:test/language/statements/block/12.1-1.js
 test262-strict:test/language/statements/break/12.8-1.js
 test262-strict:test/language/statements/class/accessor-name-inst/computed-err-evaluation.js
@@ -482,6 +521,7 @@ test262-strict:test/language/statements/return/12.9-1.js
 test262-strict:test/language/statements/switch/S12.11_A1_T1.js
 test262-strict:test/language/statements/throw/S12.13_A1.js
 test262-strict:test/language/statements/try/12.14-10.js
+test262-strict:test/language/statements/using/Symbol.dispose-getter.js
 test262-strict:test/language/statements/variable/12.2.1-10-s.js
 test262-strict:test/language/statements/while/S12.6.2_A1.js
 test262-strict:test/language/statements/with/labelled-fn-stmt.js
@@ -525,6 +565,8 @@ test262:test/built-ins/ArrayBuffer/isView/arg-has-no-viewedarraybuffer.js
 test262:test/built-ins/ArrayBuffer/prototype/Symbol.toStringTag.js
 test262:test/built-ins/ArrayIteratorPrototype/Symbol.toStringTag/property-descriptor.js
 test262:test/built-ins/ArrayIteratorPrototype/next/args-mapped-expansion-after-exhaustion.js
+test262:test/built-ins/AsyncDisposableStack/constructor.js
+test262:test/built-ins/AsyncDisposableStack/prototype/Symbol.asyncDispose.js
 test262:test/built-ins/AsyncFromSyncIteratorPrototype/next/absent-value-not-passed.js
 test262:test/built-ins/AsyncFromSyncIteratorPrototype/return/absent-value-not-passed.js
 test262:test/built-ins/AsyncFromSyncIteratorPrototype/throw/iterator-result-poisoned-done.js
@@ -535,6 +577,7 @@ test262:test/built-ins/AsyncGeneratorPrototype/Symbol.toStringTag.js
 test262:test/built-ins/AsyncGeneratorPrototype/next/iterator-result-prototype.js
 test262:test/built-ins/AsyncGeneratorPrototype/return/iterator-result-prototype.js
 test262:test/built-ins/AsyncGeneratorPrototype/throw/length.js
+test262:test/built-ins/AsyncIteratorPrototype/Symbol.asyncDispose/invokes-return.js
 test262:test/built-ins/AsyncIteratorPrototype/Symbol.asyncIterator/length.js
 test262:test/built-ins/Atomics/Symbol.toStringTag.js
 test262:test/built-ins/Atomics/add/bad-range.js
@@ -560,6 +603,8 @@ test262:test/built-ins/Boolean/S15.6.1.1_A1_T1.js
 test262:test/built-ins/Boolean/prototype/S15.6.3.1_A1.js
 test262:test/built-ins/DataView/buffer-does-not-have-arraybuffer-data-throws.js
 test262:test/built-ins/DataView/prototype/Symbol.toStringTag.js
+test262:test/built-ins/DisposableStack/constructor.js
+test262:test/built-ins/DisposableStack/prototype/Symbol.dispose.js
 test262:test/built-ins/Error/cause_abrupt.js
 test262:test/built-ins/Error/isError/error-subclass.js
 test262:test/built-ins/Error/prototype/S15.11.3.1_A1_T1.js
@@ -576,6 +621,12 @@ test262:test/built-ins/GeneratorPrototype/next/consecutive-yields.js
 test262:test/built-ins/GeneratorPrototype/return/from-state-completed.js
 test262:test/built-ins/GeneratorPrototype/throw/from-state-completed.js
 test262:test/built-ins/Infinity/15.1.1.2-0.js
+test262:test/built-ins/Iterator/concat/arguments-checked-in-order.js
+test262:test/built-ins/Iterator/constructor.js
+test262:test/built-ins/Iterator/from/callable.js
+test262:test/built-ins/Iterator/prototype/Symbol.dispose/invokes-return.js
+test262:test/built-ins/Iterator/zip/is-function.js
+test262:test/built-ins/Iterator/zipKeyed/is-function.js
 test262:test/built-ins/JSON/15.12-0-1.js
 test262:test/built-ins/JSON/isRawJSON/basic.js
 test262:test/built-ins/JSON/parse/15.12.1.1-0-1.js
@@ -741,8 +792,12 @@ test262:test/built-ins/String/prototype/S15.5.3.1_A1.js
 test262:test/built-ins/String/raw/length.js
 test262:test/built-ins/StringIteratorPrototype/Symbol.toStringTag.js
 test262:test/built-ins/StringIteratorPrototype/next/length.js
+test262:test/built-ins/SuppressedError/is-a-constructor.js
+test262:test/built-ins/SuppressedError/prototype/constructor.js
+test262:test/built-ins/Symbol/asyncDispose/cross-realm.js
 test262:test/built-ins/Symbol/asyncIterator/cross-realm.js
 test262:test/built-ins/Symbol/auto-boxing-non-strict.js
+test262:test/built-ins/Symbol/dispose/cross-realm.js
 test262:test/built-ins/Symbol/for/create-value.js
 test262:test/built-ins/Symbol/hasInstance/cross-realm.js
 test262:test/built-ins/Symbol/isConcatSpreadable/cross-realm.js
@@ -923,6 +978,8 @@ test262:test/language/statementList/block-array-literal-with-item.js
 test262:test/language/statements/async-function/array-destructuring-param-strict-body.js
 test262:test/language/statements/async-generator/array-destructuring-param-strict-body.js
 test262:test/language/statements/async-generator/return-undefined-implicit-and-explicit.js
+test262:test/language/statements/await-using/Symbol.asyncDispose-getter.js
+test262:test/language/statements/await-using/multiple-resources-disposed-in-reverse-order.js
 test262:test/language/statements/block/12.1-1.js
 test262:test/language/statements/break/12.8-1.js
 test262:test/language/statements/class/accessor-name-inst/computed-err-evaluation.js
@@ -948,6 +1005,8 @@ test262:test/language/statements/return/12.9-1.js
 test262:test/language/statements/switch/S12.11_A1_T1.js
 test262:test/language/statements/throw/S12.13_A1.js
 test262:test/language/statements/try/12.14-10.js
+test262:test/language/statements/using/Symbol.dispose-getter.js
+test262:test/language/statements/using/multiple-resources-disposed-in-reverse-order.js
 test262:test/language/statements/variable/12.2.1-10-s.js
 test262:test/language/statements/while/S12.6.2_A1.js
 test262:test/language/statements/with/12.10-0-1.js
