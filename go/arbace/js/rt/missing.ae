@@ -31,7 +31,7 @@
     ^{:go/apos {1 [31 10] 2 [31 20]} :go/pos {:lparen [31 9] :rparen [31 27]}} (^{:go/pos {:name-pos [31 2]}} globals "JS4.5d" "Proxy")
     ;; JS5's are all built (JS5.8 the last; JS5.9 retired their entries); AsyncIterator is not ECMA-262's (the async iterator
     ;; helpers, a proposal)
-    ^{:go/apos {1 [34 10] 2 [34 17]} :go/pos {:lparen [34 9] :rparen [34 28]}} (^{:go/pos {:name-pos [34 2]}} globals "JS6" "Date Intl")
+    ^{:go/apos {1 [34 10] 2 [34 17]} :go/pos {:lparen [34 9] :rparen [34 23]}} (^{:go/pos {:name-pos [34 2]}} globals "JS6" "Intl")
     (let [^{:go/pos {:name-pos [35 2] :tok-pos [35 8]}} props ^{:go/pos {:func [35 11] :lbrace [35 43] :rbrace [44 2]}} (fn ^{:go/pos {:closing [35 41] :opening [35 15]}} [^{:tag ^{:go/pos {:name-pos [35 35]}} string :go/pos {:name-pos [35 16]}} path ^{:tag ^{:go/pos {:name-pos [35 35]}} string :go/pos {:name-pos [35 22]}} slice ^{:tag ^{:go/pos {:name-pos [35 35]}} string :go/pos {:name-pos [35 29]}} names]
           (let [^{:go/pos {:name-pos [36 3] :tok-pos [36 5]}} m ^{:go/pos {:lbrack [36 21] :rbrack [36 26]}} (aget ^{:go/pos {:name-pos [36 8]}} standardProps ^{:go/pos {:name-pos [36 22]}} path)]
             ^{:go/pos {:if [37 3] :lbrace [37 15] :rbrace [40 3]}} (when ^{:go/apos {2 [37 11]} :go/pos {:op-pos [37 8]}} (== ^{:go/pos {:name-pos [37 6]}} m nil)

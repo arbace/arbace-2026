@@ -25,8 +25,10 @@
 # directories; since JS5.9 test/harness, the harness's own tests: every file of the four in a row or out by a rule,
 # test/js/census.bash). Each
 # file's runs planned from its metadata (bin/repr-js corpus list's test262.tsv, the includes from its front matter) as §11.7.1 and
-# §11.7.4 say: out of scope (test/js/features.edn) not recorded; a JS6 feature's (Date's and Intl's, and since JS6.2 of
-# RegExp's only the property escapes, JS6.3's) a :skip row (no JS5
+# §11.7.4 say: out of scope (test/js/features.edn) not recorded; a :pending feature's (Temporal, JS6T's,
+# JSS35 (b)) not recorded, as test/js/census.bash leaves its files out (since JS6.4, which brought Date's directories in: 8 of
+# their files are Temporal's); a JS6 feature's (Intl's; RegExp's none since JS6.3a, whose property escapes that wait for the
+# UCD 17.0.0 fetch run and abort with JS6.3b's reason; Date's none since JS6.4) a :skip row (no JS5
 # rule is left: each slice retired its own, JS5.9 the plan's last notes; a module file runs in mode module, its includes as
 # scripts first, a resolution negative judged by its load's or link's error; a CanBlockIsFalse file not recorded: jsi's
 # main agent can block, JSS39 (a)); else its runs (both modes, onlyStrict, noStrict, raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
@@ -52,8 +54,8 @@ jsi_check_excluded=""
 # AggregateError, %ThrowTypeError%, Boolean, Symbol, Reflect, and Annex B's Object and Function; JS4.4: Annex B's language and
 # eval; the built-ins made ahead of their slices: JS4.5b's Array and its iterator, JS4.5c's String and its iterator, JSON,
 # Number, Math, the global functions and values, RegExp without its matcher and its string iterator, JS4.5d's Proxy; JS4.6:
-# Annex B's Array, String, escape and unescape, the rest of §11.7.4's, and Annex B's RegExp beside built-ins/RegExp; not
-# annexB/built-ins/Date, JS6's; JS5.1:
+# Annex B's Array, String, escape and unescape, the rest of §11.7.4's, and Annex B's RegExp beside built-ins/RegExp; JS6.4:
+# built-ins/Date and annexB/built-ins/Date; JS5.1:
 # GeneratorFunction and GeneratorPrototype; JS5.2a: Promise and AsyncFunction; JS5.4: the keyed collections and managed
 # memory; JS5.5: BigInt; JS5.6a: ArrayBuffer, DataView, %TypedArray% and its constructors with Annex B's, Uint8Array's base64;
 # JS5.6b: SharedArrayBuffer and Atomics; JS5.8: Iterator, its helpers, iterator-sequencing and joint-iteration, and
@@ -71,7 +73,7 @@ built-ins/Map built-ins/MapIteratorPrototype built-ins/Set built-ins/SetIterator
 built-ins/WeakRef built-ins/FinalizationRegistry built-ins/BigInt built-ins/ArrayBuffer built-ins/DataView built-ins/TypedArray
 built-ins/TypedArrayConstructors annexB/built-ins/TypedArrayConstructors built-ins/Uint8Array built-ins/SharedArrayBuffer built-ins/Atomics
 built-ins/Iterator built-ins/SuppressedError built-ins/DisposableStack built-ins/AsyncDisposableStack
-harness"
+built-ins/Date annexB/built-ins/Date harness"
 # QuickJS's tests the record runs (§11.7.2), quickjs:tests/FILE
 jsi_check_quickjs="test_closure.js test_language.js test_loop.js test_bigint.js"
 # QuickJS's module tests (JS5.7), run as modules
@@ -80,14 +82,16 @@ jsi_check_quickjs_modules="test_cyclic_import.js"
 # jsi_check_plan T262: the plan, ID<TAB>KIND<TAB>PATH<TAB>MODE<TAB>INCLUDES<TAB>NEG-PHASE<TAB>NEG-TYPE<TAB>REASON (KIND run or
 # skip), sorted by ID
 jsi_check_plan() {
-  local t262=$1 list=$root/.tmp/repr-js/lists/test262.tsv oos
+  local t262=$1 list=$root/.tmp/repr-js/lists/test262.tsv oos pend
   [ -s "$list" ] || "$root/bin/repr-js" corpus list test262 >&2
   oos=$(sed -n '/:out-of-scope/,/:pending/p' "$root/test/js/features.edn" | grep -o '^ *{\{0,1\} *"[^"]*"' | tr -d ' {"' | paste -sd, -)
-  awk -F'\t' -v oos="$oos" -v ex="$(echo $jsi_check_excluded)" -v bi="$(echo $jsi_check_builtins)" '
+  pend=$(sed -n '/:pending/,$p' "$root/test/js/features.edn" | grep -o '{ *"[^"]*"\|^ *"[^"]*"' | tr -d ' {"' | paste -sd, -)
+  awk -F'\t' -v oos="$oos" -v pend="$pend" -v ex="$(echo $jsi_check_excluded)" -v bi="$(echo $jsi_check_builtins)" '
     BEGIN { n = split(oos, o, ","); for (i = 1; i <= n; i++) OOS[o[i]] = 1
+            n = split(pend, o, ","); for (i = 1; i <= n; i++) OOS[o[i]] = 1
             k = split(bi, bs, " "); for (i = 1; i <= k; i++) BI["test/" bs[i] "/"] = 1
             m = split(ex, e, " "); for (i = 1; i <= m; i++) EX["test/language/" e[i] "/"] = 1
-            js6 = "^(regexp-unicode-property-escapes|Date.*|Intl.*|Temporal)$" }
+            js6 = "^(Intl.*)$" }
     /^#/ { next }
     $2 != "test" { next }
     { p = $1; g = $3; neg = $4; ntype = $5; f = $7; fl = $8
@@ -286,7 +290,7 @@ jsi_check() {
     local name got
     name=$(basename "$f" .js)
     [ -z "$essential" ] || grep -qx "own:$name" "$work/essential.txt" || continue
-    got=$( (cd "$root" && ulimit -v 4194304 && "$exe" run "test/js/jsi/run/$name.js") 2>&1 || true)
+    got=$( (cd "$root" && ulimit -v 4194304 && "$exe" run --zone utc "test/js/jsi/run/$name.js") 2>&1 || true)
     if [ "$got" = "$(cat "${f%.js}.out")" ]; then printf 'own:%s\tpass\t\n' "$name"
     else printf 'own:%s\tfail\tgot %s\n' "$name" "$(printf '%s' "$got" | tr '\n\t' '| ' | cut -c1-300)"; fi >> "$work/own.tsv"
   done
