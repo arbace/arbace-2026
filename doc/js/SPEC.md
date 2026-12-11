@@ -835,13 +835,14 @@ frame's or the realm's (the global this, undefined).
 Object literals become `js.object` and a `js.define-*` an element in order; classes ClassDefinitionEvaluation's order of steps as ops:
 the heritage, `js.class`, each element's key (computed keys in order) and `js.define-method` on the constructor or its prototype with
 the home object, the instance fields' initializer as a `js.func` of kind `:class-fields` named by `js.class-fields`, static fields and
-static blocks as such functions called once. Private names (JS5's) lower to `js.pending` until JS5.3, which lowers them: a class body's
-private names are bindings of a scope of their own inside the class's (its PrivateEnvironment, beside the heritage, which sees only
-the outer names), each made by `js.private-name` when the body is evaluated; an instance private method or accessor is kept in a slot
-the instance initializer reads and adds to `this` by `js.private-method-add` or `js.private-accessor-add` before the fields (the
-brand, InitializeInstanceElements), a private field by `js.private-field-add` in its place among the fields, a static one added to
-the constructor once the class binding is initialized and before the static fields and blocks; `o.#x` is `js.private-get`, an
-assignment `js.private-set`, `#x in o` `js.private-in`, a direct eval's `js.eval` names the private names around it (`:privates`).
+static blocks as such functions called once. Private names (JS5's) lower to `js.pending` until JS5.3, which lowers them: a class
+body's private names are bindings of a scope of their own inside the class's (its PrivateEnvironment, beside the heritage, which
+sees only the outer names), each made by `js.private-name` when the body is evaluated; an instance private method or accessor is
+kept in a slot the instance initializer reads and adds to `this` by `js.private-method-add` or `js.private-accessor-add` before the
+fields (the brand, InitializeInstanceElements), a private field by `js.private-field-add` in its place among the fields, a static
+one added to the constructor once the class binding is initialized and before the static fields and blocks; `o.#x` is
+`js.private-get`, an assignment `js.private-set`, `#x in o` `js.private-in`, a direct eval's `js.eval` names the private names
+around it (`:privates`).
 
 *As built (JS4.2a)*: `js.class` (or `js.class-extends` with the heritage, evaluated in the class's scope) gives the constructor and
 its prototype; each method is `js.method` with its home object (the prototype, or the constructor for a static one) and
@@ -1754,3 +1755,26 @@ rule remains. The record: 71,216 rows, 55,562 pass (47,694 at JS5.2a), every oth
 own-verdict cases (the queue under concurrent next, return and throw, the realms of the results, yield*'s forwarding, for await over
 sync iterables, rejections during AsyncIteratorClose, Array.fromAsync), with 9 controls: 6,482 cases pass and 250 controls hold. The
 essential subset adds 30 IDs by JS4.6's rule (756 IDs); realm.txt's census counts 63 intrinsics.
+
+**As built: JS5.3** (queue 663, 2026-12-11). Private names are ECMA-262's Private Names, PrivateEnvironment Records,
+PrivateElementFind, PrivateFieldAdd, PrivateMethodOrAccessorAdd, PrivateGet, PrivateSet, `#x in o` and the classes' private elements
+whole, through seven new ops (`js.private-name`, `-get`, `-set`, `-in`, `-field-add`, `-method-add`, `-accessor-add`;
+`test/js/dialect.edn` 122 ops) and `js.eval`'s new `:privates`. Every object holds its [[PrivateElements]] itself (`rt/private.ae`):
+a pointer field of Ordinary, nil until the first element, so every exotic object that embeds it has one, and a Proxy's own (never
+its target's; no trap runs); not a side table, which would keep objects alive. A frozen or non-extensible object still takes
+elements (nonextensible-applies-to-private stays out of scope). Lower resolves `#x` statically: a class body that declares private
+names gets a scope of its own inside the class's (the heritage outside it), each name a binding "#x" stored by the usual rules
+(slot, cell, record), made by `js.private-name` each time the body is evaluated, so two evaluations' names differ and an inner
+class's shadows an outer one. Instance private methods and accessors are made once a class evaluation, kept in the body's scope and
+added to `this` by the existing instance initializer (`js.class-fields`) before the fields (`js.private-method-add`,
+`js.private-accessor-add`: the brand), a private field by `js.private-field-add` in its place; static ones are added to the
+constructor once the class binding is initialized, before the static fields and blocks. `o.#x` is `js.private-get` (a primitive
+base: ToObject's TypeError or the absent element's), every assignment form (plain, compound, logical, update, destructuring, for-in
+and for-of heads) `js.private-set` through a reference, `#x in o` `js.private-in`; the functions are named "#m", "get #x", "set #x".
+A direct eval's `js.eval` carries `:privates`, the names of the class bodies around it: the parser's root private scope makes an
+undeclared one the eval's SyntaxError, and the eval unit reads them by name through the caller's records. Static blocks: `arguments`
+inside an arrow in a block is now the early error ContainsArguments makes it, and a block's function has its (unmapped, empty)
+arguments object, which only a direct eval sees. The eval level: 71,216 rows, 64,049 pass (+8,487: the 8,491 private-name rows, of
+which 4 are now BigInt's), :js5 3,178, :js6 3,966, :caller-extension 23; no row regressed; 31 controls held. The selfcheck:
+`test/js/jsi/private.txt` (311 cases), 6,793 cases, 274 controls held. No family gained its first passing run, so the essential
+subset adds only the two new controls' subjects.
