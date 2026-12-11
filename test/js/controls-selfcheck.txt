@@ -356,3 +356,21 @@ _check/weak-ref-kept-in-script weak:kept-same-script self
 _check/weak-map-frees-value weak:eph-dead-key-frees-value self
 _check/weak-cleanup-after-script weak:fr-cleanup-after-script self
 _check/weak-cleanup-once weak:fr-cleanup-once self
+# BigInt (JS5.5's cases, test/js/jsi/bigint.txt): each the outcome a wrong BigInt would give, which must fail: a mixed `1n + 1`
+# judged as completing (§12.1's control), a division rounded instead of truncated, a remainder taken as a modulo, a `>>>` on
+# BigInts that completes, a -0n distinct from 0n, `new BigInt(1)` that does not throw, and asUintN that leaves a negative value
+# unwrapped. The `_check/` lines: the subjects judged against their own EXPECTED.
+_control/big-mixed-add-completes bigint:mix-add expect 2n
+_control/big-division-rounds bigint:div-neg-trunc expect -4n
+_control/big-remainder-modulo bigint:rem-neg-dividend expect 1n
+_control/big-unsigned-shift-completes bigint:shr-typeerror expect "no throw"
+_control/big-negative-zero bigint:neg-zero-same expect false
+_control/big-new-completes bigint:ctor-new expect "no throw"
+_control/big-asuintn-unwrapped bigint:asuintn-64-neg expect -1n
+_check/big-mixed-add bigint:mix-add self
+_check/big-division-truncates bigint:div-neg-trunc self
+_check/big-remainder bigint:rem-neg-dividend self
+_check/big-unsigned-shift bigint:shr-typeerror self
+_check/big-negative-zero bigint:neg-zero-same self
+_check/big-new-throws bigint:ctor-new self
+_check/big-asuintn bigint:asuintn-64-neg self
