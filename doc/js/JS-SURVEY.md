@@ -1046,7 +1046,7 @@ All stay open (the user, 2026-12-10).
 | JSS21 The single executable | holds as an aim | `--build-program`'s `js/` would edit `bin/arbace-go` and `bin/lib/program.bash`, both in `gate_key`: a key window, not only for mixed programs; under (b) it is the core's compiler |
 | JSS22 Layout and keys | holds, refined | exact spellings (§20.8: `go/arbace/js.ae 'go/arbace/js/*'`, not `go/arbace/js*`, which `find -path` would match against a later `go/arbace/json/`); the crop-paths commit itself moves the keys and lands only in a key window (verified, §20.8) |
 | JSS23 The oracle tier's hosts | **changed** | node is installed nowhere (the hosts trimmed 2026-12-10) and every oracle is pinned as extracted apks: JSS34 replaces (a)'s "`:node` now (installed)" |
-| JSS24 The fetches | partly done | test262, TypeScript's cases and typescript-go fetched today by pin (§20.2); TypeScript's error baselines not in the sparse tree (JSS33); the rest per stage as written |
+| JSS24 The fetches | partly done | test262, TypeScript's cases and typescript-go fetched today by pin (§20.2); TypeScript's error baselines not in the sparse tree (JSS33); the rest per stage as written; the four UCD 17.0.0 files jdk26u lacks (JS6.3b) fetched 2026-12-11 by the user's OK, pinned in `test/js/ucd.edn` |
 | JSS25 The budget | holds | the crops tier (§20.1) runs `js-essential` only when the crop's paths change, so a full share costs the essential gate less than when JSS25 was written |
 | JSS26 The second engine | holds | under the core, QuickJS through ci would sit on the flat hub (CR2-CR5): a differential across the two memory worlds |
 | JSS27 The sandbox's defaults | holds | |
