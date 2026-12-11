@@ -5,7 +5,9 @@
 # the realm PRIOR's run left: PRIOR a test262 path, evaluated after the harness and before the subject), assert-changed (a
 # QuickJS test's copy, made in the work, whose first assert call expects "changed:" + its expected value, run and judged by its
 # asserts; JS4.6), nodone (an async test run with a $DONE that prints nothing, a file of the work evaluated before it) and
-# nodrain (an async test run with its job queue never drained), each judged by the async judge (JS5.2a).
+# nodrain (an async test run with its job queue never drained), each judged by the async judge (JS5.2a); JS5.7: phase
+# PHASE[:TYPE] (its outcome judged as a negative of that phase, and type when given) and script (a module test run as a
+# sloppy script, judged against its metadata).
 _control/parse-negative-as-positive test262-strict:test/language/asi/S7.9.2_A1_T1.js positive
 _check/parse-negative test262-strict:test/language/asi/S7.9.2_A1_T1.js self
 _control/positive-as-runtime-negative test262:test/language/expressions/call/tco-call-args.js meta test262-strict:test/language/statements/const/global-use-before-initialization-in-declaration-statement.js
@@ -37,3 +39,16 @@ _control/private-early-error-as-positive test262:test/language/statements/class/
 _check/private-early-error test262:test/language/statements/class/elements/syntax/early-errors/grammar-privatemeth-duplicate-meth-field.js self
 _control/private-typeerror-other-type test262:test/language/statements/class/elements/privatefieldget-typeerror-1.js meta test262:test/language/statements/class/elements/syntax/early-errors/grammar-privatemeth-duplicate-meth-field.js
 _check/private-typeerror test262:test/language/statements/class/elements/privatefieldget-typeerror-1.js self
+_control/module-as-script test262:test/language/module-code/instn-named-bndng-dflt-fun-anon.js script
+_check/module test262:test/language/module-code/instn-named-bndng-dflt-fun-anon.js self
+_control/resolution-as-parse test262:test/language/module-code/ambiguous-export-bindings/error-export-from-named-as.js phase parse
+_control/resolution-as-runtime test262:test/language/module-code/ambiguous-export-bindings/error-export-from-named-as.js phase runtime
+_check/resolution test262:test/language/module-code/ambiguous-export-bindings/error-export-from-named-as.js self
+_control/module-runtime-as-resolution test262:test/language/module-code/eval-rqstd-abrupt.js phase resolution
+_check/module-runtime test262:test/language/module-code/eval-rqstd-abrupt.js self
+_control/json-module-other-type test262:test/language/import/import-attributes/json-invalid.js type TypeError
+_check/json-module-invalid test262:test/language/import/import-attributes/json-invalid.js self
+_control/tla-undrained test262:test/language/module-code/top-level-await/rejection-order.js nodrain
+_check/tla-order test262:test/language/module-code/top-level-await/rejection-order.js self
+_control/quickjs-cyclic-front-matter quickjs:tests/test_cyclic_import.js phase resolution:SyntaxError
+_check/quickjs-cyclic quickjs:tests/test_cyclic_import.js self
