@@ -24,13 +24,14 @@
 # file's runs planned from its metadata (bin/repr-js corpus list's test262.tsv, the includes from its front matter) as §11.7.1 and
 # §11.7.4 say: out of scope (test/js/features.edn) not recorded; module, a JS5 or JS6 built-in's feature a :skip row
 # (async iteration runs since JS5.2b, private names since JS5.3, BigInt since JS5.5, the buffers and typed arrays since
-# JS5.6a, SharedArrayBuffer since JS5.6b: Atomics stays JS5.6b's agents' step, a file that names it skipped by it);
-# else its runs (both modes, onlyStrict, noStrict, raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
+# JS5.6a, SharedArrayBuffer and Atomics since JS5.6b; a CanBlockIsFalse file not recorded: jsi's main agent can block,
+# JSS39 (a)); else its runs (both modes, onlyStrict, noStrict, raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
 # $DONE printed).
 # QuickJS's test_language.js, test_closure.js, test_loop.js and test_bigint.js (quickjs:tests/FILE) read in place from Go's
 # module cache at the C crop's pin (jscorp_quickjs_root). The work (default .tmp/jsi/check): plan.tsv, JOBS shards of the runs
-# (default 2) each one jsi run-batch (fresh agent and realm a run) under ulimit -v 4 GiB and a CPU limit (JSI_CHECK_SHARD_CPU,
-# 1200 s; the runs a stopped shard left each retried alone under JSI_CHECK_RUN_CPU, 60 s), out.tsv, results.edn, summary.txt.
+# (default 2) and JSI_CHECK_AGENT_SHARDS of the agents' runs (default 4; JS5.6b), each one jsi run-batch (fresh agent
+# and realm a run) under ulimit -v 4 GiB and a CPU limit (JSI_CHECK_SHARD_CPU, 1200 s; the runs a stopped shard left each
+# retried alone under JSI_CHECK_RUN_CPU, 60 s), out.tsv, results.edn, summary.txt.
 # Out of every key: bin/lib/jsi/ is the crop's script library.
 
 jsi_check_usage() { sed -n '4,21p' "$root/bin/lib/jsi/check.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
@@ -51,7 +52,7 @@ jsi_check_excluded=""
 # built-ins/Iterator, the iterator helpers, JS5's, nor annexB/built-ins/Date, JS6's; JS5.1:
 # GeneratorFunction and GeneratorPrototype; JS5.2a: Promise and AsyncFunction; JS5.4: the keyed collections and managed
 # memory; JS5.5: BigInt; JS5.6a: ArrayBuffer, DataView, %TypedArray% and its constructors with Annex B's, Uint8Array's base64;
-# JS5.6b: SharedArrayBuffer)
+# JS5.6b: SharedArrayBuffer and Atomics)
 jsi_check_builtins="built-ins/Object built-ins/Function built-ins/Error built-ins/NativeErrors built-ins/AggregateError
 built-ins/ThrowTypeError built-ins/Boolean built-ins/Symbol built-ins/Reflect annexB/built-ins/Object annexB/built-ins/Function
 annexB/language built-ins/eval built-ins/Array built-ins/ArrayIteratorPrototype built-ins/String built-ins/StringIteratorPrototype
@@ -62,7 +63,7 @@ annexB/built-ins/Array annexB/built-ins/String annexB/built-ins/escape annexB/bu
 built-ins/GeneratorFunction built-ins/GeneratorPrototype built-ins/Promise built-ins/AsyncFunction built-ins/AsyncGeneratorFunction built-ins/AsyncGeneratorPrototype built-ins/AsyncIteratorPrototype built-ins/AsyncFromSyncIteratorPrototype
 built-ins/Map built-ins/MapIteratorPrototype built-ins/Set built-ins/SetIteratorPrototype built-ins/WeakMap built-ins/WeakSet
 built-ins/WeakRef built-ins/FinalizationRegistry built-ins/BigInt built-ins/ArrayBuffer built-ins/DataView built-ins/TypedArray
-built-ins/TypedArrayConstructors annexB/built-ins/TypedArrayConstructors built-ins/Uint8Array built-ins/SharedArrayBuffer"
+built-ins/TypedArrayConstructors annexB/built-ins/TypedArrayConstructors built-ins/Uint8Array built-ins/SharedArrayBuffer built-ins/Atomics"
 # QuickJS's tests the record runs (§11.7.2), quickjs:tests/FILE
 jsi_check_quickjs="test_closure.js test_language.js test_loop.js test_bigint.js"
 
@@ -77,7 +78,6 @@ jsi_check_plan() {
             k = split(bi, bs, " "); for (i = 1; i <= k; i++) BI["test/" bs[i] "/"] = 1
             m = split(ex, e, " "); for (i = 1; i <= m; i++) EX["test/language/" e[i] "/"] = 1
             js5 = "^(explicit-resource-management|iterator-helpers|iterator-sequencing|joint-iteration)$"
-            js5shared = "^(Atomics|Atomics\\..*)$"
             js6 = "^(regexp-.*|RegExp.*|String.prototype.matchAll|Date.*|Intl.*|Temporal)$" }
     /^#/ { next }
     $2 != "test" { next }
@@ -89,12 +89,13 @@ jsi_check_plan() {
       skip = 0
       for (i = 1; i <= nf; i++) if (fs[i] in OOS) skip = 1
       if (skip) next
+      if (fl ~ /(^|,)CanBlockIsFalse(,|$)/) next
       dir = p; sub(/\/[^\/]*$/, "", dir); dir = dir "/"
       reason = ""
       if (g == "module" || fl ~ /(^|,)module(,|$)/ || dir ~ /^test\/language\/(module-code|import|export)\//) reason = "JS5: modules"
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] == "dynamic-import" || fs[i] == "import.meta" || fs[i] == "top-level-await") reason = "JS5: modules (" fs[i] ")"
       async = ($6 != "-" || fl ~ /(^|,)async(,|$)/) ? ",async" : ""
-      for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js5 || fs[i] ~ js5shared) reason = "JS5: " fs[i]
+      for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js5) reason = "JS5: " fs[i]
       for (i = 1; i <= nf && reason == ""; i++) if (fs[i] ~ js6) reason = "JS6: " fs[i]
       if (ntype == "-") ntype = ""
       if (neg == "-") neg = ""
@@ -167,14 +168,20 @@ jsi_check() {
     awk -F'\t' 'NR == FNR { want[$1] = 1; next } ($1 in want)' "$work/essential.txt" "$work/plan.tsv" > "$work/plan.only" &&
       mv "$work/plan.only" "$work/plan.tsv"
   fi
-  # the runs: test262's in JOBS shards (the controls' subjects are among them), jsi's own cases apart
+  # the runs: test262's in JOBS shards (the controls' subjects are among them), jsi's own cases apart; the runs of
+  # agents (JS5.6b: an include of atomicsHelper.js), which mostly sleep and wait, in JSI_CHECK_AGENT_SHARDS shards of their
+  # own (default 4) beside them, so their waits overlap the other shards' work
   awk -F'\t' -v R="$t262" '$2 == "run" { print $1 "\t" $4 "\t" ($3 ~ /^\// ? $3 : R "/" $3) "\t" $5 }' "$work/plan.tsv" |
-    awk -v j="$jobs" -v w="$work/s" '{ print > (w "/" (NR % j) ".tsv") }'
+    awk -F'\t' -v j="$jobs" -v a="${JSI_CHECK_AGENT_SHARDS:-4}" -v w="$work/s" '
+      $4 ~ /(^|,)atomicsHelper\.js(,|$)/ { print > (w "/a" (na++ % a) ".tsv"); next }
+      { print > (w "/" (n++ % j) ".tsv") }'
+  local shards
+  shards=$(cd "$work/s" && ls *.tsv 2>/dev/null | sed 's/\.tsv$//')
   # each shard under a CPU limit (JSI_CHECK_SHARD_CPU seconds, default 1200: a shard of the whole scope spends about 3 s, each run
   # being under jsi's step limit), a loop or a crash costing its shard's rest; then the quiet retry: every run of a shard that
   # has no line, alone, under a CPU limit of JSI_CHECK_RUN_CPU (default 60; wall cap four times it), a run that fails alone its
   # row's outcome
-  for ((i = 0; i < jobs; i++)); do
+  for i in $shards; do
     [ -s "$work/s/$i.tsv" ] || continue
     ( ulimit -v 4194304; ulimit -t "${JSI_CHECK_SHARD_CPU:-1200}"
       command time -v "$exe" run-batch --harness "$t262/harness" "$work/s/$i.tsv" > "$work/s/$i.out" 2> "$work/s/$i.time" ) &
@@ -183,14 +190,14 @@ jsi_check() {
   # (a shard's status is not enough: time -v exits 0 for a program the CPU limit killed; the lines tell)
   for i in "${pids[@]}"; do wait "$i" || true; done
   local left=0
-  for ((i = 0; i < jobs; i++)); do
+  for i in $shards; do
     [ -s "$work/s/$i.tsv" ] || continue
     awk -F'\t' 'FILENAME == ARGV[1] { done[$1] = 1; next } !($1 in done)' "$work/s/$i.out" "$work/s/$i.tsv" > "$work/s/$i.left"
     [ -s "$work/s/$i.left" ] && left=1
   done
   if [ $left = 1 ]; then
     local line id st cpu=${JSI_CHECK_RUN_CPU:-60} retried=0
-    for ((i = 0; i < jobs; i++)); do
+    for i in $shards; do
       [ -s "$work/s/$i.tsv" ] || continue
       while IFS= read -r line; do
         id=${line%%$'\t'*}; retried=$((retried + 1))

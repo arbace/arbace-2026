@@ -412,3 +412,17 @@ _check/sab-grow-never-shrinks shared:gr-grow-shrink-keeps self
 _check/sab-slice-copies shared:sl-copy-not-shared-block self
 _check/sab-ab-getter-refuses-shared shared:ab-bytelength self
 _check/sab-fixed-view-fixed shared:gr-ta-fixed self
+_control/atm-report-of-another-agent atomics:ag-report expect "2"
+_control/atm-timeout-as-ok atomics:wt-timed-out-short expect "ok"
+_control/atm-notify-past-count atomics:wa-notify-order expect "3,0,0ok,1ok,2ok"
+_control/atm-wait-non-shared atomics:wt-non-shared expect "timed-out"
+_control/atm-report-twice atomics:ag-getreport-once expect "1,1"
+_control/atm-cannot-block-waits atomics:wt-cannot-block expect "timed-out"
+_control/atm-notify-not-woken atomics:ag-wait-notified expect "0,timed-out"
+_check/atm-report-own atomics:ag-report self
+_check/atm-timeout atomics:wt-timed-out-short self
+_check/atm-notify-count atomics:wa-notify-order self
+_check/atm-wait-shared-only atomics:wt-non-shared self
+_check/atm-report-once atomics:ag-getreport-once self
+_check/atm-cannot-block-throws atomics:wt-cannot-block self
+_check/atm-notify-wakes atomics:ag-wait-notified self
