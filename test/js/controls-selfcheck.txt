@@ -374,3 +374,29 @@ _check/big-unsigned-shift bigint:shr-typeerror self
 _check/big-negative-zero bigint:neg-zero-same self
 _check/big-new-throws bigint:ctor-new self
 _check/big-asuintn bigint:asuintn-64-neg self
+# Buffers and typed arrays (JS5.6a's cases, test/js/jsi/buffers.txt, typedarrays.txt, base64.txt): each the outcome a wrong
+# buffer would give, which must fail: a detached buffer read as attached (§12.1's control: its byteLength and a view's element),
+# a length-tracking view that does not follow its buffer's resize, Uint8ClampedArray truncating instead of rounding half to
+# even, "-0" taken as an ordinary key, a DataView read in the wrong byte order, `set` within one buffer copying forward element
+# by element instead of from a clone, a Float16 store truncating instead of rounding, a resizable buffer's maxByteLength
+# allocated up front, and a base64 decode that accepts a short padding. The `_check/` lines: the subjects against their own.
+_control/buf-detached-read-as-attached buffers:det-bytelength expect 4
+_control/buf-detached-element-read-as-attached buffers:det-view-reads-undefined expect 0
+_control/buf-tracking-not-following typedarrays:ctor-tracking expect 4
+_control/buf-clamped-truncates typedarrays:cv-clamp-round expect "1,1"
+_control/buf-neg-zero-ordinary-key typedarrays:ex-set-neg-zero expect "1,0,3"
+_control/buf-dataview-wrong-order buffers:gv-uint16-be expect 513
+_control/buf-set-copies-forward typedarrays:m-set-same-buffer-forward expect "1,1,1,1"
+_control/buf-float16-truncates buffers:sv-float16-odd-up expect false
+_control/buf-max-allocated buffers:rs-max-not-allocated expect 100000000
+_control/buf-base64-bad-padding-accepted base64:dec-one-padding-short expect "102"
+_check/buf-detached-bytelength buffers:det-bytelength self
+_check/buf-detached-element buffers:det-view-reads-undefined self
+_check/buf-tracking-follows typedarrays:ctor-tracking self
+_check/buf-clamped-rounds typedarrays:cv-clamp-round self
+_check/buf-neg-zero-key typedarrays:ex-set-neg-zero self
+_check/buf-dataview-order buffers:gv-uint16-be self
+_check/buf-set-clones typedarrays:m-set-same-buffer-forward self
+_check/buf-float16-rounds buffers:sv-float16-odd-up self
+_check/buf-max-not-allocated buffers:rs-max-not-allocated self
+_check/buf-base64-padding base64:dec-one-padding-short self

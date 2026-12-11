@@ -1,0 +1,196 @@
+(in-ns 'go.arbace.js.rt) ^{:go/comments [[3 1 "// %ArrayBuffer% and %ArrayBuffer.prototype% (ECMA-262's ArrayBuffer Objects; JS5.6a), fixed-length and resizable, with"] [4 1 "// isView, @@species, byteLength, maxByteLength, resizable, detached, resize, slice, transfer and transferToFixedLength."] [5 1 "// SharedArrayBuffer is JS5.6b's: no buffer here is shared, so the IsSharedArrayBuffer steps never throw."] [7 1 "// bufThis is RequireInternalSlot(this, [[ArrayBufferData]]) for an ArrayBuffer's method."] [17 1 "// arrayBufferConstructor is ArrayBuffer ( length [ , options ] )."] [45 1 "// arrayBufferIsView is ArrayBuffer.isView ( arg ): an object with [[ViewedArrayBuffer]]."] [54 1 "// bufSpecies is get ArrayBuffer [ @@species ] and get %TypedArray% [ @@species ]: the this value."] [57 1 "// bufByteLength is get ArrayBuffer.prototype.byteLength."] [66 1 "// bufMaxByteLength is get ArrayBuffer.prototype.maxByteLength."] [81 1 "// bufResizable is get ArrayBuffer.prototype.resizable."] [90 1 "// bufDetached is get ArrayBuffer.prototype.detached."] [99 1 "// bufResizeMethod is ArrayBuffer.prototype.resize ( newLength )."] [119 1 "// bufSlice is ArrayBuffer.prototype.slice ( start, end )."] [171 1 "// bufTransfer is ArrayBuffer.prototype.transfer ( [ newLength ] )."] [176 1 "// bufTransferToFixedLength is ArrayBuffer.prototype.transferToFixedLength ( [ newLength ] )."] [181 1 "// InstallArrayBuffer makes the realm's %ArrayBuffer% (length 1, isView, prototype, @@species) and"] [182 1 "// %ArrayBuffer.prototype% (its accessors and methods, @@toStringTag), and the global ArrayBuffer."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[27 38] [33 30] [135 24] [164 23]]} (go/file "lib_arraybuffer.go" :imports [])
+
+;; %ArrayBuffer% and %ArrayBuffer.prototype% (ECMA-262's ArrayBuffer Objects; JS5.6a), fixed-length and resizable, with
+;; isView, @@species, byteLength, maxByteLength, resizable, detached, resize, slice, transfer and transferToFixedLength.
+;; SharedArrayBuffer is JS5.6b's: no buffer here is shared, so the IsSharedArrayBuffer steps never throw.
+
+
+^{:go/pos {:doc [7 1] :func [8 1] :lbrace [8 65] :rbrace [15 1] :return [14 2]}} (go/func ^{:go/pos {:name-pos [8 6]}} bufThis "bufThis is RequireInternalSlot(this, [[ArrayBufferData]]) for an ArrayBuffer's method.\n" ^{:tag ^{:go/pos {:star [8 52]}} (* ^{:go/pos {:name-pos [8 53]}} ArrayBuffer) :go/pos {:closing [8 50] :opening [8 13]}} [^{:tag ^{:go/pos {:star [8 17]}} (* ^{:go/pos {:name-pos [8 18]}} Agent) :go/pos {:name-pos [8 14]}} ag ^{:tag ^{:go/pos {:name-pos [8 30]}} Value :go/pos {:name-pos [8 25]}} this ^{:tag ^{:go/pos {:name-pos [8 44]}} string :go/pos {:name-pos [8 37]}} method]
+  (let [^{:go/pos {:tok-pos [9 8]}} (values ^{:go/pos {:name-pos [9 2]}} b ^{:go/pos {:name-pos [9 5]}} ok) ^{:go/pos {:dot [9 15] :lparen [9 16] :rparen [9 29]}} (assert ^{:go/pos {:star [9 17]}} (* ^{:go/pos {:name-pos [9 18]}} ArrayBuffer) ^{:go/pos {:name-pos [9 11]}} this)]
+    ^{:go/pos {:if [10 2] :lbrace [10 9] :rbrace [13 2]}} (when ^{:go/pos {:op-pos [10 5]}} (not ^{:go/pos {:name-pos [10 6]}} ok)
+      ^{:go/pos {:dot [11 5] :lparen [11 11] :name-pos [11 6] :rparen [11 104]}} (.Throw ^{:go/pos {:name-pos [11 3]}} ag ^{:go/pos {:name-pos [11 12]}} TypeError ^{:go/apos {1 [11 23] 3 [11 55]} :go/ops [[11 47] [11 54]] :go/pos {:op-pos [11 54]}} (+ "ArrayBuffer.prototype." ^{:go/pos {:name-pos [11 48]}} method " called on an object that is not an ArrayBuffer"))
+      ^{:go/apos {1 [12 10]} :go/pos {:return [12 3]}} (return nil))
+
+    ^{:go/pos {:name-pos [14 9]}} b))
+
+
+
+^{:go/pos {:doc [17 1] :func [18 1] :lbrace [18 90] :rbrace [43 1] :return [42 2]}} (go/func ^{:go/pos {:name-pos [18 6]}} arrayBufferConstructor "arrayBufferConstructor is ArrayBuffer ( length [ , options ] ).\n" ^{:tag ^{:go/pos {:name-pos [18 84]}} Value :go/pos {:closing [18 82] :opening [18 28]}} [^{:tag ^{:go/pos {:star [18 32]}} (* ^{:go/pos {:name-pos [18 33]}} Agent) :go/pos {:name-pos [18 29]}} ag ^{:tag ^{:go/pos {:name-pos [18 45]}} Value :go/pos {:name-pos [18 40]}} this ^{:tag ^{:go/pos {:lbrack [18 57]}} (slice ^{:go/pos {:name-pos [18 59]}} Value) :go/pos {:name-pos [18 52]}} args ^{:tag ^{:go/pos {:name-pos [18 76]}} Object :go/pos {:name-pos [18 66]}} newTarget]
+  ^{:go/pos {:if [19 2] :lbrace [19 22] :rbrace [21 2]}} (when ^{:go/apos {2 [19 18]} :go/pos {:op-pos [19 15]}} (== ^{:go/pos {:name-pos [19 5]}} newTarget nil)
+    ^{:go/pos {:return [20 3]}} (return ^{:go/apos {3 [20 30]} :go/pos {:dot [20 12] :lparen [20 18] :name-pos [20 13] :rparen [20 70]}} (.Throw ^{:go/pos {:name-pos [20 10]}} ag ^{:go/pos {:name-pos [20 19]}} TypeError "Constructor ArrayBuffer requires 'new'")))
+
+  (let [^{:go/pos {:name-pos [22 2] :tok-pos [22 13]}} byteLength ^{:go/pos {:lparen [22 23] :rparen [22 40]}} (^{:go/pos {:name-pos [22 16]}} ToIndex ^{:go/pos {:name-pos [22 24]}} ag ^{:go/apos {2 [22 38]} :go/pos {:lparen [22 31] :rparen [22 39]}} (^{:go/pos {:name-pos [22 28]}} Arg ^{:go/pos {:name-pos [22 32]}} args 0))]
+    ^{:go/pos {:if [23 2] :lbrace [23 17] :rbrace [25 2]}} (when ^{:go/pos {:dot [23 7] :lparen [23 14] :name-pos [23 8] :rparen [23 15]}} (.Abrupt ^{:go/pos {:name-pos [23 5]}} ag)
+      ^{:go/apos {1 [24 10]} :go/pos {:return [24 3]}} (return nil))
+
+    (let ^{:go/apos {1 [26 12]}} [^{:go/pos {:name-pos [26 2] :tok-pos [26 9]}} maxLen -1.0]
+      ^{:go/pos {:if [27 2] :lbrace [27 43] :rbrace [37 2]}} (when [^{:go/pos {:tok-pos [27 14]}} (values ^{:go/pos {:name-pos [27 5]}} opts ^{:go/pos {:name-pos [27 11]}} ok) ^{:go/pos {:dot [27 29] :lparen [27 30] :rparen [27 37]}} (assert ^{:go/pos {:name-pos [27 31]}} Object ^{:go/apos {2 [27 27]} :go/pos {:lparen [27 20] :rparen [27 28]}} (^{:go/pos {:name-pos [27 17]}} Arg ^{:go/pos {:name-pos [27 21]}} args 1))] ^{:go/pos {:name-pos [27 40]}} ok
+        (let [^{:go/pos {:name-pos [28 3] :tok-pos [28 5]}} m ^{:go/pos {:lparen [28 11] :rparen [28 44]}} (^{:go/pos {:name-pos [28 8]}} Get ^{:go/pos {:name-pos [28 12]}} ag ^{:go/pos {:name-pos [28 16]}} opts ^{:go/apos {1 [28 28]} :go/pos {:lparen [28 27] :rparen [28 43]}} (^{:go/pos {:name-pos [28 22]}} KeyOf "maxByteLength"))]
+          ^{:go/pos {:if [29 3] :lbrace [29 18] :rbrace [31 3]}} (when ^{:go/pos {:dot [29 8] :lparen [29 15] :name-pos [29 9] :rparen [29 16]}} (.Abrupt ^{:go/pos {:name-pos [29 6]}} ag)
+            ^{:go/apos {1 [30 11]} :go/pos {:return [30 4]}} (return nil))
+
+          ^{:go/pos {:if [32 3] :lbrace [32 33] :rbrace [36 3]}} (when ^{:go/pos {:op-pos [32 16]}} (!= ^{:go/pos {:lparen [32 12] :rparen [32 14]}} (^{:go/pos {:name-pos [32 6]}} TypeOf ^{:go/pos {:name-pos [32 13]}} m) ^{:go/pos {:name-pos [32 19]}} TypeUndefined)
+            ^{:go/pos {:if [33 4] :lbrace [33 44] :rbrace [35 4]}} (when [^{:go/pos {:tok-pos [33 14]}} (set! ^{:go/pos {:name-pos [33 7]}} maxLen ^{:go/pos {:lparen [33 23] :rparen [33 29]}} (^{:go/pos {:name-pos [33 16]}} ToIndex ^{:go/pos {:name-pos [33 24]}} ag ^{:go/pos {:name-pos [33 28]}} m))] ^{:go/pos {:dot [33 34] :lparen [33 41] :name-pos [33 35] :rparen [33 42]}} (.Abrupt ^{:go/pos {:name-pos [33 32]}} ag)
+              ^{:go/apos {1 [34 12]} :go/pos {:return [34 5]}} (return nil)))))
+
+
+
+      (let [^{:go/pos {:name-pos [38 2] :tok-pos [38 4]}} b ^{:go/pos {:lparen [38 26] :rparen [38 60]}} (^{:go/pos {:name-pos [38 7]}} AllocateArrayBuffer ^{:go/pos {:name-pos [38 27]}} ag ^{:go/pos {:name-pos [38 31]}} newTarget ^{:go/pos {:name-pos [38 42]}} byteLength ^{:go/pos {:name-pos [38 54]}} maxLen)]
+        ^{:go/pos {:if [39 2] :lbrace [39 14] :rbrace [41 2]}} (when ^{:go/apos {2 [39 10]} :go/pos {:op-pos [39 7]}} (== ^{:go/pos {:name-pos [39 5]}} b nil)
+          ^{:go/apos {1 [40 10]} :go/pos {:return [40 3]}} (return nil))
+
+        ^{:go/pos {:name-pos [42 9]}} b))))
+
+
+
+^{:go/apos {5 [51 9]} :go/pos {:doc [45 1] :func [46 1] :lbrace [46 85] :rbrace [52 1] :return [51 2]}} (go/func ^{:go/pos {:name-pos [46 6]}} arrayBufferIsView "arrayBufferIsView is ArrayBuffer.isView ( arg ): an object with [[ViewedArrayBuffer]].\n" ^{:tag ^{:go/pos {:name-pos [46 79]}} Value :go/pos {:closing [46 77] :opening [46 23]}} [^{:tag ^{:go/pos {:star [46 27]}} (* ^{:go/pos {:name-pos [46 28]}} Agent) :go/pos {:name-pos [46 24]}} ag ^{:tag ^{:go/pos {:name-pos [46 40]}} Value :go/pos {:name-pos [46 35]}} this ^{:tag ^{:go/pos {:lbrack [46 52]}} (slice ^{:go/pos {:name-pos [46 54]}} Value) :go/pos {:name-pos [46 47]}} args ^{:tag ^{:go/pos {:name-pos [46 71]}} Object :go/pos {:name-pos [46 61]}} newTarget]
+  ^{:go/pos {:guard-dot [47 21] :guard-lparen [47 22] :guard-rparen [47 27] :lbrace [47 29] :rbrace [50 2] :switch [47 2]}} (type-switch ^{:go/apos {2 [47 19]} :go/pos {:lparen [47 12] :rparen [47 20]}} (^{:go/pos {:name-pos [47 9]}} Arg ^{:go/pos {:name-pos [47 13]}} args 0)
+    ^{:go/pos {:case [48 2] :colon [48 29]}} (case [^{:go/pos {:star [48 7]}} (* ^{:go/pos {:name-pos [48 8]}} TypedArray) ^{:go/pos {:star [48 20]}} (* ^{:go/pos {:name-pos [48 21]}} DataView)]
+      ^{:go/apos {1 [49 10]} :go/pos {:return [49 3]}} (return true)))
+
+  false)
+
+
+
+^{:go/pos {:doc [54 1] :func [55 1] :lbrace [55 78] :rbrace [55 92] :return [55 80]}} (go/func ^{:go/pos {:name-pos [55 6]}} bufSpecies "bufSpecies is get ArrayBuffer [ @@species ] and get %TypedArray% [ @@species ]: the this value.\n" ^{:tag ^{:go/pos {:name-pos [55 72]}} Value :go/pos {:closing [55 70] :opening [55 16]}} [^{:tag ^{:go/pos {:star [55 20]}} (* ^{:go/pos {:name-pos [55 21]}} Agent) :go/pos {:name-pos [55 17]}} ag ^{:tag ^{:go/pos {:name-pos [55 33]}} Value :go/pos {:name-pos [55 28]}} this ^{:tag ^{:go/pos {:lbrack [55 45]}} (slice ^{:go/pos {:name-pos [55 47]}} Value) :go/pos {:name-pos [55 40]}} args ^{:tag ^{:go/pos {:name-pos [55 64]}} Object :go/pos {:name-pos [55 54]}} newTarget] ^{:go/pos {:name-pos [55 87]}} this)
+
+
+^{:go/pos {:doc [57 1] :func [58 1] :lbrace [58 81] :rbrace [64 1] :return [63 2]}} (go/func ^{:go/pos {:name-pos [58 6]}} bufByteLength "bufByteLength is get ArrayBuffer.prototype.byteLength.\n" ^{:tag ^{:go/pos {:name-pos [58 75]}} Value :go/pos {:closing [58 73] :opening [58 19]}} [^{:tag ^{:go/pos {:star [58 23]}} (* ^{:go/pos {:name-pos [58 24]}} Agent) :go/pos {:name-pos [58 20]}} ag ^{:tag ^{:go/pos {:name-pos [58 36]}} Value :go/pos {:name-pos [58 31]}} this ^{:tag ^{:go/pos {:lbrack [58 48]}} (slice ^{:go/pos {:name-pos [58 50]}} Value) :go/pos {:name-pos [58 43]}} args ^{:tag ^{:go/pos {:name-pos [58 67]}} Object :go/pos {:name-pos [58 57]}} newTarget]
+  (let [^{:go/pos {:name-pos [59 2] :tok-pos [59 4]}} b ^{:go/apos {3 [59 25]} :go/pos {:lparen [59 14] :rparen [59 37]}} (^{:go/pos {:name-pos [59 7]}} bufThis ^{:go/pos {:name-pos [59 15]}} ag ^{:go/pos {:name-pos [59 19]}} this "byteLength")]
+    ^{:go/pos {:if [60 2] :lbrace [60 14] :rbrace [62 2]}} (when ^{:go/apos {2 [60 10]} :go/pos {:op-pos [60 7]}} (== ^{:go/pos {:name-pos [60 5]}} b nil)
+      ^{:go/apos {1 [61 10]} :go/pos {:return [61 3]}} (return nil))
+
+    ^{:go/pos {:lparen [63 16] :rparen [63 28]}} (conv ^{:go/pos {:name-pos [63 9]}} float64 ^{:go/pos {:lparen [63 20] :rparen [63 27]}} (^{:go/pos {:name-pos [63 17]}} len ^{:go/pos {:dot [63 22] :name-pos [63 23]}} (.-data ^{:go/pos {:name-pos [63 21]}} b)))))
+
+
+
+^{:go/pos {:doc [66 1] :func [67 1] :lbrace [67 84] :rbrace [79 1] :return [78 2]}} (go/func ^{:go/pos {:name-pos [67 6]}} bufMaxByteLength "bufMaxByteLength is get ArrayBuffer.prototype.maxByteLength.\n" ^{:tag ^{:go/pos {:name-pos [67 78]}} Value :go/pos {:closing [67 76] :opening [67 22]}} [^{:tag ^{:go/pos {:star [67 26]}} (* ^{:go/pos {:name-pos [67 27]}} Agent) :go/pos {:name-pos [67 23]}} ag ^{:tag ^{:go/pos {:name-pos [67 39]}} Value :go/pos {:name-pos [67 34]}} this ^{:tag ^{:go/pos {:lbrack [67 51]}} (slice ^{:go/pos {:name-pos [67 53]}} Value) :go/pos {:name-pos [67 46]}} args ^{:tag ^{:go/pos {:name-pos [67 70]}} Object :go/pos {:name-pos [67 60]}} newTarget]
+  (let [^{:go/pos {:name-pos [68 2] :tok-pos [68 4]}} b ^{:go/apos {3 [68 25]} :go/pos {:lparen [68 14] :rparen [68 40]}} (^{:go/pos {:name-pos [68 7]}} bufThis ^{:go/pos {:name-pos [68 15]}} ag ^{:go/pos {:name-pos [68 19]}} this "maxByteLength")]
+    ^{:go/pos {:if [69 2] :lbrace [69 14] :rbrace [71 2]}} (when ^{:go/apos {2 [69 10]} :go/pos {:op-pos [69 7]}} (== ^{:go/pos {:name-pos [69 5]}} b nil)
+      ^{:go/apos {1 [70 10]} :go/pos {:return [70 3]}} (return nil))
+
+    ^{:go/pos {:lbrace [72 9] :rbrace [77 2] :switch [72 2]}} (switch
+      ^{:go/pos {:case [73 2] :colon [73 17]}} (case [^{:go/pos {:dot [73 8] :name-pos [73 9]}} (.-detached ^{:go/pos {:name-pos [73 7]}} b)]
+        ^{:go/apos {1 [74 10]} :go/pos {:return [74 3]}} (return 0.0))
+      ^{:go/pos {:case [75 2] :colon [75 18]}} (case [^{:go/pos {:dot [75 8] :name-pos [75 9]}} (.-resizable ^{:go/pos {:name-pos [75 7]}} b)]
+        ^{:go/pos {:return [76 3]}} (return ^{:go/pos {:lparen [76 17] :rparen [76 26]}} (conv ^{:go/pos {:name-pos [76 10]}} float64 ^{:go/pos {:dot [76 19] :name-pos [76 20]}} (.-maxLen ^{:go/pos {:name-pos [76 18]}} b)))))
+
+    ^{:go/pos {:lparen [78 16] :rparen [78 28]}} (conv ^{:go/pos {:name-pos [78 9]}} float64 ^{:go/pos {:lparen [78 20] :rparen [78 27]}} (^{:go/pos {:name-pos [78 17]}} len ^{:go/pos {:dot [78 22] :name-pos [78 23]}} (.-data ^{:go/pos {:name-pos [78 21]}} b)))))
+
+
+
+^{:go/pos {:doc [81 1] :func [82 1] :lbrace [82 80] :rbrace [88 1] :return [87 2]}} (go/func ^{:go/pos {:name-pos [82 6]}} bufResizable "bufResizable is get ArrayBuffer.prototype.resizable.\n" ^{:tag ^{:go/pos {:name-pos [82 74]}} Value :go/pos {:closing [82 72] :opening [82 18]}} [^{:tag ^{:go/pos {:star [82 22]}} (* ^{:go/pos {:name-pos [82 23]}} Agent) :go/pos {:name-pos [82 19]}} ag ^{:tag ^{:go/pos {:name-pos [82 35]}} Value :go/pos {:name-pos [82 30]}} this ^{:tag ^{:go/pos {:lbrack [82 47]}} (slice ^{:go/pos {:name-pos [82 49]}} Value) :go/pos {:name-pos [82 42]}} args ^{:tag ^{:go/pos {:name-pos [82 66]}} Object :go/pos {:name-pos [82 56]}} newTarget]
+  (let [^{:go/pos {:name-pos [83 2] :tok-pos [83 4]}} b ^{:go/apos {3 [83 25]} :go/pos {:lparen [83 14] :rparen [83 36]}} (^{:go/pos {:name-pos [83 7]}} bufThis ^{:go/pos {:name-pos [83 15]}} ag ^{:go/pos {:name-pos [83 19]}} this "resizable")]
+    ^{:go/pos {:if [84 2] :lbrace [84 14] :rbrace [86 2]}} (when ^{:go/apos {2 [84 10]} :go/pos {:op-pos [84 7]}} (== ^{:go/pos {:name-pos [84 5]}} b nil)
+      ^{:go/apos {1 [85 10]} :go/pos {:return [85 3]}} (return nil))
+
+    ^{:go/pos {:dot [87 10] :name-pos [87 11]}} (.-resizable ^{:go/pos {:name-pos [87 9]}} b)))
+
+
+
+^{:go/pos {:doc [90 1] :func [91 1] :lbrace [91 79] :rbrace [97 1] :return [96 2]}} (go/func ^{:go/pos {:name-pos [91 6]}} bufDetached "bufDetached is get ArrayBuffer.prototype.detached.\n" ^{:tag ^{:go/pos {:name-pos [91 73]}} Value :go/pos {:closing [91 71] :opening [91 17]}} [^{:tag ^{:go/pos {:star [91 21]}} (* ^{:go/pos {:name-pos [91 22]}} Agent) :go/pos {:name-pos [91 18]}} ag ^{:tag ^{:go/pos {:name-pos [91 34]}} Value :go/pos {:name-pos [91 29]}} this ^{:tag ^{:go/pos {:lbrack [91 46]}} (slice ^{:go/pos {:name-pos [91 48]}} Value) :go/pos {:name-pos [91 41]}} args ^{:tag ^{:go/pos {:name-pos [91 65]}} Object :go/pos {:name-pos [91 55]}} newTarget]
+  (let [^{:go/pos {:name-pos [92 2] :tok-pos [92 4]}} b ^{:go/apos {3 [92 25]} :go/pos {:lparen [92 14] :rparen [92 35]}} (^{:go/pos {:name-pos [92 7]}} bufThis ^{:go/pos {:name-pos [92 15]}} ag ^{:go/pos {:name-pos [92 19]}} this "detached")]
+    ^{:go/pos {:if [93 2] :lbrace [93 14] :rbrace [95 2]}} (when ^{:go/apos {2 [93 10]} :go/pos {:op-pos [93 7]}} (== ^{:go/pos {:name-pos [93 5]}} b nil)
+      ^{:go/apos {1 [94 10]} :go/pos {:return [94 3]}} (return nil))
+
+    ^{:go/pos {:dot [96 10] :name-pos [96 11]}} (.-detached ^{:go/pos {:name-pos [96 9]}} b)))
+
+
+
+^{:go/pos {:doc [99 1] :func [100 1] :lbrace [100 83] :rbrace [117 1] :return [116 2]}} (go/func ^{:go/pos {:name-pos [100 6]}} bufResizeMethod "bufResizeMethod is ArrayBuffer.prototype.resize ( newLength ).\n" ^{:tag ^{:go/pos {:name-pos [100 77]}} Value :go/pos {:closing [100 75] :opening [100 21]}} [^{:tag ^{:go/pos {:star [100 25]}} (* ^{:go/pos {:name-pos [100 26]}} Agent) :go/pos {:name-pos [100 22]}} ag ^{:tag ^{:go/pos {:name-pos [100 38]}} Value :go/pos {:name-pos [100 33]}} this ^{:tag ^{:go/pos {:lbrack [100 50]}} (slice ^{:go/pos {:name-pos [100 52]}} Value) :go/pos {:name-pos [100 45]}} args ^{:tag ^{:go/pos {:name-pos [100 69]}} Object :go/pos {:name-pos [100 59]}} newTarget]
+  (let [^{:go/pos {:tok-pos [101 8]}} (values ^{:go/pos {:name-pos [101 2]}} b ^{:go/pos {:name-pos [101 5]}} ok) ^{:go/pos {:dot [101 15] :lparen [101 16] :rparen [101 29]}} (assert ^{:go/pos {:star [101 17]}} (* ^{:go/pos {:name-pos [101 18]}} ArrayBuffer) ^{:go/pos {:name-pos [101 11]}} this)]
+    ^{:go/pos {:if [102 2] :lbrace [102 25] :rbrace [104 2]}} (when ^{:go/pos {:op-pos [102 9]}} (or ^{:go/pos {:op-pos [102 5]}} (not ^{:go/pos {:name-pos [102 6]}} ok) ^{:go/pos {:op-pos [102 12]}} (not ^{:go/pos {:dot [102 14] :name-pos [102 15]}} (.-resizable ^{:go/pos {:name-pos [102 13]}} b)))
+      ^{:go/pos {:return [103 3]}} (return ^{:go/apos {3 [103 30]} :go/pos {:dot [103 12] :lparen [103 18] :name-pos [103 13] :rparen [103 116]}} (.Throw ^{:go/pos {:name-pos [103 10]}} ag ^{:go/pos {:name-pos [103 19]}} TypeError "ArrayBuffer.prototype.resize called on an object that is not a resizable ArrayBuffer")))
+
+    (let [^{:go/pos {:name-pos [105 2] :tok-pos [105 4]}} n ^{:go/pos {:lparen [105 14] :rparen [105 31]}} (^{:go/pos {:name-pos [105 7]}} ToIndex ^{:go/pos {:name-pos [105 15]}} ag ^{:go/apos {2 [105 29]} :go/pos {:lparen [105 22] :rparen [105 30]}} (^{:go/pos {:name-pos [105 19]}} Arg ^{:go/pos {:name-pos [105 23]}} args 0))]
+      ^{:go/pos {:if [106 2] :lbrace [106 17] :rbrace [108 2]}} (when ^{:go/pos {:dot [106 7] :lparen [106 14] :name-pos [106 8] :rparen [106 15]}} (.Abrupt ^{:go/pos {:name-pos [106 5]}} ag)
+        ^{:go/apos {1 [107 10]} :go/pos {:return [107 3]}} (return nil))
+
+      ^{:go/pos {:if [109 2] :lbrace [109 16] :rbrace [111 2]}} (when ^{:go/pos {:dot [109 6] :name-pos [109 7]}} (.-detached ^{:go/pos {:name-pos [109 5]}} b)
+        ^{:go/pos {:return [110 3]}} (return ^{:go/apos {3 [110 30]} :go/pos {:dot [110 12] :lparen [110 18] :name-pos [110 13] :rparen [110 93]}} (.Throw ^{:go/pos {:name-pos [110 10]}} ag ^{:go/pos {:name-pos [110 19]}} TypeError "ArrayBuffer.prototype.resize called on a detached ArrayBuffer")))
+
+      ^{:go/pos {:if [112 2] :lbrace [112 27] :rbrace [114 2]}} (when ^{:go/pos {:op-pos [112 7]}} (> ^{:go/pos {:name-pos [112 5]}} n ^{:go/pos {:lparen [112 16] :rparen [112 25]}} (conv ^{:go/pos {:name-pos [112 9]}} float64 ^{:go/pos {:dot [112 18] :name-pos [112 19]}} (.-maxLen ^{:go/pos {:name-pos [112 17]}} b)))
+        ^{:go/pos {:return [113 3]}} (return ^{:go/apos {3 [113 31]} :go/pos {:dot [113 12] :lparen [113 18] :name-pos [113 13] :rparen [113 117]}} (.Throw ^{:go/pos {:name-pos [113 10]}} ag ^{:go/pos {:name-pos [113 19]}} RangeError "ArrayBuffer.prototype.resize: the new length is greater than the maximum byte length")))
+
+      ^{:go/pos {:lparen [115 11] :rparen [115 21]}} (^{:go/pos {:name-pos [115 2]}} bufResize ^{:go/pos {:name-pos [115 12]}} b ^{:go/pos {:lparen [115 18] :rparen [115 20]}} (conv ^{:go/pos {:name-pos [115 15]}} int ^{:go/pos {:name-pos [115 19]}} n))
+      ^{:go/pos {:lbrace [116 18] :rbrace [116 19]}} (lit ^{:go/pos {:name-pos [116 9]}} Undefined))))
+
+
+
+^{:go/pos {:doc [119 1] :func [120 1] :lbrace [120 76] :rbrace [169 1] :return [168 2]}} (go/func ^{:go/pos {:name-pos [120 6]}} bufSlice "bufSlice is ArrayBuffer.prototype.slice ( start, end ).\n" ^{:tag ^{:go/pos {:name-pos [120 70]}} Value :go/pos {:closing [120 68] :opening [120 14]}} [^{:tag ^{:go/pos {:star [120 18]}} (* ^{:go/pos {:name-pos [120 19]}} Agent) :go/pos {:name-pos [120 15]}} ag ^{:tag ^{:go/pos {:name-pos [120 31]}} Value :go/pos {:name-pos [120 26]}} this ^{:tag ^{:go/pos {:lbrack [120 43]}} (slice ^{:go/pos {:name-pos [120 45]}} Value) :go/pos {:name-pos [120 38]}} args ^{:tag ^{:go/pos {:name-pos [120 62]}} Object :go/pos {:name-pos [120 52]}} newTarget]
+  (let [^{:go/pos {:name-pos [121 2] :tok-pos [121 4]}} b ^{:go/apos {3 [121 25]} :go/pos {:lparen [121 14] :rparen [121 32]}} (^{:go/pos {:name-pos [121 7]}} bufThis ^{:go/pos {:name-pos [121 15]}} ag ^{:go/pos {:name-pos [121 19]}} this "slice")]
+    ^{:go/pos {:if [122 2] :lbrace [122 14] :rbrace [124 2]}} (when ^{:go/apos {2 [122 10]} :go/pos {:op-pos [122 7]}} (== ^{:go/pos {:name-pos [122 5]}} b nil)
+      ^{:go/apos {1 [123 10]} :go/pos {:return [123 3]}} (return nil))
+
+    ^{:go/pos {:if [125 2] :lbrace [125 16] :rbrace [127 2]}} (when ^{:go/pos {:dot [125 6] :name-pos [125 7]}} (.-detached ^{:go/pos {:name-pos [125 5]}} b)
+      ^{:go/pos {:return [126 3]}} (return ^{:go/apos {3 [126 30]} :go/pos {:dot [126 12] :lparen [126 18] :name-pos [126 13] :rparen [126 92]}} (.Throw ^{:go/pos {:name-pos [126 10]}} ag ^{:go/pos {:name-pos [126 19]}} TypeError "ArrayBuffer.prototype.slice called on a detached ArrayBuffer")))
+
+    (let [^{:go/pos {:name-pos [128 2] :tok-pos [128 9]}} length ^{:go/pos {:lparen [128 15] :rparen [128 22]}} (^{:go/pos {:name-pos [128 12]}} len ^{:go/pos {:dot [128 17] :name-pos [128 18]}} (.-data ^{:go/pos {:name-pos [128 16]}} b))
+        ^{:go/pos {:name-pos [129 2] :tok-pos [129 5]}} rs ^{:go/pos {:lparen [129 27] :rparen [129 44]}} (^{:go/pos {:name-pos [129 8]}} ToIntegerOrInfinity ^{:go/pos {:name-pos [129 28]}} ag ^{:go/apos {2 [129 42]} :go/pos {:lparen [129 35] :rparen [129 43]}} (^{:go/pos {:name-pos [129 32]}} Arg ^{:go/pos {:name-pos [129 36]}} args 0))]
+      ^{:go/pos {:if [130 2] :lbrace [130 17] :rbrace [132 2]}} (when ^{:go/pos {:dot [130 7] :lparen [130 14] :name-pos [130 8] :rparen [130 15]}} (.Abrupt ^{:go/pos {:name-pos [130 5]}} ag)
+        ^{:go/apos {1 [131 10]} :go/pos {:return [131 3]}} (return nil))
+
+      (let [^{:go/pos {:name-pos [133 2] :tok-pos [133 8]}} first ^{:go/pos {:lparen [133 23] :rparen [133 34]}} (^{:go/pos {:name-pos [133 11]}} taClampIndex ^{:go/pos {:name-pos [133 24]}} rs ^{:go/pos {:name-pos [133 28]}} length)
+          ^{:go/pos {:name-pos [134 2] :tok-pos [134 8]}} final ^{:go/pos {:name-pos [134 11]}} length]
+        ^{:go/pos {:if [135 2] :lbrace [135 55] :rbrace [141 2]}} (when [^{:go/pos {:name-pos [135 5] :tok-pos [135 9]}} end ^{:go/apos {2 [135 22]} :go/pos {:lparen [135 15] :rparen [135 23]}} (^{:go/pos {:name-pos [135 12]}} Arg ^{:go/pos {:name-pos [135 16]}} args 1)] ^{:go/pos {:op-pos [135 38]}} (!= ^{:go/pos {:lparen [135 32] :rparen [135 36]}} (^{:go/pos {:name-pos [135 26]}} TypeOf ^{:go/pos {:name-pos [135 33]}} end) ^{:go/pos {:name-pos [135 41]}} TypeUndefined)
+          (let [^{:go/pos {:name-pos [136 3] :tok-pos [136 6]}} re ^{:go/pos {:lparen [136 28] :rparen [136 36]}} (^{:go/pos {:name-pos [136 9]}} ToIntegerOrInfinity ^{:go/pos {:name-pos [136 29]}} ag ^{:go/pos {:name-pos [136 33]}} end)]
+            ^{:go/pos {:if [137 3] :lbrace [137 18] :rbrace [139 3]}} (when ^{:go/pos {:dot [137 8] :lparen [137 15] :name-pos [137 9] :rparen [137 16]}} (.Abrupt ^{:go/pos {:name-pos [137 6]}} ag)
+              ^{:go/apos {1 [138 11]} :go/pos {:return [138 4]}} (return nil))
+
+            ^{:go/pos {:tok-pos [140 9]}} (set! ^{:go/pos {:name-pos [140 3]}} final ^{:go/pos {:lparen [140 23] :rparen [140 34]}} (^{:go/pos {:name-pos [140 11]}} taClampIndex ^{:go/pos {:name-pos [140 24]}} re ^{:go/pos {:name-pos [140 28]}} length))))
+
+        (let [^{:go/pos {:name-pos [142 2] :tok-pos [142 9]}} newLen ^{:go/apos {2 [142 29]} :go/pos {:lparen [142 15] :rparen [142 30]}} (^{:go/pos {:name-pos [142 12]}} max ^{:go/pos {:op-pos [142 21]}} (- ^{:go/pos {:name-pos [142 16]}} final ^{:go/pos {:name-pos [142 22]}} first) 0)
+            ^{:go/pos {:name-pos [143 2] :tok-pos [143 7]}} ctor ^{:go/pos {:lparen [143 28] :rparen [143 76]}} (^{:go/pos {:name-pos [143 10]}} SpeciesConstructor ^{:go/pos {:name-pos [143 29]}} ag ^{:go/pos {:name-pos [143 33]}} b ^{:go/pos {:dot [143 44] :lparen [143 54] :name-pos [143 45] :rparen [143 75]}} (.Intrinsic ^{:go/pos {:dot [143 38] :name-pos [143 39]}} (.-Realm ^{:go/pos {:name-pos [143 36]}} ag) ^{:go/pos {:name-pos [143 55]}} IntrinsicArrayBuffer))]
+          ^{:go/pos {:if [144 2] :lbrace [144 17] :rbrace [146 2]}} (when ^{:go/pos {:dot [144 7] :lparen [144 14] :name-pos [144 8] :rparen [144 15]}} (.Abrupt ^{:go/pos {:name-pos [144 5]}} ag)
+            ^{:go/apos {1 [145 10]} :go/pos {:return [145 3]}} (return nil))
+
+          (let [^{:go/pos {:name-pos [147 2] :tok-pos [147 5]}} nv ^{:go/apos {4 [147 68]} :go/pos {:lparen [147 17] :rparen [147 71]}} (^{:go/pos {:name-pos [147 8]}} Construct ^{:go/pos {:name-pos [147 18]}} ag ^{:go/pos {:dot [147 26] :lparen [147 27] :rparen [147 39]}} (assert ^{:go/pos {:name-pos [147 28]}} Constructor ^{:go/pos {:name-pos [147 22]}} ctor) ^{:go/pos {:lbrace [147 49] :rbrace [147 65]}} (lit ^{:go/pos {:lbrack [147 42]}} (slice ^{:go/pos {:name-pos [147 44]}} Value) ^{:go/pos {:lparen [147 57] :rparen [147 64]}} (conv ^{:go/pos {:name-pos [147 50]}} float64 ^{:go/pos {:name-pos [147 58]}} newLen)) nil)]
+            ^{:go/pos {:if [148 2] :lbrace [148 17] :rbrace [150 2]}} (when ^{:go/pos {:dot [148 7] :lparen [148 14] :name-pos [148 8] :rparen [148 15]}} (.Abrupt ^{:go/pos {:name-pos [148 5]}} ag)
+              ^{:go/apos {1 [149 10]} :go/pos {:return [149 3]}} (return nil))
+
+            (let [^{:go/pos {:tok-pos [151 9]}} (values ^{:go/pos {:name-pos [151 2]}} nb ^{:go/pos {:name-pos [151 6]}} ok) ^{:go/pos {:dot [151 14] :lparen [151 15] :rparen [151 28]}} (assert ^{:go/pos {:star [151 16]}} (* ^{:go/pos {:name-pos [151 17]}} ArrayBuffer) ^{:go/pos {:name-pos [151 12]}} nv)]
+              ^{:go/pos {:lbrace [152 9] :rbrace [163 2] :switch [152 2]}} (switch
+                ^{:go/pos {:case [153 2] :colon [153 10]}} (case [^{:go/pos {:op-pos [153 7]}} (not ^{:go/pos {:name-pos [153 8]}} ok)]
+                  ^{:go/pos {:return [154 3]}} (return ^{:go/apos {3 [154 30]} :go/pos {:dot [154 12] :lparen [154 18] :name-pos [154 13] :rparen [154 112]}} (.Throw ^{:go/pos {:name-pos [154 10]}} ag ^{:go/pos {:name-pos [154 19]}} TypeError "ArrayBuffer.prototype.slice: the species constructor did not make an ArrayBuffer")))
+                ^{:go/pos {:case [155 2] :colon [155 18]}} (case [^{:go/pos {:dot [155 9] :name-pos [155 10]}} (.-detached ^{:go/pos {:name-pos [155 7]}} nb)]
+                  ^{:go/pos {:return [156 3]}} (return ^{:go/apos {3 [156 30]} :go/pos {:dot [156 12] :lparen [156 18] :name-pos [156 13] :rparen [156 112]}} (.Throw ^{:go/pos {:name-pos [156 10]}} ag ^{:go/pos {:name-pos [156 19]}} TypeError "ArrayBuffer.prototype.slice: the species constructor made a detached ArrayBuffer")))
+                ^{:go/pos {:case [157 2] :colon [157 14]}} (case [^{:go/pos {:op-pos [157 10]}} (== ^{:go/pos {:name-pos [157 7]}} nb ^{:go/pos {:name-pos [157 13]}} b)]
+                  ^{:go/pos {:return [158 3]}} (return ^{:go/apos {3 [158 30]} :go/pos {:dot [158 12] :lparen [158 18] :name-pos [158 13] :rparen [158 114]}} (.Throw ^{:go/pos {:name-pos [158 10]}} ag ^{:go/pos {:name-pos [158 19]}} TypeError "ArrayBuffer.prototype.slice: the species constructor returned the same ArrayBuffer")))
+                ^{:go/pos {:case [159 2] :colon [159 28]}} (case [^{:go/pos {:op-pos [159 20]}} (< ^{:go/pos {:lparen [159 10] :rparen [159 18]}} (^{:go/pos {:name-pos [159 7]}} len ^{:go/pos {:dot [159 13] :name-pos [159 14]}} (.-data ^{:go/pos {:name-pos [159 11]}} nb)) ^{:go/pos {:name-pos [159 22]}} newLen)]
+                  ^{:go/pos {:return [160 3]}} (return ^{:go/apos {3 [160 30]} :go/pos {:dot [160 12] :lparen [160 18] :name-pos [160 13] :rparen [160 114]}} (.Throw ^{:go/pos {:name-pos [160 10]}} ag ^{:go/pos {:name-pos [160 19]}} TypeError "ArrayBuffer.prototype.slice: the species constructor made too short an ArrayBuffer")))
+                ^{:go/pos {:case [161 2] :colon [161 17]}} (case [^{:go/pos {:dot [161 8] :name-pos [161 9]}} (.-detached ^{:go/pos {:name-pos [161 7]}} b)]
+                  ^{:go/pos {:return [162 3]}} (return ^{:go/apos {3 [162 30]} :go/pos {:dot [162 12] :lparen [162 18] :name-pos [162 13] :rparen [162 89]}} (.Throw ^{:go/pos {:name-pos [162 10]}} ag ^{:go/pos {:name-pos [162 19]}} TypeError "ArrayBuffer.prototype.slice: the ArrayBuffer was detached"))))
+
+              ^{:go/pos {:if [164 2] :lbrace [164 37] :rbrace [167 2]}} (when [^{:go/pos {:name-pos [164 5] :tok-pos [164 9]}} cur ^{:go/pos {:lparen [164 15] :rparen [164 22]}} (^{:go/pos {:name-pos [164 12]}} len ^{:go/pos {:dot [164 17] :name-pos [164 18]}} (.-data ^{:go/pos {:name-pos [164 16]}} b))] ^{:go/pos {:op-pos [164 31]}} (< ^{:go/pos {:name-pos [164 25]}} first ^{:go/pos {:name-pos [164 33]}} cur)
+                (let [^{:go/pos {:name-pos [165 3] :tok-pos [165 9]}} count ^{:go/pos {:lparen [165 15] :rparen [165 33]}} (^{:go/pos {:name-pos [165 12]}} min ^{:go/pos {:name-pos [165 16]}} newLen ^{:go/pos {:op-pos [165 27]}} (- ^{:go/pos {:name-pos [165 24]}} cur ^{:go/pos {:name-pos [165 28]}} first))]
+                  ^{:go/pos {:lparen [166 7] :rparen [166 50]}} (^{:go/pos {:name-pos [166 3]}} copy ^{:go/pos {:lbrack [166 15] :rbrack [166 22]}} (subslice ^{:go/pos {:dot [166 10] :name-pos [166 11]}} (.-data ^{:go/pos {:name-pos [166 8]}} nb) _ ^{:go/pos {:name-pos [166 17]}} count) ^{:go/pos {:lbrack [166 31] :rbrack [166 49]}} (subslice ^{:go/pos {:dot [166 26] :name-pos [166 27]}} (.-data ^{:go/pos {:name-pos [166 25]}} b) ^{:go/pos {:name-pos [166 32]}} first ^{:go/pos {:op-pos [166 43]}} (+ ^{:go/pos {:name-pos [166 38]}} first ^{:go/pos {:name-pos [166 44]}} count)))))
+
+              ^{:go/pos {:name-pos [168 9]}} nb)))))))
+
+
+
+^{:go/pos {:doc [171 1] :func [172 1] :lbrace [172 79] :rbrace [174 1] :return [173 2]}} (go/func ^{:go/pos {:name-pos [172 6]}} bufTransfer "bufTransfer is ArrayBuffer.prototype.transfer ( [ newLength ] ).\n" ^{:tag ^{:go/pos {:name-pos [172 73]}} Value :go/pos {:closing [172 71] :opening [172 17]}} [^{:tag ^{:go/pos {:star [172 21]}} (* ^{:go/pos {:name-pos [172 22]}} Agent) :go/pos {:name-pos [172 18]}} ag ^{:tag ^{:go/pos {:name-pos [172 34]}} Value :go/pos {:name-pos [172 29]}} this ^{:tag ^{:go/pos {:lbrack [172 46]}} (slice ^{:go/pos {:name-pos [172 48]}} Value) :go/pos {:name-pos [172 41]}} args ^{:tag ^{:go/pos {:name-pos [172 65]}} Object :go/pos {:name-pos [172 55]}} newTarget]
+  ^{:go/apos {4 [173 58] 5 [173 64]} :go/pos {:lparen [173 33] :rparen [173 74]}} (^{:go/pos {:name-pos [173 9]}} ArrayBufferCopyAndDetach ^{:go/pos {:name-pos [173 34]}} ag ^{:go/pos {:name-pos [173 38]}} this ^{:go/apos {2 [173 54]} :go/pos {:lparen [173 47] :rparen [173 55]}} (^{:go/pos {:name-pos [173 44]}} Arg ^{:go/pos {:name-pos [173 48]}} args 0) true "transfer"))
+
+
+
+^{:go/pos {:doc [176 1] :func [177 1] :lbrace [177 92] :rbrace [179 1] :return [178 2]}} (go/func ^{:go/pos {:name-pos [177 6]}} bufTransferToFixedLength "bufTransferToFixedLength is ArrayBuffer.prototype.transferToFixedLength ( [ newLength ] ).\n" ^{:tag ^{:go/pos {:name-pos [177 86]}} Value :go/pos {:closing [177 84] :opening [177 30]}} [^{:tag ^{:go/pos {:star [177 34]}} (* ^{:go/pos {:name-pos [177 35]}} Agent) :go/pos {:name-pos [177 31]}} ag ^{:tag ^{:go/pos {:name-pos [177 47]}} Value :go/pos {:name-pos [177 42]}} this ^{:tag ^{:go/pos {:lbrack [177 59]}} (slice ^{:go/pos {:name-pos [177 61]}} Value) :go/pos {:name-pos [177 54]}} args ^{:tag ^{:go/pos {:name-pos [177 78]}} Object :go/pos {:name-pos [177 68]}} newTarget]
+  ^{:go/apos {4 [178 58] 5 [178 65]} :go/pos {:lparen [178 33] :rparen [178 88]}} (^{:go/pos {:name-pos [178 9]}} ArrayBufferCopyAndDetach ^{:go/pos {:name-pos [178 34]}} ag ^{:go/pos {:name-pos [178 38]}} this ^{:go/apos {2 [178 54]} :go/pos {:lparen [178 47] :rparen [178 55]}} (^{:go/pos {:name-pos [178 44]}} Arg ^{:go/pos {:name-pos [178 48]}} args 0) false "transferToFixedLength"))
+
+
+
+
+^{:go/pos {:doc [181 1] :func [183 1] :lbrace [183 46] :rbrace [197 1]}} (go/func ^{:go/pos {:name-pos [183 6]}} InstallArrayBuffer "InstallArrayBuffer makes the realm's %ArrayBuffer% (length 1, isView, prototype, @@species) and\n%ArrayBuffer.prototype% (its accessors and methods, @@toStringTag), and the global ArrayBuffer.\n" ^{:go/pos {:closing [183 44] :opening [183 24]}} [^{:tag ^{:go/pos {:star [183 28]}} (* ^{:go/pos {:name-pos [183 29]}} Agent) :go/pos {:name-pos [183 25]}} ag ^{:tag ^{:go/pos {:star [183 38]}} (* ^{:go/pos {:name-pos [183 39]}} Realm) :go/pos {:name-pos [183 36]}} r]
+  (let [^{:go/pos {:name-pos [184 2] :tok-pos [184 5]}} in ^{:go/pos {:lbrace [184 21] :rbrace [184 27]}} (lit ^{:go/pos {:name-pos [184 8]}} collInstaller ^{:go/pos {:name-pos [184 22]}} ag ^{:go/pos {:name-pos [184 26]}} r)
+      ^{:go/pos {:tok-pos [185 7]}} (values ^{:go/pos {:name-pos [185 2]}} c ^{:go/pos {:name-pos [185 5]}} p) ^{:go/apos {2 [185 19] 4 [185 58]} :go/pos {:dot [185 12] :lparen [185 18] :name-pos [185 13] :rparen [185 112]}} (.class ^{:go/pos {:name-pos [185 10]}} in "ArrayBuffer" ^{:go/pos {:name-pos [185 34]}} arrayBufferConstructor 1 ^{:go/pos {:name-pos [185 61]}} IntrinsicArrayBuffer ^{:go/pos {:name-pos [185 83]}} IntrinsicArrayBufferPrototype)]
+    ^{:go/apos {3 [186 15] 5 [186 44]} :go/pos {:dot [186 4] :lparen [186 11] :name-pos [186 5] :rparen [186 45]}} (.method ^{:go/pos {:name-pos [186 2]}} in ^{:go/pos {:name-pos [186 12]}} c "isView" ^{:go/pos {:name-pos [186 25]}} arrayBufferIsView 1)
+    ^{:go/apos {4 [187 38]} :go/pos {:dot [187 4] :lparen [187 11] :name-pos [187 5] :rparen [187 72]}} (.getter ^{:go/pos {:name-pos [187 2]}} in ^{:go/pos {:name-pos [187 12]}} c ^{:go/pos {:lparen [187 24] :rparen [187 35]}} (^{:go/pos {:name-pos [187 15]}} SymbolKey ^{:go/pos {:name-pos [187 25]}} SymSpecies) "get [Symbol.species]" ^{:go/pos {:name-pos [187 62]}} bufSpecies)
+    ^{:go/apos {4 [188 36]} :go/pos {:dot [188 4] :lparen [188 11] :name-pos [188 5] :rparen [188 67]}} (.getter ^{:go/pos {:name-pos [188 2]}} in ^{:go/pos {:name-pos [188 12]}} p ^{:go/apos {1 [188 21]} :go/pos {:lparen [188 20] :rparen [188 33]}} (^{:go/pos {:name-pos [188 15]}} KeyOf "byteLength") "get byteLength" ^{:go/pos {:name-pos [188 54]}} bufByteLength)
+    ^{:go/apos {4 [189 34]} :go/pos {:dot [189 4] :lparen [189 11] :name-pos [189 5] :rparen [189 61]}} (.getter ^{:go/pos {:name-pos [189 2]}} in ^{:go/pos {:name-pos [189 12]}} p ^{:go/apos {1 [189 21]} :go/pos {:lparen [189 20] :rparen [189 31]}} (^{:go/pos {:name-pos [189 15]}} KeyOf "detached") "get detached" ^{:go/pos {:name-pos [189 50]}} bufDetached)
+    ^{:go/apos {4 [190 39]} :go/pos {:dot [190 4] :lparen [190 11] :name-pos [190 5] :rparen [190 76]}} (.getter ^{:go/pos {:name-pos [190 2]}} in ^{:go/pos {:name-pos [190 12]}} p ^{:go/apos {1 [190 21]} :go/pos {:lparen [190 20] :rparen [190 36]}} (^{:go/pos {:name-pos [190 15]}} KeyOf "maxByteLength") "get maxByteLength" ^{:go/pos {:name-pos [190 60]}} bufMaxByteLength)
+    ^{:go/apos {3 [191 15] 5 [191 42]} :go/pos {:dot [191 4] :lparen [191 11] :name-pos [191 5] :rparen [191 43]}} (.method ^{:go/pos {:name-pos [191 2]}} in ^{:go/pos {:name-pos [191 12]}} p "resize" ^{:go/pos {:name-pos [191 25]}} bufResizeMethod 1)
+    ^{:go/apos {4 [192 35]} :go/pos {:dot [192 4] :lparen [192 11] :name-pos [192 5] :rparen [192 64]}} (.getter ^{:go/pos {:name-pos [192 2]}} in ^{:go/pos {:name-pos [192 12]}} p ^{:go/apos {1 [192 21]} :go/pos {:lparen [192 20] :rparen [192 32]}} (^{:go/pos {:name-pos [192 15]}} KeyOf "resizable") "get resizable" ^{:go/pos {:name-pos [192 52]}} bufResizable)
+    ^{:go/apos {3 [193 15] 5 [193 34]} :go/pos {:dot [193 4] :lparen [193 11] :name-pos [193 5] :rparen [193 35]}} (.method ^{:go/pos {:name-pos [193 2]}} in ^{:go/pos {:name-pos [193 12]}} p "slice" ^{:go/pos {:name-pos [193 24]}} bufSlice 2)
+    ^{:go/apos {3 [194 15] 5 [194 40]} :go/pos {:dot [194 4] :lparen [194 11] :name-pos [194 5] :rparen [194 41]}} (.method ^{:go/pos {:name-pos [194 2]}} in ^{:go/pos {:name-pos [194 12]}} p "transfer" ^{:go/pos {:name-pos [194 27]}} bufTransfer 0)
+    ^{:go/apos {3 [195 15] 5 [195 66]} :go/pos {:dot [195 4] :lparen [195 11] :name-pos [195 5] :rparen [195 67]}} (.method ^{:go/pos {:name-pos [195 2]}} in ^{:go/pos {:name-pos [195 12]}} p "transferToFixedLength" ^{:go/pos {:name-pos [195 40]}} bufTransferToFixedLength 0)
+    ^{:go/apos {3 [196 12]} :go/pos {:dot [196 4] :lparen [196 8] :name-pos [196 5] :rparen [196 25]}} (.tag ^{:go/pos {:name-pos [196 2]}} in ^{:go/pos {:name-pos [196 9]}} p "ArrayBuffer")))
