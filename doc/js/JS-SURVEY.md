@@ -14,14 +14,16 @@ the revised options. §20, the refresh of 2026-12-10, restates the route (JSS29-
 JSS34 (a) and JSS35 (b), as recommended: eval and AOT go route (c), a core-shaped jsi, from JS4; JS1-JS3 first; Temporal is JS6T.
 
 **The user's rulings of 2026-12-11 (queue 663; doc/js/SPEC.md §12.5):** JSS36 (a), JSS37 (b), JSS38 (a), and on the read level
-JSS39 (a) (`CanBlockIsFalse` files not recorded: jsi's main agent can block), JSS40 (a) (test262's fixtures that read in neither goal
-are input to their tests, not read cases), JSS41 (a) (TypeScript's read judged by the verdict, accept or reject; accept-grammar n/a;
-the strip's invalid-js units count as passes) and JSS42 ((i) the strip's 127 decorator units n/a; (ii) its 49 other refusals built as a
-transform, those TypeScript itself rejects verdict agreements), as recommended. Then on the read level's last classes JSS43 (a) (the
-strip's invalid-ts refusals verdict agreements), JSS44 (a) (the 4 refusals whose tsc emit is invalid JavaScript n/a), JSS45 (c) (of
-the strip's 7 other known units, the 3 that depend on the module options built, the 4 early errors tsc does not report n/a) and JSS46
-(a) (TypeScript's cases judged and read at their options, `@target` and `@strict`, each option-driven judgment with a control; the 2
-JSDoc types typescript-go's parser rejects too n/a), as recommended.
+JSS39 (a) (`CanBlockIsFalse` files not recorded: jsi's main agent can block), JSS40 (a) (test262's fixtures that read in neither
+goal are input to their tests, not read cases), JSS41 (a) (TypeScript's read judged by the verdict, accept or reject; accept-grammar
+n/a; the strip's invalid-js units count as passes) and JSS42 ((i) the strip's 127 decorator units n/a; (ii) its 49 other refusals
+built as a transform, those TypeScript itself rejects verdict agreements), as recommended. Then on the read level's last classes
+JSS43 (a) (the strip's invalid-ts refusals verdict agreements), JSS44 (a) (the 4 refusals whose tsc emit is invalid JavaScript n/a),
+JSS45 (c) (of the strip's 7 other known units, the 3 that depend on the module options built, the 4 early errors tsc does not report
+n/a) and JSS46 (a) (TypeScript's cases judged and read at their options, `@target` and `@strict`, each option-driven judgment with a
+control; the 2 JSDoc types typescript-go's parser rejects too n/a), as recommended. Then on what those left JSS47 (a) (the 14
+`unicodeExtendedEscapes` units n/a, the port following typescript-go), JSS48 (a) (the 4 TS2880 units and the 2 `duplicatePackage`
+units n/a) and JSS49 (a) (the strip's 2 module-emit units n/a, as JSS44 (a)), as recommended.
 
 The user's scope (2026-12-01, condensed in the brief): "Javascript is a mixed bag: the browser side is a markup mess imho, while it
 is a thriving ecosystem for visually attractive pitches, supporting as a crop may yield funding. The server side is a dangerous

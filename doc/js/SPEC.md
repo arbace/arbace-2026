@@ -1786,11 +1786,25 @@ same day:
   case's `@target` (and the other options TS1501 and TS1503 depend on) and `@strict`, the reader runs at them, and every
   option-driven judgment has a control (the same case judged at ESNext, or without `@strict`, must disagree where tsc's option
   diagnostic applies); the 2 JSDoc types n/a (the port follows typescript-go); (b) all n/a as option errors. *Recommended: (a)*.
+- **JSS47 the 14 `unicodeExtendedEscapes` units** (accept-regex: their only expected error is TS1501 on the `u` flag at the case's
+  `@target` es5, which JSS46 (a)'s options do not reach: typescript-go's flag table has no `u` entry, and it has no ES5 target,
+  TS5108). (a) n/a: the port follows typescript-go, as JSS46 (a) ruled for the JSDoc types; (b) TypeScript 5's ES5 table ported
+  beside typescript-go's. *Recommended: (a)*.
+- **JSS48 the 6 manual units**: 4 expect TS2880 silenced by `ignoreDeprecations`, which typescript-go's parser raises whatever that
+  option says; 2 `duplicatePackage` units are outside the program by module resolution. (a) n/a: the first 4 as JSS47 (a), the 2
+  because module resolution is outside a reader's scope; (b) built. *Recommended: (a)*.
+- **JSS49 `:strip-module-emit`'s 2 units** (JSS45 (c)'s module options built; read in tsc's goal they are still rejected, tsc's own
+  emit invalid JavaScript: a `with` statement in what tsc emits as strict CommonJS, a top-level `using` in a script). (a) n/a, as
+  JSS44 (a); (b) lowered anyway. *Recommended: (a)*.
 
 **Ruled** (the user, 2026-12-11): **JSS43 (a)**: the strip's `invalid-ts` units are verdict agreements, as `invalid-js`'s are (so
 built since JSS42). **JSS44 (a)**: the 4 refusals whose tsc emit is invalid JavaScript are n/a (`:strip-tsc-emit`). **JSS45 (c)**:
 the 3 module-option units built, the 4 early errors tsc does not report n/a. **JSS46 (a)**: TypeScript's cases judged and read at
-their options, `@target` and `@strict`, each option-driven judgment with a control; the 2 JSDoc types n/a.
+their options, `@target` and `@strict`, each option-driven judgment with a control; the 2 JSDoc types n/a. Then, on the questions
+those left (the user, 2026-12-11, through main): **JSS47 (a)**: the 14 `unicodeExtendedEscapes` units n/a, the port following
+typescript-go (no `u` entry, no ES5 target). **JSS48 (a)**: the 4 TS2880 units n/a (typescript-go raises it whatever
+`ignoreDeprecations` says), the 2 `duplicatePackage` units n/a (module resolution is outside a reader's scope). **JSS49 (a)**:
+`:strip-module-emit`'s 2 units n/a, as JSS44 (a). Each reason in `test/js/ts-known.edn` cites its ruling.
 
 **As built: JSS43-JSS46** (queue 663, 2026-12-11). JSS43 (a) needed nothing: the strip's 39 `invalid-ts` refusals were verdict
 agreements since JSS42. JSS44 (a): the 4 refusals whose tsc emit is invalid JavaScript stay `:strip-known`, their reasons citing the
