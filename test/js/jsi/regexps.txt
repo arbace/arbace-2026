@@ -4,9 +4,10 @@
 # rxLiteral, rxAdvance, rxExec, rxResult, rxSticky and rxLastIndex: selfcheckregexp.ae's; str and fnArgs: selfcheckstring.ae's;
 # step, elems, ctorObj and constructWith: selfcheckarray.ae's; invoke and fnSeq... as their files say). Each EXPECTED is
 # written from ECMA-262 (the 2026 edition), each clause's algorithm applied by hand: own verdicts, no engine ran. The
-# matcher ([[RegExpMatcher]]) is JS6's: no case but builtin-exec-reaches-matcher reaches it, and the symbol methods are
-# driven by a user-defined exec (rxExec, a list of results; rxSticky, a sticky literal match that the harness does, not the
-# engine), as test262 drives them. A String outcome is spelled by its code units (\uXXXX outside printable ASCII).
+# matcher ([[RegExpMatcher]]) is JS6.1's, its cases regexp.txt's: here no case but builtin-exec-runs-matcher reaches it, and
+# the symbol methods are driven by a user-defined exec (rxExec, a list of results; rxSticky, a sticky literal match that the
+# harness does, not the engine), as test262 drives them. A String outcome is spelled by its code units (\uXXXX outside
+# printable ASCII).
 # Where ECMA-262 leaves a choice to the implementation the case says which: EscapeRegExpPattern escapes "/" outside a
 # class and keeps it inside one, and spells the line terminators \n, \r, \u2028, \u2029.
 
@@ -391,8 +392,8 @@ tostring-proto rx "toString" (rxProto) => "/(?:)/"
 tostring-own-source r = construct %RegExp% "a" ; defineOrThrow r "source" {value: "b", writable: true, enumerable: false, configurable: true} ; rx "toString" r => "/b/"
 
 # RegExpBuiltinExec (§22.2.7.2) up to the matcher: ToLength(lastIndex), the flags from [[OriginalFlags]], lastIndex past the
-# string's end giving null (and 0 for a global or sticky regexp); the one case past those steps aborts the run where the
-# matcher (JS6's) would start (later's abort, which the harness prints as a panic)
+# string's end giving null (and 0 for a global or sticky regexp); the one case past those steps runs the
+# matcher (JS6.1's; its cases are regexp.txt's)
 exec-global-past-end r = construct %RegExp% "a" "g" ; put r "lastIndex" 4 ; rx "exec" r "abc" => null
 exec-global-past-end-reset r = construct %RegExp% "a" "g" ; put r "lastIndex" 4 ; rx "exec" r "abc" ; get r "lastIndex" => 0
 exec-sticky-past-end r = construct %RegExp% "a" "y" ; put r "lastIndex" 9 ; rx "exec" r "abc" => null
@@ -417,7 +418,7 @@ exec-proto rx "exec" (rxProto) "a" => throws TypeError
 exec-primitive rx "exec" "a" "a" => throws TypeError
 exec-proxy-of-regexp r = construct %RegExp% "a" "g" ; rx "exec" (proxy r (object)) "a" => throws TypeError
 exec-own-flags-ignored r = construct %RegExp% "a" "g" ; createData r "global" false ; put r "lastIndex" 5 ; rx "exec" r "ab" ; get r "lastIndex" => 0
-builtin-exec-reaches-matcher rx "exec" (construct %RegExp% "a") "abc" => panic: aborted: JS6: RegExp's matcher
+builtin-exec-runs-matcher get (rx "exec" (construct %RegExp% "a") "cab") "index" => 1
 
 # RegExp.prototype.test ( S ) (§22.2.6.16) and RegExpExec (§22.2.7.1): a callable exec called with this and S, its result
 # an Object or null
@@ -702,7 +703,8 @@ advance-past-end rxAdvance "a" 5 true => 6
 advance-large rxAdvance "" 9007199254740990 true => 9007199254740991
 
 # String.prototype.match, matchAll and search (§22.1.3.13, .14, .22): the argument's symbol method when it is an Object
-# that has one, else RegExpCreate and the new regexp's method (here replaced on %RegExp.prototype%, the matcher being JS6's)
+# that has one, else RegExpCreate and the new regexp's method (here replaced on %RegExp.prototype%; the matcher's cases are
+# regexp.txt's)
 strre-match-desc gopd %String.prototype% "match" => {value: <Function>, writable: true, enumerable: false, configurable: true}
 strre-match-length get (get %String.prototype% "match") "length" => 1
 strre-match-name get (get %String.prototype% "match") "name" => "match"
