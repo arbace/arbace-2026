@@ -7,9 +7,9 @@
  {:id :js6
   :title "JS6's RegExp and Date"
   :kind :pending
-  :why "RegExp's matcher and Date run at JS6 (typeof/native-call.js reads typeof Date, an unresolvable global until then: \"undefined\", no note); QuickJS's test_builtin.js:test_line_column_numbers, by JSS37 (b), with test_date and test_regexp: it reads its errors' lineNumber, columnNumber and stack, QuickJS's own properties, none of ECMA-262's; a run whose harness file reaches RegExp's matcher or Date before the test (JS5.9: test/harness's testIntl-getLocaleBaseName.js, testIntl.js's regular expressions)"
-  :decided "§11.1, §11.7.4; test_line_column_numbers: the user's ruling JSS37 (b), 2026-12-11 (doc/js/SPEC.md §12.5)"
-  :match [#"^JS6: " #"^expected completed, threw Test262Error: typeof Date === \"function\" " #", in test_line_column_numbers$"
+  :why "RegExp's matcher and Date run at JS6 (typeof/native-call.js reads typeof Date, an unresolvable global until then: \"undefined\", no note); QuickJS's test_builtin.js:test_date and test_regexp, by JSS37 (b); a run whose harness file reaches RegExp's matcher or Date before the test (JS5.9: test/harness's testIntl-getLocaleBaseName.js, testIntl.js's regular expressions)"
+  :decided "§11.1, §11.7.4; QuickJS's test_date and test_regexp: the user's ruling JSS37 (b), 2026-12-11 (doc/js/SPEC.md §12.5)"
+  :match [#"^JS6: " #"^expected completed, threw Test262Error: typeof Date === \"function\" "
           #"^expected completed, harness [^ ]+ aborted: JS6: "]}
  {:id :caller-extension
   :title "a sloppy function's own \"caller\", an extension Arbace does not make"
@@ -35,4 +35,10 @@
   :why "test_weak_ref asserts w1.deref() === undefined right after `o = null`, with no gc between: QuickJS frees by reference counting at once. ECMA-262 forbids it: WeakRef.prototype.deref calls AddToKeptObjects (§9.10.3), so the target deref returned earlier in the same synchronous run stays alive until ClearKeptObjects at the job's end (§9.10.2 KeepDuringJob, §9.10.1 liveness); jsi returns the object, as ECMA-262 requires"
   :decided "the user's ruling JSS51 (a), 2026-12-11 (doc/js/SPEC.md §12.5): n/a, out of the completeness denominator: the test asserts what ECMA-262's KeepDuringJob forbids, which holds only under QuickJS's reference counting; raised at JS5.8, where JSS37 (b) had counted test_weak_ref among the functions that pass at JS5's exit"
   :match [#", in test_weak_ref$"]}
+ {:id :quickjs-line-column
+  :title "QuickJS's test_builtin.js:test_line_column_numbers: its errors' lineNumber, columnNumber and stack, QuickJS's own properties"
+  :kind :na
+  :why "test_line_column_numbers asserts e.lineNumber and e.columnNumber of errors from eval'd code, function definitions and operators, and check_error_pos splits e.stack for \":LINE:COLUMN\"; ECMA-262 defines none of the three on errors or functions (the error-stacks proposal is stage 1), so jsi's errors have none and the first read of one throws a TypeError"
+  :decided "the user's ruling JSS53 (a), 2026-12-11 (doc/js/SPEC.md §12.5): n/a, out of the completeness denominator, as JSS50 (a)'s test_json: lineNumber, columnNumber and stack are outside ECMA-262; not built at JS6; raised at JS5.9, where JSS37 (b) had put it with JS6's test_date and test_regexp"
+  :match [#", in test_line_column_numbers$"]}
 ]

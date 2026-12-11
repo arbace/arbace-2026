@@ -5,7 +5,9 @@
 # test/js/check-eval.edn (test262:PATH, and test262-strict:PATH too when the file runs in both modes: no flag raw, noStrict,
 # onlyStrict or module), or is outside by a named rule, the first that applies:
 #   not-a-test       not a .js file (test262's runners take *.js: JSON modules, binary and text fixtures, and one test file
-#                    upstream left without its extension)
+#                    upstream left without its extension,
+#                    language/statements/using/initializer-disposed-at-end-of-each-iteration-of-forofstatementjs: out by the
+#                    user's ruling JSS52 (a), as test262's own runners leave it)
 #   fixture          a *_FIXTURE.js file (input to its tests)
 #   out-of-scope     a feature of test/js/features.edn's :out-of-scope (stage 3, JSS7 (a))
 #   pending-Temporal a feature of its :pending (Temporal, JS6T's, JSS35 (b))
@@ -69,7 +71,7 @@ cd "$t262"
         if (why == "" && (p ~ /^test\/built-ins\/Date\// || p ~ /^test\/annexB\/built-ins\/Date\//)) why = "Date"
         if (why == "" && has(FLAGS, "CanBlockIsFalse")) why = "CanBlockIsFalse"
       }
-      if (why != "") { OUT[d, why]++; if (why == "not-a-test" && p !~ /_FIXTURE/ && p ~ /\/[^\/.]+js$/) print "census: not a .js file, read as not a test: " p > "/dev/stderr"; next }
+      if (why != "") { OUT[d, why]++; if (why == "not-a-test" && p !~ /_FIXTURE/ && p ~ /\/[^\/.]+js$/) print "census: not a .js file, out by JSS52 (a) (test262 runs only *.js): " p > "/dev/stderr"; next }
       one = has(FLAGS, "raw") || has(FLAGS, "noStrict") || has(FLAGS, "onlyStrict") || has(FLAGS, "module")
       want1 = "test262:" p; want2 = "test262-strict:" p
       ok = (want1 in ROW) && (one ? !(want2 in ROW) : (want2 in ROW))

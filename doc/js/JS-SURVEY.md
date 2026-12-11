@@ -24,7 +24,9 @@ n/a) and JSS46 (a) (TypeScript's cases judged and read at their options, `@targe
 control; the 2 JSDoc types typescript-go's parser rejects too n/a), as recommended. Then on what those left JSS47 (a) (the 14
 `unicodeExtendedEscapes` units n/a, the port following typescript-go), JSS48 (a) (the 4 TS2880 units and the 2 `duplicatePackage`
 units n/a) and JSS49 (a) (the strip's 2 module-emit units n/a, as JSS44 (a)), as recommended. Then on JS5.8's two JSS50 (a) and
-JSS51 (a) (QuickJS's `test_json` reading `stack` and `test_weak_ref` asserting reference counting, both n/a), as recommended.
+JSS51 (a) (QuickJS's `test_json` reading `stack` and `test_weak_ref` asserting reference counting, both n/a), as recommended. Then
+on JS5.9's two JSS52 (a) (the `using` test without its `.js` extension out, as test262's runners leave it) and JSS53 (a) (QuickJS's
+`test_line_column_numbers` n/a, as JSS50 (a)), as recommended.
 
 The user's scope (2026-12-01, condensed in the brief): "Javascript is a mixed bag: the browser side is a markup mess imho, while it
 is a thriving ecosystem for visually attractive pitches, supporting as a crop may yield funding. The server side is a dangerous

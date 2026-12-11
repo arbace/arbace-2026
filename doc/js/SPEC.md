@@ -1810,6 +1810,10 @@ same day:
   whose name ends in `js` without the dot, so test262's runners, which take `*.js` files (its INTERPRETING.md), never run it;
   JS5.9's census leaves it out as not a test. (a) out, as test262's own runners leave it: the census's rule stands; (b) planned by
   hand as a test under its upstream name. *Recommended: (a)*.
+- **JSS53 QuickJS's `test_line_column_numbers`** (1 row, `:js6` by JSS37 (b)): it asserts its errors' `lineNumber` and
+  `columnNumber` and reads `stack` for `:line:col` (`check_error_pos`), QuickJS's own properties, none of ECMA-262's: the same
+  ground as JSS50 (a)'s `test_json`. (a) n/a, as JSS50 (a); (b) stays `:js6`, built at JS6 as a host extension in QuickJS's format
+  (the three properties on every error, positions from the parser). *Recommended: (a)*: JS6 then needs no ruling before it starts.
 
 **Ruled** (the user, 2026-12-11): **JSS43 (a)**: the strip's `invalid-ts` units are verdict agreements, as `invalid-js`'s are (so
 built since JSS42). **JSS44 (a)**: the 4 refusals whose tsc emit is invalid JavaScript are n/a (`:strip-tsc-emit`). **JSS45 (c)**:
@@ -1822,6 +1826,10 @@ typescript-go (no `u` entry, no ES5 target). **JSS48 (a)**: the 4 TS2880 units n
 user, 2026-12-11, through main): **JSS50 (a)**: QuickJS's `test_json` row n/a (`stack` is outside ECMA-262, `error-stack-accessor`
 stage 3 as the decorators). **JSS51 (a)**: QuickJS's `test_weak_ref` row n/a (it asserts what KeepDuringJob forbids; it holds only
 under QuickJS's reference counting). Both classes, `:quickjs-error-stack` and `:quickjs-refcount`, are `:na`, citing the ruling.
+Then on JS5.9's two (the user, 2026-12-11, through main): **JSS52 (a)**: the `using` test without its `.js` extension stays out, as
+test262's own runners leave it; `test/js/census.bash` names the ruling. **JSS53 (a)**: QuickJS's `test_line_column_numbers` row n/a,
+as JSS50 (a) (`lineNumber`, `columnNumber` and `stack` are outside ECMA-262), not built at JS6: its class `:quickjs-line-column`,
+`:na`, cites the ruling, and `:js6` no longer holds it.
 
 **As built: JSS43-JSS46** (queue 663, 2026-12-11). JSS43 (a) needed nothing: the strip's 39 `invalid-ts` refusals were verdict
 agreements since JSS42. JSS44 (a): the 4 refusals whose tsc emit is invalid JavaScript stay `:strip-known`, their reasons citing the
