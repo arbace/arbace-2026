@@ -47,6 +47,9 @@
 # JS6.1 (RegExp's matcher) added, by the same rule, the runs of the 3 families its matcher brought a first passing run to
 # (annexB/language/literals, built-ins/RegExp/CharacterClassEscapes and built-ins/RegExp/dotall): 6 IDs; its controls are the
 # selfcheck's.
+# JS6.2 (RegExp's features in the record) added, by the same rule, the runs of the 6 families its features brought a first
+# passing run to (built-ins/RegExp's escape, lookBehind, match-indices, named-groups, regexp-modifiers and unicodeSets): 12 IDs;
+# its controls are the selfcheck's.
 own:call-depth
 own:classes
 own:closures
@@ -322,7 +325,13 @@ test262-strict:test/built-ins/RegExp/15.10.2.15-6-1.js
 test262-strict:test/built-ins/RegExp/CharacterClassEscapes/character-class-digit-class-escape-positive-cases.js
 test262-strict:test/built-ins/RegExp/Symbol.species/length.js
 test262-strict:test/built-ins/RegExp/dotall/without-dotall-unicode.js
+test262-strict:test/built-ins/RegExp/escape/cross-realm.js
+test262-strict:test/built-ins/RegExp/lookBehind/alternations.js
+test262-strict:test/built-ins/RegExp/match-indices/indices-array-element.js
+test262-strict:test/built-ins/RegExp/named-groups/duplicate-names-exec.js
 test262-strict:test/built-ins/RegExp/prototype/15.10.6.js
+test262-strict:test/built-ins/RegExp/regexp-modifiers/add-dotAll-does-not-affect-alternatives-outside.js
+test262-strict:test/built-ins/RegExp/unicodeSets/generated/character-class-difference-character-class-escape.js
 test262-strict:test/built-ins/RegExpStringIteratorPrototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/RegExpStringIteratorPrototype/next/custom-regexpexec-call-throws.js
 test262-strict:test/built-ins/Set/Symbol.species/length.js
@@ -790,7 +799,13 @@ test262:test/built-ins/RegExp/15.10.2.15-6-1.js
 test262:test/built-ins/RegExp/CharacterClassEscapes/character-class-digit-class-escape-positive-cases.js
 test262:test/built-ins/RegExp/Symbol.species/length.js
 test262:test/built-ins/RegExp/dotall/without-dotall-unicode.js
+test262:test/built-ins/RegExp/escape/cross-realm.js
+test262:test/built-ins/RegExp/lookBehind/alternations.js
+test262:test/built-ins/RegExp/match-indices/indices-array-element.js
+test262:test/built-ins/RegExp/named-groups/duplicate-names-exec.js
 test262:test/built-ins/RegExp/prototype/15.10.6.js
+test262:test/built-ins/RegExp/regexp-modifiers/add-dotAll-does-not-affect-alternatives-outside.js
+test262:test/built-ins/RegExp/unicodeSets/generated/character-class-difference-character-class-escape.js
 test262:test/built-ins/RegExpStringIteratorPrototype/Symbol.toStringTag.js
 test262:test/built-ins/RegExpStringIteratorPrototype/next/custom-regexpexec-call-throws.js
 test262:test/built-ins/Set/Symbol.species/length.js

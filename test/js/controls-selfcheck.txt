@@ -488,3 +488,9 @@ _check/rxm-lookbehind-backward regexp:lb-greedy-backward self
 _check/rxm-first-alternative regexp:alt-order-not-length self
 _check/rxm-strings-longest-first regexp:v-strings-longest-first self
 _check/rxm-bound regexp:bound-exponential self
+# RegExp's features (JS6.2; SPEC §13's controls): a modifier's flag applied outside its group, and a duplicate name's
+# groups value taken from the alternative that did not match: each must fail.
+_control/rxm-modifier-leaks regexp:mod-i-scope expect [0 "AB"]
+_control/rxm-duplicate-name-unmatched regexp:grp-duplicate-second expect [["a" undefined]]
+_check/rxm-modifier-scoped regexp:mod-i-scope self
+_check/rxm-duplicate-name-matched regexp:grp-duplicate-second self

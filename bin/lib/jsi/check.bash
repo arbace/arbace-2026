@@ -25,7 +25,8 @@
 # directories; since JS5.9 test/harness, the harness's own tests: every file of the four in a row or out by a rule,
 # test/js/census.bash). Each
 # file's runs planned from its metadata (bin/repr-js corpus list's test262.tsv, the includes from its front matter) as §11.7.1 and
-# §11.7.4 say: out of scope (test/js/features.edn) not recorded; a JS6 feature's (RegExp's and Date's) a :skip row (no JS5
+# §11.7.4 say: out of scope (test/js/features.edn) not recorded; a JS6 feature's (Date's and Intl's, and since JS6.2 of
+# RegExp's only the property escapes, JS6.3's) a :skip row (no JS5
 # rule is left: each slice retired its own, JS5.9 the plan's last notes; a module file runs in mode module, its includes as
 # scripts first, a resolution negative judged by its load's or link's error; a CanBlockIsFalse file not recorded: jsi's
 # main agent can block, JSS39 (a)); else its runs (both modes, onlyStrict, noStrict, raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
@@ -86,7 +87,7 @@ jsi_check_plan() {
     BEGIN { n = split(oos, o, ","); for (i = 1; i <= n; i++) OOS[o[i]] = 1
             k = split(bi, bs, " "); for (i = 1; i <= k; i++) BI["test/" bs[i] "/"] = 1
             m = split(ex, e, " "); for (i = 1; i <= m; i++) EX["test/language/" e[i] "/"] = 1
-            js6 = "^(regexp-.*|RegExp.*|String.prototype.matchAll|Date.*|Intl.*|Temporal)$" }
+            js6 = "^(regexp-unicode-property-escapes|Date.*|Intl.*|Temporal)$" }
     /^#/ { next }
     $2 != "test" { next }
     { p = $1; g = $3; neg = $4; ntype = $5; f = $7; fl = $8
