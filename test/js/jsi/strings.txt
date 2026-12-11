@@ -7,7 +7,7 @@
 # outcome is spelled by its code units (\uXXXX outside printable ASCII). Where ECMA-262 leaves a choice to the
 # implementation the case says which: localeCompare compares the two strings' NFC forms by code units (no ECMA-402), and a
 # result longer than 2^30 code units is a RangeError (§6.1.4's limit is the implementation's). match, matchAll and search
-# are JS6's (they call RegExpCreate): no case here.
+# call RegExpCreate: their cases are regexps.txt's and, over the matcher (JS6.1), regexp.txt's.
 
 # String ( value ) (§22.1.1.1): called, ToString and a Symbol's SymbolDescriptiveString; with new, a String exotic object
 ctor-call-none call %String% undefined => ""

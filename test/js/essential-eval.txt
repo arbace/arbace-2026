@@ -44,6 +44,9 @@
 # atomicsHelper.js, nor one that calls $262.agent or setTimeout), every control's subject, jsi's own run cases and QuickJS's
 # passing tests: 983 IDs (981 before; test/harness's 2 added, and in 29 families an earlier file that JS5 made pass, or one
 # under 20 ms in that run, in place of the slices' picks).
+# JS6.1 (RegExp's matcher) added, by the same rule, the runs of the 3 families its matcher brought a first passing run to
+# (annexB/language/literals, built-ins/RegExp/CharacterClassEscapes and built-ins/RegExp/dotall): 6 IDs; its controls are the
+# selfcheck's.
 own:call-depth
 own:classes
 own:closures
@@ -87,6 +90,7 @@ test262-strict:test/annexB/built-ins/unescape/argument_bigint.js
 test262-strict:test/annexB/language/comments/multi-line-html-close.js
 test262-strict:test/annexB/language/eval-code/direct/script-decl-lex-no-collision.js
 test262-strict:test/annexB/language/expressions/assignment/dstr/array-pattern-emulates-undefined.js
+test262-strict:test/annexB/language/literals/regexp/class-escape.js
 test262-strict:test/annexB/language/statements/class/subclass/superclass-emulates-undefined.js
 test262-strict:test/built-ins/AggregateError/cause-property.js
 test262-strict:test/built-ins/AggregateError/prototype/constructor.js
@@ -315,7 +319,9 @@ test262-strict:test/built-ins/Reflect/preventExtensions/always-return-true-from-
 test262-strict:test/built-ins/Reflect/set/call-prototype-property-set.js
 test262-strict:test/built-ins/Reflect/setPrototypeOf/length.js
 test262-strict:test/built-ins/RegExp/15.10.2.15-6-1.js
+test262-strict:test/built-ins/RegExp/CharacterClassEscapes/character-class-digit-class-escape-positive-cases.js
 test262-strict:test/built-ins/RegExp/Symbol.species/length.js
+test262-strict:test/built-ins/RegExp/dotall/without-dotall-unicode.js
 test262-strict:test/built-ins/RegExp/prototype/15.10.6.js
 test262-strict:test/built-ins/RegExpStringIteratorPrototype/Symbol.toStringTag.js
 test262-strict:test/built-ins/RegExpStringIteratorPrototype/next/custom-regexpexec-call-throws.js
@@ -553,6 +559,7 @@ test262:test/annexB/language/eval-code/direct/block-decl-nostrict.js
 test262:test/annexB/language/expressions/assignment/dstr/array-pattern-emulates-undefined.js
 test262:test/annexB/language/function-code/block-decl-func-block-scoping.js
 test262:test/annexB/language/global-code/block-decl-global-block-scoping.js
+test262:test/annexB/language/literals/regexp/class-escape.js
 test262:test/annexB/language/statements/class/subclass/superclass-emulates-undefined.js
 test262:test/built-ins/AggregateError/cause-property.js
 test262:test/built-ins/AggregateError/prototype/constructor.js
@@ -780,7 +787,9 @@ test262:test/built-ins/Reflect/preventExtensions/always-return-true-from-ordinar
 test262:test/built-ins/Reflect/set/call-prototype-property-set.js
 test262:test/built-ins/Reflect/setPrototypeOf/length.js
 test262:test/built-ins/RegExp/15.10.2.15-6-1.js
+test262:test/built-ins/RegExp/CharacterClassEscapes/character-class-digit-class-escape-positive-cases.js
 test262:test/built-ins/RegExp/Symbol.species/length.js
+test262:test/built-ins/RegExp/dotall/without-dotall-unicode.js
 test262:test/built-ins/RegExp/prototype/15.10.6.js
 test262:test/built-ins/RegExpStringIteratorPrototype/Symbol.toStringTag.js
 test262:test/built-ins/RegExpStringIteratorPrototype/next/custom-regexpexec-call-throws.js

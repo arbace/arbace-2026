@@ -470,3 +470,21 @@ _check/erm-for-of-return-after erm:erm-for-of-break-before-return self
 _check/erm-for-head-after-loop erm:erm-for-head self
 _check/erm-await-using-null-awaits erm:erm-await-using-null-awaits self
 _check/erm-move erm:erm-ds-move self
+# RegExp's matcher (JS6.1's cases, test/js/jsi/regexp.txt): each judged against the value a matcher that departs from ECMA-262
+# gives (RepeatMatcher's empty check left out, the captures not reset at an iteration, Canonicalize without u taken as simple
+# case folding, a lookbehind matched forward, the longest alternative taken, a v class's strings shortest first, the bound not
+# applied): each must fail. The `_check/` lines: the subjects judged against their own EXPECTED.
+_control/rxm-no-empty-check regexp:empty-capture-undone expect [0 "" ""]
+_control/rxm-captures-not-reset regexp:reset-alternatives expect [0 "ab" "a"]
+_control/rxm-fold-without-u regexp:ic-long-s expect [0 "\u017F"]
+_control/rxm-lookbehind-forward regexp:lb-greedy-backward expect [4 "" "105" "3"]
+_control/rxm-longest-alternative regexp:alt-order-not-length expect [0 "abc"]
+_control/rxm-strings-shortest-first regexp:v-strings-longest-first expect [0 "a"]
+_control/rxm-no-bound regexp:bound-exponential expect null
+_check/rxm-empty-check regexp:empty-capture-undone self
+_check/rxm-captures-reset regexp:reset-alternatives self
+_check/rxm-fold-with-u-only regexp:ic-long-s self
+_check/rxm-lookbehind-backward regexp:lb-greedy-backward self
+_check/rxm-first-alternative regexp:alt-order-not-length self
+_check/rxm-strings-longest-first regexp:v-strings-longest-first self
+_check/rxm-bound regexp:bound-exponential self
