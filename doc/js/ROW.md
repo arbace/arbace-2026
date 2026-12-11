@@ -169,9 +169,10 @@ row not passing in `:js6`; completeness 73.77, maturity 79.2, independence 80.0.
 ## 5. Questions
 
 JSS43-JSS46 answered this file's questions of queue 663, JSS47-JSS49 the three they left, and JSS50-JSS51 JS5.8's two (the user,
-2026-12-11): `:accept-regex` (14) n/a (JSS47 (a), the port follows typescript-go), `:manual` (6) n/a (JSS48 (a)), `:strip-module-emit`
-(2) n/a (JSS49 (a)), `:quickjs-error-stack` and `:quickjs-refcount` (1 each) n/a (JSS50 (a), JSS51 (a)). The read and print cells are
-at 100; the row's remaining points are the eval cell's `:js6` (JS6) and the AOT cell (JS9); `:js5` is empty since JS5.8.
+2026-12-11): `:accept-regex` (14) n/a (JSS47 (a), the port follows typescript-go), `:manual` (6) n/a (JSS48 (a)),
+`:strip-module-emit` (2) n/a (JSS49 (a)), `:quickjs-error-stack` and `:quickjs-refcount` (1 each) n/a (JSS50 (a), JSS51 (a)). The
+read and print cells are at 100; the row's remaining points are the eval cell's `:js6` (JS6) and the AOT cell (JS9); `:js5` is empty
+since JS5.8.
 
 Left:
 
