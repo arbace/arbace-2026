@@ -263,3 +263,21 @@ _check/gen-throw-missing generators:delegate-throw-missing-closes self
 _check/gen-done-result-realm generators:realm-done-result self
 _check/gen-collected generators:coro-collected self
 _check/gen-release-no-finally generators:coro-release-no-finally self
+_control/prom-thenable-no-extra-tick promise:resolve-thenable-tick expect "1,a,2,3"
+_control/prom-all-resolved-early promise:all-sync-element-counted expect "10,"
+_control/prom-close-after-next-throw promise:all-iterator-next-throws-no-close expect "return,rejected n"
+_control/prom-job-caller-realm promise:jobs-handler-other-realm expect "reaction@0"
+_control/prom-job-throw-ignored promise:jobs-job-throw-log expect "reaction@0,reaction@0"
+_control/async-wrapped-one-tick async:tick-await-wrapped-promise expect "a,v,b,c"
+_control/async-await-realm-function async:realm-await-other-promise expect "thenable@0,reaction@0,reaction@0"
+_control/async-collected-kept async:coro-collected expect 200
+_control/async-release-runs-finally async:coro-release-no-finally expect "number"
+_check/prom-thenable-tick promise:resolve-thenable-tick self
+_check/prom-all-counted promise:all-sync-element-counted self
+_check/prom-no-close-after-next-throw promise:all-iterator-next-throws-no-close self
+_check/prom-job-handler-realm promise:jobs-handler-other-realm self
+_check/prom-job-throw promise:jobs-job-throw-log self
+_check/async-wrapped-ticks async:tick-await-wrapped-promise self
+_check/async-await-realm async:realm-await-other-promise self
+_check/async-collected async:coro-collected self
+_check/async-release-no-finally async:coro-release-no-finally self
