@@ -4,8 +4,9 @@
 ;; fails) and the strip (TypeScript printed as JavaScript). A class takes the entries of its :known file under its :key whose reason
 ;; one of its :match finds, the first class that does; the adapter writes each entry's class into test/js/print-reap.edn, which
 ;; bin/reap reads (:asm-counts, the class the record names). A stripped print JavaScript rejects where tsc reports a code that
-;; test/js/ts-invalid-js.edn pairs with the rejection (the check's invalid-js) is a pass (JSS41 (a), the user 2026-12-11). Read with
-;; the Clojure reader.
+;; test/js/ts-invalid-js.edn pairs with the rejection (the check's invalid-js) is a pass (JSS41 (a), the user 2026-12-11), and so is a
+;; refusal of both strippers tsc rejects with a code its :strip pairs (invalid-ts, JSS42: a verdict agreement, listed under
+;; test/js/ts-strip-errors.edn's :invalid-ts). Read with the Clojure reader.
 [
  {:id :strip-decorator
   :title "a decorator or an auto-accessor the legacy __decorate emit cannot express"
@@ -15,20 +16,20 @@
   :why "the strip lowers decorators as experimentalDecorators' legacy emit (__decorate after the class, doc/js/SPEC.md §9.5); TC39's decorators on class expressions, anonymous classes, private members, static blocks and auto-accessors (accessor, which JS1 does not read) have no form in it: both strippers refuse them with a StripError"
   :decided "JSS42, the user 2026-12-11: of the strip's 176 strip-errors, the 127 decorator units (auto-accessors and decorators the legacy __decorate emit cannot express) are :na"
   :match [#"^an auto-accessor \(accessor\)" #"^decorators (on|in) " #"^a decorated private member" #"^a decorator that names a private member"]}
- {:id :strip-transform
-  :title "a construct the strip does not lower yet"
+ {:id :strip-tsc-emit
+  :title "a refusal of both strippers where tsc reports no error and its own emit is invalid JavaScript"
   :kind :deferred
-  :known "test/js/ts-strip-errors.edn"
-  :key :strip-errors
-  :why "parameter properties with patterns, destructuring or specifier exports and export = in a namespace, an export of an import declaration, an enum member's computed name, a 'use strict' directive over non-simple parameters, an import call with other arguments, an accessor without a body: tsc lowers each, the strip refuses it with a StripError"
-  :decided "JSS42, the user 2026-12-11: the strip's other 49 strip-errors will be built as a transform, :deferred"
-  :match [#"."]}
+  :known "test/js/ts-known.edn"
+  :key :strip-known
+  :why "a 'use strict' directive over non-simple parameters at the case's @target es2015 (ES2016's early error, which tsc reports only for es2016 and later) and import() with no or three arguments (tsc's TS1450 a message, not an error): tsc emits them unchanged, so its own output is JavaScript that today's engines reject; no lowering is tsc's to copy"
+  :decided "JSS42 (ii), the user 2026-12-11, asks the 49 built, 'use strict' classed first; these 4 are neither a construct tsc rejects nor one it lowers: :deferred (doc/js/ROW.md, the questions)"
+  :match [#"^refused by both strippers"]}
  {:id :strip-known
   :title "a stripped print JavaScript rejects where tsc reports no paired code"
   :kind :deferred
   :known "test/js/ts-known.edn"
   :key :strip-known
-  :why "the unit's stripped print holds an ECMAScript early error (a redeclared catch binding, a with or a top-level using in what the strip leaves a strict module or a script, import defer, ...) and tsc's baseline reports nothing for it, or another construct, so the invalid-js judge cannot pass it (doc/js/SPEC.md §9.6)"
-  :decided "doc/js/SPEC.md §9.6 (test/js/ts-known.edn's :strip-known); not named by JSS41 (a) or JSS42: :deferred (doc/js/ROW.md, the questions)"
+  :why "the unit's stripped print holds an ECMAScript early error tsc does not report as such: a redeclared catch binding, a name declared twice, a return in a top-level with, an export declaration in a namespace, and three where tsc's module format (CommonJS) or module detection makes the file sloppy or a module where the strip's import-or-export rule does not (the 5 in import defer are classed out of scope by the check since queue 663)"
+  :decided "doc/js/SPEC.md §9.6 (test/js/ts-known.edn's :strip-known); the brief of queue 663 asked the 7 fixed by the strip choosing script or module as tsc does, which covers 3 of them at most and needs the cases' options (doc/js/SPEC.md §12.5, As built): :deferred (doc/js/ROW.md, the questions)"
   :match [#"."]}
 ]

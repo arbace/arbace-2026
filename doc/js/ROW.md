@@ -45,7 +45,7 @@ classes' sum:
   `rejected-all/...`.
 - `test/js/print-reap.edn` has a row `roundtrip/CORPUS` for each corpus's cases that read (every verdict `.../read`). Each of these
   was printed `:full` byte for byte and `:lines` read back to the same forms, or the check would fail. It has a row
-  `strip/typescript` for the strip's passes: `pass`, plus `invalid-js` (JSS41 (a)). It also has a row `strip/ID` for each of the
+  `strip/typescript` for the strip's passes: `pass`, plus `invalid-js` (JSS41 (a)) and `invalid-ts` (JSS42). It also has a row `strip/ID` for each of the
   strip's known units (`ts-known.edn`'s `:strip-known`) and each refused unit (`test/js/ts-strip-errors.edn`).
 
 A class takes the entries of its `:known` file under its `:key` whose reason one of its `:match` finds and whose id every
@@ -60,43 +60,47 @@ adapter holds the counts together:
 `--check` requires all of this, plus the two files equal to their regeneration. It also requires the three controls of
 `test/js/controls-reap-rows.edn` to be caught, each a change that `--check` must catch:
 
-- `:class-removed`: a class removed;
+- `:class-removed`: a class removed (the class of `ts-known.edn`'s first entry: `read-known.edn` is empty since JSS40 (a));
 - `:record-changed`: one of test262's passes recorded as `fail/read`;
 - `:list-shrunk`: a strip-error unit dropped from the list.
 
-The record holds no per-unit list of the strip's refusals, only their count. `test/js/ts-strip-errors.edn` names the 176 units with
-their StripError messages so that JSS42 can be applied unit by unit. It was made from a passing run of `bin/repr-js check typescript`
-at `71c65478f`, whose counts are equal to the record's. It is a vector of pairs: one case has two units named `file3.ts`. Until the
-check writes the list itself, a run whose refusals change must be carried into it by hand, and `--check` catches a size that
-differs from the record's.
+The record holds only the strip's counts. `test/js/ts-strip-errors.edn` names the units: `bin/repr-js check typescript --record`
+writes it from the passing run that writes the record (queue 663). `:strip-errors` holds the 127 units both strippers refuse and tsc
+accepts, each with its StripError message. `:invalid-ts` holds the 39 refusals of a construct tsc rejects, each with its message and
+the paired code. The lists are vectors because one case has two units named `file3.ts`. `--check` catches a list whose size differs
+from the record's.
 
 ## 3. The classes and the rulings they cite
 
-The user's rulings of 2026-12-11 on the read level, which later work will put into `bin/repr-js check`, classed here meanwhile:
+Queue 663 put the user's rulings of 2026-12-11 into `bin/repr-js check`, its TypeScript reader and its strip (doc/js/SPEC.md §12.5,
+"As built: the read level's rulings"). The classes left:
 
 | ruling | cases | class (file) | kind | before -> after |
 |---|---|---|---|---|
 | JSS39 (a): `CanBlockIsFalse` files not recorded | eval: none recorded already; read: the files read in both goals, host-independent | none | - | 0 -> 0 |
-| JSS40 (a): test262's fixtures are input to their tests | 30 fixtures of `read-known.edn` | `:fixture` (read) | `:na` | 30 deferred -> 30 n/a |
-| JSS41 (a): TypeScript's read judged by the verdict | accept-grammar 49 | `:accept-grammar` (read) | `:na` | 49 deferred -> 49 n/a |
-| | reject-othercode 105, passes once the check's judge changes | `:reject-othercode` (read) | `:deferred` | 105 deferred (to pass) |
-| | reject-es 33, accept-regex 16, manual 6, to fix or class | `:reject-es`, `:accept-regex`, `:manual` (read) | `:deferred` | 55 deferred |
-| | the strip's invalid-js 449 | passes (print) | - | 449 non-passes -> 449 passes |
-| JSS42: the strip's 176 strip-errors | 127 decorator units (auto-accessors; decorators on class expressions, anonymous classes, private members, a static block; a decorator naming a private member) | `:strip-decorator` (print) | `:na` | 127 deferred -> 127 n/a |
-| | the other 49, to be built as a transform | `:strip-transform` (print) | `:deferred` | 49 deferred |
+| JSS40 (a): test262's fixtures are input to their tests | 30 fixtures | none: the check's rule (the record's `:classed` "fixture") | - | 30 n/a -> no cases |
+| JSS41 (a): TypeScript's read judged by the verdict | accept-grammar 49 | `:accept-grammar` (read) | `:na` | 49 n/a -> 49 n/a |
+| | reject-othercode 105, reject-es 33 | passes (the verdict rule) | - | 138 deferred -> 138 passes |
+| | reject-stricter 12 | 9 fixed (JS2's ports, the pretty baselines read); 3 `:reject-stricter` (read) | `:deferred` | 12 deferred -> 3 deferred |
+| | accept-regex 16 | 1 fixed (TS1538); 15 `:accept-regex` (read), the case's `@target` | `:deferred` | 16 deferred -> 15 deferred |
+| | manual 6 | `:manual` (read) | `:deferred` | 6 deferred -> 6 deferred |
+| | the strip's invalid-js | passes (print) | - | 449 -> 455 passes (6 new, from the reader's fixes) |
+| JSS42: the strip's 176 strip-errors | 127 decorator units | `:strip-decorator` (print) | `:na` | 127 n/a -> 127 n/a |
+| | 39 constructs tsc rejects | passes, `invalid-ts` (the check's `:strip` pairs) | - | 39 deferred -> 39 passes |
+| | 6 destructuring exports in a namespace | passes (the strip's transform) | - | 6 deferred -> 6 passes |
+| | 4 whose tsc emit is invalid JavaScript | `:strip-tsc-emit` (print) | `:deferred` | 4 deferred -> 4 deferred |
+| `:strip-known` (no ruling) | 5 in `import defer` | none: the check classes them out of scope (the record's `:classed` "import-defer") | - | 5 deferred -> no cases |
+| | the other 7 | `:strip-known` (print) | `:deferred` | 7 deferred -> 7 deferred |
 
-Two classes are named by no ruling, so both are `:deferred` (§5):
-
-- `:reject-stricter`, read, 12 units. These are rejected where the baseline has no parse error.
-- `:strip-known`, print, 12 units. Each is a stripped print that JavaScript rejects where tsc reports no paired code.
-
-Every `:na` class's `:decided` cites the user with the date, as `crops.edn`'s `:na-rules :js` (D625-2 (a)) requires.
+Every `:na` class's `:decided` cites the user with the date, as `crops.edn`'s `:na-rules :js` (D625-2 (a)) requires. The empty
+classes are gone (`:fixture`, `:reject-othercode`, `:reject-es`, `:strip-transform`).
 
 ## 4. The crop, its independence, and what the scores wait for
 
-`test/crops/crops.edn` has the crop as `{:id :js :name "JavaScript" :steps #"^(js|jsi)-" :branches #"^mac/js-"}`. Its only control
-rule is the eval family's (`test/js/controls-eval.txt`). `bin/repr-js check` makes its four controls in its own run and holds them
-there, with no file of them, so the read and print families have no rule. `test/crops/independence.edn` has five stages:
+`test/crops/crops.edn` has the crop as `{:id :js :name "JavaScript" :steps #"^(js|jsi)-" :branches #"^mac/js-"}`. Its control
+rules are the eval family's (`test/js/controls-eval.txt`) and, since queue 663, the read and print families': `bin/repr-js check`
+runs or judges each line of `test/js/controls-read.txt` and `controls-print.txt` whose subject is one of its cases, and fails on a
+`_control/` line it does not catch. `test/crops/independence.edn` has five stages:
 
 - read 1, eval 1, print 1 and judge 1: jsi built by TamaGo's go, `arbace.repr.js.check` and `arbace.js.check` on stage 0, and
   TypeScript's verdicts from the pinned corpus's own baselines (data, no tsc);
@@ -105,28 +109,37 @@ there, with no file of them, so the read and print families have no rule. `test/
 No stage has a gate step. The user's ruling for queue 663 adds none before JS12. As a result, the four stages claimed at 1 are
 printed UNVERIFIED (their score stands), and the gate-step maturity item is 0.
 
-`bin/crops-score --ref js-row-1211`, at the commit that adds the row:
+`bin/crops-score --ref js-row-1211`, before queue 663's rulings (`4c4e3d4c2`) and after:
 
-| | score | below 100 because |
-|---|---|---|
-| completeness | 73.0 | the mean of four cells, below |
-| read | 99.8 (113,312 / 0 / 172; 79 n/a) | 105 reject-othercode (the check's judge, JSS41 (a)), 33 reject-es, 16 accept-regex, 6 manual (JS2's fixes or classing), 12 reject-stricter (a ruling or JS2's fix) |
-| eval | 92.2 (73,817 / 0 / 6,247; 23 n/a) | 2,237 `:js5` (JS5's remaining slices: modules, explicit resource management, ...), 4,010 `:js6` (JS6: RegExp's matcher, Date) |
-| AOT | 0 (no check yet) | JS9 (js2g, `test/js/check-aot.edn`) |
-| print | 99.9 (116,715 / 0 / 61; 127 n/a) | 49 strip-transform (the strip's transform, JSS42), 12 strip-known (a ruling or the strip's fix) |
-| maturity | 65.8 | the four cells recorded 75 (AOT, JS9); controls 20 (1 of 5 families: read's two and print's two wait for a control file of `bin/repr-js check`, or a rule the user accepts for its in-run controls); gate steps 0 (JS12, the user's ruling for queue 663); every non-pass classed 100, a REAP row 100, records without a host path 100 |
-| independence | 80.0 | AOT 0 (JS9); read, eval, print and judge 1, UNVERIFIED until a gate step runs them (JS12) |
+| | before | after | below 100 because |
+|---|---|---|---|
+| completeness | 73.0 | 73.0 | the mean of four cells, below |
+| read | 99.8 (113,312 / 0 / 172; 79 n/a) | 99.98 (113,460 / 0 / 24; 49 n/a) | 15 accept-regex and 6 manual (an option or a program the judge does not model), 3 reject-stricter (two JSDoc types, one strict-mode difference) |
+| eval | 92.2 (73,817 / 0 / 6,247; 23 n/a) | 92.2 (unchanged) | 2,237 `:js5` (JS5's remaining slices), 4,010 `:js6` (JS6: RegExp's matcher, Date) |
+| AOT | 0 (no check yet) | 0 (no check yet) | JS9 (js2g, `test/js/check-aot.edn`) |
+| print | 99.9 (116,715 / 0 / 61; 127 n/a) | 99.99 (116,772 / 0 / 11; 127 n/a) | 7 strip-known (the strip's or a ruling), 4 strip-tsc-emit (a ruling) |
+| maturity | 65.8 | 79.2 | the four cells recorded 75 (AOT, JS9); gate steps 0 (JS12); controls 20 -> 100 (5 of 5 families); every non-pass classed 100, a REAP row 100, records without a host path 100 |
+| independence | 80.0 | 80.0 | AOT 0 (JS9); read, eval, print and judge 1, UNVERIFIED until a gate step runs them (JS12) |
 
 ## 5. Questions
 
-- `:reject-stricter` (12): (a) `:deferred`, JS2 to accept what typescript-go's parser accepts. This is a verdict JS2 gets wrong under
-  JSS41 (a)'s rule, the mirror of accept-grammar. (b) `:na`, because tsc rejects the program anyway (its checker). Recommended (a),
-  which is how the row classes them now.
-- `:strip-known` (12): (a) `:deferred`; (b) split it. Five are import-defer units, a stage-3 feature that `features.edn` puts out of
-  scope, so they would be `:na` as not recorded (§14). Seven are a stripped print's early error that tsc does not report: these stay
-  `:deferred`, or the strip makes the print a module or a script as tsc's emit does. Recommended (b).
-- The read and print families' controls: (a) `bin/repr-js check` writes its in-run controls to a file (`test/js/controls-read.txt`)
-  that a `crops.edn` rule names; (b) a rule naming `arbace/repr/js/check.ae`'s control code. Recommended (a).
+- `:strip-tsc-emit` (4): `'use strict'` over non-simple parameters at the case's `@target` es2015 (2) and `import()` with no or three
+  arguments (2). tsc reports no error and emits them unchanged, so its own output is invalid JavaScript today. (a) `:na`: there is no
+  tsc lowering to copy, and the units are tests of tsc's diagnostics. (b) `:deferred`: the strip lowers them anyway (parameters
+  moved into the body, as tsc does for ES5). Recommended (a).
+- `:strip-known` (7): the brief asked the strip to choose script or module as tsc does. That covers 3 of them at most, and only with
+  the cases' options (`@module`, module detection), which the strip does not see. The other 4 are early errors tsc does not report
+  (a `catch` pattern redeclared by `var`, a name declared twice, `with (1) return;`, `export * from` a name inside a namespace).
+  (a) `:deferred`, the strip to take the cases' options; (b) `:na`, tsc's own emit being invalid JavaScript as for the 4 above.
+  Recommended (a) for the 3, (b) for the 4.
+- `:accept-regex` (15) and `:manual` (6): an option the judge does not model (`@target`, `ignoreDeprecations`) or a unit outside
+  the program. (a) `:deferred`, the judge to read the cases' options; (b) `:na`, a reader is judged at its own target, ESNext.
+  Recommended (b).
+- `:reject-stricter` (3): (a) `:deferred`, JS2 to read the two JSDoc types and the strict default; (b) `:na`, as typescript-go's parser
+  at the pin rejects the JSDoc types too and the third is an option. Recommended (b).
+- The JSS42 (ii) classification: 39 of the 49 are constructs tsc rejects, classed as verdict agreements as the ruling asks for
+  `'use strict'` and empty bodies, rather than built. (a) Keep them as agreements; (b) build them anyway (Bun's transpiler does).
+  Recommended (a).
 - CLAUDE.md: `test/docs/claude-md-test.bash` counts the rows and crops from `cells.edn` and `crops.edn`, and requires CLAUDE.md to
   say "seventeen rows, 68 cells since" and "each of the seventeen crops'". This branch may not edit CLAUDE.md, so the test fails on
   those two lines alone. (a) The main session changes the two phrases on this branch line. (b) The test counts the rows of a branch

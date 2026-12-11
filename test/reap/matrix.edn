@@ -500,12 +500,12 @@
     :classes [[:expected-error 1540]]}
    {:name "bin/repr-mlir oracle judge --bytecode (the by-hand oracle's bytecode level, queue 633 L6-L11: each section's bytecode as the user's Homebrew mlir-opt 23.1.7 wrote it at each version, read by ours and written back byte for byte; the oracle tier's record, test/mlir/oracle-pin.edn; beside since L11 read its :not-read rows, 633-D21 (a))" :pass 16069 :not 6500
     :classes [[:distinct-across-textual-entries 6] [:props-below-v5 73] [:rejected 6417] [:unreadable-by-both 3] [:verifier-after-read-unported 1]]}]}
- {:cell [:js :read] :checked true :pass 113312 :design 0 :deferred 172 :na 79 :budget 0 :pending 0
+ {:cell [:js :read] :checked true :pass 113460 :design 0 :deferred 24 :na 49 :budget 0 :pending 0
   :sources
-  [{:name "bin/repr-js check (test262's files in the goals their flags name, its harness, QuickJS's files and Arbace's own cases: read and round tripped, a negative test rejected with its type; test262's fixtures n/a, JSS40 (a)), as bin/repr-js reap-rows gives it" :pass 99052 :not 30
-    :classes [[:fixture 30]]}
-   {:name "bin/repr-js check typescript (TypeScript's compiler and conformance cases by unit, judged by their error baselines' verdict, JSS41 (a): read and round tripped, or rejected with a parse code), as bin/repr-js reap-rows gives it" :pass 14260 :not 221
-    :classes [[:accept-grammar 49] [:accept-regex 16] [:manual 6] [:reject-es 33] [:reject-othercode 105] [:reject-stricter 12]]}]}
+  [{:name "bin/repr-js check (test262's files in the goals their flags name, its harness, QuickJS's files and Arbace's own cases: read and round tripped, a negative test rejected with its type; test262's fixtures n/a, JSS40 (a)), as bin/repr-js reap-rows gives it" :pass 99052 :not 0
+    :classes []}
+   {:name "bin/repr-js check typescript (TypeScript's compiler and conformance cases by unit, judged by their error baselines' verdict, JSS41 (a): read and round tripped, or rejected with a parse code), as bin/repr-js reap-rows gives it" :pass 14408 :not 73
+    :classes [[:accept-grammar 49] [:accept-regex 15] [:manual 6] [:reject-stricter 3]]}]}
  {:cell [:js :eval] :checked true :pass 73817 :design 0 :deferred 6247 :na 23 :budget 0 :pending 0
   :sources
   [{:name "bin/jsi check (test262's tests at eval in their goals, judged by their own metadata and harness asserts; QuickJS's tests by their own asserts; jsi's run cases; a later milestone's file planned and not run)" :pass 73817 :not 6270
@@ -515,10 +515,10 @@
  {:cell [:js :aot] :checked false :pass 0 :design 0 :deferred 0 :na 0 :budget 0 :pending 0
   :sources
   [{:name "bin/jsi check --aot (JS9: test262 at AOT, js2g's Go built by TamaGo's go, the same verdicts as eval case for case)" :absent true}]}
- {:cell [:js :print] :checked true :pass 116715 :design 0 :deferred 61 :na 127 :budget 0 :pending 0
+ {:cell [:js :print] :checked true :pass 116772 :design 0 :deferred 11 :na 127 :budget 0 :pending 0
   :sources
-  [{:name "bin/repr-js check's print side (every case read, test262's, QuickJS's, Arbace's own and TypeScript's, printed :full byte for byte and :lines read back to the same forms), as bin/repr-js reap-rows gives it" :pass 104277 :not 0
+  [{:name "bin/repr-js check's print side (every case read, test262's, QuickJS's, Arbace's own and TypeScript's, printed :full byte for byte and :lines read back to the same forms), as bin/repr-js reap-rows gives it" :pass 104283 :not 0
     :classes []}
-   {:name "bin/repr-js check typescript's strip (each .ts unit stripped to JavaScript by jsi and the mirror alike, printed and read back by JS1 to the same forms; a print JavaScript rejects where tsc reports a paired code a pass, JSS41 (a)), as bin/repr-js reap-rows gives it" :pass 12438 :not 188
-    :classes [[:strip-decorator 127] [:strip-known 12] [:strip-transform 49]]}]}
+   {:name "bin/repr-js check typescript's strip (each .ts unit stripped to JavaScript by jsi and the mirror alike, printed and read back by JS1 to the same forms; a print JavaScript rejects where tsc reports a paired code a pass, JSS41 (a)), as bin/repr-js reap-rows gives it" :pass 12489 :not 138
+    :classes [[:strip-decorator 127] [:strip-known 7] [:strip-tsc-emit 4]]}]}
 ]

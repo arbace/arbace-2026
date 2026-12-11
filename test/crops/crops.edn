@@ -289,8 +289,15 @@
               {:source #"^bin/repr-mlir bytecode" :file "test/mlir/controls-bytecode.edn" :match #":id \"_control/"}]}
   ;; JavaScript (doc/js/ROW.md; doc/js/JS-SURVEY.md §13.3): on its branch line, scored apart with --ref until JS12 (JSS2 (a), the user
   ;; 2026-12-10). The eval family's controls are test/js/controls-eval.txt's (a run judged against another's metadata, a negative as a
-  ;; positive, ...: arbace.js.check's own judge failing it); bin/repr-js check's controls (a mutated :full print, a positive judged as
-  ;; a negative, a perturbed strip mirror, the invalid-js table with the paired code removed) are made by the check in its run and
-  ;; held there, with no file of them: the read and print families have no rule yet (doc/js/ROW.md, what the scores wait for)
+  ;; positive, ...: arbace.js.check's own judge failing it); bin/repr-js check's are test/js/controls-read.txt's and controls-print.txt's
+  ;; since queue 663 (a mutated :full print, a positive judged as a negative, a fixture judged without JSS40's rule, a rejection judged
+  ;; without JSS41's, a perturbed strip mirror, the mirror without its transform, the invalid-js and invalid-ts tables without the
+  ;; paired code), each line run or judged by the check, which fails on one not caught
   {:id :js :name "JavaScript" :steps #"^(js|jsi)-" :branches #"^mac/js-"
-   :controls [{:source #"^bin/jsi check \(" :file "test/js/controls-eval.txt" :match #"(?m)^_control/"}]}]}
+   :controls [{:source #"^bin/jsi check \(" :file "test/js/controls-eval.txt" :match #"(?m)^_control/"}
+              ;; the read level's and the print level's, run or judged by bin/repr-js check (queue 663): test262's, TypeScript's, the
+              ;; :full print against a mutated original (the print side), and the strip's
+              {:source #"^bin/repr-js check \(" :file "test/js/controls-read.txt" :match #"(?m)^_control/(mutated|negative|fixture-as-test) test262:"}
+              {:source #"^bin/repr-js check typescript \(" :file "test/js/controls-read.txt" :match #"(?m)^_control/(ts-negative|verdict-as-read) typescript:"}
+              {:source #"^bin/repr-js check's print side" :file "test/js/controls-read.txt" :match #"(?m)^_control/(ts-)?mutated "}
+              {:source #"^bin/repr-js check typescript's strip" :file "test/js/controls-print.txt" :match #"(?m)^_control/"}]}]}

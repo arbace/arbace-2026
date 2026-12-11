@@ -10,7 +10,8 @@
                             test/js/divergences-read.edn's that takes it
     test/js/print-reap.edn  the print cell: a row roundtrip/CORPUS for each corpus's cases that read (every verdict .../read: each
                             was printed :full byte for byte and :lines read back to the same forms, or the check fails), a row
-                            strip/typescript for the strip's passes (pass and invalid-js, JSS41 (a)) and a row strip/ID for each of
+                            strip/typescript for the strip's passes (pass and invalid-js, JSS41 (a);
+                            invalid-ts, a refusal tsc rejects, JSS42) and a row strip/ID for each of
                             its known (:strip-known) and strip-error (ts-strip-errors.edn) units, classed by test/js/divergences-print.edn
   Out-of-scope cases (the records' :classed) are no cases (JS-SURVEY §14). A class takes the entries of its :known file under its
   :key (:known by default) whose reason one of its :match finds and whose id each of its :id-match finds; an entry no class takes is
@@ -74,7 +75,7 @@
         print-rows (vec (concat
                          (for [[rec] recs [corpus vs] (sort-by key (:by-corpus rec))]
                            [(str "roundtrip/" corpus) (let [n (sum vs read?)] {:stated n :met n :by {}})])
-                         (let [n (+ (get st "pass" 0) (get st "invalid-js" 0))] [["strip/typescript" {:stated n :met n :by {}}]])))
+                         (let [n (+ (get st "pass" 0) (get st "invalid-js" 0) (get st "invalid-ts" 0))] [["strip/typescript" {:stated n :met n :by {}}]])))
         ;; (the strip's units, each with its file and key, in id order)
         strip-units (sort-by (comp first first) (concat (for [e sk] [e tk :strip-known]) (for [e sx] [e se :strip-errors])))
         print-rows (vec (concat print-rows
@@ -99,7 +100,7 @@
                        [(str "the strip's known " (get st "known" 0) ", " (count sk) " :strip-known entries in " tk)])
                      (when (not= (get st "strip-error" 0) (count sx))
                        [(str "the strip's strip-error " (get st "strip-error" 0) ", " (count sx) " units in " se)])
-                     (for [k (keys st) :when (not (#{"pass" "invalid-js" "known" "strip-error"} k))]
+                     (for [k (keys st) :when (not (#{"pass" "invalid-js" "invalid-ts" "known" "strip-error"} k))]
                        (str "the strip's verdict " k " is none the row knows")))))]
     {:read read-rows :print print-rows :problems (vec problems)}))
 
@@ -118,9 +119,10 @@
   [in committed {:keys [id] :as c}]
   (let [d2 (derive-rows
             (case id
-              ;; the class of the first known entry of the read cell left out: its row must come out :unclassified
-              :class-removed (let [[e] (known-of in "test/js/read-known.edn" :known)
-                                   k (class-of (:read-classes in) "test/js/read-known.edn" :known e)]
+              ;; the class of the first known entry of the read cell (test/js/ts-known.edn's: read-known.edn is empty since JSS40 (a))
+              ;; left out: its row must come out :unclassified
+              :class-removed (let [[e] (known-of in "test/js/ts-known.edn" :known)
+                                   k (class-of (:read-classes in) "test/js/ts-known.edn" :known e)]
                                (update in :read-classes (fn [cs] (vec (remove #(= k (:id %)) cs)))))
               ;; one of test262's passing runs recorded as failing: its known entries no longer account for the non-passes
               :record-changed (update-in in [:read-rec :by-corpus "test262"]

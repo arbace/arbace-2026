@@ -5,16 +5,9 @@
 ;; test/js/read-reap.edn, which bin/reap reads (:asm-counts, the class the record names). :kind :na leaves the case out of the
 ;; completeness denominators (doc/CROPS-SCORE.md), each :na class citing the user's ruling (crops.edn's :na-rules :js, D625-2 (a));
 ;; :deferred, work still to do. Out-of-scope cases (a feature test/js/features.edn excludes) are not cases at all: the records class
-;; them out-of-scope and the row does not count them (JS-SURVEY §14). Read with the Clojure reader.
+;; them out-of-scope and the row does not count them (JS-SURVEY §14), nor test262's fixtures that read in neither goal (the record's
+;; :classed "fixture", JSS40 (a), the user 2026-12-11). Read with the Clojure reader.
 [
- {:id :fixture
-  :title "a test262 fixture, input to the test that loads it, not a read case"
-  :kind :na
-  :known "test/js/read-known.edn"
-  :why "a _FIXTURE.js file is a module a test imports or a script one loads, written for that test (some on purpose not JavaScript, some in a stage-3 syntax the test needs): its test, not the fixture, is the read case; bin/repr-js check reads it in either goal and lists the ones that read in neither in test/js/read-known.edn, which the row takes here until the check leaves them out"
-  :decided "JSS40 (a), the user 2026-12-11: test262's 30 fixtures of test/js/read-known.edn are not to be recorded as read cases (a fixture is input to its test); until the check leaves them out, :na citing JSS40"
-  :id-match [#"_FIXTURE\.js$"]
-  :match [#"."]}
  {:id :accept-grammar
   :title "accepted where the baseline's error is the checker's grammar check, as typescript-go's parser accepts it"
   :kind :na
@@ -22,27 +15,13 @@
   :why "the unit's baseline holds a parse-kind code that typescript-go's checker raises after its parser has accepted the construct (the reason names the parser function that takes it); JS2, a port of that parser, accepts it too, which is the parser's verdict"
   :decided "JSS41 (a), the user 2026-12-11: TypeScript's read cell is judged by the verdict (accept or reject), error codes only where typescript-go's parser itself reports them; test/js/ts-known.edn's accept-grammar 49 are :na"
   :match [#"^accept-grammar: "]}
- {:id :reject-othercode
-  :title "rejected as the baseline is, with another of typescript-go's parse codes"
-  :kind :deferred
-  :known "test/js/ts-known.edn"
-  :why "JS2 stops at its first error where typescript-go recovers and goes on: the verdict (rejected) is the baseline's, the code or its position is not; these pass once bin/repr-js check judges TypeScript by the verdict"
-  :decided "JSS41 (a), the user 2026-12-11: reject-othercode's 105 will pass; :deferred until the check's judge changes"
-  :match [#"^reject-othercode/"]}
- {:id :reject-es
-  :title "rejected by an ECMAScript check JS2 keeps in a TypeScript text"
-  :kind :deferred
-  :known "test/js/ts-known.edn"
-  :why "an early error of JS1's that typescript-go's parser does not make (TypeScript reports it in its binder or checker, if at all): JS2 is to leave it to the checker, or the unit to be classed"
-  :decided "JSS41 (a), the user 2026-12-11: reject-es 33 are to be fixed or classed, :deferred until then"
-  :match [#"^rejected by an ECMAScript check JS2 keeps in TypeScript"]}
  {:id :accept-regex
-  :title "accepted where the baseline reports only regular expressions' errors"
+  :title "accepted where the baseline reports only a regular expression's error against the case's @target"
   :kind :deferred
   :known "test/js/ts-known.edn"
-  :why "typescript-go's scanner checks a regular expression's pattern against the target (TS1501, TS1503, TS1538), which JS2 does not model"
-  :decided "JSS41 (a), the user 2026-12-11: accept-regex 16 are to be fixed or classed, :deferred until then"
-  :match [#"^accepted: the baseline reports only regular expressions' errors"]}
+  :why "typescript-go's scanner checks a pattern's syntax against the case's @target (TS1501, TS1503 at es5 or es2015): an option's error; JS2 reads every unit at ESNext, where the pattern is valid (the 16th, TS1538, fixed by a port of scanEscapeSequence, queue 663)"
+  :decided "not named by JSS41 (a) (which rules on the verdict, not on the options): :deferred, an option the judge does not model (doc/js/ROW.md, the questions)"
+  :match [#"^accepted: an option's error, the baseline's only"]}
  {:id :manual
   :title "a unit outside the program, or an option's error"
   :kind :deferred
@@ -51,10 +30,10 @@
   :decided "JSS41 (a), the user 2026-12-11: manual 6 are to be fixed or classed, :deferred until then"
   :match [#"^a unit outside the program: " #"^an option's error: "]}
  {:id :reject-stricter
-  :title "rejected where the baseline has no parse error: JS2's grammar stricter than typescript-go's parser"
+  :title "rejected where the baseline has no parse error"
   :kind :deferred
   :known "test/js/ts-known.edn"
-  :why "the verdict is not the parser's (JSS41 (a) judges by the verdict): JS2 rejects a construct typescript-go's parser accepts and leaves to its checker; the port is to accept it as the parser does"
-  :decided "doc/js/SPEC.md §9.4 (the class); not named by JSS41 (a): :deferred, a verdict JS2 gets wrong (doc/js/ROW.md, the questions)"
-  :match [#"^rejected \(SyntaxError[^)]*\), where the baseline has no parse error"]}
+  :why "JSS41 (a) judges by the verdict: of the 12, 9 were fixed in queue 663 by ports of typescript-go's parser (and the pretty baselines' errors read); the 3 left are two JSDoc types (`foo<?>`, `function(new: T)`) the baselines' parser read and typescript-go's at the pin does not, and `function*f(yield)` in a file the baseline's tsc reads as strict (alwaysStrict by default) and JS2 as sloppy"
+  :decided "doc/js/SPEC.md §9.4 (the class); the brief of queue 663: fix what JS2 can, class the rest with a reason; not named by JSS41 (a): :deferred (doc/js/ROW.md, the questions)"
+  :match [#"^rejected \(SyntaxError"]}
 ]
