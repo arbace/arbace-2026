@@ -1808,3 +1808,31 @@ symbols-as-weakmap-keys. The eval level: 73,032 rows (+1,816), 65,931 pass (+1,8
 3,112 (8 new rows with BigInt keys among them), :js6 3,966, :caller-extension 23; no row regressed; the eval level ran six times
 (four by the agent, two at review), each the record row for row; 31 controls held. The selfcheck: `test/js/jsi/collections.txt` (213
 cases) and `weak.txt` (124), 7,130 cases, 294 controls held (10 new). The essential subset adds 38 IDs by JS4.6's rule (796 IDs).
+
+**As built: JS5.5** (queue 663, 2026-12-11). BigInt is ECMA-262's BigInt type whole but what needs the buffers (JS5.6's): rt's
+`bigint.ae` holds BigInt::unaryMinus, bitwiseNOT, exponentiate, multiply, divide, remainder, add, subtract, leftShift,
+signedRightShift, unsignedRightShift, lessThan, equal, bitwiseAND, bitwiseXOR, bitwiseOR and toString over `math/big` (a `*BigInt`
+immutable, each operation a new `big.Int`; division and remainder `Quo` and `Rem`, truncating toward zero; the shifts and bitwise
+operators `big.Int`'s two's complement ones; a negative exponent's and a zero divisor's RangeErrors, `>>>`'s TypeError), with
+ToBigInt, NumberToBigInt (a non-integral Number's RangeError), ToBigInt64 and ToBigUint64 (ready for JS5.6); `lib_bigint.ae` the
+BigInt constructor (a call only: [[Construct]] exists and throws a TypeError before any coercion), `asIntN` and `asUintN` (ToIndex,
+then ToBigInt), %BigInt.prototype%'s `toString` (radix 2 to 36), `toLocaleString` (the decimal form, no ECMA-402), `valueOf`
+(ThisBigIntValue on a BigInt or a [[BigIntData]] wrapper) and @@toStringTag. ECMA-262 bounds no BigInt; jsi bounds a result's
+magnitude at 2^30 bits (`BigIntMaxBits`, 128 MiB a value): a left shift, a product or `asUintN` of a negative value past it, or a
+power whose least possible length passes it, is a RangeError raised from the operands' lengths before anything is allocated (a power
+can so reach about twice the bound, `3n ** 2n ** 30n` about 1.6 times), and a right shift past a value's length is 0n or -1n at
+once. `js.binary`'s case calls the BigInt operation where it aborted: ApplyStringOrNumericBinaryOperator's ToNumeric of both
+operands, then the mixed-type TypeError, was already in place, as were unary `-` and `~`, `js.inc` and `js.dec` (so `++`, `--` and
+the compound assignments), IsLessThan, IsLooselyEqual, SameValue, ToString, ToPropertyKey and ToNumber's TypeError; checked against
+ECMA-262 and test262, none of that ahead-of-slice code was wrong. Lower and the dialect are unchanged (lower folds no numeric
+operator). `missing.ae` no longer names BigInt or %BigInt.prototype%; `later.js` and async's abort case abort on RegExp's matcher
+instead. The plan runs `built-ins/BigInt` (77 files) and QuickJS's `test_bigint.js` (completed: every one of its asserts agrees with
+ECMA-262) and no longer skips BigInt (a file that also names a JS5.6 feature is skipped by that feature). The eval level: 73,187
+rows (+155), 66,565 pass (+634: 468 of the 474 "JS5: BigInt" skips, 13 runs that reached BigInt, 152 of the new directory's 154 runs
+and test_bigint), :js5 2,623 (-489), :js6 3,976 (+10: 6 reach RegExp's matcher, 4 Date), :caller-extension 23; Map's and Set's
+valid-keys files now skip for TypedArray, and only "JS5: BigInt64Array (not built yet)" (2) names BigInt among the reasons; no row
+regressed; the eval level ran four times (two by the agent, two at review), each the record row for row; 31 controls held. The
+selfcheck: `test/js/jsi/bigint.txt` (481 cases; `selfcheckbig.ae`'s bigToBigInt, bigToBigInt64, bigToBigUint64, bigNumberToBigInt
+and bigMaxBits), 7,611 cases, 308 controls held (7 new: a mixed `1n + 1` judged as completing, a rounding division, a modulo
+remainder, a `>>>` that completes, -0n distinct from 0n, `new BigInt(1)` that does not throw, `asUintN` leaving a negative value).
+The essential subset adds 13 IDs by JS4.6's rule (809 IDs); realm.txt's census counts 78 intrinsics.
