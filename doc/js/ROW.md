@@ -163,19 +163,17 @@ Then after JS5.8 (iterator helpers, explicit resource management, QuickJS's `tes
 QuickJS's `e.stack`, `:quickjs-error-stack`) and JSS51 (`test_weak_ref` asserts QuickJS's reference counting, which ECMA-262's
 KeepDuringJob forbids, `:quickjs-refcount`), both recommended (a), n/a; completeness 73.77, maturity 79.2, independence 80.0.
 
+Then after JSS50 (a) and JSS51 (a) (the user, 2026-12-11: both classes `:na`): eval 95.07 (77,817 / 0 / 4,037; 25 n/a), every eval
+row not passing in `:js6`; completeness 73.77, maturity 79.2, independence 80.0.
+
 ## 5. Questions
 
-JSS43-JSS46 answered this file's questions of queue 663, and JSS47-JSS49 the three they left (the user, 2026-12-11): `:accept-regex`
-(14) n/a (JSS47 (a), the port follows typescript-go), `:manual` (6) n/a (JSS48 (a)), `:strip-module-emit` (2) n/a (JSS49 (a)). The
-read and print cells are at 100; the row's remaining points are the eval cell's `:js6` (JS6) and the AOT cell (JS9); `:js5` is empty
-since JS5.8.
+JSS43-JSS46 answered this file's questions of queue 663, JSS47-JSS49 the three they left, and JSS50-JSS51 JS5.8's two (the user,
+2026-12-11): `:accept-regex` (14) n/a (JSS47 (a), the port follows typescript-go), `:manual` (6) n/a (JSS48 (a)), `:strip-module-emit`
+(2) n/a (JSS49 (a)), `:quickjs-error-stack` and `:quickjs-refcount` (1 each) n/a (JSS50 (a), JSS51 (a)). The read and print cells are
+at 100; the row's remaining points are the eval cell's `:js6` (JS6) and the AOT cell (JS9); `:js5` is empty since JS5.8.
 
 Left:
-
-- JSS50 and JSS51 (doc/js/SPEC.md §12.5): QuickJS's `test_json` reads `e.stack` (QuickJS's host property; ECMA-262 has none and
-  `error-stack-accessor` is stage 3, out of scope) and `test_weak_ref` asserts `deref()` undefined right after `o = null` (QuickJS's
-  reference counting; ECMA-262's KeepDuringJob forbids it). Each is one `:design` row of the eval cell. (a) n/a; (b) built (a stack
-  in QuickJS's format) or kept by design. Recommended (a) for both.
 
 - CLAUDE.md: `test/docs/claude-md-test.bash` counts the rows and crops from `cells.edn` and `crops.edn`, and requires CLAUDE.md to
   say "seventeen rows, 68 cells since" and "each of the seventeen crops'". This branch does not edit CLAUDE.md, so the test fails on
