@@ -162,3 +162,7 @@ _check/unhandled-self own/bun-unhandled self
 # instead of the RangeError: must fail.
 _control/loaders-deep-toml-shallow own/bun-loaders replace app/main.mjs "a.".repeat(20000) "a.".repeat(20)
 _check/loaders-self own/bun-loaders self
+# own/bun-uncaught: uncaught-none, the sample's timer made not to throw: the run ends at status 0 with no report and the
+# "beforeExit" line: must fail.
+_control/uncaught-none own/bun-uncaught replace app/main.js throw%20new%20Error("from%20a%20timer"); void%200;
+_check/uncaught-self own/bun-uncaught self
