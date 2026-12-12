@@ -277,6 +277,7 @@ export function lstatSync(p: any, options?: any): any {
 }
 
 export function fstatSync(fd: number, options?: any): any {
+  validateInteger(fd, "fd", 0, 2147483647);
   return statsOf(n.fstat(fd), options);
 }
 
@@ -499,6 +500,10 @@ export function readlinkSync(p: any, options?: any): any {
   return nameAs(n.readlink(pathOf(p)), enc);
 }
 
+export function linkSync(existing: any, dest: any): void {
+  n.link(pathOf(existing, "existingPath"), pathOf(dest, "newPath"));
+}
+
 export function symlinkSync(target: any, p: any, _type?: any): void {
   n.symlink(pathOf(target, "target"), pathOf(p));
 }
@@ -664,6 +669,7 @@ export function readSync(fd: number, buffer: any, offsetOrOptions?: any, length?
   validateInteger(length, "length", 0);
   if (offset > buffer.byteLength) throw outOfRange("offset", ">= 0 && <= " + buffer.byteLength, offset);
   if (offset + length > buffer.byteLength) throw outOfRange("length", ">= 0 && <= " + (buffer.byteLength - offset), length);
+  if (length === 0) return 0;
   const v = new Uint8Array(buffer.buffer, buffer.byteOffset + offset, length);
   const pos = position === null || position === undefined || position === -1 ? -1 : Number(position);
   return n.read(fd, v, pos);
@@ -906,6 +912,7 @@ export const realpath: any = callbackForm(realpathSync, 2);
 realpath.native = realpath;
 export const readlink = callbackForm(readlinkSync, 2);
 export const symlink = callbackForm(symlinkSync, 3);
+export const link = callbackForm(linkSync, 2);
 export const chmod = callbackForm(chmodSync, 2);
 export const chown = callbackForm(chownSync, 3);
 export const lchown = callbackForm(lchownSync, 3);
@@ -1384,6 +1391,7 @@ export const promises: any = {
   realpath: promiseForm(realpathSync),
   readlink: promiseForm(readlinkSync),
   symlink: promiseForm(symlinkSync),
+  link: promiseForm(linkSync),
   chmod: promiseForm(chmodSync),
   lchmod: undefined,
   chown: promiseForm(chownSync),
@@ -1695,7 +1703,7 @@ const fs: any = {
   existsSync, accessSync, statSync, lstatSync, fstatSync, readFileSync, writeFileSync, appendFileSync, readdirSync,
   mkdirSync, rmSync, rmdirSync, unlinkSync, renameSync, copyFileSync, cpSync, realpathSync, readlinkSync, symlinkSync,
   chmodSync, chownSync, lchownSync, truncateSync, ftruncateSync, utimesSync, lutimesSync, futimesSync, mkdtempSync,
-  openSync, closeSync, readSync, writeSync, fsyncSync, fdatasyncSync, opendirSync, readvSync, writevSync,
+  openSync, closeSync, readSync, writeSync, linkSync, link, fsyncSync, fdatasyncSync, opendirSync, readvSync, writevSync,
   exists, access, stat, lstat, fstat, readFile, writeFile, appendFile, readdir, mkdir, rm, rmdir, unlink, rename,
   copyFile, cp, realpath, readlink, symlink, chmod, chown, lchown, truncate, ftruncate, utimes, lutimes, futimes,
   mkdtemp, open, close, fsync, fdatasync, opendir, read, write, readv, writev, watch, watchFile, unwatchFile, statfs, statfsSync, StatFs, openAsBlob,

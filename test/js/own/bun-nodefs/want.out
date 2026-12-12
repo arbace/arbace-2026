@@ -46,3 +46,6 @@ FileHandle.writev: 2 3
 mkdtemp: six characters true mode 700
 mkdtemp encodings: true ERR_INVALID_ARG_VALUE EINVAL
 encoding checked before the path: ERR_INVALID_ARG_VALUE ERR_INVALID_ARG_VALUE
+link: linked 2 ENOENT ENOENT
+readSync of no bytes from a bad descriptor: 0 ERR_OUT_OF_RANGE ERR_OUT_OF_RANGE true
+stdio descriptors: true no error EBADF

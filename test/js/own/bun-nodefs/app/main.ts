@@ -140,4 +140,11 @@ console.log("back:", process.cwd());
   console.log("encoding checked before the path:", code(() => fs.readlinkSync(root, "nonsense" as any)), code(() => fs.realpathSync(root, "nonsense" as any)));
 }
 
+// link, a read of no bytes, fstat's descriptor range
+fs.writeFileSync(path.join(root, "l1"), "linked");
+fs.linkSync(path.join(root, "l1"), path.join(root, "l2"));
+console.log("link:", fs.readFileSync(path.join(root, "l2"), "utf8"), fs.statSync(path.join(root, "l1")).nlink, code(() => fs.linkSync(path.join(root, "nope"), path.join(root, "l3"))), code(() => fs.linkSync(path.join(root, "l1"), "/etc/l4")));
+console.log("readSync of no bytes from a bad descriptor:", fs.readSync(2147483640, Buffer.alloc(0)), code(() => fs.fstatSync(2147483648)), code(() => fs.fstatSync(-1)), fs.fstatSync(1.0).isFile !== undefined);
+console.log("stdio descriptors:", fs.fstatSync(0).size >= 0, code(() => fs.closeSync(2)), code(() => fs.closeSync(2)));
+
 fs.rmSync(root, { recursive: true, force: true });
