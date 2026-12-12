@@ -3,6 +3,7 @@
 // TextDecoder, getSystemErrorName, stripVTControlCharacters, toUSVString, styleText, aborted, parseArgs' common part.
 // Arbace's own, from the documentation.
 import { inspect, format, formatWithOptions } from "arbace:layer/internal/inspect";
+import { fnIsAsync, fnIsGenerator } from "arbace:layer/internal/inspect";
 import { deepEqual } from "arbace:layer/internal/compare";
 import { argType, validateFunction, validateString, nodeError } from "arbace:layer/internal/errors";
 import un from "arbace:native/util";
@@ -114,6 +115,13 @@ const abLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "byteLen
 const taTag = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag)!.get!;
 // a typed array's name by its internal slot (undefined for a DataView or a value that is none), not by the @@toStringTag it may inherit
 const typedOf = (n: string) => (v: any) => ArrayBuffer.isView(v) && taTag.call(v) === n;
+const fnSource = (f: any) => {
+  try {
+    return Function.prototype.toString.call(f);
+  } catch {
+    return "";
+  }
+};
 const nativeCode = (f: any) => {
   try {
     return /\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(f));
@@ -159,8 +167,8 @@ export const types: any = {
   isProxy: (v: any) => un.isProxy(v),
   isNativeError: (v: any) => v instanceof Error || tagOf(v) === "Error",
   // by the function's kind, not by what a bound function inherits: a bound or built-in function is none of them (Node's too)
-  isAsyncFunction: (v: any) => typeof v === "function" && /^Async(Generator)?Function$/.test(tagOf(v)) && !nativeCode(v),
-  isGeneratorFunction: (v: any) => typeof v === "function" && /^(Async)?GeneratorFunction$/.test(tagOf(v)) && !nativeCode(v),
+  isAsyncFunction: (v: any) => typeof v === "function" && fnIsAsync(fnSource(v)),
+  isGeneratorFunction: (v: any) => typeof v === "function" && fnIsGenerator(fnSource(v)),
   isGeneratorObject: (v: any) => un.isGeneratorObject(v),
   isArgumentsObject: (v: any) =>
     un.isArgumentsObject(v) || (v !== null && typeof v === "object" && tagOf(v) === "Arguments" && !(Symbol.toStringTag in v) && Object.prototype.hasOwnProperty.call(v, "length") && !Array.isArray(v)),

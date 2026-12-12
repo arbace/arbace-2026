@@ -150,3 +150,10 @@ _control/streams-compress-whole own/bun-streams fault compress-whole
 _control/streams-direct-per-write own/bun-streams fault direct-per-write
 _control/streams-web-never-disturbed own/bun-streams layer-replace node/stream.ts if%20(w)%20return%20w.disturbed; if%20(w)%20return%20false;
 _check/streams-self own/bun-streams self
+
+# JS11.4 (assert and util, test/js/own/bun-assert-util): assert's strict regexps compare lastIndex, the diff names its skipped lines, inspect
+# groups digits with numericSeparator: each swapped back must fail the sample's statement.
+_control/assertutil-regexp-lastindex own/bun-assert-util layer-replace internal/compare.ts a.lastIndex%20!==%20b.lastIndex a.lastIndex%20===%200
+_control/assertutil-skipped-lines own/bun-assert-util layer-replace node/assert.ts \n...%20Skipped%20lines \n...%20Skipped
+_control/assertutil-numeric-separator own/bun-assert-util layer-replace internal/inspect.ts ctx.numericSeparator%20?%20sep(v) false%20?%20sep(v)
+_control/assertutil-proxy-traps own/bun-assert-util layer-replace internal/inspect.ts if%20(ctx.showProxy)%20{ if%20(false)%20{

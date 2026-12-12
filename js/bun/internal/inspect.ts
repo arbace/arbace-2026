@@ -43,13 +43,13 @@ export function quote(s: string): string {
     const code = s.charCodeAt(i);
     if (c === q) out += "\\" + c;
     else if (strEscapes[c]) out += strEscapes[c];
-    else if (code < 32 || code === 127) out += "\\x" + code.toString(16).toUpperCase().padStart(2, "0");
+    else if (code < 32 || (code >= 127 && code <= 159)) out += "\\x" + code.toString(16).toUpperCase().padStart(2, "0");
     else if (code >= 0xd800 && code <= 0xdfff) {
       const next = s.charCodeAt(i + 1);
       if (code <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
         out += c + s[i + 1];
         i++;
-      } else out += "\\u" + code.toString(16).toUpperCase().padStart(4, "0");
+      } else out += "\\u" + code.toString(16).padStart(4, "0");
     } else out += c;
   }
   return q + out + q;
@@ -92,6 +92,11 @@ function prim(ctx: any, v: any): string {
         more = "... " + (s.length - ctx.maxStringLength) + " more character" + (s.length - ctx.maxStringLength > 1 ? "s" : "");
         s = s.slice(0, ctx.maxStringLength);
       }
+      // a long string with newlines is split after each, joined by " +" and the indentation (Node's formatPrimitive)
+      if (ctx.compact !== true && s.length > 16 && s.length > ctx.breakLength - ctx.indent.length - 4) {
+        const parts = s.split(/(?<=\n)/);
+        if (parts.length > 1) return parts.map((x) => stylize(ctx, quote(x), "string")).join(" +\n" + " ".repeat(ctx.indent.length + 2)) + more;
+      }
       return stylize(ctx, quote(s), "string") + more;
     }
     case "number":
@@ -129,17 +134,37 @@ function fnBase(f: any): string {
   try {
     src = Function.prototype.toString.call(f);
   } catch {}
-  const name = typeof f.name === "string" ? f.name : "";
+  const name = f.name === undefined ? "" : f.name;
   if (src.startsWith("class") && /^class\b/.test(src)) {
     let s = "[class " + (name || "(anonymous)");
     const sup = Object.getPrototypeOf(f);
     if (sup && sup !== Function.prototype && sup.name) s += " extends " + sup.name;
     return s + "]";
   }
-  const t = Object.prototype.toString.call(f).slice(8, -1);
+  // the kind is the function's own (its source), not what its prototype says; the constructor and tag follow as Node's getFunctionBase
   let kind = "Function";
-  if (t === "AsyncFunction" || t === "GeneratorFunction" || t === "AsyncGeneratorFunction") kind = t;
-  return "[" + kind + (name ? ": " + name : " (anonymous)") + "]";
+  if (fnIsGenerator(src)) kind = "Generator" + kind;
+  if (fnIsAsync(src)) kind = "Async" + kind;
+  const ctor = ctorName(f);
+  let base = "[" + kind;
+  if (ctor === null) base += " (null prototype)";
+  base += name === "" ? " (anonymous)" : ": " + name;
+  base += "]";
+  if (ctor !== kind && ctor !== null) base += " " + ctor;
+  let tag: any;
+  try {
+    tag = f[Symbol.toStringTag];
+  } catch {}
+  if (typeof tag === "string" && tag !== "" && ctor !== tag) base += " [" + tag + "]";
+  return base;
+}
+
+export function fnIsAsync(src: string): boolean {
+  return /^async[\s*]/.test(src);
+}
+
+export function fnIsGenerator(src: string): boolean {
+  return /^(async\s+)?function\s*\*/.test(src) || /^(async\s*)?\*/.test(src);
 }
 
 function errText(e: any): string {
@@ -147,8 +172,7 @@ function errText(e: any): string {
   const name = e.name ?? "Error";
   const msg = e.message ?? "";
   let head = msg ? String(name) + ": " + msg : String(name);
-  if (stack && stack.startsWith(head)) return stack;
-  if (stack) return stack;
+  if (stack) return stack.includes("\n    at") ? stack : "[" + stack + "]";
   return "[" + head + "]";
 }
 
@@ -188,10 +212,11 @@ inspect.colors = colorCodes;
 function fmt(ctx: any, v: any, depth: number, top = false): string {
   if (v === null || (typeof v !== "object" && typeof v !== "function")) return prim(ctx, v);
   // a proxy is shown as its target (no trap runs), or as Proxy [ target, handler ] with showProxy
+  const receiver = v;
   for (let px = un.proxyDetails(v); px !== undefined; px = un.proxyDetails(v)) {
     if (px[0] === null) return stylize(ctx, "<Revoked Proxy>", "special");
     if (ctx.showProxy) {
-      if (depth > ctx.depth) return stylize(ctx, "[Proxy]", "special");
+      if (depth > ctx.depth) return stylize(ctx, "Proxy [Array]", "special");
       ctx.indent += "  ";
       const items = [fmt(ctx, px[0], depth + 1), fmt(ctx, px[1], depth + 1)];
       ctx.indent = ctx.indent.slice(2);
@@ -213,8 +238,8 @@ function fmt(ctx: any, v: any, depth: number, top = false): string {
       const opts = Object.assign({}, ctx, { stylize: (s: string, k: string) => stylize(ctx, s, k) });
       delete opts.seen;
       delete opts.circular;
-      const r = f.call(v, ctx.depth - depth, opts, inspect);
-      if (r !== v) return typeof r === "string" ? r.split("\n").join("\n" + ctx.indent) : fmt(ctx, r, depth);
+      const r = f.call(receiver, ctx.depth - depth, opts, inspect);
+      if (r !== v && r !== receiver) return typeof r === "string" ? r.split("\n").join("\n" + ctx.indent) : fmt(ctx, r, depth);
     }
   }
   if (ctx.seen.includes(v)) {
@@ -275,7 +300,7 @@ function prop(ctx: any, o: any, k: any, depth: number, arrayLike = false, desc?:
 }
 
 // the built-in constructors' names: a prototype chain stops there when showHidden collects a class's inherited properties
-const builtIns = new Set(Object.getOwnPropertyNames(globalThis).filter((n) => /^[A-Z][a-zA-Z0-9]+$/.test(n)).concat(["Buffer", "URL", "URLSearchParams"]));
+const builtIns = new Set(Object.getOwnPropertyNames(globalThis).filter((n) => /^[A-Z][a-zA-Z0-9]+$/.test(n)).concat(["Buffer", "URL", "URLSearchParams"]).filter((n) => n !== "Float16Array")); // Node's list predates Float16Array, so its prototype's accessors show
 // ECMAScript's own classes: the ones whose toString makes %s inspect the value (Buffer, URL ... are not: their text is the point)
 const esBuiltIns = new Set(["Object", "Array", "Function", "Date", "RegExp", "Map", "Set", "WeakMap", "WeakSet", "WeakRef", "Promise", "Number", "String", "Boolean", "Symbol", "BigInt", "ArrayBuffer", "SharedArrayBuffer", "DataView", "Error", "EvalError", "RangeError", "ReferenceError", "SyntaxError", "TypeError", "URIError", "AggregateError", "FinalizationRegistry", "Proxy"]);
 
@@ -337,10 +362,24 @@ function fmtObject(ctx: any, o: any, depth: number): string {
     ctx.levels = ctx.leaf ? 0 : ctx.nest + 1;
     ctx.leaf = false;
     return s;
+  } catch (e: any) {
+    // Node's: a stack that runs out inside one object's formatting is shown where it ran out, the rest goes on
+    if (e instanceof RangeError && /call stack/i.test(String(e.message))) {
+      const seenAt = ctx.seen.indexOf(o);
+      if (seenAt >= 0) ctx.seen.length = seenAt;
+      ctx.leaf = true;
+      return stylize(ctx, "[" + (ctorName(o) ?? "Object") + ": Inspection interrupted prematurely. Maximum call stack size exceeded.]", "special");
+    }
+    throw e;
   } finally {
     ctx.nest = Math.max(saved, (ctx.levels ?? 0));
     ctx.levels = 0;
   }
+}
+
+function isBare(o: any, skip: (k: any) => boolean, arrayLike: boolean): boolean {
+  if (arrayLike && o.length !== 0) return false;
+  return Reflect.ownKeys(o).filter((k) => !skip(k) && !(arrayLike && k === "length")).length === 0;
 }
 
 function fmtObjectIn(ctx: any, o: any, depth: number): string {
@@ -422,10 +461,10 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     const b = new Uint8Array(o);
     const hex = Array.from(b.slice(0, 50), (x) => x.toString(16).padStart(2, "0")).join(" ") + (b.length > 50 ? " ... " + (b.length - 50) + " more byte" + (b.length - 50 > 1 ? "s" : "") : "");
     prefix = (name ?? tag) + " ";
-    items.push("[Uint8Contents]: <" + hex + ">", "byteLength: " + fmt(ctx, o.byteLength, depth + 1));
+    items.push("[Uint8Contents]: <" + hex + ">", "[byteLength]: " + fmt(ctx, o.byteLength, depth + 1));
   } else if (tag === "DataView") {
     prefix = "DataView ";
-    items.push("byteLength: " + fmt(ctx, o.byteLength, depth + 1), "byteOffset: " + fmt(ctx, o.byteOffset, depth + 1), "buffer: " + fmt(ctx, o.buffer, depth + 1));
+    items.push("[byteLength]: " + fmt(ctx, o.byteLength, depth + 1), "[byteOffset]: " + fmt(ctx, o.byteOffset, depth + 1), "[buffer]: " + fmt(ctx, o.buffer, depth + 1));
   } else if (tag === "Promise" || o instanceof Promise) {
     prefix = label("Promise");
     const st = un.promiseState(o);
@@ -456,13 +495,13 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
         const pv = C.prototype.valueOf.call(o);
         boxed = "[" + n + (nullProto ? " (null prototype)" : name && name !== n ? " (" + name + ")" : "") + ": " + prim(Object.assign({}, ctx, { colors: false }), pv) + "]";
         boxedKind = typeof pv;
-        if (n === "String") skip = (k) => typeof k === "string" && (/^\d+$/.test(k) || k === "length");
+        if (n === "String") skip = (k) => typeof k === "string" && (/^\d+$/.test(k) || (k === "length" && !ctx.showHidden));
         break;
       } catch {}
     }
     if (boxed !== null) {
       base = stylize(ctx, boxed, boxedKind);
-      if (Object.keys(o).filter((k) => !skip(k)).length === 0) return base;
+      if ((ctx.showHidden ? Reflect.ownKeys(o) : Object.keys(o)).filter((k) => !skip(k)).length === 0) return base;
     } else if (nullProto) prefix = "[Object: null prototype] ";
     else if (name !== "Object") prefix = label(name === null ? "Object" : name, undefined);
     else {
@@ -471,8 +510,10 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     }
     if (tag === "Generator" || tag === "AsyncGenerator") prefix = "Object [" + tag + "] ";
   }
-  if (depth > ctx.depth) {
+  // an object with nothing to show is shown as it is, however deep (Node returns it before its depth check)
+  if (depth > ctx.depth && !(base === "" && items.length === 0 && isBare(o, skip, arrayLike))) {
     ctx.leaf = true;
+    if ((tag === "RegExp" || tag === "Date") && base !== "") return base; // Bun shows its text, whatever it holds besides
     if (arrayLike && Array.isArray(o)) return stylize(ctx, "[Array]", "special");
     return stylize(ctx, "[" + (base ? "Function" : (nullProto ? "Object: null prototype" : name ?? "Object")) + "]", "special");
   }
@@ -500,7 +541,7 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     if (ctx.showHidden && typedName(o)) {
       const num = (x: number) => stylize(ctx, String(x), "number");
       items.push("[BYTES_PER_ELEMENT]: " + num(o.BYTES_PER_ELEMENT), "[length]: " + num(n), "[byteLength]: " + num(o.byteLength), "[byteOffset]: " + num(o.byteOffset));
-      items.push("[buffer]: " + (o.buffer instanceof ArrayBuffer ? "ArrayBuffer { [byteLength]: " + num(o.buffer.byteLength) + " }" : "SharedArrayBuffer { [byteLength]: " + num(o.buffer.byteLength) + " }"));
+      items.push("[buffer]: " + (Object.prototype.toString.call(o.buffer).slice(8, -1) + " { [byteLength]: " + num(o.buffer.byteLength) + " }"));
     }
   }
   items = items.concat(entriesOf(ctx, o, skip, depth, arrayLike));
@@ -533,6 +574,11 @@ function reduce(ctx: any, start: string, items: string[], end: string, levels: n
 
 // Node's hasBuiltInToString: no toString at all, or the one a built-in class's prototype holds (not an own or a user class's)
 function hasBuiltInToString(v: any): boolean {
+  const px = un.proxyDetails(v);
+  if (px !== undefined) {
+    if (px[0] === null) return true;
+    v = px[0];
+  }
   if (typeof v.toString !== "function") return true;
   if (Object.prototype.hasOwnProperty.call(v, "toString")) return false;
   let p = v;
@@ -579,7 +625,8 @@ function formatInner(opts: any, ...args: any[]): string {
           else if (typeof a === "bigint") rep = big(a);
           else if (typeof a === "symbol") rep = a.toString();
           else if (typeof a !== "object" || a === null) rep = String(a);
-          else if (a instanceof Error || !hasBuiltInToString(a)) rep = String(a);
+          else if (un.proxyDetails(a) === undefined && (a instanceof Error || !hasBuiltInToString(a))) rep = String(a);
+          else if (un.proxyDetails(a) !== undefined && !hasBuiltInToString(a)) rep = String(a);
           else rep = inspect(a, Object.assign({}, opts, { depth: 0, colors: false, compact: 3 }));
           break;
         case "d":
