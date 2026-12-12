@@ -4,7 +4,7 @@
 (go/package main
   :path "arbace/jsi"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["agents.go" "host.go" "js2g.go" "lower.go" "main.go" "modhost.go" "page.go" "run.go" "selfcheck.go" "selfcheckarray.go" "selfcheckasync.go" "selfcheckatm.go" "selfcheckbig.go" "selfcheckbuf.go" "selfcheckcoll.go" "selfcheckdate.go" "selfcheckexc.go" "selfcheckgen.go" "selfcheckhost.go" "selfcheckjson.go" "selfcheckmod.go" "selfchecknum.go" "selfcheckobject.go" "selfcheckproxy.go" "selfcheckregexp.go" "selfcheckrxmatch.go" "selfchecksloppy.go" "selfcheckstring.go" "selfchecktemporal.go" "selfchecktpnow.go" "selfcheckuprops.go" "selfcheckupseqs.go" "tscase.go" "tscodes.go" "ucdcheck.go"]
+  :files ["agents.go" "host.go" "js2g.go" "lower.go" "main.go" "modhost.go" "program.go" "run.go" "selfcheck.go" "selfcheckarray.go" "selfcheckasync.go" "selfcheckatm.go" "selfcheckbig.go" "selfcheckbuf.go" "selfcheckcoll.go" "selfcheckdate.go" "selfcheckexc.go" "selfcheckgen.go" "selfcheckhost.go" "selfcheckjson.go" "selfcheckmod.go" "selfchecknum.go" "selfcheckobject.go" "selfcheckproxy.go" "selfcheckregexp.go" "selfcheckrxmatch.go" "selfchecksloppy.go" "selfcheckstring.go" "selfchecktemporal.go" "selfcheckuprops.go" "selfcheckupseqs.go" "tscase.go" "tscodes.go" "ucdcheck.go"]
   :init-order [js2gSpec scriptTargets modCases optionRe lineRe linkRe tsMsgRe tsFuncRe tsUseRe]
   :positions :full)
 
@@ -15,6 +15,7 @@
 (load "jsi/main")
 (load "jsi/modhost")
 (load "jsi/page")
+(load "jsi/program")
 (load "jsi/run")
 (load "jsi/selfcheck")
 (load "jsi/selfcheckarray")
