@@ -156,3 +156,9 @@ _check/streams-self own/bun-streams self
 _control/crypto-keys-ecdsa-raw own/bun-crypto-keys layer-replace node/crypto.ts ?%20sig%20:%20p1363ToDer(sig)) ?%20sig%20:%20sig)
 _control/crypto-keys-md4-as-md5 own/bun-crypto-keys layer-replace node/crypto.ts return%20md4(data); return%20new%20Uint8Array(cn.hash("md5",%20data,%200));
 _check/crypto-keys-self own/bun-crypto-keys self
+# JS11.4e (node:crypto's derivations, Diffie-Hellman and padding, test/js/own/bun-crypto-kdf): crypto-kdf-argon2-swapped,
+# Argon2d's and Argon2i's types exchanged (RFC 9106's two vectors change places); crypto-kdf-modp-k, RFC 3526's constant k
+# of the 2048-bit group off by one (its printed prime changes).
+_control/crypto-kdf-argon2-swapped own/bun-crypto-kdf layer-replace node/crypto.ts ["argon2d",%20"argon2i",%20"argon2id"].indexOf ["argon2i",%20"argon2d",%20"argon2id"].indexOf
+_control/crypto-kdf-modp-k own/bun-crypto-kdf layer-replace node/crypto.ts modp14:%20[2048,%20124476] modp14:%20[2048,%20124477]
+_check/crypto-kdf-self own/bun-crypto-kdf self

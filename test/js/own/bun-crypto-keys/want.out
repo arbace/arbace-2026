@@ -24,7 +24,7 @@ rsa pkcs1 der true
 ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE Invalid key object type public, expected private.
 ERR_CRYPTO_INVALID_CURVE Invalid EC curve name
 - Invalid digest: nope
-ERR_METHOD_NOT_IMPLEMENTED The crypto.privateEncrypt method is not implemented (Arbace's Bun layer: not provided)
+ERR_MISSING_PASSPHRASE Passphrase required for encrypted key
 ERR_INVALID_ARG_VALUE The argument 'options.length' must be one of: 128, 192, 256. Received 100
 generateKeySync 8
 generateKeyPair null public private

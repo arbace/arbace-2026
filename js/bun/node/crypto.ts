@@ -3,14 +3,15 @@
 // pbkdf2(Sync), hkdf(Sync), timingSafeEqual, createCipheriv and createDecipheriv for AES (ECB, CBC, CTR, CFB, OFB, GCM;
 // auto padding, AAD and the tag), getHashes, getCiphers, constants. The work is Go's crypto (the native, node_crypto.go).
 // crypto.subtle and webcrypto are JS10.6's objects; the asymmetric keys, signatures, Diffie-Hellman and scrypt are not
-// provided: each is refused by name. Arbace's own, from the documentation.
+// provided: each is refused by name. Arbace's own, from the documentation. JS11.4e: scrypt, Argon2, ECDH, Diffie-Hellman,
+// PKCS#1 v1.5 and raw RSA, generatePrime and checkPrime (the natives' kdf.go, written from their RFCs).
 import cn from "arbace:native/crypto";
 import web from "arbace:native/web";
 import hn from "arbace:native/bunhash";
 import { Buffer } from "node:buffer";
 import { StringDecoder } from "node:string_decoder";
 import { Transform } from "node:stream";
-import { argType, argValue, nodeError, outOfRange, validateFunction } from "arbace:layer/internal/errors";
+import { argType, argValue, nodeError, outOfRange, validateFunction, validateInteger } from "arbace:layer/internal/errors";
 import { normalizeEncoding } from "arbace:layer/internal/encoding";
 import { X509Certificate as X509 } from "arbace:layer/internal/x509";
 
@@ -456,7 +457,7 @@ export function getCiphers(): string[] {
   return cipherList.slice();
 }
 export function getCurves(): string[] {
-  return [];
+  return ["prime256v1", "secp384r1", "secp521r1"];
 }
 export function getFips(): number {
   return 0;
@@ -632,21 +633,42 @@ class AsymmetricKeyObject extends KeyObject {
     if (options === undefined || options === null || typeof options !== "object") throw argType("options", "of type object", options);
     const k = handleOf.get(this)!;
     const format = options.format ?? "pem";
-    if (format === "jwk") return native(() => ck.exportKey(k.h, "jwk"));
+    if (format === "jwk") {
+      if (options.passphrase !== undefined || options.cipher !== undefined) {
+        throw nodeError(TypeError, "ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS", "The selected key encoding jwk does not support encryption.");
+      }
+      return native(() => ck.exportKey(k.h, "jwk"));
+    }
     const type = options.type;
     const want = k.priv ? "pkcs8" : "spki";
     const pkcs1 = type === "pkcs1" && k.kind === "RSA";
-    if (type !== want && !pkcs1) {
+    const sec1 = type === "sec1" && k.kind === "ECDSA" && k.priv;
+    if (type !== want && !pkcs1 && !sec1) {
       if (type === "sec1" || type === "pkcs1") notProvidedKey("The " + type + " encoding of this key");
       throw argValue("options.type", type);
     }
-    if (k.priv && (options.cipher !== undefined || options.passphrase !== undefined)) notProvidedKey("An encrypted private key");
+    // JS11.4e: a private key encrypted by options.cipher and options.passphrase
+    let cipher: string | undefined, pass: Uint8Array | undefined;
+    if (k.priv && (options.cipher !== undefined || options.passphrase !== undefined)) {
+      if (options.cipher === undefined || typeof options.cipher !== "string") {
+        throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "The property 'options.cipher' is invalid. Received " + (options.cipher === undefined ? "undefined" : String(options.cipher)));
+      }
+      cipher = cipherName(options.cipher);
+      if (options.passphrase === undefined) throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "The property 'options.passphrase' is invalid. Received undefined");
+      pass = passphraseOf(options.passphrase, "options.passphrase");
+      if (format === "der" && type !== "pkcs8") {
+        throw nodeError(TypeError, "ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS", "The selected key encoding " + type + " can only be encrypted when using PEM format.");
+      }
+    }
     let raw = native(() => ck.exportKey(k.h, want)) as Uint8Array;
     if (pkcs1) raw = innerKey(raw, k.priv);
+    if (sec1) raw = toSec1(raw);
+    if (cipher !== undefined && type === "pkcs8") raw = pkcs8Encrypt(raw, cipher, pass!);
     const der = Buffer.from(raw);
     if (format === "der") return der;
     if (format !== "pem") throw argValue("options.format", format);
-    const label = (pkcs1 ? "RSA " : "") + (k.priv ? "PRIVATE KEY" : "PUBLIC KEY");
+    const label = cipher !== undefined && type === "pkcs8" ? "ENCRYPTED PRIVATE KEY" : (pkcs1 ? "RSA " : sec1 ? "EC " : "") + (k.priv ? "PRIVATE KEY" : "PUBLIC KEY");
+    if (cipher !== undefined && type !== "pkcs8") return pemEncrypt(label, raw, cipher, pass!);
     const b64 = der.toString("base64").replace(/.{64}/g, "$&\n").replace(/\n$/, "");
     return "-----BEGIN " + label + "-----\n" + b64 + "\n-----END " + label + "-----\n";
   }
@@ -720,7 +742,7 @@ function toPublic(k: AsymmetricKeyObject): AsymmetricKeyObject {
 function prepareKey(key: any, wantPrivate: boolean): AsymmetricKeyObject {
   if (key instanceof AsymmetricKeyObject) return key;
   if (key instanceof KeyObject) throw argValue("key", key, "is invalid");
-  let format = "pem", type: any, data: any = key, encoding: any;
+  let format = "pem", type: any, data: any = key, encoding: any, passphrase: Uint8Array | undefined;
   if (key !== null && typeof key === "object" && !ArrayBuffer.isView(key) && !(key instanceof ArrayBuffer)) {
     if (key.key instanceof AsymmetricKeyObject) return key.key;
     if (Object.prototype.toString.call(key) === "[object CryptoKey]") notProvidedKey("A CryptoKey as a key");
@@ -728,7 +750,8 @@ function prepareKey(key: any, wantPrivate: boolean): AsymmetricKeyObject {
     format = key.format ?? "pem";
     type = key.type;
     encoding = key.encoding;
-    if (key.passphrase !== undefined) notProvidedKey("An encrypted private key");
+    const pp = key.passphrase;
+    if (pp !== undefined) passphrase = passphraseOf(pp);
   }
   if (format === "jwk") return importAny("jwk", data, data && data.d !== undefined ? true : wantPrivate ? true : undefined);
   if (typeof data !== "string" && !ArrayBuffer.isView(data) && !(data instanceof ArrayBuffer)) {
@@ -736,6 +759,7 @@ function prepareKey(key: any, wantPrivate: boolean): AsymmetricKeyObject {
   }
   if (format === "der") {
     const der = Uint8Array.from(bytes(data, encoding));
+    if (type === "pkcs8" && isEncryptedPkcs8(der)) return importDecrypted(() => pkcs8Decrypt(der, passphrase));
     if (type === "pkcs1") return wantPrivate ? importAny("pkcs8", pkcs1ToPkcs8(der), true) : importAny("spki", pkcs1ToSpki(der), false);
     if (type === "sec1") return importAny("pkcs8", sec1ToPkcs8(der), true);
     if (type !== "spki" && type !== "pkcs8") throw argValue("key.type", type);
@@ -743,7 +767,14 @@ function prepareKey(key: any, wantPrivate: boolean): AsymmetricKeyObject {
   }
   if (format !== "pem") throw argValue("key.format", format);
   const text = typeof data === "string" && (encoding === undefined || encoding === "utf8") ? data : Buffer.from(bytes(data, encoding)).toString("latin1");
+  const legacy = pemDecrypt(text, passphrase);
+  if (legacy !== undefined) {
+    if (/-----BEGIN RSA PRIVATE KEY-----/.test(text)) return importDecrypted(() => pkcs1ToPkcs8(legacy));
+    if (/-----BEGIN EC PRIVATE KEY-----/.test(text)) return importDecrypted(() => sec1ToPkcs8(legacy));
+    return importDecrypted(() => legacy);
+  }
   const { label, der } = pemBlock(text);
+  if (label === "ENCRYPTED PRIVATE KEY") return importDecrypted(() => pkcs8Decrypt(der, passphrase));
   if (label === "PUBLIC KEY") {
     if (wantPrivate) throw nodeError(Error, "ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported");
     return importAny("spki", der, false);
@@ -761,6 +792,148 @@ function prepareKey(key: any, wantPrivate: boolean): AsymmetricKeyObject {
   }
   if (label === "ENCRYPTED PRIVATE KEY" || /ENCRYPTED/.test(text)) notProvidedKey("An encrypted private key");
   notProvidedKey("The " + label + " PEM block");
+}
+
+// Encrypted private keys (JS11.4e): PKCS#8's EncryptedPrivateKeyInfo with PBES2 (RFC 8018 §6.2: PBKDF2 with HMAC-SHA-256,
+// AES-CBC), and the traditional PEM encryption of pkcs1 and sec1 keys (RFC 1421's Proc-Type and DEK-Info headers, the key
+// from MD5 over the passphrase and the IV's first 8 bytes, OpenSSL's EVP_BytesToKey with one iteration).
+const pbeCiphers: Record<string, [number, number[]]> = {
+  "aes-128-cbc": [16, [0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x01, 0x02]],
+  "aes-192-cbc": [24, [0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x01, 0x16]],
+  "aes-256-cbc": [32, [0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x01, 0x2a]],
+};
+const oidPbes2 = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x05, 0x0d];
+const oidPbkdf2 = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x05, 0x0c];
+const prfOids: Record<string, string> = { "2a864886f70d0207": "sha1", "2a864886f70d0208": "sha224", "2a864886f70d0209": "sha256", "2a864886f70d020a": "sha384", "2a864886f70d020b": "sha512" };
+const derOid = (o: number[]) => derTLV(0x06, Uint8Array.from(o));
+function derInteger(n: number): Uint8Array {
+  const b: number[] = [];
+  for (let v = n; v > 0; v = Math.floor(v / 256)) b.unshift(v & 0xff);
+  if (b.length === 0 || b[0] & 0x80) b.unshift(0);
+  return derTLV(0x02, Uint8Array.from(b));
+}
+function passphraseOf(p: any, name = "passphrase"): Uint8Array {
+  const b = Uint8Array.from(bytes(p, undefined, name));
+  if (b.length > 1024) throw nodeError(Error, "ERR_OSSL_PEM_BAD_PASSWORD_READ", "error:1E08010C:DECODER routines::unsupported");
+  return b;
+}
+const badDecrypt = () => nodeError(Error, "ERR_OSSL_BAD_DECRYPT", "error:1C800064:Provider routines::bad decrypt");
+function cbc(cipher: string, enc: boolean, key: Uint8Array, iv: Uint8Array, data: Uint8Array): Uint8Array {
+  try {
+    const c = enc ? createCipheriv(cipher, key, iv) : createDecipheriv(cipher, key, iv);
+    return concat([c.update(data), c.final()]);
+  } catch {
+    throw badDecrypt();
+  }
+}
+function cipherName(cipher: any): string {
+  const n = String(cipher).toLowerCase();
+  if (pbeCiphers[n] === undefined) throw nodeError(TypeError, "ERR_CRYPTO_UNKNOWN_CIPHER", "Unknown cipher");
+  return n;
+}
+function pkcs8Encrypt(der: Uint8Array, cipher: string, pass: Uint8Array): Uint8Array {
+  const [klen, oid] = pbeCiphers[cipher];
+  const salt = Uint8Array.from(randomBytes(16)), iv = Uint8Array.from(randomBytes(16)), iter = 2048;
+  const key = Uint8Array.from(pbkdf2Sync(pass, salt, iter, klen, "sha256"));
+  const kdf = derTLV(0x30, cat(derOid(oidPbkdf2), derTLV(0x30, cat(derTLV(0x04, salt), derInteger(iter), derTLV(0x30, cat(derOid([0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x02, 0x09]), Uint8Array.from([5, 0])))))));
+  const scheme = derTLV(0x30, cat(derOid(oid), derTLV(0x04, iv)));
+  const alg = derTLV(0x30, cat(derOid(oidPbes2), derTLV(0x30, cat(kdf, scheme))));
+  return derTLV(0x30, cat(alg, derTLV(0x04, cbc(cipher, true, key, iv, der))));
+}
+// isEncryptedPkcs8: an EncryptedPrivateKeyInfo's first member is the AlgorithmIdentifier (a SEQUENCE), a PrivateKeyInfo's
+// its version (an INTEGER).
+function isEncryptedPkcs8(der: Uint8Array): boolean {
+  try {
+    const seq = derAt(der, 0);
+    return seq.tag === 0x30 && derAt(der, seq.start).tag === 0x30;
+  } catch {
+    return false;
+  }
+}
+function pkcs8Decrypt(der: Uint8Array, pass: Uint8Array | undefined): Uint8Array {
+  if (pass === undefined) throw nodeError(TypeError, "ERR_MISSING_PASSPHRASE", "Passphrase required for encrypted key");
+  const hex = (a: number, b: number) => Buffer.from(der.subarray(a, b)).toString("hex");
+  const unsupported = () => nodeError(Error, "ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported");
+  const top = derAt(der, 0), alg = derAt(der, top.start), data = derAt(der, alg.end);
+  const oid = derAt(der, alg.start);
+  if (hex(oid.start, oid.end) !== Buffer.from(oidPbes2).toString("hex")) throw unsupported();
+  const params = derAt(der, oid.end), kdf = derAt(der, params.start), scheme = derAt(der, kdf.end);
+  const kdfOid = derAt(der, kdf.start);
+  if (hex(kdfOid.start, kdfOid.end) !== Buffer.from(oidPbkdf2).toString("hex")) throw unsupported();
+  const kp = derAt(der, kdfOid.end), salt = derAt(der, kp.start), iterE = derAt(der, salt.end);
+  let iter = 0;
+  for (let i = iterE.start; i < iterE.end; i++) iter = iter * 256 + der[i];
+  let prf = "sha1", i = iterE.end;
+  while (i < kp.end) {
+    const e = derAt(der, i);
+    if (e.tag === 0x30) {
+      const po = derAt(der, e.start);
+      prf = prfOids[hex(po.start, po.end)] ?? "";
+      if (prf === "") throw unsupported();
+    }
+    i = e.end;
+  }
+  const so = derAt(der, scheme.start), ivE = derAt(der, so.end);
+  const soHex = hex(so.start, so.end);
+  const cipher = Object.keys(pbeCiphers).find((c) => Buffer.from(pbeCiphers[c][1]).toString("hex") === soHex);
+  if (cipher === undefined) throw unsupported();
+  const key = Uint8Array.from(pbkdf2Sync(pass, der.subarray(salt.start, salt.end), iter, pbeCiphers[cipher][0], prf));
+  return cbc(cipher, false, key, der.slice(ivE.start, ivE.end), der.subarray(data.start, data.end));
+}
+function bytesToKey(pass: Uint8Array, salt: Uint8Array, len: number): Uint8Array {
+  const parts: Uint8Array[] = [];
+  let prev = new Uint8Array(0), n = 0;
+  while (n < len) {
+    prev = Uint8Array.from(createHash("md5").update(concat([prev, pass, salt])).digest());
+    parts.push(prev);
+    n += prev.length;
+  }
+  return concat(parts).slice(0, len);
+}
+function pemEncrypt(label: string, der: Uint8Array, cipher: string, pass: Uint8Array): string {
+  const iv = Uint8Array.from(randomBytes(16));
+  const body = cbc(cipher, true, bytesToKey(pass, iv.subarray(0, 8), pbeCiphers[cipher][0]), iv, der);
+  const b64 = Buffer.from(body).toString("base64").replace(/.{64}/g, "$&\n").replace(/\n$/, "");
+  return "-----BEGIN " + label + "-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: " + cipher.toUpperCase() + "," + Buffer.from(iv).toString("hex").toUpperCase() +
+    "\n\n" + b64 + "\n-----END " + label + "-----\n";
+}
+// pemDecrypt: a traditional PEM block's DER, decrypted when its headers say it is encrypted.
+function pemDecrypt(text: string, pass: Uint8Array | undefined): Uint8Array | undefined {
+  const m = /-----BEGIN ([A-Z0-9 ]+)-----\r?\n((?:[A-Za-z-]+:[^\n]*\n)+)\r?\n?([\s\S]*?)-----END \1-----/.exec(text);
+  if (!m || !/Proc-Type: 4,ENCRYPTED/.test(m[2])) return undefined;
+  const dek = /DEK-Info: ([A-Za-z0-9-]+),([0-9A-Fa-f]+)/.exec(m[2]);
+  if (pass === undefined) throw nodeError(TypeError, "ERR_MISSING_PASSPHRASE", "Passphrase required for encrypted key");
+  const cipher = dek ? dek[1].toLowerCase() : "";
+  if (pbeCiphers[cipher] === undefined) throw nodeError(Error, "ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported");
+  const iv = Uint8Array.from(Buffer.from(dek![2], "hex"));
+  const body = Uint8Array.from(Buffer.from(m[3].replace(/[^A-Za-z0-9+/=]/g, ""), "base64"));
+  return cbc(cipher, false, bytesToKey(pass, iv.subarray(0, 8), pbeCiphers[cipher][0]), iv, body);
+}
+// importDecrypted: a decrypted key imported; one that does not parse was decrypted by a wrong passphrase.
+function importDecrypted(der: () => Uint8Array): AsymmetricKeyObject {
+  const d = der();
+  try {
+    return importAny("pkcs8", d, true);
+  } catch {
+    throw badDecrypt();
+  }
+}
+// toSec1: a PKCS#8 EC key's ECPrivateKey with its curve's OID ([0] parameters, which PKCS#8 keeps in the AlgorithmIdentifier).
+function toSec1(pkcs8: Uint8Array): Uint8Array {
+  const seq = derAt(pkcs8, 0), ver = derAt(pkcs8, seq.start), alg = derAt(pkcs8, ver.end), inner = derAt(pkcs8, alg.end);
+  const curve = derAt(pkcs8, derAt(pkcs8, alg.start).end);
+  const ec = pkcs8.subarray(inner.start, inner.end), es = derAt(ec, 0);
+  const parts: Uint8Array[] = [];
+  let i = es.start, hasCurve = false;
+  while (i < es.end) {
+    const e = derAt(ec, i);
+    if (e.tag === 0xa0) hasCurve = true;
+    if (e.tag === 0xa1 && !hasCurve) { parts.push(derTLV(0xa0, pkcs8.slice(curve.start - 2, curve.end))); hasCurve = true; }
+    parts.push(ec.slice(i, e.end));
+    if (e.tag === 0x04 && i + (e.end - i) === es.end && !hasCurve) { parts.push(derTLV(0xa0, pkcs8.slice(curve.start - 2, curve.end))); hasCurve = true; }
+    i = e.end;
+  }
+  return derTLV(0x30, cat(...parts));
 }
 
 export function createPrivateKey(key: any): PrivateKeyObject {
@@ -841,10 +1014,13 @@ export function generateKey(type: any, options: any, cb: any): void {
 
 // The signatures: RSASSA-PKCS1-v1_5 (or PSS with the padding RSA_PKCS1_PSS_PADDING), ECDSA (dsaEncoding der, the default, or
 // ieee-p1363) and Ed25519 (no digest).
-const webHash: Record<string, string> = { sha1: "SHA-1", sha256: "SHA-256", sha384: "SHA-384", sha512: "SHA-512" };
-const hashLen: Record<string, number> = { "SHA-1": 20, "SHA-256": 32, "SHA-384": 48, "SHA-512": 64 };
+// JS11.4e: SHA-224, MD5 and SHA-3 too, and the RSA- and WithRSAEncryption spellings of a signature's digest.
+const webHash: Record<string, string> = { sha1: "SHA-1", sha224: "SHA-224", sha256: "SHA-256", sha384: "SHA-384", sha512: "SHA-512", md5: "MD5",
+  "sha3-256": "SHA3-256", "sha3-384": "SHA3-384", "sha3-512": "SHA3-512" };
+const hashLen: Record<string, number> = { "SHA-1": 20, "SHA-224": 28, "SHA-256": 32, "SHA-384": 48, "SHA-512": 64, "MD5": 16, "SHA3-256": 32, "SHA3-384": 48, "SHA3-512": 64 };
 function sigHash(alg: any): string {
-  const n = digestName(String(alg));
+  const a = String(alg).toLowerCase(), rw = /^(md5|sha1|sha224|sha256|sha384|sha512)withrsaencryption$/.exec(a);
+  const n = rw ? rw[1] : a === "rsa-md5" ? "md5" : digestName(String(alg));
   if (n === undefined) throw new Error("Invalid digest: " + alg);
   const w = webHash[n];
   if (w === undefined) notProvidedKey("The digest " + alg + " in a signature");
@@ -1015,8 +1191,14 @@ function oaep(enc: boolean, key: any, buffer: any, wantPrivate: boolean): Buffer
   const s = handleOf.get(k)!;
   if (s.kind !== "RSA") throw nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Operation not supported for this key type");
   const padding = o.padding ?? constants.RSA_PKCS1_OAEP_PADDING;
+  if (padding === constants.RSA_PKCS1_PADDING || padding === constants.RSA_NO_PADDING) return rsaPadded(enc, !enc, key, buffer, wantPrivate);
   if (padding !== constants.RSA_PKCS1_OAEP_PADDING) notProvidedKey("RSA's padding " + padding);
-  const hash = sigHash(o.oaepHash ?? "sha1");
+  let hash: string;
+  try {
+    hash = sigHash(o.oaepHash ?? "sha1");
+  } catch {
+    throw nodeError(Error, "ERR_OSSL_EVP_INVALID_DIGEST", "error:0300009B:digital envelope routines::invalid digest");
+  }
   const label = o.oaepLabel === undefined ? new Uint8Array(0) : Uint8Array.from(bytes(o.oaepLabel, undefined, "options.oaepLabel"));
   const data = Uint8Array.from(bytes(buffer, o.encoding, "buffer"));
   return Buffer.from(native(() => ck.rsaOaep(enc, s.h, hash, label, data)) as Uint8Array);
@@ -1028,6 +1210,474 @@ export function privateDecrypt(key: any, buffer: any): Buffer {
   return oaep(false, key, buffer, true);
 }
 
+// RSA's PKCS#1 v1.5 padding (RFC 8017 §7.2 and §8.2's encodings, types 2 and 1) and no padding (JS11.4e): raw RSA over the
+// key's JWK members by the natives' modular exponentiation.
+function rsaRaw(k: AsymmetricKeyObject, usePrivate: boolean, m: Uint8Array): Uint8Array {
+  const s = handleOf.get(k)!;
+  if (s.kind !== "RSA") throw nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Operation not supported for this key type");
+  const jwk: any = native(() => ck.exportKey(s.h, "jwk"));
+  const b64 = (x: string) => Uint8Array.from(Buffer.from(x, "base64url"));
+  const n = b64(jwk.n);
+  const out = ck.modExp(m, b64(usePrivate ? jwk.d : jwk.e), n) as Uint8Array;
+  const r = new Uint8Array(n.length);
+  r.set(out, n.length - out.length);
+  return r;
+}
+function rsaModLen(k: AsymmetricKeyObject): number {
+  const jwk: any = native(() => ck.exportKey(handleOf.get(k)!.h, "jwk"));
+  return Buffer.from(jwk.n, "base64url").length;
+}
+function rsaPadded(enc: boolean, usePrivate: boolean, key: any, buffer: any, wantPrivate: boolean): Buffer {
+  const o = keyOptions(key);
+  let k = prepareKey(key, wantPrivate);
+  if (!usePrivate && k.type === "private") k = toPublic(k);
+  if (handleOf.get(k)!.kind !== "RSA") throw nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Operation not supported for this key type");
+  const padding = o.padding ?? (usePrivate === enc ? constants.RSA_PKCS1_PADDING : constants.RSA_PKCS1_OAEP_PADDING);
+  const data = Uint8Array.from(bytes(buffer, o.encoding, "buffer"));
+  const kl = rsaModLen(k);
+  const fail = (m: string) => nodeError(Error, "ERR_OSSL_RSA_" + m.toUpperCase().replace(/ /g, "_"), "error:0400006E:RSA routines::" + m);
+  if (padding === constants.RSA_NO_PADDING) {
+    if (data.length !== kl) throw nodeError(Error, "ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE", "error:0200006E:rsa routines::data too large for key size");
+    return Buffer.from(rsaRaw(k, usePrivate, data));
+  }
+  if (padding !== constants.RSA_PKCS1_PADDING) notProvidedKey("RSA's padding " + padding);
+  if (enc) {
+    if (data.length > kl - 11) throw nodeError(Error, "ERR_OSSL_RSA_DATA_TOO_LARGE_FOR_KEY_SIZE", "error:0200006E:rsa routines::data too large for key size");
+    const em = new Uint8Array(kl);
+    em[1] = usePrivate ? 1 : 2;
+    const ps = em.subarray(2, kl - data.length - 1);
+    if (usePrivate) ps.fill(0xff);
+    else for (let i = 0; i < ps.length; i++) { let b = 0; while (b === 0) b = randomBytes(1)[0]; ps[i] = b; }
+    em.set(data, kl - data.length);
+    return Buffer.from(rsaRaw(k, usePrivate, em));
+  }
+  if (data.length !== kl) throw fail("data len not equal to mod len");
+  const em = rsaRaw(k, usePrivate, data);
+  const type = usePrivate ? 2 : 1;
+  let i = 2;
+  if (em[0] !== 0 || em[1] !== type) throw fail(type === 1 ? "invalid padding" : "padding check failed");
+  while (i < em.length && em[i] !== 0) {
+    if (type === 1 && em[i] !== 0xff) throw fail("bad pad byte count");
+    i++;
+  }
+  if (i === em.length || i < 10) throw fail(type === 1 ? "bad pad byte count" : "padding check failed");
+  return Buffer.from(em.subarray(i + 1));
+}
+
+// scrypt (RFC 7914, the natives' kdf.go): options N (or cost), r (blockSize), p (parallelization) and maxmem, as Node's.
+function scryptArgs(password: any, salt: any, keylen: any, options: any): [Uint8Array, Uint8Array, number, number, number, number] {
+  // the buffers are taken as views first and copied once the options are read (a getter may detach them)
+  const pwv = bytes(password, undefined, "password"), slv = bytes(salt, undefined, "salt");
+  validateInteger(keylen, "keylen", 0, 2147483647);
+  const o = options ?? {};
+  const pick = (a: string, b: string, d: number) => {
+    if (o[a] !== undefined && o[b] !== undefined) throw nodeError(TypeError, "ERR_INCOMPATIBLE_OPTION_PAIR", 'Option "' + a + '" cannot be used in combination with option "' + b + '"');
+    const v = o[a] ?? o[b] ?? d;
+    validateInteger(v, b, 0, 2147483647);
+    return v;
+  };
+  const N = pick("N", "cost", 16384), r = pick("r", "blockSize", 8), p = pick("p", "parallelization", 1);
+  const maxmem = o.maxmem ?? 32 << 20;
+  validateInteger(maxmem, "maxmem", 0, Number.MAX_SAFE_INTEGER);
+  if (N < 2 || (N & (N - 1)) !== 0 || r < 1 || p < 1 || 128 * N * r > maxmem) {
+    throw nodeError(RangeError, "ERR_CRYPTO_INVALID_SCRYPT_PARAMS", "Invalid scrypt params: error:030000E8:digital envelope routines::memory limit exceeded");
+  }
+  return [Uint8Array.from(pwv), Uint8Array.from(slv), N, r, p, keylen];
+}
+export function scryptSync(password: any, salt: any, keylen: any, options?: any): Buffer {
+  const [pw, sl, N, r, p, len] = scryptArgs(password, salt, keylen, options);
+  return Buffer.from(native(() => ck.scrypt(pw, sl, N, r, p, len)) as Uint8Array);
+}
+export function scrypt(password: any, salt: any, keylen: any, options: any, cb?: any): void {
+  if (typeof options === "function") { cb = options; options = undefined; }
+  const args = scryptArgs(password, salt, keylen, options);
+  validateFunction(cb, "callback");
+  // the output is allocated before the job, as Bun does: over Bun's synthetic memory limit (its test flag
+  // BUN_FEATURE_FLAG_SYNTHETIC_MEMORY_LIMIT, honoured here alone) the allocation fails and the call throws
+  const limit = Number(g.process?.env?.BUN_FEATURE_FLAG_SYNTHETIC_MEMORY_LIMIT);
+  if (limit > 0 && args[5] > limit) throw nodeError(RangeError, "ERR_OUT_OF_MEMORY", "Out of memory");
+  later(() => {
+    let out: Buffer;
+    try {
+      out = Buffer.from(native(() => ck.scrypt(...args)) as Uint8Array);
+    } catch (e) {
+      cb(e);
+      return;
+    }
+    cb(null, out);
+  });
+}
+
+// Argon2 (RFC 9106, the natives' kdf.go): crypto.argon2Sync and argon2 as Node's documentation states them.
+function argon2Args(algorithm: any, parameters: any): any[] {
+  if (typeof algorithm !== "string") throw argType("algorithm", "of type string", algorithm);
+  const type = ["argon2d", "argon2i", "argon2id"].indexOf(algorithm);
+  if (type < 0) throw argValue("algorithm", algorithm, "must be one of: 'argon2d', 'argon2i', 'argon2id'");
+  if (parameters === null || typeof parameters !== "object") throw argType("parameters", "of type object", parameters);
+  const buf = (name: string, optional: boolean) => {
+    const v = parameters[name];
+    if (v === undefined && optional) return new Uint8Array(0);
+    if (typeof v !== "string" && !ArrayBuffer.isView(v) && !(v instanceof ArrayBuffer) && !(typeof SharedArrayBuffer !== "undefined" && v instanceof SharedArrayBuffer)) {
+      throw argType("parameters." + name, "of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView", v);
+    }
+    if (typeof v === "string") return Uint8Array.from(Buffer.from(v, "utf8"));
+    try {
+      return v instanceof ArrayBuffer || (typeof SharedArrayBuffer !== "undefined" && v instanceof SharedArrayBuffer)
+        ? Uint8Array.from(new Uint8Array(v)) : Uint8Array.from(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+    } catch {
+      return new Uint8Array(0);
+    }
+  };
+  const message = buf("message", false), nonce = buf("nonce", false);
+  const num = (name: string) => {
+    const v = parameters[name];
+    if (typeof v !== "number") throw argType("parameters." + name, "of type number", v);
+    return v;
+  };
+  const parallelism = num("parallelism"), tagLength = num("tagLength"), memory = num("memory"), passes = num("passes");
+  const secret = buf("secret", true), associatedData = buf("associatedData", true);
+  const U32 = 4294967295;
+  if (nonce.length < 8 || nonce.length > U32) throw outOfRange("parameters.nonce.byteLength", ">= 8 && <= " + U32, nonce.length);
+  validateInteger(parallelism, "parameters.parallelism", 1, 16777215);
+  validateInteger(tagLength, "parameters.tagLength", 4, U32);
+  validateInteger(memory, "parameters.memory", 8 * parallelism, U32);
+  validateInteger(passes, "parameters.passes", 1, U32);
+  return [type, message, nonce, secret, associatedData, parallelism, memory, passes, tagLength];
+}
+export function argon2Sync(algorithm: any, parameters: any): Buffer {
+  const a = argon2Args(algorithm, parameters);
+  return Buffer.from(ck.argon2(...a) as Uint8Array);
+}
+export function argon2(algorithm: any, parameters: any, cb: any): void {
+  const a = argon2Args(algorithm, parameters);
+  validateFunction(cb, "callback");
+  later(() => cb(null, Buffer.from(ck.argon2(...a) as Uint8Array)));
+}
+
+// ECDH (JS11.4e): createECDH over crypto/ecdh, its points in SEC 1's formats (uncompressed, compressed, hybrid).
+function ecdhIn(key: any, enc: any, name = "key"): Uint8Array {
+  return Uint8Array.from(bytes(key, enc, name));
+}
+function ecdhFormat(format: any): string {
+  if (format === undefined || format === null) return "uncompressed";
+  if (format !== "uncompressed" && format !== "compressed" && format !== "hybrid") {
+    throw nodeError(TypeError, "ERR_CRYPTO_ECDH_INVALID_FORMAT", "Invalid ECDH format: " + format);
+  }
+  return format;
+}
+function ecdhErr(e: any): never {
+  const m = String(e?.message ?? e);
+  if (/Public key is not valid/.test(m)) throw nodeError(Error, "ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY", "Public key is not valid for specified curve");
+  throw nodeError(Error, "ERR_CRYPTO_INVALID_KEYTYPE", m);
+}
+export class ECDH {
+  #curve: string;
+  #priv: Uint8Array | undefined;
+  #pub: Uint8Array | undefined;
+  constructor(curve: any) {
+    if (typeof curve !== "string") throw argType("curve", "of type string", curve);
+    if (ecdhCurveOf(curve) === undefined) throw nodeError(TypeError, "ERR_CRYPTO_INVALID_CURVE", "Invalid EC curve name");
+    this.#curve = ecdhCurveOf(curve)!;
+  }
+  generateKeys(enc?: any, format?: any): any {
+    const [priv, pub] = ck.ecdhKeys(this.#curve, new Uint8Array(0));
+    this.#priv = priv;
+    this.#pub = pub;
+    return this.getPublicKey(enc, format);
+  }
+  computeSecret(key: any, inEnc?: any, outEnc?: any): any {
+    const pub = ecdhIn(key, inEnc);
+    if (this.#priv === undefined) throw nodeError(Error, "ERR_CRYPTO_INVALID_STATE", "Invalid state for operation computeSecret");
+    let s: Uint8Array;
+    try {
+      s = ck.ecdhSecret(this.#curve, this.#priv, pub);
+    } catch (e) {
+      ecdhErr(e);
+    }
+    return out(s!, outEnc);
+  }
+  getPublicKey(enc?: any, format?: any): any {
+    if (this.#pub === undefined) throw nodeError(Error, "ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY", "Failed to get ECDH public key");
+    const f = ecdhFormat(format);
+    return out(f === "uncompressed" ? this.#pub : ck.ecPoint(this.#curve, this.#pub, f), enc);
+  }
+  getPrivateKey(enc?: any): any {
+    if (this.#priv === undefined) throw nodeError(Error, "ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY", "Failed to get ECDH private key");
+    return out(this.#priv, enc);
+  }
+  setPrivateKey(key: any, enc?: any): this {
+    let k = ecdhIn(key, enc);
+    const size = ecdhSizes[this.#curve];
+    if (k.length < size && k.length > 0) { const p = new Uint8Array(size); p.set(k, size - k.length); k = p; }
+    try {
+      const [priv, pub] = ck.ecdhKeys(this.#curve, k);
+      this.#priv = priv;
+      this.#pub = pub;
+    } catch {
+      throw nodeError(Error, "ERR_CRYPTO_INVALID_KEYTYPE", "Private key is not valid for specified curve.");
+    }
+    return this;
+  }
+  setPublicKey(key: any, enc?: any): this {
+    try {
+      this.#pub = ck.ecPoint(this.#curve, ecdhIn(key, enc), "uncompressed");
+    } catch (e) {
+      ecdhErr(e);
+    }
+    return this;
+  }
+  static convertKey(key: any, curve: any, inEnc?: any, outEnc?: any, format?: any): any {
+    if (typeof curve !== "string") throw argType("curve", "of type string", curve);
+    const c = ecdhCurveOf(curve);
+    if (c === undefined) throw nodeError(TypeError, "ERR_CRYPTO_INVALID_CURVE", "Invalid EC curve name");
+    let p: Uint8Array;
+    try {
+      p = ck.ecPoint(c, ecdhIn(key, inEnc), ecdhFormat(format));
+    } catch (e: any) {
+      if (e?.code) throw e;
+      throw nodeError(Error, "ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY", "Public key is not valid for specified curve");
+    }
+    return out(p!, outEnc);
+  }
+}
+const ecdhSizes: Record<string, number> = { "prime256v1": 32, "secp384r1": 48, "secp521r1": 66 };
+function ecdhCurveOf(name: string): string | undefined {
+  const m: Record<string, string> = { "prime256v1": "prime256v1", "secp256r1": "prime256v1", "P-256": "prime256v1", "secp384r1": "secp384r1", "P-384": "secp384r1", "secp521r1": "secp521r1", "P-521": "secp521r1" };
+  return m[name];
+}
+export function createECDH(curve: any): ECDH {
+  return new ECDH(curve);
+}
+export function privateEncrypt(key: any, buffer: any): Buffer {
+  return rsaPadded(true, true, key, buffer, true);
+}
+export function publicDecrypt(key: any, buffer: any): Buffer {
+  return rsaPadded(false, false, key, buffer, false);
+}
+
+// Finite-field Diffie-Hellman (JS11.4e): the natives' modular exponentiation over BigInts. The groups are RFC 2409's (modp1,
+// modp2) and RFC 3526's (modp5, modp14 to modp18), each made from its formula, 2^n - 2^(n-64) - 1 + 2^64 * (floor(2^(n-130)
+// pi) + k), with pi by Machin's formula; generator 2. A prime of a given length is a random probable prime (Miller-Rabin).
+const bnOf = (b: Uint8Array): bigint => (b.length === 0 ? 0n : BigInt("0x" + Buffer.from(b).toString("hex")));
+function bnBytes(x: bigint, len = 0): Uint8Array {
+  let h = x.toString(16);
+  if (h.length % 2) h = "0" + h;
+  const b = Uint8Array.from(Buffer.from(x === 0n && len === 0 ? "" : h, "hex"));
+  if (b.length >= len) return b;
+  const out = new Uint8Array(len);
+  out.set(b, len - b.length);
+  return out;
+}
+const bnExp = (b: bigint, e: bigint, m: bigint): bigint => bnOf(ck.modExp(bnBytes(b), bnBytes(e), bnBytes(m)));
+let piCache: [number, bigint] | undefined;
+function piScaled(bits: number): bigint {
+  if (piCache !== undefined && piCache[0] >= bits) return piCache[1] >> BigInt(piCache[0] - bits);
+  const guard = 64n, s = 1n << (BigInt(bits) + guard);
+  const atanInv = (x: bigint) => {
+    let sum = 0n, term = s / x, k = 1n, sign = 1n;
+    const x2 = x * x;
+    while (term !== 0n) {
+      sum += sign * (term / k);
+      term /= x2;
+      k += 2n;
+      sign = -sign;
+    }
+    return sum;
+  };
+  const pi = (16n * atanInv(5n) - 4n * atanInv(239n)) >> guard;
+  piCache = [bits, pi];
+  return pi;
+}
+const modpGroups: Record<string, [number, number]> = {
+  modp1: [768, 149686], modp2: [1024, 129093], modp5: [1536, 741804], modp14: [2048, 124476], modp15: [3072, 1690314],
+  modp16: [4096, 240904], modp17: [6144, 929484], modp18: [8192, 4743158],
+};
+function modpPrime(name: string): bigint {
+  const [n, k] = modpGroups[name];
+  const N = BigInt(n);
+  return (1n << N) - (1n << (N - 64n)) - 1n + (1n << 64n) * (piScaled(n - 130) + BigInt(k));
+}
+const smallPrimes = [3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n, 41n, 43n, 47n, 53n, 59n, 61n, 67n, 71n, 73n, 79n, 83n, 89n, 97n];
+function isProbablePrime(n: bigint, rounds = 20): boolean {
+  if (n < 2n) return false;
+  if (n === 2n) return true;
+  if (n % 2n === 0n) return false;
+  for (const p of smallPrimes) if (n % p === 0n) return n === p;
+  let d = n - 1n, r = 0;
+  while (d % 2n === 0n) { d /= 2n; r++; }
+  const len = Math.ceil(n.toString(16).length / 2);
+  for (let i = 0; i < rounds; i++) {
+    const a = 2n + (bnOf(Uint8Array.from(randomBytes(len))) % (n - 3n));
+    let x = bnExp(a, d, n);
+    if (x === 1n || x === n - 1n) continue;
+    let composite = true;
+    for (let j = 1; j < r; j++) {
+      x = (x * x) % n;
+      if (x === n - 1n) { composite = false; break; }
+    }
+    if (composite) return false;
+  }
+  return true;
+}
+function randomPrime(bits: number, safe = false): bigint {
+  const len = Math.ceil(bits / 8);
+  for (;;) {
+    let x = bnOf(Uint8Array.from(randomBytes(len))) & ((1n << BigInt(bits)) - 1n);
+    x |= (1n << BigInt(bits - 1)) | 1n;
+    if (isProbablePrime(x) && (!safe || isProbablePrime((x - 1n) / 2n))) return x;
+  }
+}
+
+class DiffieHellmanBase {
+  #p: bigint;
+  #g: bigint;
+  #priv: bigint | undefined;
+  #pub: bigint | undefined;
+  constructor(p: bigint, g: bigint, verifyError: number) {
+    this.#p = p;
+    this.#g = g;
+    Object.defineProperty(this, "verifyError", { value: verifyError, enumerable: true });
+  }
+  generateKeys(enc?: any): any {
+    if (this.#priv === undefined) {
+      const len = Math.ceil(this.#p.toString(16).length / 2);
+      this.#priv = 2n + (bnOf(Uint8Array.from(randomBytes(len))) % (this.#p - 3n));
+    }
+    this.#pub = bnExp(this.#g, this.#priv, this.#p);
+    return out(bnBytes(this.#pub), enc);
+  }
+  computeSecret(key: any, inEnc?: any, outEnc?: any): any {
+    const y = bnOf(Uint8Array.from(bytes(key, inEnc, "key")));
+    if (this.#priv === undefined) throw nodeError(Error, "ERR_CRYPTO_INVALID_STATE", "Invalid state for operation computeSecret");
+    if (y <= 1n || y >= this.#p - 1n) throw nodeError(Error, "ERR_CRYPTO_INVALID_KEYTYPE", "Supplied key is too small");
+    const len = Math.ceil(this.#p.toString(16).length / 2);
+    return out(bnBytes(bnExp(y, this.#priv, this.#p), len), outEnc);
+  }
+  getPrime(enc?: any): any {
+    return out(bnBytes(this.#p), enc);
+  }
+  getGenerator(enc?: any): any {
+    return out(bnBytes(this.#g), enc);
+  }
+  getPublicKey(enc?: any): any {
+    if (this.#pub === undefined) throw nodeError(Error, "ERR_CRYPTO_INVALID_STATE", "No public key - did you forget to generate one?");
+    return out(bnBytes(this.#pub), enc);
+  }
+  getPrivateKey(enc?: any): any {
+    if (this.#priv === undefined) throw nodeError(Error, "ERR_CRYPTO_INVALID_STATE", "No private key - did you forget to generate one?");
+    return out(bnBytes(this.#priv), enc);
+  }
+  protected setKey(which: string, key: any, enc: any): void {
+    const v = bnOf(Uint8Array.from(bytes(key, enc, "key")));
+    if (which === "priv") this.#priv = v;
+    else this.#pub = v;
+  }
+}
+export class DiffieHellman extends DiffieHellmanBase {
+  constructor(sizeOrKey: any, keyEncoding?: any, generator?: any, genEncoding?: any) {
+    let p: bigint, g = 2n, ve = 0;
+    if (typeof sizeOrKey === "number") {
+      if (generator === undefined && keyEncoding !== undefined) { generator = keyEncoding; keyEncoding = undefined; }
+      if (generator !== undefined && (typeof generator !== "number" || !Number.isInteger(generator) || generator !== (generator | 0))) {
+        throw nodeError(TypeError, "ERR_INVALID_ARG_TYPE", "Second argument must be an int32");
+      }
+      if (!Number.isInteger(sizeOrKey) || sizeOrKey < 16 || sizeOrKey > 10000) throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "Invalid DH parameters");
+      p = randomPrime(sizeOrKey);
+      g = BigInt(generator ?? 2);
+    } else {
+      if (keyEncoding !== undefined && typeof keyEncoding !== "string" || ArrayBuffer.isView(keyEncoding) || typeof keyEncoding === "number") {
+        genEncoding = generator;
+        generator = keyEncoding;
+        keyEncoding = undefined;
+      }
+      p = bnOf(Uint8Array.from(bytes(sizeOrKey, keyEncoding, "sizeOrKey")));
+      if (generator !== undefined) {
+        g = typeof generator === "number" ? BigInt(Math.trunc(generator)) : bnOf(Uint8Array.from(bytes(generator, genEncoding, "generator")));
+      }
+      if (g < 2n) throw nodeError(Error, "ERR_OSSL_DH_BAD_GENERATOR", "error:05000066:Diffie-Hellman routines::bad generator");
+      ve = g === 2n || g === 5n ? 8 : 0;
+    }
+    super(p, g, ve);
+  }
+  setPublicKey(key: any, enc?: any): this {
+    this.setKey("pub", key, enc);
+    return this;
+  }
+  setPrivateKey(key: any, enc?: any): this {
+    this.setKey("priv", key, enc);
+    return this;
+  }
+}
+export class DiffieHellmanGroup extends DiffieHellmanBase {
+  constructor(name: any) {
+    if (typeof name !== "string") throw argType("name", "of type string", name);
+    if (modpGroups[name] === undefined) throw nodeError(Error, "ERR_CRYPTO_UNKNOWN_DH_GROUP", "Unknown DH group");
+    super(modpPrime(name), 2n, 8);
+  }
+}
+export function createDiffieHellman(sizeOrKey: any, keyEncoding?: any, generator?: any, genEncoding?: any): DiffieHellman {
+  return new DiffieHellman(sizeOrKey, keyEncoding, generator, genEncoding);
+}
+export function getDiffieHellman(name: any): DiffieHellmanGroup {
+  return new DiffieHellmanGroup(name);
+}
+export const createDiffieHellmanGroup = getDiffieHellman;
+
+// crypto.diffieHellman({privateKey, publicKey}): ECDH and X25519 over the keys' natives.
+function dhSecret(options: any): Buffer {
+  if (options === null || typeof options !== "object") throw argType("options", "of type object", options);
+  const { privateKey, publicKey } = options;
+  if (!(privateKey instanceof KeyObject)) throw argType("options.privateKey", "an instance of KeyObject", privateKey);
+  if (!(publicKey instanceof KeyObject)) throw argType("options.publicKey", "an instance of KeyObject", publicKey);
+  if (privateKey.type !== "private") throw nodeError(TypeError, "ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE", "Invalid key object type " + privateKey.type + ", expected private.");
+  const a = handleOf.get(privateKey), b = handleOf.get(publicKey.type === "private" ? toPublic(publicKey as any) : publicKey);
+  if (!a || !b || a.kind !== b.kind || a.curve !== b.curve || (a.kind !== "ECDSA" && a.kind !== "X25519" && a.kind !== "ECDH")) {
+    throw nodeError(Error, "ERR_CRYPTO_INCOMPATIBLE_KEY", "Incompatible key types for Diffie-Hellman: " + privateKey.asymmetricKeyType + " and " + publicKey.asymmetricKeyType);
+  }
+  return Buffer.from(native(() => ck.derive(a.h, b.h)) as Uint8Array);
+}
+export function diffieHellman(options: any, cb?: any): any {
+  if (cb === undefined) return dhSecret(options);
+  validateFunction(cb, "callback");
+  let r: any, err: any = null;
+  try {
+    r = dhSecret(options);
+  } catch (e) {
+    err = e;
+  }
+  later(() => (err ? cb(err) : cb(null, r)));
+}
+
+// generatePrime and checkPrime (Miller-Rabin over the natives' modular exponentiation).
+export function generatePrimeSync(size: any, options?: any): any {
+  validateInteger(size, "size", 1, 2147483647);
+  const o = options ?? {};
+  const p = randomPrime(size, !!o.safe);
+  if (o.bigint) return p;
+  const b = bnBytes(p);
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+}
+export function generatePrime(size: any, options: any, cb?: any): void {
+  if (typeof options === "function") { cb = options; options = undefined; }
+  validateFunction(cb, "callback");
+  const p = generatePrimeSync(size, options);
+  later(() => cb(null, p));
+}
+export function checkPrimeSync(candidate: any, options?: any): boolean {
+  let n: bigint;
+  if (typeof candidate === "bigint") n = candidate;
+  else if (ArrayBuffer.isView(candidate) || candidate instanceof ArrayBuffer) n = bnOf(Uint8Array.from(bytes(candidate, undefined, "candidate")));
+  else throw argType("candidate", "of type bigint or an instance of ArrayBuffer, Buffer, TypedArray, or DataView", candidate);
+  const checks = options?.checks ?? 0;
+  return isProbablePrime(n, checks > 0 ? checks : 20);
+}
+export function checkPrime(candidate: any, options: any, cb?: any): void {
+  if (typeof options === "function") { cb = options; options = undefined; }
+  const r = checkPrimeSync(candidate, options);
+  validateFunction(cb, "callback");
+  later(() => cb(null, r));
+}
+
 function refused(name: string, why = "not provided"): () => never {
   return () => {
     throw nodeError(Error, "ERR_METHOD_NOT_IMPLEMENTED", "The crypto." + name + " method is not implemented (Arbace's Bun layer: " + why + ")");
@@ -1035,10 +1685,7 @@ function refused(name: string, why = "not provided"): () => never {
 }
 
 const notProvided = [
-  "createDiffieHellman",
-  "createDiffieHellmanGroup", "getDiffieHellman", "createECDH", "diffieHellman",
-  "privateEncrypt", "publicDecrypt", "scrypt", "scryptSync", "generatePrime", "generatePrimeSync", "checkPrime",
-  "checkPrimeSync", "createCipher", "createDecipher", "secureHeapUsed", "certificate", "Certificate",
+  "createCipher", "createDecipher", "secureHeapUsed", "certificate", "Certificate",
 ];
 
 const crypto: any = {
@@ -1047,6 +1694,9 @@ const crypto: any = {
   timingSafeEqual, createCipheriv, createDecipheriv, getHashes, getCiphers, getCurves, getFips, setFips, constants,
   KeyObject, createSecretKey, createPublicKey, createPrivateKey, generateKeyPair, generateKeyPairSync, generateKey,
   generateKeySync, createSign, createVerify, Sign, Verify, sign, verify, publicEncrypt, privateDecrypt,
+  privateEncrypt, publicDecrypt, scrypt, scryptSync, argon2, argon2Sync, ECDH, createECDH,
+  DiffieHellman, DiffieHellmanGroup, createDiffieHellman, createDiffieHellmanGroup, getDiffieHellman, diffieHellman,
+  generatePrime, generatePrimeSync, checkPrime, checkPrimeSync,
 };
 for (const n of notProvided) crypto[n] = refused(n);
 // X509Certificate (JS10.15): js/bun/internal/x509.ts over Go's crypto/x509
@@ -1063,9 +1713,7 @@ for (const [n, key] of [["subtle", "$subtle"], ["webcrypto", "crypto"]]) {
 Object.defineProperty(crypto, "fips", { enumerable: true, get: getFips, set: setFips });
 
 export const {
-  createDiffieHellman, createDiffieHellmanGroup, getDiffieHellman,
-  createECDH, diffieHellman, privateEncrypt, publicDecrypt, scrypt, scryptSync,
-  generatePrime, generatePrimeSync, checkPrime, checkPrimeSync, createCipher, createDecipher, secureHeapUsed,
+  createCipher, createDecipher, secureHeapUsed,
   Certificate, X509Certificate,
 } = crypto;
 export default crypto;

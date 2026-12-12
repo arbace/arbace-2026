@@ -67,7 +67,7 @@ console.log("rsa pkcs1 der", crypto.createPublicKey({ key: rpub.export({ type: "
 console.log(code(() => crypto.createPublicKey(rpub)));
 console.log(code(() => crypto.generateKeyPairSync("ec", { namedCurve: "nope" })));
 console.log(code(() => crypto.createSign("nope")));
-console.log(code(() => crypto.privateEncrypt(rpriv, Buffer.from("x"))));
+console.log(code(() => crypto.createPrivateKey(rpriv.export({ type: "pkcs8", format: "pem", cipher: "aes-256-cbc", passphrase: "pw" }))));
 console.log(code(() => crypto.generateKeySync("aes", { length: 100 })));
 console.log("generateKeySync", crypto.generateKeySync("hmac", { length: 64 }).symmetricKeySize);
 await new Promise<void>((resolve) => crypto.generateKeyPair("ed25519", {}, (err: any, pub: any, priv: any) => {
