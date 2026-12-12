@@ -18,7 +18,7 @@
 #                                         (test/...) alone, judged, not held to the record; --essential (JS4.6): the IDs of
 #                                         test/js/essential-eval.txt alone (every one planned), with the controls, each row
 #                                         :pass and equal to its row in the record (JS12's gate fragment)
-#   check --aot [--record] [--only LIST] [--slice N] [--work DIR]
+#   check --aot [--record] [--only LIST | --essential] [--slice N] [--work DIR]
 #                                         JS9.3, JS9.4: the AOT level (bin/lib/jsi/aot.bash): the eval level's plan run by AOT
 #                                         programs, slices of N runs (default 5,000) each built by js2g (a function's Go its
 #                                         shape's, each shape written once a slice) and TamaGo's go, one build at a time and a
@@ -26,7 +26,9 @@
 #                                         once into packages of their own; judged by arbace.js.check aot (eval's verdict, then
 #                                         the AOT rule: a run with a function of a unit known at build on the machine fails),
 #                                         with test/js/controls-aot.txt, test/js/divergences-aot.edn, against
-#                                         test/js/check-aot.edn
+#                                         test/js/check-aot.edn; --essential (JS9.6): the IDs of
+#                                         test/js/essential-aot.txt alone (one slice), with the controls, each row :pass
+#                                         and equal to its row in the record
 #
 # The directories (§11.7.4's, every one since JS4.6, and RegExp's beside them): test262's test/language, the built-ins'
 # (below: the core built-ins', test/annexB/language and test/annexB/built-ins' Array, Function, Object, String, escape and
@@ -49,7 +51,7 @@
 # retried alone under JSI_CHECK_RUN_CPU, 60 s), out.tsv, results.edn, summary.txt.
 # Out of every key: bin/lib/jsi/ is the crop's script library.
 
-jsi_check_usage() { sed -n '4,29p' "$root/bin/lib/jsi/check.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+jsi_check_usage() { sed -n '4,31p' "$root/bin/lib/jsi/check.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 declare -F jscorp_root >/dev/null || . "$root/bin/lib/repr-js/corpora.bash"
 declare -F jsi_build >/dev/null || . "$root/bin/lib/repr-js/build.bash"

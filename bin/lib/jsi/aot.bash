@@ -284,12 +284,13 @@ jsi_aot_sweep() {
 jsi_aot_free_kib() { df -Pk "$jsi_aot_dir" | awk 'NR == 2 { print $4 }'; }
 
 jsi_aot_check() {
-  local record=0 only= work=$jsi_aot_dir/check slice=${JSI_AOT_SLICE:-5000} t262 rc=0 t0 free0 minfree f n q i w
+  local record=0 only= essential= work=$jsi_aot_dir/check slice=${JSI_AOT_SLICE:-5000} t262 rc=0 t0 free0 minfree f n q i w
   while [ $# -gt 0 ]; do
     case $1 in
       --aot) ;;
       --record) record=1 ;;
       --only) only=$(cd "$(dirname "$2")" && pwd)/$(basename "$2"); shift ;;
+      --essential) essential=$root/test/js/essential-aot.txt ;;
       --work) work=$2; shift ;;
       --slice) slice=$2; shift ;;
       *) jsi_check_usage ;;
@@ -297,7 +298,9 @@ jsi_aot_check() {
     shift
   done
   case $work in /*) ;; *) work=$PWD/$work ;; esac
-  [ -z "$only" ] || [ $record = 0 ] || { echo "jsi check --aot: --only does not record" >&2; return 2; }
+  [ -z "$only$essential" ] || [ $record = 0 ] || { echo "jsi check --aot: --only and --essential do not record" >&2; return 2; }
+  [ -z "$only" ] || [ -z "$essential" ] || { echo "jsi check --aot: --only or --essential, not both" >&2; return 2; }
+  [ -z "$essential" ] || [ "$work" != "$jsi_aot_dir/check" ] || work=$jsi_aot_dir/essential
   t0=$(date -u +%s)
   mkdir -p "$jsi_aot_dir"
   # the disk: the check needs at most about 3 GiB (two programs at a time, Go's cache); it refuses below 10 GiB free
@@ -309,6 +312,16 @@ jsi_aot_check() {
   jsi_check_plan "$t262" > "$work/plan.tsv"
   if [ -n "$only" ]; then
     awk -F'\t' 'NR == FNR { want[$1] = 1; next } ($3 in want)' "$only" "$work/plan.tsv" > "$work/plan.only" &&
+      mv "$work/plan.only" "$work/plan.tsv"
+  fi
+  # the essential subset (JS9.6): its IDs' runs alone, each listed ID planned (an ID the plan lacks fails the check), one slice
+  if [ -n "$essential" ]; then
+    grep -v '^#' "$essential" | awk 'NF { print $1 }' | LC_ALL=C sort -u > "$work/essential.txt"
+    awk -F'\t' 'NR == FNR { have[$1] = 1; next } !($1 in have) && $1 !~ /^own:/' "$work/plan.tsv" "$work/essential.txt" > "$work/essential.missing"
+    if [ -s "$work/essential.missing" ]; then
+      echo "jsi check --aot: essential IDs the plan lacks: $(head -5 "$work/essential.missing" | tr '\n' ' ')" >&2; return 1
+    fi
+    awk -F'\t' 'NR == FNR { want[$1] = 1; next } ($1 in want)' "$work/essential.txt" "$work/plan.tsv" > "$work/plan.only" &&
       mv "$work/plan.only" "$work/plan.tsv"
   fi
   # the harness files every run may evaluate, each a package
@@ -390,6 +403,7 @@ jsi_aot_check() {
   local mode=check
   [ $record = 1 ] && mode=record
   [ -n "$only" ] && mode=only
+  [ -n "$essential" ] && mode=essential
   (cd "$root" && ulimit -v 4194304 && GOMEMLIMIT=1500MiB arbace_tool -m arbace.js.check aot "$work" test/js/controls-aot.txt \
      test/js/divergences-aot.edn test/js/check-aot.edn "$mode" "$(echo $jsi_check_excluded)" "$(echo $jsi_check_builtins)") > "$work/judge.log" 2>&1 || rc=1
   # Go's cache trimmed: the slices' packages are never used again (JSI_AOT_GOCACHE_GIB, default 4: above it the cache is
