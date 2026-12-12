@@ -4396,3 +4396,29 @@ controls in `controls-bun.txt`, all held. The read and print levels add `bun` to
 files read, printed `:full` and read again, the `.ts` strip 2,150 passing and 1 known (`headers.test.ts`' redeclared import, n/a),
 the 3 JSX files classed out; a run of some corpora is held to their counts alone. JS10.10's samples' judge and JS11.1's keep
 apart: the samples' classed-passing rule sees no `:check-bun` class.
+
+**As built: JS10.12** (queue 663, 2026-12-12; js1012-1212 at 0a0ec4b4c, merged d6747aedd). Bun's utilities, each entering `bun` by
+the registry as a lazy getter (`go/arbace/js/bun/bunutil.ae`, as bunio's do): `TOML.parse` and `TOML.stringify`
+(`js/bun/bun/toml.ts`, Arbace's own TOML 1.0 reader and writer from the specification, Bun's "TOML Parse error" messages, integers
+within ±(2^53−1), date-times as Temporal values, a depth cap as a RangeError); `Bun.Cookie` and `Bun.CookieMap`
+(`bun/cookie.ts`: parse, serialize, the validation messages, iterators that follow deletions, `delete` adding Secure for `__Host-`
+and `__Secure-` names); the sinks and stream readers `concatArrayBuffers`, `ArrayBufferSink`,
+`readableStreamTo{Array,Bytes,ArrayBuffer,Text,JSON,Blob,FormData}` (`bun/sink.ts`); `peek` and `peek.status`, `pathToFileURL`,
+`fileURLToPath`, `stripANSI` (`bun/misc.ts`); node:util's `parseArgs` (`internal/parse_args.ts`, from Node's documentation).
+`Bun.$` exists as Bun's does and its configuration calls (`env`, `cwd`, `nothrow`, `throws`) return it, since Bun's
+`test/preload.ts` calls `$.env` at load; running a command refuses, parked by §17.3 (the survey's §10.2), its rows `:parked` (23
+at the scoped runs). TextDecoder, in JS10.6's files at the cause: WebIDL's dictionary conversion of its options (a primitive
+refused with ERR_INVALID_ARG_TYPE in Node's words, before the label's lookup and the stream's state; TextDecoderStream's
+constructor too), labels stripped of ASCII whitespace only, and the fatal errors of UTF-8 and UTF-16 carrying
+ERR_ENCODING_INVALID_ENCODED_DATA. The own case `own/bun-utils`, with two layer controls (`utils-toml-dotted-message`,
+`utils-cookie-samesite-strict`) and its `_check/utils-self`; `proc/bun-object`'s and `proc/harness-answers`' statements name
+`Bun.$` a function, as Bun's. Against `check-bun.edn` (scoped runs, not recorded): about 1,000 rows fail→pass (TOML's suite 699,
+the cookie files about 200, `util/cookie.test.js` 91) and about 390 new passing rows in files that now load (`parse-args.test.mjs`
+109, `streams.test.js` 101, `resolve.test.ts` 46); none unclassed, the corpus controls held. `fetch-file-upload.test.ts` now runs
+its 1,000-fetch loop and sits near the wall cap (about 115 s of 120 at GOMAXPROCS=1): its load row held at the second scoped run.
+Pending, by missing piece: `Bun.sliceAnsi` (216 rows) and `Bun.wrapAnsi` (24; the SGR and OSC 8 state machine with grapheme
+widths); zstd (Go's standard library has no encoder); `Bun.serve`'s `req.cookies` and `headers.getAll`, and fetch's ENOENT for a
+missing `Bun.file` body before the sandbox's refusal (998 rows of `fetch-file-upload`; the serve glue); the legacy encodings'
+index tables (text-decoder-wpt's 217 rows); the TOML import loader's depth cap (JS10.1's reader); the resolver's and driver's own
+gaps (import defer, custom conditions, the yaml and xml loaders). `bin/jsi bun --check`: 184 rows, 48 controls; `--essential` 114,
+22.
