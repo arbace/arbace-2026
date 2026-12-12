@@ -151,6 +151,14 @@ console.log("zstd text", zs.length < text.length / 4, zlib.zstdDecompressSync(zs
 console.log("zstd levels", Bun.zstdCompressSync(text, { level: 1 }).length, Bun.zstdCompressSync(text, { level: 19 }).length, hex(Bun.zstdCompressSync("hello", { level: 3 })));
 console.log("zstd bad data", err(() => zlib.zstdDecompressSync(Buffer.from("not zstd at all, really"))));
 console.log("zstd corrupt", err(() => zlib.zstdDecompressSync(Buffer.concat([zs.subarray(0, zs.length - 10), Buffer.alloc(10, 0xff)]))));
+// WHATWG's CompressionStream and DecompressionStream over the same codecs: zlib's bytes (not Go's), the libraries' both ways, their errors
+const cstream = async (f: any, data: any) => Buffer.from(await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream(f))).arrayBuffer());
+const dstream = async (f: any, data: any) => Buffer.from(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream(f))).arrayBuffer());
+console.log("streams zlib", (await cstream("gzip", text)).equals(zlib.gzipSync(text)), (await cstream("deflate", text)).equals(zlib.deflateSync(text)), (await cstream("deflate-raw", text)).equals(zlib.deflateRawSync(text)));
+console.log("streams libs", (await dstream("brotli", br)).equals(text), (await dstream("zstd", zs)).equals(text), (await dstream("brotli", await cstream("brotli", text))).equals(text), (await dstream("zstd", await cstream("zstd", text))).equals(text));
+for (const [f, bad] of [["brotli", Buffer.concat([br.subarray(0, 20), Buffer.alloc(8, 0xff), br.subarray(28)])], ["brotli", br.subarray(0, br.length - 2)], ["zstd", Buffer.from("not zstd at all, really")], ["zstd", Buffer.concat([zs, Buffer.from([1, 2, 3, 4])])], ["brotli", Buffer.concat([br, Buffer.from([1])])]] as const) {
+  console.log("stream error", f, await dstream(f, bad).then(() => "no error", (e: any) => e.name + " " + e.code));
+}
 console.log("brotli flush", err(() => (zlib.createBrotliCompress() as any)._handle.writeSync(9, input, 0, 4, Buffer.alloc(64), 0, 64)));
 console.log("crc32", zlib.crc32("hello"), zlib.crc32(Buffer.from("world"), zlib.crc32("hello")));
 

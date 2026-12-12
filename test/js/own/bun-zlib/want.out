@@ -61,6 +61,13 @@ zstd text true true true
 zstd levels 65 64 28b52ffd200529000068656c6c6f
 zstd bad data ZSTD_error_prefix_unknown: Unknown frame descriptor
 zstd corrupt ZSTD_error_corruption_detected: Data corruption detected
+streams zlib true true true
+streams libs true true true true
+stream error brotli TypeError ERR__ERROR_FORMAT_SIMPLE_HUFFMAN_ALPHABET
+stream error brotli TypeError Z_BUF_ERROR
+stream error zstd TypeError ZSTD_error_prefix_unknown
+stream error zstd TypeError ERR_TRAILING_JUNK_AFTER_STREAM_END
+stream error brotli TypeError ERR_TRAILING_JUNK_AFTER_STREAM_END
 brotli flush ERR_INVALID_ARG_VALUE: Invalid flush value
 crc32 907060870 4192936109
 busy wait true true

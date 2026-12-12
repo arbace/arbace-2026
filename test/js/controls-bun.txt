@@ -169,6 +169,9 @@ _control/zlib-clock-virtual-only own/bun-zlib fault date-virtual-clock
 _control/zlib-brotli-error-lost own/bun-zlib layer-replace node/zlib.ts return%20cc.brotliWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen); return%20cc.brotliWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen).map((v:%20any,%20i:%20number)%20=>%20(i%20===%202%20?%20null%20:%20v));
 _control/zlib-zstd-error-lost own/bun-zlib layer-replace node/zlib.ts return%20cc.zstdWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen); return%20cc.zstdWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen).map((v:%20any,%20i:%20number)%20=>%20(i%20===%202%20?%20null%20:%20v));
 _control/zlib-zstd-level-ignored own/bun-zlib layer-replace bun/util.ts cc.zstdCompress(bytes,%20level) cc.zstdCompress(bytes,%203)
+# JS11.4 round 3 (the compiled libraries, WHATWG's streams over the codecs): zlib-compress-error-lost, the codecs' errors dropped (the
+# fault compression-error-lost: a corrupt stream decompresses to what it gave, no error); must fail.
+_control/zlib-compress-error-lost own/bun-zlib fault compression-error-lost
 _check/zlib-self own/bun-zlib self
 # JS11.4's resolve bucket (own/bun-resolve): resolve-cache-kept, the sample with require.cache's delete of a query's key made a
 # read: the import after it is the cached module (evicted: true 1), not a fresh evaluation: must fail.
