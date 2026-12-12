@@ -48,6 +48,12 @@
 #   bin/jsi page --check [--record] [--work DIR]
 #                                              JS7.1: test/js/web's apps run and judged by their statements (expected/), with
 #                                              test/js/controls-page.txt, against test/js/page-results.edn (bin/lib/jsi/page.bash)
+#   bin/jsi shim node|page [OPTION...] ...     JS7.3: Go's js/wasm programs on jsi's page world through the browser's
+#                                              glue (wasm_exec_node.js, arbace.js), WebAssembly's API over wai, by the shim's
+#                                              driver (go/arbace/jsi/shim), built apart (bin/lib/jsi/shim.bash)
+#   bin/jsi shim --check [--record] [--work DIR]
+#                                              JS7.3: wai's js corpus through the shim, judged by its own statements, with
+#                                              test/js/controls-shim.txt, against test/js/shim-results.edn (bin/lib/jsi/shim.bash)
 #   bin/jsi ucd gen|check [--work DIR]         String's Unicode data and RegExp's property tables from jdk26u's UCD 17.0.0 and the
 #                                              four files test/js/ucd.edn pins, made or checked (bin/lib/jsi/ucd.bash)
 #   bin/jsi ucd fetch|pins                     the four files fetched by their pins (the network), or checked against them
@@ -75,6 +81,7 @@ case $verb in
              . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/aot.bash"; jsi_aot_main "$verb" "$@" ;;
   page) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
         . "$root/bin/lib/jsi/page.bash"; jsi_page_main "$@" ;;
+  shim) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/shim.bash"; shim_main "$@" ;;
   ucd) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/ucd.bash" "$@" ;;
   ""|-h|--help|help) usage; exit 2 ;;
   *) echo "jsi: unknown verb $verb" >&2; usage >&2; exit 2 ;;

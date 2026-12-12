@@ -4,15 +4,18 @@
 (go/package page
   :path "arbace/js/page"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["dom.go" "fake.go" "fetch.go" "media.go" "summary.go" "table.go" "url.go" "world.go"]
-  :init-order [mimeTypes fakeSpec fakeProps namespaces notMembers]
+  :files ["dom.go" "fake.go" "fetch.go" "host.go" "media.go" "node.go" "summary.go" "table.go" "text.go" "url.go" "world.go"]
+  :init-order [mimeTypes exitAbort nodeErrnoNames fakeSpec fakeProps namespaces notMembers]
   :positions :full)
 
 (load "page/dom")
 (load "page/fake")
 (load "page/fetch")
+(load "page/host")
 (load "page/media")
+(load "page/node")
 (load "page/summary")
 (load "page/table")
+(load "page/text")
 (load "page/url")
 (load "page/world")

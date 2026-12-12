@@ -2,7 +2,7 @@
 # go/arbace/jsi, the command) printed by bin/build-go into a module and built by TamaGo's go alone, not into Arbace's
 # executable (as mliri's driver is, bin/lib/repr-mlir/eval.bash). Sourced by bin/repr-js's verbs after corpora.bash. Defines:
 #
-#   jsi_key     the SHA-256 of the forms and Go's VERSION
+#   jsi_key     the SHA-256 of the forms and Go's VERSION (the shim's packages left out, JS7.3)
 #   jsi_build   .tmp/repr-js/jsi/jsi built when its key changed ($JSI_EXE: that executable instead); prints nothing
 #   jsi_exe     the executable's path
 #
@@ -14,7 +14,8 @@ jsi_exe() { echo "${JSI_EXE:-$jsi_dir/jsi}"; }
 
 jsi_key() {
   local goroot; goroot=$(jscorp_goroot)
-  { (cd "$root" && find go/arbace/js.ae go/arbace/js go/arbace/jsi.ae go/arbace/jsi -type f | LC_ALL=C sort | xargs sha256sum)
+  { (cd "$root" && find go/arbace/js.ae go/arbace/js go/arbace/jsi.ae go/arbace/jsi -type f \
+       -not -path "go/arbace/js/page/wasm*" -not -path "go/arbace/jsi/shim*" | LC_ALL=C sort | xargs sha256sum)
     head -1 "$goroot/VERSION"; } | sha256sum | cut -c1-64
 }
 
@@ -25,7 +26,11 @@ jsi_build() {
   key=$(jsi_key)
   if [ -x "$exe" ] && [ "$(cat "$jsi_dir/key" 2>/dev/null)" = "$key" ]; then return 0; fi
   rm -rf "$out" "$src"; mkdir -p "$src/go/arbace"
-  ln -s "$root/go/arbace/js.ae" "$root/go/arbace/js" "$root/go/arbace/jsi.ae" "$root/go/arbace/jsi" "$src/go/arbace/"
+  # a tree of links without the shim's packages (JS7.3: WebAssembly's API over wai and the shim's driver, bin/lib/jsi/shim.bash's
+  # build): jsi never prints, compiles or keys wai
+  ln -s "$root/go/arbace/js.ae" "$root/go/arbace/jsi.ae" "$src/go/arbace/"
+  cp -rs "$root/go/arbace/js" "$root/go/arbace/jsi" "$src/go/arbace/"
+  rm -rf "$src/go/arbace/js/page/wasm" "$src/go/arbace/js/page/wasm.ae" "$src/go/arbace/jsi/shim" "$src/go/arbace/jsi/shim.ae"
   ARBACE_PRINT_GOMEMLIMIT=${ARBACE_PRINT_GOMEMLIMIT:-1500MiB} "$root/bin/build-go" --print-only --module arbace --work "$out" "$src" >&2
   (cd "$out/mod" && export GOROOT="$goroot" GOTOOLCHAIN=local GOFLAGS= GOWORK=off GO111MODULE=on GOPROXY=off CGO_ENABLED=0 \
      GOCACHE="${JSI_GOCACHE:-${GOCACHE:-$jsi_dir/gocache}}" GOMAXPROCS=${GOMAXPROCS:-4} &&
