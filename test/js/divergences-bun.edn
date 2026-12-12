@@ -1,0 +1,4 @@
+;; The classes of the Bun samples' rows (bin/jsi bun --check; doc/js/SPEC.md §17.2's JS10.1): every row of
+;; test/js/bun-results.edn that does not pass is in the first class that names it in :ids, else the first whose :match finds
+;; its REASON, in goi's format. None today: every row passes. Read with the Clojure reader.
+[]

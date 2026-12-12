@@ -1,0 +1,1 @@
+SyntaxError: /app/decorated.ts: decorators need tsconfig.json's "experimentalDecorators": true (TC39's decorators are not supported yet)

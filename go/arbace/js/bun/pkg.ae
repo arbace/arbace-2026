@@ -1,0 +1,176 @@
+(in-ns 'go.arbace.js.bun) ^{:go/comments [[3 1 "// package.json and tsconfig.json as resolution reads them, each read once a directory."] [11 1 "// pkgJSON is a directory's package.json: its name, \"type\" and the whole (nil v: unreadable, kept as none)."] [17 1 "// pkgAt is dir/package.json (nil: none, or not JSON)."] [33 1 "// pkgScope is the nearest package.json from dir upward (Node's READ_PACKAGE_SCOPE: not past a node_modules directory)."] [48 1 "// tsconfig is the compiler options resolution and the strip read: \"paths\" (in order) with their base, \"baseUrl\" (a guest"] [49 1 "// directory, \"\" none), \"experimentalDecorators\"."] [62 1 "// tsconfigFor is the tsconfig.json (else jsconfig.json) nearest to dir upward (nil: none)."] [82 1 "// readTsconfig is a tsconfig file with what it extends (a relative path; deeper than 16 left out), its own options over"] [83 1 "// the base's: baseUrl relative to the file that sets it, paths to the baseUrl, else to the file that sets them."] [132 1 "// tsPaths is TypeScript's \"paths\" lookup: an exact key first, else the pattern with the longest prefix before its \"*\";"] [133 1 "// each of its targets resolved in turn as a file or a directory."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[20 27] [24 57] [25 37] [35 14] [35 16] [39 22] [65 32] [95 36] [100 40] [106 28] [109 43] [112 26] [116 22] [172 59]]} (go/file "pkg.go" :imports [
+
+    ;; package.json and tsconfig.json as resolution reads them, each read once a directory.
+
+
+    ^{:go/apos {1 [6 2]} :go/pos {:lparen [5 8] :rparen [9 1] :tok-pos [5 1]}} [path "path"]
+    ^{:go/apos {1 [7 2]}} [sort "sort"]
+    ^{:go/apos {1 [8 2]}} [strings "strings"]])
+
+
+
+^{:go/pos {:doc [11 1] :tok-pos [12 1]}} (go/type ^{:go/pos {:name-pos [12 6]}} pkgJSON "pkgJSON is a directory's package.json: its name, \"type\" and the whole (nil v: unreadable, kept as none).\n" ^{:go/pos {:lbrace [12 21] :rbrace [15 1] :struct [12 14]}} (struct
+    ^{:tag ^{:go/pos {:name-pos [13 17]}} string :go/pos {:name-pos [13 2]}} dir ^{:tag ^{:go/pos {:name-pos [13 17]}} string :go/pos {:name-pos [13 7]}} name ^{:tag ^{:go/pos {:name-pos [13 17]}} string :go/pos {:name-pos [13 13]}} typ
+    ^{:tag ^{:go/pos {:star [14 17]}} (* ^{:go/pos {:name-pos [14 18]}} jv) :go/pos {:name-pos [14 2]}} v))
+
+
+
+^{:go/pos {:doc [17 1] :func [18 1] :lbrace [18 43] :rbrace [31 1] :return [30 2]}} (go/method ^{:go/pos {:name-pos [18 16]}} pkgAt "pkgAt is dir/package.json (nil: none, or not JSON).\n" ^{:tag ^{:go/pos {:star [18 34]}} (* ^{:go/pos {:name-pos [18 35]}} pkgJSON) :go/pos {:closing [18 32] :opening [18 21] :recv-closing [18 14] :recv-opening [18 6]}} [^{:tag ^{:go/pos {:star [18 9]}} (* ^{:go/pos {:name-pos [18 10]}} Host) :go/pos {:name-pos [18 7]}} h ^{:tag ^{:go/pos {:name-pos [18 26]}} string :go/pos {:name-pos [18 22]}} dir]
+  (let [^{:go/pos {:name-pos [19 2] :tok-pos [19 5]}} ld ^{:go/pos {:dot [19 9] :name-pos [19 10]}} (.-ld ^{:go/pos {:name-pos [19 8]}} h)]
+    ^{:go/pos {:if [20 2] :lbrace [20 32] :rbrace [22 2]}} (when [^{:go/pos {:tok-pos [20 12]}} (values ^{:go/pos {:name-pos [20 5]}} pj ^{:go/pos {:name-pos [20 9]}} ok) ^{:go/pos {:lbrack [20 22] :rbrack [20 26]}} (aget ^{:go/pos {:dot [20 17] :name-pos [20 18]}} (.-pkgs ^{:go/pos {:name-pos [20 15]}} ld) ^{:go/pos {:name-pos [20 23]}} dir)] ^{:go/pos {:name-pos [20 29]}} ok
+      ^{:go/pos {:return [21 3]}} (return ^{:go/pos {:name-pos [21 10]}} pj))
+
+    (let [^{:tag ^{:go/pos {:star [23 9]}} (* ^{:go/pos {:name-pos [23 10]}} pkgJSON) :go/pos {:name-pos [23 6] :tok-pos [23 2]}} pj (zero ^{:go/pos {:star [23 9]}} (* ^{:go/pos {:name-pos [23 10]}} pkgJSON))]
+      ^{:go/pos {:if [24 2] :lbrace [24 70] :rbrace [28 2]}} (when [^{:go/pos {:tok-pos [24 12]}} (values ^{:go/pos {:name-pos [24 5]}} b ^{:go/pos {:name-pos [24 8]}} err) ^{:go/pos {:dot [24 16] :lparen [24 25] :name-pos [24 17] :rparen [24 56]}} (.readFile ^{:go/pos {:name-pos [24 15]}} h ^{:go/apos {2 [24 41]} :go/pos {:lparen [24 35] :rparen [24 55]}} (^{:go/pos {:dot [24 30] :name-pos [24 31] :x-pos [24 26]}} path/Join ^{:go/pos {:name-pos [24 36]}} dir "package.json"))] ^{:go/apos {2 [24 66]} :go/pos {:op-pos [24 63]}} (== ^{:go/pos {:name-pos [24 59]}} err nil)
+        ^{:go/pos {:if [25 3] :lbrace [25 68] :rbrace [27 3]}} (when [^{:go/pos {:tok-pos [25 13]}} (values ^{:go/pos {:name-pos [25 6]}} v ^{:go/pos {:name-pos [25 9]}} err) ^{:go/pos {:lparen [25 26] :rparen [25 36]}} (^{:go/pos {:name-pos [25 16]}} parseJSONC ^{:go/pos {:lparen [25 33] :rparen [25 35]}} (conv ^{:go/pos {:name-pos [25 27]}} string ^{:go/pos {:name-pos [25 34]}} b))] ^{:go/pos {:op-pos [25 50]}} (and ^{:go/apos {2 [25 46]} :go/pos {:op-pos [25 43]}} (== ^{:go/pos {:name-pos [25 39]}} err nil) ^{:go/pos {:op-pos [25 60]}} (== ^{:go/pos {:dot [25 54] :name-pos [25 55]}} (.-kind ^{:go/pos {:name-pos [25 53]}} v) ^{:go/pos {:name-pos [25 63]}} jObj))
+          ^{:go/pos {:tok-pos [26 7]}} (set! ^{:go/pos {:name-pos [26 4]}} pj ^{:go/pos {:op-pos [26 9]}} (addr ^{:go/acolon {2 [26 21] 4 [26 32] 6 [26 60] 8 [26 86]} :go/apos {2 [26 18] 4 [26 28] 6 [26 57] 8 [26 85]} :go/pos {:lbrace [26 17] :rbrace [26 89]}} (lit ^{:go/pos {:name-pos [26 10]}} pkgJSON :dir ^{:go/pos {:name-pos [26 23]}} dir :name ^{:go/pos {:dot [26 47] :lparen [26 53] :name-pos [26 48] :rparen [26 54]}} (.strOf ^{:go/apos {2 [26 40]} :go/pos {:dot [26 35] :lparen [26 39] :name-pos [26 36] :rparen [26 46]}} (.get ^{:go/pos {:name-pos [26 34]}} v "name")) :typ ^{:go/pos {:dot [26 75] :lparen [26 81] :name-pos [26 76] :rparen [26 82]}} (.strOf ^{:go/apos {2 [26 68]} :go/pos {:dot [26 63] :lparen [26 67] :name-pos [26 64] :rparen [26 74]}} (.get ^{:go/pos {:name-pos [26 62]}} v "type")) :v ^{:go/pos {:name-pos [26 88]}} v)))))
+
+
+      ^{:go/pos {:lbrack [29 9] :rbrack [29 13] :tok-pos [29 15]}} (aset ^{:go/pos {:dot [29 4] :name-pos [29 5]}} (.-pkgs ^{:go/pos {:name-pos [29 2]}} ld) ^{:go/pos {:name-pos [29 10]}} dir ^{:go/pos {:name-pos [29 17]}} pj)
+      ^{:go/pos {:name-pos [30 9]}} pj)))
+
+
+
+^{:go/pos {:doc [33 1] :func [34 1] :lbrace [34 46] :rbrace [46 1]}} (go/method ^{:go/pos {:name-pos [34 16]}} pkgScope "pkgScope is the nearest package.json from dir upward (Node's READ_PACKAGE_SCOPE: not past a node_modules directory).\n" ^{:tag ^{:go/pos {:star [34 37]}} (* ^{:go/pos {:name-pos [34 38]}} pkgJSON) :go/pos {:closing [34 35] :opening [34 24] :recv-closing [34 14] :recv-opening [34 6]}} [^{:tag ^{:go/pos {:star [34 9]}} (* ^{:go/pos {:name-pos [34 10]}} Host) :go/pos {:name-pos [34 7]}} h ^{:tag ^{:go/pos {:name-pos [34 29]}} string :go/pos {:name-pos [34 25]}} dir]
+  ^{:go/pos {:for [35 2] :lbrace [35 34] :rbrace [45 2]}} (for [^{:go/pos {:name-pos [35 6] :tok-pos [35 8]}} d ^{:go/pos {:name-pos [35 11]}} dir] _ ^{:go/pos {:tok-pos [35 20]}} (set! ^{:go/pos {:name-pos [35 18]}} d ^{:go/pos {:lparen [35 30] :rparen [35 32]}} (^{:go/pos {:dot [35 26] :name-pos [35 27] :x-pos [35 22]}} path/Dir ^{:go/pos {:name-pos [35 31]}} d))
+    ^{:go/pos {:if [36 3] :lbrace [36 37] :rbrace [38 3]}} (when ^{:go/apos {2 [36 22]} :go/pos {:op-pos [36 19]}} (== ^{:go/pos {:lparen [36 15] :rparen [36 17]}} (^{:go/pos {:dot [36 10] :name-pos [36 11] :x-pos [36 6]}} path/Base ^{:go/pos {:name-pos [36 16]}} d) "node_modules")
+      ^{:go/apos {1 [37 11]} :go/pos {:return [37 4]}} (return nil))
+
+    ^{:go/pos {:if [39 3] :lbrace [39 34] :rbrace [41 3]}} (when [^{:go/pos {:name-pos [39 6] :tok-pos [39 9]}} pj ^{:go/pos {:dot [39 13] :lparen [39 19] :name-pos [39 14] :rparen [39 21]}} (.pkgAt ^{:go/pos {:name-pos [39 12]}} h ^{:go/pos {:name-pos [39 20]}} d)] ^{:go/apos {2 [39 30]} :go/pos {:op-pos [39 27]}} (!= ^{:go/pos {:name-pos [39 24]}} pj nil)
+      ^{:go/pos {:return [40 4]}} (return ^{:go/pos {:name-pos [40 11]}} pj))
+
+    ^{:go/pos {:if [42 3] :lbrace [42 15] :rbrace [44 3]}} (when ^{:go/apos {2 [42 11]} :go/pos {:op-pos [42 8]}} (== ^{:go/pos {:name-pos [42 6]}} d "/")
+      ^{:go/apos {1 [43 11]} :go/pos {:return [43 4]}} (return nil))))
+
+
+
+
+
+
+^{:go/pos {:doc [48 1] :tok-pos [50 1]}} (go/type ^{:go/pos {:name-pos [50 6]}} tsconfig "tsconfig is the compiler options resolution and the strip read: \"paths\" (in order) with their base, \"baseUrl\" (a guest\ndirectory, \"\" none), \"experimentalDecorators\".\n" ^{:go/pos {:lbrace [50 22] :rbrace [55 1] :struct [50 15]}} (struct
+    ^{:tag ^{:go/pos {:name-pos [51 26]}} string :go/pos {:name-pos [51 2]}} dir ^{:tag ^{:go/pos {:name-pos [51 26]}} string :go/pos {:name-pos [51 7]}} baseURL ^{:tag ^{:go/pos {:name-pos [51 26]}} string :go/pos {:name-pos [51 16]}} pathsBase
+    ^{:tag ^{:go/pos {:lbrack [52 26]}} (slice ^{:go/pos {:name-pos [52 28]}} tsPath) :go/pos {:name-pos [52 2]}} paths
+    ^{:tag ^{:go/pos {:name-pos [53 26]}} bool :go/pos {:name-pos [53 2]}} decorators
+    ^{:tag ^{:go/pos {:name-pos [54 26]}} bool :go/pos {:name-pos [54 2]}} hasDecorators ^{:tag ^{:go/pos {:name-pos [54 26]}} bool :go/pos {:name-pos [54 17]}} hasPaths))
+
+
+^{:go/pos {:tok-pos [57 1]}} (go/type ^{:go/pos {:name-pos [57 6]}} tsPath ^{:go/pos {:lbrace [57 20] :rbrace [60 1] :struct [57 13]}} (struct
+    ^{:tag ^{:go/pos {:name-pos [58 10]}} string :go/pos {:name-pos [58 2]}} key
+    ^{:tag ^{:go/pos {:lbrack [59 10]}} (slice ^{:go/pos {:name-pos [59 12]}} string) :go/pos {:name-pos [59 2]}} targets))
+
+
+
+^{:go/pos {:doc [62 1] :func [63 1] :lbrace [63 50] :rbrace [80 1] :return [79 2]}} (go/method ^{:go/pos {:name-pos [63 16]}} tsconfigFor "tsconfigFor is the tsconfig.json (else jsconfig.json) nearest to dir upward (nil: none).\n" ^{:tag ^{:go/pos {:star [63 40]}} (* ^{:go/pos {:name-pos [63 41]}} tsconfig) :go/pos {:closing [63 38] :opening [63 27] :recv-closing [63 14] :recv-opening [63 6]}} [^{:tag ^{:go/pos {:star [63 9]}} (* ^{:go/pos {:name-pos [63 10]}} Host) :go/pos {:name-pos [63 7]}} h ^{:tag ^{:go/pos {:name-pos [63 32]}} string :go/pos {:name-pos [63 28]}} dir]
+  (let [^{:go/pos {:name-pos [64 2] :tok-pos [64 5]}} ld ^{:go/pos {:dot [64 9] :name-pos [64 10]}} (.-ld ^{:go/pos {:name-pos [64 8]}} h)]
+    ^{:go/pos {:if [65 2] :lbrace [65 37] :rbrace [67 2]}} (when [^{:go/pos {:tok-pos [65 12]}} (values ^{:go/pos {:name-pos [65 5]}} tc ^{:go/pos {:name-pos [65 9]}} ok) ^{:go/pos {:lbrack [65 27] :rbrack [65 31]}} (aget ^{:go/pos {:dot [65 17] :name-pos [65 18]}} (.-tsconfigs ^{:go/pos {:name-pos [65 15]}} ld) ^{:go/pos {:name-pos [65 28]}} dir)] ^{:go/pos {:name-pos [65 34]}} ok
+      ^{:go/pos {:return [66 3]}} (return ^{:go/pos {:name-pos [66 10]}} tc))
+
+    (let [^{:tag ^{:go/pos {:star [68 9]}} (* ^{:go/pos {:name-pos [68 10]}} tsconfig) :go/pos {:name-pos [68 6] :tok-pos [68 2]}} tc (zero ^{:go/pos {:star [68 9]}} (* ^{:go/pos {:name-pos [68 10]}} tsconfig))]
+      ^{:go/pos {:for [69 2] :lbrace [69 63] :range [69 14] :rbrace [74 2] :tok-pos [69 11]}} (range [^{:go/pos {:name-pos [69 6]}} _ ^{:go/pos {:name-pos [69 9]}} n ^{:go/apos {2 [69 29] 3 [69 46]} :go/pos {:lbrace [69 28] :rbrace [69 61]}} (lit ^{:go/pos {:lbrack [69 20]}} (slice ^{:go/pos {:name-pos [69 22]}} string) "tsconfig.json" "jsconfig.json")]
+        ^{:go/pos {:if [70 3] :lbrace [70 34] :rbrace [73 3]}} (when ^{:go/pos {:dot [70 7] :lparen [70 14] :name-pos [70 8] :rparen [70 32]}} (.isFile ^{:go/pos {:name-pos [70 6]}} h ^{:go/pos {:lparen [70 24] :rparen [70 31]}} (^{:go/pos {:dot [70 19] :name-pos [70 20] :x-pos [70 15]}} path/Join ^{:go/pos {:name-pos [70 25]}} dir ^{:go/pos {:name-pos [70 30]}} n))
+          ^{:go/pos {:tok-pos [71 7]}} (set! ^{:go/pos {:name-pos [71 4]}} tc ^{:go/apos {3 [71 43]} :go/pos {:dot [71 10] :lparen [71 23] :name-pos [71 11] :rparen [71 44]}} (.readTsconfig ^{:go/pos {:name-pos [71 9]}} h ^{:go/pos {:lparen [71 33] :rparen [71 40]}} (^{:go/pos {:dot [71 28] :name-pos [71 29] :x-pos [71 24]}} path/Join ^{:go/pos {:name-pos [71 34]}} dir ^{:go/pos {:name-pos [71 39]}} n) 0))
+          ^{:go/pos {:tok-pos [72 4]}} (break)))
+
+
+      ^{:go/pos {:if [75 2] :lbrace [75 65] :rbrace [77 2]}} (when ^{:go/ops [[75 15] [75 29]] :go/pos {:op-pos [75 29]}} (and ^{:go/apos {2 [75 11]} :go/pos {:op-pos [75 8]}} (== ^{:go/pos {:name-pos [75 5]}} tc nil) ^{:go/apos {2 [75 25]} :go/pos {:op-pos [75 22]}} (!= ^{:go/pos {:name-pos [75 18]}} dir "/") ^{:go/apos {2 [75 50]} :go/pos {:op-pos [75 47]}} (!= ^{:go/pos {:lparen [75 41] :rparen [75 45]}} (^{:go/pos {:dot [75 36] :name-pos [75 37] :x-pos [75 32]}} path/Base ^{:go/pos {:name-pos [75 42]}} dir) "node_modules"))
+        ^{:go/pos {:tok-pos [76 6]}} (set! ^{:go/pos {:name-pos [76 3]}} tc ^{:go/pos {:dot [76 9] :lparen [76 21] :name-pos [76 10] :rparen [76 35]}} (.tsconfigFor ^{:go/pos {:name-pos [76 8]}} h ^{:go/pos {:lparen [76 30] :rparen [76 34]}} (^{:go/pos {:dot [76 26] :name-pos [76 27] :x-pos [76 22]}} path/Dir ^{:go/pos {:name-pos [76 31]}} dir))))
+
+      ^{:go/pos {:lbrack [78 14] :rbrack [78 18] :tok-pos [78 20]}} (aset ^{:go/pos {:dot [78 4] :name-pos [78 5]}} (.-tsconfigs ^{:go/pos {:name-pos [78 2]}} ld) ^{:go/pos {:name-pos [78 15]}} dir ^{:go/pos {:name-pos [78 22]}} tc)
+      ^{:go/pos {:name-pos [79 9]}} tc)))
+
+
+
+
+^{:go/pos {:doc [82 1] :func [84 1] :lbrace [84 63] :rbrace [130 1] :return [129 2]}} (go/method ^{:go/pos {:name-pos [84 16]}} readTsconfig "readTsconfig is a tsconfig file with what it extends (a relative path; deeper than 16 left out), its own options over\nthe base's: baseUrl relative to the file that sets it, paths to the baseUrl, else to the file that sets them.\n" ^{:tag ^{:go/pos {:star [84 53]}} (* ^{:go/pos {:name-pos [84 54]}} tsconfig) :go/pos {:closing [84 51] :opening [84 28] :recv-closing [84 14] :recv-opening [84 6]}} [^{:tag ^{:go/pos {:star [84 9]}} (* ^{:go/pos {:name-pos [84 10]}} Host) :go/pos {:name-pos [84 7]}} h ^{:tag ^{:go/pos {:name-pos [84 34]}} string :go/pos {:name-pos [84 29]}} file ^{:tag ^{:go/pos {:name-pos [84 48]}} int :go/pos {:name-pos [84 42]}} depth]
+  (let [^{:go/pos {:tok-pos [85 9]}} (values ^{:go/pos {:name-pos [85 2]}} b ^{:go/pos {:name-pos [85 5]}} err) ^{:go/pos {:dot [85 13] :lparen [85 22] :name-pos [85 14] :rparen [85 27]}} (.readFile ^{:go/pos {:name-pos [85 12]}} h ^{:go/pos {:name-pos [85 23]}} file)]
+    ^{:go/pos {:if [86 2] :lbrace [86 16] :rbrace [88 2]}} (when ^{:go/apos {2 [86 12]} :go/pos {:op-pos [86 9]}} (!= ^{:go/pos {:name-pos [86 5]}} err nil)
+      ^{:go/apos {1 [87 10]} :go/pos {:return [87 3]}} (return nil))
+
+    (let [^{:go/pos {:tok-pos [89 9]}} (values ^{:go/pos {:name-pos [89 2]}} v ^:assign ^{:go/pos {:name-pos [89 5]}} err) ^{:go/pos {:lparen [89 22] :rparen [89 32]}} (^{:go/pos {:name-pos [89 12]}} parseJSONC ^{:go/pos {:lparen [89 29] :rparen [89 31]}} (conv ^{:go/pos {:name-pos [89 23]}} string ^{:go/pos {:name-pos [89 30]}} b))]
+      ^{:go/pos {:if [90 2] :lbrace [90 34] :rbrace [92 2]}} (when ^{:go/pos {:op-pos [90 16]}} (or ^{:go/apos {2 [90 12]} :go/pos {:op-pos [90 9]}} (!= ^{:go/pos {:name-pos [90 5]}} err nil) ^{:go/pos {:op-pos [90 26]}} (!= ^{:go/pos {:dot [90 20] :name-pos [90 21]}} (.-kind ^{:go/pos {:name-pos [90 19]}} v) ^{:go/pos {:name-pos [90 29]}} jObj))
+        ^{:go/apos {1 [91 10]} :go/pos {:return [91 3]}} (return nil))
+
+      (let [^{:go/pos {:name-pos [93 2] :tok-pos [93 6]}} dir ^{:go/pos {:lparen [93 17] :rparen [93 22]}} (^{:go/pos {:dot [93 13] :name-pos [93 14] :x-pos [93 9]}} path/Dir ^{:go/pos {:name-pos [93 18]}} file)
+          ^{:go/pos {:name-pos [94 2] :tok-pos [94 5]}} tc ^{:go/pos {:op-pos [94 8]}} (addr ^{:go/acolon {2 [94 21]} :go/apos {2 [94 18]} :go/pos {:lbrace [94 17] :rbrace [94 26]}} (lit ^{:go/pos {:name-pos [94 9]}} tsconfig :dir ^{:go/pos {:name-pos [94 23]}} dir))]
+        ^{:go/pos {:if [95 2] :lbrace [95 160] :rbrace [104 2]}} (when [^{:go/pos {:name-pos [95 5] :tok-pos [95 9]}} ext ^{:go/pos {:dot [95 28] :lparen [95 34] :name-pos [95 29] :rparen [95 35]}} (.strOf ^{:go/apos {2 [95 18]} :go/pos {:dot [95 13] :lparen [95 17] :name-pos [95 14] :rparen [95 27]}} (.get ^{:go/pos {:name-pos [95 12]}} v "extends"))] ^{:go/ops [[95 48] [95 62]] :go/pos {:op-pos [95 62]}} (and ^{:go/apos {2 [95 45]} :go/pos {:op-pos [95 42]}} (!= ^{:go/pos {:name-pos [95 38]}} ext "") ^{:go/apos {2 [95 59]} :go/pos {:op-pos [95 57]}} (< ^{:go/pos {:name-pos [95 51]}} depth 16) ^:go/paren ^{:go/ops [[95 95] [95 128]] :go/parens [[[95 65] [95 158]]] :go/pos {:op-pos [95 128]}} (or ^{:go/apos {2 [95 89]} :go/pos {:lparen [95 83] :rparen [95 93]}} (^{:go/pos {:dot [95 73] :name-pos [95 74] :x-pos [95 66]}} strings/HasPrefix ^{:go/pos {:name-pos [95 84]}} ext "./") ^{:go/apos {2 [95 121]} :go/pos {:lparen [95 115] :rparen [95 126]}} (^{:go/pos {:dot [95 105] :name-pos [95 106] :x-pos [95 98]}} strings/HasPrefix ^{:go/pos {:name-pos [95 116]}} ext "../") ^{:go/apos {2 [95 154]} :go/pos {:lparen [95 148] :rparen [95 157]}} (^{:go/pos {:dot [95 138] :name-pos [95 139] :x-pos [95 131]}} strings/HasPrefix ^{:go/pos {:name-pos [95 149]}} ext "/")))
+          (let [^{:go/pos {:name-pos [96 3] :tok-pos [96 5]}} p ^{:go/pos {:lparen [96 17] :rparen [96 26]}} (^{:go/pos {:dot [96 12] :name-pos [96 13] :x-pos [96 8]}} path/Join ^{:go/pos {:name-pos [96 18]}} dir ^{:go/pos {:name-pos [96 23]}} ext)]
+            ^{:go/pos {:if [97 3] :lbrace [97 42] :rbrace [99 3]}} (when ^{:go/pos {:op-pos [97 19]}} (and ^{:go/pos {:op-pos [97 6]}} (not ^{:go/pos {:dot [97 8] :lparen [97 15] :name-pos [97 9] :rparen [97 17]}} (.isFile ^{:go/pos {:name-pos [97 7]}} h ^{:go/pos {:name-pos [97 16]}} p)) ^{:go/pos {:dot [97 23] :lparen [97 30] :name-pos [97 24] :rparen [97 40]}} (.isFile ^{:go/pos {:name-pos [97 22]}} h ^{:go/apos {2 [97 33]} :go/pos {:op-pos [97 32]}} (+ ^{:go/pos {:name-pos [97 31]}} p ".json")))
+              ^{:go/apos {3 [98 9]} :go/pos {:tok-pos [98 6]}} (set! ^{:go/pos {:name-pos [98 4]}} p + ".json"))
+
+            ^{:go/pos {:if [100 3] :lbrace [100 54] :rbrace [103 3]}} (when [^{:go/pos {:name-pos [100 6] :tok-pos [100 11]}} base ^{:go/pos {:dot [100 15] :lparen [100 28] :name-pos [100 16] :rparen [100 39]}} (.readTsconfig ^{:go/pos {:name-pos [100 14]}} h ^{:go/pos {:name-pos [100 29]}} p ^{:go/apos {2 [100 38]} :go/pos {:op-pos [100 37]}} (+ ^{:go/pos {:name-pos [100 32]}} depth 1))] ^{:go/apos {2 [100 50]} :go/pos {:op-pos [100 47]}} (!= ^{:go/pos {:name-pos [100 42]}} base nil)
+              ^{:go/pos {:tok-pos [101 8]}} (set! ^{:go/pos {:star [101 4]}} @^{:go/pos {:name-pos [101 5]}} tc ^{:go/pos {:star [101 10]}} @^{:go/pos {:name-pos [101 11]}} base)
+              ^{:go/pos {:tok-pos [102 11]}} (set! ^{:go/pos {:dot [102 6] :name-pos [102 7]}} (.-dir ^{:go/pos {:name-pos [102 4]}} tc) ^{:go/pos {:name-pos [102 13]}} dir))))
+
+
+        (let [^{:go/pos {:name-pos [105 2] :tok-pos [105 5]}} co ^{:go/apos {2 [105 14]} :go/pos {:dot [105 9] :lparen [105 13] :name-pos [105 10] :rparen [105 31]}} (.get ^{:go/pos {:name-pos [105 8]}} v "compilerOptions")]
+          ^{:go/pos {:if [106 2] :lbrace [106 59] :rbrace [108 2]}} (when [^{:go/pos {:name-pos [106 5] :tok-pos [106 8]}} bu ^{:go/apos {2 [106 18]} :go/pos {:dot [106 13] :lparen [106 17] :name-pos [106 14] :rparen [106 27]}} (.get ^{:go/pos {:name-pos [106 11]}} co "baseUrl")] ^{:go/pos {:op-pos [106 40]}} (and ^{:go/apos {2 [106 36]} :go/pos {:op-pos [106 33]}} (!= ^{:go/pos {:name-pos [106 30]}} bu nil) ^{:go/pos {:op-pos [106 51]}} (== ^{:go/pos {:dot [106 45] :name-pos [106 46]}} (.-kind ^{:go/pos {:name-pos [106 43]}} bu) ^{:go/pos {:name-pos [106 54]}} jStr))
+            ^{:go/pos {:tok-pos [107 14]}} (set! ^{:go/pos {:dot [107 5] :name-pos [107 6]}} (.-baseURL ^{:go/pos {:name-pos [107 3]}} tc) ^{:go/pos {:lparen [107 25] :rparen [107 37]}} (^{:go/pos {:dot [107 20] :name-pos [107 21] :x-pos [107 16]}} path/Join ^{:go/pos {:name-pos [107 26]}} dir ^{:go/pos {:dot [107 33] :name-pos [107 34]}} (.-str ^{:go/pos {:name-pos [107 31]}} bu))))
+
+          ^{:go/pos {:if [109 2] :lbrace [109 75] :rbrace [111 2]}} (when [^{:go/pos {:name-pos [109 5] :tok-pos [109 8]}} ed ^{:go/apos {2 [109 18]} :go/pos {:dot [109 13] :lparen [109 17] :name-pos [109 14] :rparen [109 42]}} (.get ^{:go/pos {:name-pos [109 11]}} co "experimentalDecorators")] ^{:go/pos {:op-pos [109 55]}} (and ^{:go/apos {2 [109 51]} :go/pos {:op-pos [109 48]}} (!= ^{:go/pos {:name-pos [109 45]}} ed nil) ^{:go/pos {:op-pos [109 66]}} (== ^{:go/pos {:dot [109 60] :name-pos [109 61]}} (.-kind ^{:go/pos {:name-pos [109 58]}} ed) ^{:go/pos {:name-pos [109 69]}} jBool))
+            ^{:go/pos {:tok-pos [110 35]}} (set! (values ^{:go/pos {:dot [110 5] :name-pos [110 6]}} (.-decorators ^{:go/pos {:name-pos [110 3]}} tc) ^{:go/pos {:dot [110 20] :name-pos [110 21]}} (.-hasDecorators ^{:go/pos {:name-pos [110 18]}} tc)) ^{:go/apos {2 [110 43]}} (values ^{:go/pos {:dot [110 39] :name-pos [110 40]}} (.-b ^{:go/pos {:name-pos [110 37]}} ed) true)))
+
+          ^{:go/pos {:if [112 2] :lbrace [112 57] :rbrace [125 2]}} (when [^{:go/pos {:name-pos [112 5] :tok-pos [112 8]}} ps ^{:go/apos {2 [112 18]} :go/pos {:dot [112 13] :lparen [112 17] :name-pos [112 14] :rparen [112 25]}} (.get ^{:go/pos {:name-pos [112 11]}} co "paths")] ^{:go/pos {:op-pos [112 38]}} (and ^{:go/apos {2 [112 34]} :go/pos {:op-pos [112 31]}} (!= ^{:go/pos {:name-pos [112 28]}} ps nil) ^{:go/pos {:op-pos [112 49]}} (== ^{:go/pos {:dot [112 43] :name-pos [112 44]}} (.-kind ^{:go/pos {:name-pos [112 41]}} ps) ^{:go/pos {:name-pos [112 52]}} jObj))
+            ^{:go/pos {:tok-pos [113 39]}} (set! (values ^{:go/pos {:dot [113 5] :name-pos [113 6]}} (.-paths ^{:go/pos {:name-pos [113 3]}} tc) ^{:go/pos {:dot [113 15] :name-pos [113 16]}} (.-hasPaths ^{:go/pos {:name-pos [113 13]}} tc) ^{:go/pos {:dot [113 28] :name-pos [113 29]}} (.-pathsBase ^{:go/pos {:name-pos [113 26]}} tc)) ^{:go/apos {1 [113 41] 2 [113 46]}} (values nil true ^{:go/pos {:name-pos [113 52]}} dir))
+            ^{:go/pos {:for [114 3] :lbrace [114 31] :range [114 17] :rbrace [124 3] :tok-pos [114 14]}} (range [^{:go/pos {:name-pos [114 7]}} i ^{:go/pos {:name-pos [114 10]}} key ^{:go/pos {:dot [114 25] :name-pos [114 26]}} (.-keys ^{:go/pos {:name-pos [114 23]}} ps)]
+              (let [^{:go/pos {:name-pos [115 4] :tok-pos [115 6]}} p ^{:go/acolon {2 [115 19]} :go/apos {2 [115 16]} :go/pos {:lbrace [115 15] :rbrace [115 24]}} (lit ^{:go/pos {:name-pos [115 9]}} tsPath :key ^{:go/pos {:name-pos [115 21]}} key)]
+                ^{:go/pos {:if [116 4] :lbrace [116 39] :rbrace [122 4]}} (when [^{:go/pos {:name-pos [116 7] :tok-pos [116 9]}} a ^{:go/pos {:lbrack [116 19] :rbrack [116 21]}} (aget ^{:go/pos {:dot [116 14] :name-pos [116 15]}} (.-vals ^{:go/pos {:name-pos [116 12]}} ps) ^{:go/pos {:name-pos [116 20]}} i)] ^{:go/pos {:op-pos [116 31]}} (== ^{:go/pos {:dot [116 25] :name-pos [116 26]}} (.-kind ^{:go/pos {:name-pos [116 24]}} a) ^{:go/pos {:name-pos [116 34]}} jArr)
+                  ^{:go/pos {:for [117 5] :lbrace [117 29] :range [117 17] :rbrace [121 5] :tok-pos [117 14]}} (range [^{:go/pos {:name-pos [117 9]}} _ ^{:go/pos {:name-pos [117 12]}} x ^{:go/pos {:dot [117 24] :name-pos [117 25]}} (.-arr ^{:go/pos {:name-pos [117 23]}} a)]
+                    ^{:go/pos {:if [118 6] :lbrace [118 24] :rbrace [120 6]}} (when ^{:go/pos {:op-pos [118 16]}} (== ^{:go/pos {:dot [118 10] :name-pos [118 11]}} (.-kind ^{:go/pos {:name-pos [118 9]}} x) ^{:go/pos {:name-pos [118 19]}} jStr)
+                      ^{:go/pos {:tok-pos [119 17]}} (set! ^{:go/pos {:dot [119 8] :name-pos [119 9]}} (.-targets ^{:go/pos {:name-pos [119 7]}} p) ^{:go/pos {:lparen [119 25] :rparen [119 42]}} (^{:go/pos {:name-pos [119 19]}} append ^{:go/pos {:dot [119 27] :name-pos [119 28]}} (.-targets ^{:go/pos {:name-pos [119 26]}} p) ^{:go/pos {:dot [119 38] :name-pos [119 39]}} (.-str ^{:go/pos {:name-pos [119 37]}} x))))))
+
+
+
+                ^{:go/pos {:tok-pos [123 13]}} (set! ^{:go/pos {:dot [123 6] :name-pos [123 7]}} (.-paths ^{:go/pos {:name-pos [123 4]}} tc) ^{:go/pos {:lparen [123 21] :rparen [123 33]}} (^{:go/pos {:name-pos [123 15]}} append ^{:go/pos {:dot [123 24] :name-pos [123 25]}} (.-paths ^{:go/pos {:name-pos [123 22]}} tc) ^{:go/pos {:name-pos [123 32]}} p)))))
+
+
+          ^{:go/pos {:if [126 2] :lbrace [126 22] :rbrace [128 2]}} (when ^{:go/apos {2 [126 19]} :go/pos {:op-pos [126 16]}} (!= ^{:go/pos {:dot [126 7] :name-pos [126 8]}} (.-baseURL ^{:go/pos {:name-pos [126 5]}} tc) "")
+            ^{:go/pos {:tok-pos [127 16]}} (set! ^{:go/pos {:dot [127 5] :name-pos [127 6]}} (.-pathsBase ^{:go/pos {:name-pos [127 3]}} tc) ^{:go/pos {:dot [127 20] :name-pos [127 21]}} (.-baseURL ^{:go/pos {:name-pos [127 18]}} tc)))
+
+          ^{:go/pos {:name-pos [129 9]}} tc)))))
+
+
+
+
+^{:go/pos {:doc [132 1] :func [134 1] :lbrace [134 75] :rbrace [177 1]}} (go/method ^{:go/pos {:name-pos [134 16]}} tsPaths "tsPaths is TypeScript's \"paths\" lookup: an exact key first, else the pattern with the longest prefix before its \"*\";\neach of its targets resolved in turn as a file or a directory.\n" ^{:go/pos {:closing [134 58] :opening [134 23] :recv-closing [134 14] :recv-opening [134 6]}} [^{:tag ^{:go/pos {:star [134 9]}} (* ^{:go/pos {:name-pos [134 10]}} Host) :go/pos {:name-pos [134 7]}} h ^{:tag ^{:go/pos {:star [134 27]}} (* ^{:go/pos {:name-pos [134 28]}} tsconfig) :go/pos {:name-pos [134 24]}} tc ^{:tag ^{:go/pos {:name-pos [134 43]}} string :go/pos {:name-pos [134 38]}} spec ^{:tag ^{:go/pos {:name-pos [134 53]}} rkind :go/pos {:name-pos [134 51]}} k] :results ^{:go/pos {:closing [134 73] :opening [134 60]}} [^{:go/pos {:name-pos [134 61]}} string ^{:go/pos {:name-pos [134 69]}} bool]
+  ^{:go/pos {:if [135 2] :lbrace [135 18] :rbrace [137 2]}} (when ^{:go/pos {:op-pos [135 5]}} (not ^{:go/pos {:dot [135 8] :name-pos [135 9]}} (.-hasPaths ^{:go/pos {:name-pos [135 6]}} tc))
+    ^{:go/apos {1 [136 10] 2 [136 14]} :go/pos {:return [136 3]}} (return "" false))
+
+  (let ^{:go/apos {3 [139 11]}} [^{:tag ^{:go/pos {:star [138 11]}} (* ^{:go/pos {:name-pos [138 12]}} tsPath) :go/pos {:name-pos [138 6] :tok-pos [138 2]}} best (zero ^{:go/pos {:star [138 11]}} (* ^{:go/pos {:name-pos [138 12]}} tsPath))
+      ^{:go/pos {:name-pos [139 2] :tok-pos [139 8]}} match ""]
+    ^{:go/pos {:for [140 2] :lbrace [140 26] :range [140 11] :rbrace [146 2] :tok-pos [140 8]}} (range [^{:go/pos {:name-pos [140 6]}} i ^{:go/pos {:dot [140 19] :name-pos [140 20]}} (.-paths ^{:go/pos {:name-pos [140 17]}} tc)]
+      (let [^{:go/pos {:name-pos [141 3] :tok-pos [141 5]}} p ^{:go/pos {:op-pos [141 8]}} (addr ^{:go/pos {:lbrack [141 17] :rbrack [141 19]}} (aget ^{:go/pos {:dot [141 11] :name-pos [141 12]}} (.-paths ^{:go/pos {:name-pos [141 9]}} tc) ^{:go/pos {:name-pos [141 18]}} i))]
+        ^{:go/pos {:if [142 3] :lbrace [142 20] :rbrace [145 3]}} (when ^{:go/pos {:op-pos [142 12]}} (== ^{:go/pos {:dot [142 7] :name-pos [142 8]}} (.-key ^{:go/pos {:name-pos [142 6]}} p) ^{:go/pos {:name-pos [142 15]}} spec)
+          ^{:go/pos {:tok-pos [143 16]}} (set! (values ^{:go/pos {:name-pos [143 4]}} best ^{:go/pos {:name-pos [143 10]}} match) ^{:go/apos {2 [143 21]}} (values ^{:go/pos {:name-pos [143 18]}} p ""))
+          ^{:go/pos {:tok-pos [144 4]}} (break))))
+
+
+    ^{:go/pos {:if [147 2] :lbrace [147 17] :rbrace [169 2]}} (when ^{:go/apos {2 [147 13]} :go/pos {:op-pos [147 10]}} (== ^{:go/pos {:name-pos [147 5]}} best nil)
+      (let [^{:go/pos {:name-pos [148 3] :tok-pos [148 9]}} cands ^{:go/pos {:lbrace [148 21] :rbrace [148 22]}} (lit ^{:go/pos {:lbrack [148 12]}} (slice ^{:go/pos {:star [148 14]}} (* ^{:go/pos {:name-pos [148 15]}} tsPath)))]
+        ^{:go/pos {:for [149 3] :lbrace [149 27] :range [149 12] :rbrace [159 3] :tok-pos [149 9]}} (range [^{:go/pos {:name-pos [149 7]}} i ^{:go/pos {:dot [149 20] :name-pos [149 21]}} (.-paths ^{:go/pos {:name-pos [149 18]}} tc)]
+          (let [^{:go/pos {:name-pos [150 4] :tok-pos [150 6]}} p ^{:go/pos {:op-pos [150 9]}} (addr ^{:go/pos {:lbrack [150 18] :rbrack [150 20]}} (aget ^{:go/pos {:dot [150 12] :name-pos [150 13]}} (.-paths ^{:go/pos {:name-pos [150 10]}} tc) ^{:go/pos {:name-pos [150 19]}} i))
+              ^{:go/pos {:name-pos [151 4] :tok-pos [151 9]}} star ^{:go/apos {2 [151 33]} :go/pos {:lparen [151 25] :rparen [151 36]}} (^{:go/pos {:dot [151 19] :name-pos [151 20] :x-pos [151 12]}} strings/Index ^{:go/pos {:dot [151 27] :name-pos [151 28]}} (.-key ^{:go/pos {:name-pos [151 26]}} p) "*")]
+            ^{:go/pos {:if [152 4] :lbrace [152 50] :rbrace [154 4]}} (when ^{:go/pos {:op-pos [152 16]}} (or ^{:go/apos {2 [152 14]} :go/pos {:op-pos [152 12]}} (< ^{:go/pos {:name-pos [152 7]}} star 0) ^{:go/apos {2 [152 48]} :go/pos {:op-pos [152 45]}} (!= ^{:go/apos {2 [152 40]} :go/pos {:lparen [152 32] :rparen [152 43]}} (^{:go/pos {:dot [152 26] :name-pos [152 27] :x-pos [152 19]}} strings/Count ^{:go/pos {:dot [152 34] :name-pos [152 35]}} (.-key ^{:go/pos {:name-pos [152 33]}} p) "*") 1))
+              ^{:go/pos {:tok-pos [153 5]}} (continue))
+
+            (let [^{:go/pos {:tok-pos [155 13]}} (values ^{:go/pos {:name-pos [155 4]}} pre ^{:go/pos {:name-pos [155 9]}} suf) (values ^{:go/pos {:lbrack [155 21] :rbrack [155 27]}} (subslice ^{:go/pos {:dot [155 17] :name-pos [155 18]}} (.-key ^{:go/pos {:name-pos [155 16]}} p) _ ^{:go/pos {:name-pos [155 23]}} star) ^{:go/pos {:lbrack [155 35] :rbrack [155 43]}} (subslice ^{:go/pos {:dot [155 31] :name-pos [155 32]}} (.-key ^{:go/pos {:name-pos [155 30]}} p) ^{:go/apos {2 [155 41]} :go/pos {:op-pos [155 40]}} (+ ^{:go/pos {:name-pos [155 36]}} star 1)))]
+              ^{:go/pos {:if [156 4] :lbrace [156 102] :rbrace [158 4]}} (when ^{:go/ops [[156 38] [156 70]] :go/pos {:op-pos [156 70]}} (and ^{:go/pos {:op-pos [156 17]}} (>= ^{:go/pos {:lparen [156 10] :rparen [156 15]}} (^{:go/pos {:name-pos [156 7]}} len ^{:go/pos {:name-pos [156 11]}} spec) ^{:go/pos {:op-pos [156 28]}} (+ ^{:go/pos {:lparen [156 23] :rparen [156 27]}} (^{:go/pos {:name-pos [156 20]}} len ^{:go/pos {:name-pos [156 24]}} pre) ^{:go/pos {:lparen [156 32] :rparen [156 36]}} (^{:go/pos {:name-pos [156 29]}} len ^{:go/pos {:name-pos [156 33]}} suf))) ^{:go/pos {:lparen [156 58] :rparen [156 68]}} (^{:go/pos {:dot [156 48] :name-pos [156 49] :x-pos [156 41]}} strings/HasPrefix ^{:go/pos {:name-pos [156 59]}} spec ^{:go/pos {:name-pos [156 65]}} pre) ^{:go/pos {:lparen [156 90] :rparen [156 100]}} (^{:go/pos {:dot [156 80] :name-pos [156 81] :x-pos [156 73]}} strings/HasSuffix ^{:go/pos {:name-pos [156 91]}} spec ^{:go/pos {:name-pos [156 97]}} suf))
+                ^{:go/pos {:tok-pos [157 11]}} (set! ^{:go/pos {:name-pos [157 5]}} cands ^{:go/pos {:lparen [157 19] :rparen [157 28]}} (^{:go/pos {:name-pos [157 13]}} append ^{:go/pos {:name-pos [157 20]}} cands ^{:go/pos {:name-pos [157 27]}} p))))))
+
+
+        ^{:go/pos {:lparen [160 19] :rparen [162 4]}} (^{:go/pos {:dot [160 7] :name-pos [160 8] :x-pos [160 3]}} sort/SliceStable ^{:go/pos {:name-pos [160 20]}} cands ^{:go/pos {:func [160 27] :lbrace [160 47] :rbrace [162 3] :return [161 4]}} (fn ^{:tag ^{:go/pos {:name-pos [160 42]}} bool :go/pos {:closing [160 40] :opening [160 31]}} [^{:tag ^{:go/pos {:name-pos [160 37]}} int :go/pos {:name-pos [160 32]}} i ^{:tag ^{:go/pos {:name-pos [160 37]}} int :go/pos {:name-pos [160 35]}} j]
+            ^{:go/pos {:op-pos [161 44]}} (> ^{:go/apos {2 [161 39]} :go/pos {:lparen [161 24] :rparen [161 42]}} (^{:go/pos {:dot [161 18] :name-pos [161 19] :x-pos [161 11]}} strings/Index ^{:go/pos {:dot [161 33] :name-pos [161 34]}} (.-key ^{:go/pos {:lbrack [161 30] :rbrack [161 32]}} (aget ^{:go/pos {:name-pos [161 25]}} cands ^{:go/pos {:name-pos [161 31]}} i)) "*") ^{:go/apos {2 [161 74]} :go/pos {:lparen [161 59] :rparen [161 77]}} (^{:go/pos {:dot [161 53] :name-pos [161 54] :x-pos [161 46]}} strings/Index ^{:go/pos {:dot [161 68] :name-pos [161 69]}} (.-key ^{:go/pos {:lbrack [161 65] :rbrack [161 67]}} (aget ^{:go/pos {:name-pos [161 60]}} cands ^{:go/pos {:name-pos [161 66]}} j)) "*"))))
+
+        ^{:go/pos {:if [163 3] :lbrace [163 22] :rbrace [165 3]}} (when ^{:go/apos {2 [163 20]} :go/pos {:op-pos [163 17]}} (== ^{:go/pos {:lparen [163 9] :rparen [163 15]}} (^{:go/pos {:name-pos [163 6]}} len ^{:go/pos {:name-pos [163 10]}} cands) 0)
+          ^{:go/apos {1 [164 11] 2 [164 15]} :go/pos {:return [164 4]}} (return "" false))
+
+        ^{:go/pos {:tok-pos [166 8]}} (set! ^{:go/pos {:name-pos [166 3]}} best ^{:go/apos {2 [166 16]} :go/pos {:lbrack [166 15] :rbrack [166 17]}} (aget ^{:go/pos {:name-pos [166 10]}} cands 0))
+        (let [^{:go/pos {:name-pos [167 3] :tok-pos [167 8]}} star ^{:go/apos {2 [167 35]} :go/pos {:lparen [167 24] :rparen [167 38]}} (^{:go/pos {:dot [167 18] :name-pos [167 19] :x-pos [167 11]}} strings/Index ^{:go/pos {:dot [167 29] :name-pos [167 30]}} (.-key ^{:go/pos {:name-pos [167 25]}} best) "*")]
+          ^{:go/pos {:tok-pos [168 9]}} (set! ^{:go/pos {:name-pos [168 3]}} match ^{:go/pos {:lbrack [168 15] :rbrack [168 55]}} (subslice ^{:go/pos {:name-pos [168 11]}} spec ^{:go/pos {:name-pos [168 16]}} star ^{:go/pos {:op-pos [168 32]}} (- ^{:go/pos {:lparen [168 26] :rparen [168 31]}} (^{:go/pos {:name-pos [168 23]}} len ^{:go/pos {:name-pos [168 27]}} spec) ^{:go/apos {3 [168 53]} :go/ops [[168 47] [168 52]] :go/parens [[[168 33] [168 54]]] :go/pos {:op-pos [168 52]}} (- ^{:go/pos {:lparen [168 37] :rparen [168 46]}} (^{:go/pos {:name-pos [168 34]}} len ^{:go/pos {:dot [168 42] :name-pos [168 43]}} (.-key ^{:go/pos {:name-pos [168 38]}} best)) ^{:go/pos {:name-pos [168 48]}} star 1)))))))
+
+    ^{:go/pos {:for [170 2] :lbrace [170 33] :range [170 14] :rbrace [175 2] :tok-pos [170 11]}} (range [^{:go/pos {:name-pos [170 6]}} _ ^{:go/pos {:name-pos [170 9]}} t ^{:go/pos {:dot [170 24] :name-pos [170 25]}} (.-targets ^{:go/pos {:name-pos [170 20]}} best)]
+      ^{:go/pos {:tok-pos [171 5]}} (set! ^{:go/pos {:name-pos [171 3]}} t ^{:go/apos {2 [171 29]} :go/pos {:lparen [171 25] :rparen [171 39]}} (^{:go/pos {:dot [171 14] :name-pos [171 15] :x-pos [171 7]}} strings/ReplaceAll ^{:go/pos {:name-pos [171 26]}} t "*" ^{:go/pos {:name-pos [171 34]}} match))
+      ^{:go/pos {:if [172 3] :lbrace [172 69] :rbrace [174 3]}} (when [^{:go/pos {:name-pos [172 6] :tok-pos [172 8]}} f ^{:go/apos {4 [172 53]} :go/pos {:dot [172 12] :lparen [172 21] :name-pos [172 13] :rparen [172 58]}} (.loadPath ^{:go/pos {:name-pos [172 11]}} h ^{:go/pos {:lparen [172 31] :rparen [172 47]}} (^{:go/pos {:dot [172 26] :name-pos [172 27] :x-pos [172 22]}} path/Join ^{:go/pos {:dot [172 34] :name-pos [172 35]}} (.-pathsBase ^{:go/pos {:name-pos [172 32]}} tc) ^{:go/pos {:name-pos [172 46]}} t) ^{:go/pos {:name-pos [172 50]}} k false)] ^{:go/apos {2 [172 66]} :go/pos {:op-pos [172 63]}} (!= ^{:go/pos {:name-pos [172 61]}} f "")
+        ^{:go/apos {2 [173 14]} :go/pos {:return [173 4]}} (return ^{:go/pos {:name-pos [173 11]}} f true)))
+
+
+    ^{:go/apos {1 [176 9] 2 [176 13]} :go/pos {:return [176 2]}} (return "" false)))

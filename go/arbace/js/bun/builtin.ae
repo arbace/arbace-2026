@@ -1,0 +1,114 @@
+(in-ns 'go.arbace.js.bun) ^{:go/comments [[3 1 "// The registry of host modules (doc/js/SPEC.md §17.2's JS10.1): a builtin's name to its module's exports. JS10.1 provides"] [4 1 "// node:module, resolution's own API; every other builtin resolution recognizes is refused with an error naming it (its"] [5 1 "// implementation is JS10.3's to JS10.8's)."] [15 1 "// builtinExports is a provided builtin's exports: names and values, \"default\" the module's object."] [18 1 "// builtinFor is the provided builtin's exports (nil: not provided yet)."] [27 1 "// builtinModule is the builtin's module record (an import's), or nil with the refusal thrown."] [43 1 "// refuse throws the error of a builtin not provided yet."] [48 1 "// builtinValue is require of a builtin: its module's default (its object)."] [58 1 "// builtinExports is the provided builtin's exports, made once."] [73 1 "// nodeModule is node:module's part resolution needs: createRequire(filename) (a path or a file: URL), isBuiltin(spec),"] [74 1 "// builtinModules (Node's bare names, sorted)."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[34 36] [60 26]]} (go/file "builtin.go" :imports [
+
+    ;; The registry of host modules (doc/js/SPEC.md §17.2's JS10.1): a builtin's name to its module's exports. JS10.1 provides
+    ;; node:module, resolution's own API; every other builtin resolution recognizes is refused with an error naming it (its
+    ;; implementation is JS10.3's to JS10.8's).
+
+
+    ^{:go/apos {1 [8 2]} :go/pos {:lparen [7 8] :rparen [13 1] :tok-pos [7 1]}} [path "path"]
+    ^{:go/apos {1 [9 2]}} [sort "sort"]
+    ^{:go/apos {1 [10 2]}} [strings "strings"]
+
+    ^{:go/apos {1 [12 2]}} [rt "arbace/js/rt"]])
+
+
+
+^{:go/pos {:doc [15 1] :tok-pos [16 1]}} (go/type ^{:go/pos {:name-pos [16 6]}} builtinExports "builtinExports is a provided builtin's exports: names and values, \"default\" the module's object.\n" ^{:go/pos {:func [16 21]}} (func ^{:go/pos {:closing [16 49] :opening [16 25]}} [^{:tag ^{:go/pos {:star [16 28]}} (* ^{:go/pos {:name-pos [16 29]}} loader) :go/pos {:name-pos [16 26]}} l ^{:tag ^{:go/pos {:star [16 40]}} (* ^{:go/pos {:dot [16 43] :name-pos [16 44] :x-pos [16 41]}} rt/Agent) :go/pos {:name-pos [16 37]}} ag] ^{:go/pos {:closing [16 72] :opening [16 51]}} [^{:go/pos {:lbrack [16 52]}} (slice ^{:go/pos {:name-pos [16 54]}} string) ^{:go/pos {:lbrack [16 62]}} (slice ^{:go/pos {:dot [16 66] :name-pos [16 67] :x-pos [16 64]}} rt/Value)]))
+
+
+^{:go/apos {5 [24 9]} :go/pos {:doc [18 1] :func [19 1] :lbrace [19 45] :rbrace [25 1] :return [24 2]}} (go/func ^{:go/pos {:name-pos [19 6]}} builtinFor "builtinFor is the provided builtin's exports (nil: not provided yet).\n" ^{:tag ^{:go/pos {:name-pos [19 30]}} builtinExports :go/pos {:closing [19 28] :opening [19 16]}} [^{:tag ^{:go/pos {:name-pos [19 22]}} string :go/pos {:name-pos [19 17]}} name]
+  ^{:go/pos {:lbrace [20 14] :rbrace [23 2] :switch [20 2]}} (switch ^{:go/pos {:name-pos [20 9]}} name
+    ^{:go/pos {:case [21 2] :colon [21 20]}} (case ^{:go/apos {0 [21 7]}} ["node:module"]
+      ^{:go/pos {:return [22 3]}} (return ^{:go/pos {:name-pos [22 10]}} nodeModule)))
+
+  nil)
+
+
+
+^{:go/pos {:doc [27 1] :func [28 1] :lbrace [28 70] :rbrace [41 1] :return [38 2]}} (go/method ^{:go/pos {:name-pos [28 18]}} builtinModule "builtinModule is the builtin's module record (an import's), or nil with the refusal thrown.\n" ^{:tag ^{:go/pos {:star [28 59]}} (* ^{:go/pos {:dot [28 62] :name-pos [28 63] :x-pos [28 60]}} rt/Module) :go/pos {:closing [28 57] :opening [28 31] :recv-closing [28 16] :recv-opening [28 6]}} [^{:tag ^{:go/pos {:star [28 9]}} (* ^{:go/pos {:name-pos [28 10]}} loader) :go/pos {:name-pos [28 7]}} l ^{:tag ^{:go/pos {:star [28 35]}} (* ^{:go/pos {:dot [28 38] :name-pos [28 39] :x-pos [28 36]}} rt/Agent) :go/pos {:name-pos [28 32]}} ag ^{:tag ^{:go/pos {:name-pos [28 51]}} string :go/pos {:name-pos [28 46]}} name]
+  (let [^{:go/pos {:name-pos [29 2] :tok-pos [29 5]}} mk ^{:go/pos {:lparen [29 18] :rparen [29 23]}} (^{:go/pos {:name-pos [29 8]}} builtinFor ^{:go/pos {:name-pos [29 19]}} name)]
+    ^{:go/pos {:if [30 2] :lbrace [30 15] :rbrace [33 2]}} (when ^{:go/apos {2 [30 11]} :go/pos {:op-pos [30 8]}} (== ^{:go/pos {:name-pos [30 5]}} mk nil)
+      ^{:go/pos {:dot [31 4] :lparen [31 11] :name-pos [31 5] :rparen [31 20]}} (.refuse ^{:go/pos {:name-pos [31 3]}} l ^{:go/pos {:name-pos [31 12]}} ag ^{:go/pos {:name-pos [31 16]}} name)
+      ^{:go/apos {1 [32 10]} :go/pos {:return [32 3]}} (return nil))
+
+    ^{:go/pos {:if [34 2] :lbrace [34 47] :rbrace [36 2]}} (when [^{:go/pos {:name-pos [34 5] :tok-pos [34 7]}} m ^{:go/pos {:lbrack [34 16] :rbrack [34 35]}} (aget ^{:go/pos {:dot [34 11] :name-pos [34 12]}} (.-mods ^{:go/pos {:name-pos [34 10]}} l) ^{:go/apos {1 [34 17]} :go/pos {:op-pos [34 30]}} (+ "builtin\u0000" ^{:go/pos {:name-pos [34 31]}} name))] ^{:go/apos {2 [34 43]} :go/pos {:op-pos [34 40]}} (!= ^{:go/pos {:name-pos [34 38]}} m nil)
+      ^{:go/pos {:return [35 3]}} (return ^{:go/pos {:name-pos [35 10]}} m))
+
+    (let [^{:go/pos {:tok-pos [37 14]}} (values ^{:go/pos {:name-pos [37 2]}} names ^{:go/pos {:name-pos [37 9]}} vals) ^{:go/pos {:dot [37 18] :lparen [37 33] :name-pos [37 19] :rparen [37 42]}} (.builtinExports ^{:go/pos {:name-pos [37 17]}} l ^{:go/pos {:name-pos [37 34]}} ag ^{:go/pos {:name-pos [37 38]}} name)]
+      ^{:go/pos {:dot [38 10] :lparen [38 20] :name-pos [38 11] :rparen [40 3]}} (.synthetic ^{:go/pos {:name-pos [38 9]}} l ^{:go/pos {:name-pos [38 21]}} ag ^{:go/apos {1 [38 25]} :go/pos {:op-pos [38 38]}} (+ "builtin\u0000" ^{:go/pos {:name-pos [38 39]}} name) ^{:go/pos {:name-pos [38 45]}} names ^{:go/pos {:func [38 52] :lbrace [38 70] :rbrace [40 2] :return [39 3]}} (fn ^{:tag ^{:go/pos {:lbrack [38 59]}} (slice ^{:go/pos {:dot [38 63] :name-pos [38 64] :x-pos [38 61]}} rt/Value) :go/pos {:closing [38 57] :opening [38 56]}} []
+          ^{:go/pos {:name-pos [39 10]}} vals)))))
+
+
+
+
+^{:go/pos {:doc [43 1] :func [44 1] :lbrace [44 52] :rbrace [46 1]}} (go/method ^{:go/pos {:name-pos [44 18]}} refuse "refuse throws the error of a builtin not provided yet.\n" ^{:go/pos {:closing [44 50] :opening [44 24] :recv-closing [44 16] :recv-opening [44 6]}} [^{:tag ^{:go/pos {:star [44 9]}} (* ^{:go/pos {:name-pos [44 10]}} loader) :go/pos {:name-pos [44 7]}} l ^{:tag ^{:go/pos {:star [44 28]}} (* ^{:go/pos {:dot [44 31] :name-pos [44 32] :x-pos [44 29]}} rt/Agent) :go/pos {:name-pos [44 25]}} ag ^{:tag ^{:go/pos {:name-pos [44 44]}} string :go/pos {:name-pos [44 39]}} name]
+  ^{:go/pos {:dot [45 4] :lparen [45 15] :name-pos [45 5] :rparen [45 140]}} (.ThrowValue ^{:go/pos {:name-pos [45 2]}} ag ^{:go/apos {4 [45 113]} :go/pos {:dot [45 19] :lparen [45 29] :name-pos [45 20] :rparen [45 139]}} (.errorWith ^{:go/pos {:dot [45 17] :name-pos [45 18]}} (.-h ^{:go/pos {:name-pos [45 16]}} l) ^{:go/pos {:dot [45 32] :name-pos [45 33] :x-pos [45 30]}} rt/Error ^{:go/apos {1 [45 40] 3 [45 104]} :go/ops [[45 98] [45 103]] :go/pos {:op-pos [45 103]}} (+ "Arbace's Bun layer does not provide the builtin module '" ^{:go/pos {:name-pos [45 99]}} name "' yet") "ERR_BUILTIN_NOT_PROVIDED")))
+
+
+
+^{:go/pos {:doc [48 1] :func [49 1] :lbrace [49 67] :rbrace [56 1] :return [55 2]}} (go/method ^{:go/pos {:name-pos [49 18]}} builtinValue "builtinValue is require of a builtin: its module's default (its object).\n" ^{:tag ^{:go/pos {:dot [49 60] :name-pos [49 61] :x-pos [49 58]}} rt/Value :go/pos {:closing [49 56] :opening [49 30] :recv-closing [49 16] :recv-opening [49 6]}} [^{:tag ^{:go/pos {:star [49 9]}} (* ^{:go/pos {:name-pos [49 10]}} loader) :go/pos {:name-pos [49 7]}} l ^{:tag ^{:go/pos {:star [49 34]}} (* ^{:go/pos {:dot [49 37] :name-pos [49 38] :x-pos [49 35]}} rt/Agent) :go/pos {:name-pos [49 31]}} ag ^{:tag ^{:go/pos {:name-pos [49 50]}} string :go/pos {:name-pos [49 45]}} name]
+  ^{:go/pos {:if [50 2] :lbrace [50 29] :rbrace [53 2]}} (when ^{:go/apos {2 [50 25]} :go/pos {:op-pos [50 22]}} (== ^{:go/pos {:lparen [50 15] :rparen [50 20]}} (^{:go/pos {:name-pos [50 5]}} builtinFor ^{:go/pos {:name-pos [50 16]}} name) nil)
+    ^{:go/pos {:dot [51 4] :lparen [51 11] :name-pos [51 5] :rparen [51 20]}} (.refuse ^{:go/pos {:name-pos [51 3]}} l ^{:go/pos {:name-pos [51 12]}} ag ^{:go/pos {:name-pos [51 16]}} name)
+    ^{:go/apos {1 [52 10]} :go/pos {:return [52 3]}} (return nil))
+
+  (let [^{:go/pos {:tok-pos [54 10]}} (values ^{:go/pos {:name-pos [54 2]}} _ ^{:go/pos {:name-pos [54 5]}} vals) ^{:go/pos {:dot [54 14] :lparen [54 29] :name-pos [54 15] :rparen [54 38]}} (.builtinExports ^{:go/pos {:name-pos [54 13]}} l ^{:go/pos {:name-pos [54 30]}} ag ^{:go/pos {:name-pos [54 34]}} name)]
+    ^{:go/apos {2 [55 14]} :go/pos {:lbrack [55 13] :rbrack [55 15]}} (aget ^{:go/pos {:name-pos [55 9]}} vals 0)))
+
+
+
+^{:go/pos {:doc [58 1] :func [59 1] :lbrace [59 83] :rbrace [66 1]}} (go/method ^{:go/pos {:name-pos [59 18]}} builtinExports "builtinExports is the provided builtin's exports, made once.\n" ^{:go/pos {:closing [59 58] :opening [59 32] :recv-closing [59 16] :recv-opening [59 6]}} [^{:tag ^{:go/pos {:star [59 9]}} (* ^{:go/pos {:name-pos [59 10]}} loader) :go/pos {:name-pos [59 7]}} l ^{:tag ^{:go/pos {:star [59 36]}} (* ^{:go/pos {:dot [59 39] :name-pos [59 40] :x-pos [59 37]}} rt/Agent) :go/pos {:name-pos [59 33]}} ag ^{:tag ^{:go/pos {:name-pos [59 52]}} string :go/pos {:name-pos [59 47]}} name] :results ^{:go/pos {:closing [59 81] :opening [59 60]}} [^{:go/pos {:lbrack [59 61]}} (slice ^{:go/pos {:name-pos [59 63]}} string) ^{:go/pos {:lbrack [59 71]}} (slice ^{:go/pos {:dot [59 75] :name-pos [59 76] :x-pos [59 73]}} rt/Value)]
+  ^{:go/pos {:if [60 2] :lbrace [60 37] :rbrace [62 2]}} (when [^{:go/pos {:name-pos [60 5] :tok-pos [60 7]}} b ^{:go/pos {:lbrack [60 20] :rbrack [60 25]}} (aget ^{:go/pos {:dot [60 11] :name-pos [60 12]}} (.-builtins ^{:go/pos {:name-pos [60 10]}} l) ^{:go/pos {:name-pos [60 21]}} name)] ^{:go/apos {2 [60 33]} :go/pos {:op-pos [60 30]}} (!= ^{:go/pos {:name-pos [60 28]}} b nil)
+    ^{:go/pos {:return [61 3]}} (return ^{:go/pos {:dot [61 11] :name-pos [61 12]}} (.-names ^{:go/pos {:name-pos [61 10]}} b) ^{:go/pos {:dot [61 20] :name-pos [61 21]}} (.-vals ^{:go/pos {:name-pos [61 19]}} b)))
+
+  (let [^{:go/pos {:tok-pos [63 14]}} (values ^{:go/pos {:name-pos [63 2]}} names ^{:go/pos {:name-pos [63 9]}} vals) ^{:go/pos {:lparen [63 33] :rparen [63 39]}} (^{:go/pos {:lparen [63 27] :rparen [63 32]}} (^{:go/pos {:name-pos [63 17]}} builtinFor ^{:go/pos {:name-pos [63 28]}} name) ^{:go/pos {:name-pos [63 34]}} l ^{:go/pos {:name-pos [63 37]}} ag)]
+    ^{:go/pos {:lbrack [64 12] :rbrack [64 17] :tok-pos [64 19]}} (aset ^{:go/pos {:dot [64 3] :name-pos [64 4]}} (.-builtins ^{:go/pos {:name-pos [64 2]}} l) ^{:go/pos {:name-pos [64 13]}} name ^{:go/pos {:op-pos [64 21]}} (addr ^{:go/pos {:lbrace [64 32] :rbrace [64 44]}} (lit ^{:go/pos {:name-pos [64 22]}} builtinRec ^{:go/pos {:name-pos [64 33]}} names ^{:go/pos {:name-pos [64 40]}} vals)))
+    ^{:go/pos {:return [65 2]}} (return ^{:go/pos {:name-pos [65 9]}} names ^{:go/pos {:name-pos [65 16]}} vals)))
+
+
+^{:go/pos {:tok-pos [68 1]}} (go/type ^{:go/pos {:name-pos [68 6]}} builtinRec ^{:go/pos {:lbrace [68 24] :rbrace [71 1] :struct [68 17]}} (struct
+    ^{:tag ^{:go/pos {:lbrack [69 8]}} (slice ^{:go/pos {:name-pos [69 10]}} string) :go/pos {:name-pos [69 2]}} names
+    ^{:tag ^{:go/pos {:lbrack [70 8]}} (slice ^{:go/pos {:dot [70 12] :name-pos [70 13] :x-pos [70 10]}} rt/Value) :go/pos {:name-pos [70 2]}} vals))
+
+
+
+
+^{:go/pos {:doc [73 1] :func [75 1] :lbrace [75 65] :rbrace [115 1]}} (go/func ^{:go/pos {:name-pos [75 6]}} nodeModule "nodeModule is node:module's part resolution needs: createRequire(filename) (a path or a file: URL), isBuiltin(spec),\nbuiltinModules (Node's bare names, sorted).\n" ^{:go/pos {:closing [75 40] :opening [75 16]}} [^{:tag ^{:go/pos {:star [75 19]}} (* ^{:go/pos {:name-pos [75 20]}} loader) :go/pos {:name-pos [75 17]}} l ^{:tag ^{:go/pos {:star [75 31]}} (* ^{:go/pos {:dot [75 34] :name-pos [75 35] :x-pos [75 32]}} rt/Agent) :go/pos {:name-pos [75 28]}} ag] :results ^{:go/pos {:closing [75 63] :opening [75 42]}} [^{:go/pos {:lbrack [75 43]}} (slice ^{:go/pos {:name-pos [75 45]}} string) ^{:go/pos {:lbrack [75 53]}} (slice ^{:go/pos {:dot [75 57] :name-pos [75 58] :x-pos [75 55]}} rt/Value)]
+  (let [^{:go/pos {:name-pos [76 2] :tok-pos [76 4]}} h ^{:go/pos {:dot [76 8] :name-pos [76 9]}} (.-h ^{:go/pos {:name-pos [76 7]}} l)
+      ^{:go/pos {:name-pos [77 2] :tok-pos [77 4]}} o ^{:go/pos {:dot [77 8] :lparen [77 15] :name-pos [77 9] :rparen [77 16]}} (.Object ^{:go/pos {:name-pos [77 7]}} h)
+      ^{:go/pos {:name-pos [78 2] :tok-pos [78 9]}} create ^{:go/apos {2 [78 19] 3 [78 36]} :go/pos {:dot [78 13] :lparen [78 18] :name-pos [78 14] :rparen [93 3]}} (.Func ^{:go/pos {:name-pos [78 12]}} h "createRequire" 1 ^{:go/pos {:func [78 39] :lbrace [78 99] :rbrace [93 2] :return [92 3]}} (fn ^{:tag ^{:go/pos {:dot [78 92] :name-pos [78 93] :x-pos [78 90]}} rt/Value :go/pos {:closing [78 88] :opening [78 43]}} [^{:tag ^{:go/pos {:star [78 47]}} (* ^{:go/pos {:dot [78 50] :name-pos [78 51] :x-pos [78 48]}} rt/Agent) :go/pos {:name-pos [78 44]}} ag ^{:tag ^{:go/pos {:dot [78 65] :name-pos [78 66] :x-pos [78 63]}} rt/Value :go/pos {:name-pos [78 58]}} this ^{:tag ^{:go/pos {:lbrack [78 78]}} (slice ^{:go/pos {:dot [78 82] :name-pos [78 83] :x-pos [78 80]}} rt/Value) :go/pos {:name-pos [78 73]}} args]
+          (let [^{:go/pos {:name-pos [79 3] :tok-pos [79 5]}} f ^{:go/pos {:dot [79 9] :lparen [79 13] :name-pos [79 10] :rparen [79 29]}} (.str ^{:go/pos {:name-pos [79 8]}} h ^{:go/apos {2 [79 27]} :go/pos {:lparen [79 20] :rparen [79 28]}} (^{:go/pos {:dot [79 16] :name-pos [79 17] :x-pos [79 14]}} rt/Arg ^{:go/pos {:name-pos [79 21]}} args 0))]
+            ^{:go/pos {:if [80 3] :lbrace [80 18] :rbrace [82 3]}} (when ^{:go/pos {:dot [80 8] :lparen [80 15] :name-pos [80 9] :rparen [80 16]}} (.Abrupt ^{:go/pos {:name-pos [80 6]}} ag)
+              ^{:go/apos {1 [81 11]} :go/pos {:return [81 4]}} (return nil))
+
+            ^{:go/pos {:if [83 3] :lbrace [83 36] :rbrace [85 3]}} (when ^{:go/apos {2 [83 27]} :go/pos {:lparen [83 23] :rparen [83 34]}} (^{:go/pos {:dot [83 13] :name-pos [83 14] :x-pos [83 6]}} strings/HasPrefix ^{:go/pos {:name-pos [83 24]}} f "file:")
+              ^{:go/pos {:tok-pos [84 6]}} (set! ^{:go/pos {:name-pos [84 4]}} f ^{:go/apos {2 [84 61]} :go/pos {:lparen [84 26] :rparen [84 68]}} (^{:go/pos {:dot [84 15] :name-pos [84 16] :x-pos [84 8]}} strings/TrimPrefix ^{:go/apos {2 [84 49]} :go/pos {:lparen [84 45] :rparen [84 58]}} (^{:go/pos {:dot [84 34] :name-pos [84 35] :x-pos [84 27]}} strings/TrimPrefix ^{:go/pos {:name-pos [84 46]}} f "file://") "file:")))
+
+            ^{:go/pos {:if [86 3] :lbrace [86 33] :rbrace [88 3]}} (when ^{:go/pos {:op-pos [86 6]}} (not ^{:go/apos {2 [86 28]} :go/pos {:lparen [86 24] :rparen [86 31]}} (^{:go/pos {:dot [86 14] :name-pos [86 15] :x-pos [86 7]}} strings/HasPrefix ^{:go/pos {:name-pos [86 25]}} f "/"))
+              ^{:go/pos {:return [87 4]}} (return ^{:go/pos {:dot [87 13] :lparen [87 24] :name-pos [87 14] :rparen [87 188]}} (.ThrowValue ^{:go/pos {:name-pos [87 11]}} ag ^{:go/apos {4 [87 164]} :go/pos {:dot [87 26] :lparen [87 36] :name-pos [87 27] :rparen [87 187]}} (.errorWith ^{:go/pos {:name-pos [87 25]}} h ^{:go/pos {:dot [87 39] :name-pos [87 40] :x-pos [87 37]}} rt/TypeError ^{:go/apos {1 [87 51] 3 [87 159]} :go/ops [[87 156] [87 158]] :go/pos {:op-pos [87 158]}} (+ "The argument 'filename' must be a file URL object, file URL string, or absolute path string. Received '" ^{:go/pos {:name-pos [87 157]}} f "'") "ERR_INVALID_ARG_VALUE"))))
+
+            ^{:go/pos {:if [89 3] :lbrace [89 32] :rbrace [91 3]}} (when ^{:go/apos {2 [89 27]} :go/pos {:lparen [89 23] :rparen [89 30]}} (^{:go/pos {:dot [89 13] :name-pos [89 14] :x-pos [89 6]}} strings/HasSuffix ^{:go/pos {:name-pos [89 24]}} f "/")
+              ^{:go/pos {:return [90 4]}} (return ^{:go/pos {:dot [90 12] :lparen [90 23] :name-pos [90 13] :rparen [90 43]}} (.requireFor ^{:go/pos {:name-pos [90 11]}} l ^{:go/apos {2 [90 40]} :go/pos {:op-pos [90 38]}} (+ ^{:go/pos {:lparen [90 34] :rparen [90 36]}} (^{:go/pos {:dot [90 28] :name-pos [90 29] :x-pos [90 24]}} path/Clean ^{:go/pos {:name-pos [90 35]}} f) "/"))))
+
+            ^{:go/pos {:dot [92 11] :lparen [92 22] :name-pos [92 12] :rparen [92 36]}} (.requireFor ^{:go/pos {:name-pos [92 10]}} l ^{:go/pos {:lparen [92 33] :rparen [92 35]}} (^{:go/pos {:dot [92 27] :name-pos [92 28] :x-pos [92 23]}} path/Clean ^{:go/pos {:name-pos [92 34]}} f)))))
+
+      ^{:go/pos {:name-pos [94 2] :tok-pos [94 6]}} isb ^{:go/apos {2 [94 16] 3 [94 29]} :go/pos {:dot [94 10] :lparen [94 15] :name-pos [94 11] :rparen [97 3]}} (.Func ^{:go/pos {:name-pos [94 9]}} h "isBuiltin" 1 ^{:go/pos {:func [94 32] :lbrace [94 92] :rbrace [97 2] :return [96 3]}} (fn ^{:tag ^{:go/pos {:dot [94 85] :name-pos [94 86] :x-pos [94 83]}} rt/Value :go/pos {:closing [94 81] :opening [94 36]}} [^{:tag ^{:go/pos {:star [94 40]}} (* ^{:go/pos {:dot [94 43] :name-pos [94 44] :x-pos [94 41]}} rt/Agent) :go/pos {:name-pos [94 37]}} ag ^{:tag ^{:go/pos {:dot [94 58] :name-pos [94 59] :x-pos [94 56]}} rt/Value :go/pos {:name-pos [94 51]}} this ^{:tag ^{:go/pos {:lbrack [94 71]}} (slice ^{:go/pos {:dot [94 75] :name-pos [94 76] :x-pos [94 73]}} rt/Value) :go/pos {:name-pos [94 66]}} args]
+          (let [^{:go/pos {:tok-pos [95 9]}} (values ^{:go/pos {:name-pos [95 3]}} s ^{:go/pos {:name-pos [95 6]}} ok) ^{:go/pos {:dot [95 27] :lparen [95 28] :rparen [95 39]}} (assert ^{:go/pos {:star [95 29]}} (* ^{:go/pos {:dot [95 32] :name-pos [95 33] :x-pos [95 30]}} rt/String) ^{:go/apos {2 [95 25]} :go/pos {:lparen [95 18] :rparen [95 26]}} (^{:go/pos {:dot [95 14] :name-pos [95 15] :x-pos [95 12]}} rt/Arg ^{:go/pos {:name-pos [95 19]}} args 0))]
+            ^{:go/ops [[96 13] [96 40] [96 83]] :go/pos {:op-pos [96 83]}} (and ^{:go/pos {:name-pos [96 10]}} ok ^{:go/pos {:lparen [96 25] :rparen [96 38]}} (^{:go/pos {:name-pos [96 16]}} IsBuiltin ^{:go/pos {:dot [96 27] :lparen [96 36] :name-pos [96 28] :rparen [96 37]}} (.GoString ^{:go/pos {:name-pos [96 26]}} s)) ^{:go/pos {:op-pos [96 43]}} (not ^{:go/apos {2 [96 76]} :go/pos {:lparen [96 61] :rparen [96 81]}} (^{:go/pos {:dot [96 51] :name-pos [96 52] :x-pos [96 44]}} strings/HasPrefix ^{:go/pos {:dot [96 63] :lparen [96 72] :name-pos [96 64] :rparen [96 73]}} (.GoString ^{:go/pos {:name-pos [96 62]}} s) "bun")) ^{:go/apos {2 [96 112]} :go/pos {:op-pos [96 109]}} (== ^{:go/pos {:lbrack [96 94] :rbrack [96 107]}} (aget ^{:go/pos {:name-pos [96 86]}} replaced ^{:go/pos {:dot [96 96] :lparen [96 105] :name-pos [96 97] :rparen [96 106]}} (.GoString ^{:go/pos {:name-pos [96 95]}} s)) "")))))
+
+      ^{:tag ^{:go/pos {:lbrack [98 12]}} (slice ^{:go/pos {:name-pos [98 14]}} string) :go/pos {:name-pos [98 6] :tok-pos [98 2]}} names (zero ^{:go/pos {:lbrack [98 12]}} (slice ^{:go/pos {:name-pos [98 14]}} string))]
+    ^{:go/pos {:for [99 2] :lbrace [99 30] :range [99 11] :rbrace [101 2] :tok-pos [99 8]}} (range [^{:go/pos {:name-pos [99 6]}} n ^{:go/pos {:name-pos [99 17]}} nodeBuiltins]
+      ^{:go/pos {:tok-pos [100 9]}} (set! ^{:go/pos {:name-pos [100 3]}} names ^{:go/pos {:lparen [100 17] :rparen [100 26]}} (^{:go/pos {:name-pos [100 11]}} append ^{:go/pos {:name-pos [100 18]}} names ^{:go/pos {:name-pos [100 25]}} n)))
+
+    ^{:go/pos {:lparen [102 14] :rparen [102 20]}} (^{:go/pos {:dot [102 6] :name-pos [102 7] :x-pos [102 2]}} sort/Strings ^{:go/pos {:name-pos [102 15]}} names)
+    (let [^{:go/pos {:name-pos [103 2] :tok-pos [103 5]}} xs ^{:go/pos {:lparen [103 12] :rparen [103 35]}} (^{:go/pos {:name-pos [103 8]}} make ^{:go/pos {:lbrack [103 13]}} (slice ^{:go/pos {:dot [103 17] :name-pos [103 18] :x-pos [103 15]}} rt/Value) ^{:go/pos {:lparen [103 28] :rparen [103 34]}} (^{:go/pos {:name-pos [103 25]}} len ^{:go/pos {:name-pos [103 29]}} names))]
+      ^{:go/pos {:for [104 2] :lbrace [104 26] :range [104 14] :rbrace [106 2] :tok-pos [104 11]}} (range [^{:go/pos {:name-pos [104 6]}} i ^{:go/pos {:name-pos [104 9]}} n ^{:go/pos {:name-pos [104 20]}} names]
+        ^{:go/pos {:lbrack [105 5] :rbrack [105 7] :tok-pos [105 9]}} (aset ^{:go/pos {:name-pos [105 3]}} xs ^{:go/pos {:name-pos [105 6]}} i ^{:go/pos {:lparen [105 23] :rparen [105 25]}} (^{:go/pos {:dot [105 13] :name-pos [105 14] :x-pos [105 11]}} rt/NewString ^{:go/pos {:name-pos [105 24]}} n)))
+
+      (let [^{:go/pos {:name-pos [107 2] :tok-pos [107 7]}} mods ^{:go/pos {:lparen [107 32] :rparen [107 39]}} (^{:go/pos {:dot [107 12] :name-pos [107 13] :x-pos [107 10]}} rt/CreateArrayFromList ^{:go/pos {:name-pos [107 33]}} ag ^{:go/pos {:name-pos [107 37]}} xs)]
+        ^{:go/pos {:for [108 2] :lbrace [111 77] :range [108 15] :rbrace [113 2] :tok-pos [108 12]}} (range [^{:go/pos {:name-pos [108 6]}} _ ^{:go/pos {:name-pos [108 9]}} kv ^{:go/pos {:lbrace [111 3] :rbrace [111 75]}} (lit ^{:go/pos {:lbrack [108 21]}} (slice ^{:go/pos {:lbrace [108 30] :rbrace [111 2] :struct [108 23]}} (struct
+                  ^{:tag ^{:go/pos {:name-pos [109 5]}} string :go/pos {:name-pos [109 3]}} k
+                  ^{:tag ^{:go/pos {:dot [110 7] :name-pos [110 8] :x-pos [110 5]}} rt/Value :go/pos {:name-pos [110 3]}} v))
+              ^{:go/apos {2 [111 5]} :go/pos {:lbrace [111 4] :rbrace [111 28]}} (lit _ "createRequire" ^{:go/pos {:name-pos [111 22]}} create) ^{:go/apos {2 [111 32]} :go/pos {:lbrace [111 31] :rbrace [111 48]}} (lit _ "isBuiltin" ^{:go/pos {:name-pos [111 45]}} isb) ^{:go/apos {2 [111 52]} :go/pos {:lbrace [111 51] :rbrace [111 74]}} (lit _ "builtinModules" ^{:go/pos {:name-pos [111 70]}} mods))]
+          ^{:go/pos {:lparen [112 24] :rparen [112 52]}} (^{:go/pos {:dot [112 5] :name-pos [112 6] :x-pos [112 3]}} rt/CreateDataProperty ^{:go/pos {:name-pos [112 25]}} ag ^{:go/pos {:name-pos [112 29]}} o ^{:go/pos {:lparen [112 40] :rparen [112 45]}} (^{:go/pos {:dot [112 34] :name-pos [112 35] :x-pos [112 32]}} rt/KeyOf ^{:go/pos {:dot [112 43] :name-pos [112 44]}} (.-k ^{:go/pos {:name-pos [112 41]}} kv)) ^{:go/pos {:dot [112 50] :name-pos [112 51]}} (.-v ^{:go/pos {:name-pos [112 48]}} kv)))
+
+        ^{:go/pos {:return [114 2]}} (return ^{:go/apos {2 [114 18] 3 [114 29] 4 [114 46] 5 [114 59]} :go/pos {:lbrace [114 17] :rbrace [114 75]}} (lit ^{:go/pos {:lbrack [114 9]}} (slice ^{:go/pos {:name-pos [114 11]}} string) "default" "createRequire" "isBuiltin" "builtinModules") ^{:go/pos {:lbrace [114 88] :rbrace [114 109]}} (lit ^{:go/pos {:lbrack [114 78]}} (slice ^{:go/pos {:dot [114 82] :name-pos [114 83] :x-pos [114 80]}} rt/Value) ^{:go/pos {:name-pos [114 89]}} o ^{:go/pos {:name-pos [114 92]}} create ^{:go/pos {:name-pos [114 100]}} isb ^{:go/pos {:name-pos [114 105]}} mods))))))

@@ -69,6 +69,13 @@
 #                                              JS8.1: jsi.wasm in a page runs jsi's own run cases and test/js/essential-wasm.txt's
 #                                              runs, each judged by native jsi's run of the same files, with
 #                                              test/js/controls-wasm.txt, against test/js/page-results.edn's wasm/ rows
+#   bin/jsi bun run [OPTION...] FILE [ARG...]   JS10.1: a JavaScript or TypeScript file run as Bun runs it on jsi's Bun host
+#                                              (go/arbace/js/bun: Bun's resolution, CommonJS, TypeScript, JSON, TOML and text, the
+#                                              builtins' registry, files only through mounts) by the Bun driver (go/arbace/jsi/bun),
+#                                              built apart; --mount GUEST=HOST[:ro], --cwd GUEST, --conditions NAME (bin/lib/jsi/bun.bash)
+#   bin/jsi bun --check [--record] [--work DIR]
+#                                              JS10.1: the Bun samples (test/js/bun-apps, jsi's own test/js/own/bun-*), judged by
+#                                              their statements, with test/js/controls-bun.txt, against test/js/bun-results.edn
 #   bin/jsi program DIR [--out FILE]           JS9.5: a JavaScript or TypeScript program (DIR/program.edn, DIR/js/) built by js2g into
 #                                              one static executable, rt and the machine linked in (bin/lib/jsi/program.bash)
 #   bin/jsi program --check [--record]         JS9.5: the samples of test/js/programs/ built and run, each judged by its stated output,
@@ -106,6 +113,7 @@ case $verb in
   shim) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/shim.bash"; shim_main "$@" ;;
   wasm) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
         . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/shim.bash"; . "$root/bin/lib/jsi/wasm.bash"; jsi_wasm_main "$@" ;;
+  bun) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/bun.bash"; bun_main "$@" ;;
   program) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
              . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/aot.bash"; . "$root/bin/lib/jsi/program.bash"; jsi_program_main "$@" ;;
   ucd) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/ucd.bash" "$@" ;;

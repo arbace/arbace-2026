@@ -1,0 +1,11 @@
+# The Bun samples' negative controls (doc/js/SPEC.md §17.2's JS10.1; GTS81 (a)), run by bin/jsi bun --check and judged by the
+# rows' own judge (bin/lib/jsi/bun.bash) against their subject's statement. Format ID SUBJECT MODE [ARG...]:
+# `swap-condition FILE A B`: a copy of the sample whose FILE (a package.json) has the targets of its conditions A and B
+# swapped, so that the other file loads: must fail; `mount-parent`: the sample with its own directory mounted at / beside its
+# mounts (the working directory /app), so that what the sandbox refuses is reachable: must fail (the sandbox's refusals are in the statement); `self`: the
+# sample as it is. A `_check/` line must pass.
+_control/modgraph-swap-bun-import app/modgraph swap-condition app/node_modules/cond-pkg/package.json bun import
+_control/conditions-swap-dev-prod own/bun-conditions swap-condition app/node_modules/flavored/package.json production development
+_control/sandbox-outside-mounts own/bun-sandbox mount-parent
+_check/modgraph-self app/modgraph self
+_check/sandbox-self own/bun-sandbox self
