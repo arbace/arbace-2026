@@ -4617,3 +4617,35 @@ module `bun` without `password`): 4,233 rows at eval, 4,203 of `body-stream.test
 argument check, which Bun makes before any refusal, stays pending, and so do the rows of HTTP/2's files that time out rather than
 meet a refusal (`serve-http2-protocol.test.ts`'s 201, `fetch-http2-client.test.ts`'s 41): JS11.4 makes the layer refuse HTTP/2 by
 name first.
+
+**As built: JS11.4a** (queue 663, 2026-12-12; js114a-1212 at 68222b18f, merged with JS11.4e 785d46fa4). node:crypto's keys and
+signatures (`js/bun/node/crypto.ts`). KeyObject's constructor takes only the layer's token. A secret KeyObject (createSecretKey,
+generateKey(Sync) for hmac and aes) keeps its bytes in a WeakMap, so every key argument accepts it; it exports to a buffer or to
+JWK. The asymmetric keys (rsa, ec on P-256, P-384 and P-521, ed25519, x25519) are handles of the WHATWG layer's Web Crypto
+natives, reached through the seam `$cryptoKeys` that `10-crypto.ts` exports (`web.get`), not a global; Go's crypto/rsa, ecdsa,
+ed25519, ecdh and x509 do the work. createPublicKey and createPrivateKey take PEM, DER and JWK; pkcs1 and sec1 are read by
+wrapping them as spki or pkcs8 in DER, and pkcs1 is written by unwrapping; a certificate gives its public key through
+X509Certificate; a key's kind is found by trying each kind in turn. generateKeyPair(Sync) applies its encodings through export.
+Sign, Verify, sign and verify cover RSASSA-PKCS1-v1_5, RSA-PSS (Node's salt-length constants), ECDSA in DER (converted from r||s)
+or ieee-p1363, and Ed25519. publicEncrypt and privateDecrypt are OAEP with oaepHash and oaepLabel. MD4 is RFC 1320's, in
+TypeScript; hkdf's zero length fails the derivation as Node's does. Own case `own/bun-crypto-keys` (RFC 8032's Ed25519 test 1, RFC
+1320's MD4, RFC 5869's HKDF test 1, SHA-512/256), controls `crypto-keys-ecdsa-raw` and `crypto-keys-md4-as-md5` (each must fail)
+and `crypto-keys-self`. Over node:crypto's and Web Crypto's 27 files, 812 passing rows of the record became 941, none lost.
+
+**As built: JS11.4e** (queue 663, 2026-12-12; js114e-1212 at 56835fa93 on JS11.4a, merged 785d46fa4). node:crypto's leftovers over
+the WHATWG layer's natives and Go's std alone, each algorithm written from its specification and checked against its vectors:
+`go/arbace/js/whatwg/kdf.ae` holds BLAKE2b (RFC 7693), Argon2d, Argon2i and Argon2id v0x13 with H' (RFC 9106), scrypt (RFC 7914)
+over std's PBKDF2, ECDH's key pairs, secrets and SEC 1 point forms, a modular exponentiation and ML-KEM (FIPS 203, crypto/mlkem),
+exposed through `$cryptoKeys`; `natives.ae`'s digests gain SHA-224, MD5 and SHA3-256/384/512, and Web Crypto SHA3-256/384/512 as
+the Modern Algorithms draft names them. node:crypto gains scrypt(Sync), argon2(Sync), ECDH and createECDH, finite-field
+Diffie-Hellman with RFC 2409's and 3526's MODP groups computed from their formula, generatePrime and checkPrime by Miller-Rabin,
+PKCS#1 v1.5 and raw RSA (privateEncrypt, publicDecrypt, the paddings of publicEncrypt and privateDecrypt), encrypted private keys
+(PBES2 PKCS#8 by RFC 8018 and RFC 1421's Proc-Type PEM; ERR_MISSING_PASSPHRASE), sec1 export, HMAC by RFC 2104 over the digests
+std lacks (ripemd160, BLAKE2, MD4), blake2b256, Cipheriv and Decipheriv as Transforms and Sign and Verify as Writables, and
+ML-KEM-768 and -1024 keys in SPKI, seed PKCS#8 and AKP JWK with encapsulate and decapsulate. The Bun driver's main package carries
+`//go:debug rsa1024min=0` (`go/arbace/jsi/bun/godebug.ae`), so Go's crypto/rsa accepts the 512-bit keys Node generates and uses.
+Own case `own/bun-crypto-kdf` (RFC 7914's and RFC 9106's vectors, SHA-3, ECDH and DH agreements, the MODP tails, primes, encrypted
+keys, ML-KEM round trips), controls `crypto-kdf-argon2-swapped` and `crypto-kdf-modp-k` (each must fail) and `crypto-kdf-self`.
+The 27 files: 941 passing rows became 1,074, none lost. Left: ML-DSA (FIPS 204, not in Go's std) and crypto-extra-memory's 8 rows
+(the collector's external-memory accounting), for a ruling; the raw key formats, Certificate, CryptoHasher's SHAKE aliases and
+smaller validation rows pending.
