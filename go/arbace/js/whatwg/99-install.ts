@@ -19,6 +19,18 @@ if (host.bun) {
     writable: true, configurable: true,
   });
 }
+// Worker, parked (the survey's §10.2, "until agents are solid"): the Bun host's global refuses by name when constructed, as
+// node:worker_threads' Worker does (JS11.4k)
+if (host.bun) {
+  class Worker {
+    constructor() {
+      const e: any = new Error("Arbace's Bun layer does not provide Worker (parked: survey §10.2, Worker)");
+      e.code = "ERR_BUILTIN_NOT_PROVIDED";
+      throw e;
+    }
+  }
+  exported("Worker", Worker);
+}
 {
   const skip = new Set(host.skip);
   for (const name of Object.keys(exportsObject)) {

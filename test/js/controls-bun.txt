@@ -286,3 +286,9 @@ _check/fetch-misc-self own/bun-fetch-misc self
 _control/errors-caret-off-by-one own/bun-errors fault caret-off-by-one
 _control/errors-drop-appended own/bun-errors fault drop-appended
 _check/errors-self own/bun-errors self
+# JS11.4k (the console's and Request's leftovers, test/js/own/bun-console-request): consolereq-signal-null, the sample's Request
+# made with no signal member where it gives signal: null (the input's abort then reaches it); consolereq-dir-depth, the statement's
+# console.dir at depth 2n holding one level more. Must fail.
+_control/consolereq-signal-null own/bun-console-request replace app/main.ts new%20Request(orig,%20{%20signal:%20null%20}) new%20Request(orig,%20{})
+_control/consolereq-dir-depth own/bun-console-request statement want.out n:%20[Object%20...], n:%20{},
+_check/consolereq-self own/bun-console-request self

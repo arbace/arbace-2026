@@ -34,7 +34,10 @@ const rejects = async (name, p, want) => {
   throws("clone of used", () => r.clone(), "TypeError");
   const base = new Request("http://h/", { method: "PUT", body: "moved", redirect: "manual" });
   const next = new Request(base, { headers: { a: "b" } });
-  eq("from a Request", [next.method, next.redirect, next.headers.get("a"), await next.text(), base.bodyUsed], ["PUT", "manual", "b", "moved", true]);
+  // on the Bun host new Request(request) copies the input's body, the input left readable (JS11.4k: Bun's rule, its
+  // test/js/web/request/request.test.ts; the standard's moves it, the input used)
+  eq("from a Request", [next.method, next.redirect, next.headers.get("a"), await next.text(), base.bodyUsed], ["PUT", "manual", "b", "moved", false]);
+  await base.text();
   throws("from a used Request", () => new Request(base), "TypeError");
   const ac = new AbortController();
   const withSignal = new Request("http://h/", { signal: ac.signal });
