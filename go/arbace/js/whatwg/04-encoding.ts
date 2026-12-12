@@ -37,102 +37,29 @@ class TextEncoder {
   }
   encode(input: any = "") {
     if (!encoderBrand.has(this)) illegal("TextEncoder");
-    return utf8Encode(toUSVString(input));
+    // toDOMString, not toUSVString: encoding.go's encoder writes a lone surrogate as U+FFFD, as the conversion would make it
+    return host.encoding.encode(toDOMString(input));
   }
   encodeInto(source: any, destination: any) {
     if (!encoderBrand.has(this)) illegal("TextEncoder");
     if (!(destination instanceof $Uint8Array)) throw new $TypeError("Failed to execute 'encodeInto' on 'TextEncoder': parameter 2 is not of type 'Uint8Array'.");
-    const s = toUSVString(source);
-    let read = 0, written = 0;
-    const n = destination.length;
-    for (let i = 0; i < s.length; i++) {
-      const c = s.codePointAt(i) as number;
-      const len = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
-      if (written + len > n) break;
-      const b = utf8Encode($String.fromCodePoint(c));
-      destination.set(b, written);
-      written += len;
-      if (c >= 0x10000) {
-        i++;
-        read += 2;
-      } else {
-        read++;
-      }
-    }
-    return { read, written };
+    const r = host.encoding.encodeInto(toDOMString(source), destination);
+    return { read: r[0], written: r[1] };
   }
 }
 const encoderBrand = new WeakSet<object>();
 idlEnumerable(TextEncoder);
 setToStringTag(TextEncoder, "TextEncoder");
 
-// a decoder's state: the encoding's own (UTF-8's Utf8State, UTF-16's leftover byte and lead surrogate)
-class Utf16State {
-  leadByte = -1;
-  leadSurrogate = -1;
-  be: boolean;
-  fatal: boolean;
-  constructor(be: boolean, fatal: boolean) {
-    this.be = be;
-    this.fatal = fatal;
-  }
-  error(): number {
-    if (this.fatal) {
-      const e: any = new $TypeError("The encoded data was not valid for encoding utf-16" + (this.be ? "be" : "le"));
-      e.code = "ERR_ENCODING_INVALID_ENCODED_DATA";
-      throw e;
-    }
-    return 0xfffd;
-  }
-  decode(b: Uint8Array, flush: boolean): string {
-    const out: number[] = [];
-    let s = "";
-    for (let i = 0; i < b.length; i++) {
-      if (this.leadByte < 0) {
-        this.leadByte = b[i];
-        continue;
-      }
-      const unit = this.be ? (this.leadByte << 8) | b[i] : (b[i] << 8) | this.leadByte;
-      this.leadByte = -1;
-      if (this.leadSurrogate >= 0) {
-        const lead = this.leadSurrogate;
-        this.leadSurrogate = -1;
-        if (unit >= 0xdc00 && unit <= 0xdfff) {
-          out.push(lead, unit);
-          continue;
-        }
-        out.push(this.error());
-      }
-      if (unit >= 0xd800 && unit <= 0xdbff) {
-        this.leadSurrogate = unit;
-        continue;
-      }
-      if (unit >= 0xdc00 && unit <= 0xdfff) {
-        out.push(this.error());
-        continue;
-      }
-      out.push(unit);
-      if (out.length > 4096) {
-        s += $String.fromCharCode.apply(null, out);
-        out.length = 0;
-      }
-    }
-    if (flush && (this.leadByte >= 0 || this.leadSurrogate >= 0)) {
-      this.leadByte = this.leadSurrogate = -1;
-      out.push(this.error());
-    }
-    return s + $String.fromCharCode.apply(null, out);
-  }
-}
-
-// a legacy encoding's state (the single-byte encodings, x-user-defined, gb18030, GBK, Big5, EUC-JP, ISO-2022-JP, Shift_JIS,
-// EUC-KR): encoding.go's decoder, a function (bytes, flush) whose null is an error under fatal
-class LegacyState {
+// a decoder's state (every encoding's: UTF-8, UTF-16, the single-byte encodings, x-user-defined, gb18030, GBK, Big5, EUC-JP,
+// ISO-2022-JP, Shift_JIS, EUC-KR): encoding.go's decoder, a function (bytes, flush) whose null is an error under fatal
+class DecoderState {
   decoder: any;
   encoding: string;
   constructor(encoding: string, fatal: boolean) {
     this.encoding = encoding;
-    this.decoder = host.encoding.decoder(encoding, fatal);
+    // the deliberate fault decoder-no-restore (the driver's --fault, a control's): the bytes a handler restores dropped
+    this.decoder = host.encoding.decoder(encoding, fatal, faults.has("decoder-no-restore"));
   }
   decode(b: Uint8Array, flush: boolean): string {
     const s = this.decoder(b, flush);
@@ -154,9 +81,7 @@ function decoderOf(o: any): any {
 }
 
 function newDecoderState(d: any): any {
-  if (d.encoding === "utf-8") return new Utf8State(d.fatal);
-  if (d.encoding === "utf-16le" || d.encoding === "utf-16be") return new Utf16State(d.encoding === "utf-16be", d.fatal);
-  return new LegacyState(d.encoding, d.fatal);
+  return new DecoderState(d.encoding, d.fatal);
 }
 
 function decoderDecode(d: any, bytes: Uint8Array, stream: boolean): string {

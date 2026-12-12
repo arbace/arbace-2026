@@ -108,5 +108,127 @@ defineHandler(BroadcastChannel, "messageerror");
 idlEnumerable(BroadcastChannel);
 setToStringTag(BroadcastChannel, "BroadcastChannel");
 
+// HTML's MessageChannel and MessagePort within one process: two entangled ports; a message posted on one is serialized
+// with its transfer list (each ArrayBuffer in it detached, the message holding its transferred copy; JS11.4), and queued on
+// the other port's message queue, which dispatches once the port is started (start(), or onmessage set); a closed port
+// sends and receives nothing.
+const portSlot = new WeakMap<object, any>();
+let portToken = false;
+
+function portOf(o: any): any {
+  const p = portSlot.get(o);
+  if (!p) illegal("MessagePort");
+  return p;
+}
+
+// transferList: postMessage's second argument, a sequence or StructuredSerializeOptions' transfer
+function transferList(t: any): any[] {
+  if (t === undefined || t === null) return [];
+  if (typeof t === "object" && !(Symbol.iterator in t)) t = t.transfer;
+  if (t === undefined) return [];
+  if (!isObject(t) || !(Symbol.iterator in t)) throw new $TypeError("Failed to execute 'postMessage' on 'MessagePort': The provided value cannot be converted to a sequence.");
+  return [...t];
+}
+
+function portDeliver(p: any) {
+  if (!p.started || p.closed) return;
+  while (p.queue.length > 0) {
+    const data = p.queue.shift();
+    queueMacrotask(() => {
+      if (!p.closed) fire(p.obj, "message", { data }, MessageEvent);
+    });
+  }
+}
+
+class MessagePort extends EventTarget {
+  constructor() {
+    if (!portToken) throw new $TypeError("Illegal constructor");
+    super();
+    portSlot.set(this, { obj: this, other: null, queue: [], started: false, closed: false });
+  }
+  postMessage(message: any, transfer: any = undefined) {
+    const p = portOf(this);
+    if (arguments.length === 0) throw new $TypeError("Failed to execute 'postMessage' on 'MessagePort': 1 argument required, but only 0 present.");
+    const list = transferList(transfer);
+    const memory = new Map<any, any>();
+    for (const t of list) {
+      if (!isArrayBuffer(t)) throw domException("Value at index 0 does not have a transferable type.", "DataCloneError");
+      if (memory.has(t)) throw domException("ArrayBuffer at index 1 is a duplicate of an earlier ArrayBuffer.", "DataCloneError");
+      if (isDetached(t)) throw domException("An ArrayBuffer is detached and could not be cloned.", "DataCloneError");
+      memory.set(t, null);
+    }
+    for (const t of list) memory.set(t, $apply($abTransfer, t, []));
+    const data = structuredCloneInternal(message, memory);
+    const q = p.other;
+    if (p.closed || !q || q.closed) return;
+    q.queue.push(data);
+    portDeliver(q);
+  }
+  start() {
+    const p = portOf(this);
+    if (p.started) return;
+    p.started = true;
+    portDeliver(p);
+  }
+  close() {
+    const p = portOf(this);
+    p.closed = true;
+    if (p.other) p.other.other = null;
+    p.other = null;
+  }
+  // Node's and Bun's: a port keeps no event loop alive here, so ref and unref change nothing
+  ref() {
+    portOf(this);
+    return this;
+  }
+  unref() {
+    portOf(this);
+    return this;
+  }
+}
+defineHandler(MessagePort, "message");
+defineHandler(MessagePort, "messageerror");
+{
+  // setting onmessage starts the port (HTML's "message port's port message queue" is enabled by the setter)
+  const d: any = Object.getOwnPropertyDescriptor(MessagePort.prototype, "onmessage");
+  const set = d.set;
+  d.set = function (this: any, v: any) {
+    $apply(set, this, [v]);
+    if (portSlot.has(this)) MessagePort.prototype.start.call(this);
+  };
+  $defineProperty(MessagePort.prototype, "onmessage", d);
+}
+idlEnumerable(MessagePort);
+setToStringTag(MessagePort, "MessagePort");
+
+class MessageChannel {
+  #port1: any;
+  #port2: any;
+  constructor() {
+    portToken = true;
+    try {
+      this.#port1 = new MessagePort();
+      this.#port2 = new MessagePort();
+    } finally {
+      portToken = false;
+    }
+    const a = portSlot.get(this.#port1), b = portSlot.get(this.#port2);
+    a.other = b;
+    b.other = a;
+  }
+  get port1() {
+    if (!(#port1 in this)) illegal("MessageChannel");
+    return this.#port1;
+  }
+  get port2() {
+    if (!(#port1 in this)) illegal("MessageChannel");
+    return this.#port2;
+  }
+}
+idlEnumerable(MessageChannel);
+setToStringTag(MessageChannel, "MessageChannel");
+
 exported("MessageEvent", MessageEvent);
 exported("BroadcastChannel", BroadcastChannel);
+exported("MessagePort", MessagePort);
+exported("MessageChannel", MessageChannel);

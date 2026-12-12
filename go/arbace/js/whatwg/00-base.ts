@@ -152,13 +152,9 @@ function isArrayBuffer(v: any): boolean {
   }
 }
 
+// a view that is not a typed array (no exception thrown and caught: the buffer sources' paths are hot)
 function isDataView(v: any): boolean {
-  try {
-    $apply($dvByteLength, v, []);
-    return true;
-  } catch {
-    return false;
-  }
+  return $isView(v) && $apply($taTag, v, []) === undefined;
 }
 
 function isTypedArray(v: any): boolean {
@@ -166,7 +162,7 @@ function isTypedArray(v: any): boolean {
 }
 
 function isBufferSource(v: any): boolean {
-  return isArrayBuffer(v) || $isView(v);
+  return $isView(v) || isArrayBuffer(v);
 }
 
 function viewBuffer(v: any): ArrayBuffer {
@@ -199,6 +195,11 @@ function bytesCopy(v: any): Uint8Array {
 
 // bytesView: a Uint8Array over a buffer source's bytes (not copied)
 function bytesView(v: any): Uint8Array {
+  // a detached buffer holds no bytes (Web IDL's "get a copy of the bytes held by the buffer source")
+  const held = $isView(v) ? viewBuffer(v) : v;
+  if (isArrayBuffer(held) && isDetached(held)) {
+    return new $Uint8Array(0);
+  }
   if (isArrayBuffer(v)) {
     return new $Uint8Array(v);
   }
