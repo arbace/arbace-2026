@@ -2,7 +2,7 @@ transformed: [[{"a!":1,"b!":2},{"a!":3,"b!":4}],{"a!":1,"b!":2},[{"a!":1,"b!":2}
 after a rename: {"a!":1,"c!":2}
 calls: ["a","b","a","c"]
 a number: {"7":2}
-a symbol: "TypeError: Cannot convert a Symbol value to a string"
+a symbol: "TypeError: Cannot convert a symbol to a string"
 thrown unchanged: true
 no cursor left: "no error"
 busy: "TypeError: This database connection is busy executing a query"
