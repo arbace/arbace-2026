@@ -11,6 +11,7 @@ import web from "arbace:native/web";
 import { parse as tomlParse, stringify as tomlStringify } from "arbace:layer/bun/toml";
 import { stringWidth } from "arbace:layer/bun/ansi";
 import * as zstd from "arbace:layer/internal/zstd";
+import cc from "arbace:native/ccomp";
 import * as errors from "arbace:layer/internal/errors";
 import { argType, nodeError, outOfRange } from "arbace:layer/internal/errors";
 
@@ -199,17 +200,23 @@ export function inflateSync(data: any, options?: any): Uint8Array {
 // zstd (Bun.zstdCompress and zstdDecompress, with their synchronous forms): the frame format of internal/zstd.ts, the level
 // 1 to 22, the async forms promises that settle on the next task; input a string, a buffer or a view
 
-function zstdLevel(o: any): void {
+function zstdLevel(o: any): number {
   const l = o?.level;
-  if (l === undefined) return;
+  if (l === undefined) return 3;
   const n = optNumber(l);
   if (!Number.isInteger(n) || n < 1 || n > 22) throw new Error("Compression level must be between 1 and 22");
+  return n;
+}
+
+// the frame of the reference encoder (zstd 1.5.7's ZSTD_compress at the level, byte for byte Bun's: clib's node program)
+function zstdEncode(bytes: Uint8Array, level: number): Uint8Array {
+  return new Uint8Array(cc.zstdCompress(bytes, level));
 }
 
 export function zstdCompressSync(data: any, options?: any): Buffer {
   checkInput(data);
-  zstdLevel(options);
-  const out = zstd.encodeRaw(inputBytes(data));
+  const level = zstdLevel(options);
+  const out = zstdEncode(inputBytes(data), level);
   return Buffer.from(out.buffer, out.byteOffset, out.byteLength);
 }
 export function zstdDecompressSync(data: any): Buffer {
@@ -218,12 +225,12 @@ export function zstdDecompressSync(data: any): Buffer {
 }
 export function zstdCompress(data: any, options?: any): Promise<Buffer> {
   checkInput(data);
-  zstdLevel(options);
+  const level = zstdLevel(options);
   const bytes = inputBytes(data).slice();
   return new Promise((resolve, reject) => {
     setTimeout(() => {
       try {
-        const out = zstd.encodeRaw(bytes);
+        const out = zstdEncode(bytes, level);
         resolve(Buffer.from(out.buffer, out.byteOffset, out.byteLength));
       } catch (e) {
         reject(e);

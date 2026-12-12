@@ -2,17 +2,16 @@
 // streams (ZlibBase over a native handle: init, write, writeSync, params, reset, close, onerror, with the write state
 // array and the avail_in/avail_out protocol of zlib's z_stream), the one-shot functions over them (synchronous, callback
 // and promisified forms), crc32 and the constants. The handles of zlib are the host's (node_zlib.go: zlib 1.3's deflate and
-// inflate ported, their bytes and messages zlib's); the handles of brotli and zstd read and write the uncompressed forms of
-// the formats (internal/brotli.ts, internal/zstd.ts: any decoder reads what they write; a compressed stream is refused by
-// name). A write runs when it is made and completes on a later turn of the loop (the threadpool of Node's). Arbace's own,
+// inflate ported, their bytes and messages zlib's); the handles of brotli and zstd are the libraries themselves (google/brotli
+// 1.1.0 and facebook/zstd 1.5.7, built by ci's builder and run through clib: go/arbace/js/bun/ccomp, their bytes and errors the
+// libraries'). A write runs when it is made and completes on a later turn of the loop (the threadpool of Node's). Arbace's own,
 // from the documentation.
 import zn from "arbace:native/zlib";
 import { Buffer } from "node:buffer";
 import bufferModule from "node:buffer";
 import { Transform, finished } from "node:stream";
 import { argType, nodeError, outOfRange, validateFunction } from "arbace:layer/internal/errors";
-import * as brotli from "arbace:layer/internal/brotli";
-import * as zstd from "arbace:layer/internal/zstd";
+import cc from "arbace:native/ccomp";
 
 // captured when the module is first loaded, as Node's is
 const kMaxLength: number = (bufferModule as any).kMaxLength;
@@ -196,7 +195,7 @@ class Handle {
     const err = this.doReset();
     if (err) this.emitError(err, -2, "Z_STREAM_ERROR");
   }
-  private emitError(msg: string, errno: number, code: string): void {
+  protected emitError(msg: string, errno: number, code: string): void {
     const f = this.onerror;
     if (typeof f === "function") f.call(this, msg, errno, code);
   }
@@ -253,6 +252,12 @@ class Handle {
   }
   write(flush: any, inBuf: any, inOff: any, inLen: any, out: any, outOff: any, outLen: any): void {
     const a = this.check(flush, inBuf, inOff, inLen, out, outOff, outLen, true);
+    // the input as it is at the call (Bun copies it for the worker: a WebAssembly.Memory that grows, a buffer transferred, after the
+    // call does not change what is compressed)
+    if (a[1] !== null) {
+      a[1] = a[1].slice(a[2], a[2] + a[3]);
+      a[2] = 0;
+    }
     this.inProgress = true;
     // the work runs on a later turn of the loop (Node's threadpool): a params() or a close() made meanwhile comes first
     (globalThis as any).setImmediate(() => {
@@ -331,94 +336,102 @@ class NativeZlib extends Handle {
   }
 }
 
-// brotli's and zstd's: a stream of the formats' uncompressed forms
-class NativeStream extends Handle {
-  stream: any = null;
-  isEncoder: boolean;
-  make: any;
-  constructor(mode: number, kind: number, encoder: boolean, make: any) {
-    super(mode);
-    this.kind = kind;
-    this.isEncoder = encoder;
-    this.make = make;
+// brotli's and zstd's: the libraries themselves (google/brotli 1.1.0, facebook/zstd 1.5.7: the C built by ci's builder and run by
+// clib, arbace/js/bun/ccomp), a context of NativeBrotli.rs's and NativeZstd.rs's: the state, its parameters and one step of work
+// over the windows of the caller's buffers, the errors the libraries' own
+const zstdCKeys = new Set([100, 101, 102, 103, 104, 105, 106, 107, 160, 161, 162, 163, 164, 200, 201, 202, 400, 401, 402]);
+
+class NativeCStream extends Handle {
+  id = 0;
+  protected open(_dict: any): any[] {
+    return [0, "", ""];
   }
-  validParams(_p: any): boolean {
-    return true;
+  protected setParam(_key: number, _value: number): boolean {
+    return false;
   }
-  protected setup(params: any, writeState: Uint32Array, cb: any): boolean {
+  protected setup(params: any, writeState: Uint32Array, cb: any, dictionary: any, zstdFail: boolean): boolean {
     this.usable();
     this.release();
-    if (!this.validParams(params)) return this.failInit();
-    this.stream = this.make();
+    let dict: Uint8Array | undefined;
+    if (dictionary !== undefined && dictionary !== null) dict = ArrayBuffer.isView(dictionary) ? uint8(dictionary) : new Uint8Array(dictionary);
+    const [id, msg, code] = this.open(dict);
+    if (!id) {
+      this.closed = true;
+      this.emitError(msg, -1, code);
+      return false;
+    }
+    this.id = id;
     this.ws = writeState;
     this.pcb = cb;
     this.inited = true;
+    for (let i = 0; i < (params?.length ?? 0); i++) {
+      if (params[i] === 0xffffffff) continue;
+      if (!this.setParam(i, params[i])) {
+        this.closed = true;
+        this.release();
+        if (zstdFail) throw nodeError(Error, "ERR_ZLIB_INITIALIZATION_FAILED", "Setting parameter failed");
+        return false;
+      }
+    }
     return true;
+  }
+}
+
+class NativeBrotli extends NativeCStream {
+  constructor(mode: number) {
+    super(mode);
+    this.kind = 1;
+  }
+  protected open(dict: any): any[] {
+    return cc.brotliOpen(this.mode, dict);
+  }
+  protected setParam(key: number, value: number): boolean {
+    return cc.brotliSet(this.id, key, value);
+  }
+  init(params: any, writeState: Uint32Array, processCallback: any, dictionary?: any): boolean {
+    return this.setup(params, writeState, processCallback, dictionary, false);
   }
   work(flush: number, inBuf: Uint8Array | null, inOff: number, inLen: number, out: Uint8Array, outOff: number,
     outLen: number): any[] {
-    const s = this.stream;
-    if (!s) return [outLen, inLen, null, "Z_OK", 0];
-    const input = inBuf ? inBuf.subarray(inOff, inOff + inLen) : new Uint8Array(0);
-    let availIn = 0;
-    try {
-      if (this.isEncoder) {
-        s.write(flush, input);
-      } else {
-        availIn = s.push(input);
-        if (flush === BROTLI_OPERATION_FINISH && !s.done && !s.ended && s.out.size() === 0) {
-          const e: any = nodeError(Error, "Z_BUF_ERROR", "unexpected end of file");
-          e.errno = -5;
-          throw e;
-        }
-      }
-    } catch (e: any) {
-      return [outLen, inLen, String(e.message), String(e.code ?? ""), e.errno === undefined ? undefined : Number(e.errno)];
-    }
-    const n = s.out.take(out, outOff, outLen);
-    return [outLen - n, availIn, null, "Z_OK", 0];
+    if (!this.id) return [outLen, inLen, null, "Z_OK", 0];
+    return cc.brotliWork(this.id, flush, inBuf, inOff, inLen, out, outOff, outLen);
   }
   doReset(): string {
-    if (this.stream) this.stream = this.make();
-    return "";
+    return this.id ? cc.brotliReset(this.id) : "";
   }
   release(): void {
-    this.stream = null;
+    if (this.id) cc.brotliFree(this.id);
+    this.id = 0;
   }
 }
 
-class NativeBrotli extends NativeStream {
+class NativeZstd extends NativeCStream {
+  pledged: number | undefined = undefined;
   constructor(mode: number) {
-    super(mode, 1, mode !== BROTLI_DECODE, () => (mode === BROTLI_DECODE ? new brotli.DecoderStream() : new brotli.EncoderStream()));
+    super(mode);
+    this.kind = 2;
   }
-  validParams(p: any): boolean {
-    const max = this.mode === BROTLI_DECODE ? 1 : 8;
-    for (let i = 0; i < (p?.length ?? 0); i++) {
-      if (p[i] === 0xffffffff) continue;
-      if (i > max) return false;
-    }
-    return true;
+  protected open(dict: any): any[] {
+    return cc.zstdOpen(this.mode, this.pledged, dict);
   }
-  init(params: any, writeState: Uint32Array, processCallback: any): boolean {
-    return this.setup(params, writeState, processCallback);
+  protected setParam(key: number, value: number): boolean {
+    return cc.zstdSet(this.id, key, value);
   }
-}
-
-const zstdCKeys = new Set([100, 101, 102, 103, 104, 105, 106, 107, 160, 161, 162, 163, 164, 200, 201, 202, 400, 401, 402]);
-
-class NativeZstd extends NativeStream {
-  constructor(mode: number) {
-    super(mode, 2, mode !== ZSTD_DECOMPRESS, () => (mode === ZSTD_DECOMPRESS ? new zstd.DecoderStream() : new zstd.EncoderStream()));
+  init(params: any, pledgedSrcSize: any, writeState: Uint32Array, processCallback: any, dictionary?: any): boolean {
+    this.pledged = typeof pledgedSrcSize === "number" ? pledgedSrcSize : undefined;
+    return this.setup(params, writeState, processCallback, dictionary, true);
   }
-  validParams(p: any): boolean {
-    for (let i = 0; i < (p?.length ?? 0); i++) {
-      if (p[i] === 0xffffffff) continue;
-      if (this.mode === ZSTD_DECOMPRESS ? i !== 100 : !zstdCKeys.has(i)) return false;
-    }
-    return true;
+  work(flush: number, inBuf: Uint8Array | null, inOff: number, inLen: number, out: Uint8Array, outOff: number,
+    outLen: number): any[] {
+    if (!this.id) return [outLen, inLen, null, "Z_OK", 0];
+    return cc.zstdWork(this.id, flush, inBuf, inOff, inLen, out, outOff, outLen);
   }
-  init(params: any, _pledgedSrcSize: any, writeState: Uint32Array, processCallback: any): boolean {
-    return this.setup(params, writeState, processCallback);
+  doReset(): string {
+    return this.id ? cc.zstdReset(this.id) : "";
+  }
+  release(): void {
+    if (this.id) cc.zstdFree(this.id);
+    this.id = 0;
   }
 }
 
@@ -502,6 +515,9 @@ function processChunkSync(self: any, chunk: any, flushFlag: number): any {
 function processChunk(self: any, chunk: any, flushFlag: number, cb: any): any {
   const handle = self._handle;
   if (!handle) return (globalThis as any).process.nextTick(cb);
+  // the chunk as it is at the call, owned by the write for as long as it takes (Bun's input copy: a WebAssembly.Memory that
+  // grows, an ArrayBuffer transferred, between the writes of one chunk does not change what is compressed)
+  if (chunk.byteLength > 0) chunk = Buffer.from(chunk);
   handle.buffer = chunk;
   handle.cb = cb;
   handle.availOutBefore = self._chunkSize - self._outOffset;
@@ -895,6 +911,14 @@ function wrap(Cls: any): [any, any] {
     if (typeof opts === "function") {
       callback = opts;
       opts = {};
+    }
+    // Bun's convenience method of zstd compression: the pledged source size is the buffer's, so that the frame header holds the
+    // content size (as the synchronous form's single write does)
+    if (Cls === ZstdCompress) {
+      let size = 0;
+      if (typeof buffer === "string") size = Buffer.byteLength(buffer);
+      else if (ArrayBuffer.isView(buffer) || buffer instanceof ArrayBuffer || (typeof SharedArrayBuffer !== "undefined" && buffer instanceof SharedArrayBuffer)) size = buffer.byteLength;
+      if (!opts?.pledgedSrcSize && size > 0) opts = { ...opts, pledgedSrcSize: size };
     }
     return zlibBuffer(new Cls(opts), buffer, callback);
   };

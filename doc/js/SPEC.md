@@ -3793,6 +3793,15 @@ already has `URL`, `URLSearchParams`, `fetch` over mounts with `Response` (`ok`,
   (never going back; a timer set after a read is due that much later), so that a busy wait on either ends (JS11.4: `while (Date.now() - start < 30) {}`). A run without I/O is then a function of its inputs, as the page world's (§16.4), and the tests' timeouts (5,000 ms)
   are not shortened where they wait on a socket. Rejected: the page world's virtual clock alone (a server's reply never arrives in
   virtual time), real time alone (the timer tests would take their written seconds: `js/web/timers`).
+- **node:zlib's brotli and zstd are the libraries** (JS11.4 round 2): google/brotli 1.1.0 and facebook/zstd 1.5.7, the C built by ci's
+  builder into node programs and run through arbace/clib by the glue `go/arbace/js/bun/ccomp` (natives `arbace:native/ccomp`, registered by
+  `bun.RegisterNative`: Bun's NativeBrotli.rs and NativeZstd.rs contexts, a state, its parameters, one step of work over the caller's
+  windows), interpreted: their bytes and errors are the libraries', as Bun's. Zstd's program is pyi's (`go/arbace/clib/zstd`); brotli's is
+  `bin/lib/jsi/ccomp.bash build brotli` (the node program's constant initializers made data, 140 MB of stores to 8 MB), its package in the
+  crop's own paths (`go/arbace/js/bun/brotli`, out of every key; nothing new under `go/arbace/clib/`, goi's table unchanged). The cost is
+  interpretation: zstd level 19 of 1 MB of random bytes takes 22 s and brotli quality 11 of 2 MB 14 s (about 70 times the native), so the
+  zlib tests that spawn such jobs by the dozen (reset-race, workers with a dictionary) are over their budget; compiled C (`compiled=1`, an aot
+  package in goi's table) would move gate_key and is not done.
 - **The sandbox is the default** (JSS27 (a), JSS75): checks always run sandboxed; a person running an app opens what it needs by
   flags (`--mount`, `--allow-net`, `--allow-env`, `--allow-run`), as Deno's do. It costs little because every host object is
   Arbace's.

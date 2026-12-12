@@ -137,6 +137,20 @@ console.log("libdeflate ignores", hex(Bun.deflateSync(input, { library: "libdefl
 
 // the compressed output's kinds
 console.log("brotli", zlib.brotliDecompressSync(zlib.brotliCompressSync(input)).equals(input), "zstd", zlib.zstdDecompressSync(zlib.zstdCompressSync(input)).equals(input));
+// the real libraries (google/brotli 1.1.0, facebook/zstd 1.5.7 through clib): their own bytes, round trips, and their errors
+console.log("brotli hello", hex(zlib.brotliCompressSync("hello")), zlib.brotliDecompressSync(zlib.brotliCompressSync("hello")).toString());
+const text = Buffer.from("the quick brown fox jumps over the lazy dog. ".repeat(40));
+const br = zlib.brotliCompressSync(text, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } });
+console.log("brotli text", br.length < text.length / 4, zlib.brotliDecompressSync(br).equals(text), err(() => zlib.brotliDecompressSync(Buffer.from("not brotli at all, really"))));
+console.log("brotli corrupt", err(() => zlib.brotliDecompressSync(Buffer.concat([br.subarray(0, 20), Buffer.alloc(8, 0xff), br.subarray(28)]))));
+console.log("brotli truncated", err(() => zlib.brotliDecompressSync(br.subarray(0, br.length - 2))));
+console.log("brotli bad param", err(() => zlib.brotliCompressSync("x", { params: { 10: 1 } })), err(() => zlib.brotliDecompressSync(br, { params: { 5: 1 } })));
+const zs = zlib.zstdCompressSync(text, { params: { [zlib.constants.ZSTD_c_compressionLevel]: 9 } });
+console.log("zstd hello", hex(zlib.zstdCompressSync("hello hello hello hello, zlib")));
+console.log("zstd text", zs.length < text.length / 4, zlib.zstdDecompressSync(zs).equals(text), Bun.zstdDecompressSync(Bun.zstdCompressSync(text, { level: 19 })).equals(text));
+console.log("zstd levels", Bun.zstdCompressSync(text, { level: 1 }).length, Bun.zstdCompressSync(text, { level: 19 }).length, hex(Bun.zstdCompressSync("hello", { level: 3 })));
+console.log("zstd bad data", err(() => zlib.zstdDecompressSync(Buffer.from("not zstd at all, really"))));
+console.log("zstd corrupt", err(() => zlib.zstdDecompressSync(Buffer.concat([zs.subarray(0, zs.length - 10), Buffer.alloc(10, 0xff)]))));
 console.log("brotli flush", err(() => (zlib.createBrotliCompress() as any)._handle.writeSync(9, input, 0, 4, Buffer.alloc(64), 0, 64)));
 console.log("crc32", zlib.crc32("hello"), zlib.crc32(Buffer.from("world"), zlib.crc32("hello")));
 
