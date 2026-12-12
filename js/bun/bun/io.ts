@@ -371,6 +371,8 @@ async function bytesOfInput(data: any): Promise<Uint8Array> {
     if (r) return readWhole(r);
     if ($blob.record(data)) return $blob.bytes(data).slice();
     if (data instanceof ResponseC || data instanceof RequestC) return new Uint8Array(await data.arrayBuffer());
+    // a ReadableStream (JS11.4d): its bytes as a body'"'"'s, its error (a Bun.file stream'"'"'s ENOENT) the write'"'"'s
+    if (data instanceof ReadableStreamC) return new Uint8Array(await new ResponseC(data).arrayBuffer());
     if (Array.isArray(data)) return $blob.bytes(new BlobC(data)).slice();
   }
   if (data === undefined || data === null) throw new TypeError("Bun.write(pathOrFdOrBlob, blob) expects a Blob-y thing to write");
