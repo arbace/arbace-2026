@@ -702,4 +702,7 @@ exported("$cryptoKeys", {
   ecdhSecret: (curve: string, priv: Uint8Array, pub: Uint8Array) => nativeResult(native.ecdhSecret(curve, priv, pub)),
   ecPoint: (curve: string, pt: Uint8Array, form: string) => nativeResult(native.ecPoint(curve, pt, form)),
   modExp: (b: Uint8Array, e: Uint8Array, m: Uint8Array) => native.modExp(b, e, m),
+  mlkemKeys: (bits: number, seed: Uint8Array) => nativeResult(native.mlkemKeys(bits, seed)),
+  mlkemEncapsulate: (bits: number, ek: Uint8Array) => nativeResult(native.mlkemEncapsulate(bits, ek)),
+  mlkemDecapsulate: (bits: number, seed: Uint8Array, ct: Uint8Array) => nativeResult(native.mlkemDecapsulate(bits, seed, ct)),
 });

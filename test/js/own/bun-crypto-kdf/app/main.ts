@@ -86,3 +86,15 @@ console.log(code(() => crypto.createPrivateKey(encPem)));
 console.log(code(() => crypto.createPrivateKey({ key: encPem, passphrase: "wrong" })));
 console.log(code(() => ek.privateKey.export({ type: "pkcs8", format: "pem", passphrase: "x" })));
 console.log(code(() => ek.privateKey.export({ format: "jwk", passphrase: "x" } as any)));
+
+// ML-KEM (FIPS 203): keys, their SPKI, PKCS#8 and JWK forms, encapsulation
+for (const t of ["ml-kem-768", "ml-kem-1024"] as const) {
+  const kp = crypto.generateKeyPairSync(t as any);
+  const { sharedKey, ciphertext } = (crypto as any).encapsulate(kp.publicKey);
+  const back = (crypto as any).decapsulate(kp.privateKey, ciphertext);
+  const spki = crypto.createPublicKey(kp.publicKey.export({ type: "spki", format: "pem" }));
+  const pkcs8 = crypto.createPrivateKey({ key: kp.privateKey.export({ type: "pkcs8", format: "der" }), format: "der", type: "pkcs8" });
+  const jwk = kp.privateKey.export({ format: "jwk" }) as any;
+  console.log(t, kp.privateKey.asymmetricKeyType, sharedKey.length, ciphertext.length, back.equals(sharedKey), spki.equals(kp.publicKey), pkcs8.equals(kp.privateKey),
+    jwk.kty, jwk.alg, Buffer.from(jwk.priv, "base64url").length, crypto.createPrivateKey({ key: jwk, format: "jwk" }).equals(kp.privateKey));
+}

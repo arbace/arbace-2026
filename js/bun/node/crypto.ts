@@ -678,6 +678,7 @@ class AsymmetricKeyObject extends KeyObject {
   export(options?: any): any {
     if (options === undefined || options === null || typeof options !== "object") throw argType("options", "of type object", options);
     const k = handleOf.get(this)!;
+    if (k.kind.startsWith("ML-KEM")) return mlkemExport(k, options);
     const format = options.format ?? "pem";
     if (format === "jwk") {
       if (options.passphrase !== undefined || options.cipher !== undefined) {
@@ -742,8 +743,91 @@ function wrapKey(h: any, kind: string, curve: string, priv: boolean): Asymmetric
   return k;
 }
 
+// ML-KEM (FIPS 203; JS11.4e): ml-kem-768 and ml-kem-1024 over the natives' crypto/mlkem. A key is its seed (private) and its
+// encapsulation key; SPKI and PKCS#8 as draft-ietf-lamps-kyber-certificates write them (the OIDs 2.16.840.1.101.3.4.4.2
+// and .3; the private key the 64-byte seed, [0], or the seed with its expanded key), JWK as kty AKP (pub, priv).
+const mlkemOids: Record<string, number> = { "0609608648016503040402": 768, "0609608648016503040403": 1024 };
+const mlkemOid = (bits: number) => Uint8Array.from(Buffer.from(bits === 768 ? "0609608648016503040402" : "0609608648016503040403", "hex"));
+function mlkemBits(kind: string): number {
+  return kind === "ML-KEM-768" ? 768 : 1024;
+}
+function mlkemWrap(bits: number, seed: Uint8Array | undefined, pub: Uint8Array): AsymmetricKeyObject {
+  return wrapKey({ seed, pub }, "ML-KEM-" + bits, "", seed !== undefined);
+}
+function mlkemFromSeed(bits: number, seed: Uint8Array): AsymmetricKeyObject {
+  const [s, pub] = native(() => ck.mlkemKeys(bits, seed));
+  return mlkemWrap(bits, s, pub);
+}
+function mlkemExport(k: { h: any; kind: string; priv: boolean }, options: any): any {
+  const bits = mlkemBits(k.kind);
+  const format = options.format ?? "pem";
+  if (format === "jwk") {
+    const jwk: any = { kty: "AKP", alg: k.kind, pub: Buffer.from(k.h.pub).toString("base64url") };
+    if (k.priv) jwk.priv = Buffer.from(k.h.seed).toString("base64url");
+    return jwk;
+  }
+  const algId = derTLV(0x30, mlkemOid(bits));
+  let der: Uint8Array;
+  if (k.priv) {
+    if (options.type !== "pkcs8") throw argValue("options.type", options.type);
+    der = derTLV(0x30, cat(Uint8Array.from([0x02, 0x01, 0x00]), algId, derTLV(0x04, derTLV(0x80, k.h.seed))));
+    if (options.cipher !== undefined || options.passphrase !== undefined) {
+      if (typeof options.cipher !== "string") throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "The property 'options.cipher' is invalid. Received undefined");
+      der = pkcs8Encrypt(der, cipherName(options.cipher), passphraseOf(options.passphrase, "options.passphrase"));
+    }
+  } else {
+    if (options.type !== "spki") throw argValue("options.type", options.type);
+    der = derTLV(0x30, cat(algId, derTLV(0x03, cat(Uint8Array.from([0]), k.h.pub))));
+  }
+  if (format === "der") return Buffer.from(der);
+  if (format !== "pem") throw argValue("options.format", format);
+  const label = k.priv ? (options.cipher !== undefined ? "ENCRYPTED PRIVATE KEY" : "PRIVATE KEY") : "PUBLIC KEY";
+  const b64 = Buffer.from(der).toString("base64").replace(/.{64}/g, "$&\n").replace(/\n$/, "");
+  return "-----BEGIN " + label + "-----\n" + b64 + "\n-----END " + label + "-----\n";
+}
+// mlkemImport: an spki or pkcs8 DER of ML-KEM, else undefined (another algorithm's).
+function mlkemImport(format: string, der: Uint8Array): AsymmetricKeyObject | undefined {
+  try {
+    const seq = derAt(der, 0);
+    let e = derAt(der, seq.start);
+    if (format === "pkcs8") e = derAt(der, e.end);
+    const oid = derAt(der, e.start);
+    const bits = mlkemOids[Buffer.from(der.subarray(oid.start - 2, oid.end)).toString("hex")];
+    if (bits === undefined) return undefined;
+    const body = derAt(der, e.end);
+    if (format === "spki") return mlkemWrap(bits, undefined, der.slice(body.start + 1, body.end));
+    const inner = der.subarray(body.start, body.end), c = derAt(inner, 0);
+    let seed: Uint8Array | undefined;
+    if (c.tag === 0x80) seed = inner.slice(c.start, c.end);
+    else if (c.tag === 0x30) seed = inner.slice(derAt(inner, c.start).start, derAt(inner, c.start).end);
+    if (seed === undefined || seed.length !== 64) notProvidedKey("An ML-KEM private key without its seed");
+    return mlkemFromSeed(bits, seed!);
+  } catch (e: any) {
+    if (e?.code === "ERR_FEATURE_UNAVAILABLE_ON_PLATFORM") throw e;
+    return undefined;
+  }
+}
+function mlkemJwk(data: any): AsymmetricKeyObject {
+  const bits = data.alg === "ML-KEM-768" ? 768 : data.alg === "ML-KEM-1024" ? 1024 : 0;
+  if (bits === 0 || typeof data.pub !== "string") throw nodeError(TypeError, "ERR_CRYPTO_INVALID_JWK", "Invalid JWK data");
+  const pub = Uint8Array.from(Buffer.from(data.pub, "base64url"));
+  if (typeof data.priv === "string") {
+    const k = mlkemFromSeed(bits, Uint8Array.from(Buffer.from(data.priv, "base64url")));
+    if (!Buffer.from(handleOf.get(k)!.h.pub).equals(Buffer.from(pub))) throw nodeError(TypeError, "ERR_CRYPTO_INVALID_JWK", "Invalid JWK data");
+    return k;
+  }
+  native(() => ck.mlkemEncapsulate(bits, pub));
+  return mlkemWrap(bits, undefined, pub);
+}
+
 // importAny: a key of unknown kind in the format (spki, pkcs8, jwk), each kind tried in turn.
 function importAny(format: string, data: any, wantPrivate: boolean | undefined): AsymmetricKeyObject {
+  // JS11.4e: ML-KEM's keys first
+  if (format === "jwk" && data !== null && typeof data === "object" && data.kty === "AKP") return mlkemJwk(data);
+  if (format !== "jwk") {
+    const m = mlkemImport(format, data);
+    if (m !== undefined) return m;
+  }
   let tries: [string, string][];
   if (format === "jwk") {
     if (data === null || typeof data !== "object") throw argType("key.key", "of type object", data);
@@ -790,6 +874,7 @@ function pemBlock(text: string): { label: string; der: Uint8Array } {
 function toPublic(k: AsymmetricKeyObject): AsymmetricKeyObject {
   const s = handleOf.get(k)!;
   if (!s.priv) return k;
+  if (s.kind.startsWith("ML-KEM")) return mlkemWrap(mlkemBits(s.kind), undefined, s.h.pub);
   const jwk: any = native(() => ck.exportKey(s.h, "jwk"));
   for (const f of ["d", "p", "q", "dp", "dq", "qi"]) delete jwk[f];
   const [h] = native(() => ck.importKey(s.kind, s.curve, "jwk", jwk));
@@ -1011,6 +1096,11 @@ function encodeKey(k: AsymmetricKeyObject, enc: any): any {
 }
 export function generateKeyPairSync(type: any, options?: any): any {
   if (typeof type !== "string") throw argType("type", "of type string", type);
+  if (type === "ml-kem-768" || type === "ml-kem-1024") {
+    const [seed, pub] = native(() => ck.mlkemKeys(type === "ml-kem-768" ? 768 : 1024, new Uint8Array(0)));
+    const b = type === "ml-kem-768" ? 768 : 1024;
+    return { publicKey: encodeKey(mlkemWrap(b, undefined, pub), options?.publicKeyEncoding), privateKey: encodeKey(mlkemWrap(b, seed, pub), options?.privateKeyEncoding) };
+  }
   let kind: string, curve = "", bits = 0, exp = new Uint8Array(0);
   if (type === "rsa") {
     kind = "RSA";
@@ -1742,6 +1832,31 @@ export function checkPrime(candidate: any, options: any, cb?: any): void {
   later(() => cb(null, r));
 }
 
+// crypto.encapsulate and decapsulate (ML-KEM's, JS11.4e).
+function kemKey(key: any, wantPrivate: boolean): { h: any; kind: string } {
+  let k = prepareKey(key, wantPrivate);
+  if (!wantPrivate && k.type === "private") k = toPublic(k);
+  const s = handleOf.get(k)!;
+  if (!s.kind.startsWith("ML-KEM")) throw nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Operation not supported for this key type");
+  return s;
+}
+export function encapsulate(key: any, cb?: any): any {
+  const s = kemKey(key, false);
+  const [sharedKey, ciphertext] = native(() => ck.mlkemEncapsulate(mlkemBits(s.kind), s.h.pub));
+  const r = { sharedKey: Buffer.from(sharedKey), ciphertext: Buffer.from(ciphertext) };
+  if (cb === undefined) return r;
+  validateFunction(cb, "callback");
+  later(() => cb(null, r));
+}
+export function decapsulate(key: any, ciphertext: any, cb?: any): any {
+  const s = kemKey(key, true);
+  const ct = Uint8Array.from(bytes(ciphertext, undefined, "ciphertext"));
+  const r = Buffer.from(native(() => ck.mlkemDecapsulate(mlkemBits(s.kind), s.h.seed, ct)) as Uint8Array);
+  if (cb === undefined) return r;
+  validateFunction(cb, "callback");
+  later(() => cb(null, r));
+}
+
 function refused(name: string, why = "not provided"): () => never {
   return () => {
     throw nodeError(Error, "ERR_METHOD_NOT_IMPLEMENTED", "The crypto." + name + " method is not implemented (Arbace's Bun layer: " + why + ")");
@@ -1760,7 +1875,7 @@ const crypto: any = {
   generateKeySync, createSign, createVerify, Sign, Verify, sign, verify, publicEncrypt, privateDecrypt,
   privateEncrypt, publicDecrypt, scrypt, scryptSync, argon2, argon2Sync, ECDH, createECDH,
   DiffieHellman, DiffieHellmanGroup, createDiffieHellman, createDiffieHellmanGroup, getDiffieHellman, diffieHellman,
-  generatePrime, generatePrimeSync, checkPrime, checkPrimeSync,
+  generatePrime, generatePrimeSync, checkPrime, checkPrimeSync, encapsulate, decapsulate,
 };
 for (const n of notProvided) crypto[n] = refused(n);
 // X509Certificate (JS10.15): js/bun/internal/x509.ts over Go's crypto/x509

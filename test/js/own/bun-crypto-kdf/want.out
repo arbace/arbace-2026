@@ -37,4 +37,6 @@ ERR_MISSING_PASSPHRASE Passphrase required for encrypted key
 ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt
 ERR_INVALID_ARG_VALUE The property 'options.cipher' is invalid. Received undefined
 ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS The selected key encoding jwk does not support encryption.
+ml-kem-768 ml-kem-768 32 1088 true true true AKP ML-KEM-768 64 true
+ml-kem-1024 ml-kem-1024 32 1568 true true true AKP ML-KEM-1024 64 true
 scrypt async null true
