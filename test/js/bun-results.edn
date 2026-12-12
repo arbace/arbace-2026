@@ -49,6 +49,7 @@
 ["own/bun-ext-order" :pass ""]
 ["own/bun-fetch-misc" :pass ""]
 ["own/bun-fetch-proxy" :pass ""]
+["own/bun-fetch-session" :pass ""]
 ["own/bun-gc" :pass ""]
 ["own/bun-http2-parked" :pass ""]
 ["own/bun-import-meta" :pass ""]
