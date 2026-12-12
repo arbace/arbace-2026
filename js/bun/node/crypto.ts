@@ -10,7 +10,7 @@ import web from "arbace:native/web";
 import hn from "arbace:native/bunhash";
 import { Buffer } from "node:buffer";
 import { StringDecoder } from "node:string_decoder";
-import { Transform } from "node:stream";
+import { Transform, Writable } from "node:stream";
 import { argType, argValue, nodeError, outOfRange, validateFunction, validateInteger } from "arbace:layer/internal/errors";
 import { normalizeEncoding } from "arbace:layer/internal/encoding";
 import { X509Certificate as X509 } from "arbace:layer/internal/x509";
@@ -45,7 +45,7 @@ function concat(parts: Uint8Array[]): Uint8Array {
 // (ripemd160, blake2b512, blake2s256: the natives bunhash) and md5-sha1 (MD5's digest then SHA-1's, TLS 1.1's); and
 // undefined for the names Bun refuses (BoringSSL's table): the WithRSAEncryption and id-rsassa forms, the RSA- forms of
 // MD5, SHA-3 and SHA-512/t, ssl3-md5 and ssl3-sha1.
-const bunOnly = new Set(["ripemd160", "blake2b512", "blake2s256", "md5-sha1", "md4"]);
+const bunOnly = new Set(["ripemd160", "blake2b512", "blake2s256", "md5-sha1", "md4", "blake2b256"]);
 function digestName(alg: string): string | undefined {
   let n = alg.toLowerCase();
   const shake = /^shake-?(128|256)$/.exec(n);
@@ -111,10 +111,25 @@ function md4(data: Uint8Array): Uint8Array {
 
 function digestOf(name: string, data: Uint8Array, outLen: number): ArrayBuffer | Uint8Array {
   if (name === "md4") return md4(data);
+  if (name === "blake2b256") return ck.blake2b(data, 32, new Uint8Array(0));
   if (name === "md5-sha1") return concat([new Uint8Array(cn.hash("md5", data, 0)), new Uint8Array(cn.hash("sha1", data, 0))]);
   if (bunOnly.has(name)) return hn.digest(name, data);
   return cn.hash(name, data, outLen);
 }
+
+// hmacOf is RFC 2104's HMAC over a digest Go's std lacks (JS11.4e: ripemd160, BLAKE2, MD4), its block 64 bytes (128 for
+// BLAKE2b).
+function hmacOf(name: string, key: Uint8Array, data: Uint8Array): Uint8Array {
+  const h = (b: Uint8Array) => new Uint8Array(digestOf(name, b, 0) as any);
+  const block = name.startsWith("blake2b") ? 128 : 64;
+  const k = new Uint8Array(block);
+  k.set(key.length > block ? h(key) : key);
+  const ipad = k.map((x) => x ^ 0x36), opad = k.map((x) => x ^ 0x5c);
+  return h(concat([opad, h(concat([ipad, data]))]));
+}
+
+// digestCache: each Hash's digest once taken, which its stream side pushes at the end (JS11.4e)
+const digestCache = new WeakMap<object, Buffer>();
 
 export class Hash extends (Transform as any) {
   #alg: string;
@@ -138,7 +153,9 @@ export class Hash extends (Transform as any) {
   digest(enc?: any): any {
     if (this.#done) throw nodeError(Error, "ERR_CRYPTO_HASH_FINALIZED", "Digest already called");
     this.#done = true;
-    return out(digestOf(this.#alg, concat(this.#parts), this.#outLen), enc);
+    const d = digestOf(this.#alg, concat(this.#parts), this.#outLen);
+    digestCache.set(this, Buffer.from(out(d) as Buffer));
+    return out(d, enc);
   }
   copy(options?: any): Hash {
     if (this.#done) throw nodeError(Error, "ERR_CRYPTO_HASH_FINALIZED", "Digest already called");
@@ -162,13 +179,16 @@ export function hash(alg: string, data: any, outputEncoding: any = "hex"): any {
 
 class HmacClass extends (Transform as any) {
   #alg: string;
+  #bun: string | undefined;
   #key: Uint8Array;
   #parts: Uint8Array[] = [];
   #done = false;
   constructor(alg: string, key: any, options?: any) {
     super(options);
     if (typeof alg !== "string") throw argType("hmac", "of type string", alg);
-    if (!cn.hasHash(alg) || /^shake/i.test(alg)) throw new Error("Invalid digest: " + alg);
+    const dn = digestName(alg);
+    if ((!cn.hasHash(alg) && !(dn !== undefined && bunOnly.has(dn))) || /^shake/i.test(alg)) throw new Error("Invalid digest: " + alg);
+    this.#bun = dn !== undefined && bunOnly.has(dn) && !cn.hasHash(alg) ? dn : undefined;
     if (typeof key !== "string" && !(key instanceof ArrayBuffer) && !ArrayBuffer.isView(key) && !(key !== null && typeof key === "object" && secretOf.has(key))) {
       throw argType("key", "of type string or an instance of ArrayBuffer, Buffer, TypedArray, DataView, KeyObject, or CryptoKey", key);
     }
@@ -183,6 +203,7 @@ class HmacClass extends (Transform as any) {
   digest(enc?: any): any {
     if (this.#done) return out(new Uint8Array(0), enc);
     this.#done = true;
+    if (this.#bun !== undefined) return out(hmacOf(this.#bun, this.#key, concat(this.#parts)), enc);
     return out(cn.hmac(this.#alg, this.#key, concat(this.#parts)), enc);
   }
 }
@@ -190,12 +211,18 @@ class HmacClass extends (Transform as any) {
 // Hash and Hmac are Transforms (Node's documentation: a stream whose written data is hashed and whose readable side is the
 // digest at the end).
 for (const C of [Hash, HmacClass] as any[]) {
-  C.prototype._transform = function (chunk: any, enc: any, cb: any) {
-    this.update(chunk, enc === "buffer" ? undefined : enc);
+  // a chunk written after digest() is dropped, and the end pushes the digest already taken (JS11.4e)
+  C.prototype._transform = function _transform(chunk: any, enc: any, cb: any) {
+    try {
+      this.update(chunk, enc === "buffer" ? undefined : enc);
+    } catch (e: any) {
+      if (e?.code !== "ERR_CRYPTO_HASH_FINALIZED") return cb(e);
+    }
     cb();
   };
-  C.prototype._flush = function (cb: any) {
-    this.push(this.digest());
+  C.prototype._flush = function _flush(cb: any) {
+    const done = digestCache.get(this);
+    this.push(done ?? this.digest());
     cb();
   };
 }
@@ -322,6 +349,10 @@ export function pbkdf2(password: any, salt: any, iterations: number, keylen: num
 }
 
 export function hkdfSync(digest: string, ikm: any, salt: any, info: any, keylen: number): ArrayBuffer {
+  // JS11.4e: a KeyObject as ikm must be a secret one
+  if (ikm instanceof KeyObject && ikm.type !== "secret") {
+    throw nodeError(TypeError, "ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE", "Invalid key object type " + ikm.type + ", expected secret.");
+  }
   if (!cn.hasHash(digest)) throw nodeError(TypeError, "ERR_CRYPTO_INVALID_DIGEST", "Invalid digest: " + digest);
   // Node validates a keylen of 0 and then fails the derivation: a plain Error, no code (crypto.md: "Must be greater than 0")
   if (keylen === 0) throw new Error("HKDF derivation failed");
@@ -362,7 +393,8 @@ function parseCipher(name: string): { bits: number; mode: string } {
   throw nodeError(Error, "ERR_CRYPTO_UNKNOWN_CIPHER", "Unknown cipher");
 }
 
-class CipherBase {
+// JS11.4e: a Transform, as Node's ciphers are (written data enciphered, the final block at the end)
+class CipherBase extends (Transform as any) {
   #h: number;
   #mode: string;
   #decrypt: boolean;
@@ -370,6 +402,7 @@ class CipherBase {
   #final = false;
   #dec: any = null;
   constructor(name: string, key: any, iv: any, options: any, decrypt: boolean) {
+    super(options);
     const { bits, mode } = parseCipher(name);
     const k = bytes(key, undefined, "key");
     if (k.length * 8 !== bits) throw nodeError(RangeError, "ERR_CRYPTO_INVALID_KEYLEN", "Invalid key length");
@@ -429,6 +462,19 @@ class CipherBase {
     if (this.#final) throw nodeError(Error, "ERR_CRYPTO_INVALID_STATE", "Invalid state for operation setAuthTag");
     cn.cipherSetTag(this.#h, bytes(tag, undefined, "buffer"));
     return this;
+  }
+  _transform(chunk: any, enc: any, cb: any) {
+    this.push(this.update(chunk, enc === "buffer" ? undefined : enc));
+    cb();
+  }
+  _flush(cb: any) {
+    try {
+      this.push(this.final());
+    } catch (e) {
+      cb(e);
+      return;
+    }
+    cb();
   }
 }
 
@@ -702,7 +748,18 @@ function importAny(format: string, data: any, wantPrivate: boolean | undefined):
   if (format === "jwk") {
     if (data === null || typeof data !== "object") throw argType("key.key", "of type object", data);
     if (data.kty === "RSA") tries = [["RSA", ""]];
-    else if (data.kty === "EC") tries = [["ECDSA", curveOf(data.crv)]];
+    else if (data.kty === "EC") {
+      tries = [["ECDSA", curveOf(data.crv)]];
+      // JS11.4e: a private JWK's d must give its public point (x, y)
+      if (typeof data.d === "string" && typeof data.x === "string" && typeof data.y === "string") {
+        let pub: Uint8Array | undefined;
+        try {
+          pub = ck.ecdhKeys(curveOf(data.crv), Uint8Array.from(Buffer.from(data.d, "base64url")))[1];
+        } catch {}
+        const want = concat([Uint8Array.of(4), Uint8Array.from(Buffer.from(data.x, "base64url")), Uint8Array.from(Buffer.from(data.y, "base64url"))]);
+        if (pub !== undefined && !Buffer.from(pub).equals(Buffer.from(want))) throw nodeError(TypeError, "ERR_CRYPTO_INVALID_JWK", "Invalid JWK EC key");
+      }
+    }
     else if (data.kty === "OKP" && (data.crv === "Ed25519" || data.crv === "X25519")) tries = [[data.crv, ""]];
     else throw nodeError(TypeError, "ERR_CRYPTO_INVALID_JWK", "Invalid JWK data");
   } else {
@@ -1059,7 +1116,13 @@ function derToP1363(der: Uint8Array, n: number): Uint8Array | undefined {
 }
 const curveBytes: Record<string, number> = { "P-256": 32, "P-384": 48, "P-521": 66 };
 function keyOptions(key: any): any {
-  return key !== null && typeof key === "object" && !(key instanceof KeyObject) && !ArrayBuffer.isView(key) && !(key instanceof ArrayBuffer) ? key : {};
+  const o = key !== null && typeof key === "object" && !(key instanceof KeyObject) && !ArrayBuffer.isView(key) && !(key instanceof ArrayBuffer) ? key : {};
+  // JS11.4e: dsaEncoding is der or ieee-p1363
+  const de = o.dsaEncoding;
+  if (de !== undefined && de !== "der" && de !== "ieee-p1363") {
+    throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "The property 'options.dsaEncoding' is invalid. Received " + (typeof de === "string" ? "'" + de + "'" : String(de)));
+  }
+  return o;
 }
 function signWith(alg: any, data: Uint8Array, key: any): Buffer {
   const o = keyOptions(key);
@@ -1103,7 +1166,8 @@ function verifyWith(alg: any, data: Uint8Array, key: any, sig: Uint8Array): bool
   return native(() => ck.verify("RSASSA-PKCS1-v1_5", s.h, hash, 0, sig, data));
 }
 
-class SignBase extends (Transform as any) {
+// Sign and Verify are Writables, as Node's are (JS11.4e: _write)
+class SignBase extends (Writable as any) {
   #alg: string;
   #parts: Uint8Array[] = [];
   constructor(alg: any, options?: any) {
@@ -1112,7 +1176,7 @@ class SignBase extends (Transform as any) {
     if (digestName(alg) === undefined) throw new Error("Invalid digest: " + alg);
     this.#alg = alg;
   }
-  _transform(chunk: any, enc: any, cb: any) {
+  _write(chunk: any, enc: any, cb: any) {
     this.update(chunk, enc === "buffer" ? undefined : enc);
     cb();
   }
