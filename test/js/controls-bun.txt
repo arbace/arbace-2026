@@ -178,3 +178,10 @@ _control/assertutil-regexp-lastindex own/bun-assert-util layer-replace internal/
 _control/assertutil-skipped-lines own/bun-assert-util layer-replace node/assert.ts \n...%20Skipped%20lines \n...%20Skipped
 _control/assertutil-numeric-separator own/bun-assert-util layer-replace internal/inspect.ts ctx.numericSeparator%20?%20sep(v) false%20?%20sep(v)
 _control/assertutil-proxy-traps own/bun-assert-util layer-replace internal/inspect.ts if%20(ctx.showProxy)%20{ if%20(false)%20{
+# JS11.4 (bunutil, test/js/own/bun-js114-util): the router's kinds, CSRF's algorithm refusal, the zstd decoder's corruption message and
+# indexOfLine's buffer refusal; each sample run on a layer whose file is changed: must fail.
+_control/js114-router-kinds-swapped own/bun-js114-util layer-replace bun/fsrouter.ts "catch-all",%20"optional-catch-all"] "optional-catch-all",%20"catch-all"]
+_control/js114-csrf-algorithm-accepted own/bun-js114-util layer-replace bun/csrf.ts Algorithm%20not%20supported Algorithm%20refused
+_control/js114-zstd-corruption-message own/bun-js114-util layer-replace internal/zstd.ts Data%20corruption%20detected Data%20is%20corrupt
+_control/js114-indexofline-message own/bun-js114-util layer-replace bun/sys.ts buffer%20must%20be%20an%20ArrayBuffer buffer%20must%20be%20a%20buffer
+_check/js114-util-self own/bun-js114-util self

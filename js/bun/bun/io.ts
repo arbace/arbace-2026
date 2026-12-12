@@ -55,7 +55,16 @@ function fileError(code: string, syscall: string, path: string): any {
 
 // toPath is a path given as a string, a file: URL or the bytes of a path (copied), resolved against the working directory
 function toPath(p: any): string {
-  if (typeof p === "string") return pathMod.resolve(p);
+  if (typeof p === "string") {
+    if (p.includes("\0")) {
+      const e: any = new TypeError(
+        "The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received " + JSON.stringify(p),
+      );
+      e.code = "ERR_INVALID_ARG_VALUE";
+      throw e;
+    }
+    return pathMod.resolve(p);
+  }
   if (p instanceof URL || (p !== null && typeof p === "object" && typeof p.href === "string" && p.protocol === "file:")) {
     return decodeURIComponent(new URL(p.href).pathname);
   }
