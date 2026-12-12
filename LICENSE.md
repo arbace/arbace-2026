@@ -1355,6 +1355,14 @@ Further files of MLIR's crop, each from the same pin and under the same license,
   `NormalizationTest.txt` read by `jsi ucd-check`, not copied) and UCD 16.0.0's `DerivedNormalizationProps.txt`
   (https://www.unicode.org/Public/16.0.0/ucd/, pinned by SHA-256 in `test/scheme/ucd.edn`): Unicode License V3.
   `go/arbace/js/rt/lib_string_unicode.ae`, the generator and the file's code are Arbace's own.
+- Brotli and zstd for Bun's host: `go/arbace/js/bun/brotli.ae`, `go/arbace/js/bun/brotli/` (`nodes.ae`, the node program ci
+  builds, and `aot.ae`, `aot/prog.ae`, the same compiled by cf2g) are google/brotli v1.1.0
+  (https://github.com/google/brotli/archive/refs/tags/v1.1.0.tar.gz, SHA-256 `e720a6ca29428b803f4ad165371771f5398faba397edf6778837a18599ea13ff`,
+  pinned in `tools/pyi/clib/brotli/lib.conf`): MIT License, Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors (text
+  below, "Brotli"). `go/arbace/js/bun/zstdc/` (`aot.ae`, `aot/prog.ae`) is zstd 1.5.7 compiled by cf2g from
+  `go/arbace/clib/zstd`'s node program (the zstd entry above; text below, "zstd"). Arbace's own: `tools/pyi/clib/brotli/lib.conf`,
+  `tools/pyi/clib/brotli/bunbrotli.c`, `bin/lib/jsi/ccomp.bash`, `ccomp-nodes.py`, `ccomp-aot.ae` (a copy of
+  `tools/pyi/clib/aot_forms.ae` with another package path) and `go/arbace/js/bun/ccomp/`.
 - Node.js: `js/bun/node/url.ts`'s legacy URL parser (parse, format, resolve, resolveObject and their host, escape and resolve
   rules) is derived from Node's `lib/url.js` (https://github.com/nodejs/node; Bun carries the same file with its edits as
   `src/js/node/url.ts`, at the pinned bun corpus's `a7733435cf40`), and `js/bun/node/fs.ts`'s ReadStream and WriteStream follow
@@ -1961,6 +1969,29 @@ is the Apache License, Version 2.0, January 2004, whose text is given in full in
 2.0" above. Its `NOTICE.txt` gives the notices of the third parties it incorporates (DefinitelyTyped, the Unicode data, the
 Document Object Model, Web Background Synchronization and WebGL typings, xxh3, go-json-experiment and golang.org/x/sync); none
 of them pertains to `internal/parser`, `internal/scanner` or `internal/diagnostics`, the parts ported or held as data here.
+
+## Brotli: MIT License
+The `LICENSE` of google/brotli v1.1.0 (the tarball above), whole:
+
+Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 ## Node.js (lib/url.js, lib/internal/fs/streams.js): MIT License
 The notice of Node's `lib/url.js` (https://github.com/nodejs/node), as Bun's `src/js/node/url.ts` carries it at the pinned bun
@@ -4029,8 +4060,8 @@ The notice every file of SQLite 3.50.4's amalgamation (the tarball above) carrie
 ```
 
 ## zstd: BSD License
-The `LICENSE` of zstd 1.5.7 (the tarball above), whole; it covers zstd's part of `go/arbace/clib/zstd.ae` and
-`go/arbace/clib/zstd/`:
+The `LICENSE` of zstd 1.5.7 (the tarball above), whole; it covers zstd's part of `go/arbace/clib/zstd.ae`,
+`go/arbace/clib/zstd/` and `go/arbace/js/bun/zstdc/`:
 
 ```
 BSD License
