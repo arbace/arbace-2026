@@ -274,3 +274,7 @@ _check/fetch-misc-self own/bun-fetch-misc self
 _control/errors-caret-off-by-one own/bun-errors fault caret-off-by-one
 _control/errors-drop-appended own/bun-errors fault drop-appended
 _check/errors-self own/bun-errors self
+# nodefs-link-into-mount, the link into another mount made to name a path outside every mount (it must not be read then)
+_control/nodefs-link-into-mount own/bun-nodefs replace app/main.ts path.join("/app",%20"main.ts") path.join("/etc",%20"main.ts")
+# nodefs-readfile-flag, readFileSync's read-write flag a+ made r (the missing file then throws ENOENT). Must fail.
+_control/nodefs-readfile-flag own/bun-nodefs replace app/main.ts "a+",%20encoding: "r",%20encoding

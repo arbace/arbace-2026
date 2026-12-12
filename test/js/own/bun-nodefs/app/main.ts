@@ -140,6 +140,14 @@ console.log("back:", process.cwd());
   console.log("encoding checked before the path:", code(() => fs.readlinkSync(root, "nonsense" as any)), code(() => fs.realpathSync(root, "nonsense" as any)));
 }
 
+// a link of one mount that resolves into another is a link inside the mounts: read through it, realpath names the target's guest
+// path, a write through it to a read-only mount is EROFS
+fs.symlinkSync(path.join("/app", "main.ts"), path.join(root, "to-app"));
+console.log("link into another mount:", fs.readFileSync(path.join(root, "to-app"), "utf8").length > 0, fs.realpathSync(path.join(root, "to-app")), code(() => fs.writeFileSync(path.join(root, "to-app"), "x")));
+
+// readFileSync's flag: a write-only one cannot read, a read-write one creates the file
+console.log("readFileSync flags:", code(() => fs.readFileSync(path.join(root, "rf-a"), { flag: "a" })), fs.existsSync(path.join(root, "rf-a")), JSON.stringify(fs.readFileSync(path.join(root, "rf-ap"), { flag: "a+", encoding: "utf8" })), fs.existsSync(path.join(root, "rf-ap")), code(() => fs.readFileSync(path.join(root, "rf-missing"), { flag: "r+" })));
+
 // link, a read of no bytes, fstat's descriptor range
 fs.writeFileSync(path.join(root, "l1"), "linked");
 fs.linkSync(path.join(root, "l1"), path.join(root, "l2"));

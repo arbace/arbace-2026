@@ -295,6 +295,28 @@ export function readFileSync(p: any, options?: any): any {
       chunks.push(c.subarray(0, k));
     }
     b = Buffer.concat(chunks);
+  } else if (typeof o.flag === "string" && o.flag !== "r" && o.flag !== "rs" && o.flag !== "sr" && o.flag !== "r+" && o.flag !== "rs+" && o.flag !== "sr+") {
+    // a flag that opens for writing: a write-only one cannot read (EBADF), the others create the file as open does
+    if (/^(a|ax|xa|as|sa|w|wx|xw)$/.test(o.flag)) {
+      const e: any = new Error("EBADF: bad file descriptor, read");
+      e.errno = -9;
+      e.code = "EBADF";
+      e.syscall = "read";
+      throw e;
+    }
+    const fd = openSync(p, o.flag);
+    try {
+      const chunks: any[] = [];
+      for (;;) {
+        const c = Buffer.alloc(65536);
+        const k = n.read(fd, c, -1);
+        if (k === 0) break;
+        chunks.push(c.subarray(0, k));
+      }
+      b = Buffer.concat(chunks);
+    } finally {
+      closeSync(fd);
+    }
   } else b = Buffer.from(n.readFile(pathOf(p)));
   return decodeAs(b, enc);
 }
