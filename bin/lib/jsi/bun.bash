@@ -20,10 +20,11 @@
 #                                    and bun:test's own suite test/js/bun-apps/tests (JS10.2; rows test/PATH > describe > name,
 #                                    each test against its line in want.report; its controls the file's tab-separated lines);
 #                                    JS10.7: also the serve samples test/js/bun-serve/NAME (rows serve/NAME), and the control
-#                                    mode fault NAME (the sample run with ARBACE_BUN_FAULT=NAME, the driver's controls' faults)
+#                                    mode fault NAME (the sample run with the driver's --fault NAME, its deliberate faults)
 #                                    JS10.4: also Node's modules' samples, test/js/bun-node/NAME (rows node/NAME), and the
 #                                    controls' modes replace FILE FROM TO (a copy of the sample) and layer-replace FILE FROM TO
 #                                    (a copy of js/bun, the Node layer, run by --layer); %20 a space in FROM and TO
+#                                    (JS10.6: the WHATWG classes' samples test/js/whatwg/NAME too, rows web/NAME)
 #   bun --go-test                    the HTTP engine's own Go tests (go/arbace/js/bun/http, JS10.7), the package printed alone
 #
 # The work (default .tmp/jsi/bun/check): runs/ID (out, err, status), rows.tsv, controls.tsv, results.edn. The build:
@@ -34,7 +35,7 @@ bun_dir=$root/.tmp/jsi/bun
 
 bun_exe() { echo "${JSI_BUN_EXE:-$bun_dir/bun}"; }
 
-bun_usage() { sed -n '7,28p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+bun_usage() { sed -n '7,29p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # bun_key: the SHA-256 of the driver's forms, js's (the Bun host among them, the page world's WebAssembly API not) and Go's
 # VERSION; and js/bun, the TypeScript the driver embeds: bun:test's (JS10.2) and the Node layer's (JS10.4)
@@ -144,6 +145,7 @@ bun_subject() {
     serve/*) echo "$root/test/js/bun-serve/${1#serve/}" ;;
     proc/*) echo "$root/test/js/bun-proc/${1#proc/}" ;;
     node/*) echo "$root/test/js/bun-node/${1#node/}" ;;
+    web/*) echo "$root/test/js/whatwg/${1#web/}" ;;
   esac
 }
 
@@ -255,10 +257,15 @@ bun_check() {
   for d in "$root"/test/js/bun-node/*/; do
     n=$(basename "$d"); bun_row "node/$n" "${d%/}" >> "$work/rows.tsv"
   done
+  # the WHATWG classes' samples (JS10.6): test/js/whatwg/NAME, rows web/NAME
+  for d in "$root"/test/js/whatwg/*/; do
+    n=$(basename "$d"); bun_row "web/$n" "${d%/}" >> "$work/rows.tsv"
+  done
   # the controls (each run under its own ID, judged by the rows' judge against its subject's statement): swap-condition FILE A
   # B (a copy of the sample whose FILE, a package.json, has the targets of its first conditions A and B swapped: the other
   # file loads), mount-parent (the sample with its own directory mounted at / beside its mounts: what the sandbox refuses is
-  # reachable), self (the sample as it is)
+  # reachable), self (the sample as it is), fault NAME (the sample run with the driver's --fault NAME:
+  # the WHATWG classes' deliberate faults, JS10.6, and the network's, JS10.7)
   while read -r cid subj mode a b c; do
     case $cid in ''|'#'*) continue ;; esac
     case $cid in _control/test-*|_check/test-*) continue ;; esac
@@ -275,7 +282,6 @@ bun_check() {
       self) v=$(bun_row "$cid" "$sd") ;;
       sqlite-self) v=$(bun_sqlite_row "$cid" "$sd") ;;
       sqlite-fault) v=$(JSI_BUN_SQLITE_FAULT=$a bun_sqlite_row "$cid" "$sd") ;;
-      fault) v=$(ARBACE_BUN_FAULT=$a bun_row "$cid" "$sd") ;;
       options) v=$(bun_row "$cid" "$sd" "$sd" $a $b $c) ;;
       delete-line)
         cp=$work/copies/$(echo "$cid" | tr '/' '_'); rm -rf "$cp"; mkdir -p "$(dirname "$cp")"; cp -r "$sd" "$cp"
@@ -289,6 +295,7 @@ bun_check() {
         F=${b//%20/ } T=${c//%20/ } perl -0pi -e 's/\Q$ENV{F}\E/$ENV{T}/ or die "no match\n"' "$cp/$a" \
           || { printf '%s\tBROKEN\t%s not found in %s\n' "$cid" "$b" "$a" >> "$work/controls.tsv"; continue; }
         if [ "$mode" = replace ]; then v=$(bun_row "$cid" "$cp" "$sd"); else v=$(bun_row "$cid" "$sd" "$sd" --layer "$cp"); fi ;;
+      fault) v=$(bun_row "$cid" "$sd" "$sd" --fault "$a") ;;
       *) printf '%s\tBROKEN\tunknown mode %s\n' "$cid" "$mode" >> "$work/controls.tsv"; continue ;;
     esac
     bun_control "$cid" "$v" >> "$work/controls.tsv"

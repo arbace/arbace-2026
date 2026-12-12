@@ -2,9 +2,10 @@
 // SHAKE's outputLength) and hash, createHmac, randomBytes, randomFill(Sync), randomInt, randomUUID, getRandomValues,
 // pbkdf2(Sync), hkdf(Sync), timingSafeEqual, createCipheriv and createDecipheriv for AES (ECB, CBC, CTR, CFB, OFB, GCM;
 // auto padding, AAD and the tag), getHashes, getCiphers, constants. The work is Go's crypto (the native, node_crypto.go).
-// crypto.subtle and webcrypto are JS10.6's, and the asymmetric keys, signatures, Diffie-Hellman and scrypt are not
+// crypto.subtle and webcrypto are JS10.6's objects; the asymmetric keys, signatures, Diffie-Hellman and scrypt are not
 // provided: each is refused by name. Arbace's own, from the documentation.
 import cn from "arbace:native/crypto";
+import web from "arbace:native/web";
 import { Buffer } from "node:buffer";
 import { StringDecoder } from "node:string_decoder";
 import { Transform } from "node:stream";
@@ -392,10 +393,13 @@ const crypto: any = {
   timingSafeEqual, createCipheriv, createDecipheriv, getHashes, getCiphers, getCurves, getFips, setFips, constants,
 };
 for (const n of notProvided) crypto[n] = refused(n);
-for (const n of ["subtle", "webcrypto"]) {
+// webcrypto and subtle are the WHATWG classes' Crypto and SubtleCrypto as the host installed them (JS10.6's Host.Web: the
+// objects of the globals crypto and crypto.subtle), refused only on a host without them.
+for (const [n, key] of [["subtle", "$subtle"], ["webcrypto", "crypto"]]) {
+  const v = web.get(key);
   Object.defineProperty(crypto, n, {
     enumerable: true,
-    get: refused(n, "the Web Crypto API is JS10.6's"),
+    get: v === undefined ? refused(n, "the Web Crypto API is JS10.6's") : () => v,
   });
 }
 Object.defineProperty(crypto, "fips", { enumerable: true, get: getFips, set: setFips });

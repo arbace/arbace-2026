@@ -1,0 +1,477 @@
+// Web IDL's DOMException; the DOM standard's Event, CustomEvent, EventTarget (no tree: a target is its event's only
+// path), AbortController and AbortSignal (abort, timeout, any).
+
+const domErrorCodes: Record<string, number> = {
+  IndexSizeError: 1, HierarchyRequestError: 3, WrongDocumentError: 4, InvalidCharacterError: 5, NoModificationAllowedError: 7,
+  NotFoundError: 8, NotSupportedError: 9, InUseAttributeError: 10, InvalidStateError: 11, SyntaxError: 12,
+  InvalidModificationError: 13, NamespaceError: 14, InvalidAccessError: 15, TypeMismatchError: 17, SecurityError: 18,
+  NetworkError: 19, AbortError: 20, URLMismatchError: 21, QuotaExceededError: 22, TimeoutError: 23,
+  InvalidNodeTypeError: 24, DataCloneError: 25,
+};
+
+class DOMException extends Error {
+  #name: string;
+  #message: string;
+  constructor(message: any = "", options: any = "Error") {
+    super();
+    this.#message = toDOMString(message);
+    if (isObject(options)) {
+      const cause = options.cause;
+      this.#name = "name" in options ? toDOMString(options.name) : "Error";
+      if ("cause" in options) {
+        $defineProperty(this, "cause", { value: cause, writable: true, configurable: true });
+      }
+    } else {
+      this.#name = toDOMString(options);
+    }
+  }
+  get name(): string {
+    if (!(#name in this)) illegal("DOMException");
+    return this.#name;
+  }
+  get message(): string {
+    if (!(#name in this)) illegal("DOMException");
+    return this.#message;
+  }
+  get code(): number {
+    if (!(#name in this)) illegal("DOMException");
+    return domErrorCodes[this.#name] || 0;
+  }
+  static isDOMException(v: any): boolean {
+    return isObject(v) && #name in v;
+  }
+}
+{
+  const legacy: [string, number][] = [["INDEX_SIZE_ERR", 1], ["DOMSTRING_SIZE_ERR", 2], ["HIERARCHY_REQUEST_ERR", 3],
+    ["WRONG_DOCUMENT_ERR", 4], ["INVALID_CHARACTER_ERR", 5], ["NO_DATA_ALLOWED_ERR", 6], ["NO_MODIFICATION_ALLOWED_ERR", 7],
+    ["NOT_FOUND_ERR", 8], ["NOT_SUPPORTED_ERR", 9], ["INUSE_ATTRIBUTE_ERR", 10], ["INVALID_STATE_ERR", 11], ["SYNTAX_ERR", 12],
+    ["INVALID_MODIFICATION_ERR", 13], ["NAMESPACE_ERR", 14], ["INVALID_ACCESS_ERR", 15], ["VALIDATION_ERR", 16],
+    ["TYPE_MISMATCH_ERR", 17], ["SECURITY_ERR", 18], ["NETWORK_ERR", 19], ["ABORT_ERR", 20], ["URL_MISMATCH_ERR", 21],
+    ["QUOTA_EXCEEDED_ERR", 22], ["TIMEOUT_ERR", 23], ["INVALID_NODE_TYPE_ERR", 24], ["DATA_CLONE_ERR", 25]];
+  for (const [k, v] of legacy) {
+    $defineProperty(DOMException, k, { value: v, enumerable: true });
+    $defineProperty(DOMException.prototype, k, { value: v, enumerable: true });
+  }
+  const isDE = DOMException.isDOMException;
+  delete (DOMException as any).isDOMException;
+  (DOMException as any).$is = isDE;
+  idlEnumerable(DOMException);
+  setToStringTag(DOMException, "DOMException");
+}
+const isDOMException: (v: any) => boolean = (DOMException as any).$is;
+delete (DOMException as any).$is;
+
+function domException(message: string, name: string): DOMException {
+  return new DOMException(message, name);
+}
+
+// Event's internal state, kept by the event (a WeakMap: subclasses and user objects alike)
+const eventState = new WeakMap<object, any>();
+
+function eventOf(e: any, what = "Event"): any {
+  const s = eventState.get(e);
+  if (!s) illegal(what);
+  return s;
+}
+
+class Event {
+  constructor(type: any, init: any = undefined) {
+    if (arguments.length === 0) {
+      throw new $TypeError("Failed to construct 'Event': 1 argument required, but only 0 present.");
+    }
+    if (init !== undefined && init !== null && !isObject(init)) {
+      throw new $TypeError("Failed to construct 'Event': The provided value is not of type 'EventInit'.");
+    }
+    const i = init || {};
+    eventState.set(this, {
+      type: toDOMString(type), target: null, currentTarget: null, phase: 0, stop: false, stopNow: false, canceled: false,
+      inPassive: false, bubbles: !!i.bubbles, cancelable: !!i.cancelable, composed: !!i.composed, initialized: true,
+      dispatching: false, timeStamp: typeof performance !== "undefined" ? performance.now() : Date.now(),
+    });
+    $defineProperty(this, "isTrusted", { get: isTrustedGetter, enumerable: true, configurable: false });
+  }
+  get type() { return eventOf(this).type; }
+  get target() { return eventOf(this).target; }
+  get srcElement() { return eventOf(this).target; }
+  get currentTarget() { return eventOf(this).currentTarget; }
+  composedPath() {
+    const s = eventOf(this);
+    return s.currentTarget ? [s.currentTarget] : [];
+  }
+  get eventPhase() { return eventOf(this).phase; }
+  stopPropagation() { eventOf(this).stop = true; }
+  get cancelBubble() { return eventOf(this).stop; }
+  set cancelBubble(v) { if (v) eventOf(this).stop = true; }
+  stopImmediatePropagation() {
+    const s = eventOf(this);
+    s.stop = s.stopNow = true;
+  }
+  get bubbles() { return eventOf(this).bubbles; }
+  get cancelable() { return eventOf(this).cancelable; }
+  get returnValue() { return !eventOf(this).canceled; }
+  set returnValue(v) {
+    const s = eventOf(this);
+    if (!v && s.cancelable && !s.inPassive) s.canceled = true;
+  }
+  preventDefault() {
+    const s = eventOf(this);
+    if (s.cancelable && !s.inPassive) s.canceled = true;
+  }
+  get defaultPrevented() { return eventOf(this).canceled; }
+  get composed() { return eventOf(this).composed; }
+  get timeStamp() { return eventOf(this).timeStamp; }
+  initEvent(type: any, bubbles = false, cancelable = false) {
+    const s = eventOf(this);
+    if (s.dispatching) return;
+    s.type = toDOMString(type);
+    s.bubbles = !!bubbles;
+    s.cancelable = !!cancelable;
+    s.stop = s.stopNow = s.canceled = false;
+    s.target = null;
+  }
+}
+const isTrustedGetter = function isTrusted(this: any) {
+  return !!eventOf(this).trusted;
+};
+for (const [k, v] of [["NONE", 0], ["CAPTURING_PHASE", 1], ["AT_TARGET", 2], ["BUBBLING_PHASE", 3]] as [string, number][]) {
+  $defineProperty(Event, k, { value: v, enumerable: true });
+  $defineProperty(Event.prototype, k, { value: v, enumerable: true });
+}
+idlEnumerable(Event);
+setToStringTag(Event, "Event");
+
+class CustomEvent extends Event {
+  #detail: any;
+  constructor(type: any, init: any = undefined) {
+    if (arguments.length === 0) {
+      throw new $TypeError("Failed to construct 'CustomEvent': 1 argument required, but only 0 present.");
+    }
+    super(type, init);
+    this.#detail = init && init.detail !== undefined ? init.detail : null;
+  }
+  get detail() {
+    if (!(#detail in this)) illegal("CustomEvent");
+    return this.#detail;
+  }
+  initCustomEvent(type: any, bubbles = false, cancelable = false, detail: any = null) {
+    if (eventOf(this).dispatching) return;
+    this.initEvent(type, bubbles, cancelable);
+    this.#detail = detail;
+  }
+}
+idlEnumerable(CustomEvent);
+setToStringTag(CustomEvent, "CustomEvent");
+
+// a listener: {type, callback, capture, passive, once, removed}
+const targetListeners = new WeakMap<object, any[]>();
+
+function listenersOf(t: any): any[] {
+  let l = targetListeners.get(t);
+  if (!l) {
+    if (t === undefined || t === null) illegal("EventTarget");
+    l = [];
+    targetListeners.set(t, l);
+  }
+  return l;
+}
+
+function flattenOptions(o: any): any {
+  if (isObject(o)) {
+    return { capture: !!o.capture, once: !!o.once, passive: o.passive === undefined ? null : !!o.passive, signal: o.signal };
+  }
+  return { capture: !!o, once: false, passive: null, signal: undefined };
+}
+
+class EventTarget {
+  constructor() {
+    targetListeners.set(this, []);
+  }
+  addEventListener(type: any, callback: any, options: any = undefined) {
+    if (arguments.length < 2) {
+      throw new $TypeError("Failed to execute 'addEventListener' on 'EventTarget': 2 arguments required, but only " + arguments.length + " present.");
+    }
+    const ls = listenersOf(this === undefined ? host.global : this);
+    const o = flattenOptions(options);
+    type = toDOMString(type);
+    if (callback !== null && !isObject(callback)) {
+      throw new $TypeError("Failed to execute 'addEventListener' on 'EventTarget': The callback provided as parameter 2 is not an object.");
+    }
+    if (o.signal !== undefined && !isAbortSignal(o.signal)) {
+      throw new $TypeError("Failed to execute 'addEventListener' on 'EventTarget': member signal is not of type AbortSignal.");
+    }
+    if (o.signal && signalOf(o.signal).aborted) return;
+    if (callback === null) return;
+    for (const l of ls) {
+      if (l.type === type && l.callback === callback && l.capture === o.capture) return;
+    }
+    const l = { type, callback, capture: o.capture, passive: o.passive === null ? false : o.passive, once: o.once, removed: false };
+    ls.push(l);
+    if (o.signal) {
+      addAbortAlgorithm(o.signal, () => removeListener(ls, l));
+    }
+  }
+  removeEventListener(type: any, callback: any, options: any = undefined) {
+    if (arguments.length < 2) {
+      throw new $TypeError("Failed to execute 'removeEventListener' on 'EventTarget': 2 arguments required, but only " + arguments.length + " present.");
+    }
+    const ls = listenersOf(this === undefined ? host.global : this);
+    const capture = isObject(options) ? !!options.capture : !!options;
+    type = toDOMString(type);
+    for (const l of ls) {
+      if (l.type === type && l.callback === callback && l.capture === capture) {
+        removeListener(ls, l);
+        return;
+      }
+    }
+  }
+  dispatchEvent(event: any) {
+    const s = eventState.get(event);
+    if (!s) {
+      throw new $TypeError("Failed to execute 'dispatchEvent' on 'EventTarget': parameter 1 is not of type 'Event'.");
+    }
+    if (s.dispatching || !s.initialized) {
+      throw domException("Failed to execute 'dispatchEvent' on 'EventTarget': The event is already being dispatched.", "InvalidStateError");
+    }
+    s.trusted = false;
+    return dispatch(this === undefined ? host.global : this, event);
+  }
+}
+idlEnumerable(EventTarget);
+setToStringTag(EventTarget, "EventTarget");
+
+function removeListener(ls: any[], l: any) {
+  l.removed = true;
+  const i = ls.indexOf(l);
+  if (i >= 0) ls.splice(i, 1);
+}
+
+// dispatch: the DOM's dispatch over a path of one target (AT_TARGET: the capturing listeners, then the others)
+function dispatch(target: any, event: any): boolean {
+  const s = eventState.get(event);
+  s.dispatching = true;
+  s.target = target;
+  s.currentTarget = target;
+  s.phase = 2;
+  const ls = listenersOf(target).slice();
+  for (const pass of [true, false]) {
+    if (s.stop) break;
+    for (const l of ls) {
+      if (l.removed || l.capture !== pass || l.type !== s.type) continue;
+      if (l.once) removeListener(listenersOf(target), l);
+      if (l.passive) s.inPassive = true;
+      try {
+        const cb = l.callback;
+        if (typeof cb === "function") {
+          $apply(cb, target, [event]);
+        } else {
+          const h = cb.handleEvent;
+          if (typeof h !== "function") throw new $TypeError("'handleEvent' property of the event listener is not callable");
+          $apply(h, cb, [event]);
+        }
+      } catch (e) {
+        report(e);
+      }
+      s.inPassive = false;
+      if (s.stopNow) break;
+    }
+  }
+  s.dispatching = false;
+  s.phase = 0;
+  s.currentTarget = null;
+  s.stop = s.stopNow = false;
+  return !s.canceled;
+}
+
+// fire: a trusted event of the class (Event when none) dispatched at the target, init's members set
+function fire(target: any, type: string, init?: any, Cls: any = Event): boolean {
+  const e = new Cls(type, init);
+  eventState.get(e).trusted = true;
+  return dispatch(target, e);
+}
+
+// event handler attributes (onabort, onmessage...): a listener per target and name
+const handlers = new WeakMap<object, Record<string, any>>();
+
+function defineHandler(c: any, name: string) {
+  $defineProperty(c.prototype, "on" + name, {
+    get(this: any) {
+      const h = handlers.get(this);
+      return (h && h[name] && h[name].fn) || null;
+    },
+    set(this: any, v: any) {
+      let h = handlers.get(this);
+      if (!h) {
+        h = Object.create(null);
+        handlers.set(this, h);
+      }
+      const slot = h[name];
+      if (typeof v !== "function" && !isObject(v)) v = null;
+      if (slot) {
+        slot.fn = v;
+        return;
+      }
+      if (v === null) return;
+      const rec = { fn: v };
+      h[name] = rec;
+      const self = this;
+      EventTarget.prototype.addEventListener.call(this, name, function (this: any, e: any) {
+        const f = rec.fn;
+        if (typeof f === "function") {
+          const r = $apply(f, self, [e]);
+          if (r === false) e.preventDefault();
+        }
+      });
+    },
+    enumerable: true,
+    configurable: true,
+  });
+}
+
+// AbortSignal's state: aborted, reason, the algorithms, the dependents (AbortSignal.any's)
+const signalState = new WeakMap<object, any>();
+let constructingSignal = false;
+
+function isAbortSignal(v: any): boolean {
+  return isObject(v) && signalState.has(v);
+}
+
+function signalOf(v: any): any {
+  const s = signalState.get(v);
+  if (!s) illegal("AbortSignal");
+  return s;
+}
+
+function newSignal(): any {
+  constructingSignal = true;
+  try {
+    return new AbortSignal();
+  } finally {
+    constructingSignal = false;
+  }
+}
+
+function addAbortAlgorithm(signal: any, f: () => void) {
+  const s = signalOf(signal);
+  if (!s.aborted) s.algorithms.add(f);
+  return f;
+}
+
+function removeAbortAlgorithm(signal: any, f: () => void) {
+  signalOf(signal).algorithms.delete(f);
+}
+
+function abortReason(reason: any): any {
+  return reason === undefined ? domException("The operation was aborted.", "AbortError") : reason;
+}
+
+function signalAbort(signal: any, reason: any) {
+  const s = signalOf(signal);
+  if (s.aborted) return;
+  s.aborted = true;
+  s.reason = abortReason(reason);
+  const deps: any[] = [];
+  for (const ref of s.dependents) {
+    const d = ref.deref();
+    if (d && !signalOf(d).aborted) {
+      const ds = signalOf(d);
+      ds.aborted = true;
+      ds.reason = s.reason;
+      deps.push(d);
+    }
+  }
+  runAbortSteps(signal);
+  for (const d of deps) runAbortSteps(d);
+}
+
+function runAbortSteps(signal: any) {
+  const s = signalOf(signal);
+  const algs = [...s.algorithms];
+  s.algorithms.clear();
+  for (const a of algs) a();
+  fire(signal, "abort");
+}
+
+class AbortSignal extends EventTarget {
+  constructor() {
+    if (!constructingSignal) throw new $TypeError("Illegal constructor");
+    super();
+    signalState.set(this, { aborted: false, reason: undefined, algorithms: new Set(), dependents: [], sources: [], dependent: false });
+  }
+  get aborted() { return signalOf(this).aborted; }
+  get reason() { return signalOf(this).reason; }
+  throwIfAborted() {
+    const s = signalOf(this);
+    if (s.aborted) throw s.reason;
+  }
+  static abort(reason: any = undefined) {
+    const sig = newSignal();
+    const s = signalOf(sig);
+    s.aborted = true;
+    s.reason = abortReason(reason);
+    return sig;
+  }
+  static timeout(ms: any) {
+    const t = enforceRange(ms, Number.MAX_SAFE_INTEGER, "The 'milliseconds' argument");
+    const sig = newSignal();
+    $setTimeout(() => signalAbort(sig, domException("The operation timed out.", "TimeoutError")), t);
+    return sig;
+  }
+  static any(signals: any) {
+    const list = [...signals];
+    for (const x of list) {
+      if (!isAbortSignal(x)) throw new $TypeError("Failed to execute 'any' on 'AbortSignal': Failed to convert value to 'AbortSignal'.");
+    }
+    const sig = newSignal();
+    const s = signalOf(sig);
+    for (const x of list) {
+      if (signalOf(x).aborted) {
+        s.aborted = true;
+        s.reason = signalOf(x).reason;
+        return sig;
+      }
+    }
+    s.dependent = true;
+    for (const x of list) {
+      const xs = signalOf(x);
+      const sources = xs.dependent ? xs.sources.map((r: any) => r.deref()).filter((y: any) => y) : [x];
+      for (const src of sources) {
+        if (s.sources.some((r: any) => r.deref() === src)) continue;
+        s.sources.push(new WeakRef(src));
+        signalOf(src).dependents.push(new WeakRef(sig));
+      }
+    }
+    // a dependent signal is kept alive by its sources (WeakRef's held: the sources' strong list keeps it)
+    for (const r of s.sources) {
+      const src = r.deref();
+      if (src) (signalOf(src).keep ||= []).push(sig);
+    }
+    return sig;
+  }
+}
+defineHandler(AbortSignal, "abort");
+idlEnumerable(AbortSignal);
+setToStringTag(AbortSignal, "AbortSignal");
+
+class AbortController {
+  #signal: any;
+  constructor() {
+    this.#signal = newSignal();
+  }
+  get signal() {
+    if (!(#signal in this)) illegal("AbortController");
+    return this.#signal;
+  }
+  abort(reason: any = undefined) {
+    if (!(#signal in this)) illegal("AbortController");
+    signalAbort(this.#signal, reason);
+  }
+}
+idlEnumerable(AbortController);
+setToStringTag(AbortController, "AbortController");
+
+exported("DOMException", DOMException);
+exported("Event", Event);
+exported("CustomEvent", CustomEvent);
+exported("EventTarget", EventTarget);
+exported("AbortSignal", AbortSignal);
+exported("AbortController", AbortController);

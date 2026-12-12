@@ -34,8 +34,8 @@ _control/sqlite-get-last sqlite/basics sqlite-fault get-last
 _control/sqlite-safe-ignored sqlite/bigint sqlite-fault safe-ignored
 _check/sqlite-basics-self sqlite/basics sqlite-self
 _check/sqlite-files-self sqlite/files sqlite-self
-# JS10.7's (the serve samples): `fault NAME`: the sample run with ARBACE_BUN_FAULT=NAME, a fault of the driver's own for the
-# controls alone: canonicalize-headers (the server writes every field name in Go's canonical form, as a server that does
+# JS10.7's (the serve samples): `fault NAME`: the sample run with the driver's --fault NAME (the mode JS10.6's lines share), a fault
+# for the controls alone: canonicalize-headers (the server writes every field name in Go's canonical form, as a server that does
 # not keep names would: the raw-socket sample's bytes differ), drop-chunk-boundary (fetch's chunked decoder keeps each
 # chunk's CRLF in the data: the chunked bodies differ). Must fail.
 _control/wire-canonicalized-names serve/wire fault canonicalize-headers
@@ -46,3 +46,7 @@ _control/harness-not-linux proc/harness-answers options --platform darwin
 _control/exit-code-ignored proc/exit delete-line app/main.js exitCode=3
 _check/harness-answers-self proc/harness-answers self
 _check/exit-self proc/exit self
+# JS10.6's `fault NAME`: the sample run with the WHATWG classes' deliberate fault NAME (the driver's --fault): pull-before-start
+# (a ReadableStream's pull called before its start's promise settled), body-twice (a body readable twice): must fail
+_control/streams-pull-before-start web/streams fault pull-before-start
+_control/response-body-twice web/response fault body-twice

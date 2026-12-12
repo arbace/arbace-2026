@@ -595,7 +595,9 @@ export function SlowBuffer(size: number): any {
 }
 SlowBuffer.prototype = P;
 
-export function atob(input: any): string {
+// atob and btoa are the realm's (the WHATWG globals, JS10.6's, as Node's buffer.atob is globalThis.atob); the layer's below
+// only without them.
+function layerAtob(input: any): string {
   if (arguments.length === 0) throw argType("input", "of type string", undefined);
   const s = String(input).replace(/[\t\n\f\r ]/g, "");
   if (s.length % 4 === 1 || /[^A-Za-z0-9+/=]/.test(s) || /=[^=]/.test(s) || (s.length % 4 === 0 && /===$/.test(s))) {
@@ -607,7 +609,7 @@ export function atob(input: any): string {
   return bn.decode(new Uint8Array(bn.encode(s, "base64")), "latin1");
 }
 
-export function btoa(input: any): string {
+function layerBtoa(input: any): string {
   if (arguments.length === 0) throw argType("input", "of type string", undefined);
   const s = String(input);
   for (let i = 0; i < s.length; i++) {
@@ -620,6 +622,9 @@ export function btoa(input: any): string {
   }
   return bn.decode(new Uint8Array(bn.encode(s, "latin1")), "base64");
 }
+
+export const atob: (input: any) => string = (globalThis as any).atob ?? layerAtob;
+export const btoa: (input: any) => string = (globalThis as any).btoa ?? layerBtoa;
 
 export function isUtf8(input: any): boolean {
   if (!ArrayBuffer.isView(input) && !(input instanceof ArrayBuffer)) throw argType("input", "an instance of ArrayBuffer, Buffer, or TypedArray", input);
