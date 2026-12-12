@@ -4374,3 +4374,25 @@ Measured for JS12's `jsi-bun` and `jsi-bun-full` with `GOMAXPROCS=4` (13:36-13:3
 32-56 s wall at 47 s CPU and 0.42 GB peak; the essential subset 4.3-4.4 s at 7 s CPU and 0.42 GB (`:mem-gib` 0.5 each, within the
 crops tier's 3 GiB). `js/bun/test`'s selected files are JS11.1's record (its "As built"). No key moved.
 
+
+**As built: JS11.1** (queue 663, 2026-12-12; js111-1212 at 9a0904b9d, with JS10.5 merged at 0f4350490; merged cc3e3216e).
+`test/js/corpora.edn`'s `:bun` holds Bun's tree at bun-v1.4.5 (a7733435, tree 07b8065b; `bin/repr-js corpus list|check|fetch
+bun`): 537 eval files (JSS71) and 2,347 read files (every `*.test.*` under `test/` but jsc-stress's). `bin/jsi bun check`
+(`bin/lib/jsi/bun-check.bash`; `make jsi-bun-corpus-check`) runs each file as `bun test` in a fresh Bun driver process, its tree
+read-only at `/bun`, 4 at a time, 120 s and 4 GiB each, `GOMAXPROCS=1`, with `expectations.txt`'s lines for a Linux release build
+honoured as `scripts/runner.node.ts` reads them (none touches the selection). `arbace.js.check bun` (`arbace/js/buncheck.ae`)
+gives a row to each test, judged by its own expect calls through Arbace's bun:test, and a `(load)` row to each file; a failing
+file of `flaky-tests.txt` is `:bun-flaky`, a missing package of `test/package.json` `:npm`, skip and todo `:bun-own`, every other
+non-pass in a class of `divergences-bun.edn` (`:scope :check-bun`, which the samples' judge leaves out); a check holds each row to
+its result and class, its reason reported, not held; `--record` writes from a whole run alone, `--only LIST` holds the files run,
+`--judge` judges the last run again. Whole runs take 630 to 740 s wall (about 2,800 s of files) and peak at 2.97 GiB in one file.
+The record, taken after JS10.5: 18,683 rows (4,132 pass, 13,944 fail, 152 skip, 455 todo), 381 of 537 files loading;
+`:pending-js10.10` holds 13,373 rows, the layer's gaps (§17.3: empty at JS11.4), two thirds of them in one file,
+`js/web/fetch/body-stream.test.ts` (4,203 stop at TLS in `Bun.serve`, 4,680 at one status or count); the rest by area `bun/toml`
+705, `bun/http` 575, `bun/util` 524, `node/zlib` 424 (brotli), `web/encoding` 355, `node/crypto` 173, and the loads that need
+`node:http`, `node:tls`, `node:net`'s server, `node:vm`, `node:test` or Bun's exports (`concatArrayBuffers`, `$`,
+`ArrayBufferSink`); two `:unstable` timing tests held to their presence alone. The five families of §17.3 are ten `corpus-*`
+controls in `controls-bun.txt`, all held. The read and print levels add `bun` to `bin/repr-js check`'s default corpora: 2,344
+files read, printed `:full` and read again, the `.ts` strip 2,150 passing and 1 known (`headers.test.ts`' redeclared import, n/a),
+the 3 JSX files classed out; a run of some corpora is held to their counts alone. JS10.10's samples' judge and JS11.1's keep
+apart: the samples' classed-passing rule sees no `:check-bun` class.

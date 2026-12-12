@@ -1730,7 +1730,7 @@ js-corpus-test: ## the fetch and check on a fabricated repository, the front mat
 .PHONY: js-build js-check js-check-ts js-strip
 js-build: ## jsi, the JavaScript front end's driver, built from its Go forms by TamaGo's go alone into .tmp/repr-js/jsi (bin/repr-js build)
 	bin/repr-js build
-js-check: ## the read level and round trip over test262, QuickJS and Arbace's own JavaScript, judged by test262's metadata and the round trip, against test/js/read-results.edn; CORPUS=NAME one (bin/repr-js check)
+js-check: ## the read level and round trip over test262, QuickJS, Arbace's own JavaScript and Bun's test files (JS11.1), judged by test262's metadata and the round trip, against test/js/read-results.edn; CORPUS=NAME one (bin/repr-js check)
 	bin/repr-js check $(CORPUS)
 js-check-ts: ## JS2: TypeScript's compiler and conformance cases read, round tripped and judged by their error baselines, each .ts unit stripped by jsi and the mirror, equal, and read back by JS1, against test/js/ts-results.edn (bin/repr-js check typescript)
 	bin/repr-js check typescript
@@ -1819,6 +1819,9 @@ jsi-bun-check: ## JS10.1-JS10.10: the Bun samples (test/js/bun-apps: the notes s
 .PHONY: jsi-bun-check-essential
 jsi-bun-check-essential: ## JS10.10: the Bun layer's essential subset, test/js/essential-bun.txt (a row a family and bun:test's suite) with the controls whose subject it names, each row held to test/js/bun-results.edn; about 5 s (bin/jsi bun --check --essential)
 	bin/jsi bun --check --essential
+.PHONY: jsi-bun-corpus-check
+jsi-bun-corpus-check: ## JS11.1: Bun's own tests at eval, JSS71's 537 files of oven-sh/bun at bun-v1.4.5 each run by bun test on the Bun driver, one row a test, against test/js/check-bun.edn with test/js/controls-bun.txt's corpus-* controls; about 12 minutes on 4 jobs, 3 GiB a file; RECORD=1 records a whole run (bin/jsi bun check)
+	bin/jsi bun check $(if $(RECORD),--record)
 .PHONY: jsi-bun-go-test
 jsi-bun-go-test: ## JS10.7: the Bun host's HTTP/1.1 and WebSocket engine (go/arbace/js/bun/http) printed with its Go tests and run by go test, on loopback (bin/jsi bun --go-test)
 	bin/jsi bun --go-test
