@@ -318,3 +318,9 @@ _control/json5-vtab-escape own/bun-loaders2 layer-replace internal/json5.ts out%
 _control/xml-keeps-layout-text own/bun-loaders2 layer-replace internal/xml.ts if%20(WS_ONLY.test(t)%20&&%20f.hasChild)%20return; if%20(false)%20return;
 _control/loaders2-sqlite-rows own/bun-loaders2 replace app/main.mjs (1),%20(2),%20(3) (1),%20(2)
 _check/loaders2-self own/bun-loaders2 self
+# JS11.4o (ML-DSA, the raw key formats, Bun's Blob and its stream read whole, test/js/own/bun-mldsa-blob): mldsa-context-dropped,
+# sign's context not passed to ML-DSA (the context's signature verifies without it and not with it); blob-stream-not-whole,
+# Bun.readableStreamToText of a Blob's stream not taken whole (its promise still pending when it returns).
+_control/mldsa-context-dropped own/bun-mldsa-blob layer-replace node/crypto.ts ck.mldsaSign(mldsaLevel(s.kind),%20s.h.seed,%20data,%20ctx) ck.mldsaSign(mldsaLevel(s.kind),%20s.h.seed,%20data,%20new%20Uint8Array(0))
+_control/blob-stream-not-whole own/bun-mldsa-blob layer-replace bun/sink.ts typeof%20blobStreamBytes%20===%20"function"%20?%20blobStreamBytes(s)%20:%20undefined undefined
+_check/mldsa-blob-self own/bun-mldsa-blob self

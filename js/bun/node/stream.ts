@@ -866,6 +866,36 @@ for (const [name, get] of Object.entries({
   return r;
 };
 
+// Readable.fromWeb (JS11.4o; webstreams.md's "stream.Readable.fromWeb"): a Readable over a ReadableStream's reader, each read one
+// read of the reader, destroy the reader's cancel with the error (the source's cancel), the reader's error the Readable's
+(Readable as any).fromWeb = function fromWeb(readableStream: any, options?: any) {
+  if (webStreamState(readableStream) === undefined) throw argType("readableStream", "an instance of ReadableStream", readableStream);
+  if (options !== undefined && (options === null || typeof options !== "object")) throw argType("options", "of type object", options);
+  const { highWaterMark, encoding, objectMode = false, signal } = options ?? {};
+  const reader = readableStream.getReader();
+  let closed = false;
+  const r = new (Readable as any)({
+    highWaterMark, encoding, objectMode, signal,
+    read() {
+      reader.read().then(({ done, value }: any) => {
+        if (done) r.push(null);
+        else r.push(value);
+      }, (e: any) => r.destroy(e));
+    },
+    destroy(err: any, cb: any) {
+      if (closed) return cb(err);
+      reader.cancel(err).then(() => cb(err), (e: any) => cb(e ?? err));
+    },
+  });
+  reader.closed.then(() => {
+    closed = true;
+  }, (e: any) => {
+    closed = true;
+    r.destroy(e);
+  });
+  return r;
+};
+
 (Readable as any).isDisturbed = function (s: any) {
   const w = webStreamState(s);
   if (w) return w.disturbed;

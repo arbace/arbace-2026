@@ -7,6 +7,10 @@ import web from "arbace:native/web";
 
 const BlobC = web.get("Blob");
 const ResponseC = web.get("Response");
+// a Blob's stream not yet read is taken whole at once (JS11.4o: Bun's ByteBlobLoader, the WHATWG layer's seam), so its readers'
+// promises are already settled when they return
+const blobStreamBytes = web.get("$blobStreamBytes");
+const wholeNow = (s: any): Uint8Array | undefined => (typeof blobStreamBytes === "function" ? blobStreamBytes(s) : undefined);
 
 const encoder = new TextEncoder();
 
@@ -14,9 +18,9 @@ const encoder = new TextEncoder();
 function bytesOf(v: any): Uint8Array | undefined {
   if (typeof v === "string") return encoder.encode(v);
   if (v instanceof ArrayBuffer || (typeof SharedArrayBuffer !== "undefined" && v instanceof SharedArrayBuffer)) {
-    return new Uint8Array(v);
+    return v.byteLength === 0 ? new Uint8Array(0) : new Uint8Array(v);
   }
-  if (ArrayBuffer.isView(v)) return new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  if (ArrayBuffer.isView(v)) return v.byteLength === 0 ? new Uint8Array(0) : new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
   return undefined;
 }
 
@@ -172,11 +176,15 @@ async function allBytes(stream: any): Promise<Uint8Array> {
 
 export async function readableStreamToBytes(stream: any): Promise<Uint8Array> {
   needStream(stream);
+  const w = wholeNow(stream);
+  if (w !== undefined) return w;
   return allBytes(stream);
 }
 
 export async function readableStreamToArrayBuffer(stream: any): Promise<ArrayBuffer> {
   needStream(stream);
+  const w = wholeNow(stream);
+  if (w !== undefined) return w.buffer as ArrayBuffer;
   return (await allBytes(stream)).buffer as ArrayBuffer;
 }
 
@@ -200,6 +208,8 @@ async function allText(stream: any): Promise<string> {
 
 export async function readableStreamToText(stream: any): Promise<string> {
   needStream(stream);
+  const w = wholeNow(stream);
+  if (w !== undefined) return new TextDecoder().decode(w);
   return allText(stream);
 }
 
@@ -210,6 +220,8 @@ export async function readableStreamToJSON(stream: any): Promise<any> {
 
 export async function readableStreamToBlob(stream: any): Promise<any> {
   needStream(stream);
+  const w = wholeNow(stream);
+  if (w !== undefined) return new BlobC([w]);
   return new BlobC([await allBytes(stream)]);
 }
 
