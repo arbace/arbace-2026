@@ -19,3 +19,5 @@ _control/quad-swap-channels quad args --swap-channels
 _control/quad-storage-kept quad storage storage-kept.tsv
 _control/quad-no-input quad input input-none.txt
 _check/quad quad self
+_control/clock-shift clock shift 1
+_check/clock clock self
