@@ -28,6 +28,7 @@
 ["node/stream" :pass ""]
 ["node/string-decoder" :pass ""]
 ["node/timers" :pass ""]
+["node/tls" :pass ""]
 ["node/url" :pass ""]
 ["node/util" :pass ""]
 ["node/zlib" :pass ""]

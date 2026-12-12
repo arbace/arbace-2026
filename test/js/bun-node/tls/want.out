@@ -1,0 +1,10 @@
+true true true true
+true
+true
+TLSv1.2 TLSv1.3 auto 3 600
+true
+connect ERR_BUILTIN_NOT_PROVIDED
+createServer ERR_BUILTIN_NOT_PROVIDED
+createSecureContext ERR_BUILTIN_NOT_PROVIDED
+checkServerIdentity ERR_BUILTIN_NOT_PROVIDED
+getCiphers ERR_BUILTIN_NOT_PROVIDED

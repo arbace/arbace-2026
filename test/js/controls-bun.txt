@@ -102,3 +102,7 @@ _control/tls-wrong-ca serve/tls replace main.js const%20TRUST%20=%20validCert; c
 _control/body-direct-write-dropped serve/body replace main.js controller.write(p); controller.write(p.slice(1));
 _check/tls-self serve/tls self
 _check/body-self serve/body self
+# JS10.11 (node:tls): node-tls-roots-newline, the node:tls sample asking each root to end in a newline (rootCertificates' PEMs end
+# at their END line, as Node's do).
+_control/node-tls-roots-newline node/tls replace app/main.mjs p.endsWith("\n-----END%20CERTIFICATE-----") p.endsWith("\n-----END%20CERTIFICATE-----\n")
+_check/node-tls-self node/tls self
