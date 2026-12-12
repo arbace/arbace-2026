@@ -30,6 +30,9 @@
             whole, one of an eval class's ID equal to it (test/js/divergences-eval.edn beside it); every row whose
             result or reason differs from the eval record (test/js/check-eval.edn) listed in WORK/differ-eval.txt.
 
+    bun WORK TREE RECORD CLASSES MODE [only]
+            JS11.1: Bun's own tests at eval, judged by their own expect calls (arbace.js.buncheck, doc/js/SPEC.md §17.3).
+
   No engine: the cases' verdicts are their own, jsi's outcomes the only run."
   (:require [arbace.string :as str]))
 
@@ -391,4 +394,6 @@
     "selfcheck" (apply selfcheck args)
     "eval" (apply eval-check args)
     "aot" (binding [*aot* true] (apply eval-check args))
+    ;; JS11.1: Bun's own tests (arbace.js.buncheck)
+    "bun" (do (require 'arbace.js.buncheck) (apply (resolve 'arbace.js.buncheck/bun) args))
     (do (println (str "arbace.js.check: unknown verb " verb)) (System/exit 2))))

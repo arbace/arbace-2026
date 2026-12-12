@@ -62,7 +62,8 @@
   (let [record (= mode "record")
         rows (vec (sort-by first (for [[id res reason] (tsv (str work "/rows.tsv"))]
                                    [id (keyword res) (or reason "")])))
-        classes (if (exists? classes-path) (read-string (slurp-text classes-path)) [])
+        ;; (JS11.1's classes, :scope :check-bun, are Bun's own tests': arbace.js.buncheck's)
+        classes (remove #(= :check-bun (:scope %)) (if (exists? classes-path) (read-string (slurp-text classes-path)) []))
         essential (= mode "essential")
         ctl (tsv (str work "/controls.tsv"))
         ctl (vec (for [c ctl] (if (= "classed" (second c)) (classed-control classes rows c) c)))

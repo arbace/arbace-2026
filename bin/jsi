@@ -85,6 +85,10 @@
 #                                              JS10.1: the Bun samples (test/js/bun-apps, jsi's own test/js/own/bun-*), judged by
 #                                              their statements, with test/js/controls-bun.txt, against test/js/bun-results.edn
 #                                              (JS10.6: and the WHATWG classes' samples, test/js/whatwg, rows web/NAME; --fault NAME)
+#   bin/jsi bun check [--record] [--only LIST] [--jobs N] [--judge]
+#                                              JS11.1: Bun's own tests, JSS71's selection of test/js/corpora.edn's :bun, each file run
+#                                              by `bun test` on the Bun driver in its sandbox, judged by its own expect calls, with
+#                                              test/js/controls-bun.txt's corpus-* lines, against test/js/check-bun.edn (bin/lib/jsi/bun-check.bash)
 #   bin/jsi program DIR [--out FILE]           JS9.5: a JavaScript or TypeScript program (DIR/program.edn, DIR/js/) built by js2g into
 #                                              one static executable, rt and the machine linked in (bin/lib/jsi/program.bash)
 #   bin/jsi program --check [--record]         JS9.5: the samples of test/js/programs/ built and run, each judged by its stated output,
@@ -128,7 +132,8 @@ case $verb in
   wasm) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
         . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/shim.bash"; . "$root/bin/lib/jsi/page.bash"
         . "$root/bin/lib/jsi/wasm.bash"; jsi_wasm_main "$@" ;;
-  bun) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/bun.bash"; bun_main "$@" ;;
+  bun) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/bun.bash"
+       if [ "${1:-}" = check ]; then shift; . "$root/bin/lib/jsi/bun-check.bash"; bun_corpus_main "$@"; else bun_main "$@"; fi ;;
   program) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
              . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/aot.bash"; . "$root/bin/lib/jsi/program.bash"; . "$root/bin/lib/jsi/bun.bash"
              . "$root/bin/lib/jsi/program-bun.bash"; jsi_program_main "$@" ;;

@@ -194,7 +194,47 @@
    :entry-kind :esm
    :license "MIT (package.json; LICENSE in the repository)"
    :levels []
-   :until "JS7.7"}]
+   :until "JS7.7"}
+
+  ;; JS11.1 (doc/js/SPEC.md §17.2, §17.3; JSS71, JSS72, JSS76-JSS79, the user 2026-12-12): Bun's tests, read in place from the store,
+  ;; never committed (JSS68 (a)'s rule). :select is two lists: :eval, JSS71 (a)'s in-process directories, each file run by `bin/jsi bun
+  ;; check` on Arbace's Bun driver (bin/lib/jsi/bun-check.bash, judged by arbace.js.check bun); :read, every test file of the tree but
+  ;; js/bun/jsc-stress's (JSS78 (a)), the read and print levels' cases of `bin/repr-js check bun`. The files the eval level reads beside:
+  ;; harness.ts, preload.ts, tsconfig.json, bunfig.toml, package.json (its dependencies: JSS77 (a)'s :npm class), expectations.txt and
+  ;; flaky-tests.txt (Bun's own runner's rules, scripts/runner.node.ts at the pin), the tests' fixtures beside them and the 38
+  ;; node_modules fixtures in place; src/js/internal-for-testing.ts is never read (the tsconfig's alias; bun:internal-for-testing is
+  ;; the layer's builtin). :jsx: the files that hold JSX (parked, JSS1), classed out of the read level.
+  {:id :bun
+   :what "oven-sh/bun at the tag bun-v1.4.5: its test/ (Bun's tests, judged by their own expect calls through Arbace's bun:test)"
+   :repo "https://github.com/oven-sh/bun.git"
+   :tag "bun-v1.4.5"
+   :commit "a7733435cf40429e3b35c36072769df2052b80f1"
+   :tree "07b8065b8d89d64ac30b2bb326b3a18b43450efc"
+   :commit-date "2026-11-19T07:40:45Z"
+   :fetch "shallow (git fetch --depth 1 of the commit), the whole tree"
+   :select {:eval ["test/js/bun/{test,sqlite,io,glob,cookie,http,util,toml,resolve}/**/*.test.{ts,js,mjs,cjs,mts}"
+                   "test/js/web/{fetch,url,encoding,timers,streams,request,abort,crypto,console,util}/**/*.test.{ts,js,mjs,cjs,mts}"
+                   "test/js/node/{path,url,util,events,assert,fs,string_decoder,timers,stream,os,zlib,crypto}/**/*.test.{ts,js,mjs,cjs,mts}"
+                   "test/js/deno/**/*.test.{ts,js,mjs,cjs,mts}"]
+            :read ["test/**/*.test.{ts,tsx,mts,cts,js,jsx,mjs,cjs} but test/js/bun/jsc-stress/"]
+            :beside ["test/harness.ts" "test/preload.ts" "test/tsconfig.json" "test/bunfig.toml" "test/package.json"
+                     "test/expectations.txt" "test/flaky-tests.txt"]}
+   :count {:eval 537 :read 2347 "test/**/*.test.*" 2350 "test/js/bun/jsc-stress/**/*.test.*" 3}
+   :jsx ["test/js/bun/util/inspect.test.js" "test/regression/issue/14515.test.tsx" "test/js/bun/stream/direct-readable-stream.test.tsx"]
+   :license {:bun "MIT (LICENSE.md: Bun's tests)"
+             "test/js/node/test/" "MIT (Node.js's own tests, Joyent, Inc. and other Node contributors)"
+             "test/js/node/test/fixtures/wpt/" "BSD-3-Clause (web-platform-tests contributors)"
+             "test/js/node/test/fixtures/test426/" "BSD-3-Clause (Ecma International)"
+             "test/js/deno/" "MIT (the Deno authors, from denoland/deno at a68eb3fc)"
+             "test/js/bun/test/spyMatchers.test.ts" "MIT (Meta Platforms, from Jest)"
+             "test/js/bun/glob/{match,scan}.test.ts, test/js/bun/util/wrapAnsi.npm.test.ts" "MIT (their headers)"
+             "test/js/node/util/*, test/js/node/crypto/crypto-rsa.test.js" "MIT (Joyent, Inc. and other Node contributors)"
+             "test/cli/format/*/" "MIT (prettier, oxfmt, sort-imports, tailwind)"
+             "test/cli/check/typescript-go/" "Apache-2.0"
+             "test/js/bun/jsc-stress/" "BSD-2-Clause, derived from WebKit's JSTests: never read (JSS78 (a))"}
+   :levels [:read :print :eval :aot]
+   :until "JS11"}
+]
 
  :roots
  {:gomodcache "$(go env GOMODCACHE) of TamaGo's go (GOMODCACHE when set), read-only"}}

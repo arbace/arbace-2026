@@ -1,0 +1,249 @@
+(ns arbace.js.buncheck
+  "Bun's own tests' judge (doc/js/SPEC.md §17.2's JS11.1, §17.3; queue 663), arbace.js.check's verb bun:
+
+    bun WORK TREE RECORD CLASSES MODE [only]
+            WORK/files.tsv's files (bin/lib/jsi/bun-check.bash's plan: PATH under test/, run or the expectations.txt line that
+            takes it out) judged by their own runs' reports (WORK/runs/ID/report, a line a test: test/PATH > describe > name
+            <TAB>pass|fail|skip|todo<TAB>REASON, and a (load) line a file; Arbace's bun:test's, its verdict the test's own expect
+            calls): one row a test, [ID RESULT REASON], ID the path under test/ and the test's describe path and name (a
+            repeated name numbered in its file's order, `#2`), and one row a file for its load (`PATH > (load)`; a file whose
+            report has none, a crash or a cap, fails it with the status). A file taken out by expectations.txt (Bun's own rule)
+            is one (load) row :skip, its line the reason. REASON normalized (the report's lines joined by ` | `, times, ports and
+            temporary paths masked, at most 200 characters); a failure whose missing package is one of TREE/test/package.json's
+            dependencies is `npm: NAME` (JSS77 (a)); a failure of a file of TREE/test/flaky-tests.txt is `bun-flaky: ...`
+            (Bun's own list); a skip or a todo is `bun: skip`/`bun: todo` (the file's own condition). Every row not :pass in a
+            class of CLASSES (goi's format, the entries whose :scope is :check-bun: :ids, else :match on REASON); the controls
+            of WORK/controls.tsv (CID SUBJECT MODE DIR: the subject's rows from DIR's report, a _control/ held when they differ
+            from its own run's, a _check/ when they do not; other-report: another file's report as the subject's;
+            expectations-ignored: the file expectations.txt takes out, run, must fail; expectations-honoured: it must be
+            planned out). WORK/rows.tsv, WORK/summary.edn; MODE record: RECORD written from a whole run that holds; check: held
+            to RECORD (with only: the rows of the files run alone).
+
+  No engine and no Bun: the verdicts are the tests' own expect calls; Bun's runner's rules (scripts/runner.node.ts at the pin)
+  read for expectations.txt and flaky-tests.txt alone."
+  (:require [arbace.string :as str]))
+
+(set! *warn-on-reflection* true)
+
+(defn- slurp-text ^String [^String path]
+  (String. (java.nio.file.Files/readAllBytes (.toPath (java.io.File. path))) java.nio.charset.StandardCharsets/UTF_8))
+
+(defn- spit-text [^String path ^String s]
+  (let [f (java.io.File. path)] (when-let [d (.getParentFile f)] (.mkdirs d))
+    (with-open [o (java.io.FileOutputStream. f)] (.write o (.getBytes s java.nio.charset.StandardCharsets/UTF_8)))))
+
+(defn- exists? [^String path] (.exists (java.io.File. path)))
+
+(defn- lines [^String path] (if (exists? path) (remove #(= "" %) (str/split-lines (slurp-text path))) []))
+
+(defn- tsv [^String l] (vec (.split l "\t" -1)))
+
+(defn- file-id ^String [^String p] (.replace p "/" "_"))
+
+;; ---------------------------------------------------------------------------------------------------------------
+;; reasons
+
+(defn- vis
+  "control characters (a test's name or message may hold them) written as \\xNN, so that the record stays text"
+  ^String [^String s]
+  (str/replace s #"[\x00-\x08\x0b-\x1f\x7f]" (fn [^String c] (format "\\x%02x" (int (.charAt c 0))))))
+
+(defn- cap ^String [^String s] (if (> (count s) 240) (str (subs s 0 240) "...") s))
+
+(defn norm
+  "a report's REASON as recorded: its lines (the report writes a line end as \\n) joined by ` | `, the times, loopback ports and
+  temporary paths masked, at most 200 characters"
+  ^String [^String r]
+  (let [segs (remove str/blank? (map str/trim (.split (vis (str r)) "\\\\n")))
+        s (str/join " | " segs)
+        s (str/replace s #"\b\d+(\.\d+)?\s?ms\b" "Nms")
+        s (str/replace s #"(127\.0\.0\.1|localhost|\]|0\.0\.0\.0|::1):\d{2,5}\b" "$1:PORT")
+        s (str/replace s #"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}" "UUID")
+        s (str/replace s #"\b\d+\.\d{3,}\b" "N.N")
+        s (str/replace s #"/tmp/[^\s'\"`|,)\]}]*" "/tmp/...")]
+    (if (> (count s) 200) (str (subs s 0 200) "...") s)))
+
+(defn- npm-deps
+  "the package names of TREE/test/package.json's dependencies and devDependencies (JSS77 (a): none is in the tree)"
+  [tree]
+  (let [t (slurp-text (str tree "/test/package.json"))]
+    (set (for [k ["\"dependencies\"" "\"devDependencies\"" "\"optionalDependencies\""]
+               :let [i (.indexOf t ^String k)]
+               :when (>= i 0)
+               :let [a (.indexOf t "{" i) b (.indexOf t "}" a)]
+               [_ n] (re-seq #"\"([^\"]+)\"\s*:" (subs t (inc a) b))]
+           n))))
+
+(defn- package-of ^String [^String spec]
+  (let [ps (vec (.split spec "/"))]
+    (if (.startsWith spec "@") (str/join "/" (take 2 ps)) (first ps))))
+
+(defn- flaky
+  "test/flaky-tests.txt as Bun's runner reads it: a path a line (relative to the repository's root), its reason after #"
+  [tree]
+  (into {} (for [^String l (lines (str tree "/test/flaky-tests.txt"))
+                 :let [i (.indexOf l "#")
+                       p (str/trim (if (>= i 0) (subs l 0 i) l))]
+                 :when (seq p)]
+             [p (if (>= i 0) (str/trim (subs l (inc i))) "")])))
+
+(defn- missing-package [^String reason]
+  (when-let [[_ s] (re-find #"Cannot find (?:module|package) '([^']+)'" reason)]
+    s))
+
+(defn- classify
+  "a row's REASON as recorded: npm and Bun's flaky files named; a skip or todo the file's own"
+  [deps flakes path result ^String reason]
+  (case result
+    :pass ""
+    (:skip :todo) (str "bun: " (name result) (when (seq reason) (str " (" reason ")")))
+    (let [r (norm reason)
+          m (missing-package r)
+          fl (flakes (str "test/" path))]
+      (cond fl (cap (str "bun-flaky: " (if (> (count fl) 80) (str (subs fl 0 80) "...") fl) " | " r))
+            (and m (deps (package-of m))) (cap (str "npm: " (package-of m) " (JSS77 (a)): " r))
+            :else r))))
+
+;; ---------------------------------------------------------------------------------------------------------------
+;; a file's rows
+
+(defn- run-status [dir]
+  (let [s (str dir "/status")] (if (exists? s) (str/trim (slurp-text s)) "none")))
+
+(defn- load-failure
+  "the (load) row's REASON of a file whose report has none"
+  ^String [dir]
+  (let [st (run-status dir)
+        errs (lines (str dir "/err"))
+        err (first (remove str/blank? errs))]
+    (cond
+      (some #(.contains ^String % "fatal error: out of memory") errs)
+      "the run's memory cap (ulimit -v 4 GiB) stopped the file: out of memory"
+      (= st "124") "the sandbox's wall cap (120 s) stopped the file"
+      (= st "152") "the sandbox's CPU cap (120 s) stopped the file"
+      :else (str "no report: status " st (when err (str ": " (norm err)))))))
+
+(defn file-rows
+  "the rows of the file at PATH (under test/) from the run in DIR: [ID RESULT RAW-REASON]"
+  [path dir]
+  (let [prefix (str "test/" path " > ")
+        seen (java.util.HashMap.)
+        rs (vec (for [l (lines (str dir "/report"))
+                      :let [[nm res reason] (tsv l)]
+                      :when (and res (.startsWith ^String nm prefix))]
+                  (let [k (vis (subs nm (count prefix)))
+                        n (inc (or (.get seen k) 0))]
+                    (.put seen k n)
+                    [(str path " > " k (when (> n 1) (str " #" n))) (keyword res) (or reason "")])))
+        load-id (str path " > (load)")]
+    (if (some #(= load-id (first %)) rs)
+      rs
+      (into [[load-id :fail (load-failure dir)]] rs))))
+
+;; ---------------------------------------------------------------------------------------------------------------
+;; the record
+
+(defn- class-of [classes [id result reason]]
+  (or (some (fn [c] (when (some #{id} (:ids c)) (:id c))) classes)
+      (some (fn [c] (when (some #(re-find (re-pattern %) (str reason)) (:match c)) (:id c))) classes)))
+
+(defn- record-text [rows]
+  (str ";; Bun's own tests at eval (doc/js/SPEC.md §17.2's JS11.1, §17.3; queue 663): JSS71 (a)'s selection of oven-sh/bun's test/ at\n"
+       ";; bun-v1.4.5 (test/js/corpora.edn's :bun), each file run by `bun test` on Arbace's Bun driver in its sandbox, each test judged by\n"
+       ";; its own expect calls through Arbace's bun:test: [ID RESULT REASON], ID the path under test/ and the test's describe path and\n"
+       ";; name (a repeated name numbered, #2), one (load) row a file; RESULT :pass, :fail, :skip or :todo (a skip or todo the file's own,\n"
+       ";; Bun's: n/a). Every row not :pass in a class of test/js/divergences-bun.edn (:scope :check-bun). Written by\n"
+       ";; `bin/jsi bun check --record` from a whole run that holds. Read with the Clojure reader.\n"
+       ";; (verdict own)\n"
+       "[\n" (apply str (for [[i r s] rows] (str "[" (pr-str i) " " r " " (pr-str s) "]\n"))) "]\n"))
+
+;; ---------------------------------------------------------------------------------------------------------------
+;; the judge
+
+(defn bun [work tree record-path classes-path mode & [only0]]
+  (let [only (when (seq only0) only0)
+        record (= mode "record")
+        files (map tsv (lines (str work "/files.tsv")))
+        deps (npm-deps tree)
+        flakes (flaky tree)
+        rows-of (fn [path dir] (vec (for [[id res reason] (file-rows path dir)]
+                                      [id res (classify deps flakes path res reason)])))
+        by-file (into {} (for [[p state] files]
+                           [p (if (= state "run")
+                                (rows-of p (str work "/runs/" (file-id p)))
+                                [[(str p " > (load)") :skip (str "expectations.txt: " (subs state (min (count state) 14)))]])]))
+        rows (vec (sort-by first (mapcat val by-file)))
+        classes (filter #(= :check-bun (:scope %)) (if (exists? classes-path) (read-string (slurp-text classes-path)) []))
+        cls (into {} (for [r rows :when (not= :pass (second r))] [(first r) (class-of classes r)]))
+        unclassed (vec (for [r rows :when (and (not= :pass (second r)) (nil? (cls (first r))))] r))
+        dup (- (count rows) (count (distinct (map first rows))))
+        ;; the controls
+        exp-lines (set (map #(first (tsv %)) (lines (str work "/expectations.tsv"))))
+        ctl (vec (for [l (lines (str work "/controls.tsv"))
+                       :let [[cid subj m dir] (tsv l)
+                             check? (.startsWith ^String cid "_check/")
+                             strip (fn [rs] (set (map (juxt first second) rs)))]]
+                   (if (.startsWith ^String dir "BROKEN")
+                     [cid "BROKEN" dir]
+                     (let [own (by-file subj)
+                           got (case m
+                                 "other-report" (let [[op] (filter #(= (str work "/runs/" (file-id %)) dir) (keys by-file))]
+                                                  (when op (mapv (fn [[i r s]] [(str subj (subs i (count op))) r s]) (by-file op))))
+                                 "expectations-ignored" (rows-of subj dir)
+                                 "expectations-honoured" nil
+                                 (rows-of subj dir))
+                           differs (case m
+                                     ;; Bun says the file fails here: run, it must fail (or not load)
+                                     "expectations-ignored" (or (not= "0" (run-status dir)) (some #(= :fail (second %)) got))
+                                     "expectations-honoured" (not (some #(.contains ^String subj ^String %) exp-lines))
+                                     (or (nil? own) (not= (strip own) (strip got))))
+                           held (if check? (not differs) differs)]
+                       [cid (if held "held" "BROKEN")
+                        (str m " " subj ": " (if differs "differs from its own run" "as its own run")
+                             (when (and (nil? own) (not (#{"expectations-ignored" "expectations-honoured"} m))) " (the subject was not run)"))]))))
+        broken (remove #(= "held" (second %)) ctl)
+        tests (remove #(.endsWith ^String (first %) " > (load)") rows)
+        loads (filter #(.endsWith ^String (first %) " > (load)") rows)
+        count-res (fn [rs] (into (sorted-map) (frequencies (map second rs))))
+        summary {:files (count files) :run (count (filter #(= "run" (second %)) files))
+                 :loaded (count (filter #(= :pass (second %)) loads))
+                 :tests (count-res tests) :rows (count rows)
+                 :by-class (into (sorted-map) (frequencies (remove nil? (vals cls))))
+                 :unclassed (count unclassed)
+                 :controls (count ctl) :controls-held (count (filter #(= "held" (second %)) ctl))}
+        ok (and (empty? unclassed) (empty? broken) (zero? dup))]
+    (spit-text (str work "/rows.tsv") (apply str (for [[i r s] rows] (str i "\t" (name r) "\t" s "\t" (or (cls i) "") "\n"))))
+    (spit-text (str work "/summary.edn") (with-out-str (prn summary)))
+    (doseq [r (take 30 unclassed)] (println (str "jsi bun check: UNCLASSED " (pr-str r))))
+    (when (> (count unclassed) 30) (println (str "jsi bun check: ... and " (- (count unclassed) 30) " more unclassed (" work "/rows.tsv)")))
+    (when (pos? dup) (println (str "jsi bun check: " dup " repeated row IDs")))
+    (doseq [[cid h why] ctl] (println (str "jsi bun check: control " h " " cid ": " why)))
+    (println (str "jsi bun check: " (pr-str summary)))
+    (cond
+      record (if (and ok (nil? only))
+               (do (spit-text record-path (record-text rows)) (println (str "jsi bun check: recorded " record-path)))
+               (do (println "jsi bun check: not recorded: the check fails (or the run is not whole)") (System/exit 1)))
+      (not ok) (System/exit 1)
+      (not (exists? record-path)) (do (println (str "jsi bun check: no record " record-path " (--record writes it)")) (System/exit 1))
+      :else
+      (let [want0 (read-string (slurp-text record-path))
+            run-files (set (keys by-file))
+            file-of (fn [^String id] (subs id 0 (.indexOf id " > ")))
+            want (vec (filter #(or (nil? only) (run-files (file-of (first %)))) want0))
+            got rows
+            ;; a row is held to its result and its class; its REASON (a message with times, sizes, ports, random bytes) is
+            ;; reported when it differs, not held; a row of an :unstable class (a result that changes from run to run under jsi,
+            ;; JS10.10's to settle) is held to its presence alone
+            unstable (set (mapcat :ids (filter :unstable classes)))
+            held (fn [[i r s :as row]] (if (unstable i) [i] [i r (when (not= :pass r) (class-of classes row))]))
+            w (into {} (map (juxt first identity) want)) g (into {} (map (juxt first identity) got))
+            ids (sort (distinct (concat (keys w) (keys g))))
+            ds (for [id ids :when (not= (some-> (w id) held) (some-> (g id) held))] id)
+            rs (for [id ids :when (and (w id) (g id) (not (some #{id} ds)) (not= (w id) (g id)))] id)]
+        (when (seq rs)
+          (println (str "jsi bun check: " (count rs) " rows' reasons differ from the record (not held), e.g. " (pr-str (g (first rs))))))
+        (when (seq ds)
+          (doseq [id (take 60 ds)] (println (str "jsi bun check: differs from the record: " (pr-str (w id)) " now " (pr-str (g id)))))
+          (println (str "jsi bun check: " (count ds) " rows differ from " record-path))
+          (System/exit 1))))
+    (System/exit 0)))

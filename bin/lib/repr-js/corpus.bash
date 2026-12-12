@@ -11,6 +11,7 @@ bin/repr-js corpus list [ID...] the corpus's files as a TSV, .tmp/repr-js/lists/
                                 JS7.6: WGSL's specification, wgsl/*.bs and *.bnf), webgpu-samples (JS7.6: sample/**/*.wgsl),
                                 npm-dat.gui, npm-wgpu-matrix, npm-teapot, npm-stats.js (JS7.7: the samples' npm packages,
                                 each package's files but those never read)
+                                bun (JS11.1: Bun's test files, test/**/*.test.* but test/js/bun/jsc-stress's)
                                 (default: every one that is there). test262's rows: path, kind (test,
                                 fixture, harness), goals (sloppy,strict by default; strict: onlyStrict; sloppy: noStrict;
                                 module; raw), negative phase and type, async, features, flags; a file whose front matter could
@@ -40,11 +41,11 @@ USAGE
 corpus_store_name() {
   case $1 in
     test262) echo test262 ;; typescript-cases) echo typescript ;; typescript-baselines) echo typescript-baselines ;;
-    typescript-go) echo typescript-go ;; gpuweb) echo gpuweb ;; webgpu-samples) echo webgpu-samples ;;
+    typescript-go) echo typescript-go ;; gpuweb) echo gpuweb ;; webgpu-samples) echo webgpu-samples ;; bun) echo bun ;;
     *) return 1 ;;
   esac
 }
-corpus_ids="test262 typescript-cases typescript-baselines typescript-go quickjs arbace-own gpuweb webgpu-samples npm-dat.gui npm-wgpu-matrix npm-teapot npm-stats.js"
+corpus_ids="test262 typescript-cases typescript-baselines typescript-go quickjs arbace-own gpuweb webgpu-samples npm-dat.gui npm-wgpu-matrix npm-teapot npm-stats.js bun"
 corpus_lists=$root/.tmp/repr-js/lists
 
 corpus_valid() { case " $corpus_ids " in *" $1 "*) return 0 ;; *) echo "repr-js corpus: unknown corpus $1 (one of: $corpus_ids)" >&2; return 1 ;; esac; }
@@ -126,13 +127,16 @@ find_qjs() { ls tests/*.js repl.js examples/*.js; }
 # gpuweb's files: JS7.5's IDL sources (spec/index.bs, its sections) and JS7.6's WGSL grammar (wgsl/*.bs, *.bnf)
 find_gpuweb() { { ls spec/index.bs spec/sections/*.bs; find wgsl -maxdepth 1 -type f \( -name '*.bs' -o -name '*.bnf' \); } | LC_ALL=C sort; }
 find_wgsl() { find sample -name '*.wgsl'; }
+# Bun's test files (JS11.1, doc/js/SPEC.md §17.3): every test/**/*.test.{ts,tsx,mts,cts,js,jsx,mjs,cjs} but js/bun/jsc-stress's (JSS78 (a): WebKit's; no snapshot, no compressed
+# fixture), the read and print levels' cases
+find_bun() { find test -path test/js/bun/jsc-stress -prune -o -type f \( -name "*.test.ts" -o -name "*.test.tsx" -o -name "*.test.mts" -o -name "*.test.cts" -o -name "*.test.js" -o -name "*.test.jsx" -o -name "*.test.mjs" -o -name "*.test.cjs" \) -print; }
 # an npm package's files (JS7.7): every file but git's and those never read (teapot's image, listed by name only)
 corpus_find_npm() { find . -path ./.git -prune -o -type f -print | sed "s|^\./||" | grep -vxF -e "$(n=${JSC_NPM_NEVER[$1]:-}; echo "${n#package/}")" -e "__none__"; }
 
 corpus_list_one() {
   local id=$1 d st
   case $id in
-    test262|typescript-cases|typescript-baselines|typescript-go|gpuweb|webgpu-samples)
+    test262|typescript-cases|typescript-baselines|typescript-go|gpuweb|webgpu-samples|bun)
       st=$(corpus_store_name "$id"); d=$(jscorp_root "$st") || return 1
       case $id in
         gpuweb) corpus_list_generic "$id" "$d" find_gpuweb
@@ -142,6 +146,7 @@ corpus_list_one() {
         typescript-baselines) corpus_list_generic "$id" "$d" find_tsb ;;
         typescript-go) corpus_list_generic "$id" "$d" find_tsgo ;;
         webgpu-samples) corpus_list_generic "$id" "$d" find_wgsl ;;
+        bun) corpus_list_generic "$id" "$d" find_bun ;;
       esac ;;
     quickjs)
       d=$(jscorp_quickjs_root); [ -d "$d" ] || { echo "repr-js corpus: no QuickJS at $d (GOMODCACHE: modernc.org/ccorpus2 v1.6.0)" >&2; return 1; }
@@ -162,7 +167,7 @@ corpus_check_one() {
   case $1 in
     npm-*) jscorp_check_npm "${1#npm-}" ;;
     gpuweb) jscorp_check_gpuweb ;;
-    test262|typescript-cases|typescript-baselines|typescript-go|webgpu-samples) jscorp_check "$(corpus_store_name "$1")" ;;
+    test262|typescript-cases|typescript-baselines|typescript-go|webgpu-samples|bun) jscorp_check "$(corpus_store_name "$1")" ;;
     quickjs) jscorp_check_quickjs ;;
     arbace-own) jscorp_check_own ;;
   esac
@@ -171,7 +176,7 @@ corpus_check_one() {
 corpus_fetch_one() {
   case $1 in
     npm-*) echo "js corpora: $1 is placed by hand by its pin: ${JSC_NPM_URL[${1#npm-}]} into $(jscorp_store)/npm (a tarball into dl/, unpacked beside; a git dependency cloned at its commit), then bin/repr-js corpus check $1" ;;
-    test262|typescript-cases|typescript-baselines|typescript-go|webgpu-samples) jscorp_fetch "$(corpus_store_name "$1")" "${2:-}" ;;
+    test262|typescript-cases|typescript-baselines|typescript-go|webgpu-samples|bun) jscorp_fetch "$(corpus_store_name "$1")" "${2:-}" ;;
     gpuweb) jscorp_fetch gpuweb "${2:-}" && jscorp_check_gpuweb ;;
     quickjs|arbace-own) echo "js corpora: $1 is read in place: nothing to fetch" ;;
   esac

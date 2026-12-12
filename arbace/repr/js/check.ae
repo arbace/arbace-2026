@@ -169,11 +169,20 @@
   (let [m (read-string (js/slurp-text path))]
     (set (keys (:out-of-scope m)))))
 
+(defn- bun-jsx-files
+  "test/js/corpora.edn's :bun :jsx: Bun's test files that hold JSX (JS11.1)"
+  []
+  (let [f "test/js/corpora.edn"]
+    (if (.exists (java.io.File. f))
+      (set (:jsx (first (filter #(= :bun (:id %)) (:corpora (read-string (js/slurp-text f)))))))
+      #{})))
+
 (defn plan
   "WORK/cases.tsv: ID CORPUS PATH GOAL FILE EXPECT GROUP (EXPECT ok, a constructor, either (GROUP's first goal that reads),
   or control-mutated); WORK/classed.tsv: CORPUS PATH CLASS REASON. Each SPEC is CORPUS=ROOT=LIST."
   [work features & specs]
   (let [oos (features-scope features)
+        bun-jsx (bun-jsx-files)
         cases (java.util.ArrayList.)
         classed (StringBuilder.)
         ts-errors (StringBuilder.)
@@ -227,6 +236,15 @@
                             (add corpus path "module" file "either" gr) (add corpus path "script" file "either" gr))
                 (test-case))
               "files" (add corpus path kind path "ok" "")
+              ;; Bun's test files (JS11.1, doc/js/SPEC.md §17.3): TypeScript (.ts, .mts, .cts) in the goal ts, strict, a .ts or .mts
+              ;; stripped into a module whatever it holds (Bun loads TypeScript as ES modules: top-level await), a .cts as tsc decides; .mjs a module, .cjs a script, .js either (the module first,
+              ;; Bun's ES modules); JSX (.tsx, .jsx and the .js files test/js/corpora.edn's :bun :jsx names) classed out (JSS1)
+              "bun" (cond (or (#{"tsx" "jsx"} kind) (bun-jsx path))
+                          (.append classed (row corpus path "out-of-scope" "jsx: JSX parked (JSS1)"))
+                          (= kind "ts") (add corpus path "ts" file "ok" "" "strict" (when-not (.endsWith ^String path ".cts") "force"))
+                          (.endsWith ^String path ".mjs") (add corpus path "module" file "ok" "")
+                          (.endsWith ^String path ".cjs") (add corpus path "script" file "ok" "")
+                          :else (do (add corpus path "module" file "either" path) (add corpus path "script" file "either" path)))
               (if (and (= corpus "arbace-own") (= kind "case"))
                 (test-case)
                 (do (add corpus path "script" file "either" path) (add corpus path "module" file "either" path))))))))
@@ -615,7 +633,7 @@
                                                  (with-out-str (prn rec))))
                   ;; with TypeScript's strip, its refusals by unit (test/js/ts-strip-errors.edn: the REAP row's adapter classes each by
                   ;; its message, bin/repr-js reap-rows)
-                  (when (seq srows)
+                  (when (some #(= "typescript" (first %)) srows)
                     (js/spit-text "test/js/ts-strip-errors.edn" (strip-errors-text srows))
                     (println "repr-js check: recorded test/js/ts-strip-errors.edn"))
                   (println (str "repr-js check: recorded " record-path)))
@@ -623,10 +641,11 @@
             (and ok (not= record-path "-") (.exists (java.io.File. ^String record-path)))
             (let [want (read-string (js/slurp-text record-path))
                   run (set (keys (:by-corpus rec)))
-                  ;; a run of some corpora is held to their counts alone
-                  want (if (= run (set (keys (:by-corpus want)))) want
-                           (assoc rec :by-corpus (select-keys (:by-corpus want) run)))]
-              (when (not= want rec)
+                  whole (= run (set (keys (:by-corpus want))))
+                  ;; a run of some corpora is held to their counts by corpus alone (:classed, :known and :strip count every corpus)
+                  want (if whole want {:by-corpus (select-keys (:by-corpus want) run)})
+                  got (if whole rec {:by-corpus (:by-corpus rec)})]
+              (when (not= want got)
                 (println (str "repr-js check: the counts differ from " record-path ": " (pr-str want)))
                 (System/exit 1))))
       (System/exit (if ok 0 1)))))

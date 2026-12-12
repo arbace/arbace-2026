@@ -9,7 +9,7 @@
 check_usage() {
   cat >&2 <<'USAGE'
 bin/repr-js check [CORPUS...] [--record] [--jobs N] [--keep] [--work DIR]
-                                the round trip over the corpora (default test262 quickjs arbace-own): every case read by jsi,
+                                the round trip over the corpora (default test262 quickjs arbace-own bun): every case read by jsi,
                                 its positions woven with its layer, printed :full byte for byte, written as .ae text and read
                                 back to the same forms, printed :lines and read again to the same forms; a negative test of
                                 test262 rejected with its constructor; the out-of-scope features classed (test/js/features.edn),
@@ -98,7 +98,7 @@ check_main() {
       if [ ${#corpora[@]} -gt 0 ]; then
         [ -z "$record" ] || [ "${corpora[*]}" = typescript ] || { echo "repr-js check: --record records every corpus (or typescript alone): give none" >&2; exit 2; }
       else
-        corpora=(test262 quickjs arbace-own)
+        corpora=(test262 quickjs arbace-own bun)
       fi
       # TypeScript's cases are a check of their own (JS2, doc/js/SPEC.md §9): their record and known file apart
       local ts=
@@ -116,6 +116,8 @@ check_main() {
         case $a in
           test262) specs+=("test262=$(jscorp_root test262)=$lists/test262.tsv") ;;
           quickjs) specs+=("quickjs=$(jscorp_quickjs_root)=$lists/quickjs.tsv") ;;
+          # Bun's test files (JS11.1): every test file of its tree but jsc-stress's, read in place
+          bun) specs+=("bun=$(jscorp_root bun)=$lists/bun.tsv") ;;
           arbace-own)
             # its files are in two places: the checkout's shim and own cases (test/js/own), and Go's wasm_exec.js
             mkdir -p "$work.lists"
@@ -131,7 +133,7 @@ check_main() {
               > "$work.lists/ts-cases.txt"
             "$(jsi_exe)" ts-units "$tsroot" "$work.lists/ts-cases.txt" "$work.lists/units" > "$work.lists/ts-units.tsv"
             specs+=("typescript=$blroot/tests/baselines/reference=$work.lists/ts-units.tsv") ;;
-          *) echo "repr-js check: unknown corpus $a (test262, quickjs, arbace-own, typescript)" >&2; exit 2 ;;
+          *) echo "repr-js check: unknown corpus $a (test262, quickjs, arbace-own, bun, typescript)" >&2; exit 2 ;;
         esac
       done
       check_run "$work" "$jobs" "$keep" "$record" "${specs[@]}" ;;
