@@ -1,0 +1,14 @@
+;; The AOT level's classes (doc/js/SPEC.md §14.3; JS9.3, queue 663): every row of test/js/check-aot.edn that does not pass falls
+;; into one, the first whose :match finds its REASON. An entry {:id ID :eval true} is the eval level's class of that ID, as
+;; test/js/divergences-eval.edn holds it (its :kind, :why, :decided and :match): the AOT level runs eval's runs, so a run eval's
+;; classes hold for a reason of the run's own (the specification's extension, QuickJS's tests' n/a asserts, Temporal's skips)
+;; holds for the same reason compiled. An AOT-only class names its reason here. Read with the Clojure reader.
+[
+ {:id :js6t :eval true}
+ {:id :caller-extension :eval true}
+ {:id :quickjs-front-matter :eval true}
+ {:id :quickjs-error-stack :eval true}
+ {:id :quickjs-refcount :eval true}
+ {:id :quickjs-line-column :eval true}
+ {:id :quickjs-lastindex-trail :eval true}
+]

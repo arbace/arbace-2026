@@ -18,6 +18,13 @@
 #                                         (test/...) alone, judged, not held to the record; --essential (JS4.6): the IDs of
 #                                         test/js/essential-eval.txt alone (every one planned), with the controls, each row
 #                                         :pass and equal to its row in the record (JS12's gate fragment)
+#   check --aot [--record] [--only LIST] [--shard N] [--builds N] [--work DIR]
+#                                         JS9.3: the AOT level (bin/lib/jsi/aot.bash): the eval level's plan run by AOT
+#                                         programs, shards of N runs (default 150) each built by js2g and TamaGo's go (BUILDS at
+#                                         a time, 1 or 2, default 2), run and removed, the harness files compiled once into
+#                                         packages of their own; judged by arbace.js.check aot (eval's verdict, then the AOT
+#                                         rule: a run with a function of a unit known at build on the machine fails), with
+#                                         test/js/controls-aot.txt, test/js/divergences-aot.edn, against test/js/check-aot.edn
 #
 # The directories (§11.7.4's, every one since JS4.6, and RegExp's beside them): test262's test/language, the built-ins'
 # (below: the core built-ins', test/annexB/language and test/annexB/built-ins' Array, Function, Object, String, escape and
@@ -41,7 +48,7 @@
 # retried alone under JSI_CHECK_RUN_CPU, 60 s), out.tsv, results.edn, summary.txt.
 # Out of every key: bin/lib/jsi/ is the crop's script library.
 
-jsi_check_usage() { sed -n '4,21p' "$root/bin/lib/jsi/check.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+jsi_check_usage() { sed -n '4,28p' "$root/bin/lib/jsi/check.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 declare -F jscorp_root >/dev/null || . "$root/bin/lib/repr-js/corpora.bash"
 declare -F jsi_build >/dev/null || . "$root/bin/lib/repr-js/build.bash"
@@ -262,39 +269,7 @@ jsi_check() {
   # work, never committed; JS5.2a: an async test whose $DONE prints nothing, a file of the work evaluated before it, and one
   # whose job queue is never drained; JS5.7: a module test run as a sloppy script; JS5.8: a test run with DisposeResources in
   # the order the resources were added)
-  : > "$work/ctl-runs.tsv"
-  awk '!/^#/ && NF >= 3 && ($3 == "no-include" || $3 == "strict" || $3 == "shared" || $3 == "assert-changed" || $3 == "nodone" || $3 == "nodrain" || $3 == "dispose-forward" || $3 == "script") { print $1 "\t" $2 "\t" $3 "\t" $4 }' \
-    "$root/test/js/controls-eval.txt" 2>/dev/null |
-    while IFS=$'\t' read -r cid subj mode arg; do
-      if [ "$mode" = assert-changed ]; then
-        local src copy
-        src=$(awk -F'\t' -v s="$subj" '$1 == s { print $3 }' "$work/plan.tsv")
-        [ -n "$src" ] || continue
-        copy=$work/ctl/${cid//\//_}.js
-        mkdir -p "$work/ctl"
-        # the first line that calls assert (`assert(ACTUAL, EXPECTED...)` at a line's start, not the function's
-        # definition): EXPECTED becomes "changed:" + EXPECTED, a string no actual value of the test equals
-        awk 'done == 0 && /^[ \t]*assert\(/ && index($0, ", ") > 0 { i = index($0, ", "); $0 = substr($0, 1, i + 1) "\"changed:\" + " substr($0, i + 2); done = 1 }
-             { print } END { if (!done) exit 1 }' "$src" > "$copy" || { echo "jsi check: $cid: no assert call in $src" >&2; continue; }
-        printf '%s\tquickjs\t%s\t-\n' "$cid" "$copy"
-        continue
-      fi
-      if [ "$mode" = nodone ]; then
-        mkdir -p "$work/ctl"
-        printf 'function $DONE(error) {}\n' > "$work/ctl/nodone.js"
-        arg=$work/ctl/nodone.js
-      fi
-      awk -F'\t' -v s="$subj" -v c="$cid" -v m="$mode" -v a="$arg" -v R="$t262" -v OFS='\t' '$1 == s {
-          inc = $5
-          if (m == "no-include") { n = split(inc, x, ","); inc = ""; for (i = 1; i <= n; i++) if (x[i] != a) inc = inc (inc == "" ? "" : ",") x[i]
-                                   if (inc == "") inc = "-"; print c, $4, R "/" $3, inc }
-          else if (m == "shared") print c, $4, R "/" $3, inc, R "/" a
-          else if (m == "nodone") print c, $4, R "/" $3, inc, a
-          else if (m == "nodrain") print c, $4 ",nodrain", R "/" $3, inc
-          else if (m == "dispose-forward") print c, $4 ",dispose-forward", R "/" $3, inc
-          else if (m == "script") { md = $4; sub(/^module/, "sloppy", md); print c, md, R "/" $3, inc }
-          else print c, "strict", R "/" $3, inc }' "$work/plan.tsv"
-    done > "$work/ctl-runs.tsv"
+  jsi_check_ctl_runs "$work" "$t262" "$root/test/js/controls-eval.txt"
   if [ -s "$work/ctl-runs.tsv" ]; then
     (ulimit -v 4194304; "$exe" run-batch --harness "$t262/harness" "$work/ctl-runs.tsv") > "$work/ctl-out.tsv" || rc=1
   else : > "$work/ctl-out.tsv"; fi
@@ -330,11 +305,56 @@ jsi_check() {
   echo "jsi check: ok"
 }
 
+# jsi_check_ctl_runs WORK T262 CONTROLS: WORK/ctl-runs.tsv, the runs of the controls of CONTROLS that need a run of their own
+# (run-batch lines; WORK/plan.tsv the plan; the assert-changed copies and the nodone file in WORK/ctl/), for the eval level's
+# check and the AOT level's (bin/lib/jsi/aot.bash)
+jsi_check_ctl_runs() {
+  local work=$1 t262=$2 controls=$3
+  : > "$work/ctl-runs.tsv"
+  awk '!/^#/ && NF >= 3 && ($3 == "no-include" || $3 == "strict" || $3 == "shared" || $3 == "assert-changed" || $3 == "nodone" || $3 == "nodrain" || $3 == "dispose-forward" || $3 == "script") { print $1 "\t" $2 "\t" $3 "\t" $4 }' \
+    "$controls" 2>/dev/null |
+    while IFS=$'\t' read -r cid subj mode arg; do
+      if [ "$mode" = assert-changed ]; then
+        local src copy
+        src=$(awk -F'\t' -v s="$subj" '$1 == s { print $3 }' "$work/plan.tsv")
+        [ -n "$src" ] || continue
+        copy=$work/ctl/${cid//\//_}.js
+        mkdir -p "$work/ctl"
+        # the first line that calls assert (`assert(ACTUAL, EXPECTED...)` at a line's start, not the function's
+        # definition): EXPECTED becomes "changed:" + EXPECTED, a string no actual value of the test equals
+        awk 'done == 0 && /^[ \t]*assert\(/ && index($0, ", ") > 0 { i = index($0, ", "); $0 = substr($0, 1, i + 1) "\"changed:\" + " substr($0, i + 2); done = 1 }
+             { print } END { if (!done) exit 1 }' "$src" > "$copy" || { echo "jsi check: $cid: no assert call in $src" >&2; continue; }
+        printf '%s\tquickjs\t%s\t-\n' "$cid" "$copy"
+        continue
+      fi
+      if [ "$mode" = nodone ]; then
+        mkdir -p "$work/ctl"
+        printf 'function $DONE(error) {}\n' > "$work/ctl/nodone.js"
+        arg=$work/ctl/nodone.js
+      fi
+      awk -F'\t' -v s="$subj" -v c="$cid" -v m="$mode" -v a="$arg" -v R="$t262" -v OFS='\t' '$1 == s {
+          inc = $5
+          if (m == "no-include") { n = split(inc, x, ","); inc = ""; for (i = 1; i <= n; i++) if (x[i] != a) inc = inc (inc == "" ? "" : ",") x[i]
+                                   if (inc == "") inc = "-"; print c, $4, R "/" $3, inc }
+          else if (m == "shared") print c, $4, R "/" $3, inc, R "/" a
+          else if (m == "nodone") print c, $4, R "/" $3, inc, a
+          else if (m == "nodrain") print c, $4 ",nodrain", R "/" $3, inc
+          else if (m == "dispose-forward") print c, $4 ",dispose-forward", R "/" $3, inc
+          else if (m == "script") { md = $4; sub(/^module/, "sloppy", md); print c, md, R "/" $3, inc }
+          else print c, "strict", R "/" $3, inc }' "$work/plan.tsv"
+    done > "$work/ctl-runs.tsv"
+}
+
 jsi_check_main() {
   local verb=${1:-}; shift || true
   case $verb in
     run) jsi_build; exec "$(jsi_exe)" run "$@" ;;
-    check) jsi_check "$@" ;;
+    check)
+      # --aot: the AOT level (JS9.3, bin/lib/jsi/aot.bash)
+      case " $* " in
+        *" --aot "*) declare -F jsi_aot_check >/dev/null || . "$root/bin/lib/jsi/aot.bash"; jsi_aot_check "$@" ;;
+        *) jsi_check "$@" ;;
+      esac ;;
     *) jsi_check_usage ;;
   esac
 }
