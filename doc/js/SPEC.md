@@ -4632,6 +4632,14 @@ beyond the sandbox's 4 GiB cap and jsi's 2^28-byte ArrayBuffer bound, are in a b
 listed: string-decoder's 2, streams-string-limit's 9 and those the re-record finds. The classes are added at the re-record
 (`test/js/divergences-bun.edn`).
 
+**Ruled** (the user, 2026-12-12 night, through main): **JSS86 (a)**: rows that construct objects by the million and check that the
+process's resident memory stays bounded, which an interpreter cannot finish within the cap, are in a budget class outside the
+denominator, each row listed with its iteration count and the measured time an iteration, revisited once Arbace's own native back
+end exists: request-clone-leak.test.ts's (about 9 million Request constructions at 69 µs each) is the type case; rows that read
+JavaScriptCore's heap API (heapStats().objectTypeCounts, estimateShallowMemoryUsageOf, jscDescribe) are JSS84's
+(request-method-getter.test.ts's); zlib's leak.test.ts and node:fs's and AbortSignal's leak rows fall under the one or the other,
+by whether they read the resident memory or JavaScriptCore's heap. The class is added at the re-record.
+
 **As built: JS11.4a** (queue 663, 2026-12-12; js114a-1212 at 68222b18f, merged with JS11.4e 785d46fa4). node:crypto's keys and
 signatures (`js/bun/node/crypto.ts`). KeyObject's constructor takes only the layer's token. A secret KeyObject (createSecretKey,
 generateKey(Sync) for hmac and aes) keeps its bytes in a WeakMap, so every key argument accepts it; it exports to a buffer or to
