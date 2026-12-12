@@ -83,10 +83,13 @@ bun_row() {
 }
 
 # bun_subject ID: a row's directory
+# bun_tree is Bun's tree at the pin bun-v1.4.5 (a7733435cf40), read in place: $JSI_BUN_TREE, else the store's (JS10.3's harness sample)
+bun_tree() { echo "${JSI_BUN_TREE:-$(jscorp_store)/bun/a7733435cf40429e3b35c36072769df2052b80f1}"; }
 bun_subject() {
   case $1 in
     app/*) echo "$root/test/js/bun-apps/${1#app/}" ;;
     own/*) echo "$root/test/js/own/${1#own/}" ;;
+    proc/*) echo "$root/test/js/bun-proc/${1#proc/}" ;;
   esac
 }
 
@@ -120,6 +123,10 @@ bun_check() {
   for d in "$root"/test/js/own/bun-*/; do
     n=$(basename "$d"); bun_row "own/$n" "${d%/}" >> "$work/rows.tsv"
   done
+  # JS10.3's process and Bun samples, rows proc/NAME; a sample with a bun-tree file has Bun's pinned tree mounted read-only at /bun
+  for d in "$root"/test/js/bun-proc/*/; do
+    n=$(basename "$d"); bun_row "proc/$n" "${d%/}" "${d%/}" $([ -f "$d/bun-tree" ] && echo --mount "/bun=$(bun_tree):ro") >> "$work/rows.tsv"
+  done
   # the controls (each run under its own ID, judged by the rows' judge against its subject's statement): swap-condition FILE A
   # B (a copy of the sample whose FILE, a package.json, has the targets of its first conditions A and B swapped: the other
   # file loads), mount-parent (the sample with its own directory mounted at / beside its mounts: what the sandbox refuses is
@@ -137,6 +144,12 @@ bun_check() {
         v=$(bun_row "$cid" "$cp" "$sd") ;;
       mount-parent) v=$(bun_row "$cid" "$sd" "$sd" --cwd /app --mount "/=$sd") ;;
       self) v=$(bun_row "$cid" "$sd") ;;
+      options) v=$(bun_row "$cid" "$sd" "$sd" $a $b $c) ;;
+      delete-line)
+        cp=$work/copies/$(echo "$cid" | tr '/' '_'); rm -rf "$cp"; mkdir -p "$(dirname "$cp")"; cp -r "$sd" "$cp"
+        L=$b perl -ni -e 'print unless /\Q$ENV{L}\E/' "$cp/$a" 2>/dev/null && ! cmp -s "$cp/$a" "$sd/$a" \
+          || { printf '%s\tBROKEN\tno line with %s in %s\n' "$cid" "$b" "$a" >> "$work/controls.tsv"; continue; }
+        v=$(bun_row "$cid" "$cp" "$sd") ;;
       *) printf '%s\tBROKEN\tunknown mode %s\n' "$cid" "$mode" >> "$work/controls.tsv"; continue ;;
     esac
     bun_control "$cid" "$v" >> "$work/controls.tsv"

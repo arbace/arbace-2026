@@ -4,15 +4,19 @@
 (go/package bun
   :path "arbace/js/bun"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["builtin.go" "bun.go" "fs.go" "jsonc.go" "load.go" "pkg.go" "resolve.go" "toml.go"]
-  :init-order [errOutside cjsMarkers scopeMarkers importMeta extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced]
+  :files ["builtin.go" "bun.go" "bunobject.go" "fs.go" "jsonc.go" "load.go" "pending.go" "pkg.go" "prelude.go" "process.go" "resolve.go" "toml.go"]
+  :init-order [bunMembers errOutside cjsMarkers scopeMarkers importMeta pendingModules jscParked exitAbort hostBuiltins extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced]
   :positions :full)
 
 (load "bun/builtin")
 (load "bun/bun")
+(load "bun/bunobject")
 (load "bun/fs")
 (load "bun/jsonc")
 (load "bun/load")
+(load "bun/pending")
 (load "bun/pkg")
+(load "bun/prelude")
+(load "bun/process")
 (load "bun/resolve")
 (load "bun/toml")

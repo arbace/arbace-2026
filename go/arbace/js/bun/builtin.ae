@@ -16,12 +16,12 @@
 ^{:go/pos {:doc [15 1] :tok-pos [16 1]}} (go/type ^{:go/pos {:name-pos [16 6]}} builtinExports "builtinExports is a provided builtin's exports: names and values, \"default\" the module's object.\n" ^{:go/pos {:func [16 21]}} (func ^{:go/pos {:closing [16 49] :opening [16 25]}} [^{:tag ^{:go/pos {:star [16 28]}} (* ^{:go/pos {:name-pos [16 29]}} loader) :go/pos {:name-pos [16 26]}} l ^{:tag ^{:go/pos {:star [16 40]}} (* ^{:go/pos {:dot [16 43] :name-pos [16 44] :x-pos [16 41]}} rt/Agent) :go/pos {:name-pos [16 37]}} ag] ^{:go/pos {:closing [16 72] :opening [16 51]}} [^{:go/pos {:lbrack [16 52]}} (slice ^{:go/pos {:name-pos [16 54]}} string) ^{:go/pos {:lbrack [16 62]}} (slice ^{:go/pos {:dot [16 66] :name-pos [16 67] :x-pos [16 64]}} rt/Value)]))
 
 
-^{:go/apos {5 [24 9]} :go/pos {:doc [18 1] :func [19 1] :lbrace [19 45] :rbrace [25 1] :return [24 2]}} (go/func ^{:go/pos {:name-pos [19 6]}} builtinFor "builtinFor is the provided builtin's exports (nil: not provided yet).\n" ^{:tag ^{:go/pos {:name-pos [19 30]}} builtinExports :go/pos {:closing [19 28] :opening [19 16]}} [^{:tag ^{:go/pos {:name-pos [19 22]}} string :go/pos {:name-pos [19 17]}} name]
+^{:go/pos {:doc [18 1] :func [19 1] :lbrace [19 45] :rbrace [25 1] :return [24 2]}} (go/func ^{:go/pos {:name-pos [19 6]}} builtinFor "builtinFor is the provided builtin's exports (nil: not provided yet).\n" ^{:tag ^{:go/pos {:name-pos [19 30]}} builtinExports :go/pos {:closing [19 28] :opening [19 16]}} [^{:tag ^{:go/pos {:name-pos [19 22]}} string :go/pos {:name-pos [19 17]}} name]
   ^{:go/pos {:lbrace [20 14] :rbrace [23 2] :switch [20 2]}} (switch ^{:go/pos {:name-pos [20 9]}} name
     ^{:go/pos {:case [21 2] :colon [21 20]}} (case ^{:go/apos {0 [21 7]}} ["node:module"]
       ^{:go/pos {:return [22 3]}} (return ^{:go/pos {:name-pos [22 10]}} nodeModule)))
 
-  nil)
+  ^{:go/pos {:lbrack [24 21] :rbrack [24 26]}} (aget ^{:go/pos {:name-pos [24 9]}} hostBuiltins ^{:go/pos {:name-pos [24 22]}} name))
 
 
 

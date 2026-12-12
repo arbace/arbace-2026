@@ -1,0 +1,18 @@
+heapStats heapSize heapCapacity extraMemorySize objectCount protectedObjectCount globalObjectCount protectedGlobalObjectCount objectTypeCounts protectedObjectTypeCounts true true number number
+internal false false
+process true linux true linux
+ChildProcess.prototype object true true
+execSync ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide node:child_process's execSync yet (JS10.9)
+spawnSync ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide node:child_process's spawnSync yet (JS10.9)
+new ChildProcess ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide node:child_process's ChildProcess yet (JS10.9)
+connect ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide node:net's connect yet (JS10.7)
+isIP ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide node:net's isIP yet (JS10.7)
+dlopen ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide bun:ffi's dlopen yet (parked: survey §10.2)
+serialize ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide bun:jsc's serialize yet (parked: JavaScriptCore's own)
+structuredClone true true true 0 true 2 true r false 3
+structuredClone refuses DataCloneError
+structuredClone refuses DataCloneError
+structuredClone refuses DataCloneError
+structuredClone refuses DataCloneError
+queueMicrotask refuses TypeError
+microtask ran
