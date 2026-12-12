@@ -4852,3 +4852,59 @@ statements (seven: FinalizationRegistry and Bun.gc), Worker (six), node:vm's tim
 interpreter speed (four), Bun.SQL's SQLite adapter, Bun.ModuleGraph (two), node:sqlite, Bun's internal SQL helpers, a Statement
 over Bun's own native object, /proc/self/fd and a database file in Bun's read-only tree (two), and the sandbox's message for a
 path outside the mounts.
+
+**As built: JS11.4k** (queue 663, 2026-12-12; js114k-1212 at a9462451f on 05cd8acde). The WHATWG layer's and the console's
+leftovers. The prelude's console lays out arrays by Bun's estimated line: a comma past 80 breaks it, a string element counts its
+characters without quotes, "... N more items" takes a line of its own, and a multi-line item keeps lines of its own. `console.dir`
+takes a BigInt depth as the number. A group indents an inspected value's every line, but not a string's own breaks; `formatArgs`
+takes the group's indentation, so `util.format` is unaffected. `timeLog` and `timeEnd` write to standard error, `[Nms]` alone for
+the empty label, `timeLog`'s values each as `console.log` prints one. `%d` and `%i` of a number in exponent form give the exact
+value's leading digit. Request (`08-fetch.ts`): a present `signal: null` detaches from the input's signal (the standard's step
+27). On the Bun host `new Request(request)` copies the input's body, the input left readable and a used one still refused, and a
+subclass's request is read through its own `url`, `method` and `headers`, the headers checked as a Headers' are. The parked: the
+Bun host's global `Worker` (`99-install.ts`) and `Bun.build` (the prelude's `parkedFunc`) throw ERR_BUILTIN_NOT_PROVIDED naming
+survey §10.2, so their rows fall under `:parked`. SHA-3 in crypto.subtle was JS11.4e's. Own case `own/bun-console-request`,
+controls `consolereq-signal-null`, `consolereq-dir-depth` and `consolereq-self`. Rows: request 15 to 20 of 20, web-crypto-sha3 7
+to 18 of 18, console-timeLog 1 to 4 of 4, console-log 1 to 5 of 7. Still pending: fetch's use of a subclass instance as is
+(serve.ae's `fetch_`), the Map and Set iterators' previews (an engine accessor), console.group's error excerpts with JSC's carets,
+request-method-getter's JSC heap census, request-clone-leak's millions of constructions within the 120 s wall cap, and Bun's `},
+{` layout after an object in an array, which awaits a ruling on the sample proc/inspect.
+
+**As built: JS11.4j** (queue 663, 2026-12-12; js114j-1212 at fd312db46, from js5-1211's 05cd8acde). The Bun driver's command line
+and reporter as Bun prints them (`go/arbace/jsi/bun/cli.ae`), and `bun test`'s options in bun:test (`js/bun/test.ts`, which reads
+them as JSON from the driver). The command line. Bun's runtime flags are taken before the verb or the entry, and after `run`
+before its file. They are kept as `process.execArgv` as typed. `--bun` (`-b`), `--smol`, `--silent` and `--install=MODE` (`-i`)
+change nothing in the sandbox. `--no-warnings` is JS11.4c's. `--env-file FILE` adds the file's variables that the environment does
+not set. A flag after the file is the program's. `-p`, `--print`, `-pe` and `--print=` print the code's value as console.log
+prints it (a direct eval in the CommonJS module's scope). `--eval=` is `-e`. An unhandled rejection of a run is handed to
+`process`'s "unhandledRejection" listeners when the run ends. One that no listener takes is reported as an uncaught error is, with
+status 1. `bun test`'s options: `--bail[=N]`. `--todo`: a todo test with a body runs; its failure is shown as the todo's, and its
+pass is a failure. `--only`: `.only` across every file. `--preload FILE` (`-r`, `--require`, `--import`): the file's beforeAll
+runs before the first test file and its afterAll after the last; its beforeEach and afterEach run around every test, outermost.
+Test and describe are refused there in Bun's words, as they are outside `bun test`. `--isolate`: accepted; every file already has
+the run's one realm. `--concurrent`, `--max-concurrency N` (0 is none), `--rerun-each N`, `--retry N`. `-t`: a test it does not
+match is neither run nor counted. `-u`, `--dots`, `--only-failures`, `--timeout`. bunfig.toml's `[test]` gives `onlyFailures`,
+`todo`, `only`, `bail`, `root` and `preload`. CI is read once, as the run begins; Bun's repository preload, `test/preload.ts`,
+sets it. Test files. A path starting with `./` or `/`, or one that names a file, runs as it is. Any other argument filters the
+test files found under the working directory, or under bunfig's `root` (docs/test/discovery.mdx). The reporter. Files are printed
+relative to the working directory when under it. A file that does not load counts as a failed test and an error, and an error
+between tests as an error alone; each gets its block. A syntax error gets its source lines, a caret and its position, in Bun's
+words for the end of the file. A describe whose callback threw becomes an error between tests, and its tests are not run. A
+failure that is no error (a `.failing` test that passed, a timeout, a todo that passes) is printed under its line after "^". A
+pass after retries shows its attempt. Under `--dots`, passes, skips and todos are dots, and a file's path is printed only before a
+line. `--bail` prints its line. The summary gives the errors, "snapshots: +N added, N updated" and "N snapshots, N expect()
+calls", and counts the files that ran. With FORCE_COLOR and no NO_COLOR, the error line is bold, the expected values green, the
+received values red, and the verdicts coloured. Snapshots. `-u` replaces a snapshot that differs, and writes a new one in CI too.
+It writes the file again from the snapshots the run checked, and keeps the old file when `--bail` stopped the run. A snapshot
+file's path over PATH_MAX fails its test. A snapshot matcher of an expect() made in another test is refused.
+`toMatchInlineSnapshot(a, b)` is (properties, snapshot). On a `bun test` command line, an inline snapshot that is missing, or that
+differs under `-u`, is written into the test file with Bun's literal: one line in backquotes, else lines indented two more than
+the call's line, or as the template it replaces. Bun's refusals hold: no call site in the test file, a computed or escaped name, a
+spread, more than two arguments, a snapshot that is not a string literal, two values for one site, a call inside another's. In the
+check's own run (Bun's tree, read-only), a missing inline snapshot fails as before. **Approximations:** The engine gives a call no
+source position. The kth inline snapshot call that runs is taken for the kth call site in the file's text (a site run more than
+once: the last site for the calls past it). An unhandled rejection is reported when the run ends, not after the microtasks of the
+task that rejected it. Only syntax errors get a source frame: a thrown error has no stack. The diff is not coloured. Records:
+own/bun-cli (row `own/bun-cli`, to be recorded once `own/bun-nodefs` passes again), with the control `_control/cli-load-uncounted`
+(the reporter's fault `reporter-load-uncounted`). Over the brief's 42 files, 69 rows go from fail to pass and none from pass to
+fail. The whole check: 24,753 rows, 16,747 pass.
