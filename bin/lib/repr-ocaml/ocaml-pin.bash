@@ -29,6 +29,7 @@
 #   ocaml_pin_id          :ocaml's identity, the recorded recipe (gate_ocaml_id's) over the oracle ocaml_pin_env names
 #   ocaml_pin_take        the tree from the store's apks (bin/repr-ocaml ocaml take); ocaml_pin_fetch downloads them first
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
 . "$root/bin/lib/crops/apk-pin.bash"
 ocaml_pin_file=${ARBACE_OCAML_PIN:-$root/tools/ocdump/ocaml-apks.sha256}
 ocaml_pin_absent=ocaml-not-at-the-pin

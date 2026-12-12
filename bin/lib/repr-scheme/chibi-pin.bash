@@ -22,6 +22,7 @@
 #                         a chibi at the pin, the refusal's reason, :chibi's identity (the recorded recipe)
 #   chibi_pin_take        the tree from the store's apk (bin/repr-scheme chibi take); chibi_pin_fetch downloads it first
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
 . "$root/bin/lib/crops/apk-pin.bash"
 chibi_pin_file=${ARBACE_CHIBI_PIN:-$root/tools/schemedump/chibi-apks.sha256}
 chibi_pin_absent=chibi-not-at-the-pin

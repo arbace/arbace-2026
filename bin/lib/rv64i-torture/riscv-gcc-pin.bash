@@ -20,6 +20,7 @@
 #   riscv_pin_have, riscv_pin_why
 #   riscv_pin_take        the tree from the store's apks (bin/rv64i-torture gcc take); riscv_pin_fetch downloads them first
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
 . "$root/bin/lib/crops/apk-pin.bash"
 riscv_pin_file=${ARBACE_RISCV_GCC_PIN:-$root/tools/riscv/gcc-apks.sha256}
 riscv_pin_absent=riscv-gcc-not-at-the-pin

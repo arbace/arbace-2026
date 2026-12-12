@@ -36,6 +36,7 @@
 #   ghc_pin_ns "$0" "$@"   the script again in the namespace where the tree is /usr/lib/ghc-V (below)
 #   ghc_pin_take          the tree from the store's apk (bin/repr-haskell ghc take); ghc_pin_fetch downloads it first
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
 . "$root/bin/lib/crops/apk-pin.bash"
 ghc_pin_file=${ARBACE_GHC_PIN:-$root/tools/hsdump/ghc-apks.sha256}
 ghc_pin_absent=ghc-not-at-the-pin

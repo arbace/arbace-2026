@@ -38,6 +38,7 @@
 #   gcc_pin_headers FILE  sha256sum -c's lines of FILE (a recorded headers.sha256 of /usr paths) with the paths under the tree
 #   gcc_pin_take          the tree from the store's apks (bin/repr-c gcc take); gcc_pin_fetch downloads them first
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
 . "$root/bin/lib/crops/apk-pin.bash"
 gcc_pin_file=${ARBACE_GCC_PIN:-$root/tools/gcc/gcc-apks.sha256}
 gcc_pin_absent=gcc-not-at-the-pin
