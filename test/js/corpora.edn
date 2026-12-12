@@ -118,17 +118,83 @@
    :until "JS7.5"}
 
   {:id :webgpu-samples
-   :what "webgpu/webgpu-samples: its WGSL, sample/**/*.wgsl, JS7.6's fetched corpus (read in place, round tripped by bin/repr-js check wgsl); the six shaders/*.wgsl and the samples' other files not selected"
+   :what "webgpu/webgpu-samples: its WGSL, sample/**/*.wgsl, JS7.6's fetched corpus (read in place, round tripped by bin/repr-js check wgsl); since JS7.7 the samples test/js/web/samples.edn lists in, their files (main.ts's closure, with shaders/*.wgsl's they import) and index.html's body staged from the tree and run on jsi's page world (bin/jsi page --samples); the assets of public/ never read"
    :repo "https://github.com/webgpu/webgpu-samples.git"
    :commit "e040ec1a20dbbe01afed30c812e825b2639cfe5b"
    :tree "b3cfb5c46102f51ca9c71e4ecc4300c63bafb20d"
    :commit-date "2026-09-22T11:11:54-07:00"
    :fetch "shallow (git fetch --depth 1 of the commit), the whole tree"
-   :select ["sample/**/*.wgsl"]
-   :count {"sample/**/*.wgsl" 70}
+   :select ["sample/**/*.wgsl" "test/js/web/samples.edn's :files of its samples in, and sample/NAME/index.html of each"]
+   :count {"sample/**/*.wgsl" 70 "samples in" 27}
    :license "BSD-3-Clause (LICENSE.txt, WebGPU Samples Contributors) for its code; some samples' assets under other licences, none of them read"
-   :levels [:read :print]
-   :until "JS7.6"}]
+   :levels [:read :print] ;; WGSL's (JS7.6); the samples' streams (JS7.7) serve no REAP cell: the page world is outside the row's cells (doc/js/SPEC.md §16.5)
+   :until "JS7.7"}
+
+  ;; JS7.7 (doc/js/SPEC.md §16.2; JSS68, the user 2026-12-12): the npm packages webgpu-samples' samples import, cleared by the
+  ;; user, read in place by their pins and never committed (nor any page built from them: the page builds live under .tmp). The
+  ;; pins are webgpu-samples' own package-lock.json's at :webgpu-samples' commit (version, resolved URL, integrity: the registry
+  ;; tarball's sha512, which `corpus check` verifies with every unpacked member), stats.js's its git commit and tree. :entry is the
+  ;; module `bin/js page` resolves the bare specifier to (package.json's `module`, else `main`), :entry-kind :esm or :cjs (a
+  ;; CommonJS module given the smallest wrapping the samples' default import needs: arbace.repr.js.page's cjs-module).
+  {:id :npm-dat.gui
+   :what "dat.gui 0.7.9: the samples' settings panel (a DOM-built GUI), its ES module build"
+   :kind :npm
+   :name "dat.gui"
+   :version "0.7.9"
+   :resolved "https://registry.npmjs.org/dat.gui/-/dat.gui-0.7.9.tgz"
+   :integrity "sha512-sCNc1OHobc+Erc1HqiswYgHdVNpSJUlk/Hz8vzOCsER7rl+oF/4+v8GXFUyCgtXpoCX6+bnmg07DedLvBLwYKQ=="
+   :store "npm/dl/dat.gui-0.7.9.tgz, unpacked as npm/dat.gui-0.7.9/package/"
+   :entry "build/dat.gui.module.js"
+   :entry-kind :esm
+   :license "Apache-2.0 (package.json; LICENSE in the package)"
+   :levels []
+   :until "JS7.7"}
+
+  {:id :npm-wgpu-matrix
+   :what "wgpu-matrix 3.4.0: the samples' vector and matrix library, its ES module build"
+   :kind :npm
+   :name "wgpu-matrix"
+   :version "3.4.0"
+   :resolved "https://registry.npmjs.org/wgpu-matrix/-/wgpu-matrix-3.4.0.tgz"
+   :integrity "sha512-kXHrbAPKEn9A32Wf4wVldyx9MmnzwhuB5p8GCqoJP3ItU5+iDT4J3aTQwPZWkfb153hwGtqZtUwR2M+ipJKadg=="
+   :store "npm/dl/wgpu-matrix-3.4.0.tgz, unpacked as npm/wgpu-matrix-3.4.0/package/"
+   :entry "dist/3.x/wgpu-matrix.module.js"
+   :entry-kind :esm
+   :license "MIT (package.json; LICENSE.md in the package)"
+   :levels []
+   :until "JS7.7"}
+
+  {:id :npm-teapot
+   :what "teapot 1.0.0: the Utah teapot's mesh, its data alone (teapot.js, `exports.positions` and `exports.cells`, CommonJS); the package's CACMcover.512.jpg is a third-party image with no licence: never read (the check compares every other member, the list names it not)"
+   :kind :npm
+   :name "teapot"
+   :version "1.0.0"
+   :resolved "https://registry.npmjs.org/teapot/-/teapot-1.0.0.tgz"
+   :integrity "sha512-tjFLPnJ5Dre9kIJaXcKG0VDufbsQwGVZrrGOCG4qStmXPjOySFJpmTE98ZW19LHddSQvjcC6VGVluVSR8Wc/eQ=="
+   :store "npm/dl/teapot-1.0.0.tgz, unpacked as npm/teapot-1.0.0/package/"
+   :entry "teapot.js"
+   :entry-kind :cjs
+   :never-read ["package/CACMcover.512.jpg"]
+   :license "Public Domain (package.json): the mesh data alone"
+   :levels []
+   :until "JS7.7"}
+
+  {:id :npm-stats.js
+   :what "stats.js 0.17.0 (a git dependency of webgpu-samples' package.json): the samples' frame-rate meter, its ES module build"
+   :kind :npm
+   :name "stats.js"
+   :version "0.17.0"
+   :resolved "git+ssh://git@github.com/mrdoob/stats.js.git#b235d9c1e9c90c95b59d69bba53565c65bb2f694"
+   :repo "https://github.com/mrdoob/stats.js.git"
+   :commit "b235d9c1e9c90c95b59d69bba53565c65bb2f694"
+   :tree "90885f4261ab250422f15997070d34f1fc1cac47"
+   :commit-date "2023-03-13T16:57:20-07:00"
+   :store "npm/stats.js-b235d9c1e9c90c95b59d69bba53565c65bb2f694/ (a clone at the commit)"
+   :entry "build/stats.module.js"
+   :entry-kind :esm
+   :license "MIT (package.json; LICENSE in the repository)"
+   :levels []
+   :until "JS7.7"}]
 
  :roots
  {:gomodcache "$(go env GOMODCACHE) of TamaGo's go (GOMODCACHE when set), read-only"}}

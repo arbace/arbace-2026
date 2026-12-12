@@ -260,3 +260,114 @@ jscorp_check_gpuweb() {
   jscorp_check gpuweb || return 1
   echo "js corpora: gpuweb: the IDL, $JSC_GPUWEB_IDL_BLOCKS blocks of spec/index.bs and its includes, $(jscorp_gpuweb_idl "$d" | wc -l) lines, at $JSC_GPUWEB_IDL_SHA256"
 }
+
+# ---- the samples' npm packages (JS7.7, doc/js/SPEC.md §16.2; JSS68, the user 2026-12-12): read in place by their pins, never
+# committed. The pins are webgpu-samples' own package-lock.json's (version, resolved URL, integrity); stats.js is a git dependency,
+# pinned by its commit and tree. The store's layout: STORE/npm/dl/NAME-VERSION.tgz (the registry's tarball) unpacked beside as
+# STORE/npm/NAME-VERSION/package/, and stats.js's clone STORE/npm/stats.js-COMMIT/; the stamp STORE/npm/DIR.verified.
+#
+#   JSC_NPM                        the packages' names (bare specifiers): dat.gui wgpu-matrix teapot stats.js
+#   JSC_NPM_VERSION, JSC_NPM_URL, JSC_NPM_INTEGRITY (the tarballs' sha512, SRI), JSC_NPM_COMMIT, JSC_NPM_TREE (the git one's)
+#   JSC_NPM_NEVER                  files of a package never read (teapot's CACMcover.512.jpg, a third-party image with no licence)
+#   jscorp_npm_dir NAME            the package's directory (its package.json at its root): STORE/npm/NAME-VERSION/package or the
+#                                  clone, when stamped; else status 1 naming `bin/repr-js corpus check npm-NAME`
+#   jscorp_check_npm NAME          a tarball by its sha512, every member of it but JSC_NPM_NEVER's equal to the unpacked file
+#                                  (and no other file there but those), the clone by its commit, tree and tracked files; the stamp
+#   jscorp_npm_entry NAME          the package's entry module, relative to its directory, and its kind: "PATH esm" (package.json's
+#                                  `module`, else `main` with "type": "module") or "PATH cjs" (`main` alone)
+
+JSC_NPM="dat.gui wgpu-matrix teapot stats.js"
+declare -A JSC_NPM_VERSION=([dat.gui]=0.7.9 [wgpu-matrix]=3.4.0 [teapot]=1.0.0 [stats.js]=0.17.0)
+declare -A JSC_NPM_URL=([dat.gui]=https://registry.npmjs.org/dat.gui/-/dat.gui-0.7.9.tgz
+                        [wgpu-matrix]=https://registry.npmjs.org/wgpu-matrix/-/wgpu-matrix-3.4.0.tgz
+                        [teapot]=https://registry.npmjs.org/teapot/-/teapot-1.0.0.tgz
+                        [stats.js]=https://github.com/mrdoob/stats.js.git)
+declare -A JSC_NPM_INTEGRITY=([dat.gui]=sha512-sCNc1OHobc+Erc1HqiswYgHdVNpSJUlk/Hz8vzOCsER7rl+oF/4+v8GXFUyCgtXpoCX6+bnmg07DedLvBLwYKQ==
+                              [wgpu-matrix]=sha512-kXHrbAPKEn9A32Wf4wVldyx9MmnzwhuB5p8GCqoJP3ItU5+iDT4J3aTQwPZWkfb153hwGtqZtUwR2M+ipJKadg==
+                              [teapot]=sha512-tjFLPnJ5Dre9kIJaXcKG0VDufbsQwGVZrrGOCG4qStmXPjOySFJpmTE98ZW19LHddSQvjcC6VGVluVSR8Wc/eQ==)
+declare -A JSC_NPM_COMMIT=([stats.js]=b235d9c1e9c90c95b59d69bba53565c65bb2f694)
+declare -A JSC_NPM_TREE=([stats.js]=90885f4261ab250422f15997070d34f1fc1cac47)
+declare -A JSC_NPM_NEVER=([teapot]="package/CACMcover.512.jpg")
+
+jscorp_npm_valid() { case " $JSC_NPM " in *" $1 "*) return 0 ;; esac; jscorp_die "no npm package $1 (one of: $JSC_NPM)"; }
+
+# jscorp_npm_place NAME: the directory the stamp names, STORE/npm/NAME-VERSION or the clone STORE/npm/NAME-COMMIT
+jscorp_npm_place() {
+  if [ -n "${JSC_NPM_COMMIT[$1]:-}" ]; then echo "$(jscorp_store)/npm/$1-${JSC_NPM_COMMIT[$1]}"
+  else echo "$(jscorp_store)/npm/$1-${JSC_NPM_VERSION[$1]}"; fi
+}
+
+jscorp_npm_pin() { if [ -n "${JSC_NPM_COMMIT[$1]:-}" ]; then echo "${JSC_NPM_COMMIT[$1]} ${JSC_NPM_TREE[$1]}"; else echo "${JSC_NPM_INTEGRITY[$1]}"; fi; }
+
+jscorp_npm_dir() {
+  local n=$1 p; jscorp_npm_valid "$n" || return 1
+  p=$(jscorp_npm_place "$n")
+  if [ -f "$p.verified" ] && [ "$(cat "$p.verified")" = "$(jscorp_npm_pin "$n")" ]; then
+    if [ -n "${JSC_NPM_COMMIT[$n]:-}" ]; then
+      [ "$(jscorp_head "$p")" = "${JSC_NPM_COMMIT[$n]}" ] && { echo "$p"; return 0; }
+    else echo "$p/package"; return 0; fi
+  fi
+  jscorp_die "no verified npm package $n at its pin (nothing stamped at $p): bin/repr-js corpus check npm-$n"
+}
+
+# jscorp_sri FILE: the file's sha512 as an SRI string
+jscorp_sri() { printf 'sha512-%s' "$(openssl dgst -sha512 -binary "$1" | base64 -w0)"; }
+
+jscorp_check_npm() {
+  local n=$1 p tgz have t never m f st=0
+  jscorp_npm_valid "$n" || return 1
+  p=$(jscorp_npm_place "$n")
+  if [ -z "${JSC_NO_CORPORA_EDN:-}" ]; then
+    for m in $(jscorp_npm_pin "$n"); do
+      grep -qF "\"$m\"" "$jscorp_corpora_edn" 2>/dev/null \
+        || { jscorp_die "$jscorp_corpora_edn does not name $m (npm-$n's pin): sync bin/lib/repr-js/corpora.bash and the file"; return 1; }
+    done
+  fi
+  if [ -n "${JSC_NPM_COMMIT[$n]:-}" ]; then
+    # a git dependency: its clone's HEAD, tree and tracked files (jscorp_check's rules, by this package's pin)
+    [ -d "$p" ] || { jscorp_die "npm-$n: no clone at $p"; return 1; }
+    have=$(jscorp_head "$p") || { jscorp_die "npm-$n: $p has no git HEAD"; return 1; }
+    [ "$have" = "${JSC_NPM_COMMIT[$n]}" ] || { jscorp_die "npm-$n: $p is at $have, not the pin ${JSC_NPM_COMMIT[$n]}"; return 1; }
+    have=$(git -C "$p" rev-parse -q --verify 'HEAD^{tree}' 2>/dev/null) || have=none
+    [ "$have" = "${JSC_NPM_TREE[$n]}" ] || { jscorp_die "npm-$n: $p's tree is $have, the pin's ${JSC_NPM_TREE[$n]}"; return 1; }
+    have=$(git --no-optional-locks -C "$p" status --porcelain --untracked-files=no 2>&1 | head -3)
+    [ -z "$have" ] || { jscorp_die "npm-$n: $p has changes to tracked files: $(echo "$have" | tr '\n' ' ')"; return 1; }
+    echo "${JSC_NPM_COMMIT[$n]} ${JSC_NPM_TREE[$n]}" > "$p.verified.new" && mv "$p.verified.new" "$p.verified"
+    echo "js corpora: npm-$n: $p at ${JSC_NPM_COMMIT[$n]}, tree ${JSC_NPM_TREE[$n]}, tracked files unchanged"
+    return 0
+  fi
+  tgz=$(jscorp_store)/npm/dl/$n-${JSC_NPM_VERSION[$n]}.tgz
+  [ -f "$tgz" ] || { jscorp_die "npm-$n: no tarball $tgz (${JSC_NPM_URL[$n]}, by its integrity)"; return 1; }
+  have=$(jscorp_sri "$tgz")
+  [ "$have" = "${JSC_NPM_INTEGRITY[$n]}" ] || { jscorp_die "npm-$n: $tgz is $have, the pin's ${JSC_NPM_INTEGRITY[$n]}"; return 1; }
+  [ -d "$p/package" ] || { jscorp_die "npm-$n: no $p/package (the tarball unpacked)"; return 1; }
+  # every member of the tarball but the files never read, against the unpacked file of its path; no other file unpacked
+  never=" ${JSC_NPM_NEVER[$n]:-} "
+  t=$(mktemp -d "${TMPDIR:-/tmp}/jscorp-npm.XXXXXX")
+  tar -tzf "$tgz" | grep -v '/$' | LC_ALL=C sort > "$t/members"
+  (cd "$p" && find package -type f | LC_ALL=C sort) > "$t/files"
+  if ! cmp -s "$t/members" "$t/files"; then
+    jscorp_die "npm-$n: $p's files are not the tarball's members: $(diff "$t/members" "$t/files" | grep '^[<>]' | head -3 | tr '\n' ' ')"; rm -rf "$t"; return 1
+  fi
+  while IFS= read -r m; do
+    case $never in *" $m "*) continue ;; esac
+    if ! tar -xzOf "$tgz" "$m" | cmp -s - "$p/$m"; then jscorp_die "npm-$n: $p/$m differs from the tarball's"; st=1; break; fi
+  done < "$t/members"
+  rm -rf "$t"
+  [ $st = 0 ] || return 1
+  echo "${JSC_NPM_INTEGRITY[$n]}" > "$p.verified.new" && mv "$p.verified.new" "$p.verified"
+  echo "js corpora: npm-$n: $tgz at its integrity, $p/package its members${JSC_NPM_NEVER[$n]:+ (but ${JSC_NPM_NEVER[$n]}, never read)}"
+}
+
+jscorp_npm_entry() {
+  local d pj m t
+  d=$(jscorp_npm_dir "$1") || return 1
+  pj=$d/package.json
+  # package.json's top-level fields, each on its own line at two spaces' indent (as the four packages write them)
+  m=$(sed -n 's/^  "module": *"\([^"]*\)".*/\1/p' "$pj" | head -1)
+  if [ -n "$m" ]; then echo "$m esm"; return 0; fi
+  m=$(sed -n 's/^  "main": *"\([^"]*\)".*/\1/p' "$pj" | head -1)
+  t=$(sed -n 's/^  "type": *"\([^"]*\)".*/\1/p' "$pj" | head -1)
+  [ -n "$m" ] || { jscorp_die "npm-$1: $pj names no module and no main"; return 1; }
+  if [ "$t" = module ]; then echo "$m esm"; else echo "$m cjs"; fi
+}

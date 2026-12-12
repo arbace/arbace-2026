@@ -8,7 +8,9 @@ bin/repr-js corpus list [ID...] the corpus's files as a TSV, .tmp/repr-js/lists/
                                 starting #), with a summary of counts on stdout. IDs: test262, typescript-cases,
                                 typescript-baselines (JSS33 (a): the parser's expected diagnostics), typescript-go,
                                 quickjs, arbace-own, gpuweb (JS7.5: spec/index.bs and its sections, the IDL's lines counted;
-                                JS7.6: WGSL's specification, wgsl/*.bs and *.bnf), webgpu-samples (JS7.6: sample/**/*.wgsl)
+                                JS7.6: WGSL's specification, wgsl/*.bs and *.bnf), webgpu-samples (JS7.6: sample/**/*.wgsl),
+                                npm-dat.gui, npm-wgpu-matrix, npm-teapot, npm-stats.js (JS7.7: the samples' npm packages,
+                                each package's files but those never read)
                                 (default: every one that is there). test262's rows: path, kind (test,
                                 fixture, harness), goals (sloppy,strict by default; strict: onlyStrict; sloppy: noStrict;
                                 module; raw), negative phase and type, async, features, flags; a file whose front matter could
@@ -19,14 +21,16 @@ bin/repr-js corpus check [ID...]
                                 the pins verified: a fetched tree's commit and tree id and its tracked files, and the stamp
                                 STORE/NAME/COMMIT.verified written; QuickJS's module and files' digest; Arbace's own files'
                                 digests; gpuweb's tree and its IDL (spec/index.bs's <script type=idl> blocks, includes in place) at
-                                their digests (default: all eight)
+                                their digests (default: all twelve; JS7.7: an npm package's tarball by its sha512 and
+                                every member but those never read against the unpacked file, stats.js's clone by its commit
+                                and tree)
 bin/repr-js corpus fetch [ID...]
                                 test262, typescript-cases, typescript-baselines, typescript-go, gpuweb or webgpu-samples fetched
                                 shallow (sparse where pinned) into
                                 $ARBACE_JS_CORPORA (default MAIN/.tmp/js-corpora)/NAME/COMMIT, checked, stamped; nothing when
                                 verified already (default: the six); needs the network. --from SRC: another source (a path),
                                 for one ID
-bin/repr-js corpus test         the fetch and check on a fabricated repository and negative controls; no network
+bin/repr-js corpus test         the fetch and check on a fabricated repository and a fabricated npm package and negative controls; no network
 Environment: ARBACE_JS_CORPORA (the store), GOMODCACHE (else TamaGo's go env, for QuickJS), ARBACE_GOROOT.
 USAGE
   exit 2
@@ -40,7 +44,7 @@ corpus_store_name() {
     *) return 1 ;;
   esac
 }
-corpus_ids="test262 typescript-cases typescript-baselines typescript-go quickjs arbace-own gpuweb webgpu-samples"
+corpus_ids="test262 typescript-cases typescript-baselines typescript-go quickjs arbace-own gpuweb webgpu-samples npm-dat.gui npm-wgpu-matrix npm-teapot npm-stats.js"
 corpus_lists=$root/.tmp/repr-js/lists
 
 corpus_valid() { case " $corpus_ids " in *" $1 "*) return 0 ;; *) echo "repr-js corpus: unknown corpus $1 (one of: $corpus_ids)" >&2; return 1 ;; esac; }
@@ -122,6 +126,8 @@ find_qjs() { ls tests/*.js repl.js examples/*.js; }
 # gpuweb's files: JS7.5's IDL sources (spec/index.bs, its sections) and JS7.6's WGSL grammar (wgsl/*.bs, *.bnf)
 find_gpuweb() { { ls spec/index.bs spec/sections/*.bs; find wgsl -maxdepth 1 -type f \( -name '*.bs' -o -name '*.bnf' \); } | LC_ALL=C sort; }
 find_wgsl() { find sample -name '*.wgsl'; }
+# an npm package's files (JS7.7): every file but git's and those never read (teapot's image, listed by name only)
+corpus_find_npm() { find . -path ./.git -prune -o -type f -print | sed "s|^\./||" | grep -vxF -e "$(n=${JSC_NPM_NEVER[$1]:-}; echo "${n#package/}")" -e "__none__"; }
 
 corpus_list_one() {
   local id=$1 d st
@@ -140,6 +146,9 @@ corpus_list_one() {
     quickjs)
       d=$(jscorp_quickjs_root); [ -d "$d" ] || { echo "repr-js corpus: no QuickJS at $d (GOMODCACHE: modernc.org/ccorpus2 v1.6.0)" >&2; return 1; }
       corpus_list_generic quickjs "$d" find_qjs ;;
+    npm-*)
+      d=$(jscorp_npm_dir "${id#npm-}") || return 1
+      corpus_list_generic "$id" "$d" corpus_find_npm "${id#npm-}" ;;
     arbace-own)
       mkdir -p "$corpus_lists"
       { printf '# path\tkind\n'
@@ -151,6 +160,7 @@ corpus_list_one() {
 
 corpus_check_one() {
   case $1 in
+    npm-*) jscorp_check_npm "${1#npm-}" ;;
     gpuweb) jscorp_check_gpuweb ;;
     test262|typescript-cases|typescript-baselines|typescript-go|webgpu-samples) jscorp_check "$(corpus_store_name "$1")" ;;
     quickjs) jscorp_check_quickjs ;;
@@ -160,6 +170,7 @@ corpus_check_one() {
 
 corpus_fetch_one() {
   case $1 in
+    npm-*) echo "js corpora: $1 is placed by hand by its pin: ${JSC_NPM_URL[${1#npm-}]} into $(jscorp_store)/npm (a tarball into dl/, unpacked beside; a git dependency cloned at its commit), then bin/repr-js corpus check $1" ;;
     test262|typescript-cases|typescript-baselines|typescript-go|webgpu-samples) jscorp_fetch "$(corpus_store_name "$1")" "${2:-}" ;;
     gpuweb) jscorp_fetch gpuweb "${2:-}" && jscorp_check_gpuweb ;;
     quickjs|arbace-own) echo "js corpora: $1 is read in place: nothing to fetch" ;;
@@ -243,6 +254,32 @@ JS
   (JSC_GPUWEB_IDL_BLOCKS=2 jscorp_gpuweb_idl "$t/g" > "$t/o" 2>&1) && bad "the IDL: a count not the pin's passed" || ok "the IDL: a count not the pin's refused"
   printf '<script type=idl>\ninterface A {};\n' > "$t/g/spec/index.bs"
   (JSC_GPUWEB_IDL_BLOCKS=1 jscorp_gpuweb_idl "$t/g" > "$t/o" 2>&1) && bad "the IDL: an open block passed" || ok "the IDL: an open block refused"
+  # JS7.7: an npm package by its tarball's sha512 (a fabricated package, its tarball unpacked beside), a member never read, and a
+  # git dependency by its commit and tree
+  (
+    export ARBACE_JS_CORPORA=$t/npmstore JSC_NO_CORPORA_EDN=1
+    mkdir -p "$t/pk/package" "$ARBACE_JS_CORPORA/npm/dl" && printf '{\n  "name": "fake",\n  "main": "index.js"\n}\n' > "$t/pk/package/package.json"
+    echo 'exports.a = 1;' > "$t/pk/package/index.js"; echo 'not read' > "$t/pk/package/secret.jpg"
+    tar -C "$t/pk" -czf "$ARBACE_JS_CORPORA/npm/dl/fake-1.0.0.tgz" package
+    mkdir -p "$ARBACE_JS_CORPORA/npm/fake-1.0.0" && tar -C "$ARBACE_JS_CORPORA/npm/fake-1.0.0" -xzf "$ARBACE_JS_CORPORA/npm/dl/fake-1.0.0.tgz"
+    JSC_NPM="fake gitdep"; JSC_NPM_VERSION[fake]=1.0.0; JSC_NPM_URL[fake]=file://fake
+    JSC_NPM_INTEGRITY[fake]=$(jscorp_sri "$ARBACE_JS_CORPORA/npm/dl/fake-1.0.0.tgz"); JSC_NPM_NEVER[fake]=package/secret.jpg
+    jscorp_check_npm fake > "$t/o" 2>&1 && ok "npm: a tarball at its sha512, its members unpacked" || bad "npm: the fabricated package ($(cat "$t/o"))"
+    [ "$(jscorp_npm_entry fake)" = "index.js cjs" ] && ok "npm: a main with no module and no type is CommonJS" || bad "npm: entry $(jscorp_npm_entry fake 2>&1)"
+    echo 'changed' > "$ARBACE_JS_CORPORA/npm/fake-1.0.0/package/secret.jpg"
+    jscorp_check_npm fake > "$t/o" 2>&1 && ok "npm: a member never read is not compared" || bad "npm: the never-read member was read ($(cat "$t/o"))"
+    ( JSC_NPM_INTEGRITY[fake]=sha512-$(printf 'x%.0s' $(seq 86))==; rm -f "$ARBACE_JS_CORPORA/npm/fake-1.0.0.verified"; jscorp_check_npm fake > "$t/o" 2>&1 ) \
+      && bad "npm: a wrong sha512 passed" || { [ ! -e "$ARBACE_JS_CORPORA/npm/fake-1.0.0.verified" ] && ok "npm: a wrong sha512 refused, nothing stamped" || bad "npm: a wrong sha512 stamped"; }
+    ( JSC_NPM_INTEGRITY[fake]=sha512-$(printf 'x%.0s' $(seq 86))==; jscorp_npm_dir fake > "$t/o" 2>&1 ) && bad "npm: a stamp of another pin accepted" || ok "npm: a stamp of another pin refused"
+    echo 'exports.a = 2;' > "$ARBACE_JS_CORPORA/npm/fake-1.0.0/package/index.js"
+    jscorp_check_npm fake > "$t/o" 2>&1 && bad "npm: a changed member passed" || ok "npm: a changed member refused"
+    echo extra > "$ARBACE_JS_CORPORA/npm/fake-1.0.0/package/extra.js"; tar -C "$ARBACE_JS_CORPORA/npm/fake-1.0.0" -xzf "$ARBACE_JS_CORPORA/npm/dl/fake-1.0.0.tgz"
+    jscorp_check_npm fake > "$t/o" 2>&1 && bad "npm: a file not of the tarball passed" || ok "npm: a file not of the tarball refused"
+    git clone -q "$t/repo" "$ARBACE_JS_CORPORA/npm/gitdep-$c" 2> /dev/null
+    JSC_NPM_COMMIT[gitdep]=$c; JSC_NPM_TREE[gitdep]=$tr
+    jscorp_check_npm gitdep > "$t/o" 2>&1 && ok "npm: a git dependency at its commit and tree" || bad "npm: the git dependency ($(cat "$t/o"))"
+    ( JSC_NPM_TREE[gitdep]=$(printf '%040d' 0); jscorp_check_npm gitdep > "$t/o" 2>&1 ) && bad "npm: a git dependency's wrong tree passed" || ok "npm: a git dependency's wrong tree refused"
+  ) || st=1
   rm -rf "$t"
   [ $st = 0 ] && echo "repr-js corpus test: ok" || echo "repr-js corpus test: FAILED"
   return $st
