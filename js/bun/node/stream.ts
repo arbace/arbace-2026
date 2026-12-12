@@ -698,6 +698,13 @@ RP.wrap = function (stream: any) {
   return this;
 };
 
+// Readable.prototype.toArray (Node's stream operators): the chunks, in order, once the stream has ended
+RP.toArray = async function toArray(_options?: any) {
+  const out: any[] = [];
+  for await (const chunk of this) out.push(chunk);
+  return out;
+};
+
 RP[Symbol.asyncIterator] = function () {
   return iterate(this, { destroyOnReturn: true });
 };

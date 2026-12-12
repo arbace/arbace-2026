@@ -47,6 +47,7 @@
 ["own/bun-streams" :pass ""]
 ["own/bun-toml" :pass ""]
 ["own/bun-utils" :pass ""]
+["own/bun-zlib" :pass ""]
 ["proc/bun-object" :pass ""]
 ["proc/exit" :pass ""]
 ["proc/exit-call" :pass ""]

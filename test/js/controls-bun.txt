@@ -130,8 +130,8 @@ _control/test-nodetest-skip-ignored	replace-text	nodetest.test.ts	{ skip: true }
 _control/node-http-dup-headers-unspaced node/http layer-replace node/http.ts (k%20===%20"cookie"%20?%20";%20"%20:%20",%20") (k%20===%20"cookie"%20?%20";%20"%20:%20",")
 # JS10.13's brotli and zstd: node-brotli-compressed-flag, a meta-block written with ISUNCOMPRESSED 0; node-zstd-no-last-block,
 # a frame whose last block is not marked last: each must fail.
-_control/node-brotli-compressed-flag node/zlib layer-replace internal/brotli.ts w.put(1,%201);%20//%20ISUNCOMPRESSED w.put(0,%201);%20//%20ISUNCOMPRESSED
-_control/node-zstd-no-last-block node/zlib layer-replace internal/zstd.ts (b%20===%20blocks%20-%201%20?%201%20:%200) (b%20===%20blocks%20-%201%20?%200%20:%200)
+_control/node-brotli-compressed-flag node/zlib layer-replace internal/brotli.ts w.put(1,%201);%20//%20ISUNCOMPRESSED%20(stream) w.put(0,%201);%20//%20ISUNCOMPRESSED%20(stream)
+_control/node-zstd-no-last-block node/zlib layer-replace internal/zstd.ts (isLast%20?%201%20:%200) (isLast%20?%200%20:%200)
 # JS10.13's digest names and glob: node-crypto-no-rmd160, rmd160 not taken for ripemd160; node-fs-glob-exclude-ignored, the
 # walk not asking exclude: each must fail.
 _control/node-crypto-no-rmd160 node/crypto layer-replace node/crypto.ts if%20(n%20===%20"rmd160")%20n%20=%20"ripemd160"; if%20(n%20===%20"rmd")%20n%20=%20"ripemd160";
@@ -150,3 +150,10 @@ _control/streams-compress-whole own/bun-streams fault compress-whole
 _control/streams-direct-per-write own/bun-streams fault direct-per-write
 _control/streams-web-never-disturbed own/bun-streams layer-replace node/stream.ts if%20(w)%20return%20w.disturbed; if%20(w)%20return%20false;
 _check/streams-self own/bun-streams self
+# JS11.4 (zlib): the own sample's statements. The write state's input count not stored (bytesWritten stays 0); the
+# libdeflate level's bound 12 moved to 13 (a level 13 accepted); the Date clock the
+# virtual clock alone (a busy wait never ends: the sample's loop is bounded, its line false).
+_control/zlib-write-state-in own/bun-zlib layer-replace node/zlib.ts ws[1]%20=%20r[1]; ws[1]%20=%200;
+_control/zlib-libdeflate-level-bound own/bun-zlib layer-replace bun/util.ts l%20>%2012 l%20>%2013
+_control/zlib-clock-virtual-only own/bun-zlib fault date-virtual-clock
+_check/zlib-self own/bun-zlib self

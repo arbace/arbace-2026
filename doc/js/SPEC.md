@@ -3789,7 +3789,8 @@ already has `URL`, `URLSearchParams`, `fetch` over mounts with `Response` (`ok`,
   work when it is long) and post their completions into the agent's job queue, so JavaScript runs on one thread as Bun's does. The
   clock is real for I/O and virtual for timers when nothing is pending: with no socket, child or file operation outstanding the
   loop advances the clock to the next timer at once (a `setTimeout(f, 5000)` costs no wall time), with one outstanding it waits in
-  real time. A run without I/O is then a function of its inputs, as the page world's (§16.4), and the tests' timeouts (5,000 ms)
+  real time. Date.now and performance.now read the same clock, the virtual milliseconds, which a read advances by the real time spent since the clock was last read or moved
+  (never going back; a timer set after a read is due that much later), so that a busy wait on either ends (JS11.4: `while (Date.now() - start < 30) {}`). A run without I/O is then a function of its inputs, as the page world's (§16.4), and the tests' timeouts (5,000 ms)
   are not shortened where they wait on a socket. Rejected: the page world's virtual clock alone (a server's reply never arrives in
   virtual time), real time alone (the timer tests would take their written seconds: `js/web/timers`).
 - **The sandbox is the default** (JSS27 (a), JSS75): checks always run sandboxed; a person running an app opens what it needs by
