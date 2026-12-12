@@ -1750,7 +1750,7 @@ js-check-page: ## JS3: the page build's check over test/js/web/*: two builds equ
 	bin/repr-js check page $(if $(RECORD),--record)
 
 ## jsi, JavaScript's interpreter (JS4, doc/js/SPEC.md §11; bin/jsi)
-.PHONY: jsi-build jsi-run jsi-selfcheck jsi-check jsi-check-essential jsi-lower-check jsi-ucd-check jsi-ucd-pins jsi-ucd-fetch jsi-cases-gen jsi-aot-own jsi-check-aot
+.PHONY: jsi-build jsi-run jsi-selfcheck jsi-check jsi-check-essential jsi-lower-check jsi-ucd-check jsi-ucd-pins jsi-ucd-fetch jsi-cases-gen jsi-aot-own jsi-check-aot jsi-page-check jsi-shim-check
 jsi-build: ## jsi built from its Go forms (go/arbace/js, go/arbace/jsi) by TamaGo's go alone when its key changed; prints its path (bin/jsi build)
 	bin/jsi build
 jsi-run: ## FILE=PATH... run as scripts of one realm on test262's host (print and its host object), then the outcome; STRICT=1 strict (bin/jsi run)
@@ -1775,3 +1775,7 @@ jsi-aot-own: ## JS9.2: jsi's own run cases and QuickJS's four tests built by js2
 	bin/jsi aot-own
 jsi-check-aot: ## JS9.3: the AOT level: the eval level's runs built by js2g and TamaGo's go in shards and run, each judged by eval's verdict and the AOT rule (no function of a unit known at build on the machine), with test/js/controls-aot.txt, against test/js/check-aot.edn; about 50 minutes on 4 cores; RECORD=1 writes it, ONLY=LIST the runs of LIST's paths (bin/jsi check --aot)
 	bin/jsi check --aot $(if $(RECORD),--record) $(if $(ONLY),--only $(ONLY))
+jsi-page-check: ## JS7.1-JS7.2: the page world's apps of test/js/web run headless on jsi's page world (go/arbace/js/page), each judged by its own expected/ statements (console, frames, writes, digests), with test/js/controls-page.txt, against test/js/page-results.edn; seconds; RECORD=1 writes it (bin/jsi page --check)
+	bin/jsi page --check $(if $(RECORD),--record)
+jsi-shim-check: ## JS7.3: wai's 45 js/wasm runs on jsi's page world through the browser's own glue (WebAssembly's JS API over wai, go/arbace/js/page/wasm), judged by wai's statements, with test/wasm/controls-js.txt and test/js/controls-shim.txt, against test/js/shim-results.edn; about 25 s warm; RECORD=1 writes it (bin/jsi shim --check)
+	bin/jsi shim --check $(if $(RECORD),--record)

@@ -3137,3 +3137,70 @@ jsi alone in the page (JS8). **JSS70 (c)**: JS8's exit by the user's Mac checkli
 QuickJS's tests and TypeScript's cases as today, the demos' page runs (JS7) and Bun's tests (JS10, JS11); the tag waits for JS11.
 So §16.5 holds until JS7.8, where the page rows enter the row as a source (their cell and its form decided at that slice), and
 Bun's at JS11.
+
+**As built: JS7.1** (queue 663, 2026-12-12; 6565441d1). The page world on jsi, `go/arbace/js/page` (world, dom, fake, table,
+fetch, url, summary): window, document, the canvas, location, URL, URLSearchParams, fetch over the page's files, console, timers
+and requestAnimationFrame as rt's protocol objects. The clock is wai's virtual clock: frame k runs at k*1000/60 ms, the input
+script's events come before the frame's callbacks, and Date starts at 2026-01-01. The WebGPU objects are recording fakes made from
+a table: gojspage's fakeSpec as data, plus GPUDevice's lost and addEventListener and the flag namespaces. The recording is in
+gojspage's line format. rt gains three things, and test262's host sets none of them, so the eval and AOT records do not move:
+the import.meta host hook (pagehost.go, `ImportMetaHost`, HostGetImportMetaProperties, called by op_import_meta); the host clock
+that Date.now reads (`SetHostClock`, lib_date's dtNow); and `Ordinary.InitPart` for the fakes. `jsi page APP|PAGE` takes
+--frames, --input, --record, --search, --entry and --drop; `bin/jsi page --check [--record]` is in `bin/lib/jsi/page.bash`, and
+`arbace.js.page` judges each app by its own statements in `expected/`: status 0, an empty stderr, the console equal to want.out,
+frames.edn's writes within 1e-5, no UNKNOWN line, and the digests. The scene's frames.edn states WA12's eight writes from the
+demo's arithmetic, cited in its header; its 91 digests come from `--record`. `test/js/page-results.edn` holds 3 rows (scene,
+heads, tiny), 3 pass; `test/js/divergences-page.edn` is empty; `test/js/controls-page.txt` holds 5 controls (shift, input,
+drop, digit, vs) and 2 checks, all held. Walls on 4 cores: page --check 2 s, selfcheck 332 s, eval check 546 s.
+
+**As built: JS7.2** (2026-12-12; 4009fe1cc). The rest of the page world (page/media, page/fetch):
+- fetch over mounts (`--dir GUEST=HOST`), with Response's headers.get, text, arrayBuffer, json and blob;
+- Blob;
+- createImageBitmap by Go's image/png and image/jpeg (NRGBA, not premultiplied), a bitmap recorded as its size, its digest and
+  its first 16 bytes; GPUQueue.copyExternalImageToTexture, added to the table;
+- ResizeObserver: its observations come after a frame's callbacks, first after observe() and then after each resize event, with
+  devicePixelContentBoxSize from `--dpr`;
+- localStorage in memory, with `--storage FILE` (KEY TAB VALUE lines) read at the start and written back at the end;
+- wheel events' deltaX and deltaY.
+
+One more demo of Arbace's own, `test/js/web/quad`: a texture-mapped quad. Its settings are fetched from a mount, it loads a PNG
+and a JPEG that `textures/gen.go` makes byte for byte, and it takes pointer, wheel, key and resize input and keeps a run count
+in localStorage. Its statements come from its arithmetic: the texels copied, within a tolerance (`:images`), and the uniform's
+writes at frames 1 to 60. An app's `expected/args` holds more of jsi page's options. The control modes gain `args` (with
+--found-missing and --swap-channels, flags kept for the controls) and `storage FILE`. The records: 4 rows, 4 pass; 9 controls
+and 3 checks, all held. Walls on 8 cores: selfcheck 339 s, eval check 774 s (beside other work).
+
+**As built: JS7.3** (2026-12-12; ca9be0f4f). The shim on jsi (WAS17 (b)).
+- `go/arbace/js/page/wasm` is the WebAssembly JS API over wai, and the only importer of `arbace/wai`. It provides validate,
+  compile, instantiate, the two Streaming forms, Module (exports, imports), Instance, Memory (buffer, grow), and CompileError,
+  LinkError and RuntimeError.
+  - The host imports are wai Funcs that call the JS function. A JS exception or abort crosses wasm frames as a `*wai.Trap` keyed
+    into a map, and is rethrown at the export's caller.
+  - A Memory's buffer is `rt.NewArrayBufferOver` (rt/pagebuffer), an ArrayBuffer over wai's linear memory with a detach key.
+    It is detached and made again when the memory's base or length changes.
+- The page world gains Node's part as protocol objects (page/node): require, process, fs and path over mounts. It has
+  gojsnode's behaviour, with callbacks called synchronously, and translates fs.open's flags from Node's Linux values to the
+  host's (O_DIRECTORY differs on arm64). It also gains TextEncoder, TextDecoder and crypto.getRandomValues, seeded (page/text),
+  and an exit that prints nothing.
+- The driver `go/arbace/jsi/shim` (`bin/jsi shim node|page`, `bin/lib/jsi/shim.bash`) is built apart, keyed by its forms, js's,
+  wai's and Go's VERSION. jsi's own key and print leave out the shim's four paths, and `go list -deps ./jsi` names no
+  `arbace/wai` and no `syscall/js`.
+- `bin/jsi shim --check` runs wai's js corpus through the browser's own glue, none of it edited: Go's wasm_exec_node.js and
+  wasm_exec.js for syscall/js's tests and Go's own programs, and wasm/web/arbace.js for the scene. The programs are built by
+  TamaGo's go and cached by hash.
+  - Each run is judged by wai's own statements: want.out, want.status, want.err, the tests' `---` lines, and the scene's
+    frames.edn and digests.edn through `test/wasm/frames.ae`.
+  - The lines that arbace.js's module records while it evaluates (its listeners) are left out, so the scene's 91 digests equal
+    wai's.
+- `test/js/shim-results.edn` holds the 45 run rows of `test/wasm/js-results.edn`, the same IDs and lines, 45 pass;
+  `test/js/divergences-shim.edn` holds wai's skip class.
+- The controls are `test/wasm/controls-js.txt`'s 7 program lines, all held as on wai's world, and the 5 lines of
+  `test/js/controls-shim.txt`, all held:
+  - arbace.js with valueCall renamed (LinkError);
+  - `--stale-buffer` on the scene, hello and syscall_js. Every Go program grows its memory at start, so every run fails:
+    "RangeError: the length is past the ArrayBuffer's end";
+  - the glue's lines kept (frame 0's digest differs).
+
+  Wall: 25 s warm. The AOT check after it: 92,614 rows, 92,587 pass, 58 controls held, `check-aot.edn` unchanged, 3,785 s on 8
+  cores beside two other agents; a build's peak 6.75 GiB (5.55 at JS9.3), within the step's 12.5 GiB for two at once.
+
