@@ -346,7 +346,15 @@ P.fill = function fill(value: any, offset?: any, end?: any, enc?: any): any {
     Uint8Array.prototype.fill.call(this, Number(value) & 255, offset, end);
     return this;
   }
-  for (let i = offset, j = 0; i < end; i++, j = (j + 1) % bytes.length) this[i] = bytes[j];
+  // the pattern written once, then the filled part copied after itself, doubling (a byte at a time took seconds a few MiB)
+  const len = end - offset, n = bytes.length;
+  if (bytes.buffer === this.buffer) bytes = bytes.slice();
+  Uint8Array.prototype.set.call(this, n <= len ? bytes : bytes.subarray(0, len), offset);
+  for (let f = n < len ? n : len; f < len; ) {
+    const k = f < len - f ? f : len - f;
+    Uint8Array.prototype.copyWithin.call(this, offset + f, offset, offset + k);
+    f += k;
+  }
   return this;
 };
 

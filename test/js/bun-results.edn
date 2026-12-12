@@ -44,6 +44,7 @@
 ["own/bun-crypto-keys" :pass ""]
 ["own/bun-encoding" :pass ""]
 ["own/bun-ext-order" :pass ""]
+["own/bun-fetch-misc" :pass ""]
 ["own/bun-fetch-proxy" :pass ""]
 ["own/bun-gc" :pass ""]
 ["own/bun-http2-parked" :pass ""]

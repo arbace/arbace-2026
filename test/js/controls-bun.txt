@@ -254,3 +254,9 @@ _check/nodeurl-self own/bun-nodeurl self
 _control/nodefs-position-nan own/bun-nodefs layer-replace node/fs.ts typeof%20pos%20===%20"number"%20&&%20Number.isSafeInteger(pos) typeof%20pos%20===%20"number"
 _control/nodefs-readv-cap own/bun-nodefs layer-replace node/fs.ts i%20<%20IOV_MAX i%20<%209999
 _control/nodefs-mkdtemp-len own/bun-nodefs layer-replace node/fs.ts i%20<%206;%20i++)%20name i%20<%2010;%20i++)%20name
+# JS11.4h (Buffer's fill by doubling, Bun's fetch and Bun.serve odds and ends, directory routes, test/js/own/bun-fetch-misc):
+# fill-doubling-shifted, the doubling copies from a byte past the pattern's start (every filled buffer's bytes shift);
+# dir-ims-inverted, a directory route's If-Modified-Since test inverted (the 304 and the 200 change places).
+_control/fill-doubling-shifted own/bun-fetch-misc layer-replace node/buffer.ts copyWithin.call(this,%20offset%20+%20f,%20offset, copyWithin.call(this,%20offset%20+%20f,%20offset%20+%201,
+_control/dir-ims-inverted own/bun-fetch-misc layer-replace bun/io.ts mtime%20<=%20ims mtime%20>%20ims
+_check/fetch-misc-self own/bun-fetch-misc self
