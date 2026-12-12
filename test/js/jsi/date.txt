@@ -564,7 +564,7 @@ shape-setter-lengths slRun "['setMilliseconds', 'setSeconds', 'setMinutes', 'set
 shape-getter-lengths slRun "Object.getOwnPropertyNames(Date.prototype).filter(function (k) { return /^get/.test(k); }).every(function (k) { return Date.prototype[k].length === 0; })" => true
 shape-tojson-length slRun "Date.prototype.toJSON.length" => 1
 shape-method-desc slRun "var p = Object.getOwnPropertyDescriptor(Date.prototype, 'getTime'); [p.writable, p.enumerable, p.configurable].join()" => "true,false,true"
-shape-method-count slRun "Object.getOwnPropertyNames(Date.prototype).length" => 47
+shape-method-count slRun "Object.getOwnPropertyNames(Date.prototype).length" => 48
 shape-not-constructor-method slRun "try { new Date.prototype.getTime(); 'no throw' } catch (e) { e.constructor.name }" => "TypeError"
 shape-now-not-constructor slRun "try { new Date.now(); 'no throw' } catch (e) { e.constructor.name }" => "TypeError"
 

@@ -599,3 +599,15 @@ _control/tp-month-as-30-days temporal-duration:dur-compare-february expect 0
 _check/tp-hours-kept temporal-duration:dua-add-hours-largest self
 _check/tp-tie temporal-duration:dur-round-increment-tie self
 _check/tp-total temporal-duration:dur-total-months self
+# Instant, ZonedDateTime and Now (JS6T.4, doc/js/SPEC.md §15.2; test/js/jsi/temporal-zoned.txt): an offset zone's offset applied
+# with its sign reversed, epochNanoseconds rounded to milliseconds, UTC equal to the offset zone +00:00, a day's half rounded
+# down, epochMilliseconds truncated toward zero
+_control/tp-offset-sign-reversed temporal-zoned:zdt-offset-wall expect "1970-01-01T01:30:00"
+_control/tp-ns-as-ms temporal-zoned:in-epoch-ns expect 1234567890123000000n
+_control/tp-utc-is-offset-zero temporal-zoned:zdt-equals-zone expect true
+_control/tp-day-half-down temporal-zoned:zdt-round-day expect "2020-01-01T00:00:00-05:00[-05:00]"
+_control/tp-ms-truncated temporal-zoned:in-epoch-ms-floor expect 0
+_check/tp-offset-sign temporal-zoned:zdt-offset-wall self
+_check/tp-ns temporal-zoned:in-epoch-ns self
+_check/tp-zone-equals temporal-zoned:zdt-equals-zone self
+_check/tp-day-half temporal-zoned:zdt-round-day self

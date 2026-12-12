@@ -65,6 +65,9 @@
 # (built-ins/Temporal/PlainDate, PlainDateTime, PlainTime, PlainYearMonth, PlainMonthDay): 10 IDs; its controls are the selfcheck's.
 # JS6T.3 (Duration's arithmetic) added, by the same rule, the runs of the family it brought a first passing run to
 # (built-ins/Temporal/Duration): 2 IDs; its controls are the selfcheck's.
+# JS6T.4 (Instant, ZonedDateTime, Now) added, by the same rule, the runs of the three families it brought a first passing run to
+# (built-ins/Temporal/Instant, ZonedDateTime, Now; Date.prototype.toTemporalInstant's family had one): 6 IDs; its controls are the
+# selfcheck's.
 own:call-depth
 own:classes
 own:closures
@@ -391,11 +394,14 @@ test262-strict:test/built-ins/Symbol/toPrimitive/cross-realm.js
 test262-strict:test/built-ins/Symbol/toStringTag/cross-realm.js
 test262-strict:test/built-ins/Symbol/unscopables/cross-realm.js
 test262-strict:test/built-ins/Temporal/Duration/basic.js
+test262-strict:test/built-ins/Temporal/Instant/argument.js
+test262-strict:test/built-ins/Temporal/Now/builtin.js
 test262-strict:test/built-ins/Temporal/PlainDate/argument-convert.js
 test262-strict:test/built-ins/Temporal/PlainDateTime/argument-convert.js
 test262-strict:test/built-ins/Temporal/PlainMonthDay/argument-convert.js
 test262-strict:test/built-ins/Temporal/PlainTime/argument-convert.js
 test262-strict:test/built-ins/Temporal/PlainYearMonth/argument-convert.js
+test262-strict:test/built-ins/Temporal/ZonedDateTime/argument-convert.js
 test262-strict:test/built-ins/Temporal/getOwnPropertyNames.js
 test262-strict:test/built-ins/Temporal/toStringTag/prop-desc.js
 test262-strict:test/built-ins/ThrowTypeError/distinct-cross-realm.js
@@ -880,11 +886,14 @@ test262:test/built-ins/Symbol/toPrimitive/cross-realm.js
 test262:test/built-ins/Symbol/toStringTag/cross-realm.js
 test262:test/built-ins/Symbol/unscopables/cross-realm.js
 test262:test/built-ins/Temporal/Duration/basic.js
+test262:test/built-ins/Temporal/Instant/argument.js
+test262:test/built-ins/Temporal/Now/builtin.js
 test262:test/built-ins/Temporal/PlainDate/argument-convert.js
 test262:test/built-ins/Temporal/PlainDateTime/argument-convert.js
 test262:test/built-ins/Temporal/PlainMonthDay/argument-convert.js
 test262:test/built-ins/Temporal/PlainTime/argument-convert.js
 test262:test/built-ins/Temporal/PlainYearMonth/argument-convert.js
+test262:test/built-ins/Temporal/ZonedDateTime/argument-convert.js
 test262:test/built-ins/Temporal/getOwnPropertyNames.js
 test262:test/built-ins/Temporal/toStringTag/prop-desc.js
 test262:test/built-ins/ThrowTypeError/distinct-cross-realm.js
