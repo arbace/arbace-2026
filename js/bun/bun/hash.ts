@@ -75,7 +75,9 @@ const hmacAlgorithms = new Set(algorithms.filter(a => a !== "blake2s256" && a !=
 
 function algName(a: string): string {
   const n = a.toLowerCase();
-  const alias: Record<string, string> = { "sha-1": "sha1", "sha-224": "sha224", "sha-256": "sha256", "sha-384": "sha384", "sha-512": "sha512", "sha-512/224": "sha512-224", "sha-512/256": "sha512-256", "sha512/224": "sha512-224", "sha512/256": "sha512-256", "sha-512_224": "sha512-224", "sha-512224": "sha512-224", "sha-512_256": "sha512-256", "sha-512256": "sha512-256", "sha128": "sha1", "rmd160": "ripemd160", "ripemd-160": "ripemd160" };
+  const alias: Record<string, string> = { "sha-1": "sha1", "sha-224": "sha224", "sha-256": "sha256", "sha-384": "sha384", "sha-512": "sha512", "sha-512/224": "sha512-224", "sha-512/256": "sha512-256", "sha512/224": "sha512-224", "sha512/256": "sha512-256", "sha-512_224": "sha512-224", "sha-512224": "sha512-224", "sha-512_256": "sha512-256", "sha-512256": "sha512-256", "sha128": "sha1", "rmd160": "ripemd160", "ripemd-160": "ripemd160",
+    // JS11.4o: SHAKE's hyphenated names, as createHash takes them
+    "shake-128": "shake128", "shake-256": "shake256" };
   return alias[n] ?? n;
 }
 

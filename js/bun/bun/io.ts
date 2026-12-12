@@ -313,8 +313,27 @@ method("writer", function (this: any, opts?: any) {
   return new FileSink(recOf(this), opts);
 });
 method("write", function (this: any, data: any, opts?: any) {
+  // JS11.4o: options.type, a string, becomes the file's type lowercased (one with a character outside printable ASCII ignored)
+  const t = opts !== null && typeof opts === "object" ? opts.type : undefined;
+  if (t !== undefined) {
+    if (typeof t !== "string") {
+      const e: any = new TypeError("Expected options.type to be a string for 'write'.");
+      e.code = "ERR_INVALID_ARG_TYPE";
+      return Promise.reject(e);
+    }
+    const n = blobType(t);
+    if (n !== undefined) recOf(this).type = n;
+  }
   return write(this, data, opts);
 });
+// blobType: a Blob's type as the File API normalizes it (lowercased), undefined for one with a character outside 0x20-0x7E
+function blobType(t: string): string | undefined {
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i);
+    if (c < 0x20 || c > 0x7e) return undefined;
+  }
+  return t.toLowerCase();
+}
 method("slice", function (this: any, begin?: any, end?: any, type?: any) {
   const r = recOf(this);
   if (typeof begin === "string") {
@@ -324,6 +343,9 @@ method("slice", function (this: any, begin?: any, end?: any, type?: any) {
     type = end;
     end = undefined;
   }
+  // JS11.4o: a bound that is not a number is no bound (a symbol, an object, null), as Bun's slice takes it
+  if (typeof begin !== "number") begin = undefined;
+  if (typeof end !== "number") end = undefined;
   const len = r.end === Infinity ? Infinity : r.end - r.start;
   const rel = (v: any, d: number) => {
     if (v === undefined) return d;
@@ -338,7 +360,7 @@ method("slice", function (this: any, begin?: any, end?: any, type?: any) {
   };
   const s = rel(begin, 0);
   const e = rel(end, len);
-  return makeFile({ ...r, start: r.start + s, end: e === Infinity ? Infinity : r.start + Math.max(s, e), type: typeof type === "string" ? type : r.type });
+  return makeFile({ ...r, start: r.start + s, end: e === Infinity ? Infinity : r.start + Math.max(s, e), type: typeof type === "string" ? (blobType(type) ?? "") : r.type });
 });
 Object.defineProperty(BunFileProto, Symbol.toStringTag, { value: "Blob", configurable: true });
 // JS10.15: fetch's check of a BunFile body (the serve glue's bunFileCheck): the ENOENT a missing file's open gives, else null,
@@ -490,6 +512,8 @@ async function bytesOfInput(data: any): Promise<Uint8Array> {
 }
 
 export function write(dest: any, data: any, options?: any): Promise<number> {
+  // JS11.4o: a Blob of bytes as the destination is refused first, before the data is looked at, as Bun's is
+  if (dest !== null && typeof dest === "object" && !recs.get(dest) && $blob.record(dest)) throw readOnlyBlob();
   // the arguments' count is checked before any promise (Blob.rs's write_file: the destination, then the data, each a
   // TypeError thrown, ERR_INVALID_ARG_TYPE)
   if (arguments.length < 2) {
@@ -504,13 +528,12 @@ export function write(dest: any, data: any, options?: any): Promise<number> {
     const r = dest !== null && typeof dest === "object" ? recs.get(dest) : undefined;
     if (r) rec = r;
     else if (typeof dest === "number") rec = { kind: "fd", path: "", fd: dest, start: 0, end: Infinity, type: "", file: true };
-    else if (dest !== null && typeof dest === "object" && $blob.record(dest)) throw new TypeError("Cannot write to a Blob");
     else rec = { kind: "path", path: toPath(dest), fd: -1, start: 0, end: Infinity, type: "", file: true };
   } catch (e) {
     return Promise.reject(e);
   }
   const createPath = !(options && options.createPath === false);
-  return bytesOfInput(data).then(b => {
+  const put = (b: Uint8Array) => {
     if (rec.kind === "fd") {
       if (rec.fd === 1 || rec.fd === 2) io.write(rec.fd, b);
       else fs.writeSync(rec.fd, b);
@@ -524,7 +547,34 @@ export function write(dest: any, data: any, options?: any): Promise<number> {
     }
     fs.writeFileSync(rec.path, b, options && options.mode !== undefined ? { mode: options.mode } : undefined);
     return b.length;
-  });
+  };
+  // JS11.4o: bytes at hand (a string, a buffer, a Blob, a file) are written at once, so a read right after the call sees them,
+  // as Bun's are; the rest (a body, a stream) when they have arrived
+  let now: Uint8Array | undefined;
+  try {
+    now = bytesAtHand(data);
+    if (now !== undefined) return Promise.resolve(put(now));
+  } catch (e) {
+    return Promise.reject(e);
+  }
+  return bytesOfInput(data).then(put);
+}
+function bytesAtHand(data: any): Uint8Array | undefined {
+  if (typeof data === "string" || data instanceof ArrayBuffer || ArrayBuffer.isView(data)) return syncBytes(data);
+  if (data !== null && typeof data === "object" && (recs.get(data) || $blob.record(data) || Array.isArray(data))) return syncBytes(data);
+  return undefined;
+}
+function syncBytes(data: any): Uint8Array {
+  if (typeof data === "string") return Buffer.from(data);
+  if (data instanceof ArrayBuffer) return new Uint8Array(data.slice(0));
+  if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
+  const r = recs.get(data);
+  if (r) return readWhole(r);
+  if ($blob.record(data)) return $blob.bytes(data).slice();
+  return $blob.bytes(new BlobC(data)).slice();
+}
+function readOnlyBlob(): any {
+  return new TypeError("Cannot write to a Blob backed by bytes, which are always read-only");
 }
 
 export const stdout = makeFile({ kind: "fd", path: "", fd: 1, start: 0, end: Infinity, type: "application/octet-stream", file: true });

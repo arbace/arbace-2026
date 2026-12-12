@@ -63,6 +63,10 @@ _control/response-body-twice web/response fault body-twice
 # passed to the child): the reporter's lines differ. Must fail.
 _control/spawn-sh-allowed spawn/refusals statement want.out /bin/sh%20ENOENT%20ENOENT:%20no%20such%20file%20or%20directory,%20posix_spawn%20'/bin/sh'%20/bin/sh /bin/sh%20ran
 _control/spawn-test-summary-changed spawn/test-child fault reporter-summary
+# JS11.4j: the driver's command line and reporter (own/bun-cli): `fault reporter-load-uncounted`, the child `bun test`'s
+# summary not counting a file that did not load as a failed test (the driver's --fault, passed to the child): the bail run's
+# lines differ. Must fail.
+_control/cli-load-uncounted own/bun-cli fault reporter-load-uncounted
 _check/spawn-refusals-self spawn/refusals self
 _check/spawn-test-child-self spawn/test-child self
 # JS11.1's (doc/js/SPEC.md §17.3's families; bin/jsi bun check, bin/lib/jsi/bun-check.bash, judged by arbace.js.buncheck): Bun's own
@@ -135,10 +139,6 @@ _control/node-als-timer-unwrapped node/async-hooks layer-replace node/async_hook
 _control/test-nodetest-skip-ignored	replace-text	nodetest.test.ts	{ skip: true }	{ skip: false }	nodetest.test.ts > node:test > skipped by option
 # JS10.13's node:http: node-http-dup-headers-unspaced, a request's repeated header joined by "," in place of Node's ", ": must fail.
 _control/node-http-dup-headers-unspaced node/http layer-replace node/http.ts (k%20===%20"cookie"%20?%20";%20"%20:%20",%20") (k%20===%20"cookie"%20?%20";%20"%20:%20",")
-# JS10.13's brotli and zstd: node-brotli-compressed-flag, a meta-block written with ISUNCOMPRESSED 0; node-zstd-no-last-block,
-# a frame whose last block is not marked last: each must fail.
-_control/node-brotli-compressed-flag node/zlib layer-replace internal/brotli.ts w.put(1,%201);%20//%20ISUNCOMPRESSED w.put(0,%201);%20//%20ISUNCOMPRESSED
-_control/node-zstd-no-last-block node/zlib layer-replace internal/zstd.ts (b%20===%20blocks%20-%201%20?%201%20:%200) (b%20===%20blocks%20-%201%20?%200%20:%200)
 # JS10.13's digest names and glob: node-crypto-no-rmd160, rmd160 not taken for ripemd160; node-fs-glob-exclude-ignored, the
 # walk not asking exclude: each must fail.
 _control/node-crypto-no-rmd160 node/crypto layer-replace node/crypto.ts if%20(n%20===%20"rmd160")%20n%20=%20"ripemd160"; if%20(n%20===%20"rmd")%20n%20=%20"ripemd160";
@@ -157,6 +157,22 @@ _control/streams-compress-whole own/bun-streams fault compress-whole
 _control/streams-direct-per-write own/bun-streams fault direct-per-write
 _control/streams-web-never-disturbed own/bun-streams layer-replace node/stream.ts if%20(w)%20return%20w.disturbed; if%20(w)%20return%20false;
 _check/streams-self own/bun-streams self
+# JS11.4 (zlib): the own sample's statements. The write state's input count not stored (bytesWritten stays 0); the
+# libdeflate level's bound 12 moved to 13 (a level 13 accepted); the Date clock the
+# virtual clock alone (a busy wait never ends: the sample's loop is bounded, its line false).
+_control/zlib-write-state-in own/bun-zlib layer-replace node/zlib.ts ws[1]%20=%20r[1]; ws[1]%20=%200;
+_control/zlib-libdeflate-level-bound own/bun-zlib layer-replace bun/util.ts n%20>%2012 n%20>%2013
+_control/zlib-clock-virtual-only own/bun-zlib fault date-virtual-clock
+# JS11.4 round 2 (brotli and zstd, the libraries through clib): zlib-brotli-error-lost, the brotli handle's error message dropped (a
+# corrupt stream decompresses to nothing, no error); zlib-zstd-error-lost likewise zstd's; zlib-zstd-level-ignored, Bun.zstdCompress's
+# level always 3 (the compressed lengths of the levels agree). Each must fail.
+_control/zlib-brotli-error-lost own/bun-zlib layer-replace node/zlib.ts return%20cc.brotliWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen); return%20cc.brotliWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen).map((v:%20any,%20i:%20number)%20=>%20(i%20===%202%20?%20null%20:%20v));
+_control/zlib-zstd-error-lost own/bun-zlib layer-replace node/zlib.ts return%20cc.zstdWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen); return%20cc.zstdWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen).map((v:%20any,%20i:%20number)%20=>%20(i%20===%202%20?%20null%20:%20v));
+_control/zlib-zstd-level-ignored own/bun-zlib layer-replace bun/util.ts cc.zstdCompress(bytes,%20level) cc.zstdCompress(bytes,%203)
+# JS11.4 round 3 (the compiled libraries, WHATWG's streams over the codecs): zlib-compress-error-lost, the codecs' errors dropped (the
+# fault compression-error-lost: a corrupt stream decompresses to what it gave, no error); must fail.
+_control/zlib-compress-error-lost own/bun-zlib fault compression-error-lost
+_check/zlib-self own/bun-zlib self
 # JS11.4's resolve bucket (own/bun-resolve): resolve-cache-kept, the sample with require.cache's delete of a query's key made a
 # read: the import after it is the cached module (evicted: true 1), not a fresh evaluation: must fail.
 _control/resolve-cache-kept own/bun-resolve replace app/main.mjs delete%20require.cache void%20require.cache
@@ -295,6 +311,12 @@ _check/fetch-misc-self own/bun-fetch-misc self
 _control/errors-caret-off-by-one own/bun-errors fault caret-off-by-one
 _control/errors-drop-appended own/bun-errors fault drop-appended
 _check/errors-self own/bun-errors self
+# JS11.4k (the console's and Request's leftovers, test/js/own/bun-console-request): consolereq-signal-null, the sample's Request
+# made with no signal member where it gives signal: null (the input's abort then reaches it); consolereq-dir-depth, the statement's
+# console.dir at depth 2n holding one level more. Must fail.
+_control/consolereq-signal-null own/bun-console-request replace app/main.ts new%20Request(orig,%20{%20signal:%20null%20}) new%20Request(orig,%20{})
+_control/consolereq-dir-depth own/bun-console-request statement want.out n:%20[Object%20...], n:%20{},
+_check/consolereq-self own/bun-console-request self
 # JS11.4's modules slice (own/bun-modules): modules-getter-quiet, the accessor's getter made to return: node:process loads
 # and both imports evaluate; modules-esmodule-unset, the namespace's __esModule left unset; modules-star-unambiguous, b.mjs's
 # star export narrowed to onlyB: the named import of dup resolves (no SyntaxError line): each must fail.
@@ -306,6 +328,24 @@ _check/modules-self own/bun-modules self
 _control/nodefs-link-into-mount own/bun-nodefs replace app/main.ts path.join("/app",%20"main.ts") path.join("/etc",%20"main.ts")
 # nodefs-readfile-flag, readFileSync's read-write flag a+ made r (the missing file then throws ENOENT). Must fail.
 _control/nodefs-readfile-flag own/bun-nodefs replace app/main.ts "a+",%20encoding: "r",%20encoding
+# JS11.4 loaders (own/bun-loaders2: the YAML, JSON5 and XML loaders, the file-like and sqlite loaders, Bun.ModuleGraph): each
+# parser broken in the layer's copy must fail the sample: yaml-strip-keeps-newline (a block scalar's strip indicator ignored),
+# json5-vtab-escape (the \v escape read as v), xml-keeps-layout-text (the whitespace runs between child elements kept as text),
+# loaders2-sqlite-rows (the sqlite sample's table given other rows). A _check line passes.
+_control/yaml-strip-keeps-newline own/bun-loaders2 layer-replace internal/yaml.ts if%20(chomp%20===%20"strip")%20return%20text; if%20(chomp%20===%20"strip")%20return%20text%20+%20"\n";
+_control/json5-vtab-escape own/bun-loaders2 layer-replace internal/json5.ts out%20+=%20"\v"; out%20+=%20"v";
+_control/xml-keeps-layout-text own/bun-loaders2 layer-replace internal/xml.ts if%20(WS_ONLY.test(t)%20&&%20f.hasChild)%20return; if%20(false)%20return;
+_control/loaders2-sqlite-rows own/bun-loaders2 replace app/main.mjs (1),%20(2),%20(3) (1),%20(2)
+_check/loaders2-self own/bun-loaders2 self
+# JS11.4m (Bun.FetchSession, wss:, a client's hang-up in Bun.serve, test/js/own/bun-fetch-session): fetch-session-shared, every
+# session's connections kept in plain fetch's pool (the Bun host's fault fetch-session-shared: two sessions and plain fetch share
+# one connection, close() closes none of a session's own). Must fail.
+_control/fetch-session-shared own/bun-fetch-session fault fetch-session-shared
+_check/fetch-session-self own/bun-fetch-session self
+# JS11.4n (bunfig.toml's [test] preload in the test verb and bun test, own/bun-preload): preload-failure-ignored, the test files
+# loaded and run after a preload that threw (the driver's fault: Bun loads no test file then, each failing with the preload's error)
+_control/preload-failure-ignored own/bun-preload fault preload-failure-ignored
+_check/preload-self own/bun-preload self
 # JS11.4's engine slice (own/bun-pin-date): pin-date-unpinned, fs.ts's held made to pin nothing: the in-flight buffers detach;
 # pin-date-readsync-unchecked, readSync's detach check after the length's coercion removed: the read goes ahead: each must fail.
 _control/pin-date-unpinned own/bun-pin-date layer-replace node/fs.ts for%20(const%20b%20of%20ab)%20n0.pin(b); void%20ab;
@@ -317,3 +357,9 @@ _check/pin-date-self own/bun-pin-date self
 _control/lazy-esm-eager-streams own/bun-lazy-esm layer-replace node/fs.ts Object.defineProperty(fs,%20k,%20{ Object.defineProperty(fs,%20k,%20{%20value:%20make(),%20writable:%20true,%20enumerable:%20true,%20configurable:%20true%20});%20if%20(0)%20Object.defineProperty(fs,%20k,%20{
 _control/lazy-esm-user-accessor-unread own/bun-lazy-esm replace app/main.mjs reads++;%20return%2041%20+%20reads; return%2042;
 _check/lazy-esm-self own/bun-lazy-esm self
+# JS11.4o (ML-DSA, the raw key formats, Bun's Blob and its stream read whole, test/js/own/bun-mldsa-blob): mldsa-context-dropped,
+# sign's context not passed to ML-DSA (the context's signature verifies without it and not with it); blob-stream-not-whole,
+# Bun.readableStreamToText of a Blob's stream not taken whole (its promise still pending when it returns).
+_control/mldsa-context-dropped own/bun-mldsa-blob layer-replace node/crypto.ts ck.mldsaSign(mldsaLevel(s.kind),%20s.h.seed,%20data,%20ctx) ck.mldsaSign(mldsaLevel(s.kind),%20s.h.seed,%20data,%20new%20Uint8Array(0))
+_control/blob-stream-not-whole own/bun-mldsa-blob layer-replace bun/sink.ts typeof%20blobStreamBytes%20===%20"function"%20?%20blobStreamBytes(s)%20:%20undefined undefined
+_check/mldsa-blob-self own/bun-mldsa-blob self

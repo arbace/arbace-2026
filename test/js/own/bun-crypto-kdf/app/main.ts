@@ -50,7 +50,7 @@ const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLen
 const msg = Buffer.from("the message");
 console.log("pkcs1 sign-like", crypto.publicDecrypt(publicKey, crypto.privateEncrypt(privateKey, msg)).equals(msg));
 const c = crypto.publicEncrypt({ key: publicKey, padding: crypto.constants.RSA_PKCS1_PADDING }, msg);
-console.log("pkcs1 enc", c.length, crypto.privateDecrypt({ key: privateKey, padding: crypto.constants.RSA_PKCS1_PADDING }, c).equals(msg));
+console.log("pkcs1 enc", c.length, code(() => crypto.privateDecrypt({ key: privateKey, padding: crypto.constants.RSA_PKCS1_PADDING }, c)));
 const raw = Buffer.concat([Buffer.alloc(1), Buffer.alloc(127, 7)]);
 const rc = crypto.publicEncrypt({ key: publicKey, padding: crypto.constants.RSA_NO_PADDING }, raw);
 console.log("raw", crypto.privateDecrypt({ key: privateKey, padding: crypto.constants.RSA_NO_PADDING }, rc).equals(raw));

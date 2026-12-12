@@ -556,6 +556,25 @@ let current = null; // the test running (its record)
 let defaultTimeout = 5000;
 let assertionCount = 0;
 
+// runOpts are `bun test`'s options as the driver's command line gives them (go/arbace/jsi/bun's cli.go, JS11.4j), read when a
+// file begins: todo (--todo: a todo test with a body run, its failure shown, its pass a failure), only (--only: .only across
+// every file), bail (--bail[=N]: the run stops after N failures), concurrent (--concurrent), maxConcurrency
+// (--max-concurrency, 0 none), rerunEach (--rerun-each N), retry (--retry N), namePattern (-t: a test's describe names and
+// name joined by spaces matched, the others neither run nor counted), preload (--preload's guest paths: their hooks the
+// run's own) and files (how many test files the run has: the last one's end runs the run's afterAll)
+let runOpts = {};
+// failures: the run's failures so far (tests, and files that did not load), for --bail; bailed: the run stopped
+let failures = 0, bailed = false;
+// runHooks0 are the run's own hooks, those a --preload file registers: beforeAll before the first test file, afterAll after
+// the last, beforeEach and afterEach around every test, outermost (docs/test/lifecycle.mdx's global setup); filesRun counts
+// the test files ended
+const runHooks0 = { beforeAll: [], beforeEach: [], afterEach: [], afterAll: [] };
+let runStarted = false, filesRun = 0;
+// preloadFailed: a preload of the run did not load (JS11.4n), preloadError its error: as in Bun's test command, no test file
+// of the run is loaded then, each failing to load with that error (Bun loads the preloads again before each file, and fails it
+// with them)
+let preloadFailed = false, preloadError;
+
 function matcherContext(isNot, promise) {
   return {
     isNot,
@@ -565,6 +584,7 @@ function matcherContext(isNot, promise) {
     expand: false,
     customTesters,
     currentTestName: current ? current.fullName : undefined,
+    owner: current,
   };
 }
 
@@ -1121,13 +1141,15 @@ matchers.toMatchSnapshot = function (received, a, b) {
     props = a;
     hint = b;
   }
+  sameTest(this);
   if (this.isNot) throw new AssertionError("Snapshot matchers cannot be used with not");
   const r = snapshotCheck(received, props, hint, "toMatchSnapshot");
   return r;
 };
 matchers.toMatchInlineSnapshot = function (received, a, b) {
   let props, snap;
-  if (typeof a === "string") snap = a;
+  // (properties, snapshot) when a second argument is given (snapshot.test.ts: toMatchInlineSnapshot("1", {}) a matcher error)
+  if (typeof a === "string" && b === undefined) snap = a;
   else {
     props = a;
     snap = b;
@@ -1136,6 +1158,7 @@ matchers.toMatchInlineSnapshot = function (received, a, b) {
   return inlineCheck(received, props, snap, "toMatchInlineSnapshot");
 };
 matchers.toThrowErrorMatchingSnapshot = function (received, hint) {
+  sameTest(this);
   const t = thrown(this, received, "toThrowErrorMatchingSnapshot");
   if (!t.threw) return { pass: false, message: () => msg(hdr("toThrowErrorMatchingSnapshot", false, this.promise, ""), "Received function did not throw") };
   return snapshotCheck(thrownMessage(t.value), undefined, hint, "toThrowErrorMatchingSnapshot");
@@ -1174,6 +1197,14 @@ function mergeProps(v, props) {
   return out;
 }
 
+// sameTest: a snapshot matcher of an expect() made in a test that ended (another file's, cross-file-safety) or outside any
+// test, called in a test, is refused as Bun refuses it (a concurrent test's, still running, is not)
+function sameTest(ctx) {
+  if (current && ctx.owner !== current && (ctx.owner === null || !running.includes(ctx.owner))) {
+    throw new Error("Snapshot matchers cannot be used outside of a test");
+  }
+}
+
 function snapshotCheck(received, props, hint, name) {
   if (!current) throw new Error(name + "() is not available outside a test");
   const s = serialize(received, props, name).replace(/\r\n?/g, "\n");
@@ -1181,19 +1212,32 @@ function snapshotCheck(received, props, hint, name) {
   const n = (current.snapCounts.get(base) || 0) + 1;
   current.snapCounts.set(base, n);
   const key = base + " " + n;
+  // a snapshot file whose path is over PATH_MAX (4,096 bytes with its NUL): the test fails (snapshot.test.ts)
+  if (new TextEncoder().encode(file.snapPath).length >= 4096) {
+    return { pass: false, message: () => "Failed to open snapshot file for test file: " + file.guest };
+  }
   const snaps = file.snapshots();
   const want = snaps.get(key);
   const got = s.includes("\n") ? "\n" + s + "\n" : s;
+  file.used.set(key, got);
   if (want === undefined) {
-    // a new snapshot: written at the file's end, except in CI (docs/test/snapshots.mdx; ci-restrictions.test.ts)
-    if (inCI()) {
+    // a new snapshot: written at the file's end, except in CI unless -u (docs/test/snapshots.mdx; ci-restrictions.test.ts)
+    if (inCI() && !runOpts.update) {
       return { pass: false, message: () => "Snapshot creation is disabled in CI environments. To override, set the environment variable CI=false.\n\nSnapshot name: " + JSON.stringify(key) + "\nReceived: " + s };
     }
     snaps.set(key, got);
     file.added.set(key, got);
+    file.snapStats.added++;
     return { pass: true, message: () => "" };
   }
   const pass = want === got;
+  if (pass) file.snapStats.matched++;
+  else if (runOpts.update) {
+    // -u: the snapshot replaced by the value
+    snaps.set(key, got);
+    file.snapStats.updated++;
+    return { pass: true, message: () => "" };
+  }
   return { pass, message: () => hdr(name, false, "", props ? "properties" : "") + "\n\n" + linesDiff(want.replace(/^\n|\n$/g, ""), s) + "\n" };
 }
 
@@ -1237,16 +1281,253 @@ function stripIndent(s) {
 function inlineCheck(received, props, snap, name) {
   // an inline snapshot takes its number in the test's count too (snapshot.test.ts's "snapshot numbering")
   if (current) current.snapCounts.set(current.snapName, (current.snapCounts.get(current.snapName) || 0) + 1);
+  // the file's inline snapshot calls in the order they ran: the kth is taken for the kth call site of its text (inlineSites)
+  const k = file ? file.inlineCalls++ : -1;
   const s = serialize(received, props, name).replace(/\r\n?/g, "\n");
+  // writing (JS11.4j): only on a `bun test` command line, whose files are the user's (the check's are Bun's tree, read-only)
+  const writes = file && runOpts.files !== undefined;
   if (snap === undefined) {
-    if (inCI()) {
+    if (inCI() && !runOpts.update) {
       return { pass: false, message: () => hdr(name, false, "", "") + "\n\nInline snapshot creation is disabled in CI environments. To override, set the environment variable CI=false.\n\nReceived: " + s + "\n" };
     }
-    return { pass: false, message: () => hdr(name, false, "", "") + "\n\nThe inline snapshot is missing: Arbace's bun:test does not write inline snapshots (the call's position in the file is not known)\n" };
+    if (!writes) {
+      return { pass: false, message: () => hdr(name, false, "", "") + "\n\nThe inline snapshot is missing: Arbace's bun:test writes inline snapshots on a bun test command line alone\n" };
+    }
+    return inlineWrite(k, s, props, name, "added");
   }
   const want = stripIndent(String(snap));
   const pass = want === s || want === "\n" + s + "\n";
+  if (pass && file) file.snapStats.matched++;
+  if (!pass && runOpts.update && writes) return inlineWrite(k, s, props, name, "updated");
   return { pass, message: () => hdr(name, false, "", props ? "properties" : "") + "\n\n" + linesDiff(want, s) + "\n" };
+}
+
+// inlineWrite records an inline snapshot to write into the test file when it ends (the kth call's value): the call passes;
+// a file with no call site in its text fails it (the call is in another file)
+function inlineWrite(k, s, props, name, kind) {
+  if (!file.inline) file.inline = { sites: inlineSites(host.readFile(file.guest) || ""), edits: [] };
+  const sites = file.inline.sites;
+  if (sites.length === 0) {
+    return { pass: false, message: () => hdr(name, false, "", "") + "\n\nInline snapshot matchers must be called from the test file\n" };
+  }
+  file.inline.edits.push({ site: Math.min(k, sites.length - 1), value: s, props: props !== undefined, name });
+  file.snapStats[kind]++;
+  return { pass: true, message: () => "" };
+}
+
+const INLINE_NAMES = ["toMatchInlineSnapshot", "toThrowErrorMatchingInlineSnapshot"];
+
+// inlineSites are the inline snapshot matchers' call sites in a test file's text, in its order (the position of the
+// matcher's name; ok false when it is not the name itself: an escape in it, or a computed member's string), found by a
+// scan of the text that skips comments, strings, templates (their substitutions scanned) and regular expressions. An
+// approximation of Bun's, which knows each call's position: Arbace's engine gives a call no position, so the kth call that
+// runs is taken for the kth site (a site run more than once, the last site for the calls past it).
+function inlineSites(text) {
+  const sites = [];
+  const n = text.length;
+  const idStart = c => /[A-Za-z_$\\]/.test(c) || c > "\x7f";
+  const idPart = c => /[\w$\\]/.test(c) || c > "\x7f";
+  const skipQuoted = (i, q) => {
+    for (i++; i < n && text[i] !== q; i++) if (text[i] === "\\") i++;
+    return i + 1;
+  };
+  // scan from i to the end, or to the } closing a substitution (depth counting), its end returned
+  const scan = (i, inSub) => {
+    let prev = "", depth = 0;
+    while (i < n) {
+      const c = text[i];
+      if (c === "/" && text[i + 1] === "/") {
+        const e = text.indexOf("\n", i);
+        i = e < 0 ? n : e;
+        continue;
+      }
+      if (c === "/" && text[i + 1] === "*") {
+        const e = text.indexOf("*/", i + 2);
+        i = e < 0 ? n : e + 2;
+        continue;
+      }
+      if (/\s/.test(c)) {
+        i++;
+        continue;
+      }
+      if (c === '"' || c === "'") {
+        const e = skipQuoted(i, c);
+        // obj["toMatchInlineSnapshot"]: a site whose name is not the name itself
+        if (prev === "[" && INLINE_NAMES.includes(text.slice(i + 1, e - 1))) sites.push({ pos: i, end: e, ok: false });
+        i = e;
+        prev = "s";
+        continue;
+      }
+      if (c === "`") {
+        for (i++; i < n && text[i] !== "`"; i++) {
+          if (text[i] === "\\") i++;
+          else if (text[i] === "$" && text[i + 1] === "{") i = scan(i + 2, true) - 1;
+        }
+        i++;
+        prev = "s";
+        continue;
+      }
+      if (c === "/" && !["id", "n", ")", "]", "s"].includes(prev)) {
+        let cls = false;
+        for (i++; i < n && text[i] !== "\n"; i++) {
+          if (text[i] === "\\") i++;
+          else if (text[i] === "[") cls = true;
+          else if (text[i] === "]") cls = false;
+          else if (text[i] === "/" && !cls) break;
+        }
+        for (i++; i < n && /\w/.test(text[i]); i++);
+        prev = "s";
+        continue;
+      }
+      if (idStart(c)) {
+        const st = i;
+        for (i++; i < n && idPart(text[i]); i++) if (text[i] === "\\" && text[i + 1] === "u" && text[i + 2] === "{") i = text.indexOf("}", i);
+        const raw = text.slice(st, i);
+        const name = raw.includes("\\") ? raw.replace(/\\u\{([0-9a-fA-F]+)\}|\\u([0-9a-fA-F]{4})/g, (_, a, b) => String.fromCodePoint(parseInt(a || b, 16))) : raw;
+        if (INLINE_NAMES.includes(name)) sites.push({ pos: st, end: i, ok: raw === name });
+        prev = "id";
+        continue;
+      }
+      if (/[0-9]/.test(c)) {
+        for (i++; i < n && /[\w.]/.test(text[i]); i++);
+        prev = "n";
+        continue;
+      }
+      if (inSub && c === "{") depth++;
+      if (inSub && c === "}" && depth-- === 0) return i + 1;
+      prev = c;
+      i++;
+    }
+    return i;
+  };
+  scan(0, false);
+  return sites;
+}
+
+// inlineArgs are a call's arguments from the ( after pos: each one's range (trimmed), the ( and ) positions, whether a
+// trailing comma ends them; null when no ( follows
+function inlineArgs(text, pos) {
+  let i = pos;
+  while (i < text.length && /\s/.test(text[i])) i++;
+  if (text[i] !== "(") return null;
+  const open = i;
+  const args = [];
+  let start = i + 1, depth = 0;
+  for (i++; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"' || c === "'") {
+      for (i++; i < text.length && text[i] !== c; i++) if (text[i] === "\\") i++;
+    } else if (c === "`") {
+      let d = 0;
+      for (i++; i < text.length; i++) {
+        if (text[i] === "\\") i++;
+        else if (text[i] === "$" && text[i + 1] === "{") d++;
+        else if (text[i] === "}" && d > 0) d--;
+        else if (text[i] === "`" && d === 0) break;
+      }
+    } else if (c === "/" && text[i + 1] === "/") i = text.indexOf("\n", i);
+    else if (c === "/" && text[i + 1] === "*") i = text.indexOf("*/", i) + 1;
+    else if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c) && depth > 0) depth--;
+    else if ((c === "," || c === ")") && depth === 0) {
+      args.push([start, i]);
+      start = i + 1;
+      if (c === ")") break;
+    }
+    if (i < 0) return null;
+  }
+  const close = i;
+  const trimmed = args.map(([a, b]) => {
+    while (a < b && /\s/.test(text[a])) a++;
+    while (b > a && /\s/.test(text[b - 1])) b--;
+    return [a, b];
+  });
+  let trailing = false;
+  if (trimmed.length && trimmed[trimmed.length - 1][0] === trimmed[trimmed.length - 1][1]) {
+    trimmed.pop();
+    trailing = trimmed.length > 0;
+  }
+  return { open, close, args: trimmed, trailing };
+}
+
+// lineIndent is the whitespace that starts the line holding pos
+function lineIndent(text, pos) {
+  const ls = text.lastIndexOf("\n", pos - 1) + 1;
+  return text.slice(ls).match(/^[ \t]*/)[0];
+}
+
+// inlineText is an inline snapshot's literal as Bun writes it: one line in backquotes, else its lines between a backquote
+// line and a closing one, indented two more than the call's line (or as the template it replaces is indented)
+function inlineText(text, value, at, old) {
+  const v = snapEscape(value);
+  if (!value.includes("\n")) return "`" + v + "`";
+  let inner = lineIndent(text, at) + "  ", close = lineIndent(text, at);
+  if (old && old.startsWith("`") && old.includes("\n")) {
+    const lines = old.slice(1, -1).split("\n");
+    const first = lines.slice(1).find(l => l.trim() !== "");
+    if (first !== undefined) inner = first.match(/^[ \t]*/)[0];
+    const last = lines[lines.length - 1];
+    if (last.trim() === "") close = last;
+  }
+  return "`\n" + v.split("\n").map(l => (l === "" ? "" : inner + l)).join("\n") + "\n" + close + "`";
+}
+
+// writeInline writes the file's inline snapshots into its text: one edit a site (a site's calls all of one value), each
+// site's call's arguments read (no spread, at most two, the snapshot a string literal), no edit inside another's call;
+// an error reported between tests, the file left as it was
+async function writeInline(f) {
+  const fail = m => {
+    throw new Error("Failed to update inline snapshot: " + m);
+  };
+  try {
+    const text = host.readFile(f.guest) || "";
+    const { sites, edits } = f.inline;
+    const bySite = new Map();
+    for (const e of edits) {
+      const prev = bySite.get(e.site);
+      if (prev && prev.value !== e.value) fail("Multiple inline snapshots on the same line must all have the same value");
+      bySite.set(e.site, e);
+    }
+    const order = [...bySite.keys()].sort((a, b) => sites[a].pos - sites[b].pos);
+    const calls = order.map(si => {
+      const site = sites[si];
+      const e = bySite.get(si);
+      if (!site.ok) fail("Could not find '" + e.name + "' here");
+      const call = inlineArgs(text, site.end + (text[site.end] === "]" ? 1 : 0));
+      if (!call) fail("Could not find '" + e.name + "' here");
+      return { site, e, call };
+    });
+    for (const a of calls) {
+      for (const b of calls) if (a !== b && b.site.pos > a.call.open && b.site.pos < a.call.close) fail("Did not advance.");
+    }
+    const out = [];
+    for (const { e, call } of calls) {
+      const { args, close, trailing } = call;
+      if (args.some(([a, b]) => text.startsWith("...", a))) fail("Spread is not allowed");
+      if (args.length > 2) fail("Snapshot expects at most two arguments");
+      const idx = e.props ? 1 : 0;
+      if (args.length > idx) {
+        const [a, b] = args[idx];
+        const lit = text.slice(a, b);
+        if (!/^(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\$]|\\.|\$(?!\{))*`)$/s.test(lit)) fail("Argument must be a string literal");
+        out.push({ start: a, end: b, text: inlineText(text, e.value, a, lit) });
+      } else if (idx === 0) {
+        out.push({ start: close, end: close, text: inlineText(text, e.value, close) });
+      } else {
+        out.push({ start: close, end: close, text: (trailing ? " " : ", ") + inlineText(text, e.value, close) });
+      }
+    }
+    out.sort((a, b) => a.start - b.start);
+    let res = text;
+    for (let i = out.length - 1; i >= 0; i--) res = res.slice(0, out[i].start) + out[i].text + res.slice(out[i].end);
+    if (res !== text) {
+      const fs = await import("node:fs");
+      fs.writeFileSync(f.guest, res);
+    }
+  } catch (e) {
+    f.snapStats.added = 0;
+    report(["(unhandled error between tests)"], "fail", reasonOf(e));
+  }
 }
 
 // SNAP_HEADER is a snapshot file's first line, as Bun writes it
@@ -1263,8 +1544,10 @@ async function writeSnapshots(f) {
   try {
     const fs = await import("node:fs");
     const old = host.readFile(f.snapPath);
-    let text = old === undefined ? SNAP_HEADER : old.endsWith("\n") ? old : old + "\n";
-    for (const [k, v] of f.added) text += "\nexports[`" + snapEscape(k) + "`] = `" + snapEscape(v) + "`;\n";
+    // -u: the file made again from the snapshots the run checked, in their order (the others dropped)
+    const update = runOpts.update && f.used.size > 0;
+    let text = old === undefined || update ? SNAP_HEADER : old.endsWith("\n") ? old : old + "\n";
+    for (const [k, v] of update ? f.used : f.added) text += "\nexports[`" + snapEscape(k) + "`] = `" + snapEscape(v) + "`;\n";
     fs.mkdirSync(f.snapPath.slice(0, f.snapPath.lastIndexOf("/")), { recursive: true });
     fs.writeFileSync(f.snapPath, text);
   } catch (e) {
@@ -1881,7 +2164,15 @@ function labelOf(l) {
 // modifiers: { mode: "run"|"skip"|"todo", only, failing }
 // inCI: Bun's CI environment (docs/test/runtime-behavior.mdx's detection; ci-restrictions.test.ts): CI or GITHUB_ACTIONS set to
 // a value other than "false" or "0", and CI not set to "false" (the override)
+// (on a `bun test` command line the environment as the run began, before a --preload file changed it: Bun reads it at its
+// start, and Bun's own repository's preload, test/preload.ts, sets CI; elsewhere process.env when asked)
+let ciAtStart;
 function inCI() {
+  if (runOpts.files !== undefined && ciAtStart !== undefined) return ciAtStart;
+  return inCINow();
+}
+
+function inCINow() {
   const env = (globalThis.process && globalThis.process.env) || {};
   const on = v => typeof v === "string" && v !== "" && v !== "false" && v !== "0";
   if (env.CI === "false" || env.CI === "0") return false;
@@ -1890,12 +2181,16 @@ function inCI() {
 
 const ONLY_IN_CI = ".only is disabled in CI environments to prevent accidentally skipping tests. To override, set the environment variable CI=false.";
 
+// OUTSIDE is Bun's error for a test, a describe or a hook registered outside `bun test` (bun_test.test.ts)
+const OUTSIDE = what => "Cannot use " + what + " outside of the test runner. Run \"bun test\" to run tests.";
+
 function addTest(mods, label, a, b) {
   // test.failing needs a test function, unlike test.todo (test-failing.test.ts): checked before where it is called
   if (mods.failing && typeof a !== "function" && typeof b !== "function") throw new TypeError("test.failing expects a function as the second argument");
   if (mods.only && inCI()) throw new Error(ONLY_IN_CI);
   if (current && !collecting) throw new Error("Cannot call test() inside a test. Call it outside the test instead.");
-  if (!file) throw new Error("bun:test: test() called outside a test file's run");
+  if (!file) throw new Error(OUTSIDE("test"));
+  if (file.preload) throw new Error("Cannot use test during preload.");
   let fn = a, opts = b;
   if (typeof a !== "function" && (typeof b === "function")) {
     fn = b;
@@ -1903,6 +2198,8 @@ function addTest(mods, label, a, b) {
   }
   if (typeof opts === "number") opts = { timeout: opts };
   opts = opts || {};
+  // test-retry-repeats-basic-fixture.ts: a test retries or repeats, not both
+  if (opts.retry && opts.repeats) throw new Error("Cannot set both retry and repeats");
   let mode = mods.mode;
   if (fn === undefined && mode === "run") mode = "todo";
   if (fn !== undefined && typeof fn !== "function") throw new TypeError("test() expects second argument to be a function");
@@ -1925,7 +2222,12 @@ function addDescribe(mods, label, fn) {
     fn = label;
     label = fn.name;
   }
-  if (!file) throw new Error("bun:test: describe() called outside a test file's run");
+  if (!file) throw new Error(OUTSIDE("describe"));
+  if (file.preload) throw new Error("Cannot use describe during preload.");
+  // an unnamed function for a label (describe.test.ts): Bun's error, the file not loading
+  if (typeof label === "function" && typeof fn === "function" && !label.name) {
+    throw new Error("describe() expects first argument to be a named class, named function, number, or string");
+  }
   if (mods.only && inCI()) throw new Error(ONLY_IN_CI);
   if (current && !collecting) throw new Error("Cannot call describe() inside a test. Call it outside the test instead.");
   const parent = collecting || file.root;
@@ -2072,7 +2374,11 @@ const xdescribe = makeDescribeFn({ ...RUN, mode: "skip" });
 function hook(kind) {
   return (fn, opts) => {
     if (typeof fn !== "function") throw new TypeError(kind + "() expects a function as the first argument");
-    if (!file) throw new Error("bun:test: " + kind + "() called outside a test file's run");
+    if (!file) throw new Error(OUTSIDE(kind + "()"));
+    if (file.preload) {
+      runHooks0[kind].push({ fn, timeout: typeof opts === "number" ? opts : opts && opts.timeout });
+      return;
+    }
     const timeout = typeof opts === "number" ? opts : opts && opts.timeout;
     if (current && !collecting) {
       // afterAll inside a test runs when the test's body ends, before its afterEach hooks (Bun 1.4.5's order)
@@ -2237,6 +2543,11 @@ function report(path, verdict, reason) {
   if (r.length > MAX_REASON) r = r.slice(0, MAX_REASON) + "...";
   host.report(id + "\t" + verdict + "\t" + r);
   file.counts[verdict]++;
+  // --bail: the run stops at its Nth failure (a test's, a file's load), the reporter told by the row PATH > (bail)
+  if (verdict === "fail" && runOpts.bail > 0 && !bailed && path[0] !== "(unhandled error between tests)" && ++failures >= runOpts.bail) {
+    bailed = true;
+    host.report(file.display + " > (bail)\tfail\t" + failures);
+  }
 }
 
 function namesOf(node) {
@@ -2246,15 +2557,28 @@ function namesOf(node) {
 }
 
 // effective: a test's mode in its scopes (skip wins over todo), only and failing inherited
+// (an only inside an only: the nearest one decides, and a describe.only with another only inside runs that one alone,
+// only-inside-only.test.ts); a test -t's pattern does not match is "filtered": neither run nor reported
 function effective(t) {
-  let mode = t.mode, failing = t.failing, only = t.only;
+  let mode = t.mode, failing = t.failing, near = t.only ? t : null;
   for (let s = t.parent; s; s = s.parent) {
     if (s.mode === "skip") mode = "skip";
     else if (s.mode === "todo" && mode !== "skip") mode = "todo";
     failing = failing || s.failing;
-    only = only || s.only;
+    if (!near && s.only) near = s;
   }
-  if (file.hasOnly && !only) mode = "skip";
+  const only = near !== null && (near === t || !near.onlyInside);
+  if ((file.hasOnly || runOpts.only) && !only) mode = "skip";
+  if (runOpts.namePattern !== undefined) {
+    let re;
+    try {
+      re = new RegExp(runOpts.namePattern);
+    } catch {
+      re = null;
+    }
+    const full = namesOf(t.parent).concat([t.name]).join(" ");
+    if (re && !re.test(full)) mode = "filtered";
+  }
   return { mode, failing };
 }
 
@@ -2262,9 +2586,15 @@ function hasTests(scope) {
   return scope.children.some(c => c.kind === "test" || hasTests(c));
 }
 
+// runs: the test runs (a todo one with a body under --todo too)
+function runs(t) {
+  const m = effective(t).mode;
+  return m === "run" || (m === "todo" && runOpts.todo && typeof t.fn === "function");
+}
+
 function runsIn(scope) {
   for (const c of scope.children) {
-    if (c.kind === "test" ? effective(c).mode === "run" : runsIn(c)) return true;
+    if (c.kind === "test" ? runs(c) : runsIn(c)) return true;
   }
   return false;
 }
@@ -2285,7 +2615,8 @@ async function runScope(scope, failure) {
   if (scope.error && !failure) failure = "describe callback threw: " + reasonOf(scope.error);
   // a scope with no test at all still runs its beforeAll and afterAll hooks (test-test.test.ts's "should run beforeAll() &
   // afterAll() even without tests"); one whose tests are all skipped does not
-  const live = !failure && (runsIn(scope) || (!hasTests(scope) && !file.hasOnly));
+  if (bailed) return;
+  const live = !failure && (runsIn(scope) || (!hasTests(scope) && !file.hasOnly && !runOpts.only));
   let afterAllNeeded = false;
   if (live && scope.hooks.beforeAll.length) {
     try {
@@ -2318,6 +2649,7 @@ async function runScope(scope, failure) {
 function eachHooks(t, kind) {
   const chain = [];
   for (let s = t.parent; s; s = s.parent) chain.unshift(s);
+  chain.unshift({ hooks: runHooks0 }); // the run's own (--preload), outermost
   if (kind === "afterEach") chain.reverse();
   const out = [];
   for (const s of chain) {
@@ -2332,15 +2664,23 @@ function eachHooks(t, kind) {
 async function runTest(t, failure, emit = report, park) {
   const path = namesOf(t.parent).concat([t.name]);
   const eff = effective(t);
+  if (bailed || eff.mode === "filtered") return;
   if (eff.mode === "skip") return emit(path, "skip", "");
-  if (eff.mode === "todo") return emit(path, "todo", "");
+  if (eff.mode === "todo" && !(runOpts.todo && typeof t.fn === "function")) return emit(path, "todo", "");
   if (failure) return emit(path, "fail", failure);
-  const attempts = 1 + (t.retry || 0);
-  const runs = 1 + (t.repeats || 0);
-  let err;
+  if (eff.mode === "todo") {
+    // --todo: the todo test's body run once; its failure shown as the todo's, its pass a failure
+    const e = await runOnce(t, path, park);
+    if (e === undefined) return emit(path, "fail", "this test is marked as todo but passes. Remove `.todo` or check that test is correct.");
+    return emit(path, "todo", reasonOf(e));
+  }
+  const attempts = 1 + (t.retry || runOpts.retry || 0);
+  const runs = runOpts.rerunEach > 0 ? runOpts.rerunEach : 1 + (t.repeats || 0);
+  let err, tries = 1;
   for (let r = 0; r < runs; r++) {
     for (let a = 0; a < attempts; a++) {
       err = await runOnce(t, path, park);
+      tries = a + 1;
       if (err === undefined) break;
     }
     if (err !== undefined) break;
@@ -2350,7 +2690,8 @@ async function runTest(t, failure, emit = report, park) {
     return emit(path, "pass", "");
   }
   if (err !== undefined) return emit(path, "fail", reasonOf(err));
-  emit(path, "pass", "");
+  // a pass after retries: its attempt for the reporter of a `bun test` command line (Bun's "(attempt N)")
+  emit(path, "pass", tries > 1 && runOpts.files !== undefined ? "(attempt " + tries + ")" : "");
 }
 
 // running: the tests running, test.concurrent's groups more than one; current is the latest begun of those that run (an
@@ -2372,7 +2713,8 @@ async function runConcurrent(group, failure) {
   const active = new Set();
   const all = [];
   for (let i = 0; i < group.length; i++) {
-    while (active.size >= MAX_CONCURRENCY) await Promise.race(active);
+    const max = runOpts.maxConcurrency === undefined ? MAX_CONCURRENCY : runOpts.maxConcurrency > 0 ? runOpts.maxConcurrency : Infinity;
+    while (active.size >= max) await Promise.race(active);
     let parked;
     const waits = new Promise(r => (parked = r));
     let once = false;
@@ -2395,7 +2737,7 @@ async function runConcurrent(group, failure) {
 // isConcurrent: the test or its nearest scope that says so is concurrent
 function isConcurrent(t) {
   for (let n = t; n; n = n.parent) if (n.concurrent !== undefined) return n.concurrent;
-  return false;
+  return !!runOpts.concurrent; // --concurrent: every test not serial
 }
 
 async function runOnce(t, path, park) {
@@ -2473,7 +2815,7 @@ function installGlobals() {
   set("setDefaultTimeout", setDefaultTimeout);
 }
 
-host.register({
+const api = {
   // deepMatch(subset, value): Bun.deepMatch, toMatchObject's rule (the value holds every key of the subset, equal by it)
   deepMatch(subset, value) {
     return subsetEquals(value, subset);
@@ -2481,14 +2823,18 @@ host.register({
   // beginFile(display, guest, timeout): a new file's collection begins (the report's PATH display; guest its path)
   beginFile(display, guest, timeout) {
     installGlobals();
+    runOpts = globalThis[Symbol.for("arbace.bun.test")] || {};
+    if (ciAtStart === undefined && runOpts.files !== undefined) ciAtStart = inCINow();
     host.mockWaits(); // a previous file's tests' pending mock.module calls hold up no later file
     if (typeof timeout === "number" && timeout > 0) defaultTimeout = timeout;
     const dir = guest.slice(0, guest.lastIndexOf("/"));
     const base = guest.slice(guest.lastIndexOf("/") + 1);
     let snaps;
     file = {
+      preload: (runOpts.preload || []).includes(guest),
       display, guest, root: newScope("", null, "run"), hasOnly: false, pending: [], ids: new Map(),
       counts: { pass: 0, fail: 0, skip: 0, todo: 0 }, snapPath: dir + "/__snapshots__/" + base + ".snap", added: new Map(),
+      used: new Map(), snapStats: { added: 0, updated: 0, matched: 0 }, inlineCalls: 0, inline: null,
       snapshots: () => {
         if (!snaps) {
           const t = host.readFile(dir + "/__snapshots__/" + base + ".snap");
@@ -2500,21 +2846,56 @@ host.register({
     collecting = null;
     current = null;
   },
-  // runFile(loadError, loaded): the file's tests run (none when its load failed); its counts
+  // runFile(loadError, loaded): the file's tests run (none when its load failed); its counts. A --preload file runs no test
+  // (its hooks are the run's own); after the run's last test file, the run's afterAll hooks. A preload that did not load
+  // (JS11.4n): its error kept, the options told (preloadFailed, and unloaded, preloadFailedFile), no line of its own
   async runFile(loadError, loaded) {
-    if (!loaded) {
-      report(["(load)"], "fail", reasonOf(loadError));
-      for (const t of allTests(file.root)) report(namesOf(t.parent).concat([t.name]), "fail", "the file did not load: " + reasonOf(loadError));
+    if (file.preload) {
+      if (!loaded && !preloadFailed) {
+        preloadFailed = true;
+        preloadError = loadError;
+        runOpts.preloadFailed = true;
+        runOpts.unloaded = preloadFailedFile;
+      }
       return file.counts;
     }
-    report(["(load)"], "pass", "");
-    for (const p of file.pending) await p;
-    // the file's top-level mock.module calls whose factories are pending: its tests start once each has patched, failed or
-    // been replaced (docs/test/mocks.mdx)
-    for (const p of host.mockWaits()) await p;
-    await runScope(file.root, undefined);
-    if (file.added.size) await writeSnapshots(file);
-    return file.counts;
+    try {
+      if (bailed) return file.counts;
+      if (!loaded) {
+        report(["(load)"], "fail", reasonOf(loadError));
+        for (const t of allTests(file.root)) report(namesOf(t.parent).concat([t.name]), "fail", "the file did not load: " + reasonOf(loadError));
+        return file.counts;
+      }
+      report(["(load)"], "pass", "");
+      for (const p of file.pending) await p;
+      // the file's top-level mock.module calls whose factories are pending: its tests start once each has patched, failed or
+      // been replaced (docs/test/mocks.mdx)
+      for (const p of host.mockWaits()) await p;
+      if (!runStarted) {
+        runStarted = true;
+        try {
+          await runHooks(runHooks0.beforeAll, "beforeAll hook");
+        } catch (e) {
+          report(["(unhandled error between tests)"], "fail", reasonOf(e));
+        }
+      }
+      await runScope(file.root, undefined);
+      if (file.inline && file.inline.edits.length) await writeInline(file);
+      // -u after --bail stopped the run: the old file kept
+      if ((file.added.size || (runOpts.update && file.used.size)) && !(runOpts.update && bailed)) await writeSnapshots(file);
+      // a `bun test` command line's reporter: the file's snapshots, added, updated and matched
+      const st = file.snapStats;
+      if (runOpts.files !== undefined && st.added + st.updated + st.matched > 0) host.report(file.display + " > (snapshots)\tpass\t" + st.added + " " + st.updated + " " + st.matched);
+      return file.counts;
+    } finally {
+      if (++filesRun === runOpts.files && runStarted && runHooks0.afterAll.length) {
+        try {
+          await runHooks(runHooks0.afterAll, "afterAll hook");
+        } catch (e) {
+          report(["(unhandled error between tests)"], "fail", reasonOf(e));
+        }
+      }
+    }
   },
   // uncaught(err): an error no one caught (a timer's callback, a rejection no one handled) fails the running test, else
   // the file's line for errors between tests
@@ -2537,7 +2918,17 @@ host.register({
     }
     return false;
   },
-});
+};
+host.register(api);
+
+// preloadFailedFile(display, guest): a test file of a run whose preload did not load (JS11.4n): as in Bun's test command, the
+// file is not loaded, and its load fails with the preload's error (each file of the run alike); the driver calls it, through
+// the options' unloaded, in place of loading the file
+function preloadFailedFile(display, guest) {
+  api.beginFile(display, guest);
+  if (!bailed) report(["(load)"], "fail", reasonOf(preloadError));
+  filesRun++;
+}
 
 export {
   describe, test, test as it, xdescribe, xtest, xtest as xit, expect, beforeAll, beforeEach, afterAll, afterEach,

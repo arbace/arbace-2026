@@ -7,6 +7,14 @@
 
 const MAX_DEPTH = 10000;
 
+// Temporal for a parsed date/time: BUN_JSC_useTemporal=0 in the process's environment turns Temporal off, as JavaScriptCore's
+// option does, and a date/time value is then an error (the same TypeError as an import's)
+function parseTemporal(): any {
+  const off = (globalThis as any).process?.env?.BUN_JSC_useTemporal;
+  if (off === "0" || off === "false") throw new TypeError("Date/time values require Temporal, which is disabled in this process");
+  return (globalThis as any).Temporal;
+}
+
 function fail(message: string): never {
   throw new SyntaxError("TOML Parse error: " + message);
 }
@@ -428,7 +436,7 @@ class Parser {
       this.i++;
       timed = true;
     }
-    const T = (globalThis as any).Temporal;
+    const T = parseTemporal();
     if (!timed) return T.PlainDate.from(ds);
     const ts = this.timeText();
     const z = this.c();
@@ -452,7 +460,7 @@ class Parser {
   }
 
   time(): any {
-    return (globalThis as any).Temporal.PlainTime.from(this.timeText());
+    return parseTemporal().PlainTime.from(this.timeText());
   }
 
   // HH:MM[:SS[.f]], as Temporal reads it (seconds supplied, a leap second clamped, the fraction truncated to 9 digits)

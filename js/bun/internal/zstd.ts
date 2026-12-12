@@ -1,46 +1,9 @@
-// Zstandard's frame format (RFC 8878, JS10.13) in its uncompressed form, as internal/brotli.ts is brotli's: the encoder writes
-// one frame per call, single-segment with its content size, the input as raw blocks of at most 128 KiB (§3.1.1.2: a 3-byte
-// header, Last_Block, Block_Type 0, Block_Size), no checksum, a frame any zstd decoder reads, whatever the level asked (an
-// approximation: not the reference encoder's bytes); the decoder is whole: concatenated and skippable frames, raw, RLE and
-// compressed blocks (Huffman literals in one or four streams, FSE tables, the sequences' three codes, repeat offsets and the
+// Zstandard's frame format (RFC 8878, JS10.13): the decoder of Bun.zstdDecompress and Bun.zstdDecompressSync (JS11.4's bunutil: their
+// messages, Bun's own), whole: concatenated and skippable frames, raw, RLE and compressed blocks (Huffman literals in one or four streams, FSE tables, the sequences' three codes, repeat offsets and the
 // tables and trees kept from block to block), RFC 8878 §3 and §4. Arbace's own, from the RFC.
 import { nodeError } from "arbace:layer/internal/errors";
 
 const maxBlock = 128 * 1024;
-
-export function encodeRaw(src: Uint8Array): Uint8Array {
-  const n = src.length;
-  const head: number[] = [0x28, 0xb5, 0x2f, 0xfd];
-  let fcs: number[];
-  let flag: number;
-  if (n < 256) {
-    flag = 0;
-    fcs = [n];
-  } else if (n < 65536 + 256) {
-    flag = 1;
-    fcs = [(n - 256) & 255, (n - 256) >>> 8];
-  } else {
-    flag = 2;
-    fcs = [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, n >>> 24];
-  }
-  head.push((flag << 6) | 0x20, ...fcs);
-  const blocks = Math.max(1, Math.ceil(n / maxBlock));
-  const out = new Uint8Array(head.length + blocks * 3 + n);
-  out.set(head, 0);
-  let o = head.length;
-  for (let b = 0; b < blocks; b++) {
-    const off = b * maxBlock;
-    const len = Math.min(maxBlock, n - off);
-    const h = (len << 3) | (b === blocks - 1 ? 1 : 0);
-    out[o++] = h & 255;
-    out[o++] = (h >>> 8) & 255;
-    out[o++] = (h >>> 16) & 255;
-    out.set(src.subarray(off, off + len), o);
-    o += len;
-  }
-  return out;
-}
-
 
 function fail(code: string, message: string, errno: number): any {
   const e = nodeError(Error, code, message);

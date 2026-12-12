@@ -6,6 +6,7 @@
 // constants, atob, btoa, isUtf8, isAscii, transcode. The encodings' byte work is the native's (node_buffer.go). Arbace's
 // own, from the documentation.
 import bn from "arbace:native/buffer";
+import zn from "arbace:native/zlib";
 import bunurl from "arbace:native/bunurl";
 import { argType, nodeError, outOfRange, validateNumber, validateString } from "arbace:layer/internal/errors";
 import { inspect as utilInspect } from "arbace:layer/internal/inspect";
@@ -81,7 +82,7 @@ B.from = function from(value: any, encOrOffset?: any, length?: any): any {
     if (ArrayBuffer.isView(value) && !(value instanceof DataView)) {
       const src = value as any;
       const b = new FastBuffer(src.length);
-      for (let i = 0; i < src.length; i++) b[i] = src[i];
+      Uint8Array.prototype.set.call(b, src); // each element converted as a store would (mod 256), in one native copy
       return b;
     }
     if (typeof value.length === "number" || Array.isArray(value)) return fromArrayLike(value);
@@ -143,13 +144,9 @@ B.compare = function compare(a: any, b: any): number {
   return cmp(a, 0, a.length, b, 0, b.length);
 };
 
+// the ranges' bytes compared in one native call (zlib's natives hold it: a 168 MB buffer is compared in zlib.test.js)
 function cmp(a: any, as: number, ae: number, b: any, bs: number, be: number): number {
-  const n = Math.min(ae - as, be - bs);
-  for (let i = 0; i < n; i++) {
-    if (a[as + i] !== b[bs + i]) return a[as + i] < b[bs + i] ? -1 : 1;
-  }
-  const la = ae - as, lb = be - bs;
-  return la < lb ? -1 : la > lb ? 1 : 0;
+  return zn.compare(a, as, ae, b, bs, be);
 }
 
 B.concat = function concat(list: any, total?: number): any {

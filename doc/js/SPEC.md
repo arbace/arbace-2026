@@ -3789,9 +3789,19 @@ already has `URL`, `URLSearchParams`, `fetch` over mounts with `Response` (`ok`,
   work when it is long) and post their completions into the agent's job queue, so JavaScript runs on one thread as Bun's does. The
   clock is real for I/O and virtual for timers when nothing is pending: with no socket, child or file operation outstanding the
   loop advances the clock to the next timer at once (a `setTimeout(f, 5000)` costs no wall time), with one outstanding it waits in
-  real time. A run without I/O is then a function of its inputs, as the page world's (§16.4), and the tests' timeouts (5,000 ms)
+  real time. Date.now and performance.now read the same clock, the virtual milliseconds, which a read advances by the real time spent since the clock was last read or moved
+  (never going back; a timer set after a read is due that much later), so that a busy wait on either ends (JS11.4: `while (Date.now() - start < 30) {}`). A run without I/O is then a function of its inputs, as the page world's (§16.4), and the tests' timeouts (5,000 ms)
   are not shortened where they wait on a socket. Rejected: the page world's virtual clock alone (a server's reply never arrives in
   virtual time), real time alone (the timer tests would take their written seconds: `js/web/timers`).
+- **node:zlib's brotli and zstd are the libraries** (JS11.4 round 2): google/brotli 1.1.0 and facebook/zstd 1.5.7, the C built by ci's
+  builder into node programs and run through arbace/clib by the glue `go/arbace/js/bun/ccomp` (natives `arbace:native/ccomp`, registered by
+  `bun.RegisterNative`: Bun's NativeBrotli.rs and NativeZstd.rs contexts, a state, its parameters, one step of work over the caller's
+  windows), interpreted: their bytes and errors are the libraries', as Bun's. Zstd's program is pyi's (`go/arbace/clib/zstd`); brotli's is
+  `bin/lib/jsi/ccomp.bash build brotli` (the node program's constant initializers made data, 140 MB of stores to 8 MB), its package in the
+  crop's own paths (`go/arbace/js/bun/brotli`, out of every key; nothing new under `go/arbace/clib/`, goi's table unchanged). The cost is
+  interpretation: zstd level 19 of 1 MB of random bytes takes 22 s and brotli quality 11 of 2 MB 14 s (about 70 times the native), so the
+  zlib tests that spawn such jobs by the dozen (reset-race, workers with a dictionary) are over their budget; compiled C (`compiled=1`, an aot
+  package in goi's table) would move gate_key and is not done.
 - **The sandbox is the default** (JSS27 (a), JSS75): checks always run sandboxed; a person running an app opens what it needs by
   flags (`--mount`, `--allow-net`, `--allow-env`, `--allow-run`), as Deno's do. It costs little because every host object is
   Arbace's.
@@ -4632,6 +4642,14 @@ beyond the sandbox's 4 GiB cap and jsi's 2^28-byte ArrayBuffer bound, are in a b
 listed: string-decoder's 2, streams-string-limit's 9 and those the re-record finds. The classes are added at the re-record
 (`test/js/divergences-bun.edn`).
 
+**Ruled** (the user, 2026-12-12 night, through main): **JSS86 (a)**: rows that construct objects by the million and check that the
+process's resident memory stays bounded, which an interpreter cannot finish within the cap, are in a budget class outside the
+denominator, each row listed with its iteration count and the measured time an iteration, revisited once Arbace's own native back
+end exists: request-clone-leak.test.ts's (about 9 million Request constructions at 69 µs each) is the type case; rows that read
+JavaScriptCore's heap API (heapStats().objectTypeCounts, estimateShallowMemoryUsageOf, jscDescribe) are JSS84's
+(request-method-getter.test.ts's); zlib's leak.test.ts and node:fs's and AbortSignal's leak rows fall under the one or the other,
+by whether they read the resident memory or JavaScriptCore's heap. The class is added at the re-record.
+
 **As built: JS11.4a** (queue 663, 2026-12-12; js114a-1212 at 68222b18f, merged with JS11.4e 785d46fa4). node:crypto's keys and
 signatures (`js/bun/node/crypto.ts`). KeyObject's constructor takes only the layer's token. A secret KeyObject (createSecretKey,
 generateKey(Sync) for hmac and aes) keeps its bytes in a WeakMap, so every key argument accepts it; it exports to a buffer or to
@@ -4844,3 +4862,162 @@ statements (seven: FinalizationRegistry and Bun.gc), Worker (six), node:vm's tim
 interpreter speed (four), Bun.SQL's SQLite adapter, Bun.ModuleGraph (two), node:sqlite, Bun's internal SQL helpers, a Statement
 over Bun's own native object, /proc/self/fd and a database file in Bun's read-only tree (two), and the sandbox's message for a
 path outside the mounts.
+
+**As built: JS11.4k** (queue 663, 2026-12-12; js114k-1212 at a9462451f on 05cd8acde). The WHATWG layer's and the console's
+leftovers. The prelude's console lays out arrays by Bun's estimated line: a comma past 80 breaks it, a string element counts its
+characters without quotes, "... N more items" takes a line of its own, and a multi-line item keeps lines of its own. `console.dir`
+takes a BigInt depth as the number. A group indents an inspected value's every line, but not a string's own breaks; `formatArgs`
+takes the group's indentation, so `util.format` is unaffected. `timeLog` and `timeEnd` write to standard error, `[Nms]` alone for
+the empty label, `timeLog`'s values each as `console.log` prints one. `%d` and `%i` of a number in exponent form give the exact
+value's leading digit. Request (`08-fetch.ts`): a present `signal: null` detaches from the input's signal (the standard's step
+27). On the Bun host `new Request(request)` copies the input's body, the input left readable and a used one still refused, and a
+subclass's request is read through its own `url`, `method` and `headers`, the headers checked as a Headers' are. The parked: the
+Bun host's global `Worker` (`99-install.ts`) and `Bun.build` (the prelude's `parkedFunc`) throw ERR_BUILTIN_NOT_PROVIDED naming
+survey §10.2, so their rows fall under `:parked`. SHA-3 in crypto.subtle was JS11.4e's. Own case `own/bun-console-request`,
+controls `consolereq-signal-null`, `consolereq-dir-depth` and `consolereq-self`. Rows: request 15 to 20 of 20, web-crypto-sha3 7
+to 18 of 18, console-timeLog 1 to 4 of 4, console-log 1 to 5 of 7. Still pending: fetch's use of a subclass instance as is
+(serve.ae's `fetch_`), the Map and Set iterators' previews (an engine accessor), console.group's error excerpts with JSC's carets,
+request-method-getter's JSC heap census, request-clone-leak's millions of constructions within the 120 s wall cap, and Bun's `},
+{` layout after an object in an array, which awaits a ruling on the sample proc/inspect.
+
+**As built: JS11.4j** (queue 663, 2026-12-12; js114j-1212 at fd312db46, from js5-1211's 05cd8acde). The Bun driver's command line
+and reporter as Bun prints them (`go/arbace/jsi/bun/cli.ae`), and `bun test`'s options in bun:test (`js/bun/test.ts`, which reads
+them as JSON from the driver). The command line. Bun's runtime flags are taken before the verb or the entry, and after `run`
+before its file. They are kept as `process.execArgv` as typed. `--bun` (`-b`), `--smol`, `--silent` and `--install=MODE` (`-i`)
+change nothing in the sandbox. `--no-warnings` is JS11.4c's. `--env-file FILE` adds the file's variables that the environment does
+not set. A flag after the file is the program's. `-p`, `--print`, `-pe` and `--print=` print the code's value as console.log
+prints it (a direct eval in the CommonJS module's scope). `--eval=` is `-e`. An unhandled rejection of a run is handed to
+`process`'s "unhandledRejection" listeners when the run ends. One that no listener takes is reported as an uncaught error is, with
+status 1. `bun test`'s options: `--bail[=N]`. `--todo`: a todo test with a body runs; its failure is shown as the todo's, and its
+pass is a failure. `--only`: `.only` across every file. `--preload FILE` (`-r`, `--require`, `--import`): the file's beforeAll
+runs before the first test file and its afterAll after the last; its beforeEach and afterEach run around every test, outermost.
+Test and describe are refused there in Bun's words, as they are outside `bun test`. `--isolate`: accepted; every file already has
+the run's one realm. `--concurrent`, `--max-concurrency N` (0 is none), `--rerun-each N`, `--retry N`. `-t`: a test it does not
+match is neither run nor counted. `-u`, `--dots`, `--only-failures`, `--timeout`. bunfig.toml's `[test]` gives `onlyFailures`,
+`todo`, `only`, `bail`, `root` and `preload`. CI is read once, as the run begins; Bun's repository preload, `test/preload.ts`,
+sets it. Test files. A path starting with `./` or `/`, or one that names a file, runs as it is. Any other argument filters the
+test files found under the working directory, or under bunfig's `root` (docs/test/discovery.mdx). The reporter. Files are printed
+relative to the working directory when under it. A file that does not load counts as a failed test and an error, and an error
+between tests as an error alone; each gets its block. A syntax error gets its source lines, a caret and its position, in Bun's
+words for the end of the file. A describe whose callback threw becomes an error between tests, and its tests are not run. A
+failure that is no error (a `.failing` test that passed, a timeout, a todo that passes) is printed under its line after "^". A
+pass after retries shows its attempt. Under `--dots`, passes, skips and todos are dots, and a file's path is printed only before a
+line. `--bail` prints its line. The summary gives the errors, "snapshots: +N added, N updated" and "N snapshots, N expect()
+calls", and counts the files that ran. With FORCE_COLOR and no NO_COLOR, the error line is bold, the expected values green, the
+received values red, and the verdicts coloured. Snapshots. `-u` replaces a snapshot that differs, and writes a new one in CI too.
+It writes the file again from the snapshots the run checked, and keeps the old file when `--bail` stopped the run. A snapshot
+file's path over PATH_MAX fails its test. A snapshot matcher of an expect() made in another test is refused.
+`toMatchInlineSnapshot(a, b)` is (properties, snapshot). On a `bun test` command line, an inline snapshot that is missing, or that
+differs under `-u`, is written into the test file with Bun's literal: one line in backquotes, else lines indented two more than
+the call's line, or as the template it replaces. Bun's refusals hold: no call site in the test file, a computed or escaped name, a
+spread, more than two arguments, a snapshot that is not a string literal, two values for one site, a call inside another's. In the
+check's own run (Bun's tree, read-only), a missing inline snapshot fails as before. **Approximations:** The engine gives a call no
+source position. The kth inline snapshot call that runs is taken for the kth call site in the file's text (a site run more than
+once: the last site for the calls past it). An unhandled rejection is reported when the run ends, not after the microtasks of the
+task that rejected it. Only syntax errors get a source frame: a thrown error has no stack. The diff is not coloured. Records:
+own/bun-cli (row `own/bun-cli`, to be recorded once `own/bun-nodefs` passes again), with the control `_control/cli-load-uncounted`
+(the reporter's fault `reporter-load-uncounted`). Over the brief's 42 files, 69 rows go from fail to pass and none from pass to
+fail. The whole check: 24,753 rows, 16,747 pass.
+
+**As built: JS11.4m** (queue 663, 2026-12-12; js114m-1212 at a5f166d3a, from b13097464). fetch's and Bun.serve's leftovers.
+`Bun.FetchSession` (Bun's fetch.mdx, "Fetch sessions"; bun.d.ts's FetchSessionInit) lives in the serve glue
+(`go/arbace/js/bun/serve.ae`) over a pool of its own in net.go's connPool: a session's keys carry the prefix `session|ID|`, so
+another session and plain fetch never take its connections; `keepAlive: false` closes each connection after its response unless
+the request says `keepalive: true`; `keepAlive.idleTimeout` (seconds, default 300, at most 14,280) closes a connection idle that
+long, and `maxIdleSockets` closes the longest-idle one of a key past the cap; `close()` (and `[Symbol.dispose]`) closes the idle
+connections and the session stays usable; a collected session (a FinalizationRegistry) has its idle connections closed and those
+in flight closed as they come back. The session's tls configuration is made once, so its `checkServerIdentity` runs once per
+connection; a request's own `tls` replaces it as a whole, and a request's own `checkServerIdentity` gets a connection of its own,
+closed afterwards. A request's proxy or unix replaces the session's (undefined, null, "" and a value that names no proxy keep it).
+The constructor refuses as Bun does (fetch-session.test.ts's messages; a `proxy` that names no proxy is ERR_INVALID_ARG_TYPE with
+Node's "Received"); Bun.FetchSession is not enumerable on Bun. `session.fetch` is bound (it holds the session), `fetch(url, {
+session })` does the same, and a `session` that is not a FetchSession rejects. fetch's `length` is 1; `fetch()` without arguments
+rejects with Bun's message; `fetch.preconnect` refuses a URL without a host or with port 0, and dials (and shakes hands) ahead,
+parking the connection in plain fetch's pool, unless the environment's proxy takes the origin. A refused connection is
+ECONNREFUSED ("ECONNREFUSED: Unable to connect. Is the computer able to access the url?"), its `path` without the URL's userinfo;
+a host beyond the loopback reached through a proxy on the loopback is the proxy's to reach; an object without a `url` as a
+request's proxy is ignored. TLS (fetch.tls.test.ts; `tls.ae`): the verification's results in OpenSSL's order, the validity periods
+last, so an expired certificate's CERT_HAS_EXPIRED wins over its trust's failure; a self-issued leaf whose key usage lacks
+keyCertSign is not self-signed (UNABLE_TO_VERIFY_LEAF_SIGNATURE); NODE_EXTRA_CA_CERTS is read once (its path against the working
+directory) and its certificates are the trust anchors of a configuration without `ca`, or, when one does not parse, none and
+Node's warning ("Warning: Ignoring extra certs from ..."); a peer that does not speak TLS is EPROTO; BUN_CONFIG_HTTP_IDLE_TIMEOUT
+bounds a handshake on a silent peer (ETIMEDOUT); a cross-origin redirect drops the caller's Host; a response the server sent
+before it reset the upload is read. Redirects are followed on the head unless the 3xx body is empty (whose connection goes back to
+the pool first); a Location with a raw control byte is Malformed_HTTP_Response and one with another scheme
+UnsupportedRedirectProtocol; `keepalive: false` sends no Connection field. Bun.serve sees its client hang up (`http/server.go`:
+the connection watched while a handler works or a body streams; a close, a reset or a half-close, as uWS keeps no half-closed
+connection; a forced stop too): the request's signal (it follows a controller of the server's) aborts, the request is no longer
+pending, a streamed body's reader is cancelled, a response that comes late has its body's stream cancelled at once, and an
+upgraded request is no longer pending though its handler's promise is. A route "/x/*" takes "/x/" and below, never "/x"; a
+directory route takes its bare prefix too and answers it with its 301 (Bun routes "/static/admin" past "/static/admin/*" to the
+directory route). An async generator function is the body of the iterable it makes, and an async-iterable body's `next` is read
+once as the body is made and again for each chunk (`08-fetch.ts`'s extractBody, bunIterable: a getter that throws fails that
+chunk, where a cached `next` streamed forever). The WebSocket client speaks wss: (Bun's `tls` option, inside a proxy's CONNECT
+tunnel too). A Request subclass given to fetch is read again by the constructor. Bun.listen's listener has `getsockname(out)`
+(family, address and port by Reflect.set; a non-object refused). Own case `own/bun-fetch-session`; its control is
+`_control/fetch-session-shared` (the fault `fetch-session-shared`: every session's connections in plain fetch's pool). Still out:
+unix sockets (the sandbox), Brotli and zstd content codings (the zlib bucket's), TLS session resumption, `tls.ciphers` (node:tls's
+server ignores its own), an async `checkServerIdentity` and the SNI callback (node_tls's), the request body as a stream in
+Bun.serve (a body is read whole before the handler: maxRequestBodySize on a streamed body, a direct stream's pull() on the
+request, a streaming 413), a 204 or 304 Response with a stream body (the WHATWG constructor refuses it), Bun's return() after an
+async-iterable body's last chunk and on a refused chunk (03-streams.ts), and a WebAssembly GC object's refusal in getsockname (the
+engine's).
+
+**As built: JS11.4n** (queue 663, 2026-12-12; js114n-1212 at 5f87cac6c, from js5-1211's 1eca4f588). Bun's own tests run with Bun's
+repository preload, as Bun's runner runs them. The driver's `test` verb, the check's (`bunc_one` runs each file from the tree's
+root, `--cwd /bun`), reads the working directory's bunfig.toml's `[test]` table as `bun cli`'s `bun test` does (JS11.4j's
+`bunfigTest`). Bun's runner (`scripts/runner.node.ts`) runs `bun test test/PATH` from the repository's root, and Bun reads the
+working directory's bunfig.toml alone. That file has `root = "test"` and `preload = "./test/preload.ts"`, so each file of the
+check now runs after `test/preload.ts`: the harness's `expect.extend` matchers (`toThrowWithCode`, `toBeBinaryType`, ...) and
+`process.env` as the harness's `bunEnv` (CI=1, NO_COLOR=1, TZ=Etc/UTC, ...). The options reach bun:test as JSON, as on the command
+line, without `files`: the test verb is no `bun test` command line. CI is read when a test asks, after the preload set it, as the
+runner's GITHUB_ACTIONS=true makes it at Bun's start. Both paths share `runTests` (`cli.ae`): the preloads run first, as files of
+their own whose hooks are the run's. While they run, the main module is the test file the run loads first (`bun.TestOptions.Main`;
+runner.ae's `loadTestFile`), as Bun sets main before it loads the preloads (`reload_entry_point_for_test_runner`). So `Bun.main`
+in a preload, and the module `bun` the harness imports there, hold the test file's path. A preload that throws loads no test file,
+as in Bun's test command, which loads the preloads again before each file and fails the file's load with a rejected preload's.
+Each file's `(load)` fails with the preload's error (bun:test's `preloadFailedFile`), the status 1, and `bun test` prints each as
+a file that did not load. Before, the error was one error between tests and the files ran. `process.binding("uv")`: the host's
+errno table (`node_fs.ae`'s `errnos`, through the native `uvErrors`) as `UV_<NAME>`, Linux's errnos negated, and `errname(code)`
+("Unknown system error N" else); any other name throws "No such module: NAME". `process.getBuiltinModule(id)`: the builtin `id`
+names, as `node:module`'s `isBuiltin` takes it, as require gives it (the native `builtin`), else undefined; a non-string id throws
+ERR_INVALID_ARG_TYPE. **Approximations:** a missing preload fails the files as a throwing one does (Bun ends the run with "preload
+not found"). Every preload runs even after one threw (Bun stops at the first). The uv binding holds the errno table's 17 codes.
+Records: own/bun-preload (a bunfig preload's matcher and environment, Bun's repository's layout, a throwing preload, the uv
+binding and getBuiltinModule), with the control `_control/preload-failure-ignored` (the driver's fault `preload-failure-ignored`:
+the test files loaded after the preload threw) and `_check/preload-self`. Over 98 files of every directory of the selection,
+against the same head without the change: 8 rows go from fail to pass (fs.test.ts's 3 `UV_ENOENT` rows,
+url-fileurltopathbuffer.test.ts's 5 harness-matcher rows) and none from pass to fail but node-timers.test.ts's two "has reasonable
+performance when nested" rows, which fail as often without the change (a stack overflow in the nested-setImmediate child).
+Pending: `Listener.getsockname`, whose listener is made in serve.ae's JS (the address it needs is the third value `N.listen`
+returns already); builtin-esm-lazy-exports.test.ts's getBuiltinModule row, which fails earlier on bun:jsc's `describe`.
+
+**As built: JS11.4o** (queue 663, 2026-12-12; js114o-1212 at aacd86f6b, from js5-1211's 4fbfb7642). node:crypto's, Blob's and the
+web streams' remaining rows. ML-DSA (FIPS 204) is Go 1.27.1's crypto/mldsa (`kdf.go`'s mldsaKeys, mldsaSign, mldsaVerify, natives
+through `$cryptoKeys`): ml-dsa-44, -65 and -87 join ML-KEM as one family of AKP keys in `js/bun/node/crypto.ts` (a key its seed,
+32 bytes for ML-DSA and 64 for ML-KEM, and its public key; SPKI and seed PKCS#8 under RFC 9881's OIDs 2.16.840.1.101.3.4.3.17-.19,
+encrypted PKCS#8 too, JWK kty AKP), signed and verified with no digest (a digest named is BoringSSL's COMMAND_NOT_SUPPORTED, as
+Bun's) and with sign's and verify's `context` (FIPS 204's ctx; for any other key "Context parameter is unsupported"); ML-KEM-512,
+which BoringSSL lacks, is ERR_OSSL_EVP_UNSUPPORTED_ALGORITHM. The raw key formats: raw-public (ed25519's and x25519's 32 bytes, an
+EC point uncompressed or compressed, the AKP public key), raw-private (ed25519's seed, x25519's scalar, EC's d) and raw-seed (the
+AKP seed), each refused where Node refuses it. Node's argument checks: pbkdf2's in Node's order before the callback (keylen 0 a
+failed derivation, String objects taken before any buffer), padding and saltLength 32-bit integers, verify's signature a view,
+oaepHash and oaepLabel typed, ECB's undefined IV, an odd-length hex string, scrypt's options read once; PKCS#1 v1.5 decryption
+refused (Node's CVE-2023-46809 change, Bun's too); a PKCS#1 key private or public by its DER. randomFill counts the view's
+elements and fills when its callback runs, an error for a view resized below its offset or detached. A Hash whose stream end took
+the digest is not finalized (digest() gives it once more, a non-empty update fails), SHAKE's outputLength 0 an empty digest, a
+detached view empty input. getCipherInfo (OpenSSL's NIDs), Certificate (SPKAC), crypto.Hash, crypto.Hmac and ecdh.setPublicKey
+deprecated (DEP0179, DEP0181, DEP0031), Hmac's kHandle and Diffie-Hellman's own verifyError checking their receiver
+(ERR_INVALID_THIS), CryptoHasher's shake-128 and shake-256. Bun's Blob (`05-blob.ts`, the Bun host's alone): a lone buffer source
+its one part, an undefined part skipped, slice's string argument the type and any non-number no bound, `name` taking strings, a
+Blob of bytes refusing write, unlink, delete and writer (stat undefined), a file-backed Blob cloned as its bytes; a Blob's stream
+not yet read taken whole at once by Bun.readableStreamTo* (the seam `$blobStreamBytes`, Bun's ByteBlobLoader); detached chunks no
+bytes in readAllBytes, the readableStreamTo* and node:stream/consumers. A Bun body's async iterator is closed by return() with no
+argument, and the Bun host's tee shares chunk objects (`03-streams.ts`). Readable.fromWeb. Bun.write writes bytes at hand at once
+and refuses a Blob of bytes as its destination first; BunFile.write's options.type and slice's type are lowercased (`io.ts`). Own
+case `own/bun-mldsa-blob` (ML-DSA-44's public key from the zero seed against draft-ietf-cose-dilithium's example), controls
+`mldsa-context-dropped`, `blob-stream-not-whole` and `mldsa-blob-self`. Over its 18 files: node-crypto 189 to 218 of 218,
+crypto-pqc 6 to 17, pbkdf2 16 to 54 of 54, crypto-rsa 20 to 23 of 23, crypto-invalid-this 1 to 4 of 4, blob-write 6 to 16 of 16,
+stream-fast-path 56 to 76 of 76, body-async-iterator 28 to 49, blob 124 to 129, body-clone 75 to 79, none lost. Left: Node's
+upstream PQC scripts (`--no-addons`, node:cluster), fetch's streaming uploads and aborts (web-stream-state, body-clone), Bun's
+MIME table, the deep chains' speed, and the 2^31 rows.

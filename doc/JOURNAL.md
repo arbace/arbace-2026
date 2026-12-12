@@ -1769,3 +1769,192 @@ test/gate/root-guard-test.bash runs only in the full gate's gate-tests, so the e
 guard on bin/lib/repr-c/gcc-pin.bash moves both javac keys (`arbace_javac_key` 5980e824 to 2531ad46; javac-key.bash's set leaves
 out repr-{java,go,clojure,haskell,rust} but not repr-c, unlike `gate_key`), at no cost: no tool was built at 5980e824. The
 inconsistency is noted for the next review of the keys.
+
+## 2026-12-01 to 2026-12-12: JavaScript, the eighteenth crop (JS0 to JS12, the Mac's line), integrated as window4-1212
+
+JavaScript and TypeScript as a crop, the user's two targets: single-page HTML apps with WebGPU, and Bun apps. The work ran on the
+Mac's line (queues 658 and 663). Its design is in doc/js/JS-SURVEY.md, rulings JSS1 to JSS81 (merged into next as js-survey-1201,
+`175281126`). Its as-built record is doc/js/SPEC.md's "As built" paragraphs, one per slice, each naming its commit. Its row is
+doc/js/ROW.md. The line kept no journal of its own, so this entry records the line's whole course; the evening entry above gives
+the rulings of 2026-12-12.
+
+- **Pins** (test/js/corpora.edn):
+  - test262 `3cd87557820e`;
+  - TypeScript's compiler and conformance cases with their error baselines, `4d4f005c8541`;
+  - typescript-go v7.0.2 (`2bd066d87f5b`), whose parser JS2 ports (JSS41 (a));
+  - QuickJS 2025-09-13's tests;
+  - gpuweb `e868a14cc11c` and webgpu-samples `e040ec1a20db`;
+  - three npm packages for the pages (dat.gui 0.7.9, wgpu-matrix 3.4.0, teapot);
+  - Bun's tests at `bun-v1.4.5`;
+  - Arbace's own cases.
+
+  The browser, the oracle tier's alone: Chromium's headless shell 159.0.8154.58 with SwiftShader's Vulkan, 116 apks at their
+  SHA-256 (tools/js/chromium-apks.sha256, JSS34 (a), `6c7a469ed`).
+- **JS0 to JS4**, merged into window2-1210:
+  - `589234a53`, merging js-1210 `cdb4f4fc0`: JS0, the spec and the pins; JS1, JavaScript's read and print, with mode :full
+    printed back byte for byte; JS2, TypeScript's syntax, its types stripped by the reader; JS3, the page build.
+  - `0bc10f720`, merging js4-1210 `61a5182fc`: JS4, jsi's core in Go forms (`go/arbace/js/rt`, `go/arbace/jsi`), out of every
+    key as `arbace_crop_paths`.
+- **JS5, the language** (2026-12-11):
+  - generators on one-shot coroutines;
+  - Promise, the job queue and async functions, with async iteration;
+  - private names;
+  - the keyed collections and managed memory (WeakRef, FinalizationRegistry);
+  - BigInt over math/big;
+  - ArrayBuffer, DataView and the typed arrays;
+  - SharedArrayBuffer and Atomics, with test262's agents on goroutines after a concurrency audit;
+  - ECMAScript modules with cycles and top-level await;
+  - the iterator helpers;
+  - explicit resource management.
+- **JS6**: RegExp, the Unicode tables, Date and the numbers' conversions. JS6T is Temporal.
+- **JS7**, the page world on jsi (`go/arbace/js/page`): window, document, the canvas, URL, fetch over the page's files, the
+  timers. Its exit, JS7.8, left every page row passing or classed by id.
+- **JS8**, jsi in the page: jsi built for js/wasm (`bin/jsi build --wasm`); the engine switch, which runs a page on the
+  browser's engine or on jsi.wasm.
+- **JS9, AOT:** js2g, rt's staged definitions generated from one table of cases (JSS30 (c)); test262 at AOT with the same
+  verdicts as eval, case for case.
+- **JS10, the Bun layer** (2026-12-12, JS10.1 to JS10.16):
+  - the host and the driver; bun:test; bun:sqlite;
+  - Bun.serve, fetch, the sockets and the WebSocket client on Arbace's own HTTP/1.1 engine;
+  - the WHATWG classes; Bun.file and Bun.write over the mounts;
+  - the sandbox's defaults: the file system only through declared mounts, the loopback only, no child processes or
+    environment but declared ones (JSS19 (a), JSS27 (a));
+  - Bun.spawn for Arbace's own Bun only;
+  - the fetch body streams and TLS on the loopback;
+  - Node's modules on the Bun host: node:net, node:http, node:tls, node:https;
+  - Bun's utilities; the streams (JS10.16, `d4a299f26`).
+- **JS11, Bun's tests:**
+  - JS11.1: Bun's tests selected at eval, JSS71's 537 files (18,683 rows), each judged by bun:test's own verdict;
+  - JS11.2: the same selection at AOT;
+  - JS11.3: a guestbook (Bun.serve and bun:sqlite) built into one static executable (`bin/jsi program --bun`).
+- **JS12, the row:**
+  - the REAP row (js-row-1211b, `2191553f7`) and the gate's fragment test/gate/crops/js.edn spliced into test/gate/steps.edn
+    (`69a3e54f9`), with :js a new crop at a full share;
+  - the crops tier's steps: js-essential, jsi-page-essential, jsi-bun-essential, jsi-bun-aot-essential;
+  - the full tier's jsi-check, jsi-aot, jsi-bun-tests, jsi-bun-aot and the rest; weekly, jsi-ucd.
+  - Every judge is the input's own: test262's metadata and harness asserts, QuickJS's asserts, bun:test's verdicts,
+    TypeScript's error baselines. No engine or tool runs at check time.
+- **The browser probe** (2026-12-12, on this host, once, the user's word): the pinned shell, headless, found a WebGPU
+  adapter (vendor google, architecture swiftshader, 21 features), and a compute shader read back the expected
+  `[3,5,7,81]`.
+  - Flags: `--enable-unsafe-webgpu --enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-adapter=swiftshader
+    --use-angle=swiftshader --no-sandbox`, HOME and profile in .tmp, under heavy-lock at 4 GiB.
+  - `--dump-dom` with a virtual-time budget does not wait for GPU promises (it dumped the page's "pending"), so the result
+    is read from the console log.
+  - The apks were fetched into the main checkout's store by main's `apk_pin_fetch` over the line's pin file, because the
+    line's own `bin/jsi chromium fetch` refuses in a worktree.
+  - Evidence: .tmp/runs/webgpu-probe-1212/.
+- **The integration:**
+  - window4-1212, from window3's `ce4704a9e`, fast-forwarded to js5-1211 `258d6bc9c`, which had merged window3's head.
+  - CLAUDE.md names the row, the steps and the browser's pin: eighteen rows and 72 cells, eighteen crops.
+  - reap and crops-score recorded on `258d6bc9c` by the Mac, after JSS80 (a) and JSS81 (a) were applied (`854f99867`):
+    - JavaScript: read 113,462 pass; eval 105,544 pass, 3,614 pending (5,821 n/a); AOT 105,404 pass, 3,571 pending
+      (5,739 n/a); print 116,773 pass.
+    - Completeness 98.4%, maturity 89.0%, independence 100%; 72 of 72 cells, no problem. The other seventeen crops are
+      100/100/100.
+    - crops-score's n/a rule (D625-2 (a)) asks each n/a class to cite a ruling: :bun-own and :bun-flaky cite JSS72 (c),
+      :network JSS75 (a) and (b), :spawns JSS75 (a) and JSS76 (c), :npm JSS77 (a).
+    - Bun's AOT record's 265 :aot-capped rows (28 files capped under the agents' load) are retaken by the quieter
+      re-record after JS11.4.
+  - The essential gate on the integration's head: the next entry.
+  - Alternatives: scoring JS apart until it reached 100, so the matrix kept seventeen rows meanwhile; the user chose
+    integration now, with a second gate at the tag's head (the evening entry).
+
+## 2026-12-12 (evening): LICENSE.md deduplicated and simplified (the user's request)
+
+The user asked to "dedupe and simplify LICENSE.md" (636 KB, 8,243 lines). The cuts:
+
+- **The coverage part**, which states which license covers what: 341 KB down to about 154 KB. It had grown by accretion,
+  with dates, "until/since" narrative, decision ids and queue numbers; the journal and git keep that history. It is now
+  grouped by license, each entry giving its paths, its origin (repository and commit, tag or version) and the notes
+  compliance needs.
+- **The license texts:** 295 KB down to about 252 KB. 134 paragraphs repeated across sections are kept once, in the
+  first section that has them; the others point to it (`[Identical text kept once, under "NAME".]`). The repeats were
+  MIT, the BSD disclaimer, Apache 2.0, the Unicode License V3, EPL, W3C and Glasgow. Every component's copyright lines,
+  every differing wording and the exceptions (the Classpath, LLVM, OCaml and Menhir exceptions) stay. Arbace's EPL 1.0
+  is kept in full.
+- The result: 409 KB, 5,957 lines after rewrapping at 130 columns. Branch license-1212: `5f5919caf` (by a Sonnet agent)
+  and `d9ebcb6eb` (the rewrap), merged into window4-1212.
+
+**The proof** was a checker written apart from the edit (.tmp/w4/lic-check.py). It fails if any of these is missing from
+the new file:
+
+- a paragraph of license text (120 characters or more);
+- a copyright line of the texts;
+- a component's name;
+- a URL or commit hash of the old file;
+- a backticked path that exists in the tree.
+
+It passed with no allowed drop. Its negative controls, a unique paragraph, URL or path removed, each fail.
+
+**Left:** the short introductions before some license texts keep dated wording, because the checker protects every long
+paragraph there. Tightening them needs a refined checker.
+
+**The alternative**, one canonical text with references only, was not taken: it would drop the copyright line each
+licence requires to be kept with its text.
+
+## 2026-12-12 (evening and night): the integration's gate passed; JS11.4 in slices; the user's rulings JSS82-JSS86
+
+**The integration's essential gate passed** on window4-1212 at `2e9583def` (18:51-23:17, 265m44s; 55 steps run, 4 skipped, 12 crop
+subsets deferred; log `.tmp/runs/gate-essential-window4-2e9583def.log`).
+- Most of the time was the C++ runtime's build (`cpp-runtime`, 19:04 to about 21:15), because the fresh worktree had no
+  `.tmp/cppi/runtime`. The gate's executables were cached at `gate_key` `c5de779db0ea`.
+- Main fast-forwarded to `2e9583def` and was pushed (origin main; mac main and next).
+- This window's later commits come after it: LICENSE.md's entries and the core survey's update, below.
+
+**The user's rulings tonight,** each as recommended (doc/js/JS-SURVEY.md §10.2-§10.3 and SPEC's "Ruled", recorded on js5-1211):
+- **JSS82 (a): the sandbox is absent outside its mounts.**
+  - ENOENT, not EACCES; '/' is a read-only virtual directory of the mount points; a symlink with an absolute target is allowed
+    when it resolves inside a mount.
+  - Built by the nodefs-url slice (`fa5e67201`). It also closed a host escape: a symlink out of a mount followed by a path not
+    yet existing could let a recursive mkdir create directories on the host. hostPath now checks the longest existing prefix.
+- **JSS83 (a):** rows needing what the sandbox deliberately lacks are n/a, each listed: /proc, spawning sh or host programs, a
+  writable /bun/test, os.userInfo's USER and SHELL.
+- **JSS84 (a):** rows whose expectation is Bun's own bug or JSC's internal representation are n/a, listed with the evidence.
+- **JSS85 (a):** rows allocating 2 GiB or more, beyond the sandbox's caps, are a budget class.
+- **JSS86 (a):** leak rows that build objects by the million and bound RSS are a budget class, listed with the iteration count
+  and the measured time per iteration (revisited with the own native back end). Rows reading JSC's heap API are JSS84.
+- **The user approved fetching google/brotli v1.1.0 by pin** (MIT; SHA-256 `e720a6ca...13ff`, first fetch, no second source on
+  the host to check it against).
+- **The core survey's page** was republished as a new artifact on the rhz account, at the user's choice (the old one belongs
+  to the other account and stays at 2026-12-08).
+
+**The main session's decisions:**
+- **Per-file wall caps (test/js/bun-caps.tsv, with a control), not compiled SQLite.**
+  - go/arbace/clib is in gate_key, so compiling SQLite there would have rebuilt both executables at gate #2 and moved pyi's
+    _sqlite3.
+  - sqlite.test.js and streams.test.js get 240 s; compression, text-encoder, zstd and error-gc-test get 180 s.
+  - Making `Bun.gc()` without `true` an async request is a post-milestone item.
+- **Brotli and zstd for Bun's host compiled by cf2g into go/arbace/js/bun/** (24.2 MB of forms), so keyless: gate_key stays
+  `c5de779db0ea`, checked with ARBACE_HOST_EXE unset.
+- **Bun-only behaviour goes behind Machine options the Bun host sets,** so plain jsi, test262 and the selfcheck keep their
+  records. The options so far: TLAReentry, NamespaceESModule, DateSpaceForm, FinalizationRegistryStrong, ErrorStack (JSC), the
+  Messages table. jsi's selfcheck joined every engine proof (brief addendum 7) after one regression slipped in: other's
+  FinalizationRegistry keep-alive, fixed by FinalizationRegistryStrong.
+
+**JS11.4 so far.** Bun's pending rows are taken in slices, the Mac merging them into js5-1211.
+- **This host's slices** (branches js114-*-1212 on mac), with their gains at eval against the record:
+  - assertutil +100; bunutil (unmeasured; zstd, CSRF, FileSystemRouter, Bun's sys members); buntest +84, +304 in files that load;
+  - other +31; encoding +350 (every Encoding Standard decoder, the tables by pin); nodefs-url +178 (JSS82);
+  - errstack +25 (Error.stack: frames, captureStackTrace, Bun's printer); resolve +98; loaders +33 (YAML, JSON5, XML);
+  - zlib (a zlib 1.3 engine in Go, real brotli and zstd); modules (two rt crashes, Bun's module deviations as options, buffer
+    pinning, Date's space form).
+- **The Mac's slices:** crypto, sqlite, HTTP, streams, WebAssembly on the Bun host, the driver's command line and reporter,
+  WHATWG and console, fetch and serve, the repository preload.
+- **The Mac's exploratory run at `5cfdb39f5`** left 2,069 rows pending (805 here, 1,264 the Mac's) before the later merges.
+  Sweep-U and sweep-W take the rest of this host's.
+- **No slice edits a Mac file, and no slice records Bun's corpus records.** The samples' record is written only by
+  `bin/jsi bun --check --record`.
+
+**LICENSE.md** (license-1212, merged here):
+- the WHATWG Encoding Standard's data (CC BY 4.0; BSD 3-Clause for portions in source code);
+- Node.js's MIT notice for js/bun/node/url.ts (derived from lib/url.js) and fs.ts's streams. The notice is now also kept in
+  both files;
+- Brotli (MIT), with zstd's coverage extended to its compiled copy. Each license text was taken whole from the pinned
+  source, its hash checked, and lic-check passed each time.
+
+**Open for the user** (asked in the morning, the rows kept in one pending class each so that a ruling only changes a class):
+- JSS8 (Intl/ECMA-402 parked): it was never ruled; JS-SURVEY §20.5 records "all stay open", 2026-12-10;
+- unix sockets in the sandbox (about 34 rows);
+- a speed budget class (rows beyond Bun's 5 s test limit though compiled);
+- :bun-flaky's reading of JSS72 (c).

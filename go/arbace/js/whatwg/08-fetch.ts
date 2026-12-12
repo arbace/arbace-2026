@@ -205,6 +205,25 @@ function bodyUsed(b: any): boolean {
   return b.used || (b.stream !== null && b.stream.disturbed);
 }
 
+const asyncGeneratorFunctionProto = Object.getPrototypeOf(async function* () {});
+
+// bunIterable: an async iterable body as Bun reads it (async-iterator-stream.test.ts): its iterator's next read once when the
+// body is made and again for each chunk (a getter that throws then fails that chunk), its return and throw read when called
+function bunIterable(init: any): any {
+  return {
+    [$Symbol.asyncIterator]() {
+      const it = $apply(init[$Symbol.asyncIterator], init, []);
+      if (!isObject(it)) return it;
+      void it.next;
+      return {
+        next: (...a: any[]) => $apply(it.next, it, a),
+        get return() { const f = it.return; return f === undefined || f === null ? f : (...a: any[]) => $apply(f, it, a); },
+        get throw() { const f = it.throw; return f === undefined || f === null ? f : (...a: any[]) => $apply(f, it, a); },
+      };
+    },
+  };
+}
+
 // extractBody: BodyInit's body and its Content-Type (null: none)
 function extractBody(init: any, keepalive = false): [any, string | null] {
   if (typeof init === "string") return [bodyFromBytes(utf8Encode(init.toWellFormed())), textPlainType];
@@ -226,9 +245,11 @@ function extractBody(init: any, keepalive = false): [any, string | null] {
     if (s.disturbed || isReadableStreamLocked(s)) throw new $TypeError("The ReadableStream body is disturbed or locked");
     return [bodyFromStream(s), null];
   }
+  // Bun's: an async generator function is the body of the iterable it makes (async-iterator-stream.test.ts)
+  if (bunSpelling && typeof init === "function" && Object.getPrototypeOf(init) === asyncGeneratorFunctionProto) init = { [$Symbol.asyncIterator]: init };
   // an async iterable (Bun's extension: a body of an async generator)
   if (isObject(init) && typeof init[$Symbol.asyncIterator] === "function") {
-    return [bodyFromStream(readableStreamFromIterable(init, true)), null];
+    return [bodyFromStream(readableStreamFromIterable(bunIterable(init), true)), null];
   }
   return [bodyFromBytes(utf8Encode(toUSVString(init))), textPlainType];
 }
@@ -756,6 +777,24 @@ class Request {
       req = { ...inputRec.req, headers: inputRec.headers.list.map((x: any) => x.slice()) };
       signal = inputRec.signalObj;
       inputBody = inputRec.body;
+      // Bun's: a subclass's Request is read through its url, method and headers as the subclass answers them (JS11.4k; Bun's
+      // test/js/web/request/request-subclass.test.ts, its issue 4718), the headers' names and values checked as a Headers' are
+      if (bunSpelling && Object.getPrototypeOf(input) !== Request.prototype) {
+        const u = input.url;
+        if (typeof u === "string" && u !== req.url) {
+          const p = parseURL(u, host.baseURL ? host.baseURL() : null);
+          if (p === null) throw new $TypeError("Failed to construct 'Request': Invalid URL \"" + u + "\"");
+          req.url = serializeURL(p);
+        }
+        const m = input.method;
+        if (typeof m === "string" && m !== req.method) req.method = m;
+        const h = input.headers;
+        if (isObject(h) && !(headersSlot.has(h) && headersSlot.get(h) === inputRec.headers)) {
+          const t = { list: [] as [string, string][], guard: "request" };
+          fillHeaders(t, h);
+          req.headers = t.list;
+        }
+      }
     }
     if (o.window !== undefined && o.window !== null) throw new $TypeError("Failed to construct 'Request': 'window' must be null");
     if (o.referrer !== undefined) {
@@ -784,7 +823,9 @@ class Request {
       if (["CONNECT", "TRACE", "TRACK"].includes(up)) throw new $TypeError("Failed to construct 'Request': '" + m + "' HTTP method is unsupported.");
       req.method = ["DELETE", "GET", "HEAD", "OPTIONS", "POST", "PUT"].includes(up) ? up : m;
     }
-    if (o.signal !== undefined && o.signal !== null) {
+    // the standard's step 27: a present signal replaces the input's, null among them (a request of no signal of its own)
+    if (o.signal === null) signal = null;
+    else if (o.signal !== undefined) {
       if (!isAbortSignal(o.signal)) throw new $TypeError("Failed to construct 'Request': member signal is not of type AbortSignal.");
       signal = o.signal;
     }
@@ -809,12 +850,16 @@ class Request {
     }
     if (inputBody !== null && (initBody === undefined || initBody === null)) {
       if (bodyUsed(inputBody) || (inputBody.stream && isReadableStreamLocked(inputBody.stream))) throw new $TypeError("Failed to construct 'Request': Cannot construct a Request with a Request object that has already been used.");
-      // the input's body moves to the new request: the input is used
-      body = inputBody.stream === null ? bodyFromBytes(inputBody.bytes) : bodyFromStream(inputBody.stream);
-      inputBody.used = true;
-      if (inputBody.stream !== null) {
-        inputBody.stream = null;
-        inputBody.bytes = new $Uint8Array(0);
+      // the input's body moves to the new request: the input is used; Bun's copies it, the input left readable (JS11.4k; Bun's
+      // test/js/web/request/request.test.ts, "request can receive undefined signal")
+      if (bunSpelling) body = cloneBody(inputBody);
+      else {
+        body = inputBody.stream === null ? bodyFromBytes(inputBody.bytes) : bodyFromStream(inputBody.stream);
+        inputBody.used = true;
+        if (inputBody.stream !== null) {
+          inputBody.stream = null;
+          inputBody.bytes = new $Uint8Array(0);
+        }
       }
     }
     r.body = body;

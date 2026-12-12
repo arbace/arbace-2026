@@ -11,26 +11,28 @@ The user's /goal (2026-12-11, widening that of 2026-12-09): the great-great mile
 `arbace-reaps-18-crops-v1`: sixteen crops, the class files' row (JV9) and JavaScript's (JS12). **Stop before GG3** (the freeze)
 for the user's evaluation; every GitHub tag, upload or release asked first. GG1 and GG2 are built and on main.
 
-- **Main** is at `4ea03871c` (window3-1211's gated commit, 2026-12-12), after `3889d1f6c` (window2-1210's final, 2026-12-11; its
-  essential gate failed at `generated` alone, a stale `CompilerNodes.ae`, fixed in window3).
-- **window3-1211** (`4ea03871c` on mac): the providers (jdk-providers-1211, providers-fix-1212), JV7's javad patches and JV9's
-  splice (jv7-1210), jrt's reflection-caller fix (compiled-caller-1212); `gate_key` `c5de779db0ea` (built, 4,944 s), javac's key
-  `5980e82469b8` (no tool built at it: no essential step needs one; the full gate's `javac-tool` builds it). Java and the JVM
-  .class crop at 100/100/100; `bin/reap` 68 of 68 cells, 0 problems; `bin/crops-score --judge --strict`: 17 crops.
-  Its essential gate (15:13-16:39) failed at `java-check-judge` alone: the eight jls programs merged in window3 (t09936-t09940,
-  t10323, t10706, t11089) lack their golden files and review (`test/java/jls/NAME.out`, `golden.edn`, JCV2). Main fast-forwarded
-  to `4ea03871c` (origin; mac main and next) by the standing policy; the golden files are window3's next commit.
-- **The JavaScript line** (the Mac's, `mac/js5-1211`, `f94e3a0b7` at 15:07): JS1-JS10 and JS11.2-JS11.3 done (Bun's host,
-  bun:test, Node's modules, Bun.serve on its own HTTP/1.1 engine, bun:sqlite, Bun.spawn in the sandbox; `bin/jsi bun --check` 183
-  rows, Bun's selection at AOT 18,458 rows); JS10.11, JS10.13 and JS10.14 (TLS and fetch's streams, Node's modules, Bun's runtime
-  leftovers) running, then eval and AOT recorded once; the gate fragment `test/gate/crops/js.edn` written, not spliced (JS12).
-  Chromium's pin for JS8.4's oracle stream made (`tools/js/chromium-apks.sha256`, chromium-headless-shell 159.0.8154.58,
-  SwiftShader in its closure); whether WebGPU runs headless on it is the probe's question (below).
+- **Main** is at `2e9583def` (window4-1212, the JavaScript integration, 2026-12-12). Its essential gate passed
+  (18:51-23:17, 265m44s); main pushed (origin; mac main and next).
+- **window4-1212** carries after it:
+  - LICENSE.md's new entries: the WHATWG encoding data, Node.js, Brotli;
+  - the core survey's 18-crop update;
+  - the evening's journal entry.
+  These land with the tag head.
+- **JS11.4**, Bun's pending rows, in slices merged by the Mac into js5-1211 (the JS line).
+  - Merged so far:
+    - from this host: assertutil, bunutil, buntest, other, encoding, nodefs-url (JSS82's sandbox), errstack (Error.stack and
+      Bun's printer), resolve, loaders;
+    - the Mac's: crypto, sqlite, HTTP, streams, WebAssembly, CLI and reporter, WHATWG and console, fetch and serve, the
+      repository preload.
+  - In progress: modules (engine: the selfcheck flake, builtin ESM lazy exports), zlib (compiled brotli/zstd, ready),
+    sweep-U, sweep-W.
+  - Then the Mac's quiet re-record of Bun's eval and AOT, the classes by the rulings, reap and crops-score over eighteen
+    crops, and the second essential gate at the tag head.
 
 ## The crops' scores
 
-`bin/crops-score` on window3: seventeen crops at 100/100/100 (2026-12-12): the sixteen of 2026-12-09 and the JVM class files.
-JavaScript, the eighteenth, enters with its row at JS12, at or near 100 (JSS2 (a)).
+`bin/crops-score` on `258d6bc9c`: seventeen crops at 100/100/100. JavaScript is at 98.4% completeness (Bun's pending rows,
+until JS11.4), 89.0% maturity and 100% independence. 72 of 72 cells are checked, with no problem.
 
 ## Rulings of 2026-12-11 and 12-12 (the user; the JS ones in doc/js/JS-SURVEY.md)
 
@@ -43,12 +45,13 @@ JavaScript, the eighteenth, enters with its row at JS12, at or near 100 (JSS2 (a
 
 ## Next, in rough order
 
-1. The eight jls programs' golden files and their review (window3's next commit), checked by `bin/java-check golden` and the
-   judge; the next window's essential gate covers them.
-2. The JavaScript integration (JS12): main merged into `js5-1211`, the three gap slices, eval and AOT recorded once, the row
-   and the fragment spliced (`wasm.edn`'s change with it), arbace.js's notice and LICENSE.md's entry corrected, wai's
-   corpus-bound essentials run once on the integration's head, CLAUDE.md's lines for the crop and the browser's pin; `bin/reap`
-   and `bin/crops-score` over eighteen crops; that window's one essential gate.
+1. JS11.4's last slices merged, then the quiet re-record. JavaScript at 100/100/100; `bin/reap` and `bin/crops-score` over
+   eighteen crops; the second essential gate at the tag's head, in window4-1212's worktree (it has the C++ runtime now).
+2. **The user's rulings asked in the morning,** the rows kept in one pending class each:
+   - JSS8 (Intl/ECMA-402 parked, never ruled);
+   - unix sockets in the sandbox;
+   - a speed budget class;
+   - :bun-flaky's reading of JSS72 (c).
 3. **Stop before GG3**: the state brought to the user; the tag `arbace-reaps-18-crops-v1` and any GitHub step only on the user's
    word. Then GG3-GG5 (the freeze, the cut and the trim, the clean run cloned from GitHub), GG6 after the cut.
 4. After the milestone (with the decisions above: the world caller's access rule, j2g's per-method refusal, K2's KDS20-KDS24):

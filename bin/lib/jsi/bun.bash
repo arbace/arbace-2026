@@ -63,7 +63,8 @@ bun_key() {
 }
 
 # bun_sqlite_links (JS10.8): what bun:sqlite's glue (go/arbace/js/bun/sqlite) links beside js's: ci's back end, crt and
-# arbace/clib with SQLite's node program (arbace/clib/sqlite, shared with pyi), paths under the root; in the driver's key
+# arbace/clib with SQLite's node program (arbace/clib/sqlite, shared with pyi), paths under the root (node:zlib's brotli and zstd,
+# JS11.4 round 2 and 3, are compiled packages under go/arbace/js/bun: brotli/aot and zstdc/aot); in the driver's key
 # and print, never in jsi's own
 bun_sqlite_links="go/arbace/ci.ae go/arbace/ci go/arbace/crt.ae go/arbace/crt go/arbace/clib.ae go/arbace/clib/clib.ae
   go/arbace/clib/clib_test.ae go/arbace/clib/sqlite.ae go/arbace/clib/sqlite"

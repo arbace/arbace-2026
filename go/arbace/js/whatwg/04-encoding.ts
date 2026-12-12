@@ -565,6 +565,15 @@ const compressionLevels: Record<string, [number, number]> = { __proto__: null as
 };
 
 function compressionCoder(f: string, compress: boolean, level: any): (chunk: Uint8Array, final: boolean) => Uint8Array {
+  // the host's coders, when it has them (the Bun host: zlib 1.3's compression, the brotli and zstd libraries both ways, JS11.4
+  // round 3): the global's Symbol.for("arbace.compression"), a function of the format, the direction and the level that answers
+  // a coder or undefined
+  const g: any = host.global;
+  const make = g[g.Symbol.for("arbace.compression")];
+  if (typeof make === "function") {
+    const c = make(f, compress, level);
+    if (c !== undefined) return c;
+  }
   if (f === "brotli") return compress ? heldEncoder(brotliEncode) : brotliDecoder();
   if (f === "zstd") return compress ? heldEncoder(zstdEncode) : zstdDecoder();
   const h = nativeResult(native.zNew(f, compress, level === undefined ? -1 : level));
