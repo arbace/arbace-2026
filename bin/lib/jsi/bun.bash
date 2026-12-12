@@ -277,6 +277,8 @@ bun_check() {
   while read -r cid subj mode a b c; do
     case $cid in ''|'#'*) continue ;; esac
     case $cid in _control/test-*|_check/test-*) continue ;; esac
+    # JS11.1's controls (bin/jsi bun check, bin/lib/jsi/bun-check.bash), not the samples'
+    case $cid in _control/corpus-*|_check/corpus-*) continue ;; esac
     sd=$(bun_subject "$subj")
     [ -n "$sd" ] && [ -d "$sd" ] || { printf '%s\tBROKEN\tno subject %s\n' "$cid" "$subj" >> "$work/controls.tsv"; continue; }
     case $mode in

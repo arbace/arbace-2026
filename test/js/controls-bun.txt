@@ -58,3 +58,20 @@ _control/spawn-sh-allowed spawn/refusals statement want.out /bin/sh%20ENOENT%20E
 _control/spawn-test-summary-changed spawn/test-child fault reporter-summary
 _check/spawn-refusals-self spawn/refusals self
 _check/spawn-test-child-self spawn/test-child self
+# JS11.1's (doc/js/SPEC.md §17.3's families; bin/jsi bun check, bin/lib/jsi/bun-check.bash, judged by arbace.js.buncheck): Bun's own
+# test files, SUBJECT a path under the tree's test/, ID SUBJECT MODE [ARG...]; a _control/ must make the subject's rows differ from
+# its own run's, a _check/ must leave them as they are. `replace FILE FROM TO` (FILE under test/, %20 a space): the subject run with
+# FILE's directory replaced by a copy whose first FROM is TO (one expect inverted; a snapshot one byte off); `options OPTION...`:
+# driver options more (--platform darwin: a skipIf(!isLinux) forced the other way); `other-report OTHER`: the subject's rows made
+# from OTHER's report; `expectations-ignored`: a file test/expectations.txt takes out of a Linux run, run as Bun's runner runs it
+# without the list (it must fail, as Bun says); `expectations-honoured`: the same file taken out by the plan; `self`.
+_control/corpus-inverted-expect js/bun/sqlite/column-types.test.js replace js/bun/sqlite/column-types.test.js expect(stmt.native.columnsCount).toBe(5); expect(stmt.native.columnsCount).not.toBe(5);
+_control/corpus-snapshot-one-byte js/bun/test/snapshot-tests/snapshots/more.test.ts replace js/bun/test/snapshot-tests/snapshots/__snapshots__/more.test.ts.snap `"hey"` `"hez"`
+_control/corpus-skipif-darwin js/node/fs/fs-stat-seccomp-linux.test.ts options --platform darwin
+_control/corpus-other-report js/node/path/dirname.test.js other-report js/node/path/extname.test.js
+_control/corpus-expectations-ignored js/node/test/sequential/test-net-listen-shared-ports.js expectations-ignored
+_check/corpus-column-types-self js/bun/sqlite/column-types.test.js self
+_check/corpus-snapshot-self js/bun/test/snapshot-tests/snapshots/more.test.ts self
+_check/corpus-seccomp-self js/node/fs/fs-stat-seccomp-linux.test.ts self
+_check/corpus-dirname-self js/node/path/dirname.test.js self
+_check/corpus-expectations-honoured js/node/test/sequential/test-net-listen-shared-ports.js expectations-honoured
