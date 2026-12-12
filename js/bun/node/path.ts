@@ -12,6 +12,7 @@ function bunArgType(name, kind, v) {
 }
 // pstr: a path argument; a String object is taken as its string (its [Symbol.toPrimitive] run once, in the order the
 // arguments are read), as Bun takes them (test/js/node/path/path.test.js); anything else not a string refused
+// (JS10.13 converted them by valueOf in a wrapper of each function; the merge with JS10.14 keeps this one conversion)
 function pstr(v, name) {
   if (typeof v === "string") return v;
   if (v instanceof String) return `${v}`;

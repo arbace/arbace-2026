@@ -106,3 +106,33 @@ _check/utils-self own/bun-utils self
 _control/leftovers-ellipsis-ignored own/bun-runtime-leftovers layer-replace bun/ansi.ts if%20(typeof%20options%20===%20"string")%20ellipsis%20=%20options; if%20(false)%20ellipsis%20=%20options;
 _control/leftovers-basename-whole-suffix own/bun-runtime-leftovers layer-replace node/path.ts if%20(inDir%20&&%20name%20===%20suffix)%20return%20name; ;
 _check/leftovers-self own/bun-runtime-leftovers self
+# JS10.11 (TLS, the direct stream): tls-wrong-ca, the TLS sample trusting the expired certificate in place of its server's (the
+# client's verification must refuse it: every trusted fetch fails); body-direct-write-dropped, the body sample whose direct
+# stream writes each part less its first character (what a direct write carries must reach the body).
+_control/tls-wrong-ca serve/tls replace main.js const%20TRUST%20=%20validCert; const%20TRUST%20=%20expiredCert;
+_control/body-direct-write-dropped serve/body replace main.js controller.write(p); controller.write(p.slice(1));
+_check/tls-self serve/tls self
+_check/body-self serve/body self
+# JS10.11 (node:tls): node-tls-roots-newline, the node:tls sample asking each root to end in a newline (rootCertificates' PEMs end
+# at their END line, as Node's do).
+_control/node-tls-roots-newline node/tls replace app/main.mjs p.endsWith("\n-----END%20CERTIFICATE-----") p.endsWith("\n-----END%20CERTIFICATE-----\n")
+_check/node-tls-self node/tls self
+# JS10.13 (Node's modules beyond JS10.4: node:net, node:vm, node:async_hooks, node:test): node-net-end-destroys, the layer's
+# socket destroyed at the peer's end in place of ending its readable side (the half-close lost: no echo after the client's
+# end); node-vm-caller-realm, a context's run in the caller's realm (its intrinsics the caller's); node-als-timer-unwrapped,
+# setTimeout's callback not carrying the store (TypeError); test-nodetest-skip-ignored, node:test's skip option ignored (the
+# test runs and throws). Must fail.
+_control/node-net-end-destroys node/net layer-replace node/net.ts sock.push(null); sock.destroy();
+_control/node-vm-caller-realm node/vm layer-replace node/vm.ts vmn.run(r.global, vmn.run(undefined,
+_control/node-als-timer-unwrapped node/async-hooks layer-replace node/async_hooks.ts return%20orig.call(this,%20wrap(fn),%20...rest); return%20orig.call(this,%20fn,%20...rest);
+_control/test-nodetest-skip-ignored	replace-text	nodetest.test.ts	{ skip: true }	{ skip: false }	nodetest.test.ts > node:test > skipped by option
+# JS10.13's node:http: node-http-dup-headers-unspaced, a request's repeated header joined by "," in place of Node's ", ": must fail.
+_control/node-http-dup-headers-unspaced node/http layer-replace node/http.ts (k%20===%20"cookie"%20?%20";%20"%20:%20",%20") (k%20===%20"cookie"%20?%20";%20"%20:%20",")
+# JS10.13's brotli and zstd: node-brotli-compressed-flag, a meta-block written with ISUNCOMPRESSED 0; node-zstd-no-last-block,
+# a frame whose last block is not marked last: each must fail.
+_control/node-brotli-compressed-flag node/zlib layer-replace internal/brotli.ts w.put(1,%201);%20//%20ISUNCOMPRESSED w.put(0,%201);%20//%20ISUNCOMPRESSED
+_control/node-zstd-no-last-block node/zlib layer-replace internal/zstd.ts (b%20===%20blocks%20-%201%20?%201%20:%200) (b%20===%20blocks%20-%201%20?%200%20:%200)
+# JS10.13's digest names and glob: node-crypto-no-rmd160, rmd160 not taken for ripemd160; node-fs-glob-exclude-ignored, the
+# walk not asking exclude: each must fail.
+_control/node-crypto-no-rmd160 node/crypto layer-replace node/crypto.ts if%20(n%20===%20"rmd160")%20n%20=%20"ripemd160"; if%20(n%20===%20"rmd")%20n%20=%20"ripemd160";
+_control/node-fs-glob-exclude-ignored node/fs layer-replace node/fs.ts if%20(excluded(rel,%20d))%20continue; if%20(false)%20continue;

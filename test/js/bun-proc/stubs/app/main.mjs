@@ -1,9 +1,10 @@
 // The builtins JS10.3 answers for Bun's harness: bun:jsc's measures, bun:internal-for-testing's two probes, node:process, and
-// the pending modules (importable; each export refuses when called, naming the slice); structuredClone and queueMicrotask.
+// the pending modules (importable; each export refuses when called, naming the slice; node:net provided since JS10.13, its
+// isIP answering); structuredClone and queueMicrotask.
 import { heapStats, gc, fullGC, serialize } from "bun:jsc";
 import { execSync, spawnSync, ChildProcess } from "node:child_process";
 import * as cp from "child_process";
-import { connect, isIP } from "node:net";
+import { isIP } from "node:net";
 import { dlopen } from "bun:ffi";
 import { isASANEnabled, crash_handler } from "bun:internal-for-testing";
 import proc, { platform } from "node:process";
@@ -15,7 +16,7 @@ console.log("internal", isASANEnabled(), crash_handler.getFeatureData().is_canar
 console.log("process", proc === process, platform, require("process") === process, require("node:process").platform);
 console.log("ChildProcess.prototype", typeof ChildProcess.prototype, cp.execSync === execSync, require("child_process").spawnSync === spawnSync);
 for (const [name, f] of [["execSync", () => execSync("ls")], ["spawnSync", () => spawnSync("ls")], ["new ChildProcess", () => new ChildProcess()],
-  ["connect", () => connect(80)], ["isIP", () => isIP("1.2.3.4")], ["dlopen", () => dlopen("libc.so.6", {})], ["serialize", () => serialize(1)]]) {
+  ["isIP", () => isIP("1.2.3.4")], ["dlopen", () => dlopen("libc.so.6", {})], ["serialize", () => serialize(1)]]) {
   try { f(); console.log(name, "did not refuse"); } catch (e) { console.log(name, e.code, e.message); }
 }
 const original = { d: new Date(0), m: new Map([[1, { s: new Set([2]) }]]), u: new Uint8Array([1, 2]), e: new RangeError("r"), n: [1, , 3] };

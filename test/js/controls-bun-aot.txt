@@ -1,0 +1,6 @@
+# The AOT level's own controls of Bun's tests (doc/js/SPEC.md §17.2's JS11.2; bin/jsi bun check --aot, bin/lib/jsi/bun-aot.bash),
+# beside eval's corpus-* lines of test/js/controls-bun.txt, which the AOT level runs by its controls' program and judges as eval
+# does. Format ID SUBJECT MODE: SUBJECT a path under test/ of the selection; `as-interpreted`: the subject run by its program with
+# JSI_BUN_AOT_DISABLE=1 (its units registered, none attached: every function known at build runs on the machine), judged by the
+# AOT rule: must fail (its passes refused) where its own run passes.
+_control/corpus-aot-as-interpreted js/web/fetch/blob-cow.test.ts as-interpreted

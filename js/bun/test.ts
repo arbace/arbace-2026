@@ -893,7 +893,9 @@ matchers.toContainAnyValues = function (r, vs) {
 };
 
 // toThrow: received a function (called; a function returning a rejected promise counts as one that threw, as Bun's does
-// for an async function that throws before its first await), or the thrown value itself under rejects
+// for an async function that throws before its first await, and one returning a pending promise is waited for, as Bun's
+// expect waits for it: the matcher's result is then a promise, the judgment made when it settles), or the thrown value
+// itself under rejects
 function thrown(ctx, received, name) {
   if (ctx.promise === "rejects") return { threw: true, value: received };
   if (ctx.promise === "resolves") return { threw: false };
@@ -902,6 +904,7 @@ function thrown(ctx, received, name) {
   }
   try {
     const r = received();
+    if (r instanceof Promise && host.promiseState(r) === "pending") return { threw: false, pending: r };
     if (r instanceof Promise && host.promiseState(r) === "rejected") {
       let v;
       r.catch(e => {
@@ -922,7 +925,11 @@ function messageOf(e) {
 
 function throwMatcher(name) {
   matchers[name] = function (received, expected) {
-    const t = thrown(this, received, name);
+    const t0 = thrown(this, received, name);
+    if (t0.pending) return t0.pending.then(() => judge.call(this, { threw: false }, expected), e => judge.call(this, { threw: true, value: e }, expected));
+    return judge.call(this, t0, expected);
+  };
+  function judge(t, expected) {
     const H = hdr(name, this.isNot, this.promise, expected === undefined ? "" : "expected");
     if (expected === undefined) {
       return {
@@ -956,7 +963,7 @@ function throwMatcher(name) {
       pass,
       message: () => t.threw ? msg(H, what, "Received message: " + pr(messageOf(t.value))) : msg(H, what, "", "Received function did not throw"),
     };
-  };
+  }
 }
 throwMatcher("toThrow");
 throwMatcher("toThrowError");
@@ -1522,9 +1529,10 @@ mock.resetAllMocks = () => {
 // jest.useFakeTimers and vi.useFakeTimers, as Bun's documentation describes them (docs/test/time.mdx) and Jest's documents its
 // modern fake timers: setTimeout, setInterval and their clears replaced by timers on a clock of the test's own, which only
 // advanceTimersByTime, advanceTimersToNextTimer, runAllTimers and runOnlyPendingTimers move (each callback run at its time,
-// in order); Date's clock and process.hrtime follow it (Date.now() the clock floored, hrtime its nanoseconds since the
-// install); useRealTimers puts the real ones back. A fake timer's handle is a Timeout's (ref, unref, hasRef, refresh, close,
-// [Symbol.toPrimitive]). The runner's own timeouts keep the real timers (taken here, before any test runs).
+// in order); Date's clock, process.hrtime and performance.now follow it (Date.now() the clock floored, hrtime its
+// nanoseconds since the install, performance.now its value at the install plus the time advanced); useRealTimers puts the
+// real ones back. A fake timer's handle is a Timeout's (ref, unref, hasRef, refresh, close, [Symbol.toPrimitive]).
+// The runner's own timeouts keep the real timers (taken here, before any test runs).
 const realTimers = {
   setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout,
   setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval,
@@ -1658,6 +1666,13 @@ function useFakeTimers(opts) {
     hrtime.bigint = () => BigInt(Math.floor(fake.off * 1e6));
     p.hrtime = hrtime;
   }
+  // performance.now follows the fake clock too (from its value at the install), so that Date, hrtime and performance agree
+  const perf = globalThis.performance;
+  if (perf && typeof perf.now === "function") {
+    const base = perf.now();
+    fake.perf = { own: Object.getOwnPropertyDescriptor(perf, "now") };
+    Object.defineProperty(perf, "now", { value: function now() { return base + fake.off; }, writable: true, configurable: true });
+  }
   fakeSyncClock();
   return this;
 }
@@ -1667,6 +1682,11 @@ function useRealTimers() {
     Object.assign(globalThis, realTimers);
     const p = globalThis.process;
     if (p && fake.hrtime) p.hrtime = fake.hrtime;
+    const perf = globalThis.performance;
+    if (perf && fake.perf) {
+      if (fake.perf.own) Object.defineProperty(perf, "now", fake.perf.own);
+      else delete perf.now;
+    }
     fake = null;
     host.setSystemTime(undefined);
   }

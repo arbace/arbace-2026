@@ -89,6 +89,10 @@
 #                                              JS11.1: Bun's own tests, JSS71's selection of test/js/corpora.edn's :bun, each file run
 #                                              by `bun test` on the Bun driver in its sandbox, judged by its own expect calls, with
 #                                              test/js/controls-bun.txt's corpus-* lines, against test/js/check-bun.edn (bin/lib/jsi/bun-check.bash)
+#   bin/jsi bun check --aot [--record] [--only LIST] [--jobs N] [--judge] [--retrace]
+#                                              JS11.2: the same at AOT, each file's units known at build built by the Bun driver's js2g
+#                                              into programs by slices, each file run by its program and judged by the AOT rule and
+#                                              against eval's record case for case, against test/js/check-bun-aot.edn (bin/lib/jsi/bun-aot.bash)
 #   bin/jsi program DIR [--out FILE]           JS9.5: a JavaScript or TypeScript program (DIR/program.edn, DIR/js/) built by js2g into
 #                                              one static executable, rt and the machine linked in (bin/lib/jsi/program.bash)
 #   bin/jsi program --check [--record]         JS9.5: the samples of test/js/programs/ built and run, each judged by its stated output,
@@ -133,6 +137,7 @@ case $verb in
         . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/shim.bash"; . "$root/bin/lib/jsi/page.bash"
         . "$root/bin/lib/jsi/wasm.bash"; jsi_wasm_main "$@" ;;
   bun) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/bun.bash"
+       case "${1:-} $* " in "check "*" --aot "*) shift; . "$root/bin/lib/jsi/bun-check.bash"; . "$root/bin/lib/jsi/bun-aot.bash"; bun_aot_main "$@"; exit $? ;; esac
        if [ "${1:-}" = check ]; then shift; . "$root/bin/lib/jsi/bun-check.bash"; bun_corpus_main "$@"; else bun_main "$@"; fi ;;
   program) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
              . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/aot.bash"; . "$root/bin/lib/jsi/program.bash"; . "$root/bin/lib/jsi/bun.bash"

@@ -35,3 +35,9 @@ try { crypto.createSign("sha256"); console.log("no error") } catch (e) { console
 console.log(crypto.randomBytes(8).length, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(crypto.randomUUID()), crypto.timingSafeEqual(Buffer.from("a"), Buffer.from("a")));
 const ri = crypto.randomInt(10, 12); console.log(ri === 10 || ri === 11, crypto.getRandomValues(new Uint32Array(4)).length, crypto.getHashes().includes("sha256"), crypto.getCiphers().includes("aes-256-gcm"));
 crypto.randomBytes(4, (err, b) => console.log("callback:", err, b.length));
+// JS10.13: the digest names as Bun takes them: SHAKE's hyphened spellings, RIPEMD-160 and BLAKE2 (Bun.CryptoHasher's), MD5-SHA1,
+// the RSA- forms of SHA-2, and the WithRSAEncryption forms refused as Bun refuses them.
+for (const name of ["shake-128", "rmd160", "BLAKE2s256", "RSA-SHA256", "sha256WithRSAEncryption"]) {
+  try { console.log("digest", name, crypto.createHash(name).update("").digest("hex")); } catch (e) { console.log("digest", name, e.message); }
+}
+console.log("md5-sha1", crypto.hash("md5-sha1", "abc", "buffer").length, crypto.hash("md5-sha1", "abc").startsWith(crypto.hash("md5", "abc")));

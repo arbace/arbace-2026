@@ -4422,3 +4422,99 @@ missing `Bun.file` body before the sandbox's refusal (998 rows of `fetch-file-up
 index tables (text-decoder-wpt's 217 rows); the TOML import loader's depth cap (JS10.1's reader); the resolver's and driver's own
 gaps (import defer, custom conditions, the yaml and xml loaders). `bin/jsi bun --check`: 184 rows, 48 controls; `--essential` 114,
 22.
+
+**As built: JS11.2** (queue 663, 2026-12-12; js112-1212 at 47999cf0b, merged 3709e9f17 with JS10.12). Bun's selection at AOT,
+`bin/jsi bun check --aot` (bin/lib/jsi/bun-aot.bash, `arbace.js.buncheck-aot`).
+
+The Bun host records the units it compiles from what is known at build: read-only directory mounts (the test file, harness.ts and
+the fixtures it loads), the layer's TypeScript, bun:test, the prelude, the glue and the WHATWG classes. Synthetic modules,
+writable mounts and `[eval]` are made at run time. In an AOT program the host marks the recorded units known, so a function of
+theirs entered on the machine counts as interp-static.
+
+A trace (an eval run of the plan and its controls, cached by key) gives each unit's exact text. The driver's `bun js2g` lowers
+each text as the host does and writes it with js2g's package writer (JS9.4). The programs are the Bun driver itself, its main a
+library, with a slice's units: 696 units, 1.10M ops, 32 of them shared by more than 8 files, 3 slices of at most 400k ops and the
+controls' slice. A file's children run as the same program.
+
+Each file is run as at eval and judged by its own expect calls. Then the AOT rule applies: a file that entered a function known at
+build on the machine passes nothing. Then each row is compared with eval's record, case for case.
+
+The record test/js/check-bun-aot.edn, from the whole run at 3a3a38873:
+- 18,458 rows (3,558 tests pass, 13,756 fail, 152 skip, 455 todo; 381 of 537 files load);
+- 18,456 rows with eval's verdict;
+- 2 :aot-timing rows (eval's TimeoutError, passing at AOT);
+- 225 of eval's rows :aot-capped, in two files the 120 s wall cap stopped at AOT, held to their presence;
+- 0 files interpreted; 8,415 functions made at run time (the host's synthetic modules) over 1,262 processes;
+- 11 of 11 controls held, eval's ten corpus-* lines run by the controls' program and as-interpreted refused (151 functions on the
+  machine).
+
+The whole run took 31m18s on 4 jobs: trace 755 s (skipped when cached), builds 294 s, runs 797 s. CPU was 5,596 s; the largest
+process was 2.94 GB, a file's run, as at eval.
+
+The essential subset test/js/essential-bun-aot.txt (9 files with the controls' subjects) took 54 s and peaked at 1.62 GB, within
+the crops tier's 3 GiB.
+
+An AOT program starts 18-36 ms after the eval driver. Most of that is the eager attach of every function of each loaded unit
+(shape hashes, statics), paid again by each child; about 8 ms is the 107-116 MB binary. Lazy attach in rt would remove it and is
+left undone (jsi's key).
+
+**As built: JS10.11** (queue 663, 2026-12-12; js1011-1212 at 21838b8e9, merged 3794a07f4 with JS10.12 and JS11.2). TLS and the
+fetch body streams. `body-stream.test.ts`' 4,680 "Expected: 200 | Received: 500" rows had one cause in three parts, the server's
+fetch handler throwing: no global `navigator`, no direct `ReadableStream` (`type: "direct"`, Bun's docs/runtime/streams.mdx) and
+no Bun spelling of `new Request({url, ...})`; then its "streaming back" tests failed their SHA-1, because a handler echoing the
+request's headers gives a streamed body a Content-Length the HTTP/1.1 engine wrote chunked: the engine (`http/server.go`) now
+writes such a body as it comes. The direct stream is the WHATWG layer's and the Bun host's alone (`03-streams.ts`: read through a
+reader, pull is a demand signal; a destination taking the whole body is handed it whole; `08-fetch.ts`: `Request({url})`, the
+seam's `direct`). The host's globals `navigator` (`navigator.go`: `userAgent` "Bun/1.4.5", `platform`, `hardwareConcurrency` 4,
+getter-only; `Navigator` not a global) and `performance` (`perf.go`: `now()` on the virtual clock plus the real time since it last
+moved, monotonic; `timeOrigin`; User Timing's marks, measures and entries). TLS is Go's crypto/tls (`tls.go`): `Bun.serve`'s `tls`
+(`key`, `cert`, `ca`, a passphrase for a legacy encrypted PEM key, an array chosen by `serverName` through SNI, `requestCert`,
+`minVersion`, `maxVersion`; strings, buffers, `Bun.file`'s Blobs or arrays; `server.url` and the requests' URLs `https:`), and
+fetch over `https:` on the loopback (the sandbox refuses any other host first; `tls`'s `ca`, `rejectUnauthorized`, `serverName`,
+`key`, `cert`, `ALPNProtocols`, the versions; `NODE_TLS_REJECT_UNAUTHORIZED=0`; the client verifies the peer against the option's
+`ca` alone, no system store, the sandbox reading nothing outside its mounts; failures named as OpenSSL's results are,
+DEPTH_ZERO_SELF_SIGNED_CERT "self signed certificate", CERT_HAS_EXPIRED, ERR_TLS_CERT_ALTNAME_INVALID and the rest; the keep-alive
+pool keyed by the configuration, so a connection made with verification off is never reused by a fetch that verifies). `node:tls`
+is a builtin with `rootCertificates` (Mozilla's roots as Go's x509roots bundle carries them, 120 PEM texts, frozen; the driver
+links `x509roots/`'s bundle, `bun_tls_links`) and the defaults; its sockets, servers and contexts refuse until `node:net`
+(JS10.13). bun:test's `toThrow` and `toThrowError` wait for a function's pending promise, as Bun's expect does, the judgment made
+when it settles (without it, `bun-server.test.ts`' handshake test left a fetch pending that failed the next test). HTTP/3 and QUIC
+stay out (§17.4, the survey's §10.2) and are refused, never served over TCP in their place: `Bun.serve`'s `http3` a TypeError,
+fetch's `protocol: "http3"` ERR_UNSUPPORTED_PROTOCOL (Go's standard library has crypto/tls's QUIC hooks but no QUIC transport,
+loss recovery, HTTP/3 framing or QPACK). Own cases `serve/tls`, `serve/body` and `node/tls`, with the controls `tls-wrong-ca`,
+`body-direct-write-dropped` and `node-tls-roots-newline`; `serve/sandbox`'s `https:` line is the sandbox's refusal of a host off
+the loopback. Against `check-bun.edn` (scoped runs, not recorded): `body-stream.test.ts` 4,884 of 5,111 rows pass (every http/1.1
+row; the record 101 of 9,087), `body.test.ts` 408 → 458, `fetch-args.test.ts` 13 → 32, `performance.test.js` 8 of 8,
+`fetch-tls-abortsignal-timeout.test.ts` 7 of 7; `bun-serve-ssl`, `fetch.tls`, `fetch-connection-header`, `fetch-keepalive`,
+`fetch-session`, `x509` and the five `proxy-stress-*` files now load. Pending: `node:tls`'s sockets, servers and contexts and
+`node:https` (with `node:net` and `node:http`), `X509Certificate`, `Bun.FetchSession`, `wss:` in the WebSocket client.
+
+**As built: JS10.13** (queue 663, 2026-12-12; js1013-1212 at 0deb8e784, merged 2cc88a5e4 with JS10.11, JS10.12 and JS11.2). Node's
+modules beyond JS10.4 on the Bun host, each Arbace's own from Node's documentation and the RFCs. `node:net` (`js/bun/node/net.ts`
+over the natives `nodenet`, `go/arbace/js/bun/node_net.ae`): `isIP` and its kin, `SocketAddress`, `BlockList`; `Socket` (connect,
+`allowHalfOpen` and half-close, pause and resume, timeouts, `setNoDelay`, `setKeepAlive`, `ref`, `unref`) and `Server` (the
+`listen` forms with dual-stack `"::"`, `close`, `address`, `asyncDispose`), `createServer`, `createConnection`, `connect`, on the
+loopback alone (a connection elsewhere errs with ERR_ACCESS_DENIED). `node:http` over `node:net` (`js/bun/node/http.ts`): the
+server (keep-alive answered in order, Content-Length and chunked bodies, 100-continue, upgrade and CONNECT, `clientError`'s 400
+and 431), `IncomingMessage`, `ServerResponse` with Node's implicit framing and its Date, Connection and Keep-Alive headers,
+`ClientRequest`, `request`, `get`, `Agent` and `globalAgent`, `METHODS`, `STATUS_CODES`, the header validators. `node:vm` with
+each context a realm of its own (`node_vm.ae`: `Script`, `createContext`, `isContext`, the `runIn*` forms, `compileFunction`).
+`node:test` over bun:test (subtests by `t.test`, done callbacks). `node:async_hooks`' `AsyncLocalStorage`, carried through timers,
+immediates, microtasks, `nextTick` and then-callbacks but not across `await` (the engine has no host hook for promise jobs; the
+module's header says so). `node:stream/consumers`. `node:worker_threads` as the main thread, `Worker` parked (survey §10.2);
+`node:http2`'s constants, its functions parked (§17.4). zlib's brotli and zstd functions, classes and constants writing RFC
+7932's uncompressed meta-blocks and RFC 8878's raw blocks, a compressed meta-block or block refused by name (not the reference
+encoders' bytes; real brotli needs RFC 7932's dictionary). node:crypto's digest names as Bun takes them (`shake128` and
+`shake256`, `rmd160`, `ripemd160`, `blake2b512`, `blake2s256`, `md5-sha1`, the `RSA-` forms of SHA-1 and SHA-2; the forms Bun
+refuses refused). `fs.glob`, `fs.globSync` and `fs.promises.glob` over `Bun.Glob`'s matcher (`exclude` as a function or patterns,
+pruning; `withFileTypes`); a String object taken as a path by node:fs and node:path. Node's `global`. fetch's idle pooled
+connections are watched (`net.go`'s pool): a peer that closes one, or sends bytes no request asked for, takes it out of the pool
+(the cause of the `await using server` hangs); and `mock.module` with a layer module importing another no longer overflows
+(`runner.go`). Samples `node/net`, `node/vm`, `node/async-hooks`, `node/http` and bun:test's `nodetest.test.ts`, nine controls;
+statements of earlier samples that said `node:net`, `node:test` or `node:http` refuse now say what they do. Against
+`check-bun.edn` (one scoped run over the 138 files the slice reaches, not recorded): 1,065 rows gained, none lost
+(`sqlite.test.js` 357, `node-crypto.test.js` 169, `string-decoder.test.js` 87, `request-smuggling.test.ts` 70). Pending:
+node:crypto's asymmetric keys (`KeyObject`, `generateKeyPair`, sign and verify, DH and ECDH: a port over Go's crypto/rsa, ecdsa,
+ed25519 and x509), `pbkdf2.test.ts` (the 4 GiB cap at load), `zlib.test.js` past its `deflateBound` test (the wall cap), Bun's
+`deepStrictEqual` comparing constructors where the layer compares prototypes, and the sandbox's answers for long paths and
+symlinks.

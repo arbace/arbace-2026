@@ -55,6 +55,7 @@ bun_key() {
   { (cd "$root" && find go/arbace/js.ae go/arbace/js go/arbace/jsi/bun.ae go/arbace/jsi/bun js/bun -type f \
        -not -path "go/arbace/js/page/wasm*" | LC_ALL=C sort | xargs sha256sum)
     (cd "$root" && find $bun_sqlite_links -type f | LC_ALL=C sort | xargs sha256sum)
+    (cd "$root" && find $bun_tls_links -type f | LC_ALL=C sort | xargs sha256sum)
     head -1 "$goroot/VERSION"; } | sha256sum | cut -c1-64
 }
 
@@ -63,6 +64,10 @@ bun_key() {
 # and print, never in jsi's own
 bun_sqlite_links="go/arbace/ci.ae go/arbace/ci go/arbace/crt.ae go/arbace/crt go/arbace/clib.ae go/arbace/clib/clib.ae
   go/arbace/clib/clib_test.ae go/arbace/clib/sqlite.ae go/arbace/clib/sqlite"
+
+# bun_tls_links (JS10.11): node:tls's rootCertificates, Mozilla's roots as Go's x509roots bundle carries them (x509roots/,
+# arbace/x509roots/fallback/bundle), paths under the root; in the driver's key and print, never in jsi's own
+bun_tls_links="x509roots/go/arbace/x509roots/fallback/bundle.ae x509roots/go/arbace/x509roots/fallback/bundle"
 
 # bun_build: the driver built when its key changed ($JSI_BUN_EXE: that executable instead); prints nothing
 bun_build() {
@@ -80,6 +85,8 @@ bun_build() {
   mkdir -p "$src/go/arbace/js/bun/lib"; ln -s "$root/js/bun/test.ts" "$src/go/arbace/js/bun/lib/test.ts"
   local f; mkdir -p "$src/go/arbace/clib"
   for f in $bun_sqlite_links; do ln -s "$root/$f" "$src/$(dirname "$f")/"; done
+  mkdir -p "$src/go/arbace/x509roots/fallback"
+  for f in $bun_tls_links; do ln -s "$root/$f" "$src/go/arbace/x509roots/fallback/"; done
   ARBACE_PRINT_GOMEMLIMIT=${ARBACE_PRINT_GOMEMLIMIT:-1500MiB} "$root/bin/build-go" --print-only --module arbace --work "$out" "$src" >&2
   # the Node layer (JS10.4): js/bun embedded as the package arbace/js/bunts, made here (not forms: go:embed's files)
   mkdir -p "$out/mod/js/bunts" && cp -r "$root/js/bun" "$out/mod/js/bunts/src"

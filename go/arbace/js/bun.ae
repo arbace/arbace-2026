@@ -4,11 +4,12 @@
 (go/package bun
   :path "arbace/js/bun"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["builtin.go" "bun.go" "bunansi.go" "bunhash.go" "bunio.go" "bunobject.go" "bunurl.go" "bunutil.go" "ext.go" "fs.go" "jsonc.go" "load.go" "net.go" "node.go" "node_buffer.go" "node_crypto.go" "node_fs.go" "node_util.go" "node_zlib.go" "pending.go" "pkg.go" "prelude.go" "process.go" "resolve.go" "runner.go" "serve.go" "spawn.go" "timers.go" "toml.go"]
-  :embed-files [["lib/test.ts" "a44586a6e52ed69a836ece9156631860bbb8224cb5620395aca83f30d17134e0"]]
-  :init-order [wySecret rapidSecret xx3Secret rmdR rmdRp rmdS rmdSp rmdK rmdKp blake2Sigma blake2bIV blake2sIV bunDigests bunLayerMembers bunMembers blobURLs registered required errOutside cjsMarkers scopeMarkers importMeta hashes errnos natives pendingModules jscParked exitAbort hostBuiltins extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced spawns signalNames signalAliases handleOf handleOfTimer]
+  :files ["aotunits.go" "builtin.go" "bun.go" "bunansi.go" "bunhash.go" "bunio.go" "bunobject.go" "bunurl.go" "bunutil.go" "ext.go" "fs.go" "jsonc.go" "load.go" "navigator.go" "net.go" "node.go" "node_buffer.go" "node_crypto.go" "node_fs.go" "node_net.go" "node_util.go" "node_vm.go" "node_zlib.go" "pending.go" "perf.go" "pkg.go" "prelude.go" "process.go" "resolve.go" "runner.go" "serve.go" "spawn.go" "timers.go" "tls.go" "toml.go"]
+  :embed-files [["lib/test.ts" "f53d834b9733d2ec441264ff21e47ebeb045325b3eafed6d2ce50fded5edb024"]]
+  :init-order [wySecret rapidSecret xx3Secret rmdR rmdRp rmdS rmdSp rmdK rmdKp blake2Sigma blake2bIV blake2sIV bunDigests bunLayerMembers bunMembers blobURLs registered required errOutside cjsMarkers scopeMarkers importMeta hashes errnos natives nnStates vmRealms pendingModules jscParked exitAbort hostBuiltins extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced spawns signalNames signalAliases handleOf handleOfTimer tlsPending]
   :positions :full)
 
+(load "bun/aotunits")
 (load "bun/builtin")
 (load "bun/bun")
 (load "bun/bunansi")
@@ -21,14 +22,18 @@
 (load "bun/fs")
 (load "bun/jsonc")
 (load "bun/load")
+(load "bun/navigator")
 (load "bun/net")
 (load "bun/node")
 (load "bun/node_buffer")
 (load "bun/node_crypto")
 (load "bun/node_fs")
+(load "bun/node_net")
 (load "bun/node_util")
+(load "bun/node_vm")
 (load "bun/node_zlib")
 (load "bun/pending")
+(load "bun/perf")
 (load "bun/pkg")
 (load "bun/prelude")
 (load "bun/process")
@@ -37,4 +42,5 @@
 (load "bun/serve")
 (load "bun/spawn")
 (load "bun/timers")
+(load "bun/tls")
 (load "bun/toml")

@@ -1822,6 +1822,12 @@ jsi-bun-check-essential: ## JS10.10: the Bun layer's essential subset, test/js/e
 .PHONY: jsi-bun-corpus-check
 jsi-bun-corpus-check: ## JS11.1: Bun's own tests at eval, JSS71's 537 files of oven-sh/bun at bun-v1.4.5 each run by bun test on the Bun driver, one row a test, against test/js/check-bun.edn with test/js/controls-bun.txt's corpus-* controls; about 12 minutes on 4 jobs, 3 GiB a file; RECORD=1 records a whole run (bin/jsi bun check)
 	bin/jsi bun check $(if $(RECORD),--record)
+.PHONY: jsi-bun-corpus-aot-check
+jsi-bun-corpus-aot-check: ## JS11.2: Bun's selection at AOT: each file's units known at build (a trace at eval, cached by key) built by js2g into the Bun driver's programs by slice, each file run as at eval, judged by the AOT rule and against eval's verdict row for row, test/js/check-bun-aot.edn and divergences-bun-aot.edn; about 31 minutes on 4 jobs (18 with the trace cached), 3 GiB a file; RECORD=1 records a whole run (bin/jsi bun check --aot)
+	bin/jsi bun check --aot $(if $(RECORD),--record)
+.PHONY: jsi-bun-aot-essential
+jsi-bun-aot-essential: ## JS11.2: the AOT level's essential subset, test/js/essential-bun-aot.txt (9 files with the controls' subjects), about a minute, 1.6 GB (bin/jsi bun check --aot --only)
+	bin/jsi bun check --aot --only test/js/essential-bun-aot.txt
 .PHONY: jsi-bun-go-test
 jsi-bun-go-test: ## JS10.7: the Bun host's HTTP/1.1 and WebSocket engine (go/arbace/js/bun/http) printed with its Go tests and run by go test, on loopback (bin/jsi bun --go-test)
 	bin/jsi bun --go-test

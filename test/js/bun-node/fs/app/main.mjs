@@ -48,3 +48,11 @@ ws.end("two", () => {
   const out = [];
   fs.createReadStream("/tmp/w.txt", { encoding: "utf8", highWaterMark: 3 }).on("data", (c) => out.push(c)).on("end", () => console.log("streams:", out.join("+")));
 });
+// JS10.13: globSync over /tmp (a pattern, an array of patterns, "**" with exclude pruning a directory, withFileTypes) and a
+// String object as a path, as Bun takes it.
+fs.mkdirSync("/tmp/g/a/deep", { recursive: true });
+for (const f of ["/tmp/g/x.txt", "/tmp/g/a/y.txt", "/tmp/g/a/z.js", "/tmp/g/a/deep/w.txt"]) fs.writeFileSync(f, "g");
+console.log("glob:", fs.globSync("*.txt", { cwd: "/tmp/g" }).join(), "|", fs.globSync(["a/z.js", "x.txt"], { cwd: "/tmp/g" }).join(),
+  "|", fs.globSync("a/**", { cwd: "/tmp/g", exclude: (p) => p === "a/deep" }).sort().join(),
+  "|", fs.globSync("a/*", { cwd: "/tmp/g", withFileTypes: true }).map((d) => d.name + (d.isDirectory() ? "/" : "")).sort().join());
+console.log("String path:", fs.readFileSync(new String("/tmp/g/x.txt"), "utf8"), fs.globSync.length, fs.promises.glob.name);
