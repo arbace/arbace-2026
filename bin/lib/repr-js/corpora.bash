@@ -5,6 +5,7 @@
 #
 #   JSC_NAMES                      the fetched corpora's store names: test262 typescript typescript-baselines typescript-go
 #                                  gpuweb webgpu-samples (JS7.5: WebGPU's IDL; JS7.6: WGSL's specification and the samples' WGSL)
+#                                  bun (JS11.1: oven-sh/bun at bun-v1.4.5, its test/ read in place: doc/js/SPEC.md §17.3)
 #   JSC_URL, JSC_COMMIT, JSC_TREE  (associative arrays, by store name) the pin; JSC_SPARSE the sparse paths ("" = the whole tree)
 #   jscorp_store                   where the fetched trees are: $ARBACE_JS_CORPORA, else the main checkout's .tmp/js-corpora,
 #                                  shared by its worktrees and its clean runs' clones; the layout STORE/NAME/COMMIT
@@ -25,31 +26,35 @@
 #
 # Out of every key: bin/lib/repr-js/ is the crop's script library (bin/lib/version.bash's arbace_crop_paths).
 
-JSC_NAMES="test262 typescript typescript-baselines typescript-go gpuweb webgpu-samples"
+JSC_NAMES="test262 typescript typescript-baselines typescript-go gpuweb webgpu-samples bun"
 declare -A JSC_URL=([test262]=https://github.com/tc39/test262.git
                     [typescript]=https://github.com/microsoft/TypeScript.git
                     [typescript-baselines]=https://github.com/microsoft/TypeScript.git
                     [typescript-go]=https://github.com/microsoft/typescript-go.git
                     [gpuweb]=https://github.com/gpuweb/gpuweb.git
-                    [webgpu-samples]=https://github.com/webgpu/webgpu-samples.git)
+                    [webgpu-samples]=https://github.com/webgpu/webgpu-samples.git
+                    [bun]=https://github.com/oven-sh/bun.git)
 declare -A JSC_COMMIT=([test262]=3cd87557820ed0ddc5570f4ce0db09b7dc45e8d9
                        [typescript]=4d4f005c8541e0255a9d8791205fdce326e462bc
                        [typescript-baselines]=4d4f005c8541e0255a9d8791205fdce326e462bc
                        [typescript-go]=2bd066d87f5bafd315be9f40889d0a60b9e58e0b
                        [gpuweb]=e868a14cc11c83fed872cbae9fefbe1b0a13560a
-                       [webgpu-samples]=e040ec1a20dbbe01afed30c812e825b2639cfe5b)
+                       [webgpu-samples]=e040ec1a20dbbe01afed30c812e825b2639cfe5b
+                       [bun]=a7733435cf40429e3b35c36072769df2052b80f1)
 declare -A JSC_TREE=([test262]=0542a9d2c0df2c7324b50328a4945fb9c03e311b
                      [typescript]=52d822feb4a8e997f866296b960402e97b0ed49b
                      [typescript-baselines]=52d822feb4a8e997f866296b960402e97b0ed49b
                      [typescript-go]=ed2c2c12c401b84bd5888d0b889737495aa93a20
                      [gpuweb]=8758266bebd49f9da111cf7c6d5321ea389ce24e
-                     [webgpu-samples]=b3cfb5c46102f51ca9c71e4ecc4300c63bafb20d)
+                     [webgpu-samples]=b3cfb5c46102f51ca9c71e4ecc4300c63bafb20d
+                     [bun]=07b8065b8d89d64ac30b2bb326b3a18b43450efc)
 declare -A JSC_SPARSE=([test262]=""
                        [typescript]="/tests/cases/ /LICENSE.txt /ThirdPartyNoticeText.txt /README.md"
                        [typescript-baselines]="/tests/baselines/reference/*.errors.txt /LICENSE.txt /ThirdPartyNoticeText.txt"
                        [typescript-go]="/internal/parser/ /internal/scanner/ /internal/ast/ /internal/core/ /internal/diagnostics/ /LICENSE /NOTICE.txt /README.md /go.mod"
                        [gpuweb]=""
-                       [webgpu-samples]="")
+                       [webgpu-samples]=""
+                       [bun]="")
 # QuickJS (the C crop's :ccorpus2-v1.6.0) and Arbace's own files
 JSC_QJS_H1="h1:JODbahvmixwZDoF1kZs/9Rj6aHA2vAPP7HKiNDq//xo="
 JSC_QJS_PATH="modernc.org/ccorpus2@v1.6.0/assets/github.com/bellard/quickjs"
