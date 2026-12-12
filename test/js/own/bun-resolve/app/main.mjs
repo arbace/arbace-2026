@@ -48,6 +48,10 @@ console.log("encoded:", require("wpkg/space"));
 console.log("version:", require("vpkg@1.2.3"));
 console.log(".js as .mts:", (await import("./lib/typed.js")).typed);
 console.log(".tsx without JSX:", (await import("./lib/plain.tsx")).plain);
+const c1 = await import("./lib/conf.json?1"), c2 = await import("./lib/conf.json?2"), c3 = await import("./lib/conf.json#f");
+console.log("data queries:", c1 === c2, c1 === c3, c1.k, c3.k);
+console.log("text require:", JSON.stringify(require("./lib/note.txt")));
+console.log("paths skip .d.ts:", (await import("dt")).t, (await import("dts/dt")).t);
 
 process.on("unhandledRejection", (reason, promise) => {
   console.log("unhandledRejection:", reason.code, promise === pending);

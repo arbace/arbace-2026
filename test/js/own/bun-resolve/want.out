@@ -30,4 +30,7 @@ encoded: wpkg/src/with space.js
 version: vpkg
 .js as .mts: typed.mts
 .tsx without JSX: 42
+data queries: false false 1 1
+text require: {"default":"text\n"}
+paths skip .d.ts: src src
 unhandledRejection: ERR_MODULE_NOT_FOUND true
