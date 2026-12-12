@@ -1,11 +1,14 @@
 (ns arbace.repr.js.page
   "The page build (JS3, doc/js/SPEC.md §10; doc/js/JS-SURVEY.md §9.1): an app's TypeScript and JavaScript modules read by jsi's
   front end (bin/js page dumps them), stripped by `arbace.repr.js.strip`, their imports resolved (relative URLs and the page's
-  import map: no bundler, no npm), printed by `arbace.repr.js.print`, and written with the app's WGSL and assets, `index.html`
-  and the development server's manifest. With a panel (§11's first pitch) the build also writes the panel's module and its data:
-  each module's TypeScript source, its forms and its stripped forms beside the printed JavaScript, and a variant of the app for
-  each value of the slider's constant, made by editing that constant in the forms (Arbace edits, repr/js prints; the JavaScript
-  text is never edited). No engine and no eval: read, strip, resolve, print. `-main` is bin/lib/repr-js/page.bash's Arbace half."
+  import map: no bundler; since JS7.7 page.edn's :npm names pinned npm packages, each bare specifier resolved to its package's
+  entry module read from the store, a CommonJS entry wrapped (cjs-module), and a WGSL file a default import names a module whose
+  default export is its text, wgsl-module: the samples' bundler's rules), printed by `arbace.repr.js.print`, and written with
+  the app's WGSL and assets, `index.html` and the development server's manifest. With a panel (§11's first pitch) the build
+  also writes the panel's module and its data: each module's TypeScript source, its forms and its stripped forms beside the
+  printed JavaScript, and a variant of the app for each value of the slider's constant, made by editing that constant in the
+  forms (Arbace edits, repr/js prints; the JavaScript text is never edited). No engine and no eval: read, strip, resolve,
+  print. `-main` is bin/lib/repr-js/page.bash's Arbace half."
   (:require [arbace.repr.js :as js]
             [arbace.repr.js.strip :as strip]
             [arbace.string :as str]))
@@ -47,15 +50,22 @@
 
 (defn- dts? [^String p] (.endsWith p ".d.ts"))
 
-(defn- module-kind [^String p]
+(defn- module-kind
+  "a module's kind by its path: :ts, :js, or :wgsl (JS7.7: a WGSL file imported by a default import is a module whose default
+  export is its text, the samples' bundler's rule)"
+  [^String p]
   (cond (dts? p) nil
         (= ".ts" (ext p)) :ts
-        (#{".js" ".mjs"} (ext p)) :js))
+        (#{".js" ".mjs"} (ext p)) :js
+        (= ".wgsl" (ext p)) :wgsl))
 
 (defn- out-path
-  "the printed module's path: a .ts module's as .js"
+  "the printed module's path: a .ts module's as .js, a .wgsl module's as .wgsl.js (the .wgsl file itself copied beside it)"
   ^String [^String p]
-  (if (= :ts (module-kind p)) (str (subs p 0 (- (count p) 3)) ".js") p))
+  (case (module-kind p)
+    :ts (str (subs p 0 (- (count p) 3)) ".js")
+    :wgsl (str p ".js")
+    p))
 
 (defn- dir-of ^String [^String p] (let [i (.lastIndexOf p "/")] (if (neg? i) "" (subs p 0 (inc i)))))
 
@@ -117,6 +127,7 @@
   (case (ext p)
     ".ts" [p]
     ".mjs" [p]
+    ".wgsl" [p]
     ".js" [p (str (subs p 0 (- (count p) 3)) ".ts")]
     [(str p ".ts") (str p ".js") (str p "/index.ts") (str p "/index.js")]))
 
@@ -338,15 +349,69 @@
       (when-not (and (map? c) (string? (:entry c))) (fail "page.edn: a map with :entry, the entry module"))
       c)))
 
+(defn- js-string-raw
+  "a JavaScript string literal of s, double-quoted: backslash, the quote, the line terminators, tab and the other control
+  characters escaped, every other character as it is"
+  ^String [^String s]
+  (let [sb (StringBuilder. "\"")]
+    (doseq [c s]
+      (let [i (int c)]
+        (cond (= c \") (.append sb "\\\"")
+              (= c \\) (.append sb "\\\\")
+              (= c \newline) (.append sb "\\n")
+              (= c \return) (.append sb "\\r")
+              (= c \tab) (.append sb "\\t")
+              (or (< i 0x20) (= i 0x2028) (= i 0x2029)) (.append sb (format "\\u%04x" i))
+              :else (.append sb c))))
+    (.toString (.append sb "\""))))
+
+(defn- wgsl-module
+  "JS7.7: the module of a WGSL file a default import names, as the samples' bundler makes it (webgpu-samples'
+  rollup.config.js, its wgslPlugin: export default `TEXT`;): its default export the file's text. Written as a string
+  literal, whose value is the template literal's for a text with no backslash, backquote or ${ (wgsl-text-plain? holds it)"
+  [^String text]
+  (list 'js/Program :module [(list 'js/ExportDefaultDeclaration (list 'js/Literal text :raw (js-string-raw text)))]))
+
+(defn- wgsl-text-plain?
+  "the text a template literal gives as it is: no backslash, backquote or ${"
+  [^String text]
+  (not (or (str/includes? text "\\") (str/includes? text "`") (str/includes? text "${"))))
+
+(defn- cjs-module
+  "JS7.7: a CommonJS module (an npm package's entry with no `module` field and no \"type\": \"module\": teapot's teapot.js,
+  `exports.positions=...; exports.cells=...`) as the smallest module the samples' default import of it needs, as the
+  samples' bundler's commonjs plugin gives it: `const exports = {};` before its statements, `export default exports;` after
+  them (no `module`, no `require`: a module that uses them fails at its run)"
+  [forms]
+  (let [[h goal body & opts] forms]
+    (apply list h goal
+           (vec (concat [(list 'js/VariableDeclaration "const"
+                               [(list 'js/VariableDeclarator (list 'js/Identifier "exports") (list 'js/ObjectExpression []))])]
+                        body
+                        [(list 'js/ExportDefaultDeclaration (list 'js/Identifier "exports"))]))
+           opts)))
+
+(defn- npm-imports
+  "JS7.7: the import map's entries of the npm packages bin/js page listed (a line's fifth column, the package's name, its bare
+  specifier): name -> the entry module's path"
+  [list]
+  (into {} (for [l (lines-of list) :let [[p _ _ _ nm] (tsv l)] :when (seq nm)] [nm p])))
+
 (defn- load-modules
-  "the app's modules from the list bin/js page made (each line PATH, its dump): path -> {:kind :text :forms}"
+  "the app's modules from the list bin/js page made (each line PATH, its dump, and for a module not of the app's directory
+  its source, its kind, esm or cjs, and the package's name when it is its entry: JS7.7's npm packages): path -> {:kind :text
+  :forms}. A .wgsl file is a module whose default export is its text (JS7.7), its dump WGSL's (read for the grammar by
+  bin/js page) and not used here"
   [^String dir list]
   (into (sorted-map)
-        (for [l (lines-of list) :let [[p dump] (tsv l)] :when (module-kind p)]
-          (let [f (js/read-dump (js/slurp-text dump))]
-            (when (js/error? f)
-              (fail (str p ": " (second f) ": " (nth f 2) (when-let [c (js/opt f :code)] (str " (TS" c ")")) " at " (pr-str (js/opt f :pos)))))
-            [p {:kind (module-kind p) :text (js/slurp-text (str dir "/" p)) :forms f}]))))
+        (for [l (lines-of list) :let [[p dump src pkind] (tsv l)] :when (module-kind p)]
+          (let [text (js/slurp-text (or src (str dir "/" p)))]
+            (if (= :wgsl (module-kind p))
+              [p {:kind :wgsl :text text :forms (wgsl-module text) :plain (wgsl-text-plain? text)}]
+              (let [f (js/read-dump (js/slurp-text dump))]
+                (when (js/error? f)
+                  (fail (str p ": " (second f) ": " (nth f 2) (when-let [c (js/opt f :code)] (str " (TS" c ")")) " at " (pr-str (js/opt f :pos)))))
+                [p {:kind (module-kind p) :text text :forms (if (= pkind "cjs") (cjs-module f) f)}]))))))
 
 (defn- stripped
   "a module's forms as JavaScript's, in the Module goal (every page module is one)"
@@ -397,10 +462,13 @@
   [^String dir ^String list ^String out ^String work ^String panel-ts ^String panel-dump]
   (let [cfg (read-config dir)
         modules (load-modules dir list)
-        imports (into (sorted-map) (:imports cfg))
+        imports (into (sorted-map) (merge (npm-imports list) (:imports cfg)))
         entry (:entry cfg)
         _ (when-not (contains? modules entry) (fail (str "page.edn's entry " (pr-str entry) " is not a module of the app")))
         order (reachable modules imports entry)
+        _ (doseq [p order :when (and (= :wgsl (:kind (modules p))) (not (:plain (modules p))))]
+            (fail (str p ": a WGSL module whose text holds a backslash, a backquote or ${: the bundler's template literal"
+                       " gives another value (not modelled)")))
         canon (atom [])
         slider (:slider cfg)
         base-app (build-app out "app" modules imports order canon)
@@ -463,7 +531,7 @@
                                        (str p "\t" (sha256-bytes (utf8 (js/canonical (:stripped (base-app p))))) "\n"))
                                      (for [[k p c] @canon :when (= k :strip)] (str p "\t" (sha256-bytes (utf8 c)) "\n")))))
     (concat [(str "page: " title ": " (count order) " modules from " entry
-                  (when-let [u (seq (remove (set order) (keys modules)))] (str " (not reached: " (str/join " " u) ")")))
+                  (when-let [u (seq (remove (set order) (for [[p m] modules :when (not= :wgsl (:kind m))] p)))] (str " (not reached: " (str/join " " u) ")")))
              (str "page: " (count as) " assets, " (if variants (str (count variants) " slider values of " (:const slider)) "no slider")
                   (when panel? ", the panel"))
              (str "page: manifest " (sha256-bytes (js/slurp-bytes (str out "/manifest.edn"))))])))

@@ -17,7 +17,7 @@
 page_usage() {
   cat >&2 <<'USAGE'
 bin/js page DIR [OUT] [--work W]   the page of the app in DIR (its page.edn: :entry, :title, :imports, :assets, :panel,
-                                   :slider; doc/js/SPEC.md §10) written into OUT (default .tmp/repr-js/page/NAME, NAME DIR's
+                                   :slider, :npm; doc/js/SPEC.md §10) written into OUT (default .tmp/repr-js/page/NAME, NAME DIR's
                                    name): index.html, app/ (the printed modules and the assets), the panel's files when asked,
                                    manifest.edn (each file's bytes, SHA-256 and MIME type); serve it with bin/wasm serve OUT
 bin/repr-js check page [DIR...] [--record]
@@ -45,6 +45,18 @@ page_build() {
     printf '%s\t%s/dump/%d.dump\n' "$f" "$work" "$n" >> "$list"
     n=$((n + 1))
   done < <(cd "$dir" && find . -type f ! -name '.*' | sed 's|^\./||' | LC_ALL=C sort)
+  # JS7.7: page.edn's :npm ["NAME" ...], the npm packages its bare specifiers name, each resolved to its pinned package's entry
+  # module (bin/lib/repr-js/corpora.bash's jscorp_npm_entry: package.json's module, else main) read from the store, verified
+  # (a package not stamped refused), as the app's module npm/NAME/ENTRY, its kind esm or cjs
+  local pkg pdir pent pk
+  for pkg in $(sed -n 's/^ *:npm *\[\([^]]*\)\].*/\1/p' "$dir/page.edn" | tr -d '"'); do
+    pdir=$(jscorp_npm_dir "$pkg") || return 1
+    read -r pent pk < <(jscorp_npm_entry "$pkg") || return 1
+    [ -f "$pdir/$pent" ] || { echo "bin/js page: npm package $pkg: no entry module $pent" >&2; return 1; }
+    printf 'module\t%s\t%s/dump/%d.dump\tlines\n' "$pdir/$pent" "$work" "$n" >> "$dumps"
+    printf 'npm/%s/%s\t%s/dump/%d.dump\t%s\t%s\t%s\n' "$pkg" "$pent" "$work" "$n" "$pdir/$pent" "$pk" "$pkg" >> "$list"
+    n=$((n + 1))
+  done
   printf 'ts\t%s\t%s/dump/panel.dump\tlines\n' "$panel" "$work" >> "$dumps"
   "$exe" dump --batch "$dumps"
   # JS7.6: each .wgsl file read by WGSL's grammar (jsi dump --wgsl); one it rejects stops the build with the parser's message
