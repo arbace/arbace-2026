@@ -667,6 +667,7 @@ export const File = (globalThis as any).File;
 
 // resolveObjectURL(id): the Blob URL.createObjectURL registered under id, else undefined (the host keeps the record, JS10.14)
 export function resolveObjectURL(id: any): any {
+  if (typeof id === "string" && !id.startsWith("blob:")) return undefined;
   return bunurl.resolve(id);
 }
 

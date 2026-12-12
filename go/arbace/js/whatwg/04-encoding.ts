@@ -1,24 +1,16 @@
-// The Encoding standard's TextEncoder, TextDecoder (UTF-8, UTF-16LE, UTF-16BE and windows-1252 with their labels),
+// The Encoding standard's TextEncoder, TextDecoder (UTF-8 and UTF-16 here, every other encoding of the standard by encoding.go's
+// decoders, JS11.4),
 // TextEncoderStream and TextDecoderStream; HTML's atob and btoa (forgiving-base64); the Compression standard's
 // CompressionStream and DecompressionStream (deflate, deflate-raw, gzip: natives.go's zNew and zPush over Go's compress; brotli and zstd
 // in their uncompressed forms, below; JS10.16: the options' highWaterMark and level, the output in bounded steps).
 
-const encodingLabels: Record<string, string> = {};
-for (const [name, labels] of [
-  ["utf-8", "unicode-1-1-utf-8 unicode11utf8 unicode20utf8 utf-8 utf8 x-unicode20utf8"],
-  ["utf-16le", "csunicode iso-10646-ucs-2 ucs-2 unicode unicodefeff utf-16 utf-16le"],
-  ["utf-16be", "unicodefffe utf-16be"],
-  ["windows-1252", "ansi_x3.4-1968 ascii cp1252 cp819 csisolatin1 ibm819 iso-8859-1 iso-ir-100 iso8859-1 iso88591 iso_8859-1 iso_8859-1:1987 l1 latin1 us-ascii windows-1252 x-cp1252"],
-] as [string, string][]) {
-  for (const l of labels.split(" ")) encodingLabels[l] = name;
-}
-
-const cp1252High = [0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021, 0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0x8d,
-  0x17d, 0x8f, 0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178];
-
+// get an encoding: the label stripped of ASCII whitespace alone (TAB, LF, FF, CR, SPACE; not String.prototype.trim's set) and
+// ASCII-lowercased, then the standard's labels (host.encoding: encoding.go, its tables from the standard's encodings.json); the
+// encoding's name in lowercase, undefined for none and for replacement (TextDecoder's RangeError)
 function encodingOf(label: any): string | undefined {
-  // the Encoding standard strips ASCII whitespace alone (TAB, LF, FF, CR, SPACE), not String.prototype.trim's set
-  return encodingLabels[toDOMString(label).replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "").toLowerCase()];
+  const l = toDOMString(label).replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "").replace(/[A-Z]+/g, (c) => c.toLowerCase());
+  const name = host.encoding.lookup(l);
+  return name === "replacement" ? undefined : name;
 }
 
 // WebIDL's dictionary conversion of TextDecoder's options: undefined and null are {}, an object (a function, an array) as
@@ -45,103 +37,26 @@ class TextEncoder {
   }
   encode(input: any = "") {
     if (!encoderBrand.has(this)) illegal("TextEncoder");
-    return utf8Encode(toUSVString(input));
+    // toDOMString, not toUSVString: encoding.go's encoder writes a lone surrogate as U+FFFD, as the conversion would make it
+    return host.encoding.encode(toDOMString(input));
   }
   encodeInto(source: any, destination: any) {
     if (!encoderBrand.has(this)) illegal("TextEncoder");
     if (!(destination instanceof $Uint8Array)) throw new $TypeError("Failed to execute 'encodeInto' on 'TextEncoder': parameter 2 is not of type 'Uint8Array'.");
-    const s = toUSVString(source);
-    let read = 0, written = 0;
-    const n = destination.length;
-    for (let i = 0; i < s.length; i++) {
-      const c = s.codePointAt(i) as number;
-      const len = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
-      if (written + len > n) break;
-      const b = utf8Encode($String.fromCodePoint(c));
-      destination.set(b, written);
-      written += len;
-      if (c >= 0x10000) {
-        i++;
-        read += 2;
-      } else {
-        read++;
-      }
-    }
-    return { read, written };
+    const r = host.encoding.encodeInto(toDOMString(source), destination);
+    return { read: r[0], written: r[1] };
   }
 }
 const encoderBrand = new WeakSet<object>();
 idlEnumerable(TextEncoder);
 setToStringTag(TextEncoder, "TextEncoder");
 
-// a decoder's state: the encoding's own (UTF-8's Utf8State, UTF-16's leftover byte and lead surrogate)
-class Utf16State {
-  leadByte = -1;
-  leadSurrogate = -1;
-  be: boolean;
-  fatal: boolean;
-  constructor(be: boolean, fatal: boolean) {
-    this.be = be;
-    this.fatal = fatal;
-  }
-  error(): number {
-    if (this.fatal) {
-      const e: any = new $TypeError("The encoded data was not valid for encoding utf-16" + (this.be ? "be" : "le"));
-      e.code = "ERR_ENCODING_INVALID_ENCODED_DATA";
-      throw e;
-    }
-    return 0xfffd;
-  }
-  decode(b: Uint8Array, flush: boolean): string {
-    const out: number[] = [];
-    let s = "";
-    for (let i = 0; i < b.length; i++) {
-      if (this.leadByte < 0) {
-        this.leadByte = b[i];
-        continue;
-      }
-      const unit = this.be ? (this.leadByte << 8) | b[i] : (b[i] << 8) | this.leadByte;
-      this.leadByte = -1;
-      if (this.leadSurrogate >= 0) {
-        const lead = this.leadSurrogate;
-        this.leadSurrogate = -1;
-        if (unit >= 0xdc00 && unit <= 0xdfff) {
-          out.push(lead, unit);
-          continue;
-        }
-        out.push(this.error());
-      }
-      if (unit >= 0xd800 && unit <= 0xdbff) {
-        this.leadSurrogate = unit;
-        continue;
-      }
-      if (unit >= 0xdc00 && unit <= 0xdfff) {
-        out.push(this.error());
-        continue;
-      }
-      out.push(unit);
-      if (out.length > 4096) {
-        s += $String.fromCharCode.apply(null, out);
-        out.length = 0;
-      }
-    }
-    if (flush && (this.leadByte >= 0 || this.leadSurrogate >= 0)) {
-      this.leadByte = this.leadSurrogate = -1;
-      out.push(this.error());
-    }
-    return s + $String.fromCharCode.apply(null, out);
-  }
-}
-
-class SingleByteState {
-  decode(b: Uint8Array): string {
-    let s = "";
-    for (let i = 0; i < b.length; i += 4096) {
-      const part = Array.from(b.subarray(i, i + 4096), (x) => (x >= 0x80 && x <= 0x9f ? cp1252High[x - 0x80] : x));
-      s += $String.fromCharCode.apply(null, part);
-    }
-    return s;
-  }
+// a decoder's state (every encoding's: UTF-8, UTF-16, the single-byte encodings, x-user-defined, gb18030, GBK, Big5, EUC-JP,
+// ISO-2022-JP, Shift_JIS, EUC-KR): encoding.go's decoder, a function (buffer, offset, length, flush, reset) over the bytes
+// of the buffer (length -1: all of them; a detached buffer none), reset first when reset, whose null is an error under
+// fatal; the deliberate fault decoder-no-restore (the driver's --fault, a control's): the bytes a handler restores dropped
+function newDecoderState(d: any): any {
+  return host.encoding.decoder(d.encoding, d.fatal, faults.has("decoder-no-restore"));
 }
 
 const decoderSlot = new WeakMap<object, any>();
@@ -152,20 +67,22 @@ function decoderOf(o: any): any {
   return d;
 }
 
-function newDecoderState(d: any): any {
-  if (d.encoding === "utf-8") return new Utf8State(d.fatal);
-  if (d.encoding === "windows-1252") return new SingleByteState();
-  return new Utf16State(d.encoding === "utf-16be", d.fatal);
-}
-
-function decoderDecode(d: any, bytes: Uint8Array, stream: boolean): string {
-  if (!d.doNotFlush) {
-    d.state = newDecoderState(d);
-    d.bomSeen = false;
-  }
+// decoderDecode decodes a buffer source's bytes (undefined: none) with the decoder d's state
+function decoderDecode(d: any, input: any, stream: boolean): string {
+  const reset = !d.doNotFlush;
+  if (reset) d.bomSeen = false;
+  if (d.state === undefined) d.state = newDecoderState(d);
   d.doNotFlush = stream;
-  let s = d.state.decode(bytes, !stream);
-  if (!d.ignoreBOM && !d.bomSeen && d.encoding !== "windows-1252") {
+  let s: any;
+  if (input === undefined) s = d.state(undefined, 0, 0, !stream, reset);
+  else if ($isView(input)) s = d.state(viewBuffer(input), viewByteOffset(input), viewByteLength(input), !stream, reset);
+  else s = d.state(input, 0, -1, !stream, reset);
+  if (s === null) {
+    const e: any = new $TypeError("The encoded data was not valid for encoding " + d.encoding);
+    e.code = "ERR_ENCODING_INVALID_ENCODED_DATA";
+    throw e;
+  }
+  if (!d.ignoreBOM && !d.bomSeen && (d.encoding === "utf-8" || d.encoding === "utf-16le" || d.encoding === "utf-16be")) {
     if (s.length > 0) {
       d.bomSeen = true;
       if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
@@ -187,13 +104,10 @@ class TextDecoder {
   decode(input: any = undefined, options: any = undefined) {
     const d = decoderOf(this);
     const opts = decoderOptions(options);
-    let bytes: Uint8Array;
-    if (input === undefined) bytes = new $Uint8Array(0);
-    else if (isBufferSource(input)) bytes = bytesView(input);
-    else throw new $TypeError("Failed to execute 'decode' on 'TextDecoder': parameter 1 is not of type 'ArrayBuffer' or 'ArrayBufferView'.");
+    if (input !== undefined && !isBufferSource(input)) throw new $TypeError("Failed to execute 'decode' on 'TextDecoder': parameter 1 is not of type 'ArrayBuffer' or 'ArrayBufferView'.");
     const stream = !!opts.stream;
     try {
-      return decoderDecode(d, bytes, stream);
+      return decoderDecode(d, input, stream);
     } catch (e) {
       d.doNotFlush = false;
       throw e;
@@ -207,10 +121,10 @@ setToStringTag(TextDecoder, "TextDecoder");
 const b64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 function btoa(data: any) {
-  if (arguments.length === 0) throw new $TypeError("Failed to execute 'btoa': 1 argument required, but only 0 present.");
+  if (arguments.length === 0) throw new $TypeError("btoa requires 1 argument (a string)");
   const s = toDOMString(data);
   for (let i = 0; i < s.length; i++) {
-    if (s.charCodeAt(i) > 255) throw domException("Failed to execute 'btoa': The string to be encoded contains characters outside of the Latin1 range.", "InvalidCharacterError");
+    if (s.charCodeAt(i) > 255) throw domException("Invalid character", "InvalidCharacterError");
   }
   let out = "";
   for (let i = 0; i < s.length; i += 3) {
@@ -223,11 +137,11 @@ function btoa(data: any) {
 }
 
 function atob(data: any) {
-  if (arguments.length === 0) throw new $TypeError("Failed to execute 'atob': 1 argument required, but only 0 present.");
+  if (arguments.length === 0) throw new $TypeError("atob requires 1 argument (a string)");
   let s = toDOMString(data).replace(/[\t\n\f\r ]/g, "");
   if (s.length % 4 === 0) s = s.replace(/==?$/, "");
   if (s.length % 4 === 1 || /[^A-Za-z0-9+/]/.test(s)) {
-    throw domException("Failed to execute 'atob': The string to be decoded is not correctly encoded.", "InvalidCharacterError");
+    throw domException("The string contains invalid characters.", "InvalidCharacterError");
   }
   let out = "", buf = 0, bits = 0;
   for (let i = 0; i < s.length; i++) {
@@ -307,7 +221,7 @@ class TextDecoderStream {
     const ts = createTransformStream((chunk: any) => {
       try {
         if (!isBufferSource(chunk)) throw new $TypeError("The chunk is not an ArrayBuffer or an ArrayBufferView");
-        const s = decoderDecode(d, bytesView(chunk), true);
+        const s = decoderDecode(d, chunk, true);
         if (s.length > 0) transformStreamDefaultControllerEnqueue(ts.controller, s);
         return resolvedWith(undefined);
       } catch (e) {
@@ -315,7 +229,7 @@ class TextDecoderStream {
       }
     }, () => {
       try {
-        const s = decoderDecode(d, new $Uint8Array(0), false);
+        const s = decoderDecode(d, undefined, false);
         if (s.length > 0) transformStreamDefaultControllerEnqueue(ts.controller, s);
         return resolvedWith(undefined);
       } catch (e) {
@@ -344,6 +258,36 @@ genericTransformAccessors(TextDecoderStream, "TextDecoderStream");
 idlEnumerable(TextDecoderStream);
 setToStringTag(TextDecoderStream, "TextDecoderStream");
 
+// TextEncoderStream's and TextDecoderStream's inspection (the Bun host's alone): Node's customInspect, whose receiver brand
+// check throws ERR_INVALID_THIS
+if (host.bun) {
+  const custom = $Symbol.for("nodejs.util.inspect.custom");
+  for (const [C, name] of [[TextEncoderStream, "TextEncoderStream"], [TextDecoderStream, "TextDecoderStream"]] as any[]) {
+    $defineProperty(C.prototype, custom, {
+      value: function (this: any, depth: any, options: any, inspect: any) {
+        const slot = isObject(this) ? encodeStreamSlot.get(this) : undefined;
+        if (!slot || (name === "TextDecoderStream" && !slot.d) || (name === "TextEncoderStream" && slot.d)) {
+          const e: any = new $TypeError('Value of "this" must be of type ' + name);
+          e.code = "ERR_INVALID_THIS";
+          throw e;
+        }
+        if (depth < 0) return this;
+        const data: any = { encoding: this.encoding };
+        if (name === "TextDecoderStream") {
+          data.fatal = this.fatal;
+          data.ignoreBOM = this.ignoreBOM;
+        }
+        data.readable = this.readable;
+        data.writable = this.writable;
+        const opts: any = { ...options };
+        opts.depth = opts.depth === null || opts.depth === undefined ? null : opts.depth - 1;
+        return name + " " + inspect(data, opts);
+      },
+      writable: true, configurable: true,
+    });
+  }
+}
+
 // the natives' {value} or {error: [name, message]}, the error thrown as its DOMException (a TypeError for TypeError)
 function nativeResult(r: any): any {
   if (r.error) {
@@ -356,7 +300,7 @@ function nativeResult(r: any): any {
 
 // Brotli (RFC 7932) and Zstandard (RFC 8878) for CompressionStream and DecompressionStream (JS10.16), in their uncompressed
 // forms as the Bun layer's node:zlib writes them (JS10.13): the encoders hold the input back and write it at the flush,
-// brotli as uncompressed meta-blocks after a 16-bit window and an empty last meta-block, zstd as one single-segment frame of
+// brotli as uncompressed meta-blocks after a 16-bit window and an empty last meta-block, zstd as one frame, without a content size, of
 // raw blocks (any decoder reads both; not the reference encoders' bytes, whatever the level); the decoders read such streams
 // as they arrive (brotli's uncompressed and metadata meta-blocks; zstd's concatenated and skippable frames, raw and RLE
 // blocks) and refuse a compressed meta-block or block by name. A decoder's error is a TypeError whose own code is the
@@ -421,10 +365,9 @@ function brotliEncode(src: Uint8Array): Uint8Array {
 
 function zstdEncode(src: Uint8Array): Uint8Array {
   const n = src.length;
-  const head: number[] = [0x28, 0xb5, 0x2f, 0xfd];
-  if (n < 256) head.push(0x20, n);
-  else if (n < 65536 + 256) head.push(0x60, (n - 256) & 255, (n - 256) >>> 8);
-  else head.push(0xa0, n & 255, (n >>> 8) & 255, (n >>> 16) & 255, n >>> 24);
+  // the header of a stream encoder, which does not know the whole size when it begins in the reference encoder: no content
+  // size and not single-segment (descriptor 0), a window of 128 KiB, the size of a block
+  const head: number[] = [0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x38];
   const maxBlock = 128 * 1024;
   const blocks = Math.max(1, Math.ceil(n / maxBlock));
   const out = new $Uint8Array(head.length + blocks * 3 + n);
@@ -667,7 +610,16 @@ function compressionStream(self: any, format: any, options: any, compress: boole
       transformStreamDefaultControllerEnqueue(ts.controller, out.subarray(off, end));
       off = end;
       if (off >= out.length) return undefined;
-      if (ts.backpressure) return then(ts.backpressureChangePromise.promise, next);
+      // parked on the readable's backpressure, or until it goes away (JS11.4d: a reader canceled while a flush is parked;
+      // the abandoned flush settles the writer's close and the cancel, which share it)
+      if (ts.backpressure) {
+        const w = newPromise();
+        upon(ts.backpressureChangePromise.promise, () => w.resolve(undefined));
+        const rs = ts.readable;
+        if (rs.state !== "readable") w.resolve(undefined);
+        else (rs.watchers ??= []).push(() => w.resolve(undefined));
+        return then(w.promise, next);
+      }
       return next();
     };
     try {

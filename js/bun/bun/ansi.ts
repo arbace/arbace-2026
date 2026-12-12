@@ -631,6 +631,12 @@ export function sliceAnsi(input: any, start?: any, end?: any, options?: any, amb
     }
   }
   if (!visible) return ellipsis;
+  // Bun reads the input as a stream: a cluster that ends at the end column with a close escape right after it is already
+  // emitted, with its close, when the cut is found, and stays: the ellipsis follows the close (one column over the end)
+  if (cutEnd && q1 >= 0 && q1 + 1 < cls.length) {
+    const c = cls[q1 + 1];
+    if (c.w > 0 && c.col + c.w === e && c.col < e2 && c.col >= a2 && c.t1 + 1 < toks.length && toks[c.t1 + 1].esc && pureClose(toks[c.t1 + 1].esc!)) q1++;
+  }
   return emit(s, toks, cls, q0, q1, endless && !cutEnd, cutStart ? ellipsis : "", cutEnd ? ellipsis : "", cutEnd ? e : -Infinity);
 }
 

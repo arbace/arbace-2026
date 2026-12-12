@@ -338,6 +338,10 @@
           ^{:go/pos {:return [338 3]}} (return ^{:go/apos {2 [338 27]} :go/pos {:lparen [338 22] :rparen [338 55]}} (^{:go/pos {:name-pos [338 10]}} weakKeyError ^{:go/pos {:name-pos [338 23]}} ag "as unregister token" ^{:go/pos {:name-pos [338 50]}} token)))
 
         ^{:go/pos {:tok-pos [340 10]}} (set! ^{:go/pos {:dot [340 3] :name-pos [340 4]}} (.-cells ^{:go/pos {:name-pos [340 2]}} r) ^{:go/pos {:lparen [340 18] :rparen [340 29]}} (^{:go/pos {:name-pos [340 12]}} append ^{:go/pos {:dot [340 20] :name-pos [340 21]}} (.-cells ^{:go/pos {:name-pos [340 19]}} r) ^{:go/pos {:name-pos [340 28]}} c))
+        (when (not (.-pinned r))
+          (set! (.-pinned r) true)
+          (let [ws (.weak ag)]
+            (set! (.-pins ws) (append (.-pins ws) r))))
         ^{:go/pos {:lbrace [341 18] :rbrace [341 19]}} (lit ^{:go/pos {:name-pos [341 9]}} Undefined)))))
 
 

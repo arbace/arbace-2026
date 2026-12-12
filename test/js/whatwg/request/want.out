@@ -6,7 +6,7 @@ ok forbidden method
 ok invalid method
 ok relative URL
 ok credentials in URL
-ok GET with body
+ok GET with body, Bun's rule
 ok bad enum
 ok clone
 ok body after clone

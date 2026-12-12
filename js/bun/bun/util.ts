@@ -10,6 +10,8 @@ import io from "arbace:native/bunio";
 import web from "arbace:native/web";
 import { parse as tomlParse, stringify as tomlStringify } from "arbace:layer/bun/toml";
 import { stringWidth } from "arbace:layer/bun/ansi";
+import * as zstd from "arbace:layer/internal/zstd";
+import * as errors from "arbace:layer/internal/errors";
 import { argType, nodeError, outOfRange } from "arbace:layer/internal/errors";
 
 const $blob = web.get("$blob");
@@ -78,12 +80,39 @@ export function randomUUIDv7(encoding?: any, timestamp?: any): any {
 
 // compression
 
-function inputBytes(v: any): Uint8Array {
-  if (typeof v === "string") return Buffer.from(v);
-  if (v instanceof ArrayBuffer) return new Uint8Array(v);
-  if (ArrayBuffer.isView(v)) return new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
-  throw new TypeError("Expected a string, an ArrayBuffer or an ArrayBufferView");
+// checkInput: the TypeError of an input that is not a string, an ArrayBuffer or a view, raised before any option is read
+function checkInput(v: any): void {
+  if (typeof v === "string" || v instanceof String || v instanceof ArrayBuffer || ArrayBuffer.isView(v)) return;
+  if (typeof SharedArrayBuffer !== "undefined" && v instanceof SharedArrayBuffer) return;
+  throw errors.nodeError(TypeError, "ERR_INVALID_ARG_TYPE", "data must be a string, ArrayBuffer or ArrayBufferView");
 }
+
+// inputBytes: the bytes of an input as they are now (a detached or shrunk buffer is shorter, down to none)
+function inputBytes(v: any): Uint8Array {
+  checkInput(v);
+  if (typeof v === "string") return Buffer.from(v);
+  if (v instanceof String) return Buffer.from(String(v));
+  if (ArrayBuffer.isView(v)) return v.byteLength === 0 ? new Uint8Array(0) : new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  return v.byteLength === 0 ? new Uint8Array(0) : new Uint8Array(v);
+}
+
+// optNumber(v): an option's value as a number: a primitive's own, an object's primitive (its valueOf, then toString), a
+// BigInt's value; an integer outside 32 bits is the caller's out-of-range
+function optNumber(v: any): number {
+  if (typeof v === "object" && v !== null) {
+    const tp = v[Symbol.toPrimitive];
+    if (typeof tp === "function") v = tp.call(v, "number");
+    else {
+      v = typeof v.valueOf === "function" ? v.valueOf() : v;
+      if (typeof v === "object" && v !== null) v = String(v);
+    }
+  }
+  if (typeof v === "symbol") throw new TypeError("Cannot convert a symbol to a number");
+  return Number(v);
+}
+
+const zlibInvalid = () => new Error("Zlib error: Invalid argument");
+const fits32 = (n: number) => n >= -(2 ** 31) && n < 2 ** 31;
 
 // the options of Bun.gzipSync and the others: library "libdeflate" (the default, levels 0..12, neither memLevel nor strategy) or
 // "zlib" (levels -1..9, memLevel 1..9, strategy 0..4, node:zlib's own checks and codes); memLevel or strategy asked of no
@@ -96,15 +125,15 @@ function levelOf(o: any): number {
   }
   const deflib = lib === "libdeflate" || (lib === undefined && o?.memLevel === undefined && o?.strategy === undefined);
   if (l === undefined) return -1;
-  if (deflib) {
-    if (typeof l !== "number" || !Number.isInteger(l) || l < 0 || l > 12) {
-      throw new Error("Compression level must be between 0 and 12");
-    }
-    return l > 9 ? 9 : l;
+  if (!deflib) {
+    if (typeof l !== "number") throw argType("options.level", "of type number", l);
+    if (!Number.isFinite(l) || l < -1 || l > 9) throw outOfRange("options.level", ">= -1 and <= 9", l);
+    return l;
   }
-  if (typeof l !== "number") throw argType("options.level", "of type number", l);
-  if (!Number.isFinite(l) || l < -1 || l > 9) throw outOfRange("options.level", ">= -1 and <= 9", l);
-  return l;
+  const n = optNumber(l);
+  if (!fits32(n) && n === n) throw zlibInvalid();
+  if (!Number.isInteger(n) || n < 0 || n > 12) throw new Error("Compression level must be between 0 and 12");
+  return n > 9 ? 9 : n;
 }
 
 function wholeOf(o: any, name: string, lo: number, hi: number, dflt: number): number {
@@ -128,8 +157,10 @@ function strategyOf(o: any): number {
 
 // formatOf: the format windowBits names (9..15 zlib, -9..-15 raw, 25..31 gzip), else the function's own
 function formatOf(o: any, dflt: string): string {
-  const w = o?.windowBits;
+  let w = o?.windowBits;
   if (w === undefined) return dflt;
+  w = optNumber(w);
+  if (!fits32(w)) throw zlibInvalid();
   if (w >= 9 && w <= 15) return "deflate";
   if (w <= -9 && w >= -15) return "raw";
   if (w >= 25 && w <= 31) return "gzip";
@@ -145,16 +176,78 @@ function windowBitsOf(o: any): number {
 const unformat: Record<string, string> = { deflate: "inflate", raw: "raw", gzip: "gunzip" };
 
 export function gzipSync(data: any, options?: any): Uint8Array {
-  return new Uint8Array(zn.deflate(inputBytes(data), formatOf(options, "gzip"), levelOf(options), memLevelOf(options), strategyOf(options), windowBitsOf(options)));
+  checkInput(data);
+  const f = formatOf(options, "gzip"), l = levelOf(options);
+  return new Uint8Array(zn.deflate(inputBytes(data), f, l, memLevelOf(options), strategyOf(options), windowBitsOf(options)));
 }
 export function deflateSync(data: any, options?: any): Uint8Array {
-  return new Uint8Array(zn.deflate(inputBytes(data), formatOf(options, "raw"), levelOf(options), memLevelOf(options), strategyOf(options), windowBitsOf(options)));
+  checkInput(data);
+  const f = formatOf(options, "raw"), l = levelOf(options);
+  return new Uint8Array(zn.deflate(inputBytes(data), f, l, memLevelOf(options), strategyOf(options), windowBitsOf(options)));
 }
 export function gunzipSync(data: any, options?: any): Uint8Array {
-  return new Uint8Array(zn.inflate(inputBytes(data), unformat[formatOf(options, "gzip")]));
+  checkInput(data);
+  const f = formatOf(options, "gzip");
+  return new Uint8Array(zn.inflate(inputBytes(data), unformat[f]));
 }
 export function inflateSync(data: any, options?: any): Uint8Array {
-  return new Uint8Array(zn.inflate(inputBytes(data), unformat[formatOf(options, "raw")]));
+  checkInput(data);
+  const f = formatOf(options, "raw");
+  return new Uint8Array(zn.inflate(inputBytes(data), unformat[f]));
+}
+
+// zstd (Bun.zstdCompress and zstdDecompress, with their synchronous forms): the frame format of internal/zstd.ts, the level
+// 1 to 22, the async forms promises that settle on the next task; input a string, a buffer or a view
+
+function zstdLevel(o: any): void {
+  const l = o?.level;
+  if (l === undefined) return;
+  const n = optNumber(l);
+  if (!Number.isInteger(n) || n < 1 || n > 22) throw new Error("Compression level must be between 1 and 22");
+}
+
+export function zstdCompressSync(data: any, options?: any): Buffer {
+  checkInput(data);
+  zstdLevel(options);
+  const out = zstd.encodeRaw(inputBytes(data));
+  return Buffer.from(out.buffer, out.byteOffset, out.byteLength);
+}
+export function zstdDecompressSync(data: any): Buffer {
+  const out = zstd.decode(inputBytes(data), true);
+  return Buffer.from(out.buffer, out.byteOffset, out.byteLength);
+}
+export function zstdCompress(data: any, options?: any): Promise<Buffer> {
+  checkInput(data);
+  zstdLevel(options);
+  const bytes = inputBytes(data).slice();
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      try {
+        const out = zstd.encodeRaw(bytes);
+        resolve(Buffer.from(out.buffer, out.byteOffset, out.byteLength));
+      } catch (e) {
+        reject(e);
+      }
+    }, 0);
+  });
+}
+export function zstdDecompress(data: any): Promise<Buffer> {
+  let bytes: Uint8Array;
+  try {
+    bytes = inputBytes(data).slice();
+  } catch (e) {
+    return Promise.reject(e);
+  }
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      try {
+        const out = zstd.decode(bytes, true);
+        resolve(Buffer.from(out.buffer, out.byteOffset, out.byteLength));
+      } catch (e) {
+        reject(e);
+      }
+    }, 0);
+  });
 }
 
 // semver
@@ -341,4 +434,7 @@ export function escapeHTML(v: any): string {
 // stringWidth: the grapheme clusters' columns, ANSI escapes ignored (JS10.14: one recognizer and segmenter with sliceAnsi, ansi.ts)
 export { stringWidth };
 
-export default { randomUUIDv7, gzipSync, gunzipSync, deflateSync, inflateSync, semver, TOML, escapeHTML, stringWidth };
+export default {
+  randomUUIDv7, gzipSync, gunzipSync, deflateSync, inflateSync, zstdCompress, zstdCompressSync, zstdDecompress, zstdDecompressSync,
+  semver, TOML, escapeHTML, stringWidth,
+};

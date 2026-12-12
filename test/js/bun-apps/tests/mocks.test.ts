@@ -73,7 +73,7 @@ describe("mock.module", () => {
     expect(m.default).toBe(42);
     expect(m.named).toBe("n");
   });
-  test("the static import still the real one", () => {
-    expect(double(2)).toBe(4);
+  test("the static import updated too (live bindings, docs/test/mocks.mdx)", () => {
+    expect(double(2)).toBe(20);
   });
 });

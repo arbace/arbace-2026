@@ -27,6 +27,13 @@ _control/test-snapshot-one-byte	replace-text	__snapshots__/snapshots.test.ts.sna
 _control/test-failing-that-passes	replace-text	modifiers.test.ts	() => { expect(1).toBe(2); }	() => { expect(1).toBe(1); }	modifiers.test.ts > failing that fails passes
 _control/test-other-report	other-report	failures.test.ts > failures > toBe	failures.test.ts > failures > toHaveLength
 _check/test-self	self	failures.test.ts > failures > toBe
+_control/test-failing-not-it-failing	replace-text	modifiers.test.ts	expect(it.failing).toBe(test.failing);	expect(it.failing).toBe(test.skip);	modifiers.test.ts > it.failing is test.failing, and needs a function (JS11.4: Bun's, test-failing.test.ts)
+_control/test-concurrent-as-serial	replace-text	concurrent.test.ts	test.concurrent("the slower, first"	test("the slower, first"	concurrent.test.ts > two concurrent tests that wait a second each > take about a second together, not two
+_control/test-empty-scope-hooks-skipped	replace-text	hooks.test.ts	expect(emptyLog).toEqual(["beforeAll", "afterAll"]);	expect(emptyLog).toEqual([]);	hooks.test.ts > its beforeAll and afterAll ran, no beforeEach
+_control/test-only-in-ci-allowed	replace-text	modifiers.test.ts	process.env.CI = "true";	process.env.CI = "false";	modifiers.test.ts > .only refused in CI (JS11.4: Bun's, ci-restrictions.test.ts)
+_control/test-aftereach-reversed	replace-text	hooks.test.ts	["inner afterEach 1", "inner afterEach 2", "afterEach 1", "afterEach 2"]	["inner afterEach 2", "inner afterEach 1", "afterEach 2", "afterEach 1"]	hooks.test.ts > a scope's afterEach hooks in the order registered (JS11.4: Bun's, failure-skip.test.ts) > their order
+_control/test-strict-int8-as-uint8	replace-text	matchers.test.ts	expect(new Uint8Array([1, 2])).not.toStrictEqual(new Int8Array([1, 2]));	expect(new Uint8Array([1, 2])).toStrictEqual(new Int8Array([1, 2]));	matchers.test.ts > equality > toStrictEqual: typed arrays
+_control/test-mock-module-adds-export	replace-text	modmock.test.ts	expect("extra" in live).toBe(false);	expect("extra" in live).toBe(true);	modmock.test.ts > mock.module > an imported binding is updated in place
 # JS10.8 (bun:sqlite): `sqlite-fault NAME`: the sqlite sample run with the glue's deliberate error NAME (JSI_BUN_SQLITE_FAULT:
 # get-last, a get that returns the last row; safe-ignored, safeIntegers ignored): must fail; `sqlite-self`: the sample as it
 # is, its scratch mount made as the rows' are.
@@ -154,6 +161,103 @@ _check/streams-self own/bun-streams self
 # libdeflate level's bound 12 moved to 13 (a level 13 accepted); the Date clock the
 # virtual clock alone (a busy wait never ends: the sample's loop is bounded, its line false).
 _control/zlib-write-state-in own/bun-zlib layer-replace node/zlib.ts ws[1]%20=%20r[1]; ws[1]%20=%200;
-_control/zlib-libdeflate-level-bound own/bun-zlib layer-replace bun/util.ts l%20>%2012 l%20>%2013
+_control/zlib-libdeflate-level-bound own/bun-zlib layer-replace bun/util.ts n%20>%2012 n%20>%2013
 _control/zlib-clock-virtual-only own/bun-zlib fault date-virtual-clock
 _check/zlib-self own/bun-zlib self
+# JS11.4a (node:crypto's keys and signatures, test/js/own/bun-crypto-keys): crypto-keys-ecdsa-raw, ECDSA's signature left in
+# IEEE P1363's r||s where Node's default is DER (the first byte not 48); crypto-keys-md4-as-md5, MD4's digest by MD5's (RFC
+# 1320's vector changes).
+_control/crypto-keys-ecdsa-raw own/bun-crypto-keys layer-replace node/crypto.ts ?%20sig%20:%20p1363ToDer(sig)) ?%20sig%20:%20sig)
+_control/crypto-keys-md4-as-md5 own/bun-crypto-keys layer-replace node/crypto.ts return%20md4(data); return%20new%20Uint8Array(cn.hash("md5",%20data,%200));
+_check/crypto-keys-self own/bun-crypto-keys self
+# JS11.4e (node:crypto's derivations, Diffie-Hellman and padding, test/js/own/bun-crypto-kdf): crypto-kdf-argon2-swapped,
+# Argon2d's and Argon2i's types exchanged (RFC 9106's two vectors change places); crypto-kdf-modp-k, RFC 3526's constant k
+# of the 2048-bit group off by one (its printed prime changes).
+_control/crypto-kdf-argon2-swapped own/bun-crypto-kdf layer-replace node/crypto.ts ["argon2d",%20"argon2i",%20"argon2id"].indexOf ["argon2i",%20"argon2d",%20"argon2id"].indexOf
+_control/crypto-kdf-modp-k own/bun-crypto-kdf layer-replace node/crypto.ts modp14:%20[2048,%20124476] modp14:%20[2048,%20124477]
+_check/crypto-kdf-self own/bun-crypto-kdf self
+# JS11.4d (the direct stream's backpressure, deep tee chains, textStream, test/js/own/bun-streams-direct):
+# streams-direct-no-park, write() never parking (the WHATWG layer's fault direct-no-park: write returns a number at the high
+# water mark); streams-tee-recursive, a tee chain's steps on the spot at every depth (fault tee-recursive: the 3,000-deep
+# chain overflows the stack); streams-object-mode-encoding, an object-mode write given the default encoding (layer-replace in
+# node/stream.ts: the encoding reads utf8).
+_control/streams-direct-no-park own/bun-streams-direct fault direct-no-park
+_control/streams-tee-recursive own/bun-streams-direct fault tee-recursive
+_control/streams-object-mode-encoding own/bun-streams-direct layer-replace node/stream.ts if%20(!encoding)%20encoding%20=%20state.objectMode%20?%20undefined%20:%20state.defaultEncoding; if%20(!encoding)%20encoding%20=%20state.defaultEncoding;
+_check/streams-direct-self own/bun-streams-direct self
+
+# JS11.4 (assert and util, test/js/own/bun-assert-util): assert's strict regexps compare lastIndex, the diff names its skipped lines, inspect
+# groups digits with numericSeparator: each swapped back must fail the sample's statement.
+_control/assertutil-regexp-lastindex own/bun-assert-util layer-replace internal/compare.ts a.lastIndex%20!==%20b.lastIndex a.lastIndex%20===%200
+_control/assertutil-skipped-lines own/bun-assert-util layer-replace node/assert.ts \n...%20Skipped%20lines \n...%20Skipped
+_control/assertutil-numeric-separator own/bun-assert-util layer-replace internal/inspect.ts ctx.numericSeparator%20?%20sep(v) false%20?%20sep(v)
+_control/assertutil-proxy-traps own/bun-assert-util layer-replace internal/inspect.ts if%20(ctx.showProxy)%20{ if%20(false)%20{
+# JS11.4 (bunutil, test/js/own/bun-js114-util): the router's kinds, CSRF's algorithm refusal, the zstd decoder's corruption message and
+# indexOfLine's buffer refusal; each sample run on a layer whose file is changed: must fail.
+_control/js114-router-kinds-swapped own/bun-js114-util layer-replace bun/fsrouter.ts "catch-all",%20"optional-catch-all"] "optional-catch-all",%20"catch-all"]
+_control/js114-csrf-algorithm-accepted own/bun-js114-util layer-replace bun/csrf.ts Algorithm%20not%20supported Algorithm%20refused
+_control/js114-zstd-corruption-message own/bun-js114-util layer-replace internal/zstd.ts Data%20corruption%20detected Data%20is%20corrupt
+_control/js114-indexofline-message own/bun-js114-util layer-replace bun/sys.ts buffer%20must%20be%20an%20ArrayBuffer buffer%20must%20be%20a%20buffer
+_check/js114-util-self own/bun-js114-util self
+# JS11.4b (bun:sqlite's user-defined functions, test/js/own/bun-sqlite-functions): sqlite-udf-throw-lost, what a function
+# throws lost and SQLite's error thrown in its place (the glue's fault udf-throw-lost: "comes out unchanged" turns false).
+# Must fail.
+_control/sqlite-udf-throw-lost own/bun-sqlite-functions sqlite-fault udf-throw-lost
+_check/sqlite-functions-self own/bun-sqlite-functions self
+# JS11.4g (bun:sqlite's update hooks, test/js/own/bun-sqlite-hooks): sqlite-hook-update-as-insert, an UPDATE reported to
+# onInsert (the glue's fault hook-update-as-insert: the calls' kinds turn wrong). Must fail.
+_control/sqlite-hook-update-as-insert own/bun-sqlite-hooks sqlite-fault hook-update-as-insert
+_check/sqlite-hooks-self own/bun-sqlite-hooks self
+# JS11.4i (WebAssembly on the Bun host, test/js/own/bun-wasm): wasm-status-unchecked, the layer's source reader without the
+# Web API's status check (a 404 response compiled): must fail.
+_control/wasm-status-unchecked own/bun-wasm layer-replace internal/wasm.ts if%20(!response.ok)%20throw if%20(false)%20throw
+_check/wasm-self own/bun-wasm self
+# JS11.4 (other, own/bun-gc): Bun.gc not run, so no cleanup ever happens: the sample's loop ends "stuck" (exit 1). Must fail.
+_control/gc-never-collected own/bun-gc replace app/main.cjs Bun.gc(true); void%200;
+_check/gc-self own/bun-gc self
+# JS11.4 (other, own/bun-other): a run of three stars a globstar (so "a***b" matches "a/b"); the leading dots' length unchecked (no ENAMETOOLONG);
+# posix.parse's ".." quirk (the extension of "/../") dropped. Each must fail.
+_control/other-glob-three-stars own/bun-other layer-replace bun/glob.ts e%20-%20k%20===%202%20||%20e%20-%20k%20>=%204 e%20-%20k%20>=%202
+_control/other-glob-dots-unchecked own/bun-other layer-replace bun/glob.ts dotBytes%20>=%20MAX_PATH_BYTES dotBytes%20>=%2099999999
+_control/other-path-parse-dotdot own/bun-other layer-replace node/path.ts if%20(startDot%20===%20-1%20|| if%20(true%20||%20startDot%20===%20-1%20||
+_control/other-process-proto own/bun-other layer-replace node/events.ts Object.setPrototypeOf(proc,%20own); void%200;
+_check/other-self own/bun-other self
+# JS11.4 (the encodings, test/js/own/bun-encoding): encoding-no-restore, the Encoding standard's decoders with the bytes a handler
+# restores dropped (the WHATWG classes' deliberate fault decoder-no-restore: an ASCII byte after a lead byte lost);
+# string-decoder-three-byte-short, node:string_decoder counting a three-byte UTF-8 lead as two (a cut character decoded early):
+# must fail
+_control/encoding-no-restore own/bun-encoding fault decoder-no-restore
+_control/string-decoder-three-byte-short own/bun-encoding layer-replace node/string_decoder.ts else%20if%20((data[i]%20&%200xf0)%20===%200xe0)%20st.missing%20=%203; else%20if%20((data[i]%20&%200xf0)%20===%200xe0)%20st.missing%20=%202;
+_check/encoding-self own/bun-encoding self
+# JS11.4c (HTTP/2 refused by name, test/js/own/bun-http2-parked): h2-never-offered, fetch never offering h2 by ALPN under
+# BUN_FEATURE_FLAG_EXPERIMENTAL_HTTP2_CLIENT (the Bun host's fault fetch-h2-never-offered: the server that takes only h2 fails
+# the handshake in place of meeting the refusal). Must fail.
+_control/h2-never-offered own/bun-http2-parked fault fetch-h2-never-offered
+_check/h2-parked-self own/bun-http2-parked self
+# JS11.4f (fetch's proxy, test/js/own/bun-fetch-proxy): proxy-bypassed, every proxied fetch sent to its origin directly (the
+# Bun host's fault fetch-proxy-bypassed: the proxy sees no connection, an https origin's request goes out with no CONNECT).
+# Must fail.
+_control/proxy-bypassed own/bun-fetch-proxy fault fetch-proxy-bypassed
+_check/fetch-proxy-self own/bun-fetch-proxy self
+# JS11.4 (nodefs-url): own/bun-nodefs, node:fs's path limits (ENAMETOOLONG), numeric open flags, the Dir class, fs.cp's errors and
+# process.chdir; own/bun-nodeurl, the legacy url API and the WHATWG URL. nodefs-chdir-outside-a-mount, the sample asked to change to
+# a directory outside every mount (it must refuse, EACCES: the statement); nodefs-name-limit, a name of 255 bytes where 256 are
+# the limit; nodefs-open-flag-string, writeFileSync's numeric flag taken as a string (the file truncated); nodefs-dir-reopen,
+# a Dir closed twice not failing; nodefs-cp-into-itself, fs.cp's copy into a subdirectory of itself not refused; nodeurl-parse-escape,
+# url.parse's escaped single quote left raw; nodeurl-file-host, fileURLToPath accepting a host; nodeurl-bun-pathtofileurl, Bun's
+# own escaping of [ ] ^ | ~ left out. Must fail.
+_control/nodefs-chdir-outside-a-mount own/bun-nodefs replace app/main.ts process.chdir("/etc") process.chdir("/tmp")
+_control/nodefs-name-limit own/bun-nodefs replace app/main.ts "a".repeat(256) "a".repeat(255)
+_control/nodefs-open-flag-string own/bun-nodefs layer-replace node/fs.ts if%20(fl%20===%20"w"%20|| if%20(true%20||
+_control/nodefs-dir-reopen own/bun-nodefs layer-replace node/fs.ts if%20(this.#closed)%20throw%20nodeError(Error,%20"ERR_DIR_CLOSED" if%20(false)%20throw%20nodeError(Error,%20"ERR_DIR_CLOSED"
+_control/nodefs-cp-into-itself own/bun-nodefs layer-replace node/fs.ts cpError("ERR_FS_CP_EINVAL",%20"Cannot%20copy%20"%20+%20src cpError("ERR_FS_CP_EINVX",%20"Cannot%20copy%20"%20+%20src
+_check/nodefs-self own/bun-nodefs self
+_control/nodeurl-parse-escape own/bun-nodeurl layer-replace node/url.ts 39:%20"%27" 39:%20"%2X"
+_control/nodeurl-file-host own/bun-nodeurl layer-replace node/url.ts throw%20badHost(); void%200;
+_control/nodeurl-bun-pathtofileurl own/bun-nodeurl layer-replace bun/misc.ts if%20(q%20!==%20u.pathname)%20u.pathname%20=%20q; ;
+_check/nodeurl-self own/bun-nodeurl self
+# nodefs-position-nan, writev's position taken as a number when it is NaN (it must be the current offset); nodefs-readv-cap, readv
+# filling every buffer past IOV_MAX; nodefs-mkdtemp-len, mkdtemp's suffix of ten characters in place of six. Must fail.
+_control/nodefs-position-nan own/bun-nodefs layer-replace node/fs.ts typeof%20pos%20===%20"number"%20&&%20Number.isSafeInteger(pos) typeof%20pos%20===%20"number"
+_control/nodefs-readv-cap own/bun-nodefs layer-replace node/fs.ts i%20<%20IOV_MAX i%20<%209999
+_control/nodefs-mkdtemp-len own/bun-nodefs layer-replace node/fs.ts i%20<%206;%20i++)%20name i%20<%2010;%20i++)%20name

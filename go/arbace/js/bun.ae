@@ -4,8 +4,8 @@
 (go/package bun
   :path "arbace/js/bun"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["aotunits.go" "builtin.go" "bun.go" "bunansi.go" "bunhash.go" "bunio.go" "bunobject.go" "bunurl.go" "bunutil.go" "ext.go" "fs.go" "jsonc.go" "load.go" "navigator.go" "net.go" "node.go" "node_buffer.go" "node_crypto.go" "node_fs.go" "node_net.go" "node_tls.go" "node_util.go" "node_vm.go" "node_x509.go" "node_zlib.go" "pending.go" "perf.go" "pkg.go" "prelude.go" "process.go" "resolve.go" "runner.go" "serve.go" "spawn.go" "timers.go" "tls.go" "toml.go" "zlibdeflate.go" "zlibinflate.go"]
-  :embed-files [["lib/test.ts" "f53d834b9733d2ec441264ff21e47ebeb045325b3eafed6d2ce50fded5edb024"]]
+  :files ["aotunits.go" "builtin.go" "bun.go" "bunansi.go" "bunhash.go" "bunio.go" "bunobject.go" "bunsys.go" "bunurl.go" "bunutil.go" "ext.go" "fs.go" "jsonc.go" "load.go" "navigator.go" "net.go" "node.go" "node_buffer.go" "node_crypto.go" "node_fs.go" "node_net.go" "node_tls.go" "node_util.go" "node_vm.go" "node_x509.go" "node_zlib.go" "pending.go" "perf.go" "pkg.go" "prelude.go" "process.go" "resolve.go" "runner.go" "serve.go" "spawn.go" "timers.go" "tls.go" "toml.go" "wasm.go" "zlibdeflate.go" "zlibinflate.go"]
+  :embed-files [["lib/test.ts" "82360584f127c6327b45a87e80cd8c371abd63252f09a7338be81af8a18b92aa"]]
   :init-order [wySecret rapidSecret xx3Secret rmdR rmdRp rmdS rmdSp rmdK rmdKp blake2Sigma blake2bIV blake2sIV bunDigests bunLayerMembers bunMembers blobURLs registered required errOutside cjsMarkers scopeMarkers importMeta hashes errnos nnStates ntServers ntPipes vmRealms x509Short oidSAN oidAIA oidEKU oidBasic oidOCSP oidCAIssuers errBadPEM zCodeNames pendingModules jscParked exitAbort hostBuiltins extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced spawns signalNames signalAliases handleOfTimer zExtraLBits zExtraDBits zExtraBLBits zBLOrder zConfigTable zLBase zLExt zDBase zDExt zCLOrder natives]
   :positions :full)
 
@@ -16,6 +16,7 @@
 (load "bun/bunhash")
 (load "bun/bunio")
 (load "bun/bunobject")
+(load "bun/bunsys")
 (load "bun/bunurl")
 (load "bun/bunutil")
 (load "bun/ext")
@@ -34,8 +35,6 @@
 (load "bun/node_vm")
 (load "bun/node_x509")
 (load "bun/node_zlib")
-(load "bun/zlibdeflate")
-(load "bun/zlibinflate")
 (load "bun/pending")
 (load "bun/perf")
 (load "bun/pkg")
@@ -48,3 +47,6 @@
 (load "bun/timers")
 (load "bun/tls")
 (load "bun/toml")
+(load "bun/wasm")
+(load "bun/zlibdeflate")
+(load "bun/zlibinflate")

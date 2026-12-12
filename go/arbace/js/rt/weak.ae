@@ -51,6 +51,7 @@
     ^{:tag ^{:go/pos {:lbrack [51 12]}} (slice ^{:go/pos {:lbrack [51 26] :rbrack [51 36]}} (^{:go/pos {:dot [51 18] :name-pos [51 19] :x-pos [51 14]}} weak/Pointer ^{:go/pos {:name-pos [51 27]}} weakSlots)) :go/pos {:name-pos [51 2]}} keys
     ^{:tag ^{:go/pos {:name-pos [52 12]}} int :go/pos {:name-pos [52 2]}} keysAt
     ^{:tag ^{:go/pos {:lbrack [53 12]}} (slice ^{:go/pos {:lbrack [53 26] :rbrack [53 47]}} (^{:go/pos {:dot [53 18] :name-pos [53 19] :x-pos [53 14]}} weak/Pointer ^{:go/pos {:name-pos [53 27]}} FinalizationRegistry)) :go/pos {:name-pos [53 2]}} regs
+    ^{:tag (slice (* FinalizationRegistry)) :doc "pins are the registries with cells (strong: see FinalizationRegistry.pinned)\n"} pins
     ^{:tag ^{:go/pos {:map [54 12]}} (map ^{:go/pos {:star [54 16]}} (* ^{:go/pos {:name-pos [54 17]}} Symbol) ^{:go/pos {:star [54 24]}} (* ^{:go/pos {:name-pos [54 25]}} weakSlots)) :go/pos {:name-pos [54 2]}} wellKnown))
 
 
@@ -279,7 +280,8 @@
     ^{:tag ^{:go/pos {:star [279 11]}} (* ^{:go/pos {:name-pos [279 12]}} Realm) :go/pos {:name-pos [279 2]}} realm
     ^{:tag ^{:go/pos {:name-pos [280 11]}} Value :go/pos {:name-pos [280 2]}} callback
     ^{:tag ^{:go/pos {:lbrack [281 11]}} (slice ^{:go/pos {:star [281 13]}} (* ^{:go/pos {:name-pos [281 14]}} weakCell)) :go/pos {:name-pos [281 2]}} cells
-    ^{:tag ^{:go/pos {:name-pos [282 11]}} bool :go/pos {:name-pos [282 2]}} queued))
+    ^{:tag ^{:go/pos {:name-pos [282 11]}} bool :go/pos {:name-pos [282 2]}} queued
+    ^{:tag bool :doc "pinned: the agent holds this registry (weakState.pins) while it has cells, as JSC and V8 do, so a registry nothing else references still gets its cleanup calls\n"} pinned))
 
 
 
@@ -366,4 +368,14 @@
 
         ^{:go/pos {:lparen [367 7] :rparen [367 27]}} (^{:go/pos {:name-pos [367 2]}} clear ^{:go/pos {:lbrack [367 15] :rbrack [367 26]}} (subslice ^{:go/pos {:dot [367 10] :name-pos [367 11]}} (.-regs ^{:go/pos {:name-pos [367 8]}} ws) ^{:go/pos {:lparen [367 19] :rparen [367 24]}} (^{:go/pos {:name-pos [367 16]}} len ^{:go/pos {:name-pos [367 20]}} kept)))
         ^{:go/pos {:tok-pos [368 10]}} (set! ^{:go/pos {:dot [368 4] :name-pos [368 5]}} (.-regs ^{:go/pos {:name-pos [368 2]}} ws) ^{:go/pos {:name-pos [368 12]}} kept)
+        (let [live (subslice (.-pins ws) _ 0)]
+          (range [_ r (.-pins ws)]
+            (when (and (== (len (.-cells r)) 0) (not (.-queued r)))
+              (set! (.-pinned r) false)
+              (continue))
+
+            (set! live (append live r)))
+
+          (clear (subslice (.-pins ws) (len live)))
+          (set! (.-pins ws) live))
         ^{:go/pos {:name-pos [369 9]}} n))))

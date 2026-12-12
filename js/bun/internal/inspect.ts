@@ -5,6 +5,7 @@
 // "<ref *1>" and "[Circular *1]"); the layout is the one-line-or-one-entry-a-line rule (breakLength 80, compact 3), without
 // Node's column grouping of long arrays.
 import un from "arbace:native/util";
+import { validateObject } from "arbace:layer/internal/errors";
 
 export const custom = Symbol.for("nodejs.util.inspect.custom");
 
@@ -42,13 +43,13 @@ export function quote(s: string): string {
     const code = s.charCodeAt(i);
     if (c === q) out += "\\" + c;
     else if (strEscapes[c]) out += strEscapes[c];
-    else if (code < 32 || code === 127) out += "\\x" + code.toString(16).toUpperCase().padStart(2, "0");
+    else if (code < 32 || (code >= 127 && code <= 159)) out += "\\x" + code.toString(16).toUpperCase().padStart(2, "0");
     else if (code >= 0xd800 && code <= 0xdfff) {
       const next = s.charCodeAt(i + 1);
       if (code <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
         out += c + s[i + 1];
         i++;
-      } else out += "\\u" + code.toString(16).toUpperCase().padStart(4, "0");
+      } else out += "\\u" + code.toString(16).padStart(4, "0");
     } else out += c;
   }
   return q + out + q;
@@ -59,16 +60,27 @@ function isIdent(k: string): boolean {
 }
 
 function keyText(ctx: any, k: any): string {
-  if (typeof k === "symbol") return "[" + stylize(ctx, k.toString(), "symbol") + "]";
+  if (typeof k === "symbol") return stylize(ctx, symText(k), "symbol");
   if (isIdent(k)) return k;
   return stylize(ctx, quote(k), "string");
 }
 
-function sep(n: number): string {
-  const s = String(n);
+// a symbol's text with the escapes a string's has (a newline as \\n)
+function symText(k: symbol): string {
+  return k.toString().replace(/[\x00-\x1f\x7f\\]/g, (c) => strEscapes[c] ?? "\\x" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"));
+}
+
+function sepStr(s: string): string {
   const [i, f] = s.split(".");
   const g = (x: string) => x.replace(/\B(?=(\d{3})+(?!\d))/g, "_");
   return f !== undefined ? g(i) + "." + f.replace(/(\d{3})(?=\d)/g, "$1_") : g(i);
+}
+
+// a Number's text with its digits in groups of three, as Node's numericSeparator (an exponent form or a non-finite value as it is)
+function sep(n: number): string {
+  const s = String(n);
+  if (!Number.isFinite(n) || s.includes("e")) return s;
+  return (n < 0 || Object.is(n, -0) ? "-" : "") + sepStr(s.replace("-", ""));
 }
 
 function prim(ctx: any, v: any): string {
@@ -80,12 +92,17 @@ function prim(ctx: any, v: any): string {
         more = "... " + (s.length - ctx.maxStringLength) + " more character" + (s.length - ctx.maxStringLength > 1 ? "s" : "");
         s = s.slice(0, ctx.maxStringLength);
       }
+      // a long string with newlines is split after each, joined by " +" and the indentation (Node's formatPrimitive)
+      if (ctx.compact !== true && s.length > 16 && s.length > ctx.breakLength - ctx.indent.length - 4) {
+        const parts = s.split(/(?<=\n)/);
+        if (parts.length > 1) return parts.map((x) => stylize(ctx, quote(x), "string")).join(" +\n" + " ".repeat(ctx.indent.length + 2)) + more;
+      }
       return stylize(ctx, quote(s), "string") + more;
     }
     case "number":
       return stylize(ctx, Object.is(v, -0) ? "-0" : ctx.numericSeparator ? sep(v) : String(v), "number");
     case "bigint":
-      return stylize(ctx, (ctx.numericSeparator ? sep(Number(v)) : String(v)) + "n", "bigint");
+      return stylize(ctx, (ctx.numericSeparator ? (v < 0n ? "-" : "") + sepStr(String(v < 0n ? -v : v)) : String(v)) + "n", "bigint");
     case "boolean":
       return stylize(ctx, String(v), "boolean");
     case "undefined":
@@ -100,7 +117,13 @@ function ctorName(o: any): string | null {
   let p = o;
   while (p !== null) {
     const d = Object.getOwnPropertyDescriptor(p, "constructor");
-    if (d && typeof d.value === "function" && typeof d.value.name === "string" && d.value.name !== "") return d.value.name;
+    if (d && typeof d.value === "function" && typeof d.value.name === "string" && d.value.name !== "") {
+      let inst = false;
+      try {
+        inst = o instanceof d.value;
+      } catch {}
+      if (inst) return d.value.name;
+    }
     p = Object.getPrototypeOf(p);
   }
   return null;
@@ -111,17 +134,37 @@ function fnBase(f: any): string {
   try {
     src = Function.prototype.toString.call(f);
   } catch {}
-  const name = typeof f.name === "string" ? f.name : "";
+  const name = f.name === undefined ? "" : f.name;
   if (src.startsWith("class") && /^class\b/.test(src)) {
     let s = "[class " + (name || "(anonymous)");
     const sup = Object.getPrototypeOf(f);
     if (sup && sup !== Function.prototype && sup.name) s += " extends " + sup.name;
     return s + "]";
   }
-  const t = Object.prototype.toString.call(f).slice(8, -1);
+  // the kind is the function's own (its source), not what its prototype says; the constructor and tag follow as Node's getFunctionBase
   let kind = "Function";
-  if (t === "AsyncFunction" || t === "GeneratorFunction" || t === "AsyncGeneratorFunction") kind = t;
-  return "[" + kind + (name ? ": " + name : " (anonymous)") + "]";
+  if (fnIsGenerator(src)) kind = "Generator" + kind;
+  if (fnIsAsync(src)) kind = "Async" + kind;
+  const ctor = ctorName(f);
+  let base = "[" + kind;
+  if (ctor === null) base += " (null prototype)";
+  base += name === "" ? " (anonymous)" : ": " + name;
+  base += "]";
+  if (ctor !== kind && ctor !== null) base += " " + ctor;
+  let tag: any;
+  try {
+    tag = f[Symbol.toStringTag];
+  } catch {}
+  if (typeof tag === "string" && tag !== "" && ctor !== tag) base += " [" + tag + "]";
+  return base;
+}
+
+export function fnIsAsync(src: string): boolean {
+  return /^async[\s*]/.test(src);
+}
+
+export function fnIsGenerator(src: string): boolean {
+  return /^(async\s+)?function\s*\*/.test(src) || /^(async\s*)?\*/.test(src);
 }
 
 function errText(e: any): string {
@@ -129,9 +172,18 @@ function errText(e: any): string {
   const name = e.name ?? "Error";
   const msg = e.message ?? "";
   let head = msg ? String(name) + ": " + msg : String(name);
-  if (stack && stack.startsWith(head)) return stack;
-  if (stack) return stack;
+  if (stack) return stack.includes("\n    at") ? stack : "[" + stack + "]";
   return "[" + head + "]";
+}
+
+// an error's own cause and errors, which are not enumerable and shown as [cause] and [errors] all the same
+function errorHidden(e: any): string[] {
+  const out: string[] = [];
+  for (const k of ["cause", "errors"]) {
+    const d = Object.getOwnPropertyDescriptor(e, k);
+    if (d !== undefined && !d.enumerable) out.push(k);
+  }
+  return out;
 }
 
 function typedName(v: any): string | null {
@@ -159,17 +211,35 @@ inspect.colors = colorCodes;
 
 function fmt(ctx: any, v: any, depth: number, top = false): string {
   if (v === null || (typeof v !== "object" && typeof v !== "function")) return prim(ctx, v);
+  // a proxy is shown as its target (no trap runs), or as Proxy [ target, handler ] with showProxy
+  const receiver = v;
+  for (let px = un.proxyDetails(v); px !== undefined; px = un.proxyDetails(v)) {
+    if (px[0] === null) return stylize(ctx, "<Revoked Proxy>", "special");
+    if (ctx.showProxy) {
+      if (depth > ctx.depth) return stylize(ctx, "Proxy [Array]", "special");
+      ctx.indent += "  ";
+      const items = [fmt(ctx, px[0], depth + 1), fmt(ctx, px[1], depth + 1)];
+      ctx.indent = ctx.indent.slice(2);
+      return reduce(ctx, "Proxy [", items, "]", (ctx.nest ?? 0) + 1);
+    }
+    v = px[0];
+    if (v === null || (typeof v !== "object" && typeof v !== "function")) return prim(ctx, v);
+  }
   if (ctx.customInspect) {
     let f: any;
     try {
       f = v[custom];
     } catch {}
-    if (typeof f === "function" && f !== inspect) {
-      const opts = Object.assign({}, ctx, { depth: ctx.depth - depth, stylize: (s: string, k: string) => stylize(ctx, s, k) });
+    let isProto = false;
+    try {
+      isProto = v.constructor !== undefined && v.constructor !== null && v.constructor.prototype === v;
+    } catch {}
+    if (typeof f === "function" && f !== inspect && !isProto) {
+      const opts = Object.assign({}, ctx, { stylize: (s: string, k: string) => stylize(ctx, s, k) });
       delete opts.seen;
       delete opts.circular;
-      const r = f.call(v, ctx.depth - depth, opts, inspect);
-      if (r !== v) return typeof r === "string" ? r.split("\n").join("\n" + ctx.indent) : fmt(ctx, r, depth);
+      const r = f.call(receiver, ctx.depth - depth, opts, inspect);
+      if (r !== v && r !== receiver) return typeof r === "string" ? r.split("\n").join("\n" + ctx.indent) : fmt(ctx, r, depth);
     }
   }
   if (ctx.seen.includes(v)) {
@@ -187,6 +257,13 @@ function fmt(ctx: any, v: any, depth: number, top = false): string {
 }
 
 function entriesOf(ctx: any, o: any, skip: (k: any) => boolean, depth: number, arrayLike: boolean): string[] {
+  // an array or typed array: the keys that are not indices come from the engine, without a walk of the elements
+  const named = arrayLike ? un.nonIndexKeys(o) : undefined;
+  if (named !== undefined) {
+    const ks = (Array.isArray(o) && ctx.showHidden ? ["length"] : []).concat(named).filter((k) => !skip(k) && (ctx.showHidden || Object.prototype.propertyIsEnumerable.call(o, k)));
+    if (ctx.sorted) ks.sort(typeof ctx.sorted === "function" ? ctx.sorted : undefined);
+    return ks.map((k) => prop(ctx, o, k, depth, arrayLike));
+  }
   let keys: any[] = ctx.showHidden ? Reflect.ownKeys(o) : Object.keys(o).concat(Object.getOwnPropertySymbols(o).filter((s) => Object.prototype.propertyIsEnumerable.call(o, s)));
   keys = keys.filter((k) => !skip(k));
   if (ctx.sorted) keys.sort(typeof ctx.sorted === "function" ? ctx.sorted : undefined);
@@ -195,24 +272,85 @@ function entriesOf(ctx: any, o: any, skip: (k: any) => boolean, depth: number, a
   return out;
 }
 
-function prop(ctx: any, o: any, k: any, depth: number, arrayLike = false): string {
-  const d = Object.getOwnPropertyDescriptor(o, k) || { value: o[k], enumerable: true };
+function prop(ctx: any, o: any, k: any, depth: number, arrayLike = false, desc?: any, receiver: any = o): string {
+  const d = desc || Object.getOwnPropertyDescriptor(o, k) || { value: o[k], enumerable: true };
   let val: string;
   if ("value" in d) {
     ctx.indent += "  ";
     val = fmt(ctx, d.value, depth + 1);
     ctx.indent = ctx.indent.slice(2);
   } else if (d.get) {
-    if (ctx.getters) {
+    const label = d.set ? "Getter/Setter" : "Getter";
+    if (ctx.getters && (ctx.getters === true || (ctx.getters === "get" && !d.set) || (ctx.getters === "set" && d.set))) {
       try {
-        val = stylize(ctx, d.set ? "[Getter/Setter: " : "[Getter: ", "special") + fmt(ctx, d.get.call(o), depth + 1) + stylize(ctx, "]", "special");
-      } catch (e) {
-        val = stylize(ctx, "[Getter: <Inspection threw>]", "special");
+        const tmp = d.get.call(receiver);
+        if (tmp === null) val = stylize(ctx, "[" + label + ":", "special") + " " + stylize(ctx, "null", "null") + stylize(ctx, "]", "special");
+        else if (typeof tmp === "object") {
+          ctx.indent += "  ";
+          val = stylize(ctx, "[" + label + "]", "special") + " " + fmt(ctx, tmp, depth + 1);
+          ctx.indent = ctx.indent.slice(2);
+        } else val = stylize(ctx, "[" + label + ":", "special") + " " + prim(ctx, tmp) + stylize(ctx, "]", "special");
+      } catch (e: any) {
+        val = stylize(ctx, "[" + label + ":", "special") + " <Inspection threw (" + (e && e.message) + ")>" + stylize(ctx, "]", "special");
       }
-    } else val = stylize(ctx, d.set ? "[Getter/Setter]" : "[Getter]", "special");
+    } else val = stylize(ctx, "[" + label + "]", "special");
   } else val = stylize(ctx, d.set ? "[Setter]" : "undefined", d.set ? "special" : "undefined");
-  const name = d.enumerable === false ? "[" + (typeof k === "symbol" ? k.toString() : k) + "]" : keyText(ctx, k);
+  const name = d.enumerable === false ? "[" + (typeof k === "symbol" ? symText(k) : k) + "]" : keyText(ctx, k);
   return name + ": " + val;
+}
+
+// the built-in constructors' names: a prototype chain stops there when showHidden collects a class's inherited properties
+const builtIns = new Set(Object.getOwnPropertyNames(globalThis).filter((n) => /^[A-Z][a-zA-Z0-9]+$/.test(n)).concat(["Buffer", "URL", "URLSearchParams"]).filter((n) => n !== "Float16Array")); // Node's list predates Float16Array, so its prototype's accessors show
+// ECMAScript's own classes: the ones whose toString makes %s inspect the value (Buffer, URL ... are not: their text is the point)
+const esBuiltIns = new Set(["Object", "Array", "Function", "Date", "RegExp", "Map", "Set", "WeakMap", "WeakSet", "WeakRef", "Promise", "Number", "String", "Boolean", "Symbol", "BigInt", "ArrayBuffer", "SharedArrayBuffer", "DataView", "Error", "EvalError", "RangeError", "ReferenceError", "SyntaxError", "TypeError", "URIError", "AggregateError", "FinalizationRegistry", "Proxy"]);
+
+// showHidden: the properties a class's prototypes hold (accessors and data, not functions), as `[name]: value`, three levels up
+// to a built-in prototype (Node's addPrototypeProperties)
+function protoEntries(ctx: any, o: any, depth: number): string[] {
+  const out: string[] = [];
+  let obj: any = o;
+  let firstProto: any;
+  while (obj !== null && obj !== undefined) {
+    const d = Object.getOwnPropertyDescriptor(obj, "constructor");
+    if (d !== undefined && typeof d.value === "function" && d.value.name !== "") {
+      let inst = false;
+      try {
+        inst = o instanceof d.value;
+      } catch {}
+      if (inst) {
+        if (firstProto !== obj || !builtIns.has(d.value.name)) addProtoProps(ctx, o, firstProto || o, depth, out);
+        return out;
+      }
+    }
+    obj = Object.getPrototypeOf(obj);
+    if (firstProto === undefined) firstProto = obj;
+  }
+  return out;
+}
+
+function addProtoProps(ctx: any, main: any, obj: any, depth: number, out: string[]): void {
+  let level = 0;
+  let keys: any[] = [];
+  let keySet = new Set<any>();
+  do {
+    if (level !== 0 || main === obj) {
+      obj = Object.getPrototypeOf(obj);
+      if (obj === null) return;
+      const d = Object.getOwnPropertyDescriptor(obj, "constructor");
+      if (d !== undefined && typeof d.value === "function" && builtIns.has(d.value.name)) return;
+    }
+    if (level === 0) keySet = new Set();
+    else for (const k of keys) keySet.add(k);
+    keys = Reflect.ownKeys(obj);
+    ctx.seen.push(main);
+    for (const key of keys) {
+      if (key === "constructor" || Object.prototype.hasOwnProperty.call(main, key) || (level !== 0 && keySet.has(key))) continue;
+      const desc = Object.getOwnPropertyDescriptor(obj, key)!;
+      if (typeof desc.value === "function") continue;
+      out.push(prop(ctx, obj, key, depth, false, desc, main));
+    }
+    ctx.seen.pop();
+  } while (++level !== 3);
 }
 
 function fmtObject(ctx: any, o: any, depth: number): string {
@@ -224,10 +362,24 @@ function fmtObject(ctx: any, o: any, depth: number): string {
     ctx.levels = ctx.leaf ? 0 : ctx.nest + 1;
     ctx.leaf = false;
     return s;
+  } catch (e: any) {
+    // Node's: a stack that runs out inside one object's formatting is shown where it ran out, the rest goes on
+    if (e instanceof RangeError && /call stack/i.test(String(e.message))) {
+      const seenAt = ctx.seen.indexOf(o);
+      if (seenAt >= 0) ctx.seen.length = seenAt;
+      ctx.leaf = true;
+      return stylize(ctx, "[" + (ctorName(o) ?? "Object") + ": Inspection interrupted prematurely. Maximum call stack size exceeded.]", "special");
+    }
+    throw e;
   } finally {
     ctx.nest = Math.max(saved, (ctx.levels ?? 0));
     ctx.levels = 0;
   }
+}
+
+function isBare(o: any, skip: (k: any) => boolean, arrayLike: boolean): boolean {
+  if (arrayLike && o.length !== 0) return false;
+  return Reflect.ownKeys(o).filter((k) => !skip(k) && !(arrayLike && k === "length")).length === 0;
 }
 
 function fmtObjectIn(ctx: any, o: any, depth: number): string {
@@ -255,10 +407,9 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     skip = (k) => typeof k === "string" && (/^(0|[1-9]\d*)$/.test(k) && Number(k) < 4294967295 || k === "length" && !ctx.showHidden);
   } else if (typeof o === "function") {
     base = fnBase(o);
-    skip = (k) => k === "prototype" && !ctx.showHidden || k === "length" || k === "name";
-    if (typeof o.prototype === "object" && /^\[class/.test(base)) skip = (k) => k === "prototype" || k === "length" || k === "name";
-    const ks = Object.keys(o).filter((k) => !skip(k));
-    if (ks.length === 0 && Object.getOwnPropertySymbols(o).length === 0) return stylize(ctx, base, "special");
+    skip = ctx.showHidden ? () => false : (k) => k === "prototype" || k === "length" || k === "name";
+    const ks = (ctx.showHidden ? Reflect.ownKeys(o) : Object.keys(o)).filter((k) => !skip(k));
+    if (ks.length === 0 && (ctx.showHidden || Object.getOwnPropertySymbols(o).length === 0)) return stylize(ctx, base, "special");
     base = stylize(ctx, base, "special");
   } else if (tag === "RegExp" && o instanceof RegExp) {
     base = stylize(ctx, RegExp.prototype.toString.call(o), "regexp");
@@ -271,7 +422,7 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     base = errText(o);
     skip = (k) => k === "stack" || k === "message";
     const ks = Object.keys(o).filter((k) => !skip(k));
-    if (ks.length === 0) return base;
+    if (ks.length === 0 && errorHidden(o).length === 0) return base;
   } else if (o instanceof Map || tag === "Map") {
     prefix = label("Map", o.size);
     if (depth > ctx.depth) {
@@ -303,14 +454,17 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     prefix = (name ?? typedName(o)) + "(" + o.length + ") ";
     arrayLike = true;
     skip = (k) => typeof k === "string" && /^(0|[1-9]\d*)$/.test(k);
+  } else if ((tag === "ArrayBuffer" || tag === "SharedArrayBuffer") && o.detached === true) {
+    prefix = (name ?? tag) + " ";
+    items.push("(detached)", "byteLength: " + fmt(ctx, 0, depth + 1));
   } else if (tag === "ArrayBuffer" || tag === "SharedArrayBuffer") {
     const b = new Uint8Array(o);
     const hex = Array.from(b.slice(0, 50), (x) => x.toString(16).padStart(2, "0")).join(" ") + (b.length > 50 ? " ... " + (b.length - 50) + " more byte" + (b.length - 50 > 1 ? "s" : "") : "");
     prefix = (name ?? tag) + " ";
-    items.push("[Uint8Contents]: <" + hex + ">", "byteLength: " + fmt(ctx, o.byteLength, depth + 1));
+    items.push("[Uint8Contents]: <" + hex + ">", "[byteLength]: " + fmt(ctx, o.byteLength, depth + 1));
   } else if (tag === "DataView") {
     prefix = "DataView ";
-    items.push("byteLength: " + fmt(ctx, o.byteLength, depth + 1), "byteOffset: " + fmt(ctx, o.byteOffset, depth + 1), "buffer: " + fmt(ctx, o.buffer, depth + 1));
+    items.push("[byteLength]: " + fmt(ctx, o.byteLength, depth + 1), "[byteOffset]: " + fmt(ctx, o.byteOffset, depth + 1), "[buffer]: " + fmt(ctx, o.buffer, depth + 1));
   } else if (tag === "Promise" || o instanceof Promise) {
     prefix = label("Promise");
     const st = un.promiseState(o);
@@ -335,17 +489,19 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     skip = (k) => typeof k === "string" && /^(0|[1-9]\d*)$/.test(k);
   } else {
     let boxed: any = null;
+    let boxedKind = "";
     for (const [C, n] of [[Number, "Number"], [String, "String"], [Boolean, "Boolean"], [BigInt, "BigInt"], [Symbol, "Symbol"]] as any[]) {
       try {
         const pv = C.prototype.valueOf.call(o);
-        boxed = "[" + n + (name && name !== n ? " (" + name + ")" : "") + ": " + prim(Object.assign({}, ctx, { colors: false }), pv) + "]";
-        if (n === "String") skip = (k) => typeof k === "string" && (/^\d+$/.test(k) || k === "length");
+        boxed = "[" + n + (nullProto ? " (null prototype)" : name && name !== n ? " (" + name + ")" : "") + ": " + prim(Object.assign({}, ctx, { colors: false }), pv) + "]";
+        boxedKind = typeof pv;
+        if (n === "String") skip = (k) => typeof k === "string" && (/^\d+$/.test(k) || (k === "length" && !ctx.showHidden));
         break;
       } catch {}
     }
     if (boxed !== null) {
-      base = stylize(ctx, boxed, typeof o.valueOf());
-      if (Object.keys(o).filter((k) => !skip(k)).length === 0) return base;
+      base = stylize(ctx, boxed, boxedKind);
+      if ((ctx.showHidden ? Reflect.ownKeys(o) : Object.keys(o)).filter((k) => !skip(k)).length === 0) return base;
     } else if (nullProto) prefix = "[Object: null prototype] ";
     else if (name !== "Object") prefix = label(name === null ? "Object" : name, undefined);
     else {
@@ -354,8 +510,10 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     }
     if (tag === "Generator" || tag === "AsyncGenerator") prefix = "Object [" + tag + "] ";
   }
-  if (depth > ctx.depth) {
+  // an object with nothing to show is shown as it is, however deep (Node returns it before its depth check)
+  if (depth > ctx.depth && !(base === "" && items.length === 0 && isBare(o, skip, arrayLike))) {
     ctx.leaf = true;
+    if ((tag === "RegExp" || tag === "Date") && base !== "") return base; // Bun shows its text, whatever it holds besides
     if (arrayLike && Array.isArray(o)) return stylize(ctx, "[Array]", "special");
     return stylize(ctx, "[" + (base ? "Function" : (nullProto ? "Object: null prototype" : name ?? "Object")) + "]", "special");
   }
@@ -380,9 +538,16 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     }
     flush();
     if (n > max) items.push("... " + (n - max) + " more item" + (n - max > 1 ? "s" : ""));
+    if (ctx.showHidden && typedName(o)) {
+      const num = (x: number) => stylize(ctx, String(x), "number");
+      items.push("[BYTES_PER_ELEMENT]: " + num(o.BYTES_PER_ELEMENT), "[length]: " + num(n), "[byteLength]: " + num(o.byteLength), "[byteOffset]: " + num(o.byteOffset));
+      items.push("[buffer]: " + (Object.prototype.toString.call(o.buffer).slice(8, -1) + " { [byteLength]: " + num(o.buffer.byteLength) + " }"));
+    }
   }
   items = items.concat(entriesOf(ctx, o, skip, depth, arrayLike));
+  if (o instanceof Error && !ctx.showHidden) for (const k of errorHidden(o)) items.push(prop(ctx, o, k, depth));
   ctx.seen.pop();
+  if (ctx.showHidden && depth <= ctx.depth) items = items.concat(protoEntries(ctx, o, depth));
   if (base) {
     if (items.length === 0) return base;
     prefix = base + " ";
@@ -407,8 +572,33 @@ function reduce(ctx: any, start: string, items: string[], end: string, levels: n
 }
 
 
+// Node's hasBuiltInToString: no toString at all, or the one a built-in class's prototype holds (not an own or a user class's)
+function hasBuiltInToString(v: any): boolean {
+  const px = un.proxyDetails(v);
+  if (px !== undefined) {
+    if (px[0] === null) return true;
+    v = px[0];
+  }
+  if (typeof v.toString !== "function") return true;
+  if (Object.prototype.hasOwnProperty.call(v, "toString")) return false;
+  let p = v;
+  do p = Object.getPrototypeOf(p);
+  while (p !== null && !Object.prototype.hasOwnProperty.call(p, "toString"));
+  if (p === null) return true;
+  const d = Object.getOwnPropertyDescriptor(p, "constructor");
+  return d !== undefined && typeof d.value === "function" && esBuiltIns.has(d.value.name);
+}
+
 export function formatWithOptions(opts: any, ...args: any[]): string {
+  validateObject(opts, "inspectOptions");
+  return formatInner(opts, ...args);
+}
+
+function formatInner(opts: any, ...args: any[]): string {
   const first = args[0];
+  const sepOn = !!(opts && opts.numericSeparator !== undefined ? opts.numericSeparator : defaultOptions.numericSeparator);
+  const num = (n: number) => (Object.is(n, -0) ? "-0" : sepOn ? sep(n) : String(n));
+  const big = (b: bigint) => (sepOn ? (b < 0n ? "-" : "") + sepStr(String(b < 0n ? -b : b)) : String(b)) + "n";
   let out = "";
   let i = 1;
   if (typeof first === "string") {
@@ -431,27 +621,28 @@ export function formatWithOptions(opts: any, ...args: any[]): string {
       const a = args[i];
       switch (c) {
         case "s":
-          if (typeof a === "number") rep = Object.is(a, -0) ? "-0" : String(a);
-          else if (typeof a === "bigint") rep = a + "n";
+          if (typeof a === "number") rep = num(a);
+          else if (typeof a === "bigint") rep = big(a);
           else if (typeof a === "symbol") rep = a.toString();
           else if (typeof a !== "object" || a === null) rep = String(a);
-          else if (a instanceof Error || (typeof a.toString === "function" && Object.prototype.hasOwnProperty.call(a, "toString"))) rep = String(a);
+          else if (un.proxyDetails(a) === undefined && (a instanceof Error || !hasBuiltInToString(a))) rep = String(a);
+          else if (un.proxyDetails(a) !== undefined && !hasBuiltInToString(a)) rep = String(a);
           else rep = inspect(a, Object.assign({}, opts, { depth: 0, colors: false, compact: 3 }));
           break;
         case "d":
-          rep = typeof a === "bigint" ? a + "n" : typeof a === "symbol" ? "NaN" : formatNumber(Number(a));
+          rep = typeof a === "bigint" ? big(a) : typeof a === "symbol" ? "NaN" : num(Number(a));
           break;
         case "i":
-          rep = typeof a === "bigint" ? a + "n" : typeof a === "symbol" ? "NaN" : formatNumber(parseInt(a));
+          rep = typeof a === "bigint" ? big(a) : typeof a === "symbol" ? "NaN" : num(parseInt(a as any));
           break;
         case "f":
-          rep = typeof a === "symbol" ? "NaN" : formatNumber(parseFloat(a));
+          rep = typeof a === "symbol" ? "NaN" : num(parseFloat(a as any));
           break;
         case "j":
           try {
             rep = JSON.stringify(a);
           } catch (e: any) {
-            if (/circular/i.test(String(e && e.message))) rep = "[Circular]";
+            if (e instanceof TypeError && /circular structure/i.test(String(e.message))) rep = "[Circular]";
             else throw e;
           }
           break;
@@ -483,10 +674,6 @@ export function formatWithOptions(opts: any, ...args: any[]): string {
   return out;
 }
 
-function formatNumber(n: number): string {
-  return Object.is(n, -0) ? "-0" : String(n);
-}
-
 export function format(...args: any[]): string {
-  return formatWithOptions(undefined, ...args);
+  return formatInner(undefined, ...args);
 }
