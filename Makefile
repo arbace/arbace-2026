@@ -1743,6 +1743,10 @@ js-page: ## JS3: the page of the app in DIR=PATH (its page.edn) built by repr/js
 js-check-page: ## JS3: the page build's check over test/js/web/*: two builds equal, no host name or time, expected.sha256, two negative controls, the printed modules read back by JS1, jsi's strips equal to the mirror's; RECORD=1 writes the records (bin/repr-js check page)
 	bin/repr-js check page $(if $(RECORD),--record)
 
+.PHONY: repr-js-wgsl-check
+repr-js-wgsl-check: ## JS7.6: WGSL read and printed: the crop's own shaders, WA12's and webgpu-samples' sample/**/*.wgsl (fetched by bin/repr-js corpus fetch), each round tripped (:full byte for byte, :lines to the same forms), with test/js/controls-wgsl.txt, against test/js/wgsl-results.edn (bin/repr-js check wgsl)
+	bin/repr-js check wgsl
+
 ## jsi, JavaScript's interpreter (JS4, doc/js/SPEC.md §11; bin/jsi)
 .PHONY: jsi-build jsi-run jsi-selfcheck jsi-check jsi-check-essential jsi-lower-check jsi-ucd-check jsi-ucd-pins jsi-ucd-fetch jsi-cases-gen jsi-aot-own jsi-check-aot jsi-page-check jsi-shim-check jsi-check-aot-essential jsi-program jsi-programs-check
 jsi-build: ## jsi built from its Go forms (go/arbace/js, go/arbace/jsi) by TamaGo's go alone when its key changed; prints its path (bin/jsi build)
@@ -1779,3 +1783,9 @@ jsi-program: ## JS9.5: a JavaScript or TypeScript program DIR=... (DIR/program.e
 	bin/jsi program $(DIR) $(if $(OUT),--out $(OUT))
 jsi-programs-check: ## JS9.5: test/js/programs/'s samples built and run, each judged by its want.out, status and no interpreted function, with test/js/controls-programs.txt, against test/js/programs-results.edn; seconds; RECORD=1 writes it (bin/jsi program --check)
 	bin/jsi program --check $(if $(RECORD),--record)
+
+.PHONY: jsi-idl-check jsi-idl-gen
+jsi-idl-check: ## JS7.5: the WebGPU IDL (go/arbace/js/page/idl/webgpu.ae) equal to the one extracted from gpuweb's pinned tree byte for byte, each source read, printed and read again, every name defined, with its two negative controls (bin/jsi idl check)
+	bin/jsi idl check
+jsi-idl-gen: ## JS7.5: go/arbace/js/page/idl/webgpu.ae generated from gpuweb's pinned spec/index.bs (its <script type=idl> blocks, includes in place) (bin/jsi idl gen)
+	bin/jsi idl gen
