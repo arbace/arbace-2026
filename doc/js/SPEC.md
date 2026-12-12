@@ -2660,7 +2660,16 @@ rounded up to the next half GiB with at least 10% above it:
 | `js-ts` | full | `bin/repr-js check typescript` (14,503 units) | 71 s | 1.19 GB | 1.5 | the same two files (its controls held: 12) |
 | `jsi-ucd` | weekly | `bin/jsi ucd check` | 4.3 s | 0.93 GB | 1 | `{:waived "its control is built in: the tables with U+00C0's decomposition changed must fail NormalizationTest"}`, or the control made a file at JS12 |
 | `js-page` | full | `bin/repr-js check page` | not measured here | | | the page's digests (`expected.sha256`) |
+| `jsi-page` | full (nightly), chain `js-full` | `bin/jsi page --check` (5 rows, 18 controls), `bin/jsi page --samples` (27 rows: 22 `:recorded`, 5 classed; 6 controls), `bin/jsi wasm --check` (112 rows with `engine/scene`; 8 and 4 controls): JS7.8, MEASURED as below | 3.7 + 44.0 + 149.1 = 196.8 s | 1.21 GB (the samples' check) | 1.5 | `test/js/controls-page.txt`, `controls-samples.txt`, `controls-wasm.txt`, `controls-engine.txt` |
+| `jsi-shim` | full (nightly), chain `js-full` | `bin/jsi shim --check` (45 rows, 12 controls): JS7.8 | 11.7 s | 0.42 GB | 0.5 | `test/js/controls-shim.txt`, `test/wasm/controls-js.txt` |
+| `jsi-page-essential` | essential, crops tier | `bin/jsi page --check --essential` (`test/js/essential-page.txt`: page/scene with its 9 controls, js/hello with its 3): JS7.8 | 6.1 s | 1.87 GB | 2 | `test/js/controls-page.txt`, `controls-shim.txt`, `test/wasm/controls-js.txt` (the lines whose subject is listed) |
 | `js-reap-rows` | essential beside `reap` | `bin/repr-js reap-rows --check` (the row branch's: not on this branch, exit 2 here) | | | | `test/js/controls-reap-rows.edn` (the row branch's) |
+
+The three `jsi-*` page rows: MEASURED on the Mac VM (aarch64; 8 CPUs, `GOMAXPROCS=4`, beside three other agents' work, so upper
+bounds), 2026-12-12, 11:51-11:55 UTC, at JS7.8's code (cc69adf2c), each command alone under busybox's `time -v` (wall, peak RSS of
+the largest process), jsi, jsi.wasm, the shim's driver and its Go programs already built (the runs' builds cached by key); `:mem-gib`
+the peak rounded up to the next half GiB with at least 10% above it. The essential step fits the crops tier (under 3 GiB, about a
+minute); the nightly chain `js-full` gains about 3.5 minutes, the wasm check most of it (jsi.wasm's page of 111 runs on wai, 2 min).
 
 The nightly chain `js-full`, one after another: about 19 minutes today on 4 cores (263 + 115 + 468 + 195 + 71 s), with `jsi-aot`
 about 29-31 minutes by shape (JSS62 (a)), within the crop share JSS25 (a) gives (about 35 minutes nightly); on 8 cores about
@@ -3160,7 +3169,7 @@ after JSS69. §16.6 sets them against §15's 6-10 and 4-8 and the clock.
 JS7 and JS8 move **none of the row's cells, nor its maturity or its independence**: the four cells are test262's, QuickJS's,
 TypeScript's and jsi's own cases at read, eval, AOT and print, and no page run enters them (§16.3); completeness stays 100,
 independence stays as it is (the page world's judge is the apps' own statements, no engine; Chromium is the oracle tier's, outside
-independence, JSS34), and maturity stays 80.6 (its missing items are the gate steps, JS12's; JS7.8 measures `jsi-page` and
+independence, JSS34), and maturity stays 80.6 (its missing items are the gate steps, JS12's; JS7.8 measured `jsi-page` and
 `jsi-shim` for JS12's fragment, which lands with the row). The survey's §13.3 lists "the demos' frames" among eval's sources: as a
 `:beside` source on the row branch at JS12, if the row wants them; nothing here depends on it.
 
