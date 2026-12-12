@@ -57,6 +57,10 @@ const ann = client("ann", (ws, m) => {
 });
 await new Promise(r => { const t = setInterval(() => { if (bob) { clearInterval(t); r(); } }, 1); });
 console.log("bob:", (await bob).join(" | "));
+// ann closes once the server has logged bob's close (its handshake ends after bob's client saw it), so the log's order is fixed
+await new Promise(r => {
+  const t = setInterval(() => { if (log.some(l => l.startsWith("close bob"))) { clearInterval(t); r(); } }, 1);
+});
 annWs.close(1000, "done");
 console.log("ann:", (await ann).join(" | "));
 
