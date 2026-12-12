@@ -5,7 +5,7 @@
   :path "arbace/jsi/bun"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
   :files ["aot.go" "cli.go" "godebug.go" "main.go"]
-  :init-order [defaultCaps cliVerbs numbered]
+  :init-order [defaultCaps testName cliVerbs numbered syntaxError]
   :positions :full)
 
 (load "bun/aot")

@@ -556,6 +556,21 @@ let current = null; // the test running (its record)
 let defaultTimeout = 5000;
 let assertionCount = 0;
 
+// runOpts are `bun test`'s options as the driver's command line gives them (go/arbace/jsi/bun's cli.go, JS11.4j), read when a
+// file begins: todo (--todo: a todo test with a body run, its failure shown, its pass a failure), only (--only: .only across
+// every file), bail (--bail[=N]: the run stops after N failures), concurrent (--concurrent), maxConcurrency
+// (--max-concurrency, 0 none), rerunEach (--rerun-each N), retry (--retry N), namePattern (-t: a test's describe names and
+// name joined by spaces matched, the others neither run nor counted), preload (--preload's guest paths: their hooks the
+// run's own) and files (how many test files the run has: the last one's end runs the run's afterAll)
+let runOpts = {};
+// failures: the run's failures so far (tests, and files that did not load), for --bail; bailed: the run stopped
+let failures = 0, bailed = false;
+// runHooks0 are the run's own hooks, those a --preload file registers: beforeAll before the first test file, afterAll after
+// the last, beforeEach and afterEach around every test, outermost (docs/test/lifecycle.mdx's global setup); filesRun counts
+// the test files ended
+const runHooks0 = { beforeAll: [], beforeEach: [], afterEach: [], afterAll: [] };
+let runStarted = false, filesRun = 0;
+
 function matcherContext(isNot, promise) {
   return {
     isNot,
@@ -1890,12 +1905,16 @@ function inCI() {
 
 const ONLY_IN_CI = ".only is disabled in CI environments to prevent accidentally skipping tests. To override, set the environment variable CI=false.";
 
+// OUTSIDE is Bun's error for a test, a describe or a hook registered outside `bun test` (bun_test.test.ts)
+const OUTSIDE = what => "Cannot use " + what + " outside of the test runner. Run \"bun test\" to run tests.";
+
 function addTest(mods, label, a, b) {
   // test.failing needs a test function, unlike test.todo (test-failing.test.ts): checked before where it is called
   if (mods.failing && typeof a !== "function" && typeof b !== "function") throw new TypeError("test.failing expects a function as the second argument");
   if (mods.only && inCI()) throw new Error(ONLY_IN_CI);
   if (current && !collecting) throw new Error("Cannot call test() inside a test. Call it outside the test instead.");
-  if (!file) throw new Error("bun:test: test() called outside a test file's run");
+  if (!file) throw new Error(OUTSIDE("test"));
+  if (file.preload) throw new Error("Cannot use test during preload.");
   let fn = a, opts = b;
   if (typeof a !== "function" && (typeof b === "function")) {
     fn = b;
@@ -1925,7 +1944,12 @@ function addDescribe(mods, label, fn) {
     fn = label;
     label = fn.name;
   }
-  if (!file) throw new Error("bun:test: describe() called outside a test file's run");
+  if (!file) throw new Error(OUTSIDE("describe"));
+  if (file.preload) throw new Error("Cannot use describe during preload.");
+  // an unnamed function for a label (describe.test.ts): Bun's error, the file not loading
+  if (typeof label === "function" && typeof fn === "function" && !label.name) {
+    throw new Error("describe() expects first argument to be a named class, named function, number, or string");
+  }
   if (mods.only && inCI()) throw new Error(ONLY_IN_CI);
   if (current && !collecting) throw new Error("Cannot call describe() inside a test. Call it outside the test instead.");
   const parent = collecting || file.root;
@@ -2072,7 +2096,11 @@ const xdescribe = makeDescribeFn({ ...RUN, mode: "skip" });
 function hook(kind) {
   return (fn, opts) => {
     if (typeof fn !== "function") throw new TypeError(kind + "() expects a function as the first argument");
-    if (!file) throw new Error("bun:test: " + kind + "() called outside a test file's run");
+    if (!file) throw new Error(OUTSIDE(kind + "()"));
+    if (file.preload) {
+      runHooks0[kind].push({ fn, timeout: typeof opts === "number" ? opts : opts && opts.timeout });
+      return;
+    }
     const timeout = typeof opts === "number" ? opts : opts && opts.timeout;
     if (current && !collecting) {
       // afterAll inside a test runs when the test's body ends, before its afterEach hooks (Bun 1.4.5's order)
@@ -2237,6 +2265,11 @@ function report(path, verdict, reason) {
   if (r.length > MAX_REASON) r = r.slice(0, MAX_REASON) + "...";
   host.report(id + "\t" + verdict + "\t" + r);
   file.counts[verdict]++;
+  // --bail: the run stops at its Nth failure (a test's, a file's load), the reporter told by the row PATH > (bail)
+  if (verdict === "fail" && runOpts.bail > 0 && !bailed && path[0] !== "(unhandled error between tests)" && ++failures >= runOpts.bail) {
+    bailed = true;
+    host.report(file.display + " > (bail)\tfail\t" + failures);
+  }
 }
 
 function namesOf(node) {
@@ -2246,15 +2279,28 @@ function namesOf(node) {
 }
 
 // effective: a test's mode in its scopes (skip wins over todo), only and failing inherited
+// (an only inside an only: the nearest one decides, and a describe.only with another only inside runs that one alone,
+// only-inside-only.test.ts); a test -t's pattern does not match is "filtered": neither run nor reported
 function effective(t) {
-  let mode = t.mode, failing = t.failing, only = t.only;
+  let mode = t.mode, failing = t.failing, near = t.only ? t : null;
   for (let s = t.parent; s; s = s.parent) {
     if (s.mode === "skip") mode = "skip";
     else if (s.mode === "todo" && mode !== "skip") mode = "todo";
     failing = failing || s.failing;
-    only = only || s.only;
+    if (!near && s.only) near = s;
   }
-  if (file.hasOnly && !only) mode = "skip";
+  const only = near !== null && (near === t || !near.onlyInside);
+  if ((file.hasOnly || runOpts.only) && !only) mode = "skip";
+  if (runOpts.namePattern !== undefined) {
+    let re;
+    try {
+      re = new RegExp(runOpts.namePattern);
+    } catch {
+      re = null;
+    }
+    const full = namesOf(t.parent).concat([t.name]).join(" ");
+    if (re && !re.test(full)) mode = "filtered";
+  }
   return { mode, failing };
 }
 
@@ -2262,9 +2308,15 @@ function hasTests(scope) {
   return scope.children.some(c => c.kind === "test" || hasTests(c));
 }
 
+// runs: the test runs (a todo one with a body under --todo too)
+function runs(t) {
+  const m = effective(t).mode;
+  return m === "run" || (m === "todo" && runOpts.todo && typeof t.fn === "function");
+}
+
 function runsIn(scope) {
   for (const c of scope.children) {
-    if (c.kind === "test" ? effective(c).mode === "run" : runsIn(c)) return true;
+    if (c.kind === "test" ? runs(c) : runsIn(c)) return true;
   }
   return false;
 }
@@ -2285,7 +2337,8 @@ async function runScope(scope, failure) {
   if (scope.error && !failure) failure = "describe callback threw: " + reasonOf(scope.error);
   // a scope with no test at all still runs its beforeAll and afterAll hooks (test-test.test.ts's "should run beforeAll() &
   // afterAll() even without tests"); one whose tests are all skipped does not
-  const live = !failure && (runsIn(scope) || (!hasTests(scope) && !file.hasOnly));
+  if (bailed) return;
+  const live = !failure && (runsIn(scope) || (!hasTests(scope) && !file.hasOnly && !runOpts.only));
   let afterAllNeeded = false;
   if (live && scope.hooks.beforeAll.length) {
     try {
@@ -2318,6 +2371,7 @@ async function runScope(scope, failure) {
 function eachHooks(t, kind) {
   const chain = [];
   for (let s = t.parent; s; s = s.parent) chain.unshift(s);
+  chain.unshift({ hooks: runHooks0 }); // the run's own (--preload), outermost
   if (kind === "afterEach") chain.reverse();
   const out = [];
   for (const s of chain) {
@@ -2332,11 +2386,18 @@ function eachHooks(t, kind) {
 async function runTest(t, failure, emit = report, park) {
   const path = namesOf(t.parent).concat([t.name]);
   const eff = effective(t);
+  if (bailed || eff.mode === "filtered") return;
   if (eff.mode === "skip") return emit(path, "skip", "");
-  if (eff.mode === "todo") return emit(path, "todo", "");
+  if (eff.mode === "todo" && !(runOpts.todo && typeof t.fn === "function")) return emit(path, "todo", "");
   if (failure) return emit(path, "fail", failure);
-  const attempts = 1 + (t.retry || 0);
-  const runs = 1 + (t.repeats || 0);
+  if (eff.mode === "todo") {
+    // --todo: the todo test's body run once; its failure shown as the todo's, its pass a failure
+    const e = await runOnce(t, path, park);
+    if (e === undefined) return emit(path, "fail", "this test is marked as todo but passes. Remove `.todo` or check that test is correct.");
+    return emit(path, "todo", reasonOf(e));
+  }
+  const attempts = 1 + (t.retry || runOpts.retry || 0);
+  const runs = runOpts.rerunEach > 0 ? runOpts.rerunEach : 1 + (t.repeats || 0);
   let err;
   for (let r = 0; r < runs; r++) {
     for (let a = 0; a < attempts; a++) {
@@ -2372,7 +2433,8 @@ async function runConcurrent(group, failure) {
   const active = new Set();
   const all = [];
   for (let i = 0; i < group.length; i++) {
-    while (active.size >= MAX_CONCURRENCY) await Promise.race(active);
+    const max = runOpts.maxConcurrency === undefined ? MAX_CONCURRENCY : runOpts.maxConcurrency > 0 ? runOpts.maxConcurrency : Infinity;
+    while (active.size >= max) await Promise.race(active);
     let parked;
     const waits = new Promise(r => (parked = r));
     let once = false;
@@ -2395,7 +2457,7 @@ async function runConcurrent(group, failure) {
 // isConcurrent: the test or its nearest scope that says so is concurrent
 function isConcurrent(t) {
   for (let n = t; n; n = n.parent) if (n.concurrent !== undefined) return n.concurrent;
-  return false;
+  return !!runOpts.concurrent; // --concurrent: every test not serial
 }
 
 async function runOnce(t, path, park) {
@@ -2481,12 +2543,14 @@ host.register({
   // beginFile(display, guest, timeout): a new file's collection begins (the report's PATH display; guest its path)
   beginFile(display, guest, timeout) {
     installGlobals();
+    runOpts = globalThis[Symbol.for("arbace.bun.test")] || {};
     host.mockWaits(); // a previous file's tests' pending mock.module calls hold up no later file
     if (typeof timeout === "number" && timeout > 0) defaultTimeout = timeout;
     const dir = guest.slice(0, guest.lastIndexOf("/"));
     const base = guest.slice(guest.lastIndexOf("/") + 1);
     let snaps;
     file = {
+      preload: (runOpts.preload || []).includes(guest),
       display, guest, root: newScope("", null, "run"), hasOnly: false, pending: [], ids: new Map(),
       counts: { pass: 0, fail: 0, skip: 0, todo: 0 }, snapPath: dir + "/__snapshots__/" + base + ".snap", added: new Map(),
       snapshots: () => {
@@ -2500,21 +2564,45 @@ host.register({
     collecting = null;
     current = null;
   },
-  // runFile(loadError, loaded): the file's tests run (none when its load failed); its counts
+  // runFile(loadError, loaded): the file's tests run (none when its load failed); its counts. A --preload file runs no test
+  // (its hooks are the run's own); after the run's last test file, the run's afterAll hooks
   async runFile(loadError, loaded) {
-    if (!loaded) {
-      report(["(load)"], "fail", reasonOf(loadError));
-      for (const t of allTests(file.root)) report(namesOf(t.parent).concat([t.name]), "fail", "the file did not load: " + reasonOf(loadError));
+    if (file.preload) {
+      if (!loaded) report(["(unhandled error between tests)"], "fail", reasonOf(loadError));
       return file.counts;
     }
-    report(["(load)"], "pass", "");
-    for (const p of file.pending) await p;
-    // the file's top-level mock.module calls whose factories are pending: its tests start once each has patched, failed or
-    // been replaced (docs/test/mocks.mdx)
-    for (const p of host.mockWaits()) await p;
-    await runScope(file.root, undefined);
-    if (file.added.size) await writeSnapshots(file);
-    return file.counts;
+    try {
+      if (bailed) return file.counts;
+      if (!loaded) {
+        report(["(load)"], "fail", reasonOf(loadError));
+        for (const t of allTests(file.root)) report(namesOf(t.parent).concat([t.name]), "fail", "the file did not load: " + reasonOf(loadError));
+        return file.counts;
+      }
+      report(["(load)"], "pass", "");
+      for (const p of file.pending) await p;
+      // the file's top-level mock.module calls whose factories are pending: its tests start once each has patched, failed or
+      // been replaced (docs/test/mocks.mdx)
+      for (const p of host.mockWaits()) await p;
+      if (!runStarted) {
+        runStarted = true;
+        try {
+          await runHooks(runHooks0.beforeAll, "beforeAll hook");
+        } catch (e) {
+          report(["(unhandled error between tests)"], "fail", reasonOf(e));
+        }
+      }
+      await runScope(file.root, undefined);
+      if (file.added.size) await writeSnapshots(file);
+      return file.counts;
+    } finally {
+      if (++filesRun === runOpts.files && runStarted && runHooks0.afterAll.length) {
+        try {
+          await runHooks(runHooks0.afterAll, "afterAll hook");
+        } catch (e) {
+          report(["(unhandled error between tests)"], "fail", reasonOf(e));
+        }
+      }
+    }
   },
   // uncaught(err): an error no one caught (a timer's callback, a rejection no one handled) fails the running test, else
   // the file's line for errors between tests
