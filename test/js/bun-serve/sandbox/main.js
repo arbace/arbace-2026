@@ -1,6 +1,6 @@
 // The sandbox's network (doc/js/SPEC.md §17.4, JSS75 (a)): servers bind the loopback alone (an unspecified address taken
 // as the loopback, another address refused), and fetch, Bun.connect and WebSocket reach only 127.0.0.1, ::1 and
-// localhost; node:http and node:net stay refused by name (later parts); every refusal is made before any connection, and nothing here leaves the host. TLS is not provided yet.
+// localhost; node:http stays refused by name and node:net imports with exports that refuse when called (JS10.3's; later parts); every refusal is made before any connection, and nothing here leaves the host. TLS is not provided yet.
 const show = async (what, f) => {
   try { const v = await f(); console.log(what + ": ok", v === undefined ? "" : v); }
   catch (e) { console.log(what + ": refused, " + e.name + " " + e.code); }
@@ -26,7 +26,7 @@ await new Promise(resolve => {
   ws.onclose = e => { console.log("WebSocket 192.0.2.1: closed", e.code); resolve(); };
 });
 await show("node:http", () => import("node:http"));
-await show("node:net", () => import("node:net"));
+await show("node:net", () => import("node:net").then(net => net.createServer()));
 const bun = await import("bun");
 console.log("the module bun:", bun.serve === Bun.serve, bun.default === Bun, typeof bun.listen, typeof bun.connect);
 await any.stop();

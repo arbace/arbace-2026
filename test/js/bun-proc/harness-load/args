@@ -1,0 +1,1 @@
+--mount /bun/test/arbace=. --cwd /bun/test/arbace main.ts
