@@ -330,3 +330,12 @@ _control/ttywrap-hash-length own/bun-tty-wrap layer-replace bun/hash.ts seed:%20
 _control/ttywrap-plural-one own/bun-tty-wrap layer-replace internal/intl.ts int%20===%20"1"%20&&%20frac%20===%20undefined%20? int%20===%20"2"%20&&%20frac%20===%20undefined%20?
 _control/ttywrap-round-half own/bun-tty-wrap layer-replace internal/intl.ts d.frac.charCodeAt(f)%20>=%200x35 d.frac.charCodeAt(f)%20>%200x35
 _check/ttywrap-self own/bun-tty-wrap self
+# JS11.4m (Bun.FetchSession, wss:, a client's hang-up in Bun.serve, test/js/own/bun-fetch-session): fetch-session-shared, every
+# session's connections kept in plain fetch's pool (the Bun host's fault fetch-session-shared: two sessions and plain fetch share
+# one connection, close() closes none of a session's own). Must fail.
+_control/fetch-session-shared own/bun-fetch-session fault fetch-session-shared
+_check/fetch-session-self own/bun-fetch-session self
+# JS11.4n (bunfig.toml's [test] preload in the test verb and bun test, own/bun-preload): preload-failure-ignored, the test files
+# loaded and run after a preload that threw (the driver's fault: Bun loads no test file then, each failing with the preload's error)
+_control/preload-failure-ignored own/bun-preload fault preload-failure-ignored
+_check/preload-self own/bun-preload self

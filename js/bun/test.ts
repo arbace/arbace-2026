@@ -570,6 +570,10 @@ let failures = 0, bailed = false;
 // the test files ended
 const runHooks0 = { beforeAll: [], beforeEach: [], afterEach: [], afterAll: [] };
 let runStarted = false, filesRun = 0;
+// preloadFailed: a preload of the run did not load (JS11.4n), preloadError its error: as in Bun's test command, no test file
+// of the run is loaded then, each failing to load with that error (Bun loads the preloads again before each file, and fails it
+// with them)
+let preloadFailed = false, preloadError;
 
 function matcherContext(isNot, promise) {
   return {
@@ -2811,7 +2815,7 @@ function installGlobals() {
   set("setDefaultTimeout", setDefaultTimeout);
 }
 
-host.register({
+const api = {
   // deepMatch(subset, value): Bun.deepMatch, toMatchObject's rule (the value holds every key of the subset, equal by it)
   deepMatch(subset, value) {
     return subsetEquals(value, subset);
@@ -2843,10 +2847,16 @@ host.register({
     current = null;
   },
   // runFile(loadError, loaded): the file's tests run (none when its load failed); its counts. A --preload file runs no test
-  // (its hooks are the run's own); after the run's last test file, the run's afterAll hooks
+  // (its hooks are the run's own); after the run's last test file, the run's afterAll hooks. A preload that did not load
+  // (JS11.4n): its error kept, the options told (preloadFailed, and unloaded, preloadFailedFile), no line of its own
   async runFile(loadError, loaded) {
     if (file.preload) {
-      if (!loaded) report(["(unhandled error between tests)"], "fail", reasonOf(loadError));
+      if (!loaded && !preloadFailed) {
+        preloadFailed = true;
+        preloadError = loadError;
+        runOpts.preloadFailed = true;
+        runOpts.unloaded = preloadFailedFile;
+      }
       return file.counts;
     }
     try {
@@ -2908,7 +2918,17 @@ host.register({
     }
     return false;
   },
-});
+};
+host.register(api);
+
+// preloadFailedFile(display, guest): a test file of a run whose preload did not load (JS11.4n): as in Bun's test command, the
+// file is not loaded, and its load fails with the preload's error (each file of the run alike); the driver calls it, through
+// the options' unloaded, in place of loading the file
+function preloadFailedFile(display, guest) {
+  api.beginFile(display, guest);
+  if (!bailed) report(["(load)"], "fail", reasonOf(preloadError));
+  filesRun++;
+}
 
 export {
   describe, test, test as it, xdescribe, xtest, xtest as xit, expect, beforeAll, beforeEach, afterAll, afterEach,
