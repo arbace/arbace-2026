@@ -17,3 +17,10 @@ _control/test-snapshot-one-byte	replace-text	__snapshots__/snapshots.test.ts.sna
 _control/test-failing-that-passes	replace-text	modifiers.test.ts	() => { expect(1).toBe(2); }	() => { expect(1).toBe(1); }	modifiers.test.ts > failing that fails passes
 _control/test-other-report	other-report	failures.test.ts > failures > toBe	failures.test.ts > failures > toHaveLength
 _check/test-self	self	failures.test.ts > failures > toBe
+# JS10.8 (bun:sqlite): `sqlite-fault NAME`: the sqlite sample run with the glue's deliberate error NAME (JSI_BUN_SQLITE_FAULT:
+# get-last, a get that returns the last row; safe-ignored, safeIntegers ignored): must fail; `sqlite-self`: the sample as it
+# is, its scratch mount made as the rows' are.
+_control/sqlite-get-last sqlite/basics sqlite-fault get-last
+_control/sqlite-safe-ignored sqlite/bigint sqlite-fault safe-ignored
+_check/sqlite-basics-self sqlite/basics sqlite-self
+_check/sqlite-files-self sqlite/files sqlite-self

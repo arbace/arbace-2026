@@ -1,0 +1,97 @@
+(in-ns 'go.arbace.js.bun) ^{:go/comments [[3 1 "// The host's seam for builtin modules provided by packages beside it (doc/js/SPEC.md §17.4's layout, JS10.8): a package"] [4 1 "// that only the Bun driver links (arbace/js/bun/sqlite, which links ci and arbace/clib) registers its builtin by name, and"] [5 1 "// the registry (builtin.go) consults it after its own; the helpers such a package needs of the host are exported here."] [13 1 "// Builtin makes a registered builtin module's exports: the names and values an import sees (\"default\" among them), and"] [14 1 "// the value require gives (nil: the default's)."] [22 1 "// RegisterBuiltin provides the builtin module name (a name resolution recognizes, as \"bun:sqlite\"); a package's init"] [23 1 "// calls it."] [28 1 "// registeredFor is the registered builtin's exports (nil: none registered), require's value kept aside."] [46 1 "// requiredValue is require's value of a registered builtin whose exports are made (nil: the default's)."] [51 1 "// ErrorWith is a new Error of the kind with the message and, when code is not \"\", its code property."] [56 1 "// Str is v's ToString as a Go string (\"\" with the exception pending)."] [61 1 "// HostFile is the host's path of the guest path g (relative to the working directory), whether its mount is"] [62 1 "// read-only, and ok false outside every mount (or a link out of it)."] [74 1 "// GuestPath is the guest path g made absolute against the working directory."] [82 1 "// EvalScript evaluates src as a script named name and gives its completion value (nil with the exception pending)."]] :go/pos {:name [1 9] :package [1 1]} :go/semis []} (go/file "ext.go" :imports [
+
+    ;; The host's seam for builtin modules provided by packages beside it (doc/js/SPEC.md §17.4's layout, JS10.8): a package
+    ;; that only the Bun driver links (arbace/js/bun/sqlite, which links ci and arbace/clib) registers its builtin by name, and
+    ;; the registry (builtin.go) consults it after its own; the helpers such a package needs of the host are exported here.
+
+
+    ^{:go/apos {1 [8 2]} :go/pos {:lparen [7 8] :rparen [11 1] :tok-pos [7 1]}} [path "path"]
+
+    ^{:go/apos {1 [10 2]}} [rt "arbace/js/rt"]])
+
+
+
+
+^{:go/pos {:doc [13 1] :tok-pos [15 1]}} (go/type ^{:go/pos {:name-pos [15 6]}} Builtin "Builtin makes a registered builtin module's exports: the names and values an import sees (\"default\" among them), and\nthe value require gives (nil: the default's).\n" ^{:go/pos {:func [15 14]}} (func ^{:go/pos {:closing [15 40] :opening [15 18]}} [^{:tag ^{:go/pos {:star [15 21]}} (* ^{:go/pos {:name-pos [15 22]}} Host) :go/pos {:name-pos [15 19]}} h ^{:tag ^{:go/pos {:star [15 31]}} (* ^{:go/pos {:dot [15 34] :name-pos [15 35] :x-pos [15 32]}} rt/Agent) :go/pos {:name-pos [15 28]}} ag] ^{:go/pos {:closing [15 93] :opening [15 42]}} [^{:tag ^{:go/pos {:lbrack [15 49]}} (slice ^{:go/pos {:name-pos [15 51]}} string) :go/pos {:name-pos [15 43]}} names ^{:tag ^{:go/pos {:lbrack [15 64]}} (slice ^{:go/pos {:dot [15 68] :name-pos [15 69] :x-pos [15 66]}} rt/Value) :go/pos {:name-pos [15 59]}} vals ^{:tag ^{:go/pos {:dot [15 87] :name-pos [15 88] :x-pos [15 85]}} rt/Value :go/pos {:name-pos [15 76]}} required]))
+
+^{:go/pos {:lparen [17 5] :rparen [20 1] :tok-pos [17 1]}} (go/var
+  [^{:go/pos {:name-pos [18 2]}} registered ^{:go/pos {:lbrace [18 33] :rbrace [18 34]}} (lit ^{:go/pos {:map [18 15]}} (map ^{:go/pos {:name-pos [18 19]}} string ^{:go/pos {:name-pos [18 26]}} Builtin))]
+  [^{:go/pos {:name-pos [19 2]}} required ^{:go/pos {:lbrace [19 44] :rbrace [19 45]}} (lit ^{:go/pos {:map [19 15]}} (map ^{:go/pos {:star [19 19]}} (* ^{:go/pos {:name-pos [19 20]}} Host) ^{:go/pos {:map [19 25]}} (map ^{:go/pos {:name-pos [19 29]}} string ^{:go/pos {:dot [19 38] :name-pos [19 39] :x-pos [19 36]}} rt/Value)))])
+
+
+
+
+^{:go/pos {:doc [22 1] :func [24 1] :lbrace [24 46] :rbrace [26 1]}} (go/func ^{:go/pos {:name-pos [24 6]}} RegisterBuiltin "RegisterBuiltin provides the builtin module name (a name resolution recognizes, as \"bun:sqlite\"); a package's init\ncalls it.\n" ^{:go/pos {:closing [24 44] :opening [24 21]}} [^{:tag ^{:go/pos {:name-pos [24 27]}} string :go/pos {:name-pos [24 22]}} name ^{:tag ^{:go/pos {:name-pos [24 37]}} Builtin :go/pos {:name-pos [24 35]}} b]
+  ^{:go/pos {:lbrack [25 12] :rbrack [25 17] :tok-pos [25 19]}} (aset ^{:go/pos {:name-pos [25 2]}} registered ^{:go/pos {:name-pos [25 13]}} name ^{:go/pos {:name-pos [25 21]}} b))
+
+
+
+^{:go/pos {:doc [28 1] :func [29 1] :lbrace [29 48] :rbrace [44 1] :return [34 2]}} (go/func ^{:go/pos {:name-pos [29 6]}} registeredFor "registeredFor is the registered builtin's exports (nil: none registered), require's value kept aside.\n" ^{:tag ^{:go/pos {:name-pos [29 33]}} builtinExports :go/pos {:closing [29 31] :opening [29 19]}} [^{:tag ^{:go/pos {:name-pos [29 25]}} string :go/pos {:name-pos [29 20]}} name]
+  (let [^{:go/pos {:name-pos [30 2] :tok-pos [30 4]}} b ^{:go/pos {:lbrack [30 17] :rbrack [30 22]}} (aget ^{:go/pos {:name-pos [30 7]}} registered ^{:go/pos {:name-pos [30 18]}} name)]
+    ^{:go/pos {:if [31 2] :lbrace [31 14] :rbrace [33 2]}} (when ^{:go/apos {2 [31 10]} :go/pos {:op-pos [31 7]}} (== ^{:go/pos {:name-pos [31 5]}} b nil)
+      ^{:go/apos {1 [32 10]} :go/pos {:return [32 3]}} (return nil))
+
+    ^{:go/pos {:func [34 9] :lbrace [34 62] :rbrace [43 2]}} (fn ^{:go/pos {:closing [34 37] :opening [34 13]}} [^{:tag ^{:go/pos {:star [34 16]}} (* ^{:go/pos {:name-pos [34 17]}} loader) :go/pos {:name-pos [34 14]}} l ^{:tag ^{:go/pos {:star [34 28]}} (* ^{:go/pos {:dot [34 31] :name-pos [34 32] :x-pos [34 29]}} rt/Agent) :go/pos {:name-pos [34 25]}} ag] :results ^{:go/pos {:closing [34 60] :opening [34 39]}} [^{:go/pos {:lbrack [34 40]}} (slice ^{:go/pos {:name-pos [34 42]}} string) ^{:go/pos {:lbrack [34 50]}} (slice ^{:go/pos {:dot [34 54] :name-pos [34 55] :x-pos [34 52]}} rt/Value)]
+      (let [^{:go/pos {:tok-pos [35 20]}} (values ^{:go/pos {:name-pos [35 3]}} names ^{:go/pos {:name-pos [35 10]}} vals ^{:go/pos {:name-pos [35 16]}} req) ^{:go/pos {:lparen [35 24] :rparen [35 32]}} (^{:go/pos {:name-pos [35 23]}} b ^{:go/pos {:dot [35 26] :name-pos [35 27]}} (.-h ^{:go/pos {:name-pos [35 25]}} l) ^{:go/pos {:name-pos [35 30]}} ag)]
+        ^{:go/pos {:if [36 3] :lbrace [36 17] :rbrace [41 3]}} (when ^{:go/apos {2 [36 13]} :go/pos {:op-pos [36 10]}} (!= ^{:go/pos {:name-pos [36 6]}} req nil)
+          ^{:go/pos {:if [37 4] :lbrace [37 28] :rbrace [39 4]}} (when ^{:go/apos {2 [37 24]} :go/pos {:op-pos [37 21]}} (== ^{:go/pos {:lbrack [37 15] :rbrack [37 19]}} (aget ^{:go/pos {:name-pos [37 7]}} required ^{:go/pos {:dot [37 17] :name-pos [37 18]}} (.-h ^{:go/pos {:name-pos [37 16]}} l)) nil)
+            ^{:go/pos {:lbrack [38 13] :rbrack [38 17] :tok-pos [38 19]}} (aset ^{:go/pos {:name-pos [38 5]}} required ^{:go/pos {:dot [38 15] :name-pos [38 16]}} (.-h ^{:go/pos {:name-pos [38 14]}} l) ^{:go/pos {:lbrace [38 40] :rbrace [38 41]}} (lit ^{:go/pos {:map [38 21]}} (map ^{:go/pos {:name-pos [38 25]}} string ^{:go/pos {:dot [38 34] :name-pos [38 35] :x-pos [38 32]}} rt/Value))))
+
+          ^{:go/pos {:lbrack [40 17] :rbrack [40 22] :tok-pos [40 24]}} (aset ^{:go/pos {:lbrack [40 12] :rbrack [40 16]}} (aget ^{:go/pos {:name-pos [40 4]}} required ^{:go/pos {:dot [40 14] :name-pos [40 15]}} (.-h ^{:go/pos {:name-pos [40 13]}} l)) ^{:go/pos {:name-pos [40 18]}} name ^{:go/pos {:name-pos [40 26]}} req))
+
+        ^{:go/pos {:return [42 3]}} (return ^{:go/pos {:name-pos [42 10]}} names ^{:go/pos {:name-pos [42 17]}} vals)))))
+
+
+
+
+^{:go/pos {:doc [46 1] :func [47 1] :lbrace [47 54] :rbrace [49 1] :return [48 2]}} (go/method ^{:go/pos {:name-pos [47 18]}} requiredValue "requiredValue is require's value of a registered builtin whose exports are made (nil: the default's).\n" ^{:tag ^{:go/pos {:dot [47 47] :name-pos [47 48] :x-pos [47 45]}} rt/Value :go/pos {:closing [47 43] :opening [47 31] :recv-closing [47 16] :recv-opening [47 6]}} [^{:tag ^{:go/pos {:star [47 9]}} (* ^{:go/pos {:name-pos [47 10]}} loader) :go/pos {:name-pos [47 7]}} l ^{:tag ^{:go/pos {:name-pos [47 37]}} string :go/pos {:name-pos [47 32]}} name]
+  ^{:go/pos {:lbrack [48 22] :rbrack [48 27]}} (aget ^{:go/pos {:lbrack [48 17] :rbrack [48 21]}} (aget ^{:go/pos {:name-pos [48 9]}} required ^{:go/pos {:dot [48 19] :name-pos [48 20]}} (.-h ^{:go/pos {:name-pos [48 18]}} l)) ^{:go/pos {:name-pos [48 23]}} name))
+
+
+
+^{:go/pos {:doc [51 1] :func [52 1] :lbrace [52 73] :rbrace [54 1] :return [53 2]}} (go/method ^{:go/pos {:name-pos [52 16]}} ErrorWith "ErrorWith is a new Error of the kind with the message and, when code is not \"\", its code property.\n" ^{:tag ^{:go/pos {:dot [52 65] :name-pos [52 66] :x-pos [52 63]}} rt/Object :go/pos {:closing [52 61] :opening [52 25] :recv-closing [52 14] :recv-opening [52 6]}} [^{:tag ^{:go/pos {:star [52 9]}} (* ^{:go/pos {:name-pos [52 10]}} Host) :go/pos {:name-pos [52 7]}} h ^{:tag ^{:go/pos {:dot [52 33] :name-pos [52 34] :x-pos [52 31]}} rt/ErrorKind :go/pos {:name-pos [52 26]}} kind ^{:tag ^{:go/pos {:name-pos [52 55]}} string :go/pos {:name-pos [52 45]}} msg ^{:tag ^{:go/pos {:name-pos [52 55]}} string :go/pos {:name-pos [52 50]}} code]
+  ^{:go/pos {:dot [53 10] :lparen [53 20] :name-pos [53 11] :rparen [53 36]}} (.errorWith ^{:go/pos {:name-pos [53 9]}} h ^{:go/pos {:name-pos [53 21]}} kind ^{:go/pos {:name-pos [53 27]}} msg ^{:go/pos {:name-pos [53 32]}} code))
+
+
+
+^{:go/pos {:doc [56 1] :func [57 1] :lbrace [57 39] :rbrace [59 1] :return [58 2]}} (go/method ^{:go/pos {:name-pos [57 16]}} Str "Str is v's ToString as a Go string (\"\" with the exception pending).\n" ^{:tag ^{:go/pos {:name-pos [57 32]}} string :go/pos {:closing [57 30] :opening [57 19] :recv-closing [57 14] :recv-opening [57 6]}} [^{:tag ^{:go/pos {:star [57 9]}} (* ^{:go/pos {:name-pos [57 10]}} Host) :go/pos {:name-pos [57 7]}} h ^{:tag ^{:go/pos {:dot [57 24] :name-pos [57 25] :x-pos [57 22]}} rt/Value :go/pos {:name-pos [57 20]}} v]
+  ^{:go/pos {:dot [58 10] :lparen [58 14] :name-pos [58 11] :rparen [58 16]}} (.str ^{:go/pos {:name-pos [58 9]}} h ^{:go/pos {:name-pos [58 15]}} v))
+
+
+
+
+^{:go/pos {:doc [61 1] :func [63 1] :lbrace [63 71] :rbrace [72 1]}} (go/method ^{:go/pos {:name-pos [63 16]}} HostFile "HostFile is the host's path of the guest path g (relative to the working directory), whether its mount is\nread-only, and ok false outside every mount (or a link out of it).\n" ^{:go/pos {:closing [63 33] :opening [63 24] :recv-closing [63 14] :recv-opening [63 6]}} [^{:tag ^{:go/pos {:star [63 9]}} (* ^{:go/pos {:name-pos [63 10]}} Host) :go/pos {:name-pos [63 7]}} h ^{:tag ^{:go/pos {:name-pos [63 27]}} string :go/pos {:name-pos [63 25]}} g] :results ^{:go/pos {:closing [63 69] :opening [63 35]}} [^{:tag ^{:go/pos {:name-pos [63 45]}} string :go/pos {:name-pos [63 36]}} hostPath ^{:tag ^{:go/pos {:name-pos [63 56]}} bool :go/pos {:name-pos [63 53]}} ro ^{:tag ^{:go/pos {:name-pos [63 65]}} bool :go/pos {:name-pos [63 62]}} ok]
+  ^{:go/pos {:if [64 2] :lbrace [64 20] :rbrace [66 2]}} (when ^{:go/pos {:op-pos [64 5]}} (not ^{:go/pos {:lparen [64 16] :rparen [64 18]}} (^{:go/pos {:dot [64 10] :name-pos [64 11] :x-pos [64 6]}} path/IsAbs ^{:go/pos {:name-pos [64 17]}} g))
+    ^{:go/pos {:tok-pos [65 5]}} (set! ^{:go/pos {:name-pos [65 3]}} g ^{:go/pos {:lparen [65 16] :rparen [65 25]}} (^{:go/pos {:dot [65 11] :name-pos [65 12] :x-pos [65 7]}} path/Join ^{:go/pos {:dot [65 18] :name-pos [65 19]}} (.-Cwd ^{:go/pos {:name-pos [65 17]}} h) ^{:go/pos {:name-pos [65 24]}} g)))
+
+  (let [^{:go/pos {:tok-pos [67 12]}} (values ^{:go/pos {:name-pos [67 2]}} hp ^{:go/pos {:name-pos [67 6]}} m ^:assign ^{:go/pos {:name-pos [67 9]}} ok) ^{:go/pos {:dot [67 16] :lparen [67 25] :name-pos [67 17] :rparen [67 27]}} (.hostPath ^{:go/pos {:name-pos [67 15]}} h ^{:go/pos {:name-pos [67 26]}} g)]
+    ^{:go/pos {:if [68 2] :lbrace [68 9] :rbrace [70 2]}} (when ^{:go/pos {:op-pos [68 5]}} (not ^{:go/pos {:name-pos [68 6]}} ok)
+      ^{:go/apos {1 [69 10] 2 [69 14] 3 [69 21]} :go/pos {:return [69 3]}} (return "" false false))
+
+    ^{:go/apos {3 [71 19]} :go/pos {:return [71 2]}} (return ^{:go/pos {:name-pos [71 9]}} hp ^{:go/pos {:dot [71 14] :name-pos [71 15]}} (.-RO ^{:go/pos {:name-pos [71 13]}} m) true)))
+
+
+
+^{:go/pos {:doc [74 1] :func [75 1] :lbrace [75 43] :rbrace [80 1] :return [79 2]}} (go/method ^{:go/pos {:name-pos [75 16]}} GuestPath "GuestPath is the guest path g made absolute against the working directory.\n" ^{:tag ^{:go/pos {:name-pos [75 36]}} string :go/pos {:closing [75 34] :opening [75 25] :recv-closing [75 14] :recv-opening [75 6]}} [^{:tag ^{:go/pos {:star [75 9]}} (* ^{:go/pos {:name-pos [75 10]}} Host) :go/pos {:name-pos [75 7]}} h ^{:tag ^{:go/pos {:name-pos [75 28]}} string :go/pos {:name-pos [75 26]}} g]
+  ^{:go/pos {:if [76 2] :lbrace [76 20] :rbrace [78 2]}} (when ^{:go/pos {:op-pos [76 5]}} (not ^{:go/pos {:lparen [76 16] :rparen [76 18]}} (^{:go/pos {:dot [76 10] :name-pos [76 11] :x-pos [76 6]}} path/IsAbs ^{:go/pos {:name-pos [76 17]}} g))
+    ^{:go/pos {:tok-pos [77 5]}} (set! ^{:go/pos {:name-pos [77 3]}} g ^{:go/pos {:lparen [77 16] :rparen [77 25]}} (^{:go/pos {:dot [77 11] :name-pos [77 12] :x-pos [77 7]}} path/Join ^{:go/pos {:dot [77 18] :name-pos [77 19]}} (.-Cwd ^{:go/pos {:name-pos [77 17]}} h) ^{:go/pos {:name-pos [77 24]}} g)))
+
+  ^{:go/pos {:lparen [79 19] :rparen [79 21]}} (^{:go/pos {:dot [79 13] :name-pos [79 14] :x-pos [79 9]}} path/Clean ^{:go/pos {:name-pos [79 20]}} g))
+
+
+
+^{:go/pos {:doc [82 1] :func [83 1] :lbrace [83 54] :rbrace [98 1] :return [97 2]}} (go/method ^{:go/pos {:name-pos [83 16]}} EvalScript "EvalScript evaluates src as a script named name and gives its completion value (nil with the exception pending).\n" ^{:tag ^{:go/pos {:dot [83 47] :name-pos [83 48] :x-pos [83 45]}} rt/Value :go/pos {:closing [83 43] :opening [83 26] :recv-closing [83 14] :recv-opening [83 6]}} [^{:tag ^{:go/pos {:star [83 9]}} (* ^{:go/pos {:name-pos [83 10]}} Host) :go/pos {:name-pos [83 7]}} h ^{:tag ^{:go/pos {:name-pos [83 37]}} string :go/pos {:name-pos [83 27]}} name ^{:tag ^{:go/pos {:name-pos [83 37]}} string :go/pos {:name-pos [83 33]}} src]
+  (let [^{:go/pos {:name-pos [84 2] :tok-pos [84 5]}} ag ^{:go/pos {:dot [84 9] :name-pos [84 10]}} (.-ag ^{:go/pos {:name-pos [84 8]}} h)
+      ^{:go/pos {:name-pos [85 2] :tok-pos [85 5]}} uc ^{:go/apos {5 [85 36] 6 [85 43]} :go/pos {:dot [85 12] :lparen [85 20] :name-pos [85 13] :rparen [85 48]}} (.compile ^{:go/pos {:dot [85 9] :name-pos [85 10]}} (.-ld ^{:go/pos {:name-pos [85 8]}} h) ^{:go/pos {:name-pos [85 21]}} ag ^{:go/pos {:name-pos [85 25]}} name ^{:go/pos {:name-pos [85 31]}} src false false)]
+    ^{:go/pos {:if [86 2] :lbrace [86 15] :rbrace [88 2]}} (when ^{:go/apos {2 [86 11]} :go/pos {:op-pos [86 8]}} (== ^{:go/pos {:name-pos [86 5]}} uc nil)
+      ^{:go/apos {1 [87 10]} :go/pos {:return [87 3]}} (return nil))
+
+    (let [^{:go/pos {:name-pos [89 2] :tok-pos [89 4]}} o ^{:go/pos {:lparen [89 26] :rparen [89 33]}} (^{:go/pos {:dot [89 9] :name-pos [89 10] :x-pos [89 7]}} rt/ScriptEvaluation ^{:go/pos {:name-pos [89 27]}} ag ^{:go/pos {:name-pos [89 31]}} uc)]
+      ^{:go/pos {:if [90 2] :lbrace [90 20] :rbrace [92 2]}} (when ^{:go/apos {2 [90 16]} :go/pos {:op-pos [90 13]}} (!= ^{:go/pos {:dot [90 6] :name-pos [90 7]}} (.-Abort ^{:go/pos {:name-pos [90 5]}} o) nil)
+        ^{:go/pos {:lparen [91 8] :rparen [91 16]}} (^{:go/pos {:name-pos [91 3]}} panic ^{:go/pos {:dot [91 10] :name-pos [91 11]}} (.-Abort ^{:go/pos {:name-pos [91 9]}} o)))
+
+      ^{:go/pos {:if [93 2] :lbrace [93 13] :rbrace [96 2]}} (when ^{:go/pos {:dot [93 6] :name-pos [93 7]}} (.-Threw ^{:go/pos {:name-pos [93 5]}} o)
+        ^{:go/pos {:dot [94 5] :lparen [94 16] :name-pos [94 6] :rparen [94 25]}} (.ThrowValue ^{:go/pos {:name-pos [94 3]}} ag ^{:go/pos {:dot [94 18] :name-pos [94 19]}} (.-Thrown ^{:go/pos {:name-pos [94 17]}} o))
+        ^{:go/apos {1 [95 10]} :go/pos {:return [95 3]}} (return nil))
+
+      ^{:go/pos {:dot [97 10] :name-pos [97 11]}} (.-Value ^{:go/pos {:name-pos [97 9]}} o))))
