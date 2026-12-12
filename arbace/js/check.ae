@@ -26,8 +26,8 @@
             machine), each run judged as eval judges it, then by the AOT rule: a run eval passes with a function of a unit
             known at build entered on the machine (interp-static > 0) fails, \"interpreted: N functions of UNIT\"; the controls
             likewise, with the mode as-interpreted (its own run with the units left on the machine, judged as planned) and
-            WORK/aot-ctl.tsv's rows (ID HELD REASON: the own cases' controls, judged by aot.bash); CLASSES' entries {:id ID
-            :eval true} are the eval level's classes of that ID (test/js/divergences-eval.edn beside it); every row whose
+            WORK/aot-ctl.tsv's rows (ID HELD REASON: the own cases' controls, judged by aot.bash); CLASSES' entries written
+            whole, one of an eval class's ID equal to it (test/js/divergences-eval.edn beside it); every row whose
             result or reason differs from the eval record (test/js/check-eval.edn) listed in WORK/differ-eval.txt.
 
   No engine: the cases' verdicts are their own, jsi's outcomes the only run."
@@ -289,14 +289,17 @@
        "[\n" (apply str (for [r rows] (str (pr-str r) "\n"))) "]\n"))
 
 (defn- aot-classes
-  "the AOT level's classes (JS9.3): CLASSES' entries, an {:id ID :eval true} the eval level's class of that ID
-  (divergences-eval.edn beside CLASSES)"
+  "the AOT level's classes (JS9.3): CLASSES' entries, each written whole (bin/reap's cell reads the file alone); one whose ID
+  is a class of the eval level (divergences-eval.edn beside CLASSES) must equal it, its :match compared as text"
   [path]
   (let [eval-path (str (.getParent (java.io.File. ^String path)) "/divergences-eval.edn")
-        ev (into {} (for [c (classes-of eval-path)] [(:id c) c]))]
+        as-text (fn [c] (update c :match #(mapv str %)))
+        ev (into {} (for [c (classes-of eval-path)] [(:id c) (as-text c)]))]
     (vec (for [c (classes-of path)]
-           (if (:eval c)
-             (or (ev (:id c)) (throw (ex-info (str "no eval class " (:id c)) {})))
+           (if-let [e (ev (:id c))]
+             (if (= e (as-text c))
+               c
+               (throw (ex-info (str "the AOT class " (:id c) " differs from the eval level's of its ID") {})))
              c)))))
 
 (defn- aot-record-text [rows excluded included]
