@@ -88,5 +88,6 @@ export class AbortError extends Error {
     super(message, options);
     this.code = "ABORT_ERR";
     this.name = "AbortError";
+    if (options !== undefined && options !== null && "cause" in options) this.cause = options.cause;
   }
 }

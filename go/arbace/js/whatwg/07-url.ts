@@ -301,16 +301,71 @@ function punycodeEncode(input: string): string {
   return out;
 }
 
+// UTS #46's mapping, as far as the code points it ignores, folds (NFKC and case) and refuses outright: the full
+// status table is not carried (a gap, recorded in the notes); labels of the ACE form are decoded and judged.
+const idnaIgnored = /[\u00ad\u034f\u180b-\u180f\u200b\u2060\ufe00-\ufe0f\ufeff]/g;
+const idnaDisallowed = /[\u0080-\u009f\u200c\u200d\u2028\u2029\ufdd0-\ufdef\ufff9-\uffff\ud800-\udfff]|[\u{1fffe}\u{1ffff}\u{2fffe}\u{2ffff}\u{3fffe}\u{3ffff}\u{4fffe}\u{4ffff}\u{5fffe}\u{5ffff}\u{6fffe}\u{6ffff}\u{7fffe}\u{7ffff}\u{8fffe}\u{8ffff}\u{9fffe}\u{9ffff}\u{afffe}\u{affff}\u{bfffe}\u{bffff}\u{cfffe}\u{cffff}\u{dfffe}\u{dffff}\u{efffe}\u{effff}\u{ffffe}\u{fffff}\u{10fffe}\u{10ffff}]/u;
+
+function punycodeDecode(input: string): string | null {
+  const base = 36, tMin = 1, tMax = 26, skew = 38, damp = 700;
+  const out: number[] = [];
+  let b = input.lastIndexOf("-");
+  if (b < 0) b = 0;
+  for (let j = 0; j < b; j++) {
+    if (input.charCodeAt(j) >= 0x80) return null;
+    out.push(input.charCodeAt(j));
+  }
+  let n = 128, i = 0, bias = 72;
+  for (let idx = b > 0 ? b + 1 : 0; idx < input.length; ) {
+    const oldi = i;
+    for (let w = 1, k = base; ; k += base) {
+      if (idx >= input.length) return null;
+      const c = input.charCodeAt(idx++);
+      const digit = c - 48 < 10 && c >= 48 ? c - 22 : c - 65 < 26 && c >= 65 ? c - 65 : c - 97 < 26 && c >= 97 ? c - 97 : base;
+      if (digit >= base) return null;
+      i += digit * w;
+      if (i > 0x7fffffff) return null;
+      const t = k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias;
+      if (digit < t) break;
+      w *= base - t;
+      if (w > 0x7fffffff) return null;
+    }
+    const len = out.length + 1;
+    let delta = Math.floor((i - oldi) / (oldi === 0 ? damp : 2));
+    delta += Math.floor(delta / len);
+    let k = 0;
+    while (delta > ((base - tMin) * tMax) / 2) {
+      delta = Math.floor(delta / (base - tMin));
+      k += base;
+    }
+    bias = Math.floor(k + ((base - tMin + 1) * delta) / (delta + skew));
+    n += Math.floor(i / len);
+    i %= len;
+    if (n > 0x10ffff) return null;
+    out.splice(i++, 0, n);
+  }
+  return String.fromCodePoint(...out);
+}
+
+function validAceLabel(label: string): boolean {
+  const dec = punycodeDecode(label.slice(4));
+  if (dec === null || dec === "" || !/[^\x00-\x7f]/.test(dec)) return false;
+  if (idnaDisallowed.test(dec) || /^\p{M}/u.test(dec)) return false;
+  if (dec !== dec.normalize("NFKC").toLowerCase().replace(idnaIgnored, "")) return false;
+  return true;
+}
+
 function domainToASCII(domain: string): string | null {
   let d = domain;
   if (/[^\x00-\x7f]/.test(d)) {
-    d = d.normalize("NFC").toLowerCase().replace(/[。．｡]/g, ".");
-    const labels = d.split(".").map((l) => (/[^\x00-\x7f]/.test(l) ? "xn--" + punycodeEncode(l) : l));
-    d = labels.join(".");
+    d = d.normalize("NFKC").toLowerCase().replace(idnaIgnored, "").replace(/[\u3002\uff0e\uff61]/g, ".");
+    if (idnaDisallowed.test(d)) return null;
+    d = d.split(".").map((l) => (/[^\x00-\x7f]/.test(l) ? "xn--" + punycodeEncode(l) : l)).join(".");
   } else {
     d = d.toLowerCase();
   }
-  if (d === "" || d.length > 0 && forbiddenDomain.test(d)) return null;
+  if (d === "" || forbiddenDomain.test(d)) return null;
+  for (const l of d.split(".")) if (l.startsWith("xn--") && !validAceLabel(l)) return null;
   return d;
 }
 
@@ -743,12 +798,16 @@ function serializeURL(url: URLRecord, excludeFragment = false): string {
 function serializeOrigin(url: URLRecord): string {
   switch (url.scheme) {
     case "blob": {
-      if (typeof url.path === "string" || true) {
-        const inner = parseURL(serializePath(url));
-        if (inner && (inner.scheme === "http" || inner.scheme === "https")) return serializeOrigin(inner);
+      const inner = parseURL(serializePath(url));
+      if (inner) {
+        if (inner.scheme === "file") return "file://" + (inner.host === null ? "" : serializeHost(inner.host));
+        if (inner.scheme !== "blob") return serializeOrigin(inner);
       }
       return "null";
     }
+    case "ftps":
+      // the engine Bun follows keeps ftps: as a scheme-only origin when no authority follows
+      return url.host === null ? "ftps:" : "null";
     case "ftp":
     case "http":
     case "https":
@@ -801,11 +860,19 @@ function paramsOf(o: any): any {
   return p;
 }
 
+// the URL's query follows the list lazily: a mutation marks it, the next read of the URL serializes once (N appends cost O(N))
 function paramsUpdate(p: any) {
   if (p.url === null) return;
+  p.dirty = true;
+}
+
+function paramsFlush(u: any) {
+  const p = paramsSlot.get(u.params);
+  if (!p || !p.dirty) return;
+  p.dirty = false;
   const s = formURLEncodedSerialize(p.list);
-  p.url.url.query = s === "" ? null : s;
-  if (s === "") stripTrailingSpacesFromOpaquePath(p.url);
+  u.url.query = s === "" ? null : s;
+  if (s === "") stripTrailingSpacesFromOpaquePath(u);
 }
 
 class URLSearchParams {
@@ -951,6 +1018,7 @@ const urlSlot = new WeakMap<object, any>();
 function urlOf(o: any): any {
   const u = urlSlot.get(o);
   if (!u) illegal("URL");
+  if (u.params) paramsFlush(u);
   return u;
 }
 
@@ -979,20 +1047,31 @@ function cannotHaveUsernamePasswordPort(url: URLRecord) {
   return url.host === null || url.host === "" || url.scheme === "file";
 }
 
+function invalidURL(input: string, base?: string): any {
+  const e = new $TypeError("Invalid URL");
+  $defineProperty(e, "code", { value: "ERR_INVALID_URL", writable: true, configurable: true, enumerable: true });
+  $defineProperty(e, "input", { value: input, writable: true, configurable: true, enumerable: true });
+  if (base !== undefined) $defineProperty(e, "base", { value: base, writable: true, configurable: true, enumerable: true });
+  return e;
+}
+
+function missingURLArg(): any {
+  const m = new $TypeError("The \"url\" argument must be specified");
+  $defineProperty(m, "code", { value: "ERR_MISSING_ARGS", writable: true, configurable: true, enumerable: true });
+  return m;
+}
+
 class URL {
   constructor(url: any, base: any = undefined) {
-    if (arguments.length === 0) throw new $TypeError("Failed to construct 'URL': 1 argument required, but only 0 present.");
+    if (arguments.length === 0) throw missingURLArg();
     const s = toUSVString(url);
     const b = base === undefined ? undefined : toUSVString(base);
     const rec = parseURL(s, b === undefined ? null : b);
-    if (rec === null) {
-      const e = new $TypeError(b === undefined ? "\"" + s + "\" cannot be parsed as a URL." : "\"" + s + "\" cannot be parsed as a URL against \"" + b + "\".");
-      $defineProperty(e, "code", { value: "ERR_INVALID_URL", writable: true, configurable: true, enumerable: false });
-      throw e;
-    }
+    if (rec === null) throw invalidURL(s, b);
     initURL(this, rec);
   }
   static parse(url: any, base: any = undefined) {
+    if (arguments.length === 0) throw missingURLArg();
     const rec = parseURL(toUSVString(url), base === undefined ? null : toUSVString(base));
     if (rec === null) return null;
     const o = Object.create(URL.prototype);
@@ -1000,6 +1079,7 @@ class URL {
     return o;
   }
   static canParse(url: any, base: any = undefined) {
+    if (arguments.length === 0) throw missingURLArg();
     return parseURL(toUSVString(url), base === undefined ? null : toUSVString(base)) !== null;
   }
   static createObjectURL(obj: any) {
@@ -1009,6 +1089,8 @@ class URL {
     return id;
   }
   static revokeObjectURL(url: any) {
+    // an id is always "blob:..."; the prefix is judged first so a huge string is not walked
+    if (typeof url === "string" && !url.startsWith("blob:")) return;
     blobURLStore.delete(toUSVString(url));
   }
   get href() {
@@ -1017,7 +1099,7 @@ class URL {
   set href(v: any) {
     const u = urlOf(this);
     const rec = parseURL(toUSVString(v));
-    if (rec === null) throw new $TypeError("\"" + toUSVString(v) + "\" cannot be parsed as a URL.");
+    if (rec === null) throw invalidURL(toUSVString(v));
     u.url = rec;
     setQueryList(u);
   }
@@ -1121,7 +1203,9 @@ class URL {
     setQueryList(u);
   }
   get searchParams() {
-    return urlOf(this).params;
+    const u = urlSlot.get(this);
+    if (!u) illegal("URL");
+    return u.params;
   }
   get hash() {
     const f = urlOf(this).url.fragment;
@@ -1142,6 +1226,118 @@ class URL {
 }
 idlEnumerable(URL);
 setToStringTag(URL, "URL");
+
+const kInspect = $Symbol.for("nodejs.util.inspect.custom");
+
+// URLContext: ada's component offsets of the serialized href (what util.inspect shows with showHidden)
+class URLContext {
+  href = "";
+  protocol_end = 0;
+  username_end = 0;
+  host_start = 0;
+  host_end = 0;
+  pathname_start = 0;
+  search_start = 0;
+  hash_start = 0;
+  port = 0;
+  scheme_type = 1;
+}
+
+function urlContext(rec: URLRecord): URLContext {
+  const c = new URLContext();
+  for (const [name, field] of [["hasPort", "port"], ["hasSearch", "search_start"], ["hasHash", "hash_start"]] as const) {
+    $defineProperty(c, name, { get() { return (c as any)[field] !== 0xffffffff; }, configurable: true, enumerable: false });
+  }
+  c.href = serializeURL(rec);
+  const pe = rec.scheme.length + 1;
+  c.protocol_end = pe;
+  let at = pe;
+  if (rec.host !== null) {
+    at = pe + 2;
+    c.username_end = at + rec.username.length;
+    let hs = c.username_end;
+    if (rec.password !== "") hs += 1 + rec.password.length;
+    c.host_start = hs;
+    const hasCred = rec.username !== "" || rec.password !== "";
+    c.host_end = hs + (hasCred ? 1 : 0) + serializeHost(rec.host).length;
+    at = c.host_end;
+    if (rec.port !== null) at += 1 + String(rec.port).length;
+  } else {
+    c.username_end = c.host_start = c.host_end = pe;
+  }
+  c.port = rec.port === null ? 0xffffffff : rec.port;
+  if (rec.host === null && typeof rec.path !== "string" && rec.path.length > 1 && rec.path[0] === "") at += 2;
+  c.pathname_start = at;
+  at += serializePath(rec).length;
+  c.search_start = rec.query !== null ? at : 0xffffffff;
+  if (rec.query !== null) at += 1 + rec.query.length;
+  c.hash_start = rec.fragment !== null ? at : 0xffffffff;
+  const t: any = { http: 0, https: 2, ws: 3, ftp: 4, wss: 5, file: 6 };
+  c.scheme_type = t[rec.scheme] === undefined ? 1 : t[rec.scheme];
+  return c;
+}
+
+// the strings as util.inspect quotes them: single quotes, else double, else backtick; the usual escapes
+function inspectString(v: string): string {
+  let q = "'";
+  if (v.includes("'")) {
+    if (!v.includes('"')) q = '"';
+    else if (!v.includes("`") && !v.includes("${")) q = "`";
+  }
+  let out = q;
+  for (const ch of v) {
+    const c = ch.codePointAt(0)!;
+    if (ch === q || ch === "\\") out += "\\" + ch;
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\t") out += "\\t";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "\b") out += "\\b";
+    else if (ch === "\f") out += "\\f";
+    else if (ch === "\v") out += "\\v";
+    else if (c < 0x20 || c === 0x7f) out += "\\x" + (c < 16 ? "0" : "") + c.toString(16).toUpperCase();
+    else out += ch;
+  }
+  return out + q;
+}
+
+function inspectURLSearchParams(p: any, depth: any, breakLength: number): string {
+  if (typeof depth === "number" && depth < 0) return "[Object]";
+  const output = p.list.map(([k, v]: [string, string]) => inspectString(k) + " => " + inspectString(v));
+  const length = output.reduce((prev: number, cur: string) => prev + cur.length + 2, -2);
+  if (length > breakLength) return "URLSearchParams {\n  " + output.join(",\n  ") + " }";
+  if (output.length) return "URLSearchParams { " + output.join(", ") + " }";
+  return "URLSearchParams {}";
+}
+
+$defineProperty(URL.prototype, kInspect, {
+  value: function (this: any, depth: any, opts: any) {
+    const u = urlOf(this);
+    if (typeof depth === "number" && depth < 0) return this;
+    const bl = opts && typeof opts.breakLength === "number" ? opts.breakLength : 80;
+    const rows: string[] = [];
+    for (const k of ["href", "origin", "protocol", "username", "password", "host", "hostname", "port", "pathname", "search"]) {
+      rows.push(k + ": " + inspectString(this[k]));
+    }
+    rows.push("searchParams: " + inspectURLSearchParams(u.params && paramsSlot.get(u.params), typeof depth === "number" ? depth - 1 : depth, bl));
+    rows.push("hash: " + inspectString(this.hash));
+    if (opts && opts.showHidden) {
+      const c: any = urlContext(u.url);
+      const inner = ["href", "protocol_end", "username_end", "host_start", "host_end", "pathname_start", "search_start", "hash_start", "port", "scheme_type"]
+        .map((k) => k + ": " + (k === "href" ? inspectString(c[k]) : String(c[k])));
+      inner.push("[hasPort]: [Getter]", "[hasSearch]: [Getter]", "[hasHash]: [Getter]");
+      rows.push("Symbol(context): URLContext {\n    " + inner.join(",\n    ") + "\n  }");
+    }
+    return "URL {\n  " + rows.join(",\n  ") + "\n}";
+  },
+  writable: true, configurable: true, enumerable: false,
+});
+
+$defineProperty(URLSearchParams.prototype, kInspect, {
+  value: function (this: any, depth: any, opts: any) {
+    return inspectURLSearchParams(paramsOf(this), depth, opts && typeof opts.breakLength === "number" ? opts.breakLength : 80);
+  },
+  writable: true, configurable: true, enumerable: false,
+});
 
 function randomUUIDString(): string {
   const b = native.random(16);

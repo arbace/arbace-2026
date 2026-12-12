@@ -49,6 +49,8 @@
 ["own/bun-http2-parked" :pass ""]
 ["own/bun-import-meta" :pass ""]
 ["own/bun-js114-util" :pass ""]
+["own/bun-nodefs" :pass ""]
+["own/bun-nodeurl" :pass ""]
 ["own/bun-other" :pass ""]
 ["own/bun-refusals" :pass ""]
 ["own/bun-runtime-leftovers" :pass ""]
