@@ -6,6 +6,8 @@
 #
 #   bin/jsi build                              jsi built when its forms' key changed (.tmp/repr-js/jsi/jsi, bin/lib/repr-js/build.bash's
 #                                              jsi_build); prints the executable's path
+#   bin/jsi build --wasm                       JS8.1: jsi.wasm, jsi in the page (go/arbace/jsi/web) for js/wasm, built from jsi's print
+#                                              when jsi's key changed (.tmp/repr-js/jsi/jsi.wasm, the key linked in); prints its path
 #   bin/jsi selfcheck [--record] [--work DIR]  JS4.1: rt's values, conversions, object protocol and realm, the cases of
 #                                              test/js/jsi/values.txt and realm.txt (each EXPECTED written from ECMA-262), judged
 #                                              case by case with the negative controls of test/js/controls-selfcheck.txt, against
@@ -55,6 +57,13 @@
 #   bin/jsi shim --check [--record] [--work DIR]
 #                                              JS7.3: wai's js corpus through the shim, judged by its own statements, with
 #                                              test/js/controls-shim.txt, against test/js/shim-results.edn (bin/lib/jsi/shim.bash)
+#   bin/jsi wasm run [--strict|--module] FILE...
+#                                              JS8.1: the files run by jsi.wasm in a page (js/web/loader.js) on jsi's page world
+#                                              through the shim, as `jsi run --zone utc` runs them (bin/lib/jsi/wasm.bash)
+#   bin/jsi wasm --check [--record] [--work DIR]
+#                                              JS8.1: jsi.wasm in a page runs jsi's own run cases and test/js/essential-wasm.txt's
+#                                              runs, each judged by native jsi's run of the same files, with
+#                                              test/js/controls-wasm.txt, against test/js/page-results.edn's wasm/ rows
 #   bin/jsi program DIR [--out FILE]           JS9.5: a JavaScript or TypeScript program (DIR/program.edn, DIR/js/) built by js2g into
 #                                              one static executable, rt and the machine linked in (bin/lib/jsi/program.bash)
 #   bin/jsi program --check [--record]         JS9.5: the samples of test/js/programs/ built and run, each judged by its stated output,
@@ -75,7 +84,8 @@ usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
 verb=${1:-}
 [ $# -gt 0 ] && shift
 case $verb in
-  build) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; jsi_build; jsi_exe ;;
+  build) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"
+         if [ "${1:-}" = --wasm ]; then jsi_wasm_build; jsi_wasm; else jsi_build; jsi_exe; fi ;;
   selfcheck) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
              . "$root/bin/lib/jsi/selfcheck.bash" "$@" ;;
   lower|dialect|lower-check|cases) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
@@ -87,6 +97,8 @@ case $verb in
   page) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
         . "$root/bin/lib/jsi/page.bash"; jsi_page_main "$@" ;;
   shim) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/shim.bash"; shim_main "$@" ;;
+  wasm) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
+        . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/shim.bash"; . "$root/bin/lib/jsi/wasm.bash"; jsi_wasm_main "$@" ;;
   program) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
              . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/aot.bash"; . "$root/bin/lib/jsi/program.bash"; jsi_program_main "$@" ;;
   ucd) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/ucd.bash" "$@" ;;

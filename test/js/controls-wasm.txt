@@ -1,0 +1,8 @@
+# jsi in the page's negative controls (doc/js/SPEC.md §16.2-§16.3; JS8.1; GTS81 (a)), wai's format: ID SUBJECT MODE [ARG], each
+# judged by bin/lib/jsi/wasm.bash's own judge. `vs OTHER`: the subject's run in the page judged by OTHER's native run, which
+# must fail; `key`: the subject run in a page of its own whose jsi.wasm is linked at another key than the page names (jsi.wasm
+# refuses the page), which must fail. A `_check/` line (`self`, the subject's own judgment) must pass.
+_control/own-classes-vs-closures own:classes vs own:closures
+_control/other-key own:classes key
+_control/t262-rejected-vs-completed test262-strict:test/language/literals/bigint/binary-invalid-digit.js vs test262-strict:test/annexB/built-ins/Array/from/iterator-method-emulates-undefined.js
+_check/own-classes own:classes self
