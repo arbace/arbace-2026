@@ -12,6 +12,7 @@ import { StringDecoder } from "node:string_decoder";
 import { Transform } from "node:stream";
 import { argType, nodeError, outOfRange, validateFunction } from "arbace:layer/internal/errors";
 import { normalizeEncoding } from "arbace:layer/internal/encoding";
+import { X509Certificate as X509 } from "arbace:layer/internal/x509";
 
 const g: any = globalThis;
 
@@ -411,7 +412,6 @@ const notProvided = [
   "createDiffieHellmanGroup", "getDiffieHellman", "createECDH", "diffieHellman", "publicEncrypt", "privateDecrypt",
   "privateEncrypt", "publicDecrypt", "scrypt", "scryptSync", "generatePrime", "generatePrimeSync", "checkPrime",
   "checkPrimeSync", "createCipher", "createDecipher", "secureHeapUsed", "certificate", "Certificate", "KeyObject",
-  "X509Certificate",
 ];
 
 const crypto: any = {
@@ -420,6 +420,8 @@ const crypto: any = {
   timingSafeEqual, createCipheriv, createDecipheriv, getHashes, getCiphers, getCurves, getFips, setFips, constants,
 };
 for (const n of notProvided) crypto[n] = refused(n);
+// X509Certificate (JS10.15): js/bun/internal/x509.ts over Go's crypto/x509
+crypto.X509Certificate = X509;
 // webcrypto and subtle are the WHATWG classes' Crypto and SubtleCrypto as the host installed them (JS10.6's Host.Web: the
 // objects of the globals crypto and crypto.subtle), refused only on a host without them.
 for (const [n, key] of [["subtle", "$subtle"], ["webcrypto", "crypto"]]) {

@@ -20,8 +20,8 @@ parsed: theme dark / 0 true none true true
 bad name: TypeError: Invalid cookie name: contains invalid characters
 bad sameSite: TypeError: Invalid sameSite value. Must be 'strict', 'lax', or 'none'
 bad expires: TypeError: expires must be a valid Number
-map: 2 {"a":"2","b":"hello world"}
-map keys: n,a
+map: 3 {"a":"2","b":"hello world"}
+map keys: n,a,a
 map changes: ["n=v; Path=/; SameSite=Lax","b=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax","__Host-x=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax"]
 toml: t Instant(1979-05-27T07:32:00Z) PlainDate 31,1000
 toml "a = 1\na = 2": SyntaxError: TOML Parse error: Cannot redefine key 'a'

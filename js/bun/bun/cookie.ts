@@ -300,10 +300,10 @@ type Change = { name: string; cookie: Cookie; deleted: boolean };
 type Original = { name: string; value: string; hidden: boolean };
 
 // the Cookie header's cookies: name=value pairs split at ';', whitespace around them dropped, the values percent-decoded
-// (a value that does not decode is dropped), the names literal; a later cookie of a name replaces an earlier one in place
+// (a value that does not decode is dropped), the names literal; a name given twice is kept twice, in order (JS10.15: get
+// answers the first, as Bun.serve's req.cookies does, and the iterators give both, the later last)
 function parseHeader(s: string): Original[] {
   const out: Original[] = [];
-  const at = new Map<string, number>();
   for (const part of s.split(";")) {
     const eq = part.indexOf("=");
     if (eq < 0) continue;
@@ -311,12 +311,7 @@ function parseHeader(s: string): Original[] {
     if (name === "") continue;
     const v = decodeValue(part.slice(eq + 1).replace(/^[ \t]+|[ \t]+$/g, ""));
     if (v === undefined) continue;
-    const i = at.get(name);
-    if (i !== undefined) out[i].value = v;
-    else {
-      at.set(name, out.length);
-      out.push({ name, value: v, hidden: false });
-    }
+    out.push({ name, value: v, hidden: false });
   }
   return out;
 }

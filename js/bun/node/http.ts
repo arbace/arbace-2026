@@ -782,6 +782,17 @@ export const globalAgent = new (Agent as any)({ keepAlive: true, scheduling: "li
 
 // ---- ClientRequest ----
 
+// tlsOptionsOf is a request's TLS options (node:https's, JS10.15), given to its agent's createConnection
+const tlsKeys = [
+  "ca", "cert", "key", "passphrase", "pfx", "ciphers", "servername", "rejectUnauthorized", "checkServerIdentity", "minVersion",
+  "maxVersion", "secureContext", "ALPNProtocols", "secureProtocol", "ecdhCurve", "sigalgs", "session", "crl", "honorCipherOrder",
+];
+function tlsOptionsOf(o: any): any {
+  const out: any = {};
+  for (const k of tlsKeys) if (o[k] !== undefined) out[k] = o[k];
+  return out;
+}
+
 const noChunked = new Set(["GET", "HEAD", "DELETE", "OPTIONS", "TRACE", "CONNECT"]);
 
 export function ClientRequest(this: any, input: any, options?: any, cb?: any): any {
@@ -800,8 +811,11 @@ export function ClientRequest(this: any, input: any, options?: any, cb?: any): a
     if (typeof options === "function") { cb = options; options = undefined; }
     options = Object.assign({}, input || {}, typeof options === "object" ? options : {});
   }
-  if (options.protocol && options.protocol !== "http:") {
-    throw nodeError(TypeError, "ERR_INVALID_PROTOCOL", `Protocol "${options.protocol}" not supported. Expected "http:"`);
+  // the expected protocol and default port are the default agent's (node:https passes its own, JS10.15), else the agent's
+  const defaultAgent = options._defaultAgent || globalAgent;
+  const expected = (options.agent && options.agent.protocol) || defaultAgent.protocol || "http:";
+  if (options.protocol && options.protocol !== expected) {
+    throw nodeError(TypeError, "ERR_INVALID_PROTOCOL", `Protocol "${options.protocol}" not supported. Expected "${expected}"`);
   }
   const method = (options.method || "GET").toUpperCase();
   if (!tokenRe.test(method)) throw nodeError(TypeError, "ERR_INVALID_HTTP_TOKEN", `Method must be a valid HTTP token ["${options.method}"]`);
@@ -810,8 +824,10 @@ export function ClientRequest(this: any, input: any, options?: any, cb?: any): a
   this.method = method;
   this.path = path;
   this.host = options.hostname || (options.host ? String(options.host).replace(/:\d+$/, "") : "localhost");
-  this.port = +(options.port || options.defaultPort || 80);
-  this.protocol = "http:";
+  const defaultPort = options.defaultPort || (options.agent && options.agent.defaultPort) || defaultAgent.defaultPort || 80;
+  this.port = +(options.port || defaultPort);
+  this.protocol = expected;
+  this._tlsOptions = expected === "https:" ? tlsOptionsOf(options) : null;
   this.socketPath = options.socketPath;
   this.timeout = options.timeout;
   this.aborted = false;
@@ -820,7 +836,8 @@ export function ClientRequest(this: any, input: any, options?: any, cb?: any): a
   this.res = null;
   this.useChunkedEncodingByDefault = !noChunked.has(method);
   this._httpVersionAtLeast11 = true;
-  const agent = options.agent === undefined ? (options.createConnection ? undefined : globalAgent) : options.agent;
+  const agent = options.agent === undefined ? (options.createConnection ? undefined : defaultAgent) : options.agent;
+  this._defaultAgent = defaultAgent;
   this.agent = agent === false ? null : agent ?? null;
   this.shouldKeepAlive = !!(this.agent && this.agent.keepAlive);
   this._keepAliveHeader = false;
@@ -831,7 +848,7 @@ export function ClientRequest(this: any, input: any, options?: any, cb?: any): a
   }
   if (!this.hasHeader("host") && options.setHost !== false) {
     const h = this.host.includes(":") ? `[${this.host}]` : this.host;
-    this.setHeader("Host", this.port === 80 ? h : h + ":" + this.port);
+    this.setHeader("Host", this.port === defaultPort ? h : h + ":" + this.port);
   }
   if (options.auth && !this.hasHeader("authorization")) this.setHeader("Authorization", "Basic " + Buffer.from(options.auth).toString("base64"));
   if (cb) this.once("response", cb);
@@ -863,7 +880,8 @@ CR._connect = function (this: any, options: any) {
   let s = this.agent ? this.agent._take(this._agentName) : null;
   if (s) this.reusedSocket = true;
   else if (options.createConnection) s = options.createConnection({ host: this.host, port: this.port, path: this.socketPath });
-  else if (this.agent) s = this.agent.createConnection({ host: this.host, port: this.port, path: this.socketPath, localAddress: options.localAddress, family: options.family });
+  else if (this.agent) s = this.agent.createConnection({ ...this._tlsOptions, host: this.host, port: this.port, path: this.socketPath, localAddress: options.localAddress, family: options.family });
+  else if (this._tlsOptions) s = this._defaultAgent.createConnection({ ...this._tlsOptions, host: this.host, port: this.port, path: this.socketPath });
   else s = net.createConnection({ host: this.host, port: this.port, path: this.socketPath, localAddress: options.localAddress, family: options.family });
   this.socket = s;
   if (this.agent) {
@@ -1059,6 +1077,9 @@ export function get(input: any, options?: any, cb?: any): any {
 }
 
 export function setMaxIdleHTTPParsers(_n: number): void {}
+
+// node:https's way in (JS10.15, js/bun/node/https.ts): its Server serves each TLS connection as this one does
+Object.defineProperty(Server, Symbol.for("arbace.http.internal"), { value: Object.freeze({ serveConnection }) });
 
 const exportsObj: any = {
   METHODS, STATUS_CODES, maxHeaderSize, Agent, globalAgent, ClientRequest, IncomingMessage, OutgoingMessage, Server,
