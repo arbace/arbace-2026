@@ -17,33 +17,28 @@
  {:id :bun-own :scope :check-bun :kind :na
   :title "a test the file skips or marks todo by its own condition, or a file test/expectations.txt takes out of a Linux run"
   :why "Bun's verdicts are in the files (doc/js/SPEC.md §17.3): test.skip, skipIf, todoIf, describeWithContainer without Docker; recorded, not run; and Bun's runner's own list (scripts/runner.node.ts's getRelevantTests)"
-  :decided "doc/js/SPEC.md §17.3 (Bun's own ruling: n/a)"
+  :decided "doc/js/SPEC.md §17.3 (Bun's own ruling: n/a); JSS72 (c) (the user, 2026-12-12: Bun's skip conditions and expectations.txt honoured)"
   :match [#"^bun: (skip|todo)" #"^expectations\.txt: "]}
  {:id :bun-flaky :scope :check-bun :kind :na
   :title "a failing test of a file test/flaky-tests.txt lists"
   :why "Bun's own list of files that fail in its CI and pass on a retry; the list's reason first in REASON"
-  :decided "doc/js/SPEC.md §17.3"
+  :decided "doc/js/SPEC.md §17.3; JSS72 (c) (the user, 2026-12-12: flaky-tests.txt a class)"
   :match [#"^bun-flaky: "]}
  {:id :npm :scope :check-bun :kind :na
   :title "a test or file that needs an npm package of test/package.json, or bun's package installer"
   :why "test/package.json's packages are not in the tree and nothing is fetched (no node_modules, no --install)"
-  :decided "JSS77 (a)"
+  :decided "JSS77 (a) (the user, 2026-12-12)"
   :match [#"^npm: " #"driver does not provide bun's --install"]}
  {:id :network :scope :check-bun :kind :na
   :title "a host outside the machine"
   :why "the sandbox's network is the loopback alone (127.0.0.1, ::1, localhost)"
-  :decided "JSS75"
+  :decided "JSS75 (a) with (b) (the user, 2026-12-12)"
   :match [#"the sandbox allows only loopback addresses" #"which the sandbox refuses \(only 127"]}
  {:id :spawns :scope :check-bun :kind :na
   :title "a child process other than Bun's driver"
   :why "no child but Arbace's Bun driver (bunExe()); every other executable is missing (ENOENT)"
-  :decided "JSS76"
+  :decided "JSS75 (a), JSS76 (c) (the user, 2026-12-12: no child but Arbace's Bun driver)"
   :match [#"Executable not found in \$PATH"]}
- {:id :container :scope :check-bun :kind :na
-  :title "a test that needs Docker"
-  :why "no container runtime in the sandbox; describeWithContainer's tests skip by their own condition (then :bun-own)"
-  :decided "doc/js/SPEC.md §17.3"
-  :match [#"[Dd]ocker"]}
  {:id :parked :scope :check-bun :kind :na
   :title "an API parked by the survey's §10.2 (with JSS81 (a)'s: HTTP/2, HTTP/3 and QUIC, node:http2, node:cluster, node:inspector, node:vm, Bun.password, worker_threads) or by JS10.9"
   :why "bun:ffi, Node-API (--no-addons), Bun.build (bun build), $, Worker, HTMLRewriter, bun:internal-for-testing, JSX, IPC...: the layer and the driver refuse each by name, the reason naming the parking. JSS81 (a) (the user, 2026-12-12, for the tag, revisited after the milestone): HTTP/2, HTTP/3 and QUIC, node:http2, node:cluster, node:inspector, node:vm, Bun.password and worker_threads parked too, only a row whose sole reason is one of them (HTTP/3's refusal at the reason's start, or a child server that refused it; a builtin module of theirs the registry refuses; the module bun without password): a row that also fails for an in-scope reason (an argument check before the refusal, bun-serve-args.test.ts's) stays pending"
@@ -54,11 +49,6 @@
           #"Received: \"error: no PORT from server: TypeError: Bun\.serve: HTTP/3 is not provided \(QUIC and HTTP/3 are out of reach"
           #"does not provide the builtin module 'node:(cluster|inspector|http2|vm|worker_threads)'"
           #"^SyntaxError: The requested module 'bun' does not provide an export named 'password'"]}
- {:id :engine-extension :scope :check-bun :kind :na
-  :title "what Bun's engine adds beyond test262's record"
-  :why "Error.prepareStackTrace, Error.captureStackTrace's frames, ShadowRealm"
-  :decided "doc/js/SPEC.md §17.3"
-  :match [#"prepareStackTrace" #"ShadowRealm"]}
  {:id :failing-passes :scope :check-bun :kind :na
   :title "a test.failing whose body passes on Arbace (JSS80 (a))"
   :why "bun:test reports a test marked .failing whose body passes as a failure; the mark records a bug in Bun, not the specification. Each row listed (:programs, which restrict :match to them: a listed row that fails for another reason stays pending); the samples hold the mark's semantics, modifiers.test.ts > failing that fails passes (a throwing body passes) and _control/test-failing-that-passes (a passing body must not count as a pass)"
