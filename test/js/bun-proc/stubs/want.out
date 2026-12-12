@@ -2,9 +2,9 @@ heapStats heapSize heapCapacity extraMemorySize objectCount protectedObjectCount
 internal false false
 process true linux true linux
 ChildProcess.prototype object true true
-execSync ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide node:child_process's execSync yet (JS10.9)
-spawnSync ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide node:child_process's spawnSync yet (JS10.9)
-new ChildProcess ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide node:child_process's ChildProcess yet (JS10.9)
+execSync ENOENT spawnSync ls ENOENT
+spawnSync did not refuse
+new ChildProcess did not refuse
 connect ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide node:net's connect yet (JS10.7)
 isIP ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide node:net's isIP yet (JS10.7)
 dlopen ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide bun:ffi's dlopen yet (parked: survey §10.2)

@@ -4,8 +4,9 @@
 (go/package main
   :path "arbace/jsi/bun"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["main.go"]
-  :init-order []
+  :files ["cli.go" "main.go"]
+  :init-order [defaultCaps cliVerbs numbered]
   :positions :full)
 
+(load "bun/cli")
 (load "bun/main")
