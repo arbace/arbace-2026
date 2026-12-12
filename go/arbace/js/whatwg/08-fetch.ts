@@ -205,6 +205,25 @@ function bodyUsed(b: any): boolean {
   return b.used || (b.stream !== null && b.stream.disturbed);
 }
 
+const asyncGeneratorFunctionProto = Object.getPrototypeOf(async function* () {});
+
+// bunIterable: an async iterable body as Bun reads it (async-iterator-stream.test.ts): its iterator's next read once when the
+// body is made and again for each chunk (a getter that throws then fails that chunk), its return and throw read when called
+function bunIterable(init: any): any {
+  return {
+    [$Symbol.asyncIterator]() {
+      const it = $apply(init[$Symbol.asyncIterator], init, []);
+      if (!isObject(it)) return it;
+      void it.next;
+      return {
+        next: (...a: any[]) => $apply(it.next, it, a),
+        get return() { const f = it.return; return f === undefined || f === null ? f : (...a: any[]) => $apply(f, it, a); },
+        get throw() { const f = it.throw; return f === undefined || f === null ? f : (...a: any[]) => $apply(f, it, a); },
+      };
+    },
+  };
+}
+
 // extractBody: BodyInit's body and its Content-Type (null: none)
 function extractBody(init: any, keepalive = false): [any, string | null] {
   if (typeof init === "string") return [bodyFromBytes(utf8Encode(init.toWellFormed())), textPlainType];
@@ -226,9 +245,11 @@ function extractBody(init: any, keepalive = false): [any, string | null] {
     if (s.disturbed || isReadableStreamLocked(s)) throw new $TypeError("The ReadableStream body is disturbed or locked");
     return [bodyFromStream(s), null];
   }
+  // Bun's: an async generator function is the body of the iterable it makes (async-iterator-stream.test.ts)
+  if (bunSpelling && typeof init === "function" && Object.getPrototypeOf(init) === asyncGeneratorFunctionProto) init = { [$Symbol.asyncIterator]: init };
   // an async iterable (Bun's extension: a body of an async generator)
   if (isObject(init) && typeof init[$Symbol.asyncIterator] === "function") {
-    return [bodyFromStream(readableStreamFromIterable(init, true)), null];
+    return [bodyFromStream(readableStreamFromIterable(bunIterable(init), true)), null];
   }
   return [bodyFromBytes(utf8Encode(toUSVString(init))), textPlainType];
 }
