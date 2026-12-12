@@ -50,3 +50,11 @@ _check/exit-self proc/exit self
 # (a ReadableStream's pull called before its start's promise settled), body-twice (a body readable twice): must fail
 _control/streams-pull-before-start web/streams fault pull-before-start
 _control/response-body-twice web/response fault body-twice
+# JS10.9 (the child bun): `statement FILE FROM TO`: the sample as it is, judged against a copy of its statement whose FILE has
+# FROM replaced by TO (%20 a space): spawn-sh-allowed, the refusals sample judged by a statement in which Bun.spawn of /bin/sh
+# ran; `fault reporter-summary`: the child `bun test`'s summary counting its failing test as passing (the driver's --fault,
+# passed to the child): the reporter's lines differ. Must fail.
+_control/spawn-sh-allowed spawn/refusals statement want.out /bin/sh%20ENOENT%20ENOENT:%20no%20such%20file%20or%20directory,%20posix_spawn%20'/bin/sh'%20/bin/sh /bin/sh%20ran
+_control/spawn-test-summary-changed spawn/test-child fault reporter-summary
+_check/spawn-refusals-self spawn/refusals self
+_check/spawn-test-child-self spawn/test-child self

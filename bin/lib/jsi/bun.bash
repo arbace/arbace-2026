@@ -25,6 +25,9 @@
 #                                    controls' modes replace FILE FROM TO (a copy of the sample) and layer-replace FILE FROM TO
 #                                    (a copy of js/bun, the Node layer, run by --layer); %20 a space in FROM and TO
 #                                    (JS10.6: the WHATWG classes' samples test/js/whatwg/NAME too, rows web/NAME)
+#                                    JS10.9: also the child bun's samples, test/js/bun-spawn/NAME (rows spawn/NAME), and the
+#                                    control mode statement FILE FROM TO (the sample as it is, judged against a copy of its
+#                                    statement whose FILE has FROM replaced by TO)
 #   bun --go-test                    the HTTP engine's own Go tests (go/arbace/js/bun/http, JS10.7), the package printed alone
 #
 # The work (default .tmp/jsi/bun/check): runs/ID (out, err, status), rows.tsv, controls.tsv, results.edn. The build:
@@ -35,7 +38,7 @@ bun_dir=$root/.tmp/jsi/bun
 
 bun_exe() { echo "${JSI_BUN_EXE:-$bun_dir/bun}"; }
 
-bun_usage() { sed -n '7,29p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+bun_usage() { sed -n '7,32p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # bun_key: the SHA-256 of the driver's forms, js's (the Bun host among them, the page world's WebAssembly API not) and Go's
 # VERSION; and js/bun, the TypeScript the driver embeds: bun:test's (JS10.2) and the Node layer's (JS10.4)
@@ -146,6 +149,7 @@ bun_subject() {
     proc/*) echo "$root/test/js/bun-proc/${1#proc/}" ;;
     node/*) echo "$root/test/js/bun-node/${1#node/}" ;;
     web/*) echo "$root/test/js/whatwg/${1#web/}" ;;
+    spawn/*) echo "$root/test/js/bun-spawn/${1#spawn/}" ;;
   esac
 }
 
@@ -261,6 +265,10 @@ bun_check() {
   for d in "$root"/test/js/whatwg/*/; do
     n=$(basename "$d"); bun_row "web/$n" "${d%/}" >> "$work/rows.tsv"
   done
+  # the child bun's samples (JS10.9): test/js/bun-spawn/NAME, rows spawn/NAME
+  for d in "$root"/test/js/bun-spawn/*/; do
+    n=$(basename "$d"); bun_row "spawn/$n" "${d%/}" >> "$work/rows.tsv"
+  done
   # the controls (each run under its own ID, judged by the rows' judge against its subject's statement): swap-condition FILE A
   # B (a copy of the sample whose FILE, a package.json, has the targets of its first conditions A and B swapped: the other
   # file loads), mount-parent (the sample with its own directory mounted at / beside its mounts: what the sandbox refuses is
@@ -296,6 +304,12 @@ bun_check() {
           || { printf '%s\tBROKEN\t%s not found in %s\n' "$cid" "$b" "$a" >> "$work/controls.tsv"; continue; }
         if [ "$mode" = replace ]; then v=$(bun_row "$cid" "$cp" "$sd"); else v=$(bun_row "$cid" "$sd" "$sd" --layer "$cp"); fi ;;
       fault) v=$(bun_row "$cid" "$sd" "$sd" --fault "$a") ;;
+      statement)
+        cp=$work/copies/$(echo "$cid" | tr '/' '_'); rm -rf "$cp"; mkdir -p "$(dirname "$cp")"; cp -r "$sd" "$cp"
+        [ -f "$cp/$a" ] || { printf '%s\tBROKEN\tno file %s\n' "$cid" "$a" >> "$work/controls.tsv"; continue; }
+        F=${b//%20/ } T=${c//%20/ } perl -0pi -e 's/\Q$ENV{F}\E/$ENV{T}/ or die "no match\n"' "$cp/$a" \
+          || { printf '%s\tBROKEN\t%s not found in %s\n' "$cid" "$b" "$a" >> "$work/controls.tsv"; continue; }
+        v=$(bun_row "$cid" "$sd" "$cp") ;;
       *) printf '%s\tBROKEN\tunknown mode %s\n' "$cid" "$mode" >> "$work/controls.tsv"; continue ;;
     esac
     bun_control "$cid" "$v" >> "$work/controls.tsv"

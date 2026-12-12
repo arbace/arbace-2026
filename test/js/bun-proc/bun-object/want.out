@@ -1,5 +1,5 @@
-keys argv connect deepEquals env file gc inspect listen main nanoseconds revision serve sleep sleepSync spawn spawnSync unsafe version which write fetch
-module keys argv connect deepEquals env fetch file gc inspect listen main nanoseconds revision serve sleep sleepSync spawn spawnSync unsafe version which write
+keys argv connect deepEquals env file gc inspect listen main nanoseconds revision serve sleep sleepSync spawn spawnSync stdin unsafe version version_with_sha which write fetch
+module keys argv connect deepEquals env fetch file gc inspect listen main nanoseconds revision serve sleep sleepSync spawn spawnSync stdin unsafe version version_with_sha which write
 same true true true true [object Bun]
 version 1.4.5 a7733435cf40429e3b35c36072769df2052b80f1
 main /app/main.mjs argv [ "/arbace/bin/bun", "/app/main.mjs", "alpha" ] true env /app/bin:/nowhere
@@ -50,5 +50,5 @@ deepEquals Date {} 1970-01-01T00:00:00.000Z false false
 cycles true skipProto true
 refused file ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide Bun.file yet (JS10.5)
 refused write ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide Bun.write yet (JS10.5)
-refused spawn ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide Bun.spawn yet (JS10.9)
-refused spawnSync ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide Bun.spawnSync yet (JS10.9)
+refused spawn ERR_INVALID_ARG_TYPE cmd must be an array
+refused spawnSync ERR_INVALID_ARG_TYPE cmd must be an array
