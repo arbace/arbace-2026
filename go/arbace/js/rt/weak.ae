@@ -344,7 +344,7 @@
       (let ^{:go/apos {1 [344 15]}} [^{:go/pos {:name-pos [344 3] :tok-pos [344 12]}} released 0]
         ^{:go/pos {:if [345 3] :lbrace [345 32] :rbrace [348 3]}} (when [^{:go/pos {:name-pos [345 6] :tok-pos [345 8]}} s ^{:go/pos {:dot [345 15] :name-pos [345 16]}} (.-coros ^{:go/pos {:dot [345 13] :name-pos [345 14]}} (.-M ^{:go/pos {:name-pos [345 11]}} ag))] ^{:go/apos {2 [345 28]} :go/pos {:op-pos [345 25]}} (!= ^{:go/pos {:name-pos [345 23]}} s nil)
           ^{:go/pos {:tok-pos [346 13]}} (set! ^{:go/pos {:name-pos [346 4]}} released + ^{:go/pos {:dot [346 17] :lparen [346 29] :name-pos [346 18] :rparen [346 30]}} (.releaseGone ^{:go/pos {:name-pos [346 16]}} s))
-          ^{:go/pos {:dot [347 5] :lparen [347 11] :name-pos [347 6] :rparen [347 12]}} (.drain ^{:go/pos {:name-pos [347 4]}} s))
+          ^{:go/pos {:tok-pos [347 13]}} (set! ^{:go/pos {:name-pos [347 4]}} released + ^{:go/pos {:dot [347 17] :lparen [347 23] :name-pos [347 18] :rparen [347 24]}} (.drain ^{:go/pos {:name-pos [347 16]}} s)))
 
         ^{:go/pos {:if [349 3] :lbrace [349 23] :rbrace [351 3]}} (when ^{:go/apos {2 [349 19]} :go/pos {:op-pos [349 16]}} (!= ^{:go/pos {:dot [349 10] :name-pos [349 11]}} (.-weak ^{:go/pos {:dot [349 8] :name-pos [349 9]}} (.-M ^{:go/pos {:name-pos [349 6]}} ag)) nil)
           ^{:go/pos {:tok-pos [350 13]}} (set! ^{:go/pos {:name-pos [350 4]}} released + ^{:go/pos {:lparen [350 32] :rparen [350 42]}} (^{:go/pos {:name-pos [350 16]}} weakPruneEntries ^{:go/pos {:dot [350 37] :name-pos [350 38]}} (.-weak ^{:go/pos {:dot [350 35] :name-pos [350 36]}} (.-M ^{:go/pos {:name-pos [350 33]}} ag)))))

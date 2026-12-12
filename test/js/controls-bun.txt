@@ -360,6 +360,12 @@ _check/preload-self own/bun-preload self
 _control/pin-date-unpinned own/bun-pin-date layer-replace node/fs.ts for%20(const%20b%20of%20ab)%20n0.pin(b); void%20ab;
 _control/pin-date-readsync-unchecked own/bun-pin-date layer-replace node/fs.ts if%20(buffer.buffer.detached)%20{ if%20(false)%20{
 _check/pin-date-self own/bun-pin-date self
+# JS11.4's engine slice (own/bun-lazy-esm): lazy-esm-eager-streams, fs.ts's stream accessors replaced by the classes as data
+# properties: the import "materializes" nothing (no accessor to tell); lazy-esm-user-accessor-unread, the user's getter made
+# to count nothing: the load's read is not seen: each must fail.
+_control/lazy-esm-eager-streams own/bun-lazy-esm layer-replace node/fs.ts Object.defineProperty(fs,%20k,%20{ Object.defineProperty(fs,%20k,%20{%20value:%20make(),%20writable:%20true,%20enumerable:%20true,%20configurable:%20true%20});%20if%20(0)%20Object.defineProperty(fs,%20k,%20{
+_control/lazy-esm-user-accessor-unread own/bun-lazy-esm replace app/main.mjs reads++;%20return%2041%20+%20reads; return%2042;
+_check/lazy-esm-self own/bun-lazy-esm self
 # JS11.4o (ML-DSA, the raw key formats, Bun's Blob and its stream read whole, test/js/own/bun-mldsa-blob): mldsa-context-dropped,
 # sign's context not passed to ML-DSA (the context's signature verifies without it and not with it); blob-stream-not-whole,
 # Bun.readableStreamToText of a Blob's stream not taken whole (its promise still pending when it returns).
