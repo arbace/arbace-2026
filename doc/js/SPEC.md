@@ -4618,6 +4618,20 @@ argument check, which Bun makes before any refusal, stays pending, and so do the
 meet a refusal (`serve-http2-protocol.test.ts`'s 201, `fetch-http2-client.test.ts`'s 41): JS11.4 makes the layer refuse HTTP/2 by
 name first.
 
+**Ruled** (the user, 2026-12-12 evening, through main): **JSS82 (a)**: the sandbox outside its mounts is absent: ENOENT for a path
+outside every mount, as a container's view has it; `/` a virtual directory listing the mount points; a symbolic link with an
+absolute target allowed when it resolves inside a mount; nothing of the host leaks. It replaces EACCES outside the mounts,
+`process.chdir`'s included (the host's path mapping, `go/arbace/js/bun/fs.ae`'s `hostPath` and `node_fs.ae`'s `readPath`). **JSS83
+(a)**: rows that need what the sandbox lacks by design are n/a in a sandbox-by-design class, each row listed with its reason:
+`/proc`, spawning `/bin/sh` or another host program, a writable `/bun/test`, `os.userInfo`'s USER and SHELL. **JSS84 (a)**: rows
+whose expectation is Bun's own bug or JavaScriptCore's internal representation are n/a, each listed with its evidence (Node's or
+the specification's behaviour), as JSS80's are: util-inspect's "no assertion failures 2" (a Float32Array's zeros as `0n`),
+text-encoder's two string-width rows (`isStringOneByteRepresentation` after `.replace`), setInterval.test.js's fixture named in
+another case than the file at the pin when expectations.txt does not take it out. **JSS85 (a)**: rows that allocate 2 GiB or more,
+beyond the sandbox's 4 GiB cap and jsi's 2^28-byte ArrayBuffer bound, are in a budget class outside the denominator, each row
+listed: string-decoder's 2, streams-string-limit's 9 and those the re-record finds. The classes are added at the re-record
+(`test/js/divergences-bun.edn`).
+
 **As built: JS11.4a** (queue 663, 2026-12-12; js114a-1212 at 68222b18f, merged with JS11.4e 785d46fa4). node:crypto's keys and
 signatures (`js/bun/node/crypto.ts`). KeyObject's constructor takes only the layer's token. A secret KeyObject (createSecretKey,
 generateKey(Sync) for hmac and aes) keeps its bytes in a WeakMap, so every key argument accepts it; it exports to a buffer or to
