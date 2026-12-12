@@ -5,7 +5,12 @@ stdout: "[ 2, 4 ]\n"
 == bun --eval=console.log(typeof require): status 0
 stdout: "function\n"
 == bun -e Promise.reject(new RangeError('never handled')): status 1
+1 | Promise.reject(new RangeError('never handled'))
+                       ^
 RangeError: never handled
+      at /tmp/w/[eval]:1:20
+
+Bun v1.4.5 (Linux ARCH)
 
 == bun -e process.on('unhandledRejection', r => console.log('took', r.message)); Promise.reject(new Error('handled late')): status 0
 stdout: "took handled late\n"

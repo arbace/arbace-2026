@@ -4,7 +4,9 @@
 // driver run in /tmp, its status, standard output and error printed (the times masked).
 import { mkdirSync, writeFileSync, readFileSync, cpSync } from "node:fs";
 const bun = process.execPath;
-const mask = (s: string) => s.replace(/ \[[\d.]+m?s\]/g, " [TIME]");
+// the times masked, and the version note's architecture when it is the platform's (process.arch), so the statement holds on
+// amd64 and arm64
+const mask = (s: string) => s.replace(/ \[[\d.]+m?s\]/g, " [TIME]").replace(` (Linux ${process.arch})`, " (Linux ARCH)");
 async function run(args: string[], cwd = "/tmp/w", env: Record<string, string> = {}) {
   await using p = Bun.spawn({ cmd: [bun, ...args], cwd, env: { CI: "false", ...env }, stdout: "pipe", stderr: "pipe" });
   const [out, err, code] = await Promise.all([p.stdout.text(), p.stderr.text(), p.exited]);
