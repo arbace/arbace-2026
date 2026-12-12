@@ -150,3 +150,12 @@ _control/streams-compress-whole own/bun-streams fault compress-whole
 _control/streams-direct-per-write own/bun-streams fault direct-per-write
 _control/streams-web-never-disturbed own/bun-streams layer-replace node/stream.ts if%20(w)%20return%20w.disturbed; if%20(w)%20return%20false;
 _check/streams-self own/bun-streams self
+# JS11.4d (the direct stream's backpressure, deep tee chains, textStream, test/js/own/bun-streams-direct):
+# streams-direct-no-park, write() never parking (the WHATWG layer's fault direct-no-park: write returns a number at the high
+# water mark); streams-tee-recursive, a tee chain's steps on the spot at every depth (fault tee-recursive: the 3,000-deep
+# chain overflows the stack); streams-object-mode-encoding, an object-mode write given the default encoding (layer-replace in
+# node/stream.ts: the encoding reads utf8).
+_control/streams-direct-no-park own/bun-streams-direct fault direct-no-park
+_control/streams-tee-recursive own/bun-streams-direct fault tee-recursive
+_control/streams-object-mode-encoding own/bun-streams-direct layer-replace node/stream.ts if%20(!encoding)%20encoding%20=%20state.objectMode%20?%20undefined%20:%20state.defaultEncoding; if%20(!encoding)%20encoding%20=%20state.defaultEncoding;
+_check/streams-direct-self own/bun-streams-direct self
