@@ -583,6 +583,11 @@ n/a, each row listed with its evidence (Node's or the specification's behaviour)
 2 GiB or more, beyond the sandbox's 4 GiB cap and jsi's 2^28-byte ArrayBuffer bound, is in a budget class outside the denominator,
 each row listed (JSS85 (a)).
 
+Rows that construct objects by the million and check that the resident memory stays bounded, which an interpreter cannot finish
+within the cap, are a budget class outside the denominator too, each row listed with its iteration count and its measured time an
+iteration, revisited once Arbace's own native back end exists (the user, 2026-12-12, JSS86 (a)); a row that reads JavaScriptCore's
+heap API is JSS84's.
+
 ### 10.3 The sandbox (JSS19 (a))
 
 The user called the server side "a dangerous scaffolding". A Bun app on Arbace runs with the page world's discipline: the file

@@ -343,20 +343,14 @@ P.fill = function fill(value: any, offset?: any, end?: any, enc?: any): any {
     Uint8Array.prototype.fill.call(this, Number(value) & 255, offset, end);
     return this;
   }
-  // the pattern once, then doubled over what is filled (a native copy a step)
-  const first = Math.min(bytes.length, end - offset);
-  for (let i = 0; i < first; i++) this[offset + i] = bytes[i];
-  let filled = first;
-  while (filled < end - offset) {
-    // the pattern repeats every bytes.length: a copy of a whole number of periods keeps the phase
-    const whole = filled - (filled % bytes.length);
-    const k = Math.min(whole, end - offset - filled);
-    if (whole === 0) {
-      for (let i = filled, j = filled % bytes.length; i < end - offset; i++, j = (j + 1) % bytes.length) this[offset + i] = bytes[j];
-      break;
-    }
-    Uint8Array.prototype.copyWithin.call(this, offset + filled, offset, offset + k);
-    filled += k;
+  // the pattern written once, then the filled part copied after itself, doubling (a byte at a time took seconds a few MiB)
+  const len = end - offset, n = bytes.length;
+  if (bytes.buffer === this.buffer) bytes = bytes.slice();
+  Uint8Array.prototype.set.call(this, n <= len ? bytes : bytes.subarray(0, len), offset);
+  for (let f = n < len ? n : len; f < len; ) {
+    const k = f < len - f ? f : len - f;
+    Uint8Array.prototype.copyWithin.call(this, offset + f, offset, offset + k);
+    f += k;
   }
   return this;
 };

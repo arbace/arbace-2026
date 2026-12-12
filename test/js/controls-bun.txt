@@ -63,6 +63,10 @@ _control/response-body-twice web/response fault body-twice
 # passed to the child): the reporter's lines differ. Must fail.
 _control/spawn-sh-allowed spawn/refusals statement want.out /bin/sh%20ENOENT%20ENOENT:%20no%20such%20file%20or%20directory,%20posix_spawn%20'/bin/sh'%20/bin/sh /bin/sh%20ran
 _control/spawn-test-summary-changed spawn/test-child fault reporter-summary
+# JS11.4j: the driver's command line and reporter (own/bun-cli): `fault reporter-load-uncounted`, the child `bun test`'s
+# summary not counting a file that did not load as a failed test (the driver's --fault, passed to the child): the bail run's
+# lines differ. Must fail.
+_control/cli-load-uncounted own/bun-cli fault reporter-load-uncounted
 _check/spawn-refusals-self spawn/refusals self
 _check/spawn-test-child-self spawn/test-child self
 # JS11.1's (doc/js/SPEC.md §17.3's families; bin/jsi bun check, bin/lib/jsi/bun-check.bash, judged by arbace.js.buncheck): Bun's own
@@ -166,6 +170,22 @@ _control/zlib-brotli-error-lost own/bun-zlib layer-replace node/zlib.ts return%2
 _control/zlib-zstd-error-lost own/bun-zlib layer-replace node/zlib.ts return%20cc.zstdWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen); return%20cc.zstdWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen).map((v:%20any,%20i:%20number)%20=>%20(i%20===%202%20?%20null%20:%20v));
 _control/zlib-zstd-level-ignored own/bun-zlib layer-replace bun/util.ts cc.zstdCompress(bytes,%20level) cc.zstdCompress(bytes,%203)
 _check/zlib-self own/bun-zlib self
+# JS11.4's resolve bucket (own/bun-resolve): resolve-cache-kept, the sample with require.cache's delete of a query's key made a
+# read: the import after it is the cached module (evicted: true 1), not a fresh evaluation: must fail.
+_control/resolve-cache-kept own/bun-resolve replace app/main.mjs delete%20require.cache void%20require.cache
+_check/resolve-self own/bun-resolve self
+# own/bun-unhandled: unhandled-caught, the sample's unhandled Bun.resolve given a catch: the run ends at status 0 with the
+# timer's line: must fail.
+_control/unhandled-caught own/bun-unhandled replace app/main.js Bun.resolve("./nope.js",%20import.meta.dir); Bun.resolve("./nope.js",%20import.meta.dir).catch(()%20=>%20{});
+_check/unhandled-self own/bun-unhandled self
+# own/bun-loaders: loaders-deep-toml-shallow, the sample's 20,001-segment TOML header made 21 segments: the import loads
+# instead of the RangeError: must fail.
+_control/loaders-deep-toml-shallow own/bun-loaders replace app/main.mjs "a.".repeat(20000) "a.".repeat(20)
+_check/loaders-self own/bun-loaders self
+# own/bun-uncaught: uncaught-none, the sample's timer made not to throw: the run ends at status 0 with no report and the
+# "beforeExit" line: must fail.
+_control/uncaught-none own/bun-uncaught replace app/main.js throw%20new%20Error("from%20a%20timer"); void%200;
+_check/uncaught-self own/bun-uncaught self
 # JS11.4a (node:crypto's keys and signatures, test/js/own/bun-crypto-keys): crypto-keys-ecdsa-raw, ECDSA's signature left in
 # IEEE P1363's r||s where Node's default is DER (the first byte not 48); crypto-keys-md4-as-md5, MD4's digest by MD5's (RFC
 # 1320's vector changes).
@@ -210,6 +230,11 @@ _check/sqlite-functions-self own/bun-sqlite-functions self
 # onInsert (the glue's fault hook-update-as-insert: the calls' kinds turn wrong). Must fail.
 _control/sqlite-hook-update-as-insert own/bun-sqlite-hooks sqlite-fault hook-update-as-insert
 _check/sqlite-hooks-self own/bun-sqlite-hooks self
+# JS11.4l (bun:sqlite's rows, bindings and counts, test/js/own/bun-sqlite-rows): sqlite-transform-uncached, the column name
+# transform called again at every run (the glue's fault transform-uncached: "once a name until the names change" turns
+# false). Must fail.
+_control/sqlite-transform-uncached own/bun-sqlite-rows sqlite-fault transform-uncached
+_check/sqlite-rows-self own/bun-sqlite-rows self
 # JS11.4i (WebAssembly on the Bun host, test/js/own/bun-wasm): wasm-status-unchecked, the layer's source reader without the
 # Web API's status check (a 404 response compiled): must fail.
 _control/wasm-status-unchecked own/bun-wasm layer-replace internal/wasm.ts if%20(!response.ok)%20throw if%20(false)%20throw
@@ -263,3 +288,20 @@ _check/nodeurl-self own/bun-nodeurl self
 _control/nodefs-position-nan own/bun-nodefs layer-replace node/fs.ts typeof%20pos%20===%20"number"%20&&%20Number.isSafeInteger(pos) typeof%20pos%20===%20"number"
 _control/nodefs-readv-cap own/bun-nodefs layer-replace node/fs.ts i%20<%20IOV_MAX i%20<%209999
 _control/nodefs-mkdtemp-len own/bun-nodefs layer-replace node/fs.ts i%20<%206;%20i++)%20name i%20<%2010;%20i++)%20name
+# JS11.4h (Buffer's fill by doubling, Bun's fetch and Bun.serve odds and ends, directory routes, test/js/own/bun-fetch-misc):
+# fill-doubling-shifted, the doubling copies from a byte past the pattern's start (every filled buffer's bytes shift);
+# dir-ims-inverted, a directory route's If-Modified-Since test inverted (the 304 and the 200 change places).
+_control/fill-doubling-shifted own/bun-fetch-misc layer-replace node/buffer.ts copyWithin.call(this,%20offset%20+%20f,%20offset, copyWithin.call(this,%20offset%20+%20f,%20offset%20+%201,
+_control/dir-ims-inverted own/bun-fetch-misc layer-replace bun/io.ts mtime%20<=%20ims mtime%20>%20ims
+_check/fetch-misc-self own/bun-fetch-misc self
+# JS11.4 errstack: Bun's error printer's deliberate faults (the driver's --fault): caret-off-by-one, the source excerpt's caret
+# a column right; drop-appended, the errors a property holds (the cause) not printed. Both must fail.
+_control/errors-caret-off-by-one own/bun-errors fault caret-off-by-one
+_control/errors-drop-appended own/bun-errors fault drop-appended
+_check/errors-self own/bun-errors self
+# JS11.4k (the console's and Request's leftovers, test/js/own/bun-console-request): consolereq-signal-null, the sample's Request
+# made with no signal member where it gives signal: null (the input's abort then reaches it); consolereq-dir-depth, the statement's
+# console.dir at depth 2n holding one level more. Must fail.
+_control/consolereq-signal-null own/bun-console-request replace app/main.ts new%20Request(orig,%20{%20signal:%20null%20}) new%20Request(orig,%20{})
+_control/consolereq-dir-depth own/bun-console-request statement want.out n:%20[Object%20...], n:%20{},
+_check/consolereq-self own/bun-console-request self

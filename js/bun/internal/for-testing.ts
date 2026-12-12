@@ -1,10 +1,12 @@
 // bun:internal-for-testing (doc/js/SPEC.md §17.2, JS11.4): the hooks Bun's own tests reach its internals by, as far as a
 // runtime of Arbace's kind has them: the string and byte-search kernels (highway_strings.cpp's, in script), escapeRegExp, the
-// syntax highlighter the error printer colors source with, xxHash3's hook, hasNonReifiedStatic, and the harness's two facts
-// (no ASAN build, a release build). The hooks that read a native allocator's or a socket library's counters have no
-// counterpart here and refuse by name when called. Arbace's own, from the tests' statements.
+// syntax highlighter the error printer colors source with, xxHash3's hook, hasNonReifiedStatic, bun:sqlite's column name
+// transform (JS11.4l), and the harness's two facts (no ASAN build, a release build). The hooks that read a native
+// allocator's or a socket library's counters have no counterpart here and refuse by name when called. Arbace's own, from the
+// tests' statements.
 import { highlightJavaScript, highlightJavaScriptRedacted } from "arbace:layer/bun/highlight";
 import un from "arbace:native/util";
+import sq from "arbace:native/sqlite";
 
 function notProvided(name: string): any {
   const f = function (..._args: any[]): never {
@@ -235,6 +237,13 @@ export function highwayStringsForTesting(name: string, a: any, b?: any, c?: any)
   return k(a, b, c);
 }
 
+// setSQLiteColumnNameTransform(statement, fn): what Bun.sql's SQLite adapter uses for transform.column.from (JS11.4l): fn
+// turns each column name of a bun:sqlite Statement into its rows' key, called once a name until the names change, its result
+// converted to a string, what it throws ending the run; null or undefined removes it, another value is a TypeError
+export function setSQLiteColumnNameTransform(statement: any, fn: any): void {
+  sq.setColumnNameTransform(statement, fn);
+}
+
 export { highlightJavaScript, highlightJavaScriptRedacted };
 
 export default {
@@ -256,4 +265,5 @@ export default {
   highwayStringsForTesting,
   highlightJavaScript,
   highlightJavaScriptRedacted,
+  setSQLiteColumnNameTransform,
 };

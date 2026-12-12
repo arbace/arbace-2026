@@ -16,5 +16,5 @@ selfref: selfref with selfref/part
 require cond-pkg/feature: feature.cjs
 require.resolve cond-pkg: /app/node_modules/cond-pkg/bun.js
 import.meta.resolve cond-pkg: file:///app/node_modules/cond-pkg/bun.js
-cond-pkg/lib/features/alpha.js: ERR_PACKAGE_PATH_NOT_EXPORTED
-cond-pkg/features/private/secret: ERR_PACKAGE_PATH_NOT_EXPORTED
+cond-pkg/lib/features/alpha.js: ERR_MODULE_NOT_FOUND
+cond-pkg/features/private/secret: ERR_MODULE_NOT_FOUND

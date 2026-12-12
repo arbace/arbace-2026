@@ -4642,6 +4642,14 @@ beyond the sandbox's 4 GiB cap and jsi's 2^28-byte ArrayBuffer bound, are in a b
 listed: string-decoder's 2, streams-string-limit's 9 and those the re-record finds. The classes are added at the re-record
 (`test/js/divergences-bun.edn`).
 
+**Ruled** (the user, 2026-12-12 night, through main): **JSS86 (a)**: rows that construct objects by the million and check that the
+process's resident memory stays bounded, which an interpreter cannot finish within the cap, are in a budget class outside the
+denominator, each row listed with its iteration count and the measured time an iteration, revisited once Arbace's own native back
+end exists: request-clone-leak.test.ts's (about 9 million Request constructions at 69 µs each) is the type case; rows that read
+JavaScriptCore's heap API (heapStats().objectTypeCounts, estimateShallowMemoryUsageOf, jscDescribe) are JSS84's
+(request-method-getter.test.ts's); zlib's leak.test.ts and node:fs's and AbortSignal's leak rows fall under the one or the other,
+by whether they read the resident memory or JavaScriptCore's heap. The class is added at the re-record.
+
 **As built: JS11.4a** (queue 663, 2026-12-12; js114a-1212 at 68222b18f, merged with JS11.4e 785d46fa4). node:crypto's keys and
 signatures (`js/bun/node/crypto.ts`). KeyObject's constructor takes only the layer's token. A secret KeyObject (createSecretKey,
 generateKey(Sync) for hmac and aes) keeps its bytes in a WeakMap, so every key argument accepts it; it exports to a buffer or to
@@ -4795,3 +4803,118 @@ HEAD (Bun's rule; `08-fetch.ts`, which test/js/whatwg/request states), and Blob 
 `own/bun-fetch-proxy`; its control is `_control/proxy-bypassed` (the fault `fetch-proxy-bypassed`). Still out: brotli and zstd
 content codings (`http.Decode` leaves them), wss: with or without a proxy, an async generator function as a body, and `--smol` and
 an unhandled early rejection's report in the driver.
+
+**As built: JS11.4h** (queue 663, 2026-12-12; js114h-1212 at dd3bb2236, on 785d46fa4). The Bun child's start, and fetch's and
+Bun.serve's odds and ends. serve-http2-protocol's 198 "beforeAll hook timed out" rows came from two faults, not from the start's
+time: the child driver flushed its 64 KiB buffered standard output only at exit, so a fixture's port line never reached its
+parent, and `process.stdin`'s listeners read all of standard input on the loop, so a server waiting for its input's end served
+nothing. `go/arbace/jsi/bun/cli.ae`'s `soonFlushed` now flushes 5 ms after a write as well as at exit (the same bytes in the same
+order), and `go/arbace/js/bun/spawn.ae`'s `readStdinAsync` reads standard input in a goroutine, posting a data event a read and an
+end event, the loop kept alive meanwhile (`process.stdin`'s flowing mode, with a streaming decoder when an encoding is set, and
+its async iterator; `Bun.stdin`'s whole reads unchanged). The fixture is up in 0.08 s, and the rows now stop at the parked
+`node:http2` client (`:parked`). `Buffer.prototype.fill` writes its pattern once and then copies the filled part after itself,
+doubling: a per-byte loop took 5-6 s for the fixture's 5 MiB `Buffer.alloc` and about 4 s for the harness's 3 MiB tempDir, now
+0.4-0.6 s. Bun.serve gains Bun's argument errors (the port's ERR_OUT_OF_RANGE at the constructor and at reload, every option
+checked before any is taken, so a reload that throws leaves the server unchanged; websocket's idleTimeout and perMessageDeflate;
+unix with a hostname or without http1, in Bun's words before the sandbox's refusal); the hostname reported as given ("0.0.0.0",
+"[::1]" unbracketed, null the default; the url stays localhost); `server.fetch(input, init)` with its url; a socket's data as a
+Buffer; and directory routes `{ dir }` at "/x/*", served by BunFile hooks (`js/bun/bun/io.ts`'s `dirCheck` and `dirServe`) as RFC
+9110 has them: GET and HEAD only (else 405 with Allow), the index, a 301 to the slash form with the query kept, 404 for dot
+segments, empty segments and encoded separators raw or decoded, the realpath held to the root, Last-Modified and a weak ETag,
+If-None-Match then If-Modified-Since giving 304, a single Range (206 or 416) and If-Range by exact date. The WHATWG layer gains
+Bun's spellings under `host.bun` (`08-fetch.ts`): ERR_BODY_ALREADY_USED, "Body is disturbed or locked" for a used or locked body's
+`clone()`, `Response.redirect`'s ResponseInit (302 for any other argument), the keepalive stream-body message. Rows:
+serve-directory-routes 1 → 30, bun-serve-args 41 → 64, body-clone 60 → 74, response 13 → 22, body-mixin-errors 11 → 19,
+bun-server 50 → 55, fetch-keepalive 34 → 37, client-fetch 23 → 24; no regression against the record. Own case
+`own/bun-fetch-misc` (with a child that prints and then reads its standard input), controls `fill-doubling-shifted` and
+`dir-ims-inverted`, `_check/fetch-misc-self`; test/js/bun-serve/sandbox states Bun's "0.0.0.0 served as 0.0.0.0". Still out: the
+`node:http2` client (parked), FetchSession, fetch.tls and connection reuse, HTML imports for .html routes, a request aborted on
+the client's disconnect, streaming 413 and the direct stream's `pull()`, the router's "/x/*" matching "/x" (401 where Bun gives
+301).
+
+**As built: JS11.4l** (queue 663, 2026-12-12; js114l-1212 at 8f018fd47, from js5-1211's 05cd8acde). bun:sqlite's rows, bindings
+and counts. bun:internal-for-testing's `setSQLiteColumnNameTransform(statement, fn)` reaches the glue through a registry of
+package bun, `bun.RegisterNative` (pending.ae), which adds a native module ("arbace:native/sqlite") from a package that imports
+bun; the Statement's id comes from a function the JavaScript half hands over in a static block, so user code holds no way in. The
+transform turns each column name into the key of the rows of get(), all() and iterate() (values(), raw() and columnNames keep
+SQLite's names). It is called with the name alone, once a name until the names change, its result converted by ToString (a Symbol
+a TypeError); what it or the conversion throws ends the run and leaves no keys kept; the connection is busy meanwhile; null and
+undefined remove it, another value is "Expected a function or null". The column names are read after the first step, so a
+statement kept across a schema change (by this connection or another process) has the new names. Binding: an ordinary object, an
+arguments object or a Proxy binds by name from its own properties (the second spelling read only when the first is absent) and
+what follows it is ignored; another object (a Date, a Map, a RegExp, an Error, a boxed string, ...) is a value, a TypeError; an
+empty array clears the bindings; `db.prepare(sql, value)` binds a single value only for a statement of one parameter, in the
+Database's mode; strict mode names a missing parameter bare, or as written when the statement has a numbered one (?N, or $N, :N,
+@N with N an array index); a detached view is a zero-length blob; a getter that finalizes the statement or closes the Database
+ends the bind with "Statement has finalized" or "Database has closed" (before, ci's SQLite crashed on the freed statement).
+Changes are the statement's own, 0 for one sqlite3_stmt_readonly calls read-only (FTS5's writes at a COMMIT, SAVEPOINT or
+RELEASE); Database#run and #exec add up their statements' and skip the blanks before each, a vertical tab among them. The reset
+that ends a get() or an iterator left early throws its error (a deferred foreign key's at the commit). A transaction whose
+callback returns a promise already rejected rolls back. serialize() gives a Buffer, "Can't do this on a closed database" when the
+name's toString closed it; serialize, fileControl and setCustomSQLite refuse null bytes (ERR_INVALID_ARG_VALUE); fileControl's
+other values are "Expected result to be a number, null or a TypedArray"; raw() gives an INTEGER's and a REAL's 8 bytes,
+little-endian. Records: own/bun-sqlite-rows, with the controls `_control/sqlite-transform-uncached` (the glue's fault
+`transform-uncached`) and `_check/sqlite-rows-self` (its row to be recorded by the next whole passing `bin/jsi bun --check
+--record`). sqlite.test.js passes 630 of 674 uncapped (555 at JS11.4g), in about 138 s alone; column-types.test.js and
+sql-timezone.test.js pass whole. Still failing, none of them the glue's alone: the process's exit closing its databases (the WAL
+checkpoint of three tests and an iterated INSERT's commit; the host has no exit hook), collection releasing connections and
+statements (seven: FinalizationRegistry and Bun.gc), Worker (six), node:vm's timeout inside a step (ten), heapStats, RSS and
+interpreter speed (four), Bun.SQL's SQLite adapter, Bun.ModuleGraph (two), node:sqlite, Bun's internal SQL helpers, a Statement
+over Bun's own native object, /proc/self/fd and a database file in Bun's read-only tree (two), and the sandbox's message for a
+path outside the mounts.
+
+**As built: JS11.4k** (queue 663, 2026-12-12; js114k-1212 at a9462451f on 05cd8acde). The WHATWG layer's and the console's
+leftovers. The prelude's console lays out arrays by Bun's estimated line: a comma past 80 breaks it, a string element counts its
+characters without quotes, "... N more items" takes a line of its own, and a multi-line item keeps lines of its own. `console.dir`
+takes a BigInt depth as the number. A group indents an inspected value's every line, but not a string's own breaks; `formatArgs`
+takes the group's indentation, so `util.format` is unaffected. `timeLog` and `timeEnd` write to standard error, `[Nms]` alone for
+the empty label, `timeLog`'s values each as `console.log` prints one. `%d` and `%i` of a number in exponent form give the exact
+value's leading digit. Request (`08-fetch.ts`): a present `signal: null` detaches from the input's signal (the standard's step
+27). On the Bun host `new Request(request)` copies the input's body, the input left readable and a used one still refused, and a
+subclass's request is read through its own `url`, `method` and `headers`, the headers checked as a Headers' are. The parked: the
+Bun host's global `Worker` (`99-install.ts`) and `Bun.build` (the prelude's `parkedFunc`) throw ERR_BUILTIN_NOT_PROVIDED naming
+survey §10.2, so their rows fall under `:parked`. SHA-3 in crypto.subtle was JS11.4e's. Own case `own/bun-console-request`,
+controls `consolereq-signal-null`, `consolereq-dir-depth` and `consolereq-self`. Rows: request 15 to 20 of 20, web-crypto-sha3 7
+to 18 of 18, console-timeLog 1 to 4 of 4, console-log 1 to 5 of 7. Still pending: fetch's use of a subclass instance as is
+(serve.ae's `fetch_`), the Map and Set iterators' previews (an engine accessor), console.group's error excerpts with JSC's carets,
+request-method-getter's JSC heap census, request-clone-leak's millions of constructions within the 120 s wall cap, and Bun's `},
+{` layout after an object in an array, which awaits a ruling on the sample proc/inspect.
+
+**As built: JS11.4j** (queue 663, 2026-12-12; js114j-1212 at fd312db46, from js5-1211's 05cd8acde). The Bun driver's command line
+and reporter as Bun prints them (`go/arbace/jsi/bun/cli.ae`), and `bun test`'s options in bun:test (`js/bun/test.ts`, which reads
+them as JSON from the driver). The command line. Bun's runtime flags are taken before the verb or the entry, and after `run`
+before its file. They are kept as `process.execArgv` as typed. `--bun` (`-b`), `--smol`, `--silent` and `--install=MODE` (`-i`)
+change nothing in the sandbox. `--no-warnings` is JS11.4c's. `--env-file FILE` adds the file's variables that the environment does
+not set. A flag after the file is the program's. `-p`, `--print`, `-pe` and `--print=` print the code's value as console.log
+prints it (a direct eval in the CommonJS module's scope). `--eval=` is `-e`. An unhandled rejection of a run is handed to
+`process`'s "unhandledRejection" listeners when the run ends. One that no listener takes is reported as an uncaught error is, with
+status 1. `bun test`'s options: `--bail[=N]`. `--todo`: a todo test with a body runs; its failure is shown as the todo's, and its
+pass is a failure. `--only`: `.only` across every file. `--preload FILE` (`-r`, `--require`, `--import`): the file's beforeAll
+runs before the first test file and its afterAll after the last; its beforeEach and afterEach run around every test, outermost.
+Test and describe are refused there in Bun's words, as they are outside `bun test`. `--isolate`: accepted; every file already has
+the run's one realm. `--concurrent`, `--max-concurrency N` (0 is none), `--rerun-each N`, `--retry N`. `-t`: a test it does not
+match is neither run nor counted. `-u`, `--dots`, `--only-failures`, `--timeout`. bunfig.toml's `[test]` gives `onlyFailures`,
+`todo`, `only`, `bail`, `root` and `preload`. CI is read once, as the run begins; Bun's repository preload, `test/preload.ts`,
+sets it. Test files. A path starting with `./` or `/`, or one that names a file, runs as it is. Any other argument filters the
+test files found under the working directory, or under bunfig's `root` (docs/test/discovery.mdx). The reporter. Files are printed
+relative to the working directory when under it. A file that does not load counts as a failed test and an error, and an error
+between tests as an error alone; each gets its block. A syntax error gets its source lines, a caret and its position, in Bun's
+words for the end of the file. A describe whose callback threw becomes an error between tests, and its tests are not run. A
+failure that is no error (a `.failing` test that passed, a timeout, a todo that passes) is printed under its line after "^". A
+pass after retries shows its attempt. Under `--dots`, passes, skips and todos are dots, and a file's path is printed only before a
+line. `--bail` prints its line. The summary gives the errors, "snapshots: +N added, N updated" and "N snapshots, N expect()
+calls", and counts the files that ran. With FORCE_COLOR and no NO_COLOR, the error line is bold, the expected values green, the
+received values red, and the verdicts coloured. Snapshots. `-u` replaces a snapshot that differs, and writes a new one in CI too.
+It writes the file again from the snapshots the run checked, and keeps the old file when `--bail` stopped the run. A snapshot
+file's path over PATH_MAX fails its test. A snapshot matcher of an expect() made in another test is refused.
+`toMatchInlineSnapshot(a, b)` is (properties, snapshot). On a `bun test` command line, an inline snapshot that is missing, or that
+differs under `-u`, is written into the test file with Bun's literal: one line in backquotes, else lines indented two more than
+the call's line, or as the template it replaces. Bun's refusals hold: no call site in the test file, a computed or escaped name, a
+spread, more than two arguments, a snapshot that is not a string literal, two values for one site, a call inside another's. In the
+check's own run (Bun's tree, read-only), a missing inline snapshot fails as before. **Approximations:** The engine gives a call no
+source position. The kth inline snapshot call that runs is taken for the kth call site in the file's text (a site run more than
+once: the last site for the calls past it). An unhandled rejection is reported when the run ends, not after the microtasks of the
+task that rejected it. Only syntax errors get a source frame: a thrown error has no stack. The diff is not coloured. Records:
+own/bun-cli (row `own/bun-cli`, to be recorded once `own/bun-nodefs` passes again), with the control `_control/cli-load-uncounted`
+(the reporter's fault `reporter-load-uncounted`). Over the brief's 42 files, 69 rows go from fail to pass and none from pass to
+fail. The whole check: 24,753 rows, 16,747 pass.

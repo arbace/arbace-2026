@@ -1,0 +1,1 @@
+1 | // An error thrown by a later task is reported and the loop goes on, as Bun's does (VirtualMachine.rs's uncaught_exception):
