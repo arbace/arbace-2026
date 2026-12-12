@@ -284,8 +284,17 @@ function readableStreamCancel(s: any, reason: any): any {
   return then(p, () => undefined);
 }
 
+// watchers (the Bun host's node:stream finished(), JS10.16): callbacks told when the stream closes (no argument) or errors
+// (its error), on a microtask
+function settleWatchers(s: any) {
+  const ws = s.watchers;
+  s.watchers = undefined;
+  for (const w of ws) queueTask(() => (s.state === "errored" ? w(s.storedError) : w()));
+}
+
 function readableStreamClose(s: any) {
   s.state = "closed";
+  if (s.watchers !== undefined) settleWatchers(s);
   const r = s.reader;
   if (r === undefined) return;
   r.closed.resolve(undefined);
@@ -299,6 +308,7 @@ function readableStreamClose(s: any) {
 function readableStreamError(s: any, e: any) {
   s.state = "errored";
   s.storedError = e;
+  if (s.watchers !== undefined) settleWatchers(s);
   const r = s.reader;
   if (r === undefined) return;
   r.closed.reject(e);
@@ -726,7 +736,7 @@ function setUpReadableStreamDefaultControllerFromUnderlyingSource(s: any, src: a
 const directSlot = new WeakMap<object, any>();
 
 function setUpDirectStream(s: any, src: any) {
-  const d: any = { src, pull: getMethod(src, "pull"), mode: "", ended: false, writes: 0, wake: null, c: null };
+  const d: any = { src, pull: getMethod(src, "pull"), mode: "", ended: false, writes: 0, wake: null, c: null, pending: [] as Uint8Array[], scheduled: false };
   const wakeUp = () => {
     if (d.wake !== null) {
       const w = d.wake;
@@ -734,8 +744,19 @@ function setUpDirectStream(s: any, src: any) {
       w.resolve();
     }
   };
+  // the writes of a tick reach the reader as one chunk (JS10.16): at the end of the tick, at flush() and before the end
+  const flushPending = () => {
+    d.scheduled = false;
+    if (d.pending.length === 0) return;
+    const parts = d.pending;
+    d.pending = [];
+    if (readableStreamDefaultControllerCanCloseOrEnqueue(d.c)) readableStreamDefaultControllerEnqueue(d.c, parts.length === 1 ? parts[0] : concatBytes(parts));
+    wakeUp();
+  };
   const finish = (failed: boolean, e: any) => {
     if (d.ended) return;
+    if (!failed) flushPending();
+    else d.pending = [];
     d.ended = true;
     if (readableStreamDefaultControllerCanCloseOrEnqueue(d.c)) {
       if (failed) readableStreamDefaultControllerError(d.c, e);
@@ -744,22 +765,53 @@ function setUpDirectStream(s: any, src: any) {
     wakeUp();
   };
   d.finish = finish;
+  // the source's close() hook (Bun's), run when the controller closes; what it throws errors the stream and leaves close()
+  let hooked = false;
+  const closeHook = () => {
+    if (hooked || d.ended) return;
+    hooked = true;
+    const h = getMethod(src, "close");
+    if (h === undefined) return;
+    try {
+      $apply(h, src, []);
+    } catch (e) {
+      // inside pull it fails the pull (the stream errors); outside, the stream still closes and the closer gets it
+      if (d.inPull) finish(true, e);
+      else finish(false, undefined);
+      throw e;
+    }
+  };
   const ctl = {
     write(chunk: any) {
       if (d.ended || !readableStreamDefaultControllerCanCloseOrEnqueue(d.c)) return 0;
       const u = typeof chunk === "string" ? utf8Encode(chunk) : isBufferSource(chunk) ? bytesCopy(chunk) : utf8Encode($String(chunk));
       d.writes++;
-      if (u.length > 0) readableStreamDefaultControllerEnqueue(d.c, u);
-      wakeUp();
+      if (u.length > 0) {
+        d.pending.push(u);
+        if (faults.has("direct-per-write")) flushPending();
+        if (!d.scheduled) {
+          d.scheduled = true;
+          queueTask(flushPending);
+        }
+      }
       return u.length;
     },
     flush(_wait: any = undefined) {
+      if (d.ended) return undefined;
+      flushPending();
       return 0;
     },
+    error(e: any = undefined) {
+      if (d.ended) return undefined;
+      finish(true, e);
+      return undefined;
+    },
     end() {
+      closeHook();
       finish(false, undefined);
     },
     close(error: any = undefined) {
+      closeHook();
       finish(arguments.length > 0 && error !== undefined, error);
     },
     get desiredSize() {
@@ -782,10 +834,21 @@ function setUpDirectStream(s: any, src: any) {
       if (d.mode === "whole") return waitWake();
       d.mode = "reader";
       const n = d.writes;
-      return then(promiseCall(d.pull, src, [ctl]), () => (d.writes === n ? waitWake() : undefined));
+      d.inPull = true;
+      let p: any;
+      try {
+        p = promiseCall(d.pull, src, [ctl]);
+      } finally {
+        d.inPull = false;
+      }
+      return then(p, () => {
+        flushPending();
+        return d.writes === n ? waitWake() : undefined;
+      });
     },
     (r: any) => {
       d.ended = true;
+      d.pending = [];
       wakeUp();
       return promiseCall(cancel, src, [r]);
     }, 0, () => 1);
@@ -799,11 +862,14 @@ function directWhole(s: any) {
   d.mode = "whole";
   if (d.pull === undefined) return;
   let r: any;
+  d.inPull = true;
   try {
     r = $apply(d.pull, d.src, [d.ctl]);
   } catch (e) {
     d.finish(true, e);
     return;
+  } finally {
+    d.inPull = false;
   }
   if (isObject(r) && typeof r.then === "function") upon(resolvedWith(r), () => d.finish(false, undefined), (e: any) => d.finish(true, e));
 }
@@ -1587,7 +1653,7 @@ $defineProperty(rsIteratorProto, "return", {
 });
 $defineProperty(rsIteratorProto, $Symbol.toStringTag, { value: "ReadableStream AsyncIterator", configurable: true });
 
-function readableStreamFromIterable(asyncIterable: any): any {
+function readableStreamFromIterable(asyncIterable: any, asBytes = false): any {
   let method = asyncIterable == null ? undefined : asyncIterable[$Symbol.asyncIterator];
   let sync = false;
   if (method === undefined || method === null) {
@@ -1616,6 +1682,9 @@ function readableStreamFromIterable(asyncIterable: any): any {
     return then(p, (res: any) => {
       if (!isObject(res)) throw new $TypeError("The iterator result is not an object");
       if (res.done) readableStreamDefaultControllerClose(s.controller);
+      // asBytes (a Bun body of an async iterable, JS10.16): a string yielded as its UTF-8, a buffer source as a Uint8Array
+      else if (asBytes && typeof res.value === "string") readableStreamDefaultControllerEnqueue(s.controller, utf8Encode(res.value));
+      else if (asBytes && isBufferSource(res.value) && !(res.value instanceof $Uint8Array)) readableStreamDefaultControllerEnqueue(s.controller, bytesCopy(res.value));
       else readableStreamDefaultControllerEnqueue(s.controller, res.value);
     });
   };
@@ -2310,11 +2379,11 @@ class TransformStream {
 idlEnumerable(TransformStream);
 setToStringTag(TransformStream, "TransformStream");
 
-function createTransformStream(transform: any, flush: any, cancel?: any): any {
+function createTransformStream(transform: any, flush: any, cancel?: any, readableHWM = 0): any {
   const obj = internalNew(TransformStream);
   const s = tsOf(obj);
   const startPromise = cap();
-  initializeTransformStream(s, startPromise.promise, 1, () => 1, 0, () => 1);
+  initializeTransformStream(s, startPromise.promise, 1, () => 1, readableHWM, () => 1);
   const c = newTSControllerRecord();
   setUpTransformStreamDefaultController(s, c, transform, flush, cancel || (() => resolvedWith(undefined)));
   startPromise.resolve(undefined);
@@ -2572,15 +2641,52 @@ class CountQueuingStrategy {
 idlEnumerable(CountQueuingStrategy);
 setToStringTag(CountQueuingStrategy, "CountQueuingStrategy");
 
-// readAllBytes: a stream's bytes to its end (a Uint8Array chunk each; else a TypeError), by a default reader
-function readAllBytes(s: any): any {
+// readAllBytes: a stream's bytes to its end (a Uint8Array chunk each; else a TypeError), by a default reader. The Bun host
+// (host.bun, JS10.16) takes Bun's chunks too, as Bun's body consumers do: any ArrayBuffer or view, and strings, UTF-8
+// encoded for the bytes; asText gives the text, the byte runs decoded by one UTF-8 decoder (its BOM at the start alone) and
+// each string chunk kept as it is but one leading U+FEFF (Bun's readableStreamToText and Response's text()).
+function readAllBytes(s: any, asText = false): any {
   directWhole(s);
   const reader = acquireReadableStreamDefaultReader(s);
-  const parts: Uint8Array[] = [];
+  const parts: any[] = [];
   const c = cap();
+  const finish = () => {
+    if (!asText) {
+      const bytes: Uint8Array[] = [];
+      for (const p of parts) bytes.push(typeof p === "string" ? utf8Encode(p) : p);
+      return concatBytes(bytes);
+    }
+    const dec = new Utf8State(false);
+    let out = "", start = true;
+    for (const p of parts) {
+      if (typeof p === "string") {
+        out += p.charCodeAt(0) === 0xfeff ? p.slice(1) : p;
+        continue;
+      }
+      let b = p;
+      if (start && b.length > 0) {
+        start = false;
+        if (b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) b = b.subarray(3);
+      }
+      out += dec.decode(b, false);
+    }
+    return out + dec.decode(new $Uint8Array(0), true);
+  };
   const step = () => {
     readableStreamDefaultReaderRead(reader, {
       chunk: (chunk: any) => {
+        if (host.bun && !(chunk instanceof $Uint8Array)) {
+          if (typeof chunk === "string") {
+            parts.push(chunk);
+            step();
+            return;
+          }
+          if (isBufferSource(chunk)) {
+            parts.push(bytesCopy(chunk));
+            step();
+            return;
+          }
+        }
         if (!(chunk instanceof $Uint8Array)) {
           const e = new $TypeError("Received non-Uint8Array chunk");
           readableStreamCancel(s, e);
@@ -2590,7 +2696,7 @@ function readAllBytes(s: any): any {
         parts.push(new $Uint8Array(chunk));
         step();
       },
-      close: () => c.resolve(concatBytes(parts)),
+      close: () => c.resolve(finish()),
       error: (e: any) => c.reject(e),
     });
   };
@@ -2608,6 +2714,114 @@ exported("WritableStream", WritableStream);
 exported("WritableStreamDefaultWriter", WritableStreamDefaultWriter);
 exported("WritableStreamDefaultController", WritableStreamDefaultController);
 exported("TransformStream", TransformStream);
+// the Bun host's seam (JS10.16): a ReadableStream's state, disturbed and locked, for node:stream's isReadable, isErrored and
+// isDisturbed and Bun.inspect (undefined for anything else)
+exported("$readableStreamWatch", (o: any, cb: any) => {
+  const s = rsSlot.get(o);
+  if (s.state !== "readable") {
+    queueTask(() => (s.state === "errored" ? cb(s.storedError) : cb()));
+    return;
+  }
+  (s.watchers ??= []).push(cb);
+});
+exported("$readableStreamState", (o: any) => {
+  const s = isObject(o) ? rsSlot.get(o) : undefined;
+  return s ? { state: s.state, disturbed: s.disturbed, locked: s.reader !== undefined } : undefined;
+});
+// Bun's and Node's inspection of the streams (the Bun host's alone, JS10.16): util.inspect.custom on ReadableStream and
+// WritableStream, their locked and state (and supportsBYOB), as Bun prints them
+if (host.bun) {
+  const custom = $Symbol.for("nodejs.util.inspect.custom");
+  $defineProperty(ReadableStream.prototype, custom, {
+    value: function (this: any, depth: any) {
+      const s = isObject(this) ? rsSlot.get(this) : undefined;
+      if (!s || depth < 0) return this;
+      const byob = s.controller !== undefined && s.controller.kind === "byte";
+      return "ReadableStream { locked: " + (s.reader !== undefined) + ", state: '" + s.state + "', supportsBYOB: " + byob + " }";
+    },
+    writable: true, configurable: true,
+  });
+  $defineProperty(WritableStream.prototype, custom, {
+    value: function (this: any, depth: any) {
+      const s = isObject(this) ? wsSlot.get(this) : undefined;
+      if (!s || depth < 0) return this;
+      return "WritableStream { locked: " + (s.writer !== undefined) + ", state: '" + s.state + "' }";
+    },
+    writable: true, configurable: true,
+  });
+}
+// Bun's consumers on ReadableStream itself (the Bun host's alone, JS10.16; Bun's docs/runtime/streams.mdx): text, json,
+// bytes, arrayBuffer and blob read the stream to its end; a stream already locked or disturbed is a rejection,
+// ERR_INVALID_STATE
+if (host.bun) {
+  const used = () => {
+    const e: any = new $TypeError("ReadableStream has already been used");
+    e.code = "ERR_INVALID_STATE";
+    return rejectedWith(e);
+  };
+  const consume = (o: any, asText: boolean, f: (v: any) => any) => {
+    const s = rsSlot.get(o);
+    if (!s) return rejectedWith(new $TypeError("Illegal invocation: not a ReadableStream"));
+    if (s.reader !== undefined || s.disturbed) return used();
+    try {
+      return then(readAllBytes(s, asText), f);
+    } catch (e) {
+      return rejectedWith(e);
+    }
+  };
+  const methods: Record<string, any> = {
+    text() {
+      return consume(this, true, (t: string) => t);
+    },
+    json() {
+      return consume(this, true, (t: string) => JSON.parse(t));
+    },
+    bytes() {
+      return consume(this, false, (b: Uint8Array) => b);
+    },
+    arrayBuffer() {
+      return consume(this, false, (b: Uint8Array) => (b.byteOffset === 0 && b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer));
+    },
+    blob() {
+      return consume(this, false, (b: Uint8Array) => newBlob(b, ""));
+    },
+  };
+  for (const k of Object.keys(methods)) {
+    if (!Object.prototype.hasOwnProperty.call(ReadableStream.prototype, k)) {
+      $defineProperty(ReadableStream.prototype, k, { value: methods[k], writable: true, enumerable: false, configurable: true });
+    }
+  }
+}
+// Bun's readMany (the Bun host's alone, JS10.16): a read, then every chunk the queue already holds, {done, value: chunks, size}
+if (host.bun) {
+  $defineProperty(ReadableStreamDefaultReader.prototype, "readMany", {
+    value: function readMany(this: any) {
+      const r = readerSlot.get(this);
+      if (!r || r.kind !== "default") return rejectedWith(new $TypeError("Illegal invocation"));
+      if (r.stream === undefined) return rejectedWith(new $TypeError("The reader is released"));
+      const c = cap();
+      readableStreamDefaultReaderRead(r, {
+        // the drain a microtask later: what the same pull enqueued after the chunk that fulfilled the read comes along
+        chunk: (v: any) => then(resolvedWith(undefined), () => {
+          const out = [v];
+          let more = true;
+          while (more && r.stream !== undefined && r.stream.controller.queue !== undefined && r.stream.controller.queue.length > 0) {
+            readableStreamDefaultReaderRead(r, {
+              chunk: (w: any) => out.push(w),
+              close: () => (more = false),
+              error: () => (more = false),
+            });
+          }
+          c.resolve({ done: false, value: out, size: out.length });
+        }),
+        close: () => c.resolve({ done: true, value: [], size: 0 }),
+        error: (e: any) => c.reject(e),
+      });
+      return c.promise;
+    },
+    writable: true, configurable: true,
+  });
+}
 exported("TransformStreamDefaultController", TransformStreamDefaultController);
 exported("ByteLengthQueuingStrategy", ByteLengthQueuingStrategy);
 exported("CountQueuingStrategy", CountQueuingStrategy);
