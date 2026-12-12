@@ -62,6 +62,8 @@
  {:path ".tmp/oracle-packs" :where :main :owner "bin/oracle-records" :rule :keep :doc "the packs the committed pins name"}
  {:path ".tmp/oracle*" :owner "bin/oracle" :rule :keep :doc "the frozen jar, the oracle's scratch"}
  {:path ".tmp/frozen*" :owner "bin/lib/frozen.bash, bin/lib/tools.bash" :rule :keep :doc "the frozen tree extracted from its tag"}
+ {:path ".tmp/seeds" :where :main :owner "bin/seed --fetch" :rule :keep :doc "the seeds fetched by their pins, SHA256.tar.xz, and mirror.git, the seeds branch's working repository (GG1, doc/GREAT-GREAT-SURVEY.md §2.2); the pinned seed never pruned (no network at night)"}
+ {:path ".tmp/seed-release" :where :main :owner "bin/seed --publish-commands" :rule :keep :doc "the release's upload directory the printed commands make by hand (a hard link to the cached seed)"}
  {:path ".tmp/seed*" :owner "bin/seed" :rule :keep :doc "stage 0's build and verify scratch, locks"}
  {:path ".tmp/host*" :owner "bin/lib/host.bash" :rule :keep :doc "the host's build and its logs"}
  {:path ".tmp/j2g*" :owner "bin/j2g, bin/j2g-edge" :rule :keep :doc "j2g's host by key (197 MiB a worktree; §3.1: one copy by key in the main checkout, which moves gate_key: window W)"}
@@ -73,6 +75,7 @@
  {:path ".tmp/jrt*" :owner "bin/jrt, bin/jrt-convert" :rule :keep :doc "jrt's scratch"}
  {:path ".tmp/repr-java*" :owner "bin/repr-java" :rule :keep :doc "repr/java's checks and platform"}
  {:path ".tmp/java-speed" :owner "bin/java-check" :rule :keep :doc "scratch"}
+ {:path ".tmp/java-frameworks" :owner "test/java/frameworks.bash, bin/java-check" :rule :keep :doc "JB6's test frameworks (TestNG, JUnit 5): their source trees made from the pinned sources jars and their forms (test/java/frameworks.bash sources|read)"}
  {:path ".tmp/bytecode-check" :owner "bin/bytecode-check" :rule :keep :doc "--record-jdk's scratch: the mutants written for the JDK and HotSpotVerdicts' class (rewritten by each record)"}
  {:path ".tmp/pins-platform" :owner "bin/gate --pins" :rule :keep :doc "scratch, removed by its writer"}
  {:path ".tmp/generated-check" :owner "bin/generated-check" :rule :keep :doc "scratch"}
@@ -119,13 +122,14 @@
  {:path ".tmp/repr-ocaml" :owner "bin/repr-ocaml" :rule :keep :doc "the corpora (by pin)"}
  {:path ".tmp/si*" :owner "bin/si" :rule :keep :doc "si's checks"}
  {:path ".tmp/scheme" :where :main :owner "bin/repr-scheme, bin/si" :rule :keep :doc "the corpora fetched by pin (no network at night)"}
+ {:path ".tmp/arbace-2026.git*" :where :main :owner "bin/arbace-2026 fetch" :rule :keep :doc "arbace-2026's history by pin, a shallow bare repository, and its lock (GG2, doc/GREAT-GREAT-SURVEY.md §3.2): the pinned commits never pruned"}
  {:path ".tmp/jdk26u" :where :main :owner "bin/jdk26u fetch" :rule :keep :doc "jdk26u's tree fetched by its pin, COMMIT/ and COMMIT.verified, never pruned while pinned (JO1, doc/JDK-OPTIONAL-SURVEY.md; no network at night)"}
  {:path ".tmp/go-whim" :where :main :owner "bin/go-whim fetch" :rule :keep :doc "go-whim's tree fetched by its pin, COMMIT/ and COMMIT.verified, never pruned while pinned (the C, Scheme and OCaml readers; no network at night)"}
  {:path ".tmp/pinned-apks" :where :main :owner "bin/repr-python oracle fetch, bin/repr-scheme chez fetch, bin/repr-ocaml ocaml fetch, bin/repr-llvm llvm fetch, bin/repr-scheme chibi fetch, bin/rv64i-torture gcc fetch, bin/repr-c gcc fetch, bin/repr-haskell ghc fetch, bin/jsi chromium fetch" :rule :keep :doc "the oracles' apks by their pins, ARCH/FILE (bin/lib/crops/apk-pin.bash; queue 637): the only copies once Alpine's mirrors drop them, never pruned"}
  {:path ".tmp/python-3.14.10" :where :main :owner "bin/repr-python oracle take" :rule :keep :doc "CPython 3.14.10's tree at its pin, root/ and the wrapper bin/python3 (bin/lib/repr-python/python-pin.bash; queue 637): the oracle the Python records name, remade from .tmp/pinned-apks by take"}
  {:path ".tmp/chez-10.3.0" :where :main :owner "bin/repr-scheme chez take" :rule :keep :doc "Chez Scheme 10.3.0's tree at its pin, root/ (bin/lib/repr-scheme/chez-pin.bash; queue 637): the oracle the Scheme records name, remade from .tmp/pinned-apks by take"}
  {:path ".tmp/ocaml-5.5.0" :where :main :owner "bin/repr-ocaml ocaml take" :rule :keep :doc "OCaml 5.5.0's tree at its pin, root/ and the wrappers bin/ (bin/lib/repr-ocaml/ocaml-pin.bash; the user's ruling after queue 637): the oracle the OCaml records name, remade from .tmp/pinned-apks by take"}
- {:path ".tmp/ghc-9.14.1" :where :main :owner "bin/repr-haskell ghc take" :rule :keep :doc "GHC 9.14.1's tree at its pin, root/ and the wrappers bin/ (bin/lib/repr-haskell/ghc-pin.bash; the user's ruling of 2026-12-10): the oracle the Haskell records name, remade from .tmp/pinned-apks by take"}
+ {:path ".tmp/ghc-*" :where :main :owner "bin/repr-haskell ghc take" :rule :keep :doc "GHC's tree at its pin, .tmp/ghc-VERSION (9.14.1 today; ghc-pin.bash names it by ghc_pin_version): root/ and the wrappers bin/ (bin/lib/repr-haskell/ghc-pin.bash; the user's ruling of 2026-12-10): the oracle the Haskell records name, remade from .tmp/pinned-apks by take"}
  {:path ".tmp/llvm-23.1.5" :where :main :owner "bin/repr-llvm llvm take" :rule :keep :doc "LLVM, Clang and lld 23.1.5's tree at their pin, root/, the wrappers bin/ and path/ (bin/lib/repr-llvm/llvm-pin.bash; the user's ruling of 2026-12-10): the oracle the C++, LLVM IR and assembly records name, remade from .tmp/pinned-apks by take"}
  {:path ".tmp/chibi-0.12" :where :main :owner "bin/repr-scheme chibi take" :rule :keep :doc "Chibi-Scheme 0.12's tree at its pin, root/ and the wrapper bin/chibi-scheme (bin/lib/repr-scheme/chibi-pin.bash; the user, 2026-12-10): the oracle the Scheme records name, remade from .tmp/pinned-apks by take"}
  {:path ".tmp/riscv-none-elf-gcc-16.2.0" :where :main :owner "bin/rv64i-torture gcc take" :rule :keep :doc "riscv-none-elf-gcc 16.2.0's tree with binutils and newlib at their pin, root/ (bin/lib/rv64i-torture/riscv-gcc-pin.bash; the user, 2026-12-10): the producer gcc16 of the RISC-V packs, remade from .tmp/pinned-apks by take"}
@@ -147,7 +151,9 @@
  {:path ".tmp/t6i" :owner "bin/oi" :rule :keep :doc "scratch"}
  {:path ".tmp/wasm" :where :main :owner "bin/repr-wasm, bin/wai" :rule :keep :doc "the WebAssembly corpora fetched by pin, the Go-built modules"}
  {:path ".tmp/repr-wasm" :owner "bin/repr-wasm" :rule :keep :doc "the round trip's and wast's scratch"}
- {:path ".tmp/repr-jvm" :owner "bin/repr-jvm" :rule :keep :doc "the JVM .class crop's made corpora (java-jls, by key), lists and the round trip's scratch"}
+ {:path ".tmp/repr-jvm" :owner "bin/repr-jvm" :rule :keep :doc "the JVM .class crop's made corpora (java-jls, by key), the essential's pack unpacked by its pin (pack/SHA20), lists and the round trip's scratch"}
+ {:path ".tmp/jvmi" :owner "bin/jvmi" :rule :keep :doc "the loader's eval check (JV4): its work (JVMI_WORK) and the java corpus compiled by javac on Arbace, kept by key (corpora/java/ID, JVMI_CORPORA)"}
+ {:path ".tmp/javad" :owner "bin/javad" :rule :keep :doc "alliin's decompiler vendored (JV5): the archive extracted (src/), the read's logs and reports (convert/) and verify's fresh read (verify/), the stand-ins' builds (standin/, standin-pSERIES16/ with the patch series), the source level's variants and runs (platform-g*/, source/) and the repros' run (repros/), replaced by each run (about 0.1 GB, the source level's more)"}
  {:path ".tmp/wai" :owner "bin/wai" :rule :keep :doc "wai's light driver and checks"}
  {:path ".tmp/wai-go" :owner "bin/wai" :rule :keep :doc "the Go corpus on wai, its AOT programs and Go caches"}
  {:path ".tmp/wasm-serve" :owner "bin/wasm" :rule :keep :doc "the demo's server, built by hand"}

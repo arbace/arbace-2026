@@ -459,6 +459,11 @@
             :member (str (:outer ctx) "$" (:simple parsed))
             (:name ctx))
         outer-d (some-> (:outer ctx) decl)
+        ;; :nest-host (SPEC §4.1): a top-level form's nest, the class file's NestHost (b2j's lift of a local or anonymous
+        ;; class whose simple name reads back as no symbol, kept a top-level form: its nestmates' private members its own)
+        own-host (get-in parsed [:opts :nest-host])
+        _ (when (and (some? own-host) (not= nesting :top))
+            (fail (str "A nested class's nest is its top-level class's (:nest-host " own-host ")")))
         outer-instance? (case nesting
                           :top false
                           :member (and (not (:static? parsed))
@@ -473,7 +478,9 @@
                    :outer-instance? outer-instance?
                    :enclosing-method (:enclosing-method ctx)
                    :local-classes (:local-classes ctx)
-                   :nest-host (if outer-d (:nest-host outer-d) n)
+                   :nest-host (cond (some? own-host) (str/replace (str own-host) "." "/")
+                                    outer-d (:nest-host outer-d)
+                                    :else n)
                    :state (atom {:captures [] :uses-this0 false :lambdas 0 :extra []
                                  :anon-ctx nil})}))
     (swap! (:order *unit*) conj n)
@@ -1410,6 +1417,15 @@
 
 (declare branching-tail? convert-node)
 
+(defn- iface-array-hint?
+  "Is `to`, an array of an interface (at its innermost component), assignable as the verifier sees it from `from`,
+  an array of references of at least as many dimensions?"
+  [from to]
+  (and (t/array? from) (t/array? to)
+       (let [n (t/array-dims to) te (subs to n)]
+         (and (t/class-desc? te) (env/interface? (t/desc->internal te))
+              (>= (t/array-dims from) n) (t/ref? (subs from n))))))
+
 (defn coerce-hint
   "A tag on an expression gives its static type, as in Clojure; a checkcast keeps the
   verifier happy where the type is not already known."
@@ -1432,8 +1448,15 @@
       (and (t/ref? d) (branching-tail? node)
            (try (convert-node node d) true (catch arbace.lang.ExceptionInfo _ false)))
       (assoc (convert-node node d) :type d)
+      ;; java-new4-1210 (t08767): an array of an interface from an array of references of as many dimensions
+      ;; takes no checkcast, as the JVM's verifier takes it (JVMS 4.10.1.2, isJavaAssignable: an interface
+      ;; type is assignable from any reference, arrays by their components): repr/java's hint on an argument
+      ;; for its declared erasure where javac writes no checkcast (Arrays.compare(a1, a2) of a T[] erased
+      ;; Object[], ModuleDescriptor.compare(Set<T>, Set<T>); arbace.repr.java.convert's arg-targets*)
+      (iface-array-hint? (:type node) d) (assoc node :type d)
       (t/ref? (:type node)) {:op :cast :class d :expr node :type d}
       :else node)))
+
 
 (defn analyze-body
   "Analyzes forms as a `do`."
@@ -2650,9 +2673,20 @@
       {:op :cast :class ret :expr node :type ret}
       node)))
 
+(defn vh-runtime-access
+  "j2g's run-time VarHandles (JB4, J2G-SPEC §8.5, \"As built: JB4\"): the call node of a VarHandle access mode (signature
+  polymorphic, the node of its call site's descriptor, its arguments converted to it) as VarHandles' accessR call, as
+  vh-access writes the interpreter's; nil when the world has no VarHandles. arbace.j2g.reach scans it in the call's
+  place, arbace.j2g.code translates it."
+  [node]
+  (when (some? (env/info var-handles))
+    (let [[ps ret] (t/parse-method-desc (:desc node))]
+      (vh-access nil (:name node) (:target node) ps ret (:args node)))))
+
 (defn- vh-method
   "A VarHandle method that is not an access mode (varType, coordinateTypes, toString, ...) as VarHandles.call(vh, name,
-  args), its result cast to the method's return type (unboxed for a primitive)."
+  args), its result cast to the method's return type (a primitive's: cast to its wrapper, then unboxed; since JB4: a
+  conversion from Object alone reached neither, isAccessModeSupported's boolean nor varType's Class)."
   [actx m target arg-nodes]
   (let [[_ ret] (t/parse-method-desc (:desc m))
         node (vh-static-call actx "call" [target (const-node t/string-desc (:name m))
@@ -2661,7 +2695,9 @@
     (cond
       (= ret "V") node
       (= ret t/object-desc) node
-      :else (convert-node node ret))))
+      (t/prim? ret) (let [w (boxed-desc ret)]
+                      (convert-node {:op :cast :class w :expr node :type w} ret))
+      :else {:op :cast :class ret :expr node :type ret})))
 
 (defn analyze-method-call
   "(.name target args) where target is a node of static type `tt`."
@@ -3363,7 +3399,11 @@
             (if (= ::qualified-instance (first s))
               (let [[_ cn mname [tgt & margs]] s
                     tn (if (= 'super tgt) (super-node actx) (analyze actx tgt))]
-                (analyze-method-call actx (if (env/assignable? (value-type (:type tn)) (t/internal->desc cn))
+                ;; an array creation keeps its own type (its node builds the array from it, the interpreter's
+                ;; :new-array): a supertype's owner is a cast, as coerce-hint's (jls-jb5-1211: b2j's
+                ;; (java.lang.Object/.getClass (new java.lang.String/1 0)), "Class not found: java.lang.Object;")
+                (analyze-method-call actx (if (and (env/assignable? (value-type (:type tn)) (t/internal->desc cn))
+                                                   (not (#{:new-array :array-init} (:op tn))))
                                             (assoc tn :type (t/internal->desc cn))
                                             {:op :cast :class (t/internal->desc cn) :expr tn :type (t/internal->desc cn)})
                                      (name mname) margs :param-tags (:param-tags (meta mname))

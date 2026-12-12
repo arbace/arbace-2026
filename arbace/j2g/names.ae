@@ -430,6 +430,16 @@
    "sun/security/krb5/internal/ktab/KeyTab" "Krb5_KeyTab"
    "sun/security/krb5/internal/rcache/MemoryCache" "Krb5_MemoryCache"
    "sun/security/jgss/ProviderList" "Jgss_ProviderList"
+   ;; jdk-providers-1211: jdk.security.jgss, java.smartcardio and jdk.crypto.cryptoki in the world (test/jrt/jrt_sources.ae,
+   ;; provider-sources): their names the world has already (sun.security.krb5's AuthorizationDataEntry and Config,
+   ;; sun.security.jgss's GSSUtil, javax.naming's ConfigurationException, com.sun.crypto.provider's ConstructKeys and
+   ;; RSACipherAdaptor), window3-1211's gate build's j2g ("Go name ... declared more than once"); the newcomers renamed
+   "com/sun/security/jgss/AuthorizationDataEntry" "ComJgss_AuthorizationDataEntry"
+   "com/sun/security/jgss/GSSUtil" "ComJgss_GSSUtil"
+   "sun/security/pkcs11/Config" "Pkcs11_Config"
+   "sun/security/pkcs11/ConfigurationException" "Pkcs11_ConfigurationException"
+   "sun/security/pkcs11/ConstructKeys" "Pkcs11_ConstructKeys"
+   "sun/security/pkcs11/RSACipherAdaptor" "Pkcs11_RSACipherAdaptor"
    "sun/security/jgss/ProviderList$PreferencesEntry" "Jgss_ProviderList_PreferencesEntry"
    "javax/xml/datatype/Duration" "Xml_Duration"
    ;; and java.base's XML parser (xml-properties-sources): SAX's copy beside java.net's ContentHandler and javax.naming's
@@ -468,7 +478,12 @@
    ;; read): its namesakes of the JDK's, javahelp's side renamed
    "javax/help/UnsupportedOperationException" "Help_UnsupportedOperationException"
    "javax/help/event/EventListenerList" "Help_EventListenerList"
-   "javax/help/search/ConfigFile" "Help_ConfigFile"})
+   "javax/help/search/ConfigFile" "Help_ConfigFile"
+   ;; JB3's java.lang.module (jb3-1207, merged into window-1210, 2026-12-09: javac's tool build stopped on both; bin/javac-vendor
+   ;; names, test/j2g/gonames.ae, reports them in both worlds): its Configuration beside javax.security.auth.login's and its
+   ;; Resolver beside javax.naming.spi's, which the world held already (java-design-1122's Kerberos and JNDI): the new side renamed
+   "java/lang/module/Configuration" "Module_Configuration"
+   "java/lang/module/Resolver" "Module_Resolver"})
 
 (defn compiled-class?
   "Is class `internal` one of a namespace compiled to Java forms (standalone S6, arbace.c2j):

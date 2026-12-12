@@ -476,20 +476,60 @@
   [[name desc]]
   [fjp-support-class name (str "(Ljava/util/concurrent/ForkJoinPool;" (subs desc 1))])
 
+(def fjp-impl-methods
+  "Of fjp-support-methods, those AbstractExecutorService implements: their Impl_ twins, which a subclass's proxy calls as
+  its superclass's implementation (java-dyn-1211: dyn's class-fallback and dyncf's super table, m/impl-of's :class of
+  AbstractExecutorService, reach them on the proxy's embedded ForkJoinPool by Go's promotion). shutdownNow is
+  ExecutorService's alone (abstract in AbstractExecutorService): no twin."
+  (filterv (fn [[name _]] (#{"invokeAll" "invokeAny"} name)) fjp-support-methods))
+
+(def fjp-new-task-for
+  "AbstractExecutorService's protected newTaskFor overloads, [name desc jrt-method]: their Impl_ twins on jrt's ForkJoinPool
+  are jdk26u's ForkJoinPool.newTaskFor, jrt's NewTaskFor_* (an AdaptedInterruptibleRunnable or Callable outside a worker, the
+  plain adapter in one; JBS55 (a)), as a RunnableFuture (java-dyn-1211)."
+  [["newTaskFor" "(Ljava/lang/Runnable;Ljava/lang/Object;)Ljava/util/concurrent/RunnableFuture;" 'NewTaskFor_Runnable_O]
+   ["newTaskFor" "(Ljava/util/concurrent/Callable;)Ljava/util/concurrent/RunnableFuture;" 'NewTaskFor_Callable]])
+
 (defn fjp-support-forms
   "ForkJoinPool's Go methods for fjp-support-methods, once ExecutorService and ForkJoinPools are
-  translated and ForkJoinPool is jrt's."
+  translated and ForkJoinPool is jrt's; since java-dyn-1211 (ForkJoinPool non-leaf, its class interface ForkJoinPool_I)
+  each of fjp-impl-methods an Impl_ twin taking the pool's Java object this, which ForkJoinPools' method gets (the plain
+  method's this the pool's own, jrt's poolObject), and, once AbstractExecutorService and RunnableFuture are translated,
+  newTaskFor's Impl_ twins (fjp-new-task-for)."
   []
-  (when (and (m/translated? "java/util/concurrent/ExecutorService") (m/translated? fjp-support-class)
-             (m/hand-written? "java/util/concurrent/ForkJoinPool"))
-    (for [[name desc :as k] fjp-support-methods
-          :let [[ps r] (t/parse-method-desc desc)
-                [_ hn hd] (fjp-support-key k)
-                pn (vec (for [i (range (count ps))] (symbol (str "p" i))))]]
-      (list 'go/method (symbol (nm/method-base name desc))
-            (vary-meta (vec (cons (tag 't '(* ForkJoinPool)) (map #(tag %1 (m/go-type :jrt %2)) pn ps)))
-                       assoc :tag (m/go-type :jrt r))
-            (list 'return (apply list (m/class-sym :jrt fjp-support-class (str "_" (nm/method-base hn hd))) 't pn))))))
+  (let [pool? (m/hand-written? "java/util/concurrent/ForkJoinPool")]
+    (concat
+      (when (and (m/translated? "java/util/concurrent/ExecutorService") (m/translated? fjp-support-class) pool?)
+        (mapcat
+          (fn [[name desc :as k]]
+            (let [[ps r] (t/parse-method-desc desc)
+                  [_ hn hd] (fjp-support-key k)
+                  base (nm/method-base name desc)
+                  pn (vec (for [i (range (count ps))] (symbol (str "p" i))))
+                  params (map #(tag %1 (m/go-type :jrt %2)) pn ps)
+                  helper (m/class-sym :jrt fjp-support-class (str "_" (nm/method-base hn hd)))]
+              (if (some #{k} fjp-impl-methods)
+                [(list 'go/method (symbol base)
+                       (vary-meta (vec (cons (tag 't '(* ForkJoinPool)) params)) assoc :tag (m/go-type :jrt r))
+                       (list 'return (apply list (symbol (str ".Impl_" base)) 't '(.poolObject t) pn)))
+                 (list 'go/method (symbol (str "Impl_" base))
+                       (vary-meta (vec (concat [(tag 't '(* ForkJoinPool)) (tag 'this 'ForkJoinPool_I)] params))
+                                  assoc :tag (m/go-type :jrt r))
+                       (list 'return (apply list helper 'this pn)))]
+                [(list 'go/method (symbol base)
+                       (vary-meta (vec (cons (tag 't '(* ForkJoinPool)) params)) assoc :tag (m/go-type :jrt r))
+                       (list 'return (apply list helper 't pn)))])))
+          fjp-support-methods))
+      (when (and pool? (m/translated? "java/util/concurrent/AbstractExecutorService")
+                 (m/translated? "java/util/concurrent/RunnableFuture"))
+        (for [[name desc jm] fjp-new-task-for
+              :let [[ps r] (t/parse-method-desc desc)
+                    pn (vec (for [i (range (count ps))] (symbol (str "p" i))))]]
+          (list 'go/method (symbol (str "Impl_" (nm/method-base name desc)))
+                (vary-meta (vec (concat [(tag 't '(* ForkJoinPool)) (tag 'this 'ForkJoinPool_I)]
+                                        (map #(tag %1 (m/go-type :jrt %2)) pn ps)))
+                           assoc :tag (m/go-type :jrt r))
+                (list 'return (list 'assert (m/go-type :jrt r) (apply list (symbol (str "." jm)) 't pn)))))))))
 
 (defn access-flags?
   "Whether j2g writes Class, Method, Constructor and Field's accessFlags (JCS273): AccessFlag and jrt's
@@ -532,6 +572,50 @@ java-bytecode-1122 MalformedParametersException's (a class defined from bytes' M
   translated."
   []
   (and (m/hand-written? "java/lang/Class") (every? m/translated? protection-domain-classes)))
+
+(def module-support-class "jdk/internal/jrt/ModuleSupport")
+
+(def module-support-methods
+  "JB3 (doc/go/JAVA-BASE.md, \"As built: JB3\"): Module's module-system members j2g writes (jrt's Module cannot name
+  ModuleDescriptor nor ModuleLayer), each a call of jrt's own Java jdk.internal.jrt.ModuleSupport: [the Java method, its
+  descriptor, ModuleSupport's method, its descriptor, the parameters' kinds (:str a String, :mod a Module, :mod! a Module
+  null-checked, :null the everyone target)]."
+  (let [mod "Ljava/lang/Module;" s "Ljava/lang/String;"]
+    [["getDescriptor" "()Ljava/lang/module/ModuleDescriptor;"
+      "descriptor" (str "(" mod ")Ljava/lang/module/ModuleDescriptor;") []]
+     ["getLayer" "()Ljava/lang/ModuleLayer;" "layer" (str "(" mod ")Ljava/lang/ModuleLayer;") []]
+     ["canRead" (str "(" mod ")Z") "canRead" (str "(" mod mod ")Z") [:mod]]
+     ["isExported" (str "(" s ")Z") "isExported" (str "(" mod s mod ")Z") [:str :null]]
+     ["isExported" (str "(" s mod ")Z") "isExported" (str "(" mod s mod ")Z") [:str :mod!]]
+     ["isOpen" (str "(" s ")Z") "isOpen" (str "(" mod s mod ")Z") [:str :null]]
+     ["isOpen" (str "(" s mod ")Z") "isOpen" (str "(" mod s mod ")Z") [:str :mod!]]]))
+
+(defn module-support?
+  "Whether j2g writes Module's module-system members (JB3): jrt's Module hand-written, ModuleSupport translated."
+  []
+  (and (m/hand-written? "java/lang/Module") (m/translated? module-support-class)))
+
+(defn- module-support-forms
+  "JB3: Module's getDescriptor, getLayer, canRead, isExported and isOpen over ModuleSupport."
+  []
+  (for [[jm jd hm hd kinds] module-support-methods
+        :let [[ps r] (t/parse-method-desc jd)
+              pn (vec (for [i (range (count ps))] (symbol (str "p" i))))
+              args (loop [ks kinds pn pn out []]
+                     (if (empty? ks) out
+                       (case (first ks)
+                         :null (recur (rest ks) pn (conj out 'nil))
+                         (recur (rest ks) (rest pn) (conj out (first pn))))))
+              checks (for [[k p] (map vector (remove #{:null} kinds) pn) :when (= k :mod!)]
+                       (list 'when (list '== p nil) '(panic (NPE))))]]
+    (apply list
+      (concat
+      (list 'go/method (symbol (nm/method-base jm jd))
+            (str (nm/method-base jm jd) " is Module." jm ": ModuleSupport." hm " (JB3).\n")
+            (vary-meta (vec (cons (tag 'm '(* Module)) (map #(tag %1 (m/go-type :jrt %2)) pn ps)))
+                       assoc :tag (if (= r "Z") 'bool (m/go-type :jrt r))))
+      checks
+      [(list 'return (apply list (m/class-sym :jrt module-support-class (str "_" (nm/method-base hm hd))) 'm args))]))))
 
 (defn type-annotations?
   "Whether j2g writes Class, Method, Constructor and Field's getAnnotated* (JCS271 (b)): TypeAnnotationParser and
@@ -770,23 +854,23 @@ java-bytecode-1122 MalformedParametersException's (a class defined from bytes' M
           (defn* ["java/util/concurrent/ForkJoinPool" "newTaskFor" "(Ljava/lang/Runnable;Ljava/lang/Object;)Ljava/util/concurrent/RunnableFuture;"]
             "J2g_ForkJoinPoolNewTaskForRunnable"
             "jrt's NewTaskFor_Runnable_O, an AdaptedInterruptibleRunnable (outside a worker) or an AdaptedRunnable"
-            (fn [[r v]] [(list 'return (list 'assert rf (list '.NewTaskFor_Runnable_O 'x r v)))]))
+            (fn [[r v]] [(list 'return (list 'assert rf (list '.NewTaskFor_Runnable_O (jb5-self "java/util/concurrent/ForkJoinPool" 'x) r v)))]))
           (defn* ["java/util/concurrent/ForkJoinPool" "newTaskFor" "(Ljava/util/concurrent/Callable;)Ljava/util/concurrent/RunnableFuture;"]
             "J2g_ForkJoinPoolNewTaskForCallable"
             "jrt's NewTaskFor_Callable, an AdaptedInterruptibleCallable (outside a worker) or an AdaptedCallable"
-            (fn [[c]] [(list 'return (list 'assert rf (list '.NewTaskFor_Callable 'x c)))]))))
+            (fn [[c]] [(list 'return (list 'assert rf (list '.NewTaskFor_Callable (jb5-self "java/util/concurrent/ForkJoinPool" 'x) c)))]))))
       (defn* ["java/util/concurrent/ForkJoinPool" "submitWithTimeout"
               "(Ljava/util/concurrent/Callable;JLjava/util/concurrent/TimeUnit;Ljava/util/function/Consumer;)Ljava/util/concurrent/ForkJoinTask;"]
         "J2g_ForkJoinPoolSubmitWithTimeout" "jrt's SubmitWithTimeout, the action the Consumer's accept (none for null)"
         (fn [[c n u a]] [(list 'let [(tag 'act '(func [ForkJoinTask_I])) nil]
                                (list 'when (list '!= a nil)
                                      (list 'set! 'act (list 'fn [(tag 'ft 'ForkJoinTask_I)] (jb5-call "accept" "(Ljava/lang/Object;)V" a 'ft))))
-                               (list 'return (list '.SubmitWithTimeout 'x c n u 'act)))]))
+                               (list 'return (list '.SubmitWithTimeout (jb5-self "java/util/concurrent/ForkJoinPool" 'x) c n u 'act)))]))
       (defn* ["java/util/concurrent/ForkJoinPool" "invokeAllUninterruptibly" "(Ljava/util/Collection;)Ljava/util/List;"]
         "J2g_ForkJoinPoolInvokeAllUninterruptibly" "jrt's InvokeAllUninterruptibly of the collection's elements, its tasks an ArrayList"
         (fn [[c]] [(list 'when (list '== c nil) '(panic (NPE)))
                    (list 'let ['a '(ArrayList_New)]
-                         (list 'range ['_ 'f (list '.InvokeAllUninterruptibly 'x (list '.-A (list 'NN (jb5-call "toArray" "()[Ljava/lang/Object;" c))))]
+                         (list 'range ['_ 'f (list '.InvokeAllUninterruptibly (jb5-self "java/util/concurrent/ForkJoinPool" 'x) (list '.-A (list 'NN (jb5-call "toArray" "()[Ljava/lang/Object;" c))))]
                                '(.Add_O__Z a f))
                          '(return a))]))
       (defn* ["java/lang/ClassLoader" "defineClass" "(Ljava/lang/String;Ljava/nio/ByteBuffer;Ljava/security/ProtectionDomain;)Ljava/lang/Class;"]
@@ -1027,6 +1111,26 @@ java-bytecode-1122 MalformedParametersException's (a class defined from bytes' M
            "DescribeConstable__Optional is Class.describeConstable: Optional.of the ClassDesc of its descriptor.\n"
            ^{:tag (* Optional)} [^{:tag (* Class)} c]
            (Optional_Of_O__Optional (ClassDesc_OfDescriptor_String__ClassDesc (.DescriptorString__String c))))])
+     ;; java-new4-1210 (t09162): the interfaces F26's markers make Class implement are its class's too, in jdk26u's
+     ;; order (java/lang/Class.java: `implements Serializable, GenericDeclaration, Type, AnnotatedElement,
+     ;; TypeDescriptor.OfField<Class<?>>, Constable`), so that reflection (getInterfaces, isAssignableFrom,
+     ;; getGenericInterfaces) and the interpreter's analysis, which reads them (arbace.classes.env), see what the
+     ;; compiled code does: ObjectMethods.bootstrap(lookup, name, MethodHandle.class, ...) applies to a Class for its
+     ;; TypeDescriptor (JLS 15.12.2.2, 5.1.5)
+     (let [tdf? (and (m/hand-written? "java/lang/Class") (m/translated? "java/lang/invoke/TypeDescriptor$OfField"))
+           con? (and (m/hand-written? "java/lang/Class")
+                     (m/translated? "java/util/Optional") (m/translated? "java/lang/constant/ClassDesc"))]
+       (when (or tdf? con?)
+         [(list 'go/func 'init []
+                (list 'let ['info '(.Info Class_class)]
+                      (list 'set! '(.-Interfaces info)
+                            (apply list 'append '(.-Interfaces info)
+                                   (cond-> [] tdf? (conj 'TypeDescriptor_OfField_class) con? (conj 'Constable_class))))
+                      (list 'aset 'handSignatures "java.lang.Class"
+                            (str "<T:Ljava/lang/Object;>Ljava/lang/Object;Ljava/io/Serializable;"
+                                 "Ljava/lang/reflect/GenericDeclaration;Ljava/lang/reflect/Type;Ljava/lang/reflect/AnnotatedElement;"
+                                 (when tdf? "Ljava/lang/invoke/TypeDescriptor$OfField<Ljava/lang/Class<*>;>;")
+                                 (when con? "Ljava/lang/constant/Constable;")))))]))
      ;; Class.getProtectionDomain (java-tail-1125, jdk26u's Proxy/Basic1): the closed world has no code sources nor
      ;; class loaders that define classes, so every class's domain is jdk26u's allPermDomain, the bootstrap
      ;; classes' (Class.getProtectionDomain of a class without one: no code source, AllPermission); a new one a call
@@ -1151,10 +1255,17 @@ null when there is none.\n"
      ;; Module.getPackages (RPS150 (b)): a HashSet of the packages of the registered classes the module
      ;; holds (Class.getModule's answer), and of module_table.ae's packages for a named module
      (when (m/translated? "java/util/HashSet")
-       [(list 'go/method 'GetPackages__Set
+       [(apply list (remove nil? ['go/method 'GetPackages__Set
               "GetPackages__Set is Module.getPackages: the packages of the registered classes whose
 module is this one, and the packages of module_table.ae for a named module, as a HashSet.\n"
               (with-meta [(tag 'm '(* Module))] {:tag (m/go-type :jrt "Ljava/util/Set;")})
+              ;; JB3: a named module's descriptor's packages (ModuleSupport.packages), as jdk26u's
+              (when (module-support?)
+                (list 'when '(.IsNamed__Z m)
+                      (list 'let ['ps (list (m/class-sym :jrt module-support-class
+                                                         (str "_" (nm/method-base "packages" "(Ljava/lang/Module;)Ljava/util/Set;")))
+                                            'm)]
+                            '(when (!= ps nil) (return ps)))))
               '(let [s (HashSet_New)]
                  (.RLock registryMu)
                  (range [n c registry]
@@ -1166,7 +1277,10 @@ module is this one, and the packages of module_table.ae for a named module, as a
                  (range [p pm packageModule]
                    (when (== pm m)
                      (.Add_O__Z s (Str p))))
-                 (return s)))])
+                 (return s))]))])
+     ;; Module's getDescriptor, getLayer, canRead, isExported and isOpen (JB3) over jrt's own Java ModuleSupport
+     (when (module-support?)
+       (module-support-forms))
      ;; Class, Method, Constructor and Field's accessFlags (JCS273, doc/classes/JAVA-DEFERRED-TRIAGE.md, "As built:
      ;; JCS273 (write-ahead)"): jdk26u's bodies in jrt's own Java jdk.internal.jrt.AccessFlagSupport over the modifiers
      ;; (jrt's hand-written classes cannot name AccessFlag's Set)
@@ -1553,9 +1667,14 @@ properties (stringPropertyNames, the defaults' too); null leaves them as they ar
         fl (or fl 1)]
     (bit-and fl 0x761f)))
 
+;; A class's kind as jrt registers it: an ^{:enum :as-written} class (SPEC §4.1, b2j's lift of a class file's enum for
+;; j2g: kind :class to the analyzer, its members as written) an enum, as ^:enum's: Class.isEnum, getEnumConstants by its $VALUES
+(defn- reg-kind [dd]
+  (if (= :as-written (:enum (:meta dd))) :enum (:kind dd)))
+
 (defn- kind-sym [pkg n]
   (let [dd (or (a/decl n) {:kind (if (m/interface? n) :interface :class)})]
-    (m/jrt-sym pkg (case (:kind dd)
+    (m/jrt-sym pkg (case (reg-kind dd)
                      :interface "KindInterface" :annotation "KindAnnotation" :enum "KindEnum"
                      :record "KindRecord" "KindClass"))))
 
@@ -1916,7 +2035,12 @@ properties (stringPropertyNames, the defaults' too); null leaves them as they ar
           tables (if (or (:reflected dd) (:c2j/code (:meta dd))) {} (member-tables pkg n))
           ;; F14: the RUNTIME-visible annotations as data (arbace.classes.annot): a class's own and
           ;; an annotation type's defaults; a --program's own class's members' and parameters' too
-          annots (when-not (or (:reflected dd) (:c2j/code (:meta dd)) (nm/compiled-pkg? pkg))
+          ;; :class-data (SPEC §4.1): the data as given, a class file's own (b2j's lift for j2g: its Signature, InnerClasses
+          ;; and EnclosingMethod, Record, Exceptions, MethodParameters and annotations, as the interpreter's host takes them;
+          ;; its K record the InnerClasses flags Class.getModifiers answers), in place of the data derived from the forms
+          annots (if-let [cd (get-in dd [:opts :class-data])]
+                   (when-not (= "" cd) cd)
+                  (when-not (or (:reflected dd) (:c2j/code (:meta dd)) (nm/compiled-pkg? pkg))
                    (annot/class-data n :members (and *absent-members* (nm/own-class? n))
                                      ;; JCS240 (a) (F27): every class's throws clauses, the JDK's too
                                      :throws true
@@ -1924,7 +2048,7 @@ properties (stringPropertyNames, the defaults' too); null leaves them as they ar
                                      ;; world's MXBean interfaces, which JMX's MXBean introspection maps by their
                                      ;; generic types (RuntimeMXBean's List<String> getInputArguments); since
                                      ;; n-java-f13 also a CompositeDataView's (GcInfo's Map getters)
-                                     :signatures (annot/mxbean-mapped? n dd)))
+                                     :signatures (annot/mxbean-mapped? n dd))))
           cls-sym (symbol (str g "_class"))]
       (if (m/code-class? n)
         ;; a compiled fn's code (SA159): its variable, and its entry of the package's table of
@@ -1980,7 +2104,7 @@ properties (stringPropertyNames, the defaults' too); null leaves them as they ar
                       (when-let [v (m/serial-uid n)]
                         [(list 'set! (list '.-SerialUID 'i) v)
                          (list 'set! (list '.-HasSerialUID 'i) true)])
-                      (when (= :enum (:kind dd))
+                      (when (= :enum (reg-kind dd))
                         [(list 'set! (list '.-Enum 'i)
                                (list* 'fn (with-meta [] {:tag (list '* (m/jrt-sym pkg "RefArray"))})
                                       (concat (when-not (m/trivial-init? n) [(list (symbol (str g "_Init")))])
@@ -2159,6 +2283,9 @@ properties (stringPropertyNames, the defaults' too); null leaves them as they ar
         ;; (super.finalize(), C.this.finalize()) resolves; Object's table had clone alone of its protected
         ;; methods
         object-finalize? true
+        ;; Module's module-system members (JB3) and getPackages, getResourceAsStream (RPS150 (b)): support-forms' methods,
+        ;; found by reflection at the REPL too
+        mod? (module-support?)
         cls-ms (concat
                    ;; F26: Class.describeConstable (support-forms), for the interpreter (the smoke's
                    ;; "No accessible method describeConstable in java.lang.Class")
@@ -2171,11 +2298,28 @@ properties (stringPropertyNames, the defaults' too); null leaves them as they ar
                      [(sig "getProtectionDomain" [] 'ProtectionDomain_class 0x1
                            '(.GetProtectionDomain__ProtectionDomain ((inst As (* Class)) this)))]))]
     (when (or (seq str-ms) (seq cls-ms) streams? loaders? ci? fc? pst-w? pst-s? getenv? instant? props? exec? flags? tann? inherited? ver-opt? ver-list? stacks? logger? console?
-              (parameters?) string-transform? object-finalize?)
+              (parameters?) string-transform? object-finalize? mod?)
       [(apply list 'go/func 'init []
               (concat
                 ;; JB5's support functions (m/jb5-support-calls) and ClassLoader's resource helpers
                 (jb5-init-forms)
+                (when mod?
+                  [(list 'set! '(.-Methods (.Info Module_class))
+                         (apply list 'append '(.-Methods (.Info Module_class))
+                                (concat
+                                  (for [[jm jd _ _ _] module-support-methods
+                                        :let [[ps r] (t/parse-method-desc jd)
+                                              cls (fn [d] (if (= d "Z") 'Prim_boolean
+                                                            (symbol (str (m/go-name (t/desc->internal d)) "_class"))))
+                                              arg (fn [i d] (list (list 'inst 'As (m/go-type :jrt d)) (list 'aget 'args i)))]]
+                                    (sig jm (mapv cls ps) (cls r) 0x1
+                                         (apply list (symbol (str "." (nm/method-base jm jd))) '(assert (* Module) this)
+                                                (map-indexed arg ps))))
+                                  (when (m/translated? "java/util/HashSet")
+                                    [(sig "getPackages" [] 'Set_class 0x1 '(.GetPackages__Set (assert (* Module) this)))])
+                                  (when (m/translated? "java/io/ByteArrayInputStream")
+                                    [(sig "getResourceAsStream" '[String_class] 'InputStream_class 0x1
+                                          '(.GetResourceAsStream_String__InputStream (assert (* Module) this) ((inst As (* String)) (aget args 0))))]))))])
                 (when tann?
                   (for [[t jm arr] type-annotation-calls
                         :let [c (symbol (str t "_class"))]]

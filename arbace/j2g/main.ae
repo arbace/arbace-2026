@@ -1004,6 +1004,9 @@
                (update-in [:methods "Module"] (fnil conj #{}) "GetResourceAsStream_String__InputStream")
                (contains? @(:compile-set world) "java/util/HashSet")
                (update-in [:methods "Module"] (fnil conj #{}) "GetPackages__Set")
+               ;; Module's getDescriptor, getLayer, canRead, isExported and isOpen (out/support-forms; JB3)
+               (contains? @(:compile-set world) out/module-support-class)
+               (update-in [:methods "Module"] (fnil into #{}) (map (fn [[n d]] (nm/method-base n d)) out/module-support-methods))
                (contains? @(:compile-set world) "java/util/stream/Stream")
                (update-in [:methods "String"] (fnil conj #{}) "Lines__Stream")
                ;; String.transform (out/support-forms; h-java-members)
@@ -1027,7 +1030,13 @@
                fc-order? (update :vars conj "String_UNICODE_CASEFOLD_ORDER")
                regex? (update-in [:methods "String"] (fnil into #{}) (map first out/string-regex-methods))
                fjp-support? (update-in [:methods "ForkJoinPool"] (fnil into #{})
-                                       (map (fn [[n d]] (nm/method-base n d)) out/fjp-support-methods)))]
+                                       (concat (map (fn [[n d]] (nm/method-base n d)) out/fjp-support-methods)
+                                               ;; their Impl_ twins (java-dyn-1211)
+                                               (map (fn [[n d]] (str "Impl_" (nm/method-base n d))) out/fjp-impl-methods)))
+               ;; newTaskFor's Impl_ twins (java-dyn-1211, out/fjp-new-task-for)
+               (and (jrt-java? "java/util/concurrent/AbstractExecutorService") (jrt-java? "java/util/concurrent/RunnableFuture"))
+               (update-in [:methods "ForkJoinPool"] (fnil into #{})
+                          (map (fn [[n d _]] (str "Impl_" (nm/method-base n d))) out/fjp-new-task-for)))]
     {:scan scan :slice slice :in-slice? in-slice? :jrt-java? jrt-java? :formatter? formatter? :streams? streams?
      :ci-order? ci-order? :fc-order? fc-order? :regex? regex? :fjp-support? fjp-support?}))
 
@@ -1508,6 +1517,11 @@
                                (when (a/decl "java/util/HashSet")
                                  [["java/util/HashSet" "<init>" "()V"]
                                   ["java/util/HashSet" "add" "(Ljava/lang/Object;)Z"]])
+                               ;; what Module's getDescriptor, getLayer, canRead, isExported, isOpen and getPackages
+                               ;; (out/support-forms; JB3) call
+                               (when (a/decl out/module-support-class)
+                                 (concat (for [[_ _ hm hd _] out/module-support-methods] [out/module-support-class hm hd])
+                                         [[out/module-support-class "packages" "(Ljava/lang/Module;)Ljava/util/Set;"]]))
                                (when streams?
                                  [["jdk/internal/jrt/StandardStreams" "in" "()Ljava/io/InputStream;"]
                                   ["jdk/internal/jrt/StandardStreams" "out" "()Ljava/io/PrintStream;"]

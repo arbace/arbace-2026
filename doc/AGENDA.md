@@ -1,65 +1,59 @@
 # Agenda
 
-Where the work stands, as of 2026-12-10, 13:45 UTC. This file is rewritten as things change. The history is in
-[JOURNAL.md](JOURNAL.md) and in the journals at the tags (list at the end). The agenda before this rewrite (as of 2026-12-09,
-09:30) is at commit `07c99b139`: `git show 07c99b139:doc/AGENDA.md`.
+Where the work stands, as of 2026-12-12, 17:00 UTC. This file is rewritten as things change. The history is in
+[JOURNAL.md](JOURNAL.md) and in the journals at the tags (list at the end). The agenda before this rewrite (as of 2026-12-10,
+13:45) is at commit `3889d1f6c`: `git show 3889d1f6c:doc/AGENDA.md`.
 
-## The goal: the great-great milestone with the class-file crop at 100%
+## The goal: `arbace-reaps-18-crops-v1`, the great-great milestone with the class-file and JavaScript crops at 100%
 
-The user's /goal (2026-12-09): the great-great milestone (doc/GREAT-GREAT-SURVEY.md, GGS1-GGS24 (a)) with the JVM class-file
-crop at 100/100/100 in `bin/crops-score` first; JavaScript after the milestone. **Stop before GG3** (the freeze) for the user's
-evaluation. GG1 (the seeds out to release assets: the seed `c8aea390` published, the user's word) and GG2 (the old history by
-pin, `bin/arbace-2026`) are built on `gg12-1209`, merged into the window.
+The user's /goal (2026-12-11, widening that of 2026-12-09): the great-great milestone (doc/GREAT-GREAT-SURVEY.md, GGS1-GGS24
+(a)) with the JVM class-file crop and the JavaScript crop at 100%, every other crop staying at 100, tagged
+`arbace-reaps-18-crops-v1`: sixteen crops, the class files' row (JV9) and JavaScript's (JS12). **Stop before GG3** (the freeze)
+for the user's evaluation; every GitHub tag, upload or release asked first. GG1 and GG2 are built and on main.
 
-- **Main** is at the tag `arbace-reaps-15-crops-v1` (`cc380a1e7`, 2026-12-08) plus the masked gate's advance (JOURNAL.md,
-  2026-12-09 evening to 12-10 night). **next** is at `07c99b139` (`gate_key` `7ba746101d6c14baf188`): the oracle pins and the
-  hosts' packages of 2026-12-10 (below), MLIR's row.
-- **The window** (`window-1210`, `733bde6e4` on mac): next with GG1/GG2, D628-2, JV4, JV5's gaps, JB1-JB4 (java.base) and MLS6;
-  `gate_key` `81a76a4d66ce`, javac's key `eb4a2b67a1d7` (the tool built, `.tmp/gate-exe/javac-eb4a2b67a1d78fed32cd`). Its gate
-  build started 12:47 (`.tmp/runs/gate-build-window-81a76a4d.log`; its own stage 0: gg12's seed scripts move the pins line).
-  After it: JV4's and 641's re-records, b2j, the memld proof, Java's level rows (they give JB3's 21 cases the level records
-  `bin/reap` misses), `bin/j2g-edge verify`, `bin/reap` and `bin/crops-score --record`, the window's essential gate, main advanced
-  and pushed, the arm64 executable for the Mac.
-- **Tonight's batch** (`.tmp/runs/javac-batch-1210.md`, after the window's gate build): jb6-reader and javac's tool at its key, JB6's
-  host steps, 640's pack, then the class-file crop's line: `jv9-jar-1210` (`d43a1ceb3`: jv6, 644, 645, 646 with the patches
-  0003-0006, 647's fixes, 648's rulings, 649's planner fixes, 650's resolver; keys gate `983d8410`, javac `29d3f96a`) in place of
-  `jv7-three-1210`; javad built on Arbace, JV7's whole AOT run, the eval re-record before the AOT record (647), check-b2j's and
-  the javad source re-records; then JV9's splice (the two `:awaits-pins` marks dropped after the pack).
-- **The next window**: `jvm-world-1210` (`ba470f161`: RT.load's `__init` from a bound class loader, the `:load-class-files` case;
-  a program's key through a temporary name), keys gate `c3f8f839`, javac `cc1aa0bd`, runtime `054902a5`.
+- **Main** is at `4ea03871c` (window3-1211's gated commit, 2026-12-12), after `3889d1f6c` (window2-1210's final, 2026-12-11; its
+  essential gate failed at `generated` alone, a stale `CompilerNodes.ae`, fixed in window3).
+- **window3-1211** (`4ea03871c` on mac): the providers (jdk-providers-1211, providers-fix-1212), JV7's javad patches and JV9's
+  splice (jv7-1210), jrt's reflection-caller fix (compiled-caller-1212); `gate_key` `c5de779db0ea` (built, 4,944 s), javac's key
+  `5980e82469b8` (no tool built at it: no essential step needs one; the full gate's `javac-tool` builds it). Java and the JVM
+  .class crop at 100/100/100; `bin/reap` 68 of 68 cells, 0 problems; `bin/crops-score --judge --strict`: 17 crops.
+  Its essential gate (15:13-16:39) failed at `java-check-judge` alone: the eight jls programs merged in window3 (t09936-t09940,
+  t10323, t10706, t11089) lack their golden files and review (`test/java/jls/NAME.out`, `golden.edn`, JCV2). Main fast-forwarded
+  to `4ea03871c` (origin; mac main and next) by the standing policy; the golden files are window3's next commit.
+- **The JavaScript line** (the Mac's, `mac/js5-1211`, `f94e3a0b7` at 15:07): JS1-JS10 and JS11.2-JS11.3 done (Bun's host,
+  bun:test, Node's modules, Bun.serve on its own HTTP/1.1 engine, bun:sqlite, Bun.spawn in the sandbox; `bin/jsi bun --check` 183
+  rows, Bun's selection at AOT 18,458 rows); JS10.11, JS10.13 and JS10.14 (TLS and fetch's streams, Node's modules, Bun's runtime
+  leftovers) running, then eval and AOT recorded once; the gate fragment `test/gate/crops/js.edn` written, not spliced (JS12).
+  Chromium's pin for JS8.4's oracle stream made (`tools/js/chromium-apks.sha256`, chromium-headless-shell 159.0.8154.58,
+  SwiftShader in its closure); whether WebGPU runs headless on it is unverified (the user's to allow the probe).
 
 ## The crops' scores
 
-`bin/crops-score` on main: the fifteen crops at 100/100/100 (2026-12-08). MLIR, the sixteenth, at 100 on next (2026-12-09
-afternoon, `mac/mlir2-row-3`). The class-file crop (no row on next yet): the scratch splice gives 74.9 / 93.5 / 100.0 as recorded
-and 99.9 / 100.0 / 100.0 with tonight's records (648); eval's last deferred case, `:load-class-files`, is the next window's.
+`bin/crops-score` on window3: seventeen crops at 100/100/100 (2026-12-12): the sixteen of 2026-12-09 and the JVM class files.
+JavaScript, the eighteenth, enters with its row at JS12, at or near 100 (JSS2 (a)).
 
-## The class-file crop's rulings (2026-12-10, the user, each as recommended)
+## Rulings of 2026-12-11 and 12-12 (the user; the JS ones in doc/js/JS-SURVEY.md)
 
-644-1 (a) alliin's fixes as a patch series (`jvm/alliin/patches/`, GNU patch `--fuzz=0`); 645-1..3 (a) the AOT route by
-decompilation (`bin/jvmi aot`); 646-1 (a), 646-2 (a) the three patterns and the sample stops classed; 647-1 (a) the frozen
-corpus's `:frozen-core` and `:frozen-shadowed` n/a, the other four fixed; 647-2 (a) bytecode-check's 900 HotSpot-verdict mutants
-beside (judge 1.0); 647-3 (a) an AOT case passes when either route passes it; 647-4 (a) `javad-build` keys the host `:javad`.
-
-## Every oracle toolchain pinned (2026-12-10, the user)
-
-As extracted apks in the main checkout's `.tmp`, never installed (doc/ALPINE.md): rustc 1.99.1, Python 3.14.10, Chez 10.3.0,
-OCaml 5.5.0, LLVM/Clang/lld 23.1.5, Chibi 0.12, riscv-none-elf-gcc 16.2.0, GCC 15.2.0 (the system gcc stays: the system's
-compiler) and GHC 9.14.1 (run at the recorded paths in a private mount namespace). The system copies removed on both hosts, with
-every package no project needs: the lines 57 and 50 names, 46 shared, the 15 differences accepted (next `07c99b139`, verified on
-both hosts). Open: haskell-native-oracle's `test/haskell/rare/` never committed and stg-progs' `samples/LibSystem` stale (an agent
-on `hs-rare-1210`).
+- Java: t04608 (CheckSecurityProvider): java.xml.crypto and jdk.security.jgss built into the world, SunPCSC and SunPKCS11 as on a
+  host without the native libraries; judged on javac's tool at interp, n/a at compiled (`:xmldsig-provider-compiled`).
+  t05793 into `:exhaustive-loops`. The JVM class files' weekly check over the nine modules (`jvm-source-weekly`).
+- JavaScript: the read and strip rulings and JSS39-JSS56 (12-11), JSS68's licences (W3C's IDL and WGSL word lists with their
+  notice, webgpu-samples' BSD-3 subset, the npm dependencies by pin, read in place), JSS71-JSS79 (12-12, as recommended; bun
+  1.4.5's musl binary by pin for the oracle tier), JS8.2's own wasmimport bridge kept.
 
 ## Next, in rough order
 
-1. The window's gate build, its re-records and essential gate, main advanced (above).
-2. Tonight's batch and JV9's splice: the class-file crop at 100/100/100 (its last eval case in the next window).
-3. **Stop before GG3** for the user's evaluation; then GG3-GG5 (the freeze, the cut and the trim, the clean run cloned from
-   GitHub), GG6 after the cut.
-4. After the milestone: JavaScript ([js/JS-SURVEY.md](js/JS-SURVEY.md); single-page HTML+WebGPU apps and Bun apps first,
-   JSS1-JSS28 open); the nine modules on Arbace (java.base's JB6-JB8, then the other eight); the kernel-demo's K2 (c2r; KDS20-KDS24
-   to decide); RF14a phase 3 (Rust's front compiled); the refocus in the fresh repo (doc/CORE-SURVEY.md: the common representation,
-   CRS3-CRS24 open).
+1. The eight jls programs' golden files and their review (window3's next commit), checked by `bin/java-check golden` and the
+   judge; the next window's essential gate covers them.
+2. The JavaScript integration (JS12): main merged into `js5-1211`, the three gap slices, eval and AOT recorded once, the row
+   and the fragment spliced (`wasm.edn`'s change with it), arbace.js's notice and LICENSE.md's entry corrected, wai's
+   corpus-bound essentials run once on the integration's head, CLAUDE.md's lines for the crop and the browser's pin; `bin/reap`
+   and `bin/crops-score` over eighteen crops; that window's one essential gate.
+3. **Stop before GG3**: the state brought to the user; the tag `arbace-reaps-18-crops-v1` and any GitHub step only on the user's
+   word. Then GG3-GG5 (the freeze, the cut and the trim, the clean run cloned from GitHub), GG6 after the cut.
+4. After the milestone: the own native-ISA AOT (the long-term back end); the nine modules on Arbace; the kernel-demo's K2 (c2r;
+   KDS20-KDS24 to decide); RF14a phase 3 (Rust's front compiled); the refocus in the fresh repo (doc/CORE-SURVEY.md: the common
+   representation, CRS3-CRS24 open, with the inputs of 2026-12-12: Futamura's lessons, the memory worlds, MLIR's place among them).
 
 ## The Ghidra demo (as of 2026-12-06; re-judged after the tag)
 
@@ -72,7 +66,9 @@ build armed on 12-06. Decisions taken: GH4 (ii), GJ1, GJ2, GX1 (a), GY1 (a), G4'
 
 - **j2g's refusal of a class absent from the world entirely** (2026-12-01): a method naming such a class still refuses its whole
   class (`test/programs/refusals`). Blocks nothing so far.
-- **The survey questions of the crops to come:** JavaScript JSS1-JSS28; the class files' JVS20 (when, after this milestone).
+- **The survey questions of the crops to come:** the class files' JVS20 (when, after this milestone).
+- **JS8.4's browser probe:** whether WebGPU runs headless on the pinned Chromium's SwiftShader (the Mac's probe was refused by its
+  permissions and put to the user). The bun binary's licence before the js-bun-runs records.
 - **The kernel-demo's KDS20-KDS24** (K1's proposals, 2026-12-08), K2's budget: a compiled host, the headers parsed once, ci's
   checker over the units, stage 0's stack, a boot-level mutant control.
 - **The parts of the nine modules that make no sense on Arbace**, as they are measured (likely candidates: jlink and jmod making
@@ -82,8 +78,8 @@ build armed on 12-06. Decisions taken: GH4 (ii), GJ1, GJ2, GX1 (a), GY1 (a), G4'
 
 These are the user's rules that still govern the work, beyond what CLAUDE.md states.
 
-- **Priorities** (2026-12-08): the milestone, then the crops completed (MLIR, class files, JavaScript), the kernel-demo, the great
-  milestone, then the core. The nine modules and java.base's completion fill spare capacity (2026-12-07). The Ghidra demo as capacity
+- **Priorities** (2026-12-08; the goal widened 2026-12-11): the milestone with the class files and JavaScript, then the kernel-demo,
+  then the core. The nine modules and java.base's completion fill spare capacity (2026-12-07). The Ghidra demo as capacity
   allows.
 - **Gates.** No `bin/gate` without the user's word, but for the milestone gates the user decided. A consolidation gate never holds
   main: pass or fail, main fast-forwards and the faults are fixed in the next cycle (2026-11-25). Day merges go to next or to an
@@ -92,7 +88,7 @@ These are the user's rules that still govern the work, beyond what CLAUDE.md sta
   removing a worktree, grep the run scripts and caches for its absolute paths.
 - **Heavy lock:** N slots (4 on this host), each job capped by cgroup at 125% of its declaration.
 - **Branches:** work branches go to `mac`; GitHub's origin holds only main and the frozen branches.
-- **The Mac:** the class-file crop's light parts (queue 636-651); reviews and small tasks. The host writes the journal, the agenda and tags.
+- **The Mac:** the JavaScript crop (`mac/js*`); reviews and small tasks. The host writes the journal, the agenda and tags.
 - **/root/alliin and /root/jdk26slim** are the user's to retire: nothing here touches them (2026-12-08).
 - **The Ghidra demo:** its own repo, Ghidra pinned and never edited; only general machinery goes into Arbace.
 
@@ -101,6 +97,10 @@ These are the user's rules that still govern the work, beyond what CLAUDE.md sta
 - **The box** (parked 2026-10-26): `go/arbace/crt` uses `syscall.Access` and `Stat_t`, which TamaGo lacks.
 - **The macOS UI** and **the iOS app** ([IOS-REPL-SURVEY.md](IOS-REPL-SURVEY.md)): parked 2026-10-26.
 - **No new crops** beyond MLIR, class files and JavaScript for a while (the user, 2026-12-08).
+- **Long-long-term crop ideas** (the user, 2026-12-12; ideas, not plans: no survey or work before the user says so):
+  **Swift** for its role in desktop UI (the parked macOS UI and iOS app); **Lean 4** for its proofs (its reference counting with
+  in-place reuse is also one of doc/CORE-SURVEY.md's lifetime examples); **Mojo** for its possible value in heterogeneous AI
+  infrastructure (built on MLIR, which is already a crop).
 
 ## History (pointers)
 

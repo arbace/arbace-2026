@@ -165,6 +165,7 @@ the code it must reproduce:
   | `class` | none | |
   | `interface` | `^:interface` | `ACC_INTERFACE`, `ACC_ABSTRACT` |
   | `enum` | `^:enum` | `ACC_ENUM`, superclass `java.lang.Enum<E>` |
+  | `enum`, as its class file has it | `^{:enum :as-written}` | `ACC_ENUM`; to the analyzer a class (its `:extends` `java.lang.Enum`): none of `^:enum`'s derived members (`$VALUES`, `values`, `valueOf`, `$values`, the constructors' name and ordinal parameters, the constants' creation in `<clinit>`), its members written as the class file has them (b2j's lift for j2g, doc/jvm/B2J.md §1); registered as an enum (`Class.isEnum`, `getEnumConstants` from its field `$VALUES`) |
   | `record` | `^:record` | superclass `java.lang.Record`, `Record` attribute |
   | `@interface` | `^:annotation` | `ACC_ANNOTATION`, `ACC_INTERFACE`, `ACC_ABSTRACT` |
 
@@ -180,6 +181,8 @@ the code it must reproduce:
   | `:type-params` | `<T, U extends B>` | a vector of type parameters (§4.3) |
   | `:package` | `package` | `""` for the unnamed package (dotted names give all others) |
   | `:parameters` | `javac -parameters` | `true`: the class's and its nested classes' `MethodParameters` record the parameters' names (a top-level class's; repr/java writes it when the read's javac options have `-parameters`; queue 563) |
+  | `:nest-host` | `NestHost` | a top-level class's nest, a dotted class name (2026-12-11): its private members and those of the host's nest are each other's (JVMS 5.4.4), as a nested class's are its top-level class's; an error on a nested class (b2j's lift of a local or anonymous class whose simple name, `1Local`, reads back as no symbol, kept a top-level form) |
+  | `:class-data` | the attributes reflection reads | a string in `arbace.classes.annot`'s format (`go/arbace/jrt/classdata.ae` decodes it), 2026-12-11: j2g registers it in place of the data it derives from the forms (b2j's lift: the class file's own Signature, InnerClasses, EnclosingMethod, Record, Exceptions, MethodParameters and annotations; its `K` record's flags are `Class.getModifiers`' for a nested class); `""` none |
 
 - **Value.** The form defines the class (and everything nested in it), imports it into the
   namespace under its simple name, and returns the `Class`.
@@ -750,7 +753,10 @@ Methods are never in scope by name. Java's `m(x)` is `(.m this x)` for an instan
 - A mutable local without tag has its initializer's static type, like Java's `var`.
 - **Reference tags** on bindings are Clojure's hints made verifiable: when the initializer's
   static type is assignable to the tag, the tag is the local's type; otherwise the binding is a
-  `checkcast` to it, not an error.
+  `checkcast` to it, not an error. The one exception is the verifier's own (JVMS 4.10.1.2,
+  isJavaAssignable): a tag that is an array of an interface, as many dimensions as the value's
+  array of references, retypes the value with no check, as javac's bytecode passes it
+  (java-new4-1210; the interpreter's typed calls into the world take it as the JVM does).
 - **Locals across `switch` arms.** A Java local declared in one case and used in a later one is
   bound before the `switch`, `^:mutable` with its default value, in a `let` around it, and
   assigned where Java declares it; a switch expression's `let` is the value.
@@ -879,7 +885,12 @@ where Arbace converts exactly as javac does, and are explicit elsewhere.
   | an argument | the erasure of the *instantiated* parameter type | `m.add(l.get(0))` with `List<String>`s: `(.add m (cast String (.get l 0)))` |
   | a value assigned or returned | the erasure of the variable or return type | `String s = list.get(0)` |
 
-  A value used where its erased type suffices (`Object o = list.get(0)`) gets none. `for-each`
+  A value used where its erased type suffices (`Object o = list.get(0)`) gets none. An array
+  argument whose instantiated parameter type erases to its own type but whose callee's declared
+  parameter erases to an array of an interface (`Arrays.compare(a1, a2)` of `T[]`s, `T extends Object
+  & Comparable<? super T>`: `Object[]` for `Comparable[]`) gets no cast either, as javac emits none:
+  the converter writes the declared type as a hint, `(Arrays/compare ^Comparable/1 a1 ^Comparable/1
+  a2)` (java-new4-1210), which the printer leaves out. `for-each`
   is the exception: its typed binding casts as javac does (§5.7).
 - **Conditions.** `if`, `when`, `and`, `or` and `cond` test Clojure truth. On a primitive
   `boolean` that is Java's test. A `Boolean` test is written `(.booleanValue b)`, which also
@@ -1061,6 +1072,32 @@ hashing, which is why `switch` is a new form.
 
 The bindings are in scope in `then` only. `if (!(o instanceof String s)) return; ...` becomes
 `(if-instance [^String s o] (do ...) (return))`.
+
+**An else branch emitted once** (JV5, 2026-12-09). repr/java converts `x instanceof T t && c` as nested
+tests, the else branch at each test that fails: `if (x instanceof T t && c) A else B` is
+`(if-instance [^T t x] (if c A B) B)`. When such ifs nest in each other's else branches the copies
+multiply, so an if statement whose else branch would add more than 20,000 characters of Java text
+(the branch's text, its own repetitions counted, times its copies less one; measured on the source
+positions, so both of repr/java's fronts decide alike) emits it once, after a label the then branch
+leaves:
+
+```clojure
+(label :once-1
+  (if-instance [^T t x] (if c (do A (break :once-1)) (do)) (do))
+  B)
+```
+
+`(do)` stands at each place the else branch was (it falls through to `B`); the then branch's jumps are
+explicit and `(break :once-N)` ends it where it can complete normally; what follows the if statement
+(a loop's `recur`) comes after the label; `N` is the label's depth among such labels. Below the bound
+(every corpus Arbace commits: the largest such else in jdk26u's sources and tests is about a tenth of
+it) the form is the nested one. The printer folds the label back into the source's `if (x instanceof T
+t && c) A else B`, and since queue 636 (2026-12-10) any condition with patterns back into its `&&`, `||` and
+`!` (print.ae's `fold-cond`: the two branches found among the tests' leaves, the condition over the tests kept only
+when the forms this section gives for it are the forms printed): an if statement's with a `||` or an inner `!`
+(`if (x instanceof A a && a.p() || x instanceof B b && b.q())`, which a chain of else-ifs would give a longer
+else, enough to cross the bound when read again), a `?:`'s and a pattern value's of two tests or more (`x
+instanceof T t && t.p() ? a : b`, `a == b && x instanceof T t && t.p()`), and a once label's that holds them.
 
 ### 5.9 Exceptions and monitors
 

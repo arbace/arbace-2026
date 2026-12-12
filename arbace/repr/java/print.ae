@@ -738,6 +738,7 @@
        :ps (mapv #(erase sc (tag-of %)) ps)
        ;; which parameters a method's own type variables type (an argument there infers them)
        :ps-mtvar (mapv #(boolean (mentions? (tag-of %) mtvars)) ps)
+       :mtvars mtvars
        :ret (if ctor? "void" (if r (erase sc r) "java.lang.Object"))
        ;; a return type with the class's type variables (Predicate<T> negate())
        :ret-generic? (boolean (and r (mentions? r (reduce disj (set (:tvars scope)) mtvars))))
@@ -967,7 +968,7 @@
 
 
 (declare ex stmts class-body-lines anon-text lambda-text method-ref-text switch-lines stmt-expr-text
-         switch-expr-text fi-instance-text)
+         switch-expr-text fi-instance-text fold-value)
 
 (def P-ASSIGN 1) (def P-COND 2) (def P-OR 3) (def P-AND 4) (def P-BOR 5) (def P-BXOR 6)
 (def P-BAND 7) (def P-EQ 8) (def P-REL 9) (def P-SHIFT 10) (def P-ADD 11) (def P-MUL 12)
@@ -1002,11 +1003,45 @@
 (defn- add-local [env s & {:as info}]
   (assoc-in env [:locals (name s)] (merge {:tag (tag-of s)} info)))
 
+(declare cond->if)
+
+(defn- once-label?
+  "Is `x` the converter's label of an if statement that emits a repeated branch once, (label :once-N TEST R...)
+  (convert.ae's once-if, doc/classes/SPEC.md §5.8)?"
+  [x]
+  (and (is? x 'label) (>= (count x) 4) (keyword? (second x)) (str/starts-with? (name (second x)) "once-")))
+
+(defn- unfold-once
+  "The once label `x` as cond-form's shape, R at each of its places: (if-instance [t x] (if c U R) R) for
+  (label :once-N (if-instance [t x] (if c (do U (break :once-N)) (do)) (do)) R), which the printer folds back
+  into the source's if (x instanceof T t && c) (and-chain). R's copies are one object."
+  [x]
+  (let [[_ kw test & rs] x
+        r (if (= 1 (count rs)) (first rs) (apply list 'do rs))
+        brk? (fn [f] (and (is? f 'break) (= 2 (count f)) (= kw (second f))))]
+    (letfn [(walk [f]
+              (let [f (if (is? f 'cond) (cond->if f) f)]
+                (cond
+                  (= f '(do)) r
+                  (and (or (is? f 'if) (is? f 'if-instance)) (= 4 (count f)))
+                  (let [[hd c a b] f
+                        g (list hd c (walk a) (walk b))]
+                    (if (meta f) (with-meta g (meta f)) g))
+                  (brk? f) nil
+                  (and (is? f 'do) (brk? (last f)))
+                  (let [fs (butlast (rest f))]
+                    (case (count fs) 0 nil 1 (first fs) (apply list 'do fs)))
+                  :else f)))]
+      (walk test))))
+
 (defn- forms-of
   "The statements of a body form: a do's forms spliced (but a do with a Java line: a static call through an impure
-  qualifier, (do q (C/m ...)), one statement; see st)."
+  qualifier, (do q (C/m ...)), one statement; see st); a once label unfolded."
   [x]
-  (if (and (is? x 'do) (not (:java/line (meta x)))) (mapcat forms-of (rest x)) [x]))
+  (cond
+    (once-label? x) [(let [u (unfold-once x)] (if (instance? arbace.lang.IObj u) (vary-meta u assoc ::once x) u))]
+    (and (is? x 'do) (not (:java/line (meta x)))) (mapcat forms-of (rest x))
+    :else [x]))
 
 ;;; ------------------------------------------------------------------------------------------
 ;;; The types of expressions (erased, as Arbace types them; nil when the printer cannot tell)
@@ -1296,6 +1331,25 @@
     (strip-tag x)
     x))
 
+(defn- verifier-hint-arg
+  "Argument `x` as printed: without the converter's hint on a local array for a parameter's declared erasure that is no
+  supertype of the local's type (arbace.repr.java.convert's arg-targets*, java-new4-1210: javac's argument without a
+  checkcast, Arrays.compare(a1, a2) of T[]s erased Object[]), which it writes again; a widening hint (a source's cast of
+  a local, String[] as Comparable[]) stays, printed as the cast."
+  [env x]
+  (let [t (meta-tag x)]
+    (if (and t (local? env x))
+      (let [ht (erase (:scope env) t)
+            lt (local-jtype env x)
+            elem (fn [s] (str/replace s #"(\[\])+$" ""))
+            dims (fn [s] (count (re-seq #"\[\]" s)))]
+        (if (and (string? ht) (string? lt) (str/ends-with? ht "[]") (str/ends-with? lt "[]") (not= ht lt)
+                 (= (dims ht) (dims lt)) (not (prim-names (elem lt))) (not (prim-names (elem ht)))
+                 (not (some #{(elem ht)} (supertypes (elem lt)))))
+          (strip-tag x)
+          x))
+      x)))
+
 (defn- mtvar-param?
   "Do all candidates type parameter `i` with their own type variables (an argument there infers
   them, so an erasure cast on it is javac's, not the source's)?"
@@ -1306,7 +1360,7 @@
   "A lambda or method reference argument of an overloaded method: cast to its functional
   interface (Java's (IntConsumer) action::accept; the forms do not show it), when that is not
   generic."
-  [env a cands]
+  [env a cands i]
   (when (and (seq? a) (#{"lambda" "method-ref"} (str (head a)))
              (> (count (distinct (map :ps cands))) 1))
     (let [fi (second a)]
@@ -1317,7 +1371,12 @@
             (str "(" (type-text (:scope env) fi) ") ")
             ;; a generic one whose type arguments the lambda's types give, every one
             ;; ((PrivilegedAction<Void>) () -> ..., Subject.doAs's two overloads)
-            (and b (get *decls* b) (seq (:tparams (get *decls* b))))
+            ;; java-print-1211 (t08767): only when the overloads' parameters there differ; where they
+            ;; are one (ModuleDescriptor.read(InputStream|ByteBuffer, Supplier<Set<String>>)) the other
+            ;; arguments choose, and the cast's types, the tags' erasures (Supplier<Set>), may not be
+            ;; the parameter's
+            (and b (get *decls* b) (seq (:tparams (get *decls* b)))
+                 (> (count (distinct (map #(param-at % i) cands))) 1))
             (when-let [t (fi-instance-text (assoc env :all-bound true) a)]
               (str "(" t ") "))
             :else nil))))))
@@ -1440,16 +1499,60 @@
                         (or (generic-class? sc t) (pack-generic? b)))))
         (str "(" (type-text sc pf) ") ")))))
 
+(defn- sam-typed-by-method-tvars?
+  "Does candidate `m`'s parameter `j`, declared as functional interface `d` parameterized
+  (ToIntFunction<? super T>), give the interface's method's parameters the method's own type
+  variables (T of <T> comparingInt), which an implicit lambda there leaves for the call's target to
+  infer? Not a parameter whose method's types are the class's (Stream<T>'s map(Function<? super T,
+  ? extends R>): its lambda's parameter is T, given by the receiver)."
+  [d m j]
+  (let [pf (get (:pforms m) j)
+        tps (mapv str (:tparams d))
+        sam (first (for [[n ms] (:methods d) :when (not (#{"equals" "hashCode" "toString"} n))
+                         x ms :when (:abstract? x)] x))]
+    (boolean
+     (and sam (seq? pf) (seq (:mtvars m)) (= (count tps) (count (rest pf)))
+          (some (fn [[tp ta]] (and (some #(mentions? % #{tp}) (:pforms sam)) (mentions? ta (:mtvars m))))
+                (map vector tps (rest pf)))))))
+
+(defn- recv-lambda-explicit?
+  "May lambda `a`, passed at index `i` for a parameter every candidate declares as its interface
+  whose method's parameters the candidate's own type variables type, have its parameters
+  explicitly typed by their tags? Each tag must be the type javac infers, not an erasure: a
+  primitive or a class without type parameters, neither Object nor the erasure of a type variable
+  of the scope (a tag that may stand for T)."
+  [env a cands i]
+  (and (is? a 'lambda) (nil? (meta-tag a)) (not (is? (second a) '&)) (mtvar-param? cands i)
+       (let [sc (:scope env)
+             fd (some-> (second a) (#(when (symbol? %) (class-binary sc %))) decl-of)
+             ps (remove #{'&} (nth a 2))
+             tv-erasures (set (map #(erase sc (symbol %)) (:tvars sc)))]
+         (and (seq ps) fd
+              (every? #(and (not (:varargs? %)) (< i (count (:ps %)))
+                            (sam-typed-by-method-tvars? fd % i))
+                      cands)
+              (every? (fn [p]
+                        (let [t (tag-of p)]
+                          (and (symbol? t)
+                               (or (prim-names (str t))
+                                   (and (not (contains? (:tvars sc) (str t)))
+                                        (let [b (class-binary sc t)]
+                                          (and b (decl-of b) (empty? (:tparams (decl-of b)))
+                                               (not= "java.lang.Object" b)
+                                               (not (tv-erasures b)))))))))
+                      ps)))))
+
 (defn- args-text
   ([env args] (args-text env args nil))
   ([env args cands]
    (if-let [spread (spread-varargs env args cands)]
      (args-text env spread nil)
    (let [raw-recv? (:raw-recv env)
-         env (dissoc env :raw-recv)
+         recv-call? (:recv-call env)
+         env (dissoc env :raw-recv :recv-call)
          ats (mapv (fn [a] (if (integer? a) :int-literal (type-of env a))) args)]
    (str "(" (str/join ", " (map-indexed (fn [i a]
-                                          (let [a (arg-form a)
+                                          (let [a (verifier-hint-arg env (arg-form a))
                                                 ;; an erasure cast of a generic value for a parameter that
                                                 ;; infers the callee's type variables: javac's, not the source's
                                                 a (if (and (is? a 'cast) (nil? (meta-tag a)) (mtvar-param? cands i)
@@ -1485,6 +1588,28 @@
                                                           (not (str/ends-with? p "[]")) (not= p at)
                                                           (some #{p} (supertypes at)))))
                                               (str "(" (jtype-text (:scope env) (param-at (first cands) i)) ") " (ex-text env a P-UNARY))
+                                              ;; java-new4-1210 (t09552): a pinned call's unhinted boxing of a
+                                              ;; primitive for a parameter of a supertype of the box (VarHandle's
+                                              ;; v.set(h, (Object) (false)), pinned ^[Holder Object]): the
+                                              ;; source's widening cast of the primitive, which javac boxes (JLS
+                                              ;; 5.5), so that the argument's static type, a signature
+                                              ;; polymorphic call's descriptor (JVMS 2.9.3) or the overload, is
+                                              ;; the pin's; written W.valueOf(x) it read back as W
+                                              (and (:pinned (first cands)) (= 1 (count cands)) (seq? a) (= 2 (count a))
+                                                   (nil? (meta-tag a)) (symbol? (first a)) (= "valueOf" (name (first a)))
+                                                   (namespace (first a))
+                                                   (wrappers (str/replace (namespace (first a)) #"^java\.lang\." ""))
+                                                   (not (get (:ctvar-ps (first cands)) i))
+                                                   (not (string? (second a)))
+                                                   (let [pt (type-of env (second a))] (or (nil? pt) (prim-names pt)))
+                                                   (let [p (param-at (first cands) i)
+                                                         w (str "java.lang." (str/replace (namespace (first a)) #"^java\.lang\." ""))]
+                                                     (and p (string? p) (not (prim-names p)) (not= p w) (some #{p} (supertypes w)))))
+                                              (str "(" (jtype-text (:scope env) (param-at (first cands) i)) ") "
+                                                   (if (and (integer? (second a))
+                                                            (= "Long" (str/replace (namespace (first a)) #"^java\.lang\." "")))
+                                                     (int-literal (second a) true)
+                                                     (ex-text env (second a) P-UNARY)))
                                               ;; ^W (W/valueOf x): javac's boxing of a primitive argument,
                                               ;; hinted with its box (a type variable's parameter); written
                                               ;; out, valueOf reads back unhinted (the source's own call)
@@ -1516,7 +1641,7 @@
                                                                                  (not (get (:ps-mtvar m) j)))))
                                                                   cands))))
                                               (str "(" (fi-instance-text env a) ") " (second (ex env a)))
-                                              (fi-arg-cast env a cands) (str (fi-arg-cast env a cands) (ex-text env a P-UNARY))
+                                              (fi-arg-cast env a cands i) (str (fi-arg-cast env a cands i) (ex-text env a P-UNARY))
                                               ;; a lambda for overloads whose parameters there are different
                                               ;; generic interfaces: explicitly typed (lambda-text's
                                               ;; :explicit-params)
@@ -1548,6 +1673,15 @@
                                               (str (raw-recv-mref-cast env a raw-recv?) (second (ex env a)))
                                               (raw-lambda-arg-cast env a cands i)
                                               (str (raw-lambda-arg-cast env a cands i) (ex-text env a P-UNARY))
+                                              ;; java-print-1211 (t05790...t08395, the runner's
+                                              ;; Comparator.<Method>comparingInt(m -> ...).thenComparing(...)): a
+                                              ;; lambda for a parameter typed by the callee's type variables, the
+                                              ;; call a receiver, which no target types, and the source's explicit
+                                              ;; type arguments not in the forms (SPEC §8.4: only annotated ones):
+                                              ;; implicit, javac infers Object for them and types the parameter so;
+                                              ;; explicitly typed by its tags, javac infers them from those
+                                              (and recv-call? (recv-lambda-explicit? env a cands i))
+                                              (ex-text (assoc env :explicit-params true) a P-ASSIGN)
                                               :else (ex-text env a P-ASSIGN))))
                                         args))
         ")")))))
@@ -1618,10 +1752,22 @@
     (str (last (str/split n #"\\.")) ".super")
     "super"))
 
+(defn- method-call-form?
+  "Is `x` a method call's form, (C/m ...) or (.m r ...) (not a constructor's)?"
+  [x]
+  (and (seq? x) (symbol? (first x))
+       (let [h (first x) hn (name h)]
+         (if (namespace h)
+           (not (#{"new" "."} hn))
+           (and (str/starts-with? hn ".") (> (count hn) 1) (not (str/starts-with? hn ".-"))
+                (not (#{".." ".new" ".super"} hn)))))))
+
 (defn- receiver-text
   "The text before .m or .f for receiver form `r`, or nil for an unqualified member of this
-  instance or of an enclosing anonymous one."
+  instance or of an enclosing anonymous one. A call as the receiver is marked :recv-call for its
+  arguments (args-text): no target types it."
   [env r]
+  (let [env (dissoc env :recv-call)]
   (cond
     ;; a lambda or method reference as a receiver: Java's cast to its interface, ((F<A>) () -> a).m()
     (and (seq? r) (nil? (meta-tag r)) (#{"lambda" "method-ref"} (str (head r))) (not (is? (second r) '&)))
@@ -1638,7 +1784,8 @@
     (and (symbol? r) (= "this" (name r)) (namespace r) (anonymous-class? (symbol (namespace r)))) nil
     (and (symbol? r) (namespace r) (#{"this" "super"} (name r)))
     (str (class-text (:scope env) (symbol (namespace r))) "." (name r))
-    :else (ex-text env r P-POSTFIX)))
+    (method-call-form? r) (ex-text (assoc env :recv-call true) r P-POSTFIX)
+    :else (ex-text env r P-POSTFIX))))
 
 (defn- type-args-text [env head]
   (when-let [ta (:type-args (meta head))]
@@ -1712,7 +1859,11 @@
                              ;; type s Object; the source's varargs had the call's type arguments)
                              (str/includes? (fi-instance-text env x) "<")))
                   (str "(" (fi-instance-text env x) ") " (second (ex env x)))
-                  (ex-text env x P-ASSIGN)))
+                  ;; java-print-1211 (t05801): an integer literal for elements of Long (the converter's
+                  ;; array of Arrays.asList(1L, 2L)'s varargs): 1L, which an int literal does not box to
+                  (if (and (integer? x) (= "java.lang.Long" (erase sc b)))
+                    (int-literal x true)
+                    (ex-text env x P-ASSIGN))))
               ;; a nested initializer; not the expression printer's pseudo-forms ([:postfix-of
               ;; place setf], a hoisted increment: DksWithEmptyKeystore's index++ in a varargs array)
               (init [v] (str "{" (str/join ", " (map #(if (and (vector? %) (not (keyword? (first %)))) (init %) (elem %)) v)) "}"))]
@@ -2066,14 +2217,19 @@
      (and (nil? tform) (= "java.lang.Object" jt) (seq? x) (nil? (meta-tag x))
           (#{"lambda" "method-ref"} (str (head x))) (not (is? (second x) '&)))
      (str "(" (fi-instance-text env x) ") " (second (ex env x)))
-     (and tform (conditional-form? x) (#{"if" "when" "when-not"} (str (head x))) (nil? (meta-tag x)))
-     (let [[_ c a b] (case (str (head x)) "if" x "when" (cons 'if (when-branches x)) "when-not" (list 'if (nth x 1) nil (nth x 2)))
+     (and tform (conditional-form? x) (#{"if" "when" "when-not"} (str (head x))) (nil? (meta-tag x))
+          (not (:text (fold-value env x))))
+     (let [fv (fold-value env x)
+           [_ c a b] (case (str (head x)) "if" x "when" (cons 'if (when-branches x)) "when-not" (list 'if (nth x 1) nil (nth x 2)))
+           [a b] (if fv [(:a fv) (:b fv)] [a b])
            [a b] (unbox-branches env a b)
-           [a b] (promoted-branches env a b)]
-       (str (ex-text env c P-OR) " ? " (let [t (target-text env a jt tform)] (if (or (::paren (meta a)) (:parens (meta a))) (str "(" t ")") t)) " : "
+           [a b] (promoted-branches env a b)
+           [tenv fenv] (if fv [(:tenv fv) (:fenv fv)] [env env])]
+       ;; (a condition with patterns, folded back: fold-value)
+       (str (if fv (wrap (:cond fv) P-OR) (ex-text env c P-OR)) " ? " (let [t (target-text tenv a jt tform)] (if (or (::paren (meta a)) (:parens (meta a))) (str "(" t ")") t)) " : "
             ;; the false branch is a conditional expression (or a lambda): an assignment there
             ;; is parenthesized, c ? a : (x = b)
-            (let [t (target-text env b jt tform)]
+            (let [t (target-text fenv b jt tform)]
               (if (or (is? b 'set!) (is? b 'aset) (::paren (meta b)) (:parens (meta b))
                       (and (is? b 'let) (= :assign (first (expand-temps env b)))))
                 (str "(" t ")")
@@ -2401,6 +2557,344 @@
       ("when-instance") (and (= 3 (count x)) (expr-form? env (nth x 2)))
       true)))
 
+;;; ------------------------------------------------------------------------------------------
+;;; A condition with patterns folded back into its && and || (queue 636)
+;;
+;; The converter's cond-form (doc/classes/SPEC.md §5.8) expands a condition with patterns into nested
+;; tests whose leaves are the if's (or the ?:'s, or a pattern value's) two branches, each repeated at
+;; every test that leads to it: A && B is (if-instance [a x] (if b T E) E), A || B is (if-instance [a x]
+;; T (if b T E)), !A swaps a test's branches, and simplify then rewrites the nested ifs (when, when-not,
+;; when-instance, cond). and-chain folds the plain && chains of an if statement; the rest (||, a negated
+;; pattern inside the condition, a value's condition after its first test) printed as nested ifs or ?:s
+;; that repeat a branch. Read again they give the same forms, but the converter's measure of a repeated
+;; else (convert.ae's once-bound) and the native provider's attribution see another text than the
+;; source's: alliin's AssignmentExprent's if (A && b || C && d) printed as else-if took a once label
+;; read again (doc/classes/CLASSFILE-CROP-SURVEY.md, "As built: JV5's gaps", limit (2)). fold-cond
+;; finds the two leaves and the condition over the tests, and keeps it only when the forms the converter
+;; makes of that condition (fold-build: cond-form, then simplify's rule for each test) are the forms
+;; printed, so the printed condition reads back to them.
+
+(def ^:private ^:dynamic *fold* nil)
+
+(defn- fold-off?
+  "The fold off for `kind` (:stmt or :value), the negative controls of queue 636's proof: REPR_JAVA_PRINT_FOLD=0
+  both, =values the statements' (the values' kept)."
+  [kind]
+  (let [v (System/getenv "REPR_JAVA_PRINT_FOLD")]
+    (or (= "0" v) (and (= "values" v) (= kind :stmt)))))
+
+(defn- fold-body [body]
+  (case (count body) 0 '(do) 1 (first body) (with-meta (apply list 'do body) {::made true})))
+
+(defn- fold-view
+  "Form `f` as a test of an expanded condition: [test then else pattern?] (test the binding vector of a
+  pattern test), simplify's when, when-not, when-instance and cond undone; nil for another form."
+  [f]
+  (when (seq? f)
+    (case (some-> (head f) str)
+      "if" (when (#{3 4} (count f)) (let [[_ c a b] f] [c a b false]))
+      "if-instance" (when (and (#{3 4} (count f)) (vector? (second f))) (let [[_ bv a b] f] [bv a b true]))
+      "when" (let [[_ c & body] f]
+               (if (and (= 1 (count body)) (is? (first body) 'if) (seq? c) (= 2 (count c)) (is? c 'some?))
+                 ;; (if (nil? x) nil (if ...)), which simplify writes (when (some? x) (if ...))
+                 [(list 'nil? (second c)) nil (first body) false]
+                 [c (fold-body body) nil false]))
+      "when-not" (let [[_ c & body] f
+                       b (fold-body body)]
+                   (if (is? b 'if) [c nil b false] [(list 'not c) b nil false]))
+      "when-instance" (when (vector? (second f)) (let [[_ bv & body] f] [bv (fold-body body) nil true]))
+      "cond" (when (and (odd? (count f)) (> (count f) 2) (not= :else (second f)))
+               (let [[_ c v & more] f]
+                 [c v (cond (empty? more) nil (= :else (first more)) (second more) :else (with-meta (apply list 'cond more) {::made true})) false]))
+      nil)))
+
+(defn- fold-norm
+  "Form `f` with its tests as (if c a b) and (if-instance bv a b): the leaves' copies compared."
+  [f]
+  (if (or (seq? f) (vector? f))
+    (let [^java.util.IdentityHashMap m (:memo *fold*)]
+      (or (.get m f)
+          (let [n (if (vector? f)
+                    (mapv fold-norm f)
+                    (if-let [[c a b inst?] (fold-view f)]
+                      (list (if inst? 'if-instance 'if) (fold-norm c) (fold-norm a) (fold-norm b))
+                      (apply list (map fold-norm f))))]
+            (.put m f n)
+            n)))
+    f))
+
+(defn- fold-pat? [x]
+  (case (first x) :atom (nth x 2) (:not :and :or) (some fold-pat? (rest x))))
+
+(defn- fold-node [op l r]
+  (let [x [op l r]] (when (fold-pat? x) x)))
+
+(defn- fold-subs
+  "The tests below test `n` above its leaves `t` and `e` (normalized), each once, the smallest first."
+  [n t e]
+  (let [acc (volatile! []) seen (volatile! #{})]
+    (letfn [(size [f] (if-let [[_ a b] (fold-view f)]
+                        (+ 1 (if (#{t e} (fold-norm a)) 0 (size a)) (if (#{t e} (fold-norm b)) 0 (size b)))
+                        1000))
+            (walk [f d]
+              (when-let [[_ a b] (and (< d 16) (< (count @acc) 64) (fold-view f))]
+                (doseq [x [a b]]
+                  (let [xn (fold-norm x)]
+                    (when (and (not= xn t) (not= xn e) (fold-view x) (not (@seen xn)))
+                      (vswap! seen conj xn)
+                      (vswap! acc conj [x (size x)])
+                      (walk x (inc d)))))))]
+      (walk n 0)
+      (map first (sort-by second @acc)))))
+
+(defn- fold-memo
+  "f's answer for `n` and key `k` in table `tab` of *fold*, computed once."
+  [tab n k f]
+  (let [^java.util.IdentityHashMap m (tab *fold*)
+        ^java.util.HashMap h (or (.get m n) (let [h (java.util.HashMap.)] (.put m n h) h))]
+    (if (.containsKey h k)
+      (.get h k)
+      (let [r (f)] (.put h k r) r))))
+
+(defn- fold-closed?
+  "Are the leaves below the tests of `f` all `t` or `e` (normalized)?"
+  [f t e]
+  (or (= (fold-norm f) t) (= (fold-norm f) e)
+      (boolean (fold-memo :closed f [t e]
+                          #(when-let [[_ a b] (fold-view f)] (and (fold-closed? a t e) (fold-closed? b t e)))))))
+
+(declare fold-parse*)
+
+(defn- fold-parse
+  "The condition over the tests of `n` whose leaves are `t` (true) and `e` (false), normalized, as
+  [:atom test pattern?], [:not x], [:and x y], [:or x y]; nil when there is none."
+  [env n t e neg?]
+  (when (fold-closed? n t e)
+    (fold-memo :parse n [t e neg?] #(fold-parse* env n t e neg?))))
+
+(defn- fold-parse*
+  [env n t e neg?]
+  (when (pos? (swap! (:budget *fold*) dec))
+    (when-let [[c a b inst?] (fold-view n)]
+      (when (if inst?
+              ;; a pattern binding already in scope: the converter's re-test (if-instance-lines)
+              (not (and (symbol? (first c)) (contains? (:locals env) (name (first c)))))
+              (and (expr-form? env c)
+                   (not (some #(and (seq? %) (#{'if-instance 'when-instance} (head %))) (tree-seq coll? seq c)))))
+        (let [an (fold-norm a) bn (fold-norm b)]
+          (cond
+            (and (= an t) (= bn e)) [:atom c inst?]
+            (and inst? (= an e) (= bn t)) [:not [:atom c inst?]]
+            :else
+            (or (some (fn [y]
+                        (when-let [ye (fold-parse env y t e true)]
+                          (let [yn (fold-norm y)]
+                            (or (some->> (fold-parse env n yn e true) (#(fold-node :and % ye)))
+                                (some->> (fold-parse env n t yn true) (#(fold-node :or % ye)))))))
+                      (fold-subs n t e))
+                (when neg?
+                  (when-let [x (fold-parse env n e t false)]
+                    (when (and (not= :atom (first x)) (fold-pat? x)) [:not x]))))))))))
+
+(defn- fold-splice [b] (if (and (is? b 'do) (not (:java/line (meta b)))) (rest b) [b]))
+
+(defn- fold-simp
+  "convert.ae's simplify on a test it made, (if c a b) or (if-instance bv a b), its branches simplified."
+  [y]
+  (let [if? (fn [x] (and (seq? x) (= 'if (first x))))]
+    (if (= 'if-instance (first y))
+      (let [[_ bv a b] y] (if (nil? b) (apply list 'when-instance bv (fold-splice a)) y))
+      (let [[_ c a b] y]
+        (cond
+          (and (nil? b) (not (if? a)))
+          (if (and (seq? c) (= 'not (first c)))
+            (apply list 'when-not (second c) (fold-splice a))
+            (apply list 'when c (fold-splice a)))
+          (nil? a) (if (and (seq? c) (= 'nil? (first c)) (= 2 (count c)))
+                     (apply list 'when (list 'some? (second c)) (fold-splice b))
+                     (apply list 'when-not c (fold-splice b)))
+          (:parens (meta b)) y
+          (or (and (if? b) (= 4 (count b))) (and (seq? b) (= 'cond (first b)))
+              (and (seq? b) (= 'when (first b)) (= 3 (count b))))
+          (let [tail (cond (= 'cond (first b)) (rest b)
+                           (= 'when (first b)) [(nth b 1) (nth b 2)]
+                           :else (let [[_ c2 a2 b2] b] (if (nil? b2) [c2 a2] [c2 a2 :else b2])))]
+            (apply list 'cond c a tail))
+          :else y)))))
+
+(defn- fold-build
+  "The forms the converter makes of condition `x` with leaves `t` and `e` (cond-form, then simplify)."
+  [x t e]
+  (case (first x)
+    :atom (let [[_ c inst?] x] (fold-simp (list (if inst? 'if-instance 'if) c t e)))
+    :not (fold-build (second x) e t)
+    :and (fold-build (nth x 1) (fold-build (nth x 2) t e) e)
+    :or (fold-build (nth x 1) t (fold-build (nth x 2) t e))))
+
+(defn- fold-unqualify [f]
+  (cond
+    (seq? f) (apply list (map fold-unqualify (if (symbol? (first f)) (cons (head f) (rest f)) f)))
+    (vector? f) (mapv fold-unqualify f)
+    :else f))
+
+(defn- fold-count [k x]
+  (if (#{:not :and :or} (first x)) (+ (if (= k (first x)) 1 0) (reduce + (map #(fold-count k %) (rest x)))) 0))
+
+(defn- fold-atoms [x] (if (= :atom (first x)) 1 (reduce + (map fold-atoms (rest x)))))
+
+(defn- fold-names
+  "The names of the bindings of pattern `p` (a binding vector's first element, or a nested pattern)."
+  [p]
+  (cond (symbol? p) (if (= '_ p) #{} #{(name p)})
+        (seq? p) (reduce into #{} (map fold-names (rest p)))
+        :else #{}))
+
+(defn- fold-binds
+  "{:t :f :all}: the names of the bindings condition `x` introduces when true and when false (JLS 6.3.1, as
+  convert.ae's pattern-binds), and all of them."
+  [x]
+  (case (first x)
+    :atom (let [[_ c inst?] x n (if inst? (fold-names (first c)) #{})] {:t n :f #{} :all n})
+    :not (let [{:keys [t f all]} (fold-binds (second x))] {:t f :f t :all all})
+    :and (let [l (fold-binds (nth x 1)) r (fold-binds (nth x 2))] {:t (into (:t l) (:t r)) :f #{} :all (into (:all l) (:all r))})
+    :or (let [l (fold-binds (nth x 1)) r (fold-binds (nth x 2))] {:t #{} :f (into (:f l) (:f r)) :all (into (:all l) (:all r))})))
+
+(defn- fold-scoped?
+  "Do the leaves `t` and `e` name only the bindings condition `x` has in scope there? (A test's binding that a
+  leaf names where Java would not have it, the same name bound by two tests of a ||: not the source's condition.)"
+  [x t e]
+  (let [{bt :t bf :f all :all} (fold-binds x)
+        ;; a leaf's names, less those it binds itself (a vector's even places: a pattern's, a let's): its own
+        ;; test of the same name, which Java allows where the condition's is not in scope
+        names (fn [f] (let [xs (tree-seq coll? seq f)
+                            own (into #{} (comp (filter vector?) (mapcat #(take-nth 2 %)) (mapcat fold-names)) xs)]
+                        (into #{} (comp (filter symbol?) (filter #(nil? (namespace %))) (map name) (remove own)) xs)))
+        out-t (remove bt all) out-f (remove bf all)
+        nt (names t) nf (names e)]
+    (and (not-any? nt out-t) (not-any? nf out-f))))
+
+(defn- fold-nots
+  "The weight of condition x's negations: a negated compound ten, a negated test one."
+  [x]
+  (case (first x)
+    :atom 0
+    :not (+ (if (= :atom (first (second x))) 1 10) (fold-nots (second x)))
+    (+ (fold-nots (nth x 1)) (fold-nots (nth x 2)))))
+
+(defn- fold-leaf
+  "The first occurrence in `f`'s tests of the leaf whose normal form is `n` (a form of the source, not
+  one fold-view made, when there is one)."
+  [f n]
+  (let [found (volatile! nil)]
+    (letfn [(walk [g]
+              (when-not (and @found (not (::made (meta @found))))
+                (if (= (fold-norm g) n)
+                  (when (or (nil? @found) (::made (meta @found))) (vreset! found g))
+                  (when-let [[_ a b] (fold-view g)] (walk a) (walk b)))))]
+      (walk f))
+    @found))
+
+(defn fold-cond
+  "The condition with patterns test form `x` expands, folded back: {:expr :t :e} (the condition, its
+  leaves), or nil. `kind` :stmt (an if statement: kept when it holds a || or a ! inside it, which
+  and-chain does not fold) or :value (a ?: or a pattern value: kept when it has two tests or more);
+  `fixed-e`, the else leaf when known (a once label's (do))."
+  [env x kind & [fixed-e]]
+  (binding [*fold* {:memo (java.util.IdentityHashMap.) :closed (java.util.IdentityHashMap.) :parse (java.util.IdentityHashMap.) :budget (atom 4000)}]
+    (when (and (fold-view x)
+               ;; a pattern test among the tests
+               (letfn [(inst? [f d] (when-let [[_ a b i] (and (< d 16) (fold-view f))] (or i (inst? a (inc d)) (inst? b (inc d)))))]
+                 (inst? x 0)))
+      (let [;; the candidates for one leaf: the tests' branches, breadth first
+            cands (loop [q [x] out [] seen #{} d 0]
+                    (if (or (empty? q) (> d 12) (>= (count out) 48))
+                      out
+                      (let [kids (mapcat (fn [f] (when-let [[_ a b] (fold-view f)] [a b])) q)
+                            new (reduce (fn [[o s] k] (let [kn (fold-norm k)] (if (s kn) [o s] [(conj o k) (conj s kn)])))
+                                        [[] seen] kids)]
+                        (recur (filter fold-view (first new)) (into out (first new)) (second new) (inc d)))))
+            has (java.util.IdentityHashMap.)
+            other (fn [ln]
+                    ;; the leaves beside ln: every subtree without ln below the tests that hold it, all one
+                    (letfn [(has? [f] (if (.containsKey has f) (.get has f)
+                                        (let [r (boolean (or (= (fold-norm f) ln)
+                                                             (when-let [[_ a b] (fold-view f)] (or (has? a) (has? b)))))]
+                                          (.put has f r) r)))
+                            (walk [f] (cond (= (fold-norm f) ln) nil
+                                            (has? f) (let [[_ a b] (fold-view f)] (concat (walk a) (walk b)))
+                                            :else [f]))]
+                      (.clear has)
+                      (let [ms (distinct (map fold-norm (walk x)))]
+                        (when (= 1 (count ms)) (first ms)))))
+            accept? (fn [ex]
+                      (if (= kind :stmt)
+                        (or (pos? (fold-count :or ex))
+                            (pos? (fold-count :not (if (= :not (first ex)) (second ex) ex))))
+                        (not (or (= :atom (first ex)) (and (= :not (first ex)) (= :atom (first (second ex))))))))
+            try-pair (fn [tn en]
+                       (when-let [ex (fold-parse env x tn en true)]
+                         (when (and (fold-pat? ex) (> (fold-atoms ex) 1))
+                           (let [[ex tn en] (if (= :not (first ex)) [(second ex) en tn] [ex tn en])
+                                 t (fold-leaf x tn) e (fold-leaf x en)]
+                             (when (and (= (fold-unqualify (fold-build ex t e)) (fold-unqualify x))
+                                        (fold-scoped? ex t e))
+                               {:expr ex :t t :e e})))))
+            pick (fn [rs]
+                   (let [rs (remove nil? rs)
+                         bool (fn [{:keys [t e]}] (cond (and (true? t) (false? e)) 0 (or (true? t) (false? e)) 1 (or (false? t) (true? e)) 3 :else 2))]
+                     (first (sort-by (fn [r] [(bool r) (fold-nots (:expr r))]) rs))))]
+        (let [r (if (some? fixed-e)
+          (let [en (fold-norm fixed-e) tn (other en)]
+            (when tn (try-pair tn en)))
+          ;; of the leaves found, the condition with the most tests (in its best orientation): the deepest
+          ;; leaves, a condition of the converter's that and-chain would stop short of (A && b || C && d)
+          (->> cands
+               (keep (fn [l]
+                       (let [ln (fold-norm l) mn (other ln)]
+                         (when mn (pick [(try-pair ln mn) (try-pair mn ln)])))))
+               (sort-by #(- (fold-atoms (:expr %))))
+               first))]
+          (when (and r (accept? (:expr r))) r))))))
+
+(defn- fold-text
+  "{:p :t :tenv :fenv}: condition `x` (fold-cond's) as Java's text, its bindings' envs when true and false."
+  [env x]
+  (case (first x)
+    :atom (let [[_ c inst?] x]
+            (if inst?
+              (let [[pat y] c
+                    {:keys [text] env' :env} (pattern-text env pat)]
+                {:p P-REL :t (str (ex-text env y P-REL) " instanceof " text) :tenv env' :fenv env})
+              (let [[p t] (ex env c)] {:p p :t t :tenv env :fenv env})))
+    :not (let [r (fold-text env (second x))]
+           {:p P-UNARY :t (str "!" (wrap [(:p r) (:t r)] P-UNARY)) :tenv (:fenv r) :fenv (:tenv r)})
+    :and (let [l (fold-text env (nth x 1)) r (fold-text (:tenv l) (nth x 2))]
+           {:p P-AND :t (str (wrap [(:p l) (:t l)] P-AND) " && " (wrap [(:p r) (:t r)] (inc P-AND)))
+            :tenv (:tenv r) :fenv env})
+    :or (let [l (fold-text env (nth x 1)) r (fold-text (:fenv l) (nth x 2))]
+          {:p P-OR :t (str (wrap [(:p l) (:t l)] P-OR) " || " (wrap [(:p r) (:t r)] (inc P-OR)))
+           :tenv env :fenv (:fenv r)})))
+
+(defn- fold-value
+  "A conditional value with patterns folded (fold-cond :value): {:text [p t]} for && and || (a leaf
+  true or false: pattern-bool's shapes), else {:cond [p t] :a :b :tenv :fenv} of a ?:; nil when none."
+  [env x]
+  (when-not (fold-off? :value)
+    (when-let [{:keys [expr t e]} (fold-cond env x :value)]
+      (let [{cp :p ct :t tenv :tenv fenv :fenv} (fold-text env expr)]
+        (cond
+          (and (true? t) (false? e)) {:text [cp ct]}
+          (false? e) {:text [P-AND (str (wrap [cp ct] P-AND) " && " (ex-text tenv t (inc P-AND)))]}
+          (true? t) {:text [P-OR (str (wrap [cp ct] P-OR) " || " (ex-text fenv e (inc P-OR)))]}
+          :else {:cond [cp ct] :a t :b e :tenv tenv :fenv fenv})))))
+
+(defn- fold-value-text [env x]
+  (when-let [{:keys [text cond a b tenv fenv]} (fold-value env x)]
+    (or text
+        (let [[a b] (unbox-branches env a b)
+              [a b] (promoted-branches env a b)]
+          [P-COND (str (wrap cond P-OR) " ? " (paren-text tenv a P-ASSIGN) " : " (paren-text fenv b P-COND))]))))
+
 (defn- if-instance-text
   "x instanceof P as a value: with && and || where the converter's cond-form made the value of
   a condition."
@@ -2701,6 +3195,9 @@
               (and (= 2 (count args)) (symbol? b) (namespace b) (not (prim-names (type-of env a))))
               (e P-POSTFIX (str (ex-text env a P-POSTFIX) "." (ident (name b))))
               :else (fallback-expr env x)))
+          ;; a condition with patterns, folded back into its && and || (fold-cond)
+          (and (#{"if" "when" "when-not" "cond" "if-instance" "when-instance"} hn) (fold-value env x))
+          (fold-value-text env x)
           (#{"if" "if-not"} hn)
           (let [[c a b] args
                 [a b] (if (= hn "if-not") [b a] [a b])]
@@ -3437,6 +3934,34 @@
           b? (or (some? b) (#{:return :yield} ctx))]
       (if-else-lines head (st env'' a' ctx) (when b? (st env b ctx))))))
 
+(defn- fold-if-lines
+  "An if statement whose condition with patterns holds a || or a ! inside it (fold-cond), printed with
+  the source's operators: if (A && b || C && d) T else E; nil when it has none."
+  [env x ctx]
+  (when-not (fold-off? :stmt)
+    (when-let [{:keys [expr t e]} (fold-cond env x :stmt)]
+      (when-not (and (#{:return :yield} ctx)
+                     (or (hoistable-temp? env t) (hoistable-temp? env e)
+                         (some #(and (seq? %) (or (:promoted (meta %)) (:parens (meta %)))) [t e])))
+        (let [{ct :t tenv :tenv fenv :fenv} (fold-text env expr)]
+          (if-else-lines (str "if (" ct ")") (st tenv t ctx) (when (or (some? e) (#{:return :yield} ctx)) (st fenv e ctx))))))))
+
+(defn- fold-once-lines
+  "A once label (once-label?) whose test holds a || or a ! inside it, printed as the source's if: its then
+  branch (its break to the label left out, as unfold-once does), its else the label's rest; nil else."
+  [env x ctx]
+  (when-not (fold-off? :stmt)
+    (let [[_ kw test & rs] x
+          r (if (= 1 (count rs)) (first rs) (apply list 'do rs))]
+      (when-let [{:keys [expr t]} (fold-cond env test :stmt '(do))]
+        (let [brk? (fn [f] (and (is? f 'break) (= 2 (count f)) (= kw (second f))))
+              u (cond (brk? t) nil
+                      (and (is? t 'do) (brk? (last t)))
+                      (let [fs (butlast (rest t))] (case (count fs) 0 nil 1 (first fs) (apply list 'do fs)))
+                      :else t)
+              {ct :t tenv :tenv fenv :fenv} (fold-text env expr)]
+          (if-else-lines (str "if (" ct ")") (st tenv u ctx) (st fenv r ctx)))))))
+
 (defn- push-loop [env frame]
   (-> env (update :loops conj frame) (update :jstack conj frame)))
 
@@ -3550,10 +4075,19 @@
 (defn st
   "Form `x` as statement lines in `ctx`."
   [env x ctx]
-  (if (or (not (seq? x))
+  (cond
+    ;; a once label: its test folded back when it holds a || or a ! (fold-once-lines), else unfolded
+    (once-label? x) (or (fold-once-lines env x ctx) (st env (unfold-once x) ctx))
+    (::once (meta x)) (or (fold-once-lines env (::once (meta x)) ctx) (st env (vary-meta x dissoc ::once) ctx))
+    ;; a condition with patterns that holds a || or a ! inside it (fold-if-lines)
+    (and (seq? x) (#{"if" "when" "when-not" "cond" "if-instance" "when-instance"} (some-> (head x) str))
+         (nil? (namespace (head x))) (fold-if-lines env x ctx))
+    (fold-if-lines env x ctx)
+    (or (not (seq? x))
           ;; a hinted conditional value: Java's cast of a ?: ((R) (c ? a : b))
           (and (#{:return :yield} ctx) (meta-tag x) (not= 'void (meta-tag x)) (expr-form? env (strip-tag x))))
     (value-stmt env x ctx)
+    :else
     (let [h (head x)
           hn (when (and h (nil? (namespace h))) (name h))]
       (case hn
@@ -3671,9 +4205,9 @@
   "Is statement form `s`, printed as the last statement of a loop's body, one the converter
   converts with the loop's tail pushed into it (arbace.repr.java.convert/stmt's :fall: an if's
   branches, a block's or a labeled statement's end, a switch's arms; not a loop, a try or a
-  synchronized, after which it goes)?"
+  synchronized, after which it goes; not a once label, after which the converter puts it)?"
   [env s]
-  (and (seq? s)
+  (and (seq? s) (not (once-label? s))
        (case (str (head s))
          ("if" "if-not" "when" "when-not" "cond" "if-instance" "when-instance" "switch" "letclass") true
          "let" (not (or (expand-temps env s) (rebinding? (second s))))

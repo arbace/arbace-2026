@@ -6233,3 +6233,115 @@ cells (`--input`): eval 3,256 / 3,259 = 99.91%, AOT 3,272 / 3,275 = 99.91%, Java
 adds `:pending` to `:deferred`, though reap's pending rows are among its deferred ones, so t05787 counts twice (without that 99.94%
 per cell, 99.97% the crop). After 622's merge and the host's re-record, t05627 passes at interp (eval 3,257 / 0 / 1) and, if the
 compiled run passes, at AOT; t05787 stays pending until D629-1.
+
+## As built: jdk-providers-1211, java.security's twelve providers (2026-12-11; branch `jdk-providers-1211`, from `jls-jb5-1211` `e6dd1bce0`)
+
+t04608 (jdk/java/lang/SecurityManager/CheckSecurityProvider.java), Java's last deferred row, checks the JDK's whole provider list:
+java.security's twelve, in order, each present when its module is in the boot layer (all 68 of the image are, ModuleSupport's
+`bootLayer`). The shipped world had eight. The user's ruling (2026-12-11): build the missing modules' providers for real, no empty
+provider to make the count; keep java-design-1123 (XML in javac's tool world), so XMLDSig, java.xml.crypto's provider 8, stays the
+tool's.
+
+- **The world** (doc/go/JRT-NOTES.md, "The providers since jdk-providers-1211"): jdk.security.jgss (JdkSASL, provider 11, and
+  `com.sun.security.jgss`'s extensions), java.smartcardio (SunPCSC, provider 9) and jdk.crypto.cryptoki (SunPKCS11, provider 12,
+  unconfigured as the JDK lists it) whole in java.base's tree (`test/jrt/jrt_sources.ae`'s `provider-sources`); both
+  `ProviderConfig` variants make them. The shipped program lists eleven, javac's tool twelve.
+- **t04608**: interp on javac's tool (`bin/java-check`'s `tool_listed_re`, the reason beside it), where the twelve are; compiled
+  n/a (`:xmldsig-provider-compiled`, citing java-design-1123: the shipped program's eleven, XMLDSig absent). Its control c00005
+  (`test/java/controls.edn`, a new kind `:shipped`: java.check/plan's `control-shipped` line, run_actions): the same test run on the
+  shipped executable must fail with "Unexpected provider count. Expected: 12. Actual: 11", so the routing is what makes it pass.
+- **`test/java/jls/NativeProviders.java`**: SunPCSC's, JdkSASL's and SunPKCS11's facts and failures against the JDK's run on this
+  host (no libpcsclite, no PKCS#11 library, no NSS), a control each that reaches the provider's own code past the missing library:
+  SunPCSC's factory refusing a parameter before it asks for PC/SC, JdkSASL's GSSAPI client made over the world's GSS-API (a realm
+  named, nothing asks the KDC), SunPKCS11's wrapper refusing a file that is no library ("Initialization failed" over dlopen's
+  "Exec format error"). Its JDK reference recorded on this host (`bin/java-check --record-ref --only NativeProviders`: t10323, exit
+  0, stdout `d06563a6da377355`, 2,435 bytes). jdk26u's two tests of jdk.security.jgss outside Kerberos's KDC
+  (com/sun/security/jgss/InquireSecContextPermissionCheck, javax/security/sasl/Sasl/PassSysProps, GSSAPI's client and server) are
+  `:run-modules` (their `@modules` a plain module), outside the corpora's categories: not measured.
+- **The conversion**: `bin/jrt-convert update` (4,214 files, 0 failed; 118 forms added, 2 packages' loads changed), then `verify`,
+  byte for byte; `jrt-convert predict` before it: the vet 0 refused, no analysis failure of the new classes, two operation-level
+  stubs on paths no unconfigured provider reaches (P11SecretKeyFactory's `SharedSecrets.getJavaxCryptoSpecAccess`, CardImpl's
+  `jdk.internal.util.OperatingSystem`). The proof is the next window's build after window3 (`jdk/edge.edn` with `bin/j2g-edge
+  update` after its gate build, if the new classes ask the edge anything new).
+
+### The providers' natives
+
+The PC/SC natives (libj2pcsc over libpcsclite: `PlatformPCSC.initialize`, `PCSC`'s ten `SCard` calls) and the PKCS#11 natives
+(libj2pkcs11's wrapper, `PKCS11`'s 64; j2secmod over NSS, `Secmod`'s five) are not ported: jrt loads no native library. They
+behave as the libraries' absence, as the JDK's do on a host without libpcsclite and without a PKCS#11 library or NSS (derived
+overlays, `test/jrt/derive.ae`'s `provider-derivations`; dlopen's failure in musl's words by `jdk.internal.jrt.Dlopen`). Checked
+against the JDK on this host: `TerminalFactory.getInstance("PC/SC")` throws `NoSuchAlgorithmException` "Error constructing
+TerminalFactory for PC/SC using SunPCSC", caused by `UnsupportedOperationException` "PC/SC not available on this platform",
+caused by `IOException` "No PC/SC library found on this system" (with `sun.security.smartcardio.library` naming an absent file:
+"Error loading shared library NAME: No such file or directory"; a file that is no library: "Exec format error");
+`TerminalFactory.getDefault()` is the "None" factory with no terminals; `SunPKCS11.configure` fails with the JDK's exceptions
+(`InvalidParameterException` over `FileNotFoundException` for a missing configuration, `ProviderException` "Library ... does not
+exist", "Initialization failed" over dlopen's error). Where the library is present the JDK would load it and Arbace cannot: a
+present ELF object gets dlopen's form with "Arbace loads no native library (jrt: no JNI)". A test that needs a card reader or a
+PKCS#11 token stays n/a (`:smartcardio`; JCS97 (a)).
+
+### The three regressions and their causes (providers-fix-1212, 2026-12-12)
+
+Window3's gate build (`2ccb10d3ec85`, with jdk-providers-1211 merged) failed three interp rows that had passed before. The fix
+weakens no test and adds no class. The causes and the sweep are in doc/go/JRT-NOTES.md, "providers-fix-1212: the three
+regressions' causes, and the sweep".
+
+- **t05304** (jdk/java/security/Provider/DefaultProviderList): "SL cannot find provider" SunPCSC, JdkSASL, SunPKCS11.
+  `jdk/provides.txt` (`bin/jrt provides`, j2g's service registry) lacked the new modules' `provides java.security.Provider`
+  lines, so `ServiceLoader.load(Provider.class)` found eight of `Security.getProviders()`'s eleven. It is regenerated, and
+  `bin/generated-check` (the essential `generated` step) now checks it, with a negative control.
+- **t08196** (jdk/sun/security/jgss/spnego/MSOID) and **t08197** (MechTokenMissing): a NullPointerException in
+  `GSSContextImpl.acceptSecContext`. jdk.security.jgss's `Extender` wraps every context in `ExtendedGSSContextImpl`, whose
+  super constructor copies GSSContextImpl's fields by `getDeclaredFields` and `Field.set`. j2g's member table of the class listed
+  none of its private fields (0 on the build, 19 on the JDK), so `gssManager` stayed null. `arbace.j2g.model/reflection-roots`
+  now takes `:all` and lists GSSContextImpl. The sweep of the world's own `getDeclared*` added `com.sun.management.GcInfo`'s
+  `builder` and `extAttributes` (a GC notification's CompositeData threw a NullPointerException) and `VerificationType` (its
+  toString's constant names).
+- **`test/java/jls/ReflectedOwnFields.java`** (t10706) is the repro. It checks the three classes' fields, an initiator context's
+  state after the copy, and a GC notification's data, against the JDK's run on this host (`bin/java-check --record-ref --only
+  ReflectedOwnFields`: exit 0, stdout `92d83a7bd0ac674e`). On `2ccb10d3` it fails with `NoSuchFieldException: builder`.
+
+## As built: compiled-caller-1212, the world's own reflection at the compiled level (2026-12-12; branch `compiled-caller-1212`, from window3-1211 `9ffd1fa7a`)
+
+Window3's compiled level on the gate build `090f94c1` failed t08196 (jdk/sun/security/jgss/spnego/MSOID), t08197
+(MechTokenMissing) and t10706 (`test/java/jls/ReflectedOwnFields.java`) with "IllegalAccessException: class tNNNNN.X cannot
+access a member of class sun.security.jgss.GSSContextImpl with modifiers private", and t10323 (`NativeProviders`) printed the
+same exception at its GSSAPI client's line (its line 22; the provider order of its first line was not the cause). Interp passed
+all four. The classes `:compiled-world-reflection-caller` and `:compiled-native-providers-order` (window3, `9ffd1fa7a`) hold them
+until a build proves this branch.
+
+- **The cause.** j2g translates the world's JDK classes into jrt's own Go package (`arbace/jrt`, `GSSContextImpl`'s copy
+  constructor as `arbace/jrt.(*GSSContextImpl).Ctor_GSSContextImpl`, its try body `.func1`), and `reflectCaller` (jrt's
+  reflect.ae) passed every `arbace/jrt.` frame as jrt's own implementation of the reflective call. The walk from
+  `Field.set` went past GSSContextImpl's constructor, ExtendedGSSContextImpl's, Extender's and GSSManagerImpl's frames to the
+  first frame outside jrt, the test's `main`, and checked the test class's access to GSSContextImpl's private fields. The
+  JDK's `Reflection.getCallerClass` names GSSContextImpl, which may. Interp was right by another path: the interpreter's
+  frames make the walk ask `stackFrames`, whose first Java frame, GSSContextImpl's, is the JDK's (no check). The fault was
+  latent until providers-fix-1212's `:all` reflection root gave GSSContextImpl its private fields (before, the copy loop saw
+  none and reflected on nothing).
+- **The fix** (reflect.ae, `goCaller`, `reflectionAPIClass`): in jrt's package a frame is passed only when it is jrt's own (an
+  elided frame or none of a class), the reflection API's (`java.lang.Class`, `java.lang.reflect.*`: Method.invoke,
+  Constructor.newInstance, Field's accessors, Class.newInstance, InvocationHandler.invokeDefault) or the run time's (`arbace.*`,
+  `clojure.*`); a frame of any other class there is the caller, as Reflection.getCallerClass gives it: the world's, not checked,
+  as the interpreted path already decided. The evaluator's direct call (`isDirectInvoke`) is tested first. The program's own
+  calls are checked as before: its frames are outside jrt's package, and the walk to them passes only the reflection API's.
+  The Go frames' walk is a function of the frames now (`goCaller`), so jrt's test `TestReflectCaller` checks it on frame names:
+  the world's constructor with its try body, a world method, the program directly, Method.invoke of Field.get, Class.newInstance,
+  the evaluator's direct call, the interpreter's frames.
+- **`test/java/jls/WorldReflectionCaller.java`** (t11089): the world's copy of an initiator context (GSSManager's createContext
+  through Extender) next to the program's own reflective accesses, which must still be refused with IllegalAccessException: a
+  private field of GSSContextImpl, another top-level class's private field directly and through `Method.invoke` of `Field.get`, its
+  private constructor through `Class.newInstance`, its private method; a nestmate's and its own private fields, and the other's
+  made accessible, read. Its JDK reference recorded 2026-12-12 (`bin/java-check --record-ref --only WorldReflectionCaller`: passes
+  on the JDK; the reference's other 4,879 lines byte for byte), its id t11089.
+- **Open point** (the coordinator, 2026-12-12: left as it is for now): world code that reflects on a program's private member
+  without setAccessible is not checked at the compiled level, as at interp; the JDK checks the world class's own access and would
+  refuse. Checking a world caller by its own access (verifyMemberAccess with the world's class) is the JDK's rule, a later decision.
+- **The proof** (2026-12-12): `go test arbace/jrt` passes (TestReflectCaller with the four tests before it); the compiled level of
+  the six tests t04863, t08196, t08197, t10323, t10706 and t11089 (`bin/java-check --levels compiled --list`, j2g on 090f94c1's
+  compiled namespaces, this branch's jrt) passes all six: t04863 as recorded, t08196, t08197, t10706 and t10323 (its whole stdout,
+  the JDK's 2,435 bytes) now passing, t11089 new and passing with its five refused accesses refused as the JDK refuses them.
+  Recorded by `--judge --record --partial`; the two pending classes `:compiled-world-reflection-caller` and
+  `:compiled-native-providers-order` removed from `test/java/divergences.edn`. Under AOT (b2j's route), window3's
+  `test/jvm/divergences-aot.edn` holds t10706 and t10323 in a class of the same cause, outside the JVM row's AOT cell (the Java
+  essential list); the window that merges this branch reruns aot-b2j's jls corpus alone and removes it.

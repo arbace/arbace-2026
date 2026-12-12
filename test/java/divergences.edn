@@ -85,9 +85,13 @@
   :kind :na
   :level :interp
   :why "java-speed-1124's measures: t06419 (SwitchNull's testSwitchIntegerBoxExhaustive) is 2^32 interpreted calls, t05498 (Collections/RotateHuge) about 10^10 interpreted calls of MockList.set through Collections.rotate1 (sizes 2^30 and 2^31); both pass compiled"
-  :decided "the user's decision of 2026-11-24 (java-speed-1124's report; the train plan's train 4 line): n/a; :speed-hang (GTS208 (a)) before"
+  :decided "the user's decision of 2026-11-24 (java-speed-1124's report; the train plan's train 4 line): n/a; :speed-hang (GTS208 (a)) before; t05793 by the user's decision of 2026-12-11 (window2-1210), the same kind"
   :results [:timeout]
-  :tests ["t05498" "t06419"]}
+  :tests ["t05498" "t06419"
+          ;; window2-1210 (the user, 2026-12-11): t05793 (java/util/stream CountLargeTest) streams 8 times 2^31+1 elements through
+          ;; interpreted lambdas, about 1.7x10^10 calls; measured by bin/java-speed's long limit on the gate build 7e9b20ee:
+          ;; killed at 604.70 s of CPU, its slowest action (test/java/speed-measured.tsv); it passes compiled
+          "t05793"]}
  {:id :speed-hang
   ;; train 12 (2026-11-29, task 613, the user's 612-2 (b): pooled call frames, typed world calls): t04494 and t04620 pass under the 8-CPU cap
   ;; at 306 and 501 s of CPU (test/java/timeouts.txt's lines); t04656 (ECoreIndexOf) still times out at 600 s
@@ -119,6 +123,15 @@
   :why "no forms to interpret or translate; the read level's result says why"
   :decided "As built: JC1"
   :match [#"^unread "]}
+ {:id :csv-source-cut
+  :title "JUnit 5's @CsvSource under the vendored frameworks: cut from the world (univocity-parsers has no sources)"
+  :kind :harness-design
+  :level :read
+  :results [:fail]
+  :why "JUnit 5.13.4's CSV providers (CsvArgumentsProvider, CsvFileArgumentsProvider, CsvParserFactory) parse with univocity-parsers, which junit-jupiter-params shades in without sources, so test/java/frameworks/frameworks.edn cuts them with the annotations @CsvSource, @CsvFileSource and their containers (JB6, queue 642). Under JAVA_CHECK_FRAMEWORKS=vendored the read of a test that uses @CsvSource against the world's sources fails (javac: cannot find symbol, class CsvSource, its first error line naming the import's line alone, so the class names the tests, not a pattern), and its later levels are :read-failed's. The clean-room runner (the default, test/java/runner) declares @CsvSource itself, so the class takes nothing there unless the read fails. The java.base area's 3 tests that use @CsvSource: jdk/java/nio/channels/DatagramChannel/AdaptorAsyncCloseAfterReceive.java (t09733, java-nio-framework), jdk/java/io/Console/StdoutEncodingTest.java and jdk/java/lang/module/ConfigurationTest.java (in no corpus: their descriptions are not the framework corpora's :base, so no id)"
+  :decided "DECISION 642-4 (a) (the user, 2026-12-10): the Guice and JSR 305 stubs and the CSV cut kept; the @CsvSource tests a divergence class"
+  :proposal "642-4"
+  :tests ["t09733"]}
  ;; the tests whose result depends on timing or chance, by name (JCS71 (a)): bin/java-check runs a
  ;; would-be regression again once, and a test whose second run passes is reported flaky; it is no
  ;; regression when a class here names it (by :tests, or by a :match anchored to ^flaky: the other
@@ -193,6 +206,8 @@
   :why "the JVM runs an assert whose class's static initializer has not yet set $assertionsDisabled (its default false), as Attach.java's U, initialized as V's superclass, does through V.assertsEnabled(); the Java forms' interpreter treats every java-assert as disabled (arbace.classes.interp's :assert), so the assert never runs. Exposed once ClassLoader.setClassAssertionStatus came to jrt (the user's decision (a) of 2026-11-23, java-bytecode-1122)"
   :decided "java-bytecode-1122 (2026-11-23): deferred, a newly exposed difference of the interpreter's assertion model; train 3 (2026-11-25): the interpreter's :assert passes (13b2ec250), j2g's still fails (failed 4478095.1)"
   :tests ["t06029"]}
+ ;; window3-1211 (2026-12-12, the coordinator's ruling): two compiled-level faults exposed by providers-fix-1212, deferred
+ ;; and pending, to be fixed next window. They come before :kerberos, whose :match also finds sun.security.jgss.
  ;; JCS129 (a) (doc/classes/JAVA-DEFERRED-TRIAGE.md, the user's decision of 2026-11-05): a deferred test that
  ;; also needs a by-design feature is by design. The tests are the triage's static scan's (its sources' JDK
  ;; classes against the world, and the recorded reason's) at d86cb874a, before the world classes so that they
@@ -349,6 +364,12 @@
   ;; queue 610 (2026-11-27, train 8's whole print run): t06076, t06095 and t06269 compile (repr/java's printer: a pinned call's
   ;; parameter typed by a type variable gets no widening cast, (A) new C() for <T extends A & B<String>> f(T) or (Object) "blah"
   ;; for GenObject<String>'s foo(T); a for-each over this in MapperList<A> extends ArrayList<A> binds A, not Object); left t05503
+  ;; java-print-1211 (2026-12-11, batch 1210's ten rows, repr/java's printer): a generic method's implicit lambda in a call that is
+  ;; a receiver, the interface's method's parameters typed by the method's own type variables, has its parameters typed by their
+  ;; tags (Comparator.<Method>comparingInt(m -> ...).thenComparing(...) printed Comparator.comparingInt((Method m) -> ...): the
+  ;; check's runner, t05790 t05793 t05795 t05799 t05801 t08392-t08395); a generic interface's cast for overloads only where their
+  ;; parameters there differ (ModuleDescriptor.read(InputStream|ByteBuffer, Supplier<Set<String>>) lost its (Supplier<Set>): t08767);
+  ;; a Long array's integer elements 1L (t05801's Arrays.asList(1L, ...)); sample test/repr/java/java/sample/RecvLambda.java
   :tests []
   :match [#"^fail javac rejects the printed Java: .*(inference variable|cannot infer type|cannot be applied to given types|no suitable (method|constructor)|CAP#|incomparable types|is ambiguous|bad return type in|is not a functional interface|incompatible types: invalid method reference|cannot be converted to [\w.$]+<|incompatible types: Object cannot be converted to|incompatible types: [A-Z]\d* cannot be converted|cannot be converted to [A-Z]\d*(\s|$))"]}
  {:id :print-shapes
@@ -874,6 +895,11 @@
   :why "jrt's security is the digests and the TLS the runtime needs"
   :decided "JCS9 (b), JC6; JCS90 (b): deferred (doc/classes/JAVA-CONFORMANCE-SURVEY.md, \"Decided (2026-10-26): JCS90-JCS99\")"
   :tests ["t05737" "t05742" "t07811" "t07910" "t08235" "t05736" "t05739" "t05741" "t07753" "t07793" "t08012" "t08242" "t07882"
+          ;; window2-1210 (2026-12-11, the final build c140c6db): t04608 (SecurityManager/CheckSecurityProvider) was in the class-loading
+          ;; class by its ModuleLayer.boot UnsupportedOperationException; with ModuleLayer.boot in the world it runs and finds jrt's 8
+          ;; security providers where the JDK has 12 ("Unexpected provider count. Expected: 12. Actual: 8"): jrt's security.
+          ;; window3-1211 (2026-12-12): t04608 left this class. By the user's ruling of 2026-12-11 (jdk-providers-1211) it passes at interp
+          ;; on javac's tool and is :xmldsig-provider-compiled's at compiled (n/a); listed here first, it was counted deferred.
           ;; java-rejudge-1120 (2026-11-20, the 11-19/20 night's saved results re-judged), a row in no class: t05304 (DefaultProviderList) Security.getProviders against ServiceLoader's providers and their modules ("One or more tests failed")
           "t05304"
           ;; train 14 (2026-11-30): t08077 (GetInstanceTests) and t08078 (NullParent) pass interpreted and compiled
@@ -911,7 +937,12 @@
           ;; decisions: no class loader (n/a, the user 2026-11-26, the by-design review, the test in this class then), the same
           ;; cause as JT2-2 (a)'s t05050 and t04444 (a class loaded from class files by a URLClassLoader). Admitted first by
           ;; DECISION 513-2 (a) (the main session, 2026-11-22); queue 629 (2026-12-08) states the cause and the user's decisions
-          "t04681"]
+          "t04681"
+          ;; window2-1210 (2026-12-11, the final build c140c6db): t04543 (ClassLoader/ResourcesStreamTest) was here by this class's
+          ;; :match ("No accessible method resources in java.lang.ClassLoader"); with jvm-apploader-1211's ClassLoader members it runs and
+          ;; fails "expected UncheckedIOException not thrown": jrt's ClassLoader.resources does not call the test's loader's
+          ;; findResources override, the same ClassLoader member cause (test/jvm/divergences-eval.edn's :world-override names it too)
+          "t04543"]
   :match [#"ClassLoader(?!;)|defineClass|ServiceLoader|Unknown type: Module|ClassNotFoundException: (Foo|T\d+\.package-info)"
           #"java\.lang\.(Package|ModuleLayer|module)\b|ClassNotFoundException: [A-Z]\w?(;|$)|addURL in java\.net\.URLClassLoader|1 url in the list of search URLs"]}
  {:id :services-at-run-time
@@ -988,11 +1019,18 @@
   :decided "JCS97 (b): deferred (doc/classes/JAVA-CONFORMANCE-SURVEY.md, \"Decided (2026-10-26): JCS90-JCS99\")"
   :proposal "JCS97"
   :match [#"javax\.sql|java\.sql\."]}
+ {:id :xmldsig-provider-compiled
+  :title "compiled: java.security's provider 8, XMLDSig, is javac's tool world's (java.xml.crypto, java-design-1123)"
+  :kind :na
+  :level :compiled
+  :why "the test checks the JDK's whole provider list, java.security's twelve in order; the shipped program lists eleven: XMLDSig (org.jcp.xml.dsig.internal.dom.XMLDSigRI) is java.xml.crypto's, which needs java.xml's parsers and DOM, and java-design-1123 keeps XML in javac's tool world (overlay/jdk/javac/closure.txt), whose ProviderConfig variant makes it; the shipped one makes the other eleven since jdk-providers-1211 (SunPCSC, JdkSASL and SunPKCS11 with their modules, their natives as the libraries' absence). At interp bin/java-check's tool_listed judges it on javac's tool, where all twelve are (its control c00005: the shipped run must fail with 11 of 12)"
+  :decided "the user's ruling of 2026-12-11 on t04608 (jdk-providers-1211): keep java-design-1123, interp on the tool, compiled n/a; the user's decision of 2026-11-23 (journal, java-design-1123): XML in javac's tool world"
+  :tests ["t04608"]}
  {:id :smartcardio
   :title "javax.smartcardio (PC/SC smart card readers)"
   :kind :na
   :levels [:interp :compiled]
-  :why "a native PC/SC binding (the host's pcsc-lite): no reader in the sandbox"
+  :why "a native PC/SC binding (the host's pcsc-lite): no reader in the sandbox. Since jdk-providers-1211 java.smartcardio is in the world, SunPCSC listed, its natives (libj2pcsc's) answering as the JDK's on a host without libpcsclite (test/jrt/derive.ae's provider-derivations): a test that needs a reader still cannot pass"
   :decided "JCS97 (a): by design, no card reader in the sandbox (doc/classes/JAVA-CONFORMANCE-SURVEY.md, \"Decided (2026-10-26): JCS90-JCS99\"); the user's decision of 2026-11-23 (journal, java-design-1123): n/a"
   :proposal "JCS97"
   :match [#"javax\.smartcardio"]}
@@ -1159,6 +1197,12 @@
   :decided "JCS99 (a): as built, these tests' digests recorded as \"-\" (c) (doc/classes/JAVA-CONFORMANCE-SURVEY.md, \"Decided (2026-10-26): JCS90-JCS99\")"
   :proposal "JCS99"
   :match [#"^flaky timeout "]}
+ ;; window-1210 (2026-12-10): JB1-JB4's new tests recorded on the window's gate build 81a76a4d66ce (gate_key 81a76a4d66ce99c16e71):
+ ;; the non-passes no class took, each with its cause as observed, pending by the user's ruling (2026-12-10): fixed in the next window
+ ;; :intersection-erasure (pending since window-1210) removed by window2-1210 (2026-12-11): t08767 passes at interp (3af761bd1) and compiled on
+ ;; the final build c140c6db
+ ;; :interp-framework-invoke (pending since window-1210) removed by window2-1210 (2026-12-11): on the final build c140c6db (java-dyn-1211's
+ ;; 262c1e435) t08395, t05790, t05795, t05799 and t05801 pass at interp; t05793 is :exhaustive-loops' (the user, 2026-12-11)
  {:id :interp-volatile
   :title "the interpreter's volatile fields: no sequential consistency between threads (Dekker's mutual exclusion over volatiles fails)"
   :kind :interp

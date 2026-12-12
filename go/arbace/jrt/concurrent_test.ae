@@ -4,7 +4,7 @@
 (in-ns 'go.arbace.jrt)
 
 (go/file "concurrent_test.go"
-  :imports [[math "math"] [bits "math/bits"] [reflect "reflect"] [strings "strings"] [sync "sync"]
+  :imports [[math "math"] [bits "math/bits"] [reflect "reflect"] [strconv "strconv"] [strings "strings"] [sync "sync"]
             [atomic "sync/atomic"] [testing "testing"] [time "time"]])
 
 (go/func parallel "parallel runs f(0) ... f(n-1) in n jrt threads and waits for them.\n"
@@ -488,6 +488,28 @@ unaligned reads of ArraysSupport.mismatch and the writes of DecimalDigits.\n"
 (go/method ToString__String ^{:tag (* String)} [^{:tag (* testBlocker)} b] (Object_toString b))
 (go/method Clone__O ^any [^{:tag (* testBlocker)} b] nil)
 
+(go/func TestForkJoinSubmitRunsOnce [^{:tag (* testing/T)} t]
+  ;; a task submitted and then joined at once runs once: the joiner that claims it first takes the run owed to its
+  ;; worker, which then does not run it beside the joiner (javad's decompiler ran every class twice at once before
+  ;; 2026-12-10, doc/classes/CLASSFILE-CROP-SURVEY.md, "As built: javad on Arbace runs")
+  (let [p (ForkJoinPool_New_I 1)]
+    (for [i 0] (< i 20) (inc! i)
+      (let [^int32 runs 0
+            ^{:tag sync/Mutex} mu (lit sync/Mutex)
+            f (.Submit_Runnable__Future p (RunnableOf (fn []
+                                                        (.Lock mu)
+                                                        (inc! runs)
+                                                        (.Unlock mu)
+                                                        (time/Sleep time/Millisecond))))]
+        (.Get__O f)
+        (time/Sleep (* 20 time/Millisecond))
+        (.Lock mu)
+        (let [n runs]
+          (.Unlock mu)
+          (when (!= n 1)
+            (.Fatalf t "submit then get: the task ran %d times (round %d)" n i)))))
+    (.Shutdown__V p)))
+
 (go/func TestForkJoinExecutorService [^{:tag (* testing/T)} t]
   ;; the ExecutorService API of jrt's ForkJoinPool (CompletableFuture's default executor)
   (let [p (ForkJoinPool_New_I 2)
@@ -889,3 +911,231 @@ caller that has no queue.\n"
     (when (!= (.Load (.-calls b)) 0)
       (.Errorf t "the blocker was asked %d times" (.Load (.-calls b))))
     (.Close__V p)))
+
+(go/type testFactory
+  "testFactory is a ForkJoinWorkerThreadFactory naming its threads custom-N (JV5: alliin's ContextUnit's naming
+scheme), returning null when nothing, panicking when fail.\n"
+  (struct Object ^{:tag atomic/Int32} made ^bool nothing ^bool fail))
+(go/method NewThread_ForkJoinPool__ForkJoinWorkerThread ^ForkJoinWorkerThread_I
+  [^{:tag (* testFactory)} f ^ForkJoinPool_I pool]
+  (when (.-fail f)
+    (panic (IllegalStateException_New_String (Str "no thread"))))
+  (when (.-nothing f)
+    (return nil))
+  (let [w (ForkJoinWorkerThread_New_ForkJoinPool pool)]
+    (.SetName_String__V w (Str (+ "custom-" (strconv/Itoa (conv int (.Add (.-made f) 1))))))
+    w))
+(go/method Is_ForkJoinPool_ForkJoinWorkerThreadFactory [^{:tag (* testFactory)} f])
+(go/method GetClass__Class ^{:tag (* Class)} [^{:tag (* testFactory)} f] Object_class)
+(go/method ToString__String ^{:tag (* String)} [^{:tag (* testFactory)} f] (Object_toString f))
+(go/method Clone__O ^any [^{:tag (* testFactory)} f] nil)
+
+(go/func TestForkJoinFactory [^{:tag (* testing/T)} t]
+  ;; JV5: the factory constructor, getFactory, the handler and the mode, the workers the factory makes
+  (let [f (addr (lit testFactory))
+        h (Thread_GetDefaultUncaughtExceptionHandler__Thread_UncaughtExceptionHandler)
+        p (ForkJoinPool_New_I_ForkJoinPool_ForkJoinWorkerThreadFactory_Thread_UncaughtExceptionHandler_Z 2 f h true)
+        ch (make (chan string) 1)
+        who (fn ^string []
+              (let [cur (CurrentThread)
+                    (values _ ok) (assert ForkJoinWorkerThread_I (.-self cur))]
+                (+ (.String (.GetName__String cur)) " " (strconv/FormatBool ok) " "
+                   (strconv/FormatBool (== (currentPool) p)))))]
+    (when (or (!= (.GetFactory__ForkJoinPool_ForkJoinWorkerThreadFactory p) (conv ForkJoinPool_ForkJoinWorkerThreadFactory f))
+              (not (.GetAsyncMode__Z p)) (!= (.GetUncaughtExceptionHandler__Thread_UncaughtExceptionHandler p) h))
+      (.Error t "getFactory, getAsyncMode, getUncaughtExceptionHandler"))
+    ;; the answer by a channel, not get: get runs a task no worker has claimed yet in the caller
+    (.Execute_Runnable__V p (RunnableOf (fn [] (>! ch (who)))))
+    (let [r (<! ch)]
+      (when (!= r "custom-1 true true")
+        (.Errorf t "a factory's worker: %q" r)))
+    ;; a factory that returns null: jrt's own worker runs the task
+    (set! (.-nothing f) true)
+    (.Execute_Runnable__V p (RunnableOf (fn [] (>! ch (who)))))
+    (let [r (<! ch)]
+      (when (not (strings/HasSuffix r " false true"))
+        (.Errorf t "null from the factory: %q" r)))
+    ;; a factory that throws: the exception relayed to the caller, the pool left with no worker
+    (set! (.-nothing f) false)
+    (set! (.-fail f) true)
+    (when (!= (res (fn ^string [] (.Execute_Runnable__V p (RunnableOf (fn []))) "x")) "!java.lang.IllegalStateException: no thread")
+      (.Error t "a factory's exception"))
+    (.Shutdown__V p)
+    (when (not (.AwaitTermination_J_TimeUnit__Z p 5 TimeUnit_SECONDS))
+      (.Error t "termination after a factory's exception")))
+  (when (!= (res (fn ^string [] (ForkJoinPool_New_I_ForkJoinPool_ForkJoinWorkerThreadFactory_Thread_UncaughtExceptionHandler_Z
+                                  1 nil nil false) "x")) "!java.lang.NullPointerException")
+    (.Error t "a null factory"))
+  ;; the default factory: a pool's getFactory, its threads
+  (let [p (ForkJoinPool_New_I 1)
+        d ForkJoinPool_defaultForkJoinWorkerThreadFactory]
+    (when (or (!= (.GetFactory__ForkJoinPool_ForkJoinWorkerThreadFactory p) d) (.GetAsyncMode__Z p)
+              (!= (.GetUncaughtExceptionHandler__Thread_UncaughtExceptionHandler p) nil)
+              (not (ForkJoinPool_ForkJoinWorkerThreadFactory_InstanceOf d)))
+      (.Error t "the default factory"))
+    (let [w (.NewThread_ForkJoinPool__ForkJoinWorkerThread d p)]
+      (when (or (!= (.GetPool__ForkJoinPool w) p) (not (.IsDaemon__Z w))
+                (not (strings/HasPrefix (.String (.GetName__String w)) "ForkJoinPool-")))
+        (.Errorf t "the default factory's thread: %q" (.String (.GetName__String w)))))))
+
+(go/type subLock "subLock: a ReentrantLock subclass's struct (java-dyn-1211).\n" (struct ReentrantLock))
+(go/type subRW "subRW: a ReentrantReadWriteLock subclass's struct.\n" (struct ReentrantReadWriteLock))
+(go/type subReadLock "subReadLock: a ReentrantReadWriteLock$ReadLock subclass's struct.\n" (struct ReentrantReadWriteLock_ReadLock))
+(go/type subWriteLock "subWriteLock: a ReentrantReadWriteLock$WriteLock subclass's struct.\n" (struct ReentrantReadWriteLock_WriteLock))
+
+(go/func TestSubclassedLocks
+  "TestSubclassedLocks: java-dyn-1211's class interfaces (JB5Locks's Lock2, RW2, RL, WL): a struct embedding ReentrantLock
+(ReentrantReadWriteLock, its ReadLock, its WriteLock) is a ReentrantLock_I (...) built by Ctor_Z (Ctor_ReentrantReadWriteLock),
+locks through the interface, owns the protected getOwner, and is an instance; a read or write lock of a subclassed lock locks
+that lock's struct; a null lock is NullPointerException.\n"
+  [^{:tag (* testing/T)} t]
+  (let [l (addr (lit subLock))
+        ^ReentrantLock_I li l]
+    (.Ctor_Z (.Self_ReentrantLock li) li true)
+    (.Lock__V li)
+    (when (or (not (.IsFair__Z li)) (not (.IsHeldByCurrentThread__Z li)) (!= (.GetOwner__Thread li) (.-self (CurrentThread)))
+              (not (ReentrantLock_InstanceOf l)) (not (.IsInstance (.Info ReentrantLock_class) l)))
+      (.Error t "a subclassed ReentrantLock"))
+    (.Unlock__V li)
+    (when (or (.IsLocked__Z li) (!= (.GetOwner__Thread li) nil))
+      (.Error t "unlocked")))
+  (let [rw (addr (lit subRW))
+        ^ReentrantReadWriteLock_I rwi rw]
+    (.Ctor_Z (.Self_ReentrantReadWriteLock rwi) rwi true)
+    (let [r (addr (lit subReadLock))
+          w (addr (lit subWriteLock))
+          ^ReentrantReadWriteLock_ReadLock_I ri r
+          ^ReentrantReadWriteLock_WriteLock_I wi w]
+      (.Ctor_ReentrantReadWriteLock (.Self_ReentrantReadWriteLock_ReadLock ri) ri rwi)
+      (.Ctor_ReentrantReadWriteLock (.Self_ReentrantReadWriteLock_WriteLock wi) wi rwi)
+      (.Lock__V ri)
+      (when (or (!= (.GetReadLockCount__I rwi) 1) (not (.IsInstance (.Info ReentrantReadWriteLock_ReadLock_class) r)))
+        (.Error t "a subclassed read lock"))
+      (.Unlock__V ri)
+      (.Lock__V wi)
+      (when (or (not (.IsWriteLockedByCurrentThread__Z rwi)) (!= (.GetHoldCount__I wi) 1) (!= (.GetOwner__Thread rwi) (.-self (CurrentThread)))
+                (not (.IsInstance (.Info ReentrantReadWriteLock_WriteLock_class) w)) (not (.IsInstance (.Info ReentrantReadWriteLock_class) rw)))
+        (.Error t "a subclassed write lock"))
+      (.Unlock__V wi)
+      (when (or (.IsWriteLocked__Z rwi) (not (.IsFair__Z rwi)) (.IsInstance (.Info ReentrantReadWriteLock_class) r))
+        (.Error t "released")))
+    ;; the lock's own read lock, an interface value, and a read lock made of the subclassed lock by its constructor
+    (.Lock__V (.ReadLock__ReentrantReadWriteLock_ReadLock rwi))
+    (let [own (ReentrantReadWriteLock_ReadLock_New_ReentrantReadWriteLock rwi)]
+      (when (!= (.GetReadLockCount__I rwi) 1)
+        (.Error t "readLock()"))
+      (.Unlock__V own)
+      (when (!= (.GetReadLockCount__I rwi) 0)
+        (.Error t "a new ReadLock of the subclassed lock"))))
+  (when (!= (res (fn ^string [] (ReentrantReadWriteLock_WriteLock_New_ReentrantReadWriteLock nil) "x")) "!java.lang.NullPointerException")
+    (.Error t "a null lock")))
+
+(go/type subPool "subPool: a ForkJoinPool subclass's struct (java-dyn-1211: JB5ForkJoin's Pool2).\n" (struct ForkJoinPool))
+
+(go/func TestSubclassedPool
+  "TestSubclassedPool: java-dyn-1211's ForkJoinPool_I: getPool outside a pool is a nil interface (null, not a typed nil); a
+struct embedding ForkJoinPool built by Ctor_I is a ForkJoinPool_I whose tasks' getPool is the subclass's object itself (the
+pool keeps its Java object), as is the pool its factory's newThread gets (the four-argument constructor's); AbstractExecutorService's
+submit through its Impl_ submits to the pool.\n"
+  [^{:tag (* testing/T)} t]
+  (when (!= (ForkJoinTask_GetPool__ForkJoinPool) nil)
+    (.Error t "getPool outside a pool: not null"))
+  (let [sp (addr (lit subPool))
+        ^ForkJoinPool_I pi sp]
+    (.Ctor_I (.Self_ForkJoinPool pi) pi 2)
+    (let [^ForkJoinPool_I got nil
+          r (.Invoke_ForkJoinTask__O pi (ForkJoinTask_Adapt_Callable__ForkJoinTask
+                                          (callableOf (fn ^any [] (set! got (ForkJoinTask_GetPool__ForkJoinPool)) (Str "in")))))]
+      (when (or (== got nil) (!= got pi) (!= (.String (StrOfObj r)) "in"))
+        (.Error t "a subclassed pool's task: getPool is not the subclass's object"))
+      (when (or (!= (.GetParallelism__I pi) 2) (not (ForkJoinPool_InstanceOf sp)) (not (.IsInstance (.Info ForkJoinPool_class) sp)))
+        (.Error t "a subclassed pool"))
+      (let [f (.Impl_Submit_Callable__Future (.Self_ForkJoinPool pi) pi (callableOf (fn ^any [] (Str "submitted"))))]
+        (when (!= (.String (StrOfObj (.Get__O f))) "submitted")
+          (.Error t "AbstractExecutorService's submit"))))
+    (.Shutdown__V pi)
+    (when (not (.AwaitTermination_J_TimeUnit__Z pi 5 TimeUnit_SECONDS))
+      (.Error t "termination")))
+  ;; the factory's newThread gets the subclass's object, and its worker's getPool is it
+  (let [sp (addr (lit subPool))
+        ^ForkJoinPool_I pi sp
+        f (addr (lit testFactory))]
+    (.Ctor_I_ForkJoinPool_ForkJoinWorkerThreadFactory_Thread_UncaughtExceptionHandler_Z (.Self_ForkJoinPool pi) pi 1 f nil false)
+    (let [^ForkJoinPool_I got nil
+          ^ForkJoinPool_I wp nil]
+      (.Invoke_ForkJoinTask__O pi (ForkJoinTask_Adapt_Callable__ForkJoinTask
+                                    (callableOf (fn ^any []
+                                                  (set! got (ForkJoinTask_GetPool__ForkJoinPool))
+                                                  (let [(values w ok) (assert ForkJoinWorkerThread_I (Thread_CurrentThread__Thread))]
+                                                    (when ok (set! wp (.GetPool__ForkJoinPool w))))
+                                                  nil))))
+      (when (or (!= got pi) (!= (.GetFactory__ForkJoinPool_ForkJoinWorkerThreadFactory pi) f))
+        (.Error t "a subclassed pool with a factory: getPool"))
+      (when (and (!= wp nil) (!= wp pi))
+        (.Error t "the factory's worker's pool is not the subclass's object")))
+    (.Shutdown__V pi)))
+
+(go/type testPredicate "testPredicate is a Predicate (java-fjp2-1211: the ten-argument pool's saturate).\n" (struct Object))
+(go/method Test_O__Z ^bool [^{:tag (* testPredicate)} q ^any x] true)
+(go/method Is_Predicate [^{:tag (* testPredicate)} q])
+(go/method GetClass__Class ^{:tag (* Class)} [^{:tag (* testPredicate)} q] Object_class)
+(go/method ToString__String ^{:tag (* String)} [^{:tag (* testPredicate)} q] (Object_toString q))
+(go/method Clone__O ^any [^{:tag (* testPredicate)} q] nil)
+
+(go/func TestPoolProtectedAndSized
+  "TestPoolProtectedAndSized: java-fjp2-1211. ForkJoinPool's protected pollSubmission is a declared member of its table
+(getDeclaredMethod finds it, protected, and invokes it: null, no queued submission) but not of getMethods' (public alone), as
+JB5ForkJoin's Pool2's class files resolve it; ForkJoinTask declares its protected abstract exec. The ten-argument constructor:
+its factory, handler and mode kept as the four-argument one's, the saturate predicate kept; jdk26u's IllegalArgumentException
+(parallelism 0, above maximumPoolSize, keep-alive 0) before its NullPointerException (no factory, no unit); a subclass's Ctor_
+keeps the subclass's object.\n"
+  [^{:tag (* testing/T)} t]
+  (let [none (NewRefArray Class_class 0)
+        p (ForkJoinPool_New_I 2)
+        m (.GetDeclaredMethod_String_Class1__Method ForkJoinPool_class (Str "pollSubmission") none)]
+    (when (or (!= (.GetModifiers__I m) AccProtected) (!= (.Invoke_O_O1__O m p (NewRefArray Object_class 0)) nil))
+      (.Error t "pollSubmission: not a protected declared method answering null"))
+    (range [_ x (.-A (.GetMethods__Method1 ForkJoinPool_class))]
+      (when (== (.String (.GetName__String (assert (* Method) x))) "pollSubmission")
+        (.Error t "getMethods lists the protected pollSubmission")))
+    ;; the negative control: getMethod (public alone) does not find it
+    (when (!= (res (fn ^string [] (.GetMethod_String_Class1__Method ForkJoinPool_class (Str "pollSubmission") none) "x"))
+              "!java.lang.NoSuchMethodException: java.util.concurrent.ForkJoinPool.pollSubmission()")
+      (.Error t "getMethod found the protected pollSubmission"))
+    (let [e (.GetDeclaredMethod_String_Class1__Method ForkJoinTask_class (Str "exec") none)]
+      (when (!= (.GetModifiers__I e) (bit-or AccProtected AccAbstract))
+        (.Error t "ForkJoinTask's exec: not protected abstract")))
+    (.Shutdown__V p))
+  (let [f (addr (lit testFactory))
+        ^Predicate q (addr (lit testPredicate))
+        p (ForkJoinPool_New_I_ForkJoinPool_ForkJoinWorkerThreadFactory_Thread_UncaughtExceptionHandler_Z_I_I_I_Predicate_J_TimeUnit
+            2 f nil true 0 4 1 q 60 TimeUnit_SECONDS)]
+    (when (or (!= (.GetParallelism__I p) 2) (!= (.GetFactory__ForkJoinPool_ForkJoinWorkerThreadFactory p) f)
+              (not (.GetAsyncMode__Z p)) (!= (.-saturate p) q))
+      (.Error t "the ten-argument pool: its parallelism, factory, mode or predicate"))
+    (when (!= (.String (StrOfObj (.Invoke_ForkJoinTask__O p (ForkJoinTask_Adapt_Callable__ForkJoinTask
+                                                              (callableOf (fn ^any [] (Str "ran"))))))) "ran")
+      (.Error t "the ten-argument pool: a task"))
+    (.Shutdown__V p))
+  (let [f (addr (lit testFactory))
+        mk (fn ^string [^int32 par ^{:tag ForkJoinPool_ForkJoinWorkerThreadFactory} fac ^int32 mx ^int64 keep ^{:tag (* TimeUnit)} u]
+             (ForkJoinPool_New_I_ForkJoinPool_ForkJoinWorkerThreadFactory_Thread_UncaughtExceptionHandler_Z_I_I_I_Predicate_J_TimeUnit
+               par fac nil false 0 mx 1 nil keep u)
+             "x")]
+    (let [chk (fn [^string got ^string want]
+                (when (!= got want)
+                  (.Errorf t "the ten-argument constructor's checks: %s, want %s" got want)))]
+      (chk (res (fn ^string [] (mk 0 f 4 60 TimeUnit_SECONDS))) "!java.lang.IllegalArgumentException")
+      (chk (res (fn ^string [] (mk 5 f 4 60 TimeUnit_SECONDS))) "!java.lang.IllegalArgumentException")
+      (chk (res (fn ^string [] (mk 2 f 4 0 TimeUnit_SECONDS))) "!java.lang.IllegalArgumentException")
+      (chk (res (fn ^string [] (mk 0 nil 4 60 nil))) "!java.lang.IllegalArgumentException")
+      (chk (res (fn ^string [] (mk 2 nil 4 60 TimeUnit_SECONDS))) "!java.lang.NullPointerException")
+      (chk (res (fn ^string [] (mk 2 f 4 60 nil))) "!java.lang.NullPointerException")))
+  ;; a subclass's constructor: the subclass's object kept
+  (let [sp (addr (lit subPool))
+        ^ForkJoinPool_I pi sp]
+    (.Ctor_I_ForkJoinPool_ForkJoinWorkerThreadFactory_Thread_UncaughtExceptionHandler_Z_I_I_I_Predicate_J_TimeUnit
+      (.Self_ForkJoinPool pi) pi 1 (addr (lit testFactory)) nil false 0 1 1 nil 1 TimeUnit_MILLISECONDS)
+    (when (or (!= (.poolObject (.Self_ForkJoinPool pi)) pi) (!= (.GetParallelism__I pi) 1))
+      (.Error t "a subclass's ten-argument constructor"))
+    (.Shutdown__V pi)))

@@ -1,5 +1,5 @@
 # bin/repr-mlir ods-examples: queue 633, L13, the ODS tables of mlir/examples' own dialects (doc/mlir/ODS.md, "L13: the examples'
-# own dialects (as built)"), arbace.mlir.ods-examples on arbace.mlir.ods's part and merge (arbace.asm.tablegen's read-td), on the
+# own dialects (as built)"), arbace.mlir.ods-examples on arbace.mlir.ods's part and merge (arbace.tablegen's read-td), on the
 # tools' host. Sourced by bin/repr-mlir with the arguments after `ods-examples` (it needs bin/repr-mlir's root and mlir_dir):
 #
 #   ods-examples gen     mlir/ods-examples/NAME.edn made afresh, one a table of mlir/ods-examples/tools.edn's :tables (each
@@ -9,6 +9,7 @@
 #                        (test/mlir/controls-ods-examples.edn: a table made with its file edited must differ)
 #
 # One process, under GOMEMLIMIT. mlir/ods.edn and its generator (bin/lib/repr-mlir/ods.bash) are not touched.
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
 oe_work=$root/.tmp/repr-mlir/ods-examples
 [ -d "$mlir_dir/examples" ] || { echo "repr-mlir ods-examples: no $mlir_dir/examples (the pinned sources, \$REPR_MLIR_SRC)" >&2; exit 2; }
 mkdir -p "$oe_work"

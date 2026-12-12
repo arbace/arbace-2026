@@ -445,7 +445,7 @@ comes from memory or from a page that did not load.
 - **For Arbace**: the closest prior art to the user's direction. One generic shape for every level, dialects for semantics,
   regions that keep structure (a loop stays a loop until a pass flattens it, which is what an idiomatic printer needs), a
   table of op definitions from which the verifier, the evaluator's dispatch and the printer are generated (Arbace already
-  evaluates TableGen, `arbace/asm/tablegen.ae`, and the MLIR crop's ML2 builds `mlir/ods.edn` from MLIR's `.td` files: 317 of 343
+  evaluates TableGen, `arbace/tablegen.ae`, and the MLIR crop's ML2 builds `mlir/ods.edn` from MLIR's `.td` files: 317 of 343
   files equal to llvm-tblgen's dump, `mac/mlir-1208` 62ba42c30), partial conversion for mixed programs, and locations for
   provenance. The MLIR crop's forms (`doc/mlir/MLIR-SURVEY.md` §4.2: `(op [%0] arith.addi [%a %b] ...)`, regions and blocks as
   forms) are already a sketch of such a kernel written as Clojure data.
@@ -647,7 +647,8 @@ by step (§0). §6 orders them.
   - *Recommended: (b).* It is what exists (§1.4) and what each side needs: the flat crops' records depend on addresses and layout
     being gcc's and clang's (CS9, CS120), the managed crops' on Go's GC. (a) is already true inside one address space but does not
     serve integer-pointer casts and assembly. (c) belongs to the ISA horizon (an own back end that can keep a collector's
-    invariants), not to the core's first stages.
+    invariants), not to the core's first stages. The two worlds explained, and the third options (one world, or lifetime and
+    capabilities as a second axis): "The memory worlds: managed, flat and a third" below (2026-12-12).
 
 ### 4.2 Interoperation
 
@@ -775,6 +776,8 @@ by step (§0). §6 orders them.
   - *Recommended: (c).* (a) throws away 243,000 lines of tuned, judged machines at once. (b) is worth a one-day measurement (does
     goi run cf2g's output of C's essential corpus, and how fast?) because it is free if it works, but Go forms are too low to
     keep structure, provenance or the source's dynamic semantics, and goi pays Go's static checks on generated code.
+    What doc/FUTAMURA-SURVEY.md measured for (c), and why the core gains more from it than Clojure's compiler did: "Futamura's
+    lessons for the core" below (2026-12-12).
 - **CRS18 One compiler.**
   - (a) **Core → Go forms**: one emitter, replacing cf2g, Scheme's, Python's and Haskell's emitters and o2j progressively, gc
     below it.
@@ -782,7 +785,8 @@ by step (§0). §6 orders them.
   - (c) Core → machine code through the assembly crops' encoders and linker (the own back end).
   - *Recommended: (a) now, (c) as the ISA horizon.* (b) puts the JVM's model under every crop (§3.5) and pays j2g's
     whole-program cost (§1.6). j2g stays the translator of the Java forms' world (jrt, javac) until the managed dialect absorbs
-    Java (CR9).
+    Java (CR9). With staged definitions (CRS17 (c)), (c) is one more template per operation, not a third implementation:
+    "Futamura's lessons for the core" below.
 
 ### 4.6 Attachment, speed and space
 
@@ -933,3 +937,153 @@ protection), the STG paper and Leroy's memory-model paper (unreadable PDFs), the
   approximation. MLIR keeps its REAP row and its crops-score entry.
 - CRS3-CRS24 stay open, recommendations only. The refocus on the core comes after the crops and the kernel-demo, at the "great
   milestone" (the user's sequence, §1).
+
+## Futamura's lessons for the core (the user's request, 2026-12-12)
+
+The user asked whether the take-aways of Futamura's projections help the core's design, then asked for the answer to be
+recorded here. It is input to CRS17 and CRS18, not a decision: CRS3-CRS24 stay open, and the core's work comes after the great
+milestone (the user's sequence, §1). The evidence is doc/FUTAMURA-SURVEY.md's (October 2026, F1-F11 decided 2026-10-17; the
+sections "F3 and F4 measured together", "F5 as built", "F6 as built", "F7 as built"). Nothing new was measured for this section;
+a point that is expected rather than measured says so.
+
+### What Arbace already measured
+
+- **Most of the speed needed no partial evaluator.** It came from template-level changes to c2j's output and from
+  speculation, each checked by `bin/diffcheck` (F2):
+  - F3 and F4 together (arithmetic fast paths with Clojure's exact semantics, no initialization guards for the classes
+    initialized at start): `fib` 6.95 → 1.63 ms (4.26x), `loop-long` 13.31 → 3.90 ms (3.41x), the benchmarks' geometric
+    mean 1.68x;
+  - F5 (guarded direct linking of vars, a redefinition still seen by every caller): `fib` 1.48x;
+  - F6 (primitive fns' unboxed entries, speculative workers): `fib-prim` 1.51 → 0.36 ms (4.19x), `fib` 1.85x.
+- **Staged definitions worked where both halves compute the same thing in the same shape (F7, `defnode`).** Five node kinds,
+  each written once, generated both the evaluator's node and c2j's template:
+  - the emitted code stayed byte for byte the hand-written pair's;
+  - the evaluator inherited the compiler's fast paths (evaluated `fib` 1.81x, the evaluated geometric mean 14%, nothing slower);
+  - the shared text exposed a divergence between the halves no check had caught (the constants' identity, F7.4).
+- **Its limits were clear.** The machinery cost about 610 lines up front, against 8-16 lines a kind instead of the pair's
+  30-110 (it pays back after some 10 more kinds). Locals, the binding-time boundary itself, did not stage; storage and control
+  (`let`, `loop`, `fn`, `try`, frames) and speculation stayed per-half behind escapes, checked by F2 alone. Staging the Java
+  forms' pair (F8) has the second projection's shape (j2g would translate the interpreter's template) and stays a design study.
+  A self-applicable specializer (F1 (b)) is research with no production precedent for such a language.
+
+### Why the core gains more
+
+1. **The fixed cost is spread over every crop.** Today each crop keeps a hand-written pair of machines, an evaluator and an
+   emitter (goi and j2g, ci and cf2g, si, oi, pyi, hsi and the others: CRS17's 243,000 lines). In the core each operation is
+   defined once and generates the evaluator's node and the Go-forms template (CRS18 (a)) together, so the two cannot drift, and
+   F7's machinery is paid once for every crop instead of once for Clojure's compiler.
+2. **The own native back end becomes one more template set** (CRS18 (c); the user's long-term goal after the milestone, 12-11):
+   a third half generated from the same definitions, not a third implementation of every operation.
+3. **The core's chosen shape removes F7's worst obstacle** (expected, not measured). F7's locals did not stage because where a
+   local lives (frame slots, closed-over arrays, Java locals and fields) was each half's own decision. In the MLIR-shaped kernel
+   (CRS1 (c), CRS2 (b)) a value is an operation's SSA result, control lives in regions, and memory is explicit operations
+   (allocation, load, store), so a place is an ordinary operation with one definition. Frames and calling conventions remain a
+   back end's own, as they are in MLIR's lowerings.
+4. **Binding times become a rule of each operation, not an afterthought.** What is known when a node is made (types, a var's
+   linkage, a constant) and what only at run time should be explicit in each kernel operation's definition: F5 and F6 show that is
+   where the speed lies, and guards as explicit operations keep the REPL's redefinition semantics the same in both halves (F5's
+   rule, which Clojure's unguarded direct linking gives up).
+5. **One definition also finds bugs.** F7.4's divergence came to light only because the two halves became one text; with every
+   crop's semantics on one definition, a divergence between eval and AOT is found when the definition is written, not by a test
+   that happens to reach it.
+
+### What carries over unchanged
+
+- **Each crop's machine stays its oracle** (CRS17 (c)), judged case by case as `bin/diffcheck` judges the evaluator against c2j
+  today, until the core passes the crop's records; the per-half escapes (speculation, frames) are checked that way and no other.
+- **Generated halves are checked current**, as `bin/generated-check` (F7.3) checks `CompilerNodes.ae` in the essential gate.
+- **A new design needs no byte-identical constraint.** F7's awkwardest part, reproducing the hand-written order of constants and
+  temporaries, came from retrofitting existing code; a core defined fresh is judged by its records and the crops' oracles instead.
+- **The specializer stays research**, and the Java forms' pair (j2g and the interpreter) stays two implementations with F2's check
+  until the managed dialect absorbs Java (CR9).
+
+## The memory worlds: managed, flat and a third (input to CRS3, the user's request, 2026-12-12)
+
+The user asked what separates a managed crop from a flat one and whether there is a third option, then asked for the answer to be
+recorded here as input to CRS3. Nothing is decided: CRS3 stays open with (b) recommended. Nothing new was measured; the crops'
+facts are §2.3's and the records named below, and a point that is expected rather than measured says so.
+
+### The dividing question
+
+One question separates the worlds: **can a program see an address, and make a pointer out of an integer?**
+
+- **The managed world: no.** A value is an object a garbage collector owns. A reference is opaque: it can be compared and
+  followed, never computed or forged. Memory is reclaimed when nothing reaches the object, and the runtime chooses the layout.
+  In Arbace these objects are Go values on Go's heap, collected by Go's collector. Crops: Clojure, Java, Go, Python, Scheme,
+  OCaml, Haskell, and WebAssembly's GC types.
+- **The flat world: yes.** Memory is an array of bytes, a pointer is an integer, and an object is the bytes at an address with a
+  layout the program controls (struct layout, alignment, the ABI). Programs cast integers to pointers, do arithmetic on them and
+  free memory by hand. In Arbace: `crt`'s `Mem` (slabs, an 8 MiB stack, musl's `malloc`), emu's pages with their permissions for
+  the assembly crops, wai's linear memory. Crops: C, C++, LLVM IR, Rust, WebAssembly's linear memory, the assembly crops. Their
+  records depend on addresses and layouts being gcc's and clang's (CS9, CS120), which is why the flat world cannot simply live on
+  Go's heap.
+
+The split is per value, not strictly per crop: WebAssembly has both kinds of memory, Go reaches flat memory through `unsafe`, and
+Rust is flat memory with ownership checked by its front and erased before IR (§2.3).
+
+### The third options
+
+**One world instead of two.** These are CRS3's (a) and (c):
+
+- **Managed only** (CRS3 (a)): flat memory as managed byte arrays, a pointer a (block, offset) pair, as in GraalVM Sulong's
+  managed mode and CompCert's memory model. It fails on integer-to-pointer casts and on assembly.
+- **Flat only** (CRS3 (c)): managed objects allocated in flat memory under Arbace's own collector. This is how every native
+  runtime works, Go's own included; it belongs to the own back end's horizon (CRS18 (c)).
+
+**Lifetime as a second axis.** Who decides when memory dies is independent of whether addresses are visible:
+
+| lifetime decided by | addresses hidden | addresses visible |
+|---|---|---|
+| a tracing collector | Java, Clojure, Go's values, OCaml, Haskell | C with the Boehm-Demers-Weiser collector; Go's own runtime over its heap |
+| reference counts | CPython, Swift, Lean 4, Koka | C++'s `shared_ptr`, Objective-C's ARC |
+| scopes or regions | MLKit (region inference for Standard ML) | arenas; Cyclone's regions |
+| the type system | none found: uniqueness and linear types (Clean, Linear Haskell) restrict use, memory stays collected | Rust's ownership |
+| the program | none | C, C++'s `new` and `delete`, LLVM IR, assembly |
+
+**Capabilities, the one middle point on the address axis.** Addresses are visible and arithmetic is allowed, but a pointer
+cannot be forged from an integer: CHERI's hardware capabilities, and in software C's provenance model (ISO/IEC TS 6010), where a
+pointer is an address with the provenance of the allocation it came from.
+
+### Where MLIR stands
+
+MLIR has no memory model of its own: each dialect brings its own, and the standard dialects cover the flat world and not the
+managed one (§3.1). Checked at the pinned llvm-project 23.1.5 (the MLIR crop's tree, `mlir/include/mlir/Dialect/...`):
+
+| dialect | the address | lifetime decided by | on the axes |
+|---|---|---|---|
+| `tensor` | none: a tensor is a value without identity | the compiler: bufferization gives it memory later and bufferizes an operand in place when its analysis finds no conflict (`Bufferization/Transforms/Passes.td`) | a fourth kind, more hidden than a managed object: no identity at all |
+| `memref` | behind a descriptor (allocated and aligned pointers, offset, sizes, strides), exposed on request (`memref.extract_aligned_pointer_as_index`, `MemRefOps.td`) | the program (`alloc`, `dealloc`), a scope (`alloca`, `memref.alloca_scope`), or a pass (`ownership-based-buffer-deallocation`, the `dealloc`s inserted by an ownership analysis) | the capability point in shape, a pointer that carries its bounds, but unenforced: an out-of-bounds subview at run time is undefined (`MemRefOps.td`), unless the opt-in `generate-runtime-verification` pass inserts the checks (`Transforms/Passes.td`, `MemRef/Transforms/RuntimeOpVerification.cpp`) |
+| `llvm` | visible: `ptrtoint`, `inttoptr`, `getelementptr` | the program | flat, as LLVM IR is |
+| managed objects | none upstream | none | no dialect for objects, collection, closures or dynamic types; the `llvm` dialect's function carries only LLVM IR's collector name (`llvm.func`'s `garbageCollector`, `LLVMOps.td`), the hook for LLVM's own GC support below it. Mojo, built on MLIR, chose ownership over a collector (**to verify**) |
+
+So MLIR spells lifetime as operations and passes (manual, scoped, inferred by an ownership analysis, decided by the compiler for
+tensors), not as a world: the shape of this section's suggestion below.
+
+**Arbace's MLIR crop** (doc/mlir/MLIRI.md §2): mliri keeps every memref and every tensor as a strided view over a `*Buffer` on
+Go's heap, so the crop lives in the managed world. `!llvm.ptr` and `llvm.getelementptr` move within a buffer by its elements; a
+pointer made from an integer finds its buffer because the buffers are registered by address, the addresses mliri's own
+deterministic ones (`base@`, 64-byte steps), not the host's. That is CRS3 (a), one managed world with pointers as (buffer, offset)
+pairs, in miniature, and its bounds are enforced: a load or store out of its memref stops the run with status 1 where MLIR leaves
+it undefined. It serves MLIR because MLIR's tests never depend on gcc's or clang's addresses; C's records do, which is why the same
+route cannot serve the C, C++, Rust and LLVM crops.
+
+### What it suggests for CRS3
+
+- **Two worlds stay right** (CRS3 (b)). The crops' records answer the address question yes or no, and capabilities do not change
+  that: a third world would serve no crop's records.
+- **Lifetime as an attribute of the managed world's allocation operations, not a world.** The concrete case: CPython frees an
+  object by reference count at a precise moment, and pyi, whose objects Go's collector owns, cannot match it.
+  `test/python/divergences.edn` records it: `:finalization` (`__del__`, weak references and ResourceWarning at reference
+  counting's moment, n/a by the user's ruling of 2026-11-23) and `:coroutines` (n/a, 2026-11-26). Reference counting with
+  uniqueness (Koka's Perceus, Lean 4's counting with in-place reuse) as a per-allocation discipline inside the managed world would
+  serve those (expected, not measured), and would let a persistent collection be updated in place when nothing else shares it, a
+  gain for Clojure's data too (expected, not measured). The collector stays the default; counting would be opt-in per crop.
+- **Capabilities as a checking mode of the flat world, not a world.** Provenance carried beside each pointer would let the flat
+  machines report a use outside its allocation as undefined behaviour instead of reading the neighbour's bytes; the addresses
+  the records hold stay gcc's and clang's.
+- **Ownership stays a front's check and a printer's attribute** (CRS3's own words), as it is today for Rust.
+- **The managed world's dialect is Arbace's own to define.** The kernel borrows MLIR's shape (CRS1 (c), CRS2 (b)), and with it
+  can take the flat world's dialects, tensors as values without identity, and memref's descriptor as the model of CRS3 (b)'s
+  managed view of a flat region; objects, collection, closures and dynamic types have no MLIR counterpart.
+- **The boundary keeps CRS6's rule.** Handles across the worlds (CRS6 (a)) already have pyi's precedent: the C API's reference
+  counts are C's alone, with a proxy per live object (`test/python/divergences.edn`, 244-3 (a), the user 2026-11-09).

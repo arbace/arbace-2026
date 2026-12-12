@@ -10,9 +10,9 @@
 SHELL := /bin/bash
 CLOJURE_TESTS_GO ?= target/arbace-go/amd64/arbace-tests
 
-.PHONY: help seed-check stage0 seed-verify reseed build build-tests build-java smoke repl fixpoint goi-table goi-table-size \
+.PHONY: help seed-check seed-fetch seed-published seed-publish-commands seed-mirror stage0 seed-verify reseed build build-tests build-java smoke repl fixpoint goi-table goi-table-size \
   box box-smoke box-oracle box-suite box-goi box-tools box-rebuild box-convert mac-bundle mac-bundle-convert arm64-vm-check arm64-vm-goi \
-  program programs-check programs-essential gate gate-full gate-full-parallel night night-plan gate-weekly-plan gate-plan gate-costs gate-why gate-audit gate-prune gate-prune-worktrees gate-queue corpus-dedup cover-build gate-clean gate-full-clean gate-full-clean-only gate-clean-plan gate-pins gate-full-concurrent gate-full-clean-lanes gate-lanes-plan gate-mem-check gate-subsets gate-subsets-check gate-demos java-check-judge provenance-check reap crops-score records-check markers-check hooks suite oracle diffcheck generated-check gate-tests verify jdk-verify jrt-derive-check edge-verify javac-verify javac-edge-verify javac-classes javac-modules javac-platform-build fixtures-verify tamago-verify java-project-test javac-gensrc javac-platform-gensrc javac-descriptors jdk26u-fetch jdk26u-check go-whim-fetch go-whim-check go-whim-test java-project-fetch jrt-deflate jrt-rbprops jrt-files-check \
+  program programs-check programs-essential gate gate-full gate-full-parallel night night-plan gate-weekly-plan gate-plan gate-costs gate-why gate-audit gate-prune gate-prune-worktrees gate-queue corpus-dedup cover-build gate-clean gate-full-clean gate-full-clean-only gate-clean-plan gate-pins gate-full-concurrent gate-full-clean-lanes gate-lanes-plan gate-mem-check gate-subsets gate-subsets-check gate-demos java-check-judge provenance-check reap crops-score records-check markers-check hooks suite oracle diffcheck generated-check gate-tests verify jdk-verify jrt-derive-check edge-verify javac-verify javac-edge-verify javac-classes javac-modules javac-platform-build fixtures-verify tamago-verify java-project-test javac-gensrc javac-platform-gensrc javac-descriptors jdk26u-fetch jdk26u-check arbace-2026-fetch arbace-2026-check java-project-fetch jrt-deflate jrt-rbprops jrt-files-check go-whim-fetch go-whim-check go-whim-test \
   toolchain-verify box-vendor-verify x509roots-verify repr-go-roundtrip repr-go-roundtrip-text repr-go-native-check \
   repr-java-check repr-java-suite-jvm repr-java-roundtrip repr-java-text repr-java-jdk repr-java-parse-check repr-java-front-check repr-java-attr-check repr-java-nojavac-check repr-java-closure-check repr-java-platform-pack repr-java-platform-check repr-clojure-check repr-clojure-roundtrip repr-haskell-roundtrip repr-haskell-iface repr-haskell-text repr-haskell-layout repr-haskell-test repr-rust-roundtrip repr-rust-iface repr-rust-text repr-rust-pretty repr-rust-behaviour repr-rust-code repr-rust-all repr-rust-test repr-cpp-host-record repr-cpp-host-check repr-cpp-pins-check repr-cpp-target-gen repr-cpp-target-verify repr-cpp-target-oracle repr-cpp-record-dumps repr-cpp-verify-dumps repr-cpp-cxxdump-build repr-cpp-cxxdump-test repr-cpp-spec-check repr-cpp-c2j-check repr-scheme-c2j-check repr-ocaml-c2j-check repr-cpp-pp-check repr-cpp-ppref-build repr-cpp-ppref-fidelity repr-cpp-pp-record repr-cpp-cxxdump-check repr-cpp-roundtrip repr-cpp-roundtrip-corpus repr-cpp-pp-essential repr-cpp-roundtrip-essential repr-cpp-pp-record-results repr-llvm-roundtrip cppi-lower-check cppi-lower-corpus cppi-lower-essential cpp-essential cppi-runtime-build cppi-testsuite cppi-selftest cppi-run cppi-runtime-ci cppi-record-ref cppi-check cppi-check-aot cppi-route-compare cppi-divergences cppi-divergences-aot repr-c-host-record repr-c-host-check repr-c-ccdump repr-c-check repr-c-record repr-c-parse-check repr-c-read repr-c-print repr-c-roundtrip repr-c-corpus-dedup repr-c-record-gcc repr-c-c23 ci-diagnose ci-run ci-check ci-check-aot ci-dg ci-dg-essential ci-judge-test ci-c2j-check ci-cinterp-check ci-aot-translate ci-repl-session ci-divergences ci-musl ci-runtime ci-cirun-build ci-annot ci-annotations ci-annotations-record ci-record-ref ci-synth ci-synth-check goi-annotations goi-test goi-check goi-check-aot goi-check-aot-essential goi-check-nethttp goi-check-nethttp-arbace goi-divergences goi-divergences-aot java-check java-check-compiled java-check-analyze java-check-compiled-essential java-check-print java-check-nread java-check-diagnostics java-check-essential java-check-ref alpine-check alpine-test clean \
   java-check-oracle java-check-rejudge java-check-stale java-verdicts java-golden ci-musl-lock-test \
@@ -45,13 +45,21 @@ help: ## list the targets
 	  /^[a-z0-9-]+:.*## / {printf "  %-22s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 ## The bootstrap: the seed (seed/, bin/seed)
-seed-check: ## the seed has its pinned hash (bin/seed --check)
+seed-check: ## the seed's pin and places checked, the archive when it is in the cache (bin/seed --check; GG1, doc/GREAT-GREAT-SURVEY.md)
 	bin/seed --check
+seed-fetch: ## the seed by its pin into the main checkout's .tmp/seeds (the cache, the Mac's mirror, GitHub's release), checked (bin/seed --fetch)
+	bin/seed --fetch
+seed-published: ## every place of the seed holds it: the mirror's seeds branch the pinned bytes, a release URL answering (bin/seed --published)
+	bin/seed --published
+seed-publish-commands: ## the commands that publish the pinned seed (a GitHub release, the mirror's seeds branch), printed, none run (bin/seed --publish-commands)
+	bin/seed --publish-commands
+seed-mirror: ## the pinned seed committed on the mirror's orphan branch seeds and pushed to the Mac's repository (bin/seed --mirror --push)
+	bin/seed --mirror --push
 stage0: ## stage 0 built from the seed by Go's toolchain alone (bin/seed --build)
 	bin/seed --build
 seed-verify: ## the seed printed again from its commit; stage 0 = G1 = G2 = G3 (bin/seed --verify)
 	bin/seed --verify
-reseed: ## the fixpoint, then the seed packed from its G3 (rare; commit the result)
+reseed: ## the fixpoint, then the seed packed from its G3 into the cache and pinned; prints its publishing (rare; commit the pin)
 	bin/arbace-go --fixpoint
 	ARBACE_SEED_GO_BUILD=target/arbace-go/fixpoint/g3 bin/seed --make
 
@@ -85,6 +93,12 @@ jdk26u-fetch: ## jdk26u's tree at the pinned commit fetched shallow into the mai
 jdk26u-check: ## the tree the tools read (/root/jdk26u at the pin, else the fetched one) held to the pin's commit and tree id (bin/jdk26u check)
 	bin/jdk26u check
 
+arbace-2026-fetch: ## arbace-2026's pinned commits (the frozen tags, the seed's commit) fetched shallow into the main checkout's .tmp/arbace-2026.git, checked by their tree ids (bin/arbace-2026 fetch; GG2, doc/GREAT-GREAT-SURVEY.md)
+	bin/arbace-2026 fetch
+
+arbace-2026-check: ## arbace-2026's store held to the pins' commits and tree ids (bin/arbace-2026 check)
+	bin/arbace-2026 check
+
 go-whim-fetch: ## go-whim's tree at the pinned commit fetched shallow into the main checkout's .tmp/go-whim and checked by its commit and tree ids (bin/go-whim fetch)
 	bin/go-whim fetch
 
@@ -97,7 +111,7 @@ go-whim-test: ## bin/go-whim's fake-repository test: refusals at a wrong commit,
 java-project-fetch: ## the pinned Maven artifacts of Arbace's own Java fixtures (JUnit, hamcrest-core) into the main checkout's .tmp/maven, checked by size and SHA-256 (bin/java-project fetch; FROM=DIR copies from a local repository)
 	bin/java-project fetch $(if $(FROM),--from $(FROM),)
 
-bytecode-check: ## classes defined from class-file bytes: test/bytecode's programs run, its verifier cases and 900 mutants judged by arbace.lang.Bytecode against the JDK's results, with the negative control (bin/bytecode-check [EXE]; seconds; doc/classes/BYTECODE-SURVEY.md)
+bytecode-check: ## classes defined from class-file bytes: test/bytecode's programs run, its verifier cases and 900 mutants judged by arbace.lang.Bytecode, the programs against the JDK's results, the mutants against the JVMS's stated verdicts (test/jvm/bytecode-jvms-verdicts.edn; HotSpot's beside), with the negative control (bin/bytecode-check [EXE]; seconds; doc/classes/BYTECODE-SURVEY.md)
 	bin/bytecode-check $(EXE)
 
 bytecode-record: ## rewrites test/bytecode/expected.edn: the programs on jdk26u's java and HotSpot's verdicts of the mutants (bin/bytecode-check --record-jdk [EXE])
@@ -128,14 +142,71 @@ repr-jvm-symbolic: ## the symbolic layer (JV2): every class file read into symbo
 repr-jvm-classfile-check: ## repr/jvm's read against java.lang.classfile's model on the tools' host, an N-version check over every corpus, against test/jvm/classfile-results.edn, with its controls (bin/repr-jvm classfile-check)
 	bin/repr-jvm classfile-check $(if $(JOBS),--jobs $(JOBS),)
 
-repr-jvm-checks: ## the JVM .class format checks (JVMS 4.8, HotSpot's texts): the JVMS-stated mutants by their stated verdicts, bytecode-check's 900 by HotSpot's record, the controls, against test/jvm/checks-results.edn (bin/repr-jvm checks; about a minute)
+repr-jvm-checks: ## the JVM .class format checks (JVMS 4.8, HotSpot's texts): the JVMS-stated mutants by their stated verdicts, bytecode-check's 900 by the JVMS's stated verdicts (JVS13 (a)), the controls, against test/jvm/checks-results.edn (bin/repr-jvm checks; about a minute)
 	bin/repr-jvm checks
 
 repr-jvm-checks-corpora: ## every class file of the JVM .class corpora on this host through the format checks, each well-formed, against test/jvm/checks-corpora.edn (bin/repr-jvm checks --corpora)
 	bin/repr-jvm checks --corpora $(if $(JOBS),--jobs $(JOBS),)
 
+javad-convert: ## alliin's decompiler (jvm/alliin/alliin-decompiler-6b82f937.tar.xz) read by repr/java into jvm/alliin/java/ with its provenance jvm/alliin/forms.edn (bin/javad vendor convert; JV5; a corpus read: under bin/heavy-lock)
+	bin/javad vendor convert
+
+javad-verify: ## jvm/alliin/java/ read afresh and compared byte for byte, the provenance but its host (bin/javad vendor verify)
+	bin/javad vendor verify
+
+javad-build: ## alliin's decompiler built as an Arbace program, target/arbace-go/programs/javad (bin/javad build: bin/arbace-go --build-program jvm/alliin under bin/heavy-lock)
+	bin/javad build
+
+javad-check: ## JV5's exit against test/jvm/alliin/oracle-jv5.edn: P1's classes decompiled by javad on Arbace byte for byte as on the JVM, and the self-decompilation fixpoint with javac on Arbace (bin/javad check)
+	bin/javad check
+
 repr-jvm-checks-oracle: ## by hand, the oracle tier's: the own mutants on jdk26u's JDK, HotSpot's verdicts and messages against the stated ones and the checker's (bin/repr-jvm checks-oracle; never a check)
 	bin/repr-jvm checks-oracle
+
+jvmi-make: ## the JVM .class crop's java corpus: java-check's run tests compiled by javac on Arbace into .tmp/jvmi/corpora/java, kept by key (bin/jvmi make java; minutes)
+	bin/jvmi make java $(if $(JOBS),--jobs $(JOBS),)
+
+jvmi-check: ## the JVM .class crop's eval: class files run by the executable's loader over bytecode-check's cases, the JVMS-stated format mutants, java-check's class files and the frozen jar, each judged by its own verdict against test/jvm/check-eval.edn (bin/jvmi check; doc/classes/CLASSFILE-CROP-SURVEY.md, "As built: JV4")
+	bin/jvmi check $(if $(JOBS),--jobs $(JOBS),)
+
+jvmi-three-ways: ## the JVM .class crop's differential: each java test's verdict from its class files against its Java forms' (Java's interp level) and its decompiled Java's (bin/jvmi three-ways)
+	bin/jvmi three-ways
+
+jvmi-subsets: ## the JVM .class crop's nightly subsets of the java corpus by the gate's rule, test/jvm/subsets.edn (bin/jvmi subsets; CHECK=1 compares; JVS26 (a))
+	bin/jvmi subsets $(if $(CHECK),--check,)
+
+jvmi-night-whole: ## the JVM .class crop's whole java corpus, once, on JVMI_EXE under the heavy lock (6 jobs, HEAVY_MEM_GIB 18, about 15 h; RECORD=1 records it; bin/jvmi night whole; JVS26 (a))
+	bin/jvmi night whole $(if $(RECORD),--record,)
+
+jvmi-night: ## the JVM .class crop's nightly rotation: the subset and a seventh of the java corpus under the heavy lock (bin/jvmi night rotate [K]; K=0..6, default the day's)
+	bin/jvmi night rotate $(K)
+
+.PHONY: jvmi-aot jvmi-aot-route jvmi-aot-b2j
+jvmi-aot-b2j: ## JV8's heavy part, b2j's AOT route: each java case's and jls program's classes lifted by b2j, translated by j2g in shards of programs, built and run against the eval verdicts, test/jvm/check-aot-b2j.edn (bin/jvmi aot-b2j; LIST=FILE; RECORD=1 records; heavy: under bin/heavy-lock)
+	bin/jvmi aot-b2j $(if $(LIST),--list $(LIST),) $(if $(RECORD),--record,)
+
+jvmi-aot: ## JV7, the decompiler route's AOT: each java case decompiled by javad, recompiled to the same code, read by repr/java, translated by j2g in shards of programs, built and run against the eval verdicts, test/jvm/check-aot.edn (bin/jvmi aot; ONLY=LIST; RECORD=1 records; heavy: under bin/heavy-lock)
+	bin/jvmi aot $(if $(ONLY),--only $(ONLY),) $(if $(RECORD),--record,)
+
+jvmi-aot-route: ## the decompiler route's light steps alone, to each case's Java forms and program directory (bin/jvmi aot --route-only; ONLY=LIST; minutes)
+	bin/jvmi aot --route-only $(if $(ONLY),--only $(ONLY),)
+
+.PHONY: javad-source javad-source-essential javad-source-repros
+javad-source: ## JV6, the source level: alliin's nine modules decompiled by javad on Arbace, compiled again by javac on Arbace with the build's options, judged per class (same code, same class, byte for byte the -g:vars variant's) against test/jvm/source-results.edn with the negative controls (bin/javad source run; REPR_JAVA_EXE; heavy)
+	bin/javad source run nine
+
+javad-source-essential: ## the source level over test/jvm/source-essential.txt's classes (bin/javad source run --only; minutes)
+	bin/javad source run --only test/jvm/source-essential.txt
+
+javad-source-repros: ## the source level's repros of the decompiler's classes, test/jvm/source-repros/ (each with its control): decompiled text byte for byte expected/'s and same code (bin/javad source repros; seconds)
+	bin/javad source repros
+
+.PHONY: jvm-essential jvmi-essential
+jvm-essential: ## JV9: the JVM .class crop's essential step as the gate runs it (test/gate/steps.edn's jvm-essential, the crops tier): repr/jvm's unit tests, the pack, the frozen jar's and the pack's round trip, symbolic layer and format checks, with their controls
+	bin/repr-jvm unit && test/jvm/absent-corpus-test.bash && test/jvm/frozen-jar-fetch-test.bash && test/jvm/three-ways-control-test.bash && bin/repr-jvm pack check && bin/repr-jvm corpus check frozen-jar && env REPR_JVM_FROM_PACK=1 bin/repr-jvm roundtrip --jobs 2 frozen-jar bytecode-check javac-samples-java javac-samples-module java-jls && env REPR_JVM_FROM_PACK=1 bin/repr-jvm symbolic --jobs 2 bytecode-check javac-samples-java javac-samples-module java-jls && env REPR_JVM_FROM_PACK=1 bin/repr-jvm checks && env REPR_JVM_FROM_PACK=1 bin/repr-jvm checks --corpora --jobs 2 bytecode-check javac-samples-java javac-samples-module java-jls && env REPR_JVM_FROM_PACK=1 bin/repr-jvm jvms derive && env REPR_JVM_FROM_PACK=1 bin/repr-jvm jvms control
+
+jvmi-essential: ## JV9: the crop's second essential step, the loader's bytecode corpus on JVMI_EXE (the gate's executable) against test/jvm/check-eval.edn, with the eval family's controls (bin/jvmi check --corpus bytecode)
+	env ARBACE_MEM_GIB=3 bin/jvmi check --corpus bytecode --jobs 1
 
 jrt-files-check: ## go/arbace/jrt.ae's file lists against go/arbace/jrt's files, with its negative control (bin/jrt files-check --control; seconds)
 	bin/jrt files-check --control
@@ -1489,7 +1560,7 @@ repr-ocaml-check: ## O2's check: the round trip over the default corpora and ove
 
 ## OCaml's row of the REAP matrix and its gate steps (O8, doc/ocaml/OCAML-SURVEY.md, "As built: O8 (write-ahead)")
 .PHONY: j2g-unit jrt-manifest
-.PHONY: bytecode-check bytecode-record repr-jvm-unit repr-jvm-corpus-list repr-jvm-corpus-check repr-jvm-corpus-make repr-jvm-roundtrip repr-jvm-record repr-jvm-symbolic repr-jvm-classfile-check repr-jvm-checks repr-jvm-checks-corpora repr-jvm-checks-oracle
+.PHONY: bytecode-check bytecode-record repr-jvm-unit repr-jvm-corpus-list repr-jvm-corpus-check repr-jvm-corpus-make repr-jvm-roundtrip repr-jvm-record repr-jvm-symbolic repr-jvm-classfile-check repr-jvm-checks repr-jvm-checks-corpora repr-jvm-checks-oracle jvmi-make jvmi-check jvmi-three-ways jvmi-subsets jvmi-night-whole jvmi-night javad-convert javad-verify javad-build javad-check
 .PHONY: program-mutant build-go-mutant-test
 .PHONY: repr-ocaml-record-results ocaml-read-essential oi-essential oi-divergences-all ocaml-essential ocaml-judges
 repr-ocaml-record-results: ## the round trip over every corpus at every level, recording the read and print levels' test/ocaml/{read,print}-results.edn (bin/repr-ocaml roundtrip --cmi --record-results all)

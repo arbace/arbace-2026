@@ -68,20 +68,38 @@ Prior art:
 
 ## Layout
 
-- `seed/arbace-seed-go.tar.xz` is the seed of the bootstrap: Arbace's Go program as the Go-hosted
+- The seed of the bootstrap, `arbace-seed-go.tar.xz`: Arbace's Go program as the Go-hosted
   fixpoint printed it (j2g's translation printed by repr/go, the module `go build` compiles, with Go's
   runtime as `overlay/go` patches it; since S6 the program with its namespaces compiled to Go,
   doc/STANDALONE-NOTES.md, "S6: the compiled build as the default"), one deterministic tar.xz pinned by
   `seed/arbace-seed-go.tar.xz.sha256`; the Go toolchain that builds it (TamaGo's go1.27.1) pinned
   by `seed/goroot.sha256` (doc/STANDALONE-NOTES.md, "S4: the Go-source seed", "S4: the JVM
-  removed"). `bin/seed --check` checks the hash; `--build` builds stage 0 from it with Go's
-  toolchain alone (`target/seed/<arch>/arbace`, and when its runtime is the checkout's the checkout's namespaces compiled by it into `target/seed/aot`, `--no-aot` not); `--make` packs a build into the seed and its pin (the last `bin/arbace-go --build` by default; a seed to commit
-  is the fixpoint's G3, `ARBACE_SEED_GO_BUILD=target/arbace-go/fixpoint/g3`, rarely: a re-seed); `--verify` prints it again from its commit (the fixpoint from
-  the seed's own stage 0) and requires the same tar and stage 0 = G1 = G2 = G3. Until S4 the seed
+  removed"). Since GG1 (doc/GREAT-GREAT-SURVEY.md §2, "As built: GG1"; GGS3-GGS9 (a)) the archive is out of git: a release
+  asset per seed (tag `seed-<id8>`, asset `arbace-seed-go.tar.xz`, published by hand on the user's word: `bin/seed
+  --publish-commands` prints the `gh` and mirror commands, no script runs them), its places in order in
+  `seed/arbace-seed-go.tar.xz.url` (the Mac's mirror's orphan branch `seeds`, `mirror mac seeds arbace-seed-go/SHA256.tar.xz`, then
+  GitHub's release URLs), fetched by its pin (`ARBACE_SEED_GO`, else the main checkout's cache `.tmp/seeds/SHA256.tar.xz`, else the
+  places; `ARBACE_SEED_OFFLINE=1` never fetches; a place is a hint, the pin the trust: bytes of another SHA-256 discarded);
+  `bin/seed --check` checks the pin and the places file, and the archive when it is in the cache (no fetch; the gate's `seed`
+  step), `--fetch` fetches it, `--published` checks every place holds it (`bin/night` before a push to GitHub), `--mirror [--push]`
+  commits it on the mirror's `seeds` branch; `--build` builds stage 0 from it with Go's
+  toolchain alone, fetching it only when it builds (a kept stage 0 never downloads) (`target/seed/<arch>/arbace`, and when its runtime is the checkout's the checkout's namespaces compiled by it into `target/seed/aot`, `--no-aot` not); `--make` packs a build into the cache and pins it (the last `bin/arbace-go --build` by default; a seed to commit
+  is the fixpoint's G3, `ARBACE_SEED_GO_BUILD=target/arbace-go/fixpoint/g3`, rarely: a re-seed; it writes the pin and the places and
+  prints the publishing); `--verify [REV] [--where]` prints it again from its commit (the fixpoint from
+  the seed's own stage 0; a commit of the old history from arbace-2026's, below) and requires the same tar and stage 0 = G1 = G2 = G3.
+  Since GG1 the describe takes `--match 'arbace-*'` (the release tags `seed-*` never a version). Until S4 the seed
   was a jar (`arbace-for-java-26-v1`'s), and before that the frozen reference tree `clojure/`
   (upstream Clojure and ASM): both on the branch `arbace-for-java-26`. The tools take what they
   need of that tree as data (repr/java's corpus, the baseline of Clojure's suite) from the tag,
-  extracted into `.tmp/frozen/` by `bin/lib/tools.bash`.
+  extracted into `.tmp/frozen/` by `bin/lib/tools.bash`. Since GG2 (doc/GREAT-GREAT-SURVEY.md §3, "As built: GG2"; GGS10-GGS12 (a))
+  the old history is read by pin, as jdk26u's tree is: `bin/lib/arbace2026.bash`'s pins (the frozen tags `arbace-for-java-26-v1`
+  and `-v4`, the current seed's commit; each a commit and its tree id) fetched shallow into the main checkout's
+  `.tmp/arbace-2026.git` (`bin/arbace-2026 fetch|check|show|worktree|ancestors`; the places: this repository when it holds the commit,
+  the Mac's mirror, then GitHub's `arbace/arbace-2026` and, until the rename, `arbace/arbace`; `ARBACE2026_REPO` one place,
+  `ARBACE2026_OFFLINE=1` no URL), read by `frozen_clojure`, `frozen_jar`, `bin/gate --pins`, `bin/seed --verify` and
+  `bin/gate-unit-keys seed-units`; heavy-lock-test's old versions vendored as `test/gate/fixtures/heavy-lock-*` (GGS11), and the
+  rotation's arbace-2026 commits listed in `test/gate/ancestors-arbace-2026.txt` (GGS12, `bin/arbace-2026 ancestors --write`);
+  `bin/gate --clean --from URL` clones from URL, not `--shared` (no old tag at hand).
 - Stage 0 hosts Arbace's tools (`bin/lib/host.bash`'s `arbace_host_exe`: `ARBACE_HOST_EXE`, else
   the checkout's own stage 0, `target/seed/<arch>/arbace`, built when missing or when the
   seed changed by `bin/seed --build`, which also compiles the checkout's namespaces into `target/seed/aot` (RPS95 (b),
@@ -124,8 +142,8 @@ Prior art:
   `test/arbace-go-aot-results.edn` (classes `test/clojure/divergences-aot.edn`), the two levels'
   disagreements listed (`bin/gate --full`'s `suite-aot`).
 - `bin/reap` (and `make reap`; REAP1, doc/FULL-SUPPORT-SURVEY.md, RPS3, RPS13): the REAP matrix,
-  read, eval, AOT and print for Clojure, Java, Go, C, C++, Scheme, OCaml, Python, LLVM IR, Rust, Haskell, x86-64 assembly, arm64 assembly, RISC-V assembly, WebAssembly and MLIR (sixteen rows, 64 cells since ML11, 2026-12-09, doc/mlir/ROW.md;
-  fifteen rows, 60 cells since the RISC-V line, `asm-rv-1207`, 2026-12-08, doc/asm/RISCV64-SURVEY.md; fourteen rows, 56 cells since WA2,
+  read, eval, AOT and print for Clojure, Java, Go, C, C++, Scheme, OCaml, Python, LLVM IR, Rust, Haskell, x86-64 assembly, arm64 assembly, RISC-V assembly, WebAssembly, MLIR and JVM .class (seventeen rows, 68 cells since JV9, 2026-12-11, doc/classes/CLASSFILE-CROP-SURVEY.md;
+  sixteen rows, 64 cells since ML11, 2026-12-09, doc/mlir/ROW.md; fifteen rows, 60 cells since the RISC-V line, `asm-rv-1207`, 2026-12-08, doc/asm/RISCV64-SURVEY.md; fourteen rows, 56 cells since WA2,
   2026-11-13, doc/wasm/WASM-SURVEY.md; thirteen rows, 52 cells since AX10, 2026-11-10; ten rows, 40 cells since merge plan
   batch 2, 2026-11-07, llvm-90's and rust-row's rows; eight rows, 32 cells since batch 1, the rows' branches merged: four rows, 16 cells since C8, doc/C23-SURVEY.md §10; C++'s since CX10,
   doc/cpp/CPP-SURVEY.md, "As built: CX10 (write-ahead)", "As built: cppi-check": C++'s read the token check's `test/repr/cpp/pp-check-known.edn` with its results
@@ -175,7 +193,7 @@ Prior art:
   `mliri-aot` (rotated, `test/mlir/subsets.edn`), `mlir-translate`, `mlir-filecheck`; weekly `mlir-diag`, `mlir-read`,
   `mlir-bytecode-weekly`, `mlir-tables`, `mliri-synth-aot`.
   `bin/clojure-tests --divergences [RESULTS]` judges a suite run per test against the Clojure classes.
-- `bin/crops-score` (and `make crops-score`; doc/CROPS-SCORE.md): each of the sixteen crops' completeness (the REAP cells'
+- `bin/crops-score` (and `make crops-score`; doc/CROPS-SCORE.md): each of the seventeen crops' completeness (the REAP cells'
   pass / (pass + by design + deferred + pending) from a tree's `test/reap/matrix.edn`), maturity (a checklist measured on the
   tree: cells recorded, none unclassed, negative controls, gate steps, a REAP row, records without a host path) and
   independence (per stage, read, eval, AOT, print and judge, the reviewed facts of `test/crops/independence.edn`
@@ -340,7 +358,7 @@ Prior art:
     `arbace_runtime_not`, W-P3 (a)); repr/ocaml's namespaces stay evaluated from the checkout, not embedded (`arbace/j2g/embed.ae`'s
     exclusions). Out of every key: since the keys commit (PYS30 (a), the user 2026-11-04; batch 1, 2026-11-07) one list,
     `bin/lib/version.bash`'s `arbace_crop_paths` (the namespaces no executable embeds: repr/haskell, repr/rust, repr/ocaml, rsi's
-    `arbace/rust`, llvmi's `arbace/llvm`, repr/asm, `arbace/asm/`, repr/wasm, `arbace/wasm/`, and C++'s oracle check tools
+    `arbace/rust`, llvmi's `arbace/llvm`, repr/asm, `arbace/asm/`, the shared TableGen `arbace/tablegen.ae` (MLS6 (a)), repr/wasm, `arbace/wasm/`, repr/js, `arbace/js/` (JS0, queue 658), and C++'s oracle check tools
     `arbace/repr/cpp/{ncheck,tcheck}.ae` and `arbace/repr/llvm/{mutate,expect}.ae`, W-P4 (a); the Go forms `go/arbace/{oicapi,expat,
     pyexpat,hs,x86i,emu,mliri,rv64i,js,jsi,a64i,wai,cix86}`, pyi's lazy modules `go/arbace/{pyssl,pysqlite3}` (`go/arbace/{pybz2,pylzma,pyzstd}` listed in goi's table since py-speed-1126,
     out of `arbace_runtime_key` alone by `arbace_runtime_not`), OCaml's
@@ -436,6 +454,7 @@ Prior art:
     status, the `.reference` or no output; `bin/oi own-verdicts`, exceptions `test/ocaml/own-verdict.edn`), the rest by the recorded run).
   - The assembly crops, repr/asm (`bin/repr-asm`, `bin/a64i`; doc/asm/AMD64-SURVEY.md, doc/asm/ARM64-SURVEY.md): `arbace/repr/asm{.ae,/}`,
     `arbace/asm/` and `asm/`, x86-64 and arm64 assembly as forms and back, with the encoder, decoder and linker made from LLVM's tables by Arbace's TableGen
+    (`arbace/tablegen.ae`, `arbace.tablegen`, shared with MLIR's crop since MLS6 (a))
     and x86i's and a64i's CPU runs (light drivers, `go/arbace/{x86i,a64i,emu}`); judged by the tests' own verdicts, no host assembler (llvm-mc only in the
     oracle tier); their gate steps are `test/gate/crops/asm.edn`'s (AX10).
   - `arbace/repr/clojure{.ae,/}`: `arbace.repr.clojure`, Clojure's bridge (`doc/REPR-CLOJURE.md`;
@@ -694,7 +713,7 @@ Prior art:
   every key with the planner and `bin/gate`'s header and summary not; the essential step `provenance`
   (`bin/provenance-check`) compares the provenance files' reader hash with repr/java's; each step's wall and CPU seconds and peak RSS
   (busybox `time -v`) in `.tmp/gate/NAME.mem`, a 5 s memory sampler's `.tmp/gate/mem.tsv`. The
-  steps: the Makefile's scripts (`make check-makefile`), no git conflict marker in a tracked file (`bin/markers-check`, queue 559), the seed's hash, stage 0 built from
+  steps: the Makefile's scripts (`make check-makefile`), no git conflict marker in a tracked file (`bin/markers-check`, queue 559), the seed's pin and places (its hash when cached; GG1), stage 0 built from
   it (`bin/seed --build --no-aot`, kept by the seed's and Go's pins and its scripts' digest, GTS53 (a); under the heavy lock
   at its `:mem-gib` only when it builds, `bin/seed --kept` deciding, queue 655; in a linked worktree
   without a current one of its own the main checkout's when its pins are the worktree's, `bin/seed --kept`, hard-linked into
@@ -703,7 +722,7 @@ Prior art:
   `gate_key`: `arbace/` less the namespaces no executable embeds (`bin/lib/version.bash`'s `arbace_embedded_sources`:
   repr/java and `arbace_crop_paths`' namespaces; repr/scheme, repr/cpp, repr/llvm, repr/python and theirs are in it since W2) and `arbace_embedded_resources` (si's `scheme/psyntax/psyntax.pp.ae`), `go/` less the crops' Go forms (`arbace_crop_paths`'; ci's, cinterp's and crt's are in it since C9, and since W2 oi's, si's `scm` and `scminterp`, pyi's `py` and `libm`: j2g copies them into the program), `overlay/` and `jdk/` less
   javac's world, `jdk/platform/`, OCaml's `jdk/ocaml/` and the provenance files, `x509roots/`, the fixtures' forms,
-  `bin/lib` (less the repr checks', C's `ci/`, `arbace_crop_paths`' libraries, `gate-run.bash`, `cover.bash` and since JO1 `jdk26u.bash`, keyed with the pin `jdk/javac/platform.sha256`; queue 111: no build
+  `bin/lib` (less the repr checks', C's `ci/`, `arbace_crop_paths`' libraries, `gate-run.bash`, `cover.bash` and since JO1 `jdk26u.bash`, keyed with the pin `jdk/javac/platform.sha256`, and since GG2 `arbace2026.bash`, its pins its content; queue 111: no build
   reads them), since GT7 `tamago/goroot` and `tools/godump` (goi's table), the build's scripts, the
   seed's and Go's pins, Go's `VERSION` and `ARBACE_HOST_EXE`'s bytes when set; seconds when unchanged, else two Go-hosted builds, about 3 to 4 hours (13,179 s at
   `be3d7933`, 2026-12-08, the test build 4,696 s of it): the test build reuses the executable's compiled namespaces), then
@@ -782,7 +801,7 @@ Prior art:
   seven nights, the subset every night), on the
   night that starts on Saturday `bin/gate --weekly` (since GD3 `--full` with the `:phase :weekly` steps and parts: the jdk corpora
   of repr/java's front and nojavac checks, cpp-roundtrip's libstdcxx-testsuite-every-40, rsi-aot's samples, javac-platform-rebuild, javac-ctsym-rebuild,
-  rsi-check, si-ecraven-aot, haskell-target-probe, llvmi-aot, ocaml-ppx-expect, RISC-V's rv64i-goroot and rv64i-torture (RV9+), the fixpoint and programs-full, these two also
+  rsi-check, si-ecraven-aot, haskell-target-probe, llvmi-aot, ocaml-ppx-expect, RISC-V's rv64i-goroot and rv64i-torture (RV9+), the JVM .class crop's jvm-classfile, jvmi-java-whole, javad-check, jvm-aot, jvmi-aot-b2j and jvm-source-weekly (JV9; the nine modules, the user 2026-12-12), the fixpoint and programs-full, these two also
   on a night whose changes touch their `:also-changed` files; the parked `:clean-only` parts the clean run's alone); since GD3
   every key holds the epoch `test/gate/epoch` in place of the runner's and planner's text, and an audited step's arbace/ files are
   its load closure, `test/gate/loads.edn` (`bin/gate --loads-update`); `gate-tests`
@@ -843,4 +862,6 @@ Prior art:
   records on the frozen jar (`bin/lib/frozen.bash`). Nothing builds or runs a JVM Arbace of the checkout.
 - Put temporary and scratch files in `.tmp/`, which is gitignored. The scripts of `bin/` set `TMPDIR` to `.tmp/tmp`
   when it is unset (`bin/lib/tmpdir.bash`), so Arbace's error reports stay out of /tmp.
+- The libraries of `bin/lib/` refuse a missing `$root`: sourced with `$root` unset, empty, relative, `/` or not the checkout, they print one line naming themselves and load nothing
+  (`bin/lib/root-guard.bash`, queue 638, the user 2026-12-10; `test/gate/root-guard-test.bash`), so set `root` to the checkout's absolute path before sourcing one by hand.
 - Never create or modify anything under `.claude/`.

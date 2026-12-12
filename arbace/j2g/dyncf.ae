@@ -519,6 +519,19 @@ or CF$FnObj, whose getClass is their class).\n"
                                            ;; virtual: the receiver's class's method of this key; a
                                            ;; private method the class's own (JCS350 (a): Method.invoke
                                            ;; of a private method selects no other, JVMS 5.4.6)
+                                           ;; java-dyn-1211 (:interp-framework-invoke, t08395, t05790...): an
+                                           ;; object of the world implementing this interpreted interface is
+                                           ;; no dynObject: jrt's annotation object of an interpreted
+                                           ;; annotation type (F14, its class annotationClass, the elements
+                                           ;; in its member table), whose elements the framework runner reads
+                                           ;; by Method.invoke; its class's own public method of the same name
+                                           ;; and parameters is called, as the interpreter's direct call does
+                                           ;; (Compiler$CF$Rt/receiverMethod), dyn's addInterfaceMethod too
+                                           (let [(values _ dyn) (assert dynObject this)]
+                                             (when (and (not dyn) (!= this nil) (== (bit-and flags jrt/AccPrivate) 0))
+                                               (let [w (dynReceiverMethod (jrt/GetClass this) c (.String name) ps)]
+                                                 (when (!= w nil)
+                                                   (return ((.-Invoke w) this args))))))
                                            (let [d (dynOf this)
                                                  f (aget (.-ByKey (.DynClassOf d)) key)]
                                              (when (!= (bit-and flags jrt/AccPrivate) 0) (set! f impl))
@@ -613,6 +626,17 @@ value.\n"
         :when (seq e)]
     [c e]))
 
+(defn hw-abstract-ctors
+  "The constructors [[desc flags]] of hand-written class n when it is abstract, not private or synthetic, by descriptor,
+  which jrt's reflection does not list (it lists none of an abstract class): the world's signatures' :ctors
+  (arbace.classes.go/constructors), as a translated abstract class's (java-fjp2-1211: ForkJoinTask's public ())."
+  [n]
+  (when (and (not (m/interface? n)) (m/abstract? n))
+    (vec (for [mm (sort-by :desc (m/methods-of n))
+               :when (= "<init>" (:name mm))
+               :when (zero? (bit-and (or (:flags mm) 0) 0x1002))]
+           [(:desc mm) (:flags mm)]))))
+
 (defn generics-text
   "The generic view (class-generics) of the classes of T that are generic or have generic
   supertypes, as text read by arbace.classes.go/generics: {internal-name {:tparams [sym]
@@ -625,15 +649,21 @@ value.\n"
         ;; them for its bridges, which j2g's analysis takes from the edge, recorded by this run
         ;; (bin/j2g-edge update), and the interpreter's from these signatures
         ;; (doc/classes/JAVA-CONFORMANCE-SURVEY.md, "As built: JC4c")
+        ;; and an abstract one's constructors, which jrt's reflection does not list (java-fjp2-1211: JB5ForkJoin's
+        ;; lifted Twice, "No accessible constructor of java.util.concurrent.ForkJoinTask"), as the translated ones'
+        ;; (entries below)
         hw-entries (vec (for [n (sort (distinct dyn/sub-supers))
                               :when (and (m/hand-written? n) (m/in-world? n))
-                              :let [g (try (#'a/class-generics n) (catch Throwable _ nil))]
-                              :when (and g (seq (:tparams g)))]
+                              :let [g (try (#'a/class-generics n) (catch Throwable _ nil))
+                                    cs (hw-abstract-ctors n)]
+                              :when (and g (or (seq (:tparams g)) (seq cs)))]
                           [n (strip-anns
-                               {:tparams (vec (:tparams g)) :supers (vec (remove nil? (:supers g)))
-                                :methods (vec (for [mm (:methods g)
-                                                    :when (zero? (bit-and (or (:flags mm) 0) 0x1002))]
-                                                (select-keys mm [:name :desc :flags :params :bounds])))})]))
+                               (cond-> {:tparams (vec (:tparams g)) :supers (vec (remove nil? (:supers g)))}
+                                 (seq cs) (assoc :ctors cs)
+                                 (seq (:tparams g))
+                                 (assoc :methods (vec (for [mm (:methods g)
+                                                            :when (zero? (bit-and (or (:flags mm) 0) 0x1002))]
+                                                        (select-keys mm [:name :desc :flags :params :bounds]))))))]))
         entries (for [n (sort T)
                       :let [d (a/decl n)]
                       ;; what an interpreted class can extend or implement: interfaces, the

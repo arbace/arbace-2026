@@ -22,8 +22,8 @@
    :digest "ca5bc538e802fdeb498362abf8ef4ba7539cd5ea118e65796d0cb2a905ae7a15"
    :producer "javac on Arbace, -g:none: the frozen clojure/'s 183 Java files (byte for byte the JDK javac's: classes.diff empty)"
    :made-by "bin/javac-vendor classes baseline"}
-  {:id :javac-samples-java :kind :javac-classes :corpus "samples-java" :count 45
-   :digest "f249ffa5c24cae6b28f6d9b9ac967628ff8f4b1c7616151ecdbb4ae762a77c1c"
+  {:id :javac-samples-java :kind :javac-classes :corpus "samples-java" :count 63
+   :digest "d000a03379cf0671f7ea3580c95ffe0072dfc8693030fc264e3922d4887d8974"
    :producer "javac on Arbace, -g:none: test/repr/java/java" :made-by "bin/javac-vendor classes samples"}
   {:id :javac-samples-module :kind :javac-classes :corpus "samples-module" :count 4
    :digest "3bd382c0f4392b4171614b34be0c91419ed251686ae340a150138fb18cc90628"
@@ -38,13 +38,13 @@
    :made-by "bin/javac-vendor classes java.base"}
   {:id :frozen-jar :kind :jar :jar "arbace-for-java-26-v4.jar" :pin "test/oracle/frozen-jar.sha256" :count 5781
    :producer "Arbace's frozen Clojure compiler (with ASM) and its Java forms emitter (arbace/classes/emit.clj), 2026-10, at the tag arbace-for-java-26-v4"
-   :made-by "bin/lib/frozen.bash's frozen_jar (the oracle tier's JVM builds it from the tag; .tmp/oracle-frozen/)"}
+   :made-by "bin/repr-jvm frozen-jar fetch (by its pin from test/oracle/frozen-jar.url's places, queue 656), else bin/lib/frozen.bash's frozen_jar (the oracle tier's JVM builds it from the tag; .tmp/oracle-frozen/)"}
   {:id :bytecode-check :kind :made :pin "test/jvm/bytecode-classes.sha256" :count 24
    :producer "javac on Arbace (Hello, T2's 14, Plain at 49.0 by its JVM forms), jdk26u's verifier tests' bytes (A, B, AA, B49, C50, I, C), J's committed JVM forms (GenJsr's)"
    :made-by "bin/repr-jvm corpus make bytecode-check (test/jvm/bytecode.ae)"}
-  {:id :java-jls :kind :made :count 127
-   :digest "9f966edd53bea2616fdef9c6bb7a214d1dc3a8979e54c77e7284a41fa419b885"
-   :producer "javac on Arbace with bin/java-check's classes options (-g:none -nowarn -XDsuppressNotes -proc:none -implicit:none): test/java/jls's 15 programs, each alone, not renamed"
+  {:id :java-jls :kind :made :count 230
+   :digest "bcdb36291ad2420be4e7741a425e6a99c99cf0e34cfa32d9108fb24f9fbb4810"
+   :producer "javac on Arbace with bin/java-check's classes options (-g:none -nowarn -XDsuppressNotes -proc:none -implicit:none): test/java/jls's 35 programs, each alone, in its Java check's package as java-check compiles it (\"package tNNNNN; \" first; every one has its id since window3-1211: the 5 JB5s t09936-t09940, NativeProviders t10323, ReflectedOwnFields t10706)"
    :made-by "bin/repr-jvm corpus make java-jls"}
   {:id :java-check :kind :deferred :tests 3325
    :producer "javac on Arbace: bin/java-check's classes level, a test's source set (test/java/sources.edn) renamed into its package"

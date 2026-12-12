@@ -13,6 +13,8 @@
 (ns jvm.levels
   (:require [arbace.string :as str]))
 
+(load-file (str (System/getProperty "user.dir") "/test/jvm/controls.ae"))
+
 (defn- sha256 ^String [^String s]
   (let [d (java.security.MessageDigest/getInstance "SHA-256")]
     (.formatHex (java.util.HexFormat/of) (.digest d (.getBytes s "UTF-8")))))
@@ -31,9 +33,14 @@
              :causes (into (sorted-map) (frequencies (mapcat #(when (= "pass" (nth % 1)) (map keyword (remove empty? (str/split (nth % 5) #" ")))) rows)))))))
 
 (defn- classed? [classes [n r why]]
-  (some (fn [{:keys [results names match]}]
-          (and (contains? (set results) r)
-               (or (contains? (set names) n) (and match (re-find (re-pattern match) (str n " " why))))))
+  (some (fn [{:keys [id results names tests match]}]
+          (if id
+            ;; goi's format (test/goi/divergences.edn; queue 639, the REAP row's classes): :tests names the file, or one of the
+            ;; :match regexps finds "RESULT REASON"; :results, when given, admits the result
+            (and (or (nil? results) (contains? (set (map keyword results)) r))
+                 (or (contains? (set tests) n) (some #(re-find % (str (name r) " " why)) match)))
+            (and (contains? (set results) r)
+                 (or (contains? (set names) n) (and match (re-find (re-pattern match) (str n " " why)))))))
         classes))
 
 (defn- write-records [level f m]
@@ -57,8 +64,11 @@
       cls (read-string (slurp classes))
       bad (atom 0)
       fail (fn [& xs] (swap! bad inc) (apply println "FAIL" xs))]
+  ;; queue 651: a judgment of no corpus, or of a corpus with no class file, fails (a check that passes on nothing hides a lost corpus)
+  (when (empty? ids) (fail "no corpus judged"))
   (doseq [id ids]
     (let [e (entry level (by id)) r (get rec (keyword id))]
+      (when (empty? (by id)) (fail id "no class file judged (an absent or empty corpus)"))
       (println (format "repr-jvm %s: %-22s %6d class files, %6d pass%s, %d non-pass%s" level id (:files e) (:pass e)
                        (if (:ident e) (format " (%d byte for byte bare, %.2f%%; causes %s)" (:ident e)
                                               (if (pos? (:files e)) (* 100.0 (/ (:ident e) (double (:files e)))) 0.0)
@@ -76,10 +86,14 @@
             (when (not= (dissoc e :non-pass) (dissoc r :non-pass))
               (fail id "the run's counts or passing names are not the record's:" (pr-str (dissoc e :non-pass))
                     "recorded" (pr-str (dissoc r :non-pass)))))))))
-  (let [cs (tsv-rows controls)
-        passed (filter #(not= "fail" (second %)) cs)]
+  (let [[listed cs] ((juxt filter remove) #(jvm.controls/listed? (first %)) (tsv-rows controls))
+        passed (filter #(not= "fail" (second %)) cs)
+        ;; the listed controls (DECISION 639-2 (a)): test/jvm/controls-LEVEL.edn's, each with its line, when the level has a list
+        lf (str "test/jvm/controls-" level ".edn")
+        lj (when (.exists (java.io.File. lf)) (jvm.controls/judge-listed lf listed (str "repr-jvm " level)))]
     (doseq [c passed] (fail "negative control passed (its judge cannot fail):" (first c)))
-    (when (empty? cs) (fail "no negative control ran"))
+    (doseq [m (:failures lj)] (fail m))
+    (when (and (empty? cs) (zero? (:ran lj 0))) (fail "no negative control ran"))
     (println (str "repr-jvm " level ": negative controls: " (count cs) ", " (- (count cs) (count passed)) " failing as they must")))
   (when record?
     (write-records level records (merge rec (into {} (for [id ids] [(keyword id) (entry level (by id))]))))

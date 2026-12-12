@@ -583,6 +583,713 @@ before; the NaN's sign left unmasked (the interpreter keeps the target's semanti
 and agree on both); doc/mlir/MLIRI.md, "A digest per architecture". Crop paths only, no key moves (gate_key 7ba746101d6c14baf188).
 Proof: on arm64 the row passes and the two entries swapped fail ("1 rows differ", exit 1); on amd64 (the host, 2026-12-10) `bin/repr-mlir
 eval --aot --only` the row: 1 run, 1 pass, no row differs, rc 0.
+## 2026-12-07: JB1, java.base's small gaps: the absent public types in the closed world (branch `jb1-1207`)
+
+The plan to complete java.base (the user's decision of 2026-12-07: the API complete first, then behaviour), its step JB1
+beside JB0 (the survey, `jb0-1207`) and JB2 (java.time.chrono's calendars, `jb2-1207`); JB3 takes the module system's
+types. Branched from mac/n3-1206 at 0968371e5. doc/go/JAVA-BASE.md, "As built: JB1 (2026-12-07)", has the whole account.
+
+- **The gap**, measured as `go/arbace/jrt/manifest.edn` plus `jdk/forms` against the public top-level types of
+  jdk26u's java.base files (/root/jdk26u at baf63fbe4, `src/java.base/share/classes`) in the brief's packages: java.lang's
+  BootstrapMethodError, ClassCircularityError, ClassFormatError, ClassValue, EnumConstantNotPresentException, IO,
+  MatchException, NoSuchFieldError, Override, SuppressWarnings, UnknownError, UnsupportedClassVersionError (and Object,
+  hand-written, and ModuleLayer, LayerInstantiationException, JB3's); java.io's CharConversionException and Serial;
+  java.lang.reflect's InaccessibleObjectException; java.util's RandomAccess; java.lang.runtime's ObjectMethods and
+  SwitchBootstraps; java.util.spi's three resource bundle SPIs; java.net.spi's two providers; the preview APIs PEMDecoder,
+  PEMEncoder, StructuredTaskScope, StructureViolationException. ClassFormatError and MatchException were jrt stand-ins;
+  RandomAccess was declared from reflection (a marker).
+- **The closure** (`test/jrt/jrt_sources.ae`, `jb1-sources`, one list, jdk26u's files unchanged): the plain ones and
+  `sun.net.ResolverProviderConfiguration` (the sealed Configuration's one permitted class). jrt's own Java (overlay/jdk/java.base):
+  `java.lang.ClassValue` (a map per ClassValue, jdk26u's removal-token protocol as its specification states it; the
+  alternative, a field on jrt's Go Class, rejected: it touches the hand-written class for no observable gain),
+  `java.lang.runtime.ObjectMethods` and `SwitchBootstraps` (jdk26u's spin hidden classes and reflect on their own private
+  methods: here one handle each by `jdk.internal.jrt.Invokers.handle`, a new Access method `MethodHandles` registers over
+  `MethodHandleImpl.adapter`, its body doing what jdk26u's combinators and generated code do, in their order; argument
+  checks jdk26u's text; refusals recorded: a typeSwitch EnumDesc label cannot occur, jrt's Enum having no EnumDesc, and
+  preview labels are refused as without --enable-preview), `java.util.spi.AbstractResourceBundleProvider` (the provider's
+  class loader and resources in place of its module, no Bundles: jrt's Module and ResourceBundle lack what jdk26u's uses).
+- **The conversion**: `bin/jrt-convert update` (3405 s under the heavy lock at 13 GiB; javac's tool
+  `javac-9ca3867c019561db2d88` of 2026-12-01, `REPR_JAVA_STALE_OK=1`, the checkout's arbace/repr/ loaded by RT.toolSource):
+  4047 files converted, 0 failed, 0 javac errors; 4273 of 4307 forms equal to the committed ones, 24 added (the new types),
+  10 different (package files, the two changed overlays; `jdk/internal/access.ae`'s TLRAccess line back in sorted order,
+  675ccd435 had placed it by hand from `predict`); `jdk/provenance.edn` now names the checkout's reader hash (e8cbc0b5).
+  `bin/provenance-check` still fails on n3's other provenance files (jdk/javac, test/java-fixtures, test/java/forms: the
+  reader changed at af856379e; the javac edge's :jdk-edge), the main session's regenerations, not JB1's.
+- **Light checks**: `bin/jrt-convert vet --classes` of the 21 new or changed classes on the gate executable 5a068f15: 0
+  refused; `bin/java-check --levels read,compiled --analyze-only` of the five new programs: 5 read, 0 refused by j2g.
+- **The proof**: five jls programs (ClassValues, BaseErrors, BaseTypes, RuntimeBootstraps, SpiProviders; t08759-t08763,
+  recorded by `bin/java-check --record-ref --only`, golden files reviewed in golden.edn, `golden --oracle`: each the JDK's
+  recorded stdout). The overlays' logic ran first on jdk26u's JDK itself, patched into java.base over a JDK-side
+  Invokers.handle: the same output for all five. Finding one provider through ServiceLoader is not expressible in the jls
+  corpus (no META-INF/services; jrt's registry is the build's): proposed for test/programs/ (JBS24).
+- **Proposals**: JBS21 (the preview APIs stay out while the Go build runs no preview feature), JBS22 (behaviour: consult
+  the providers: ResourceBundle's control providers, URL's lookupViaProviders, InetAddress's resolver provider), JBS23
+  (the nested public types, Enum.EnumDesc among them, for JB0's survey), JBS24 (a test/programs/ sample with a
+  META-INF/services provider per SPI).
+
+(This entry was written on `jb1-1207` against the journal before the reset; moved here unchanged at its merge into window-1210, 2026-12-09.)
+
+## 2026-12-07: JB3, java.base's module system API: java.lang.module, ModuleLayer and Module's module-system members (branch jb3-1207)
+
+The plan to complete java.base (the user, 2026-12-07: the API complete first, then the behaviour), part JB3, beside JB0
+(measuring), JB1 (closed-world trivia) and JB2 (the non-ISO calendars). Ghidra's build named ModuleLayer, ModuleDescriptor
+and ModuleFinder (`.tmp/night/g5-1206/report-build2.edn`). doc/go/JAVA-BASE.md, "As built: JB3", has the design; JBS30-JBS33.
+
+- **Translated, jdk26u's own Java** (openjdk/jdk26u at baf63fbe42b8758448fee570a9d9bb914272d259,
+  src/java.base/share/classes): `test/jrt/jrt_sources.ae`'s `module-sources`: java/lang/module's ten files (the nine public
+  types and the package-private `Resolver`), java/lang/ModuleLayer.java, LayerInstantiationException.java,
+  jdk/internal/access/JavaLangModuleAccess.java, jdk/internal/module's Checks, ClassFileConstants, ModuleHashes, ModuleInfo,
+  ModulePatcher, ModulePath, ModuleReferenceImpl, ModuleReferences, ModuleResolution, ModuleTarget and Resources,
+  jdk/internal/jmod/JmodFile.java and jdk/internal/loader/Resource.java. A first j2g analysis without ModulePatcher and
+  JmodFile refused ModuleReferenceImpl, ModuleReferences and ModulePath ("Unknown type: ModulePatcher") and with them
+  Configuration and the resolver's hash and resolution checks: both are plain Java, so they joined the closure.
+- **Derived overlays** (`test/jrt/derive.ae`'s `module-derivations`, each jdk26u's file with asserted replacements):
+  ModuleLayer (its modules defined by jrt's own `jdk.internal.jrt.ModuleSupport`, `boot()` its `bootLayer()`, the
+  controller's reads, exports and opens its, the loaders of defineModulesWithOneLoader/ManyLoaders its; the services
+  catalog and the layers by loader cut), ModuleFinder (`ofSystem()` is `ModuleSupport.systemFinder()`), ModuleInfo
+  (`VM.isSupportedModuleDescriptorVersion` transcribed: jdk.internal.misc.VM is not in the Go build), ModulePath (the two
+  PerfCounters dropped). Derived overlays rather than variants, so that javac compiles them in the conversion.
+- **`jdk.internal.jrt.ModuleSupport`** (overlay/jdk/java.base): the state the JVM's Module holds (layer, descriptor, reads,
+  exported and open packages, reflective reads and exports), by module, with jdk26u's Module.java bodies transcribed
+  (defineModules, initExportsAndOpens, canRead, implIsExportedOrOpen and the rest); the boot layer made on first use as
+  ModuleBootstrap makes it for a program on the class path (DefaultRoots' roots, resolveAndBind); the system finder over
+  the image's 68 `module-info.class` files, which `bin/jrt-convert`'s generate step now copies from the platform
+  (`bin/repr-java platform-dir`; java.base's lacks the image's ModuleHashes, the same descriptor, checked on the JDK)
+  into `jdk/data/jdk/internal/jrt/modules/`. Its two natives are jrt's Go (`go/arbace/jrt/module.ae`): `module0`, the
+  module Class.getModule answers for a name, else one made once; `newModule0`, another layer's module. The named
+  modules' loaders are now ModuleLoaderMap's (the build's generated lists), also for module_table.ae's modules.
+- **j2g**: `arbace.j2g.out/module-support-methods`: Module's getDescriptor, getLayer, canRead, isExported (2), isOpen (2)
+  written in the program's support code as calls of ModuleSupport (jrt's Module cannot name the types), their entries in
+  Module's member table for the interpreter (with getPackages and getResourceAsStream), the scan's methods and the roots;
+  getPackages of a named module is its descriptor's; `serial-accessors` gains JavaLangModuleAccess.
+- **By design (JBS31)**: no class of a layer's module is loaded (Arbace loads no bytecode: its loaders load nothing of
+  their own); a system module's reader holds its module-info.class alone; getResourceAsStream's encapsulation needs the
+  caller, which the closed world does not know; Module.addExports/addOpens/addReads stay no-ops.
+- **Checks on the way**: javac (jdk26u's image) compiles ModuleSupport and the four derived overlays patched into
+  java.base; on the JDK with ModuleSupport patched in, its system finder holds 68 modules and the default roots resolve
+  and bind to the JDK's own boot layer's 60 modules, the same set; `go test ./jrt -run TestClassLoaders` (the natives,
+  the loaders) and `go vet ./jrt` on the printed module pass (`bin/jrt test`'s print of the whole module stalled in
+  another package's composite literals for over 30 minutes and was stopped; jrt's own package was printed, then tested
+  by hand with the runtime overlay); `bin/jrt-convert update` (5,507 s; convert 4,818 s of it, under the heavy lock):
+  4,050 files converted, 0 failures, 0 javac errors, 7,966 javac classes, 31 forms added, 2 package files changed, the
+  other 4,281 forms the committed ones; `bin/j2g --analyze-only` on the new jdk/forms: 0 analysis failures, no stub in
+  the module classes. The base's repr/java reader hash (e8cbc0b5) already differed from every committed provenance file
+  (6d648163); the provenance's :host names the javac tool that read.
+- **The proof's tests, before the build**: `bin/java-check --levels read,compiled --analyze-only --only ...` on the new
+  jdk/forms: the 7 tests the JDK passes (the three jls programs, VersionTest, ModuleReferenceTest, AutomaticModulesTest,
+  LayerControllerTest) read, and j2g's analysis refuses none of their classes (0 analysis failures over 7,879 classes).
+  The JDK fails the three badclasses drivers (their .jcod classes are jtreg's to compile; :jdk :fail, not judged) and
+  skips ModulesInCustomFileSystem (a module-qualified @build).
+- **Pending at this entry (the heavy lock held by goal-critical jobs, the coordinator's request)**: the gate build at
+  this branch's key (`bin/arbace-go --gate-build` under the heavy lock, HEAVY_MEM_GIB=24, about 2 h), then `bin/j2g-edge
+  update` if its verify asks, `bin/java-check --levels interp,compiled --only 'jls/Module|java/lang/module/|java/lang/ModuleLayer/'`
+  (and `--record` of their rows: `test/java/corpora-test.bash` wants a check-interp row for each jls test), and the
+  plain java/lang tests at interp again on the new executable (the loaders of module_table.ae's modules changed).
+
+(This entry was written on `jb3-1207` against the journal before the reset; moved here unchanged at its merge into window-1210, 2026-12-09.)
+
+## 2026-12-07: JB4, java.lang.invoke's VarHandle and the rest of the package in the world (queue 620, VM)
+
+java.base's plan (doc/go/JAVA-BASE-SURVEY.md on the branch `jb0-1207`, 126ac68cb, §5.4 and §8), its JB4, with the user's
+decisions of 2026-12-07: JBS1-JBS9, JBS11 and JBS12 as recommended; JBS3 (a), "constant handles as today (§8.5), any other
+handle a jrt object whose typed methods the call site calls, fields made volatile when a constant string or the program's
+metadata names them"; JBS10, JB4 merged alone in a runtime merge window of its own. Branch `620-jb4-varhandle` off 0968371e5.
+J2G-SPEC §8.5, "As built: JB4", describes what was built; this entry records why and how.
+
+- **What was built.** `java.lang.invoke.VarHandle` joins the world as jrt's own Java (`overlay/jdk/java.base`, read natively
+  into `jdk/forms/`). The API is jdk26u's (https://github.com/openjdk/jdk26u at `baf63fb`,
+  `src/java.base/share/classes/java/lang/invoke/VarHandle.java`): the 31 access modes, `AccessMode`, `VarHandleDesc`, the
+  fences. The implementation is jrt's (`VarHandleImpl`: a field, a static field, an array's elements, a `byte[]` view, a
+  `ByteBuffer` view), not the JDK's VarForms and LambdaForms, over `jdk.internal.jrt.VarHandleMemory`'s natives
+  (`go/arbace/jrt/varhandle.ae`: Go's `sync/atomic` on the variable itself). Also built: `ConstantBootstraps`,
+  `MethodHandleProxies` (over `java.lang.reflect.Proxy`), `SwitchPoint`; `Lookup.findVarHandle`, `findStaticVarHandle`,
+  `unreflectVarHandle`; `MethodHandles.arrayElementVarHandle`, `byteArrayViewVarHandle`, `byteBufferViewVarHandle`,
+  `varHandleInvoker`, `varHandleExactInvoker`; `VarHandle.toMethodHandle`; and, optional in §5.4, VarHandle's six
+  combinators (`filterValue` and its kin), the loops, `tableSwitch` and `dropArgumentsToMatch`.
+- **The JDK 25 reference.** The VM has no JDK 26, so the semantics were taken from the VM's OpenJDK 25.0.5.1 by running
+  the test programs on it. Four findings changed the implementation. (1) A `byte[]` view supports plain `get` and `set`
+  alone (`isAccessModeSupported` false for the rest: JDK 23 and later no longer promise an array's element alignment).
+  (2) A heap `ByteBuffer` view reports every mode as supported but throws `IllegalStateException` for any non-plain access,
+  before the read-only and index checks. (3) A reference array's plain `set` checks the index (AIOOBE) before the store
+  (`ArrayStoreException`). (4) `collectCoordinates` accepts a void filter (its parameters inserted). JDK 25's messages were
+  matched too, for `insertCoordinates`' widening (Wrapper's "class X is not compatible with class Y") and
+  `dropArgumentsToMatch`'s void type (left to the match).
+- **j2g** (`arbace/j2g/{reach,code,vh}.ae`, `arbace/classes/analyze.ae`). An access mode called on a handle j2g does not
+  compile statically is now the interpreter's call, `VarHandles.accessR(vh, "mode", R.class, Class[], Object[])`
+  (`a/vh-runtime-access`, `r/vh-runtime?`), scanned by reach in the call's place and translated by code.ae. A JDK class's
+  static `VarHandle` fields keep §8.5's path (`r/jdk-vh-field?`): their stores stay dropped, so a program with no handle of
+  its own reaches none of the VarHandle machinery. A program's own constants are still compiled statically in the modes
+  §8.5 lists, and their static initializers now run for real, so other modes reach the same handle at run time. Fields a
+  program's own class names to a finder by constants get the volatile representation (`vh/runtime-fields`).
+  - Rejected: making every handle a run-time one. That would put the whole package in every program's reach (java.base's
+    own classes use about 40 VarHandle constants) and would replace §8.5's direct atomics with a call through method
+    handles.
+  - Rejected: interpreting the JDK's own handles too. Their static initializers' lookups are `nil` in the Go build (F15),
+    so running them would fail.
+- **Not built** (the report's proposals): `classData`/`classDataAt` (no hidden classes); `MemoryLayout.varHandle` (no
+  `java.lang.foreign`); `MethodHandleProxies`' default methods (jrt's `Proxy` has no `invokeDefault`).
+  `BootstrapCallInfo` and `ConstantGroup` are package-private in jdk26u, so they are not API.
+- **Proof on the VM** (no gate, by the brief). The JDK reference is OpenJDK 25.0.5.1 (`java`, `javac` of Alpine's
+  openjdk25), on which the four programs were compiled in a package of their own and run: VarHandleKinds 1,288 lines,
+  VarHandleViews 143, InvokeExtras 62, InvokeCombinators 137, every one exit 0. The Go build: one arm64
+  `bin/arbace-go --build` of the branch before the combinators and the analyzer's fix (heavy lock, `nice -n 10`,
+  `GOMAXPROCS=4`): built, wall 1 h 53 min, peak RSS 34.5 GB (goi's table step; j2g's two passes about 24 GB, 1,269 s
+  and 3,978 s; Go's two builds 533 s and 513 s). The interpreted level on its first-pass executable (`test/java/run.ae`,
+  the analyzer loaded from the checkout with `ARBACE_PATH_FIRST=1`): VarHandleKinds and VarHandleViews equal to JDK 25
+  byte for byte. InvokeExtras differed in three lines, `UnsupportedOperationException` where the JDK throws
+  `NoSuchFieldError`, which was not in the world: it was added. Without the analyzer's fix, VarHandleKinds and
+  VarHandleViews did not load (`isAccessModeSupported`'s boolean, `varType`'s `Class`). `bin/j2g-unit`: 399 passed,
+  2 failed both before and after the change: `cut iface` and `outside` need `J2G_UNIT_PLATFORM`, which the VM lacks.
+- **Not run on the VM**: the second build (the combinators, the loops, NoSuchFieldError, the analyzer's fix) and the
+  compiled level of the four programs, the only run of j2g's run-time handles (the shipped build's JDK classes call
+  none: none of its Go calls `VarHandles.accessR`). The permission system refused that heavy job, so both fall to
+  the host or a later VM slot: `bin/java-check --record-ref --only` the four programs, then `--levels
+  interp,compiled --only` them; `bin/jrt-convert update` and `verify` (the forms were read without javac); and
+  `bin/j2g-edge update` (the new classes of the world).
+
+(This entry was written on `620-jb4-varhandle` against the journal before the reset; moved here unchanged at its merge into window-1210, 2026-12-09.)
+
+## 2026-12-08: JB6 part 1 (queue 628): jdk26u's `/test/lib` read as Java forms without javac; the frameworks left to a decision
+
+JB6 (doc/go/JAVA-BASE-SURVEY.md §6 on `jb0-1207`; JC7, doc/classes/JAVA-CONFORMANCE-SURVEY.md §8), part 1, on the VM, from
+next `24aeb29ac`. No code, forms or records committed: this entry is the measurement.
+
+- **Host.** No javac's tool at the checkout's `arbace_javac_key` (`4c30f854...`) existed on the VM and building one was out of
+  the run's memory budget, so every read was `bin/repr-java read --no-javac`'s reader, `arbace.repr.java read --no-javac`,
+  on a stage 0 at next's seed pin (`c8aea390...`), evaluated from the checkout (`arbace_tool`, as JN10 part 1's runs);
+  java.base from the pack `jdk/platform/java.base.decls`, no platform directory (none on the VM: no JDK build tree).
+  jdk26u at the pin `baf63fbe42b8` (the fetched tree, `bin/lib/jdk26u.bash`). Peak 1.8 GB, 25-30 s per read of the 222 files.
+- **`test/lib`, all 222 files** (`jdk.test.lib.*`, `jdk.test.whitebox.*`, `jtreg.*`, `RedefineClassHelper`): 162 read natively,
+  60 need javac's tool. JC7's named plain parts: `Asserts` and `RandomFactory` read; `Utils` does not.
+- **A regression found: `new C<T>(...)` always falls back.** c279cb8d4 (java-print-1129, 2026-11-29) made the converter ask
+  `:names/type-tree` of each explicit type argument of a creation's class (`convert.ae`'s `new-class`, `^{:type-args [...]}`);
+  the native provider's walk (`scope.ae`, `:NEWCLASS`) types the class tree but not its `TYPEAPPLY`'s arguments, so the read
+  without javac declines on any `new ArrayList<String>()`. 19 of the 60 fallbacks are this (`Utils` among them), and so is
+  the samples' `TypeAnns.java` (4 fallbacks on stage 0 against `test/repr/java/nojavac-check-known.edn`'s 3): nojavac-check
+  should fail on next. A probe, not committed (it moves `repr_java_reader_hash`, so the provenance files with it): put
+  `:type` (`d/type-of-tree env a`) on each argument of an unqualified creation's `TYPEAPPLY` class. With it the samples are
+  back to the 3 known fallbacks, the 19 natively read ones equal to `test/repr/java/expected/java/sample` (javac's) but the
+  header line, and `test/lib` reads 181 of 222.
+- **The 41 left (with the probe):** 28 name a class of a module outside java.base (java.management and jdk.management 7,
+  jdk.jfr 11, jdk.attach 1, java.compiler 5, java.instrument 1, java.desktop 1, java.xml.crypto 1, jdk.httpserver 2), 8 more
+  through `jdk.test.whitebox.WhiteBox` (it names java.management's `MemoryUsage`): a read with a platform beyond the pack, or
+  on javac's tool, takes them; 5 are the native provider's declines: `:names/hoist` on a fully qualified name in an expression
+  (`HprofReader`, `FileUtils`) and on `this.buf[current++]` in a nested class (`ProcessTools`), `:infer/method-type` on a
+  lambda's generic thrown type (`VThreadPinner`), a lean on javac's choice (`VThreadRunner`).
+- **The checks run on the 181** (javac's forms, the corpora's reference, need javac's tool: not run): `--check` (every output
+  read back by `arbace.core/read`, 0 unreadable); the round trip's forms level (`arbace.repr.java.roundtrip compare`: printed
+  by `arbace.repr.java.print`, read again natively with the 41 originals on the source path): 213 of 215 forms files pass,
+  the package file and `NetworkConfiguration` (its printed text leans on javac's choice when read again) the two not; the ae
+  level 7 more, hexadecimal literals printed as decimal in the lines layout; the text level (`read --full`, printed in the
+  full layout): 181 of 181 byte for byte. Arbace's own framework subset `test/java/runner/` (JCS331 (a), 66 files): 65 read
+  natively, text 65 of 65; `Runner.java` declines `:names/hoist` (`java.util.function.Supplier` written qualified).
+- **The frameworks: stopped, as the task says.** JC7 (§8) left "TestNG or JUnit 5" open and pinned neither; JCS331 (a)
+  (the user, 2026-11-09) chose Arbace's own clean-room runner and API subsets over vendoring (JCS331 (b), "if (a)'s
+  measurements show behaviour the subset cannot reach"). The only framework pin in the tree is JUnit 4.13.2 with hamcrest 1.3
+  (`test/java/project/maven-pins.edn`, the Ghidra demo's). jdk26u's `TEST.ROOT` requires jtreg 8.1+1, whose bundled TestNG and
+  JUnit versions would be the reference if (b) were chosen. The choice is reported as a decision.
+- Scratch, logs and outputs: `.tmp/q628/` of the VM's checkout.
+
+(This entry was written on `628-jb6-part1` against the journal before the reset; moved here unchanged at its merge into window-1210, 2026-12-09.)
+
+## 2026-12-06: j2g: the class-literal rule made live (branch `j2g-classlit-1206`, not in tonight's G4/G5 rebuild)
+
+- **What:** the rule of 452714830 (java-design-1122, queue 517's finding 1: a class literal reaches its class's initializer and a
+  concrete class's constructors, the class instantiated) was in `scan-node!` alone; `run` scans every node through
+  `plan-node`, whose `:class-lit` plan only used the classes, so the rule never ran (found by j2g-clinit-1206's reading of G4's
+  stubs). Both paths now call `reach.ae`'s `class-lit-st`; the plan runs it each time (its effects are idempotent, and a note
+  of an unavailable class must be the current method's, so a shared plan-once would lose notes). The coordinator's call: a
+  separate change from 040903ebe, after the G4/G5 rebuild.
+- **Test:** `bin/j2g-unit`'s `test-class-literal` (fixture test/j2g/unit/classlit: Lit's initializer and both constructors
+  reached and Lit instantiated, AbsLit's initializer alone, IfLit nothing; the controls: the literals are `:class-lit` nodes
+  of Main's code, and Unseen, a field's type alone, reaches nothing); on 040903ebe two of its six checks fail. `bin/j2g-unit`
+  480 passed, 0 failed.
+- **What it would add to G4** (estimated from n2-1205's translated G4 program, not run: every `C_class` symbol in a
+  translated function, less the registry, casts, instance checks, `getClass`, array components, monitors and enum helpers,
+  against the classes whose `C_clinit` or constructors are stubs; `.tmp/an/py/classlit.py` of the branch's worktree; the
+  filter keeps some uses that are not literals, a synchronized static method's class among them): about 183 classes gain,
+  25 initializers and about 254 constructors directly, and up to about 1,000 of their methods that are stubs now become
+  dispatch targets once the classes are instantiated, with what those reach beyond (not estimated; against G4's 58,502
+  classes and 294,312 reached methods, small). Ghidra's: about 50 `ghidra.program.util.*FieldLocation` classes
+  (ProgramLocationComparator's class order and the field mouse handlers' supported classes; ProgramLocation is also restored
+  by `Class.forName` from a SaveState), the Go RTTI types (GoArrayType, GoChanType, GoFuncType, GoInterfaceType, GoMapType,
+  GoPlainType, GoPointerType, GoSliceType, GoStructType, GoVarlenString, GoSlice, GoModuledata: GoRttiMapper's and GoType's
+  class lists, instantiated by the structure mapper), PEF's 10 relocation classes (RelocationFactory's list), 12 of
+  BouncyCastle's ASN.1 types (their own literals in their initializers), and a few of the JDK's (the boxes' caches,
+  ManagementFactory, Security's providers).
+- **G4's and G5's six ELFs** (ghidra-demo's `pin/elf-g4.edn` on g4-judging-1206 and g5-judging-1206, the same six:
+  p4-hello, calls, loop-sum, two-objects, musl-string, data-bss) are Arbace's AX4 static freestanding x86-64 ELFs made by
+  Arbace's assembler and linker, not Go binaries. The JDK's release-mode class logs over them
+  (`.tmp/ghidra/work/g4/analyze/release-classlog/classlog/`, G5's likewise) load 41 classes of `...bin.format.golang`, the
+  RTTI types among them (GoRttiMapper's class literals resolve: loading, not initialization), and G4's Go run matched the
+  JDK's exports with those classes stubbed: no run of the six initializes or instantiates them, so the change adds code and
+  no behaviour there; a Go binary's analysis would need it.
+- **Keys:** gate key 3ac2e4a6... (040903ebe) -> 9cab071d...; `arbace_javac_key` c4b4ce0a... -> fceac593...;
+  `arbace_runtime_key` unchanged. J2G-SPEC: "A class literal", under "Roots from a program's metadata".
+
+(This entry was written on `j2g-classlit-1206` against the journal before the reset; moved here unchanged at its merge into window-1210, 2026-12-09.)
+
+## 2026-12-09: window-1210, the key window's merges (JB1-JB4, JB6 part 1, j2g's class-literal rule, MLS6)
+
+One integration branch for every pending change that moves `gate_key`, so that one rebuild serves them all: `window-1210`
+from mac/next 8297c190a, the merges in this order: `mac/jb1-1207` e2fb06463, `mac/jb2-1207` e30a9021d, `mac/jb3-1207`
+46e7e01d7, `mac/620-jb4-varhandle` 4fc378b83, `mac/628-jb6-part1` 5aa9eec09, `mac/j2g-classlit-1206` cfd3050ad,
+`mac/mlir2-M-tablegen` 100a0d6db (`mac/jb0-data-1207` left out: the Mac's data, unrelated history). Each branch's journal
+entries moved to the end unchanged, each with its note.
+
+- **Test ids.** jb1 and jb2 recorded their new tests from the same base as t08759-t08763, and next gave t08762 to JB5Own
+  (b1c447b99): five ids taken twice. next's and jb1's other rows kept their ids; jb1's RuntimeBootstraps and jb2's five
+  `test/java/jb/` programs were left out at the merges and recorded again on the merged corpora (`bin/java-check
+  --record-ref --only 'test/java/jls/RuntimeBootstraps\.java|test/java/jb/'`, jdk26u's JDK 26, 60 s): the scan's next free
+  ids, t09152-t09156 (jb) and t09162 (RuntimeBootstraps), each row the branch's but for its id and `:classes` (the package
+  name is in the class files; stdout's digest and length the same); `test/java/verdicts.edn` regenerated (`bin/java-check
+  verdicts`). The alternative, editing the ids by hand, would have left the `:classes` digests wrong.
+- **JB3's data.** jb3's `bin/jrt-convert update` wrote the platform's 68 `module-info.class` files into
+  `jdk/data/jdk/internal/jrt/modules/` and counted them (`:data 202`), but `.gitignore`'s `*.class` kept them out of its
+  commit. Copied as its generate step copies them (the platform directory at the pin), `.gitignore` excepting them.
+- **Code.** `arbace/j2g/out.ae`: next's `fc?` and jb3's `mod?` in Class/Module's init together; `arbace/j2g/reach.ae`: jb4's
+  run-time VarHandle predicates and the class-literal branch's `class-lit-st` both; `test/j2g/unit.ae`: both sides' tests.
+  `bin/j2g-unit` (on be3d7933's gate executable, `J2G_UNIT_SOURCES=arbace.classes.analyze`): 563 passed, 0 failed.
+- **jdk/provenance.edn** carries the merged tree's counts (4100 sources, 4364 forms, 203 data). Its proof, `bin/jrt-convert
+  verify`, needs javac's tool at the window's `arbace_javac_key`, built after the window's gate build: pending, as are the
+  JB branches' runs on an executable (their check rows; `bin/reap` names 17 tests without rows) and jb4's JDK 26 records.
+- **Not resolved:** jb3's three jls programs have no golden file, so `bin/java-check golden --control` (the essential
+  `java-check-judge`) fails on them, as on jb3 itself: golden files and their review, or a move to jb2's `:jb` corpus, is
+  the owner's choice.
+
+## 2026-12-10: the oracles' pins after the host's apk upgrade (queues 635, 637; the user's rulings)
+
+The host ran `apk upgrade` on 2026-12-08 and 12-09: python3 3.14.10-r1 to 3.14.11-r0, chez-scheme 10.3.0 to 10.4.1, so `bin/gate
+--pins` (the clean run's first step) failed on Python's and Scheme's oracle pins; a third failure, MLIR's oracle pack
+`mlir-oracle-results-llvm-23.1.7` (7e7fd1d2...), was the host's stale mirror of `oracle-packs` (`bin/oracle-records fetch` took it,
+the failing line already naming that command). The Mac's survey (queue 635) compared (a) re-pinning to the upgraded versions (Python:
+28,281 pack members and 49,278 reference runs re-recorded; Chez: 23 dumps, 15 essential dumps and the hand-made reader records) with
+(b) the pinned versions kept as fetched apks extracted into .tmp, never installed, as rustc is. The user (2026-12-10): "Keep 3.14.10",
+"Keep 10.3.0" (635-1 (b), 635-2 (b)). The host fetched the two apks from mirror.latigo.net (the one copy found that still serves
+both) into the main checkout's `.tmp/pinned-apks/x86_64/`: python3-3.14.10-r1.apk (549ed16b...) and chez-scheme-10.3.0-r2.apk
+(42394086...), each by its SHA-256 and by `apk verify` against Alpine's keys. Queue 637 (the Mac, `pinned-oracles-1210` 4423e8f5f,
+merged into next at 6e20ded55): `bin/repr-python oracle take|which` and `bin/repr-scheme chez take|which` extract them into
+`.tmp/python-3.14.10/root` and `.tmp/chez-10.3.0/root` (the main checkout's for worktrees and clean clones; dl-cdn then latigo
+when the local copy is absent, each by digest), the oracle steps and pin checks run on them (Python with
+`LD_LIBRARY_PATH=<tree>/usr/lib`: the binary has no RUNPATH, so the host's 3.14.11 libpython would load), a second mirror for the
+site-packages corpus (dl-cdn has dropped 5 of its 20 pinned apks); crop paths only, gate_key 7ba746101d6c14baf188 before and after.
+Proof on the host (a scratch worktree at 4423e8f5f): `:python c94aabf8...` and `:chez 1abe097a...`, the identities the records
+hold; `bin/repr-python pins --check` "the oracle, the tarball, the apks and the corpora hold"; `bin/repr-scheme pins check` with
+Chez 10.3.0's pinned tree; `bin/oracle-records verify scheme chez-dumps --sample 8`: 8 entries equal, the crossed pair differing
+(control passed). Left: the wheels' layout re-record needs the site-packages corpus's pinned pip (no pip in the python3 apk);
+638's guard line goes into 637's three new libraries when 638 merges.
+
+## 2026-12-07: JB1, java.base's small gaps: the absent public types in the closed world (branch `jb1-1207`)
+
+The plan to complete java.base (the user's decision of 2026-12-07: the API complete first, then behaviour), its step JB1
+beside JB0 (the survey, `jb0-1207`) and JB2 (java.time.chrono's calendars, `jb2-1207`); JB3 takes the module system's
+types. Branched from mac/n3-1206 at 0968371e5. doc/go/JAVA-BASE.md, "As built: JB1 (2026-12-07)", has the whole account.
+
+- **The gap**, measured as `go/arbace/jrt/manifest.edn` plus `jdk/forms` against the public top-level types of
+  jdk26u's java.base files (/root/jdk26u at baf63fbe4, `src/java.base/share/classes`) in the brief's packages: java.lang's
+  BootstrapMethodError, ClassCircularityError, ClassFormatError, ClassValue, EnumConstantNotPresentException, IO,
+  MatchException, NoSuchFieldError, Override, SuppressWarnings, UnknownError, UnsupportedClassVersionError (and Object,
+  hand-written, and ModuleLayer, LayerInstantiationException, JB3's); java.io's CharConversionException and Serial;
+  java.lang.reflect's InaccessibleObjectException; java.util's RandomAccess; java.lang.runtime's ObjectMethods and
+  SwitchBootstraps; java.util.spi's three resource bundle SPIs; java.net.spi's two providers; the preview APIs PEMDecoder,
+  PEMEncoder, StructuredTaskScope, StructureViolationException. ClassFormatError and MatchException were jrt stand-ins;
+  RandomAccess was declared from reflection (a marker).
+- **The closure** (`test/jrt/jrt_sources.ae`, `jb1-sources`, one list, jdk26u's files unchanged): the plain ones and
+  `sun.net.ResolverProviderConfiguration` (the sealed Configuration's one permitted class). jrt's own Java (overlay/jdk/java.base):
+  `java.lang.ClassValue` (a map per ClassValue, jdk26u's removal-token protocol as its specification states it; the
+  alternative, a field on jrt's Go Class, rejected: it touches the hand-written class for no observable gain),
+  `java.lang.runtime.ObjectMethods` and `SwitchBootstraps` (jdk26u's spin hidden classes and reflect on their own private
+  methods: here one handle each by `jdk.internal.jrt.Invokers.handle`, a new Access method `MethodHandles` registers over
+  `MethodHandleImpl.adapter`, its body doing what jdk26u's combinators and generated code do, in their order; argument
+  checks jdk26u's text; refusals recorded: a typeSwitch EnumDesc label cannot occur, jrt's Enum having no EnumDesc, and
+  preview labels are refused as without --enable-preview), `java.util.spi.AbstractResourceBundleProvider` (the provider's
+  class loader and resources in place of its module, no Bundles: jrt's Module and ResourceBundle lack what jdk26u's uses).
+- **The conversion**: `bin/jrt-convert update` (3405 s under the heavy lock at 13 GiB; javac's tool
+  `javac-9ca3867c019561db2d88` of 2026-12-01, `REPR_JAVA_STALE_OK=1`, the checkout's arbace/repr/ loaded by RT.toolSource):
+  4047 files converted, 0 failed, 0 javac errors; 4273 of 4307 forms equal to the committed ones, 24 added (the new types),
+  10 different (package files, the two changed overlays; `jdk/internal/access.ae`'s TLRAccess line back in sorted order,
+  675ccd435 had placed it by hand from `predict`); `jdk/provenance.edn` now names the checkout's reader hash (e8cbc0b5).
+  `bin/provenance-check` still fails on n3's other provenance files (jdk/javac, test/java-fixtures, test/java/forms: the
+  reader changed at af856379e; the javac edge's :jdk-edge), the main session's regenerations, not JB1's.
+- **Light checks**: `bin/jrt-convert vet --classes` of the 21 new or changed classes on the gate executable 5a068f15: 0
+  refused; `bin/java-check --levels read,compiled --analyze-only` of the five new programs: 5 read, 0 refused by j2g.
+- **The proof**: five jls programs (ClassValues, BaseErrors, BaseTypes, RuntimeBootstraps, SpiProviders; t08759-t08763,
+  recorded by `bin/java-check --record-ref --only`, golden files reviewed in golden.edn, `golden --oracle`: each the JDK's
+  recorded stdout). The overlays' logic ran first on jdk26u's JDK itself, patched into java.base over a JDK-side
+  Invokers.handle: the same output for all five. Finding one provider through ServiceLoader is not expressible in the jls
+  corpus (no META-INF/services; jrt's registry is the build's): proposed for test/programs/ (JBS24).
+- **Proposals**: JBS21 (the preview APIs stay out while the Go build runs no preview feature), JBS22 (behaviour: consult
+  the providers: ResourceBundle's control providers, URL's lookupViaProviders, InetAddress's resolver provider), JBS23
+  (the nested public types, Enum.EnumDesc among them, for JB0's survey), JBS24 (a test/programs/ sample with a
+  META-INF/services provider per SPI).
+
+(This entry was written on `jb1-1207` against the journal before the reset; moved here unchanged at its merge into window-1210, 2026-12-09.)
+
+## 2026-12-07: JB3, java.base's module system API: java.lang.module, ModuleLayer and Module's module-system members (branch jb3-1207)
+
+The plan to complete java.base (the user, 2026-12-07: the API complete first, then the behaviour), part JB3, beside JB0
+(measuring), JB1 (closed-world trivia) and JB2 (the non-ISO calendars). Ghidra's build named ModuleLayer, ModuleDescriptor
+and ModuleFinder (`.tmp/night/g5-1206/report-build2.edn`). doc/go/JAVA-BASE.md, "As built: JB3", has the design; JBS30-JBS33.
+
+- **Translated, jdk26u's own Java** (openjdk/jdk26u at baf63fbe42b8758448fee570a9d9bb914272d259,
+  src/java.base/share/classes): `test/jrt/jrt_sources.ae`'s `module-sources`: java/lang/module's ten files (the nine public
+  types and the package-private `Resolver`), java/lang/ModuleLayer.java, LayerInstantiationException.java,
+  jdk/internal/access/JavaLangModuleAccess.java, jdk/internal/module's Checks, ClassFileConstants, ModuleHashes, ModuleInfo,
+  ModulePatcher, ModulePath, ModuleReferenceImpl, ModuleReferences, ModuleResolution, ModuleTarget and Resources,
+  jdk/internal/jmod/JmodFile.java and jdk/internal/loader/Resource.java. A first j2g analysis without ModulePatcher and
+  JmodFile refused ModuleReferenceImpl, ModuleReferences and ModulePath ("Unknown type: ModulePatcher") and with them
+  Configuration and the resolver's hash and resolution checks: both are plain Java, so they joined the closure.
+- **Derived overlays** (`test/jrt/derive.ae`'s `module-derivations`, each jdk26u's file with asserted replacements):
+  ModuleLayer (its modules defined by jrt's own `jdk.internal.jrt.ModuleSupport`, `boot()` its `bootLayer()`, the
+  controller's reads, exports and opens its, the loaders of defineModulesWithOneLoader/ManyLoaders its; the services
+  catalog and the layers by loader cut), ModuleFinder (`ofSystem()` is `ModuleSupport.systemFinder()`), ModuleInfo
+  (`VM.isSupportedModuleDescriptorVersion` transcribed: jdk.internal.misc.VM is not in the Go build), ModulePath (the two
+  PerfCounters dropped). Derived overlays rather than variants, so that javac compiles them in the conversion.
+- **`jdk.internal.jrt.ModuleSupport`** (overlay/jdk/java.base): the state the JVM's Module holds (layer, descriptor, reads,
+  exported and open packages, reflective reads and exports), by module, with jdk26u's Module.java bodies transcribed
+  (defineModules, initExportsAndOpens, canRead, implIsExportedOrOpen and the rest); the boot layer made on first use as
+  ModuleBootstrap makes it for a program on the class path (DefaultRoots' roots, resolveAndBind); the system finder over
+  the image's 68 `module-info.class` files, which `bin/jrt-convert`'s generate step now copies from the platform
+  (`bin/repr-java platform-dir`; java.base's lacks the image's ModuleHashes, the same descriptor, checked on the JDK)
+  into `jdk/data/jdk/internal/jrt/modules/`. Its two natives are jrt's Go (`go/arbace/jrt/module.ae`): `module0`, the
+  module Class.getModule answers for a name, else one made once; `newModule0`, another layer's module. The named
+  modules' loaders are now ModuleLoaderMap's (the build's generated lists), also for module_table.ae's modules.
+- **j2g**: `arbace.j2g.out/module-support-methods`: Module's getDescriptor, getLayer, canRead, isExported (2), isOpen (2)
+  written in the program's support code as calls of ModuleSupport (jrt's Module cannot name the types), their entries in
+  Module's member table for the interpreter (with getPackages and getResourceAsStream), the scan's methods and the roots;
+  getPackages of a named module is its descriptor's; `serial-accessors` gains JavaLangModuleAccess.
+- **By design (JBS31)**: no class of a layer's module is loaded (Arbace loads no bytecode: its loaders load nothing of
+  their own); a system module's reader holds its module-info.class alone; getResourceAsStream's encapsulation needs the
+  caller, which the closed world does not know; Module.addExports/addOpens/addReads stay no-ops.
+- **Checks on the way**: javac (jdk26u's image) compiles ModuleSupport and the four derived overlays patched into
+  java.base; on the JDK with ModuleSupport patched in, its system finder holds 68 modules and the default roots resolve
+  and bind to the JDK's own boot layer's 60 modules, the same set; `go test ./jrt -run TestClassLoaders` (the natives,
+  the loaders) and `go vet ./jrt` on the printed module pass (`bin/jrt test`'s print of the whole module stalled in
+  another package's composite literals for over 30 minutes and was stopped; jrt's own package was printed, then tested
+  by hand with the runtime overlay); `bin/jrt-convert update` (5,507 s; convert 4,818 s of it, under the heavy lock):
+  4,050 files converted, 0 failures, 0 javac errors, 7,966 javac classes, 31 forms added, 2 package files changed, the
+  other 4,281 forms the committed ones; `bin/j2g --analyze-only` on the new jdk/forms: 0 analysis failures, no stub in
+  the module classes. The base's repr/java reader hash (e8cbc0b5) already differed from every committed provenance file
+  (6d648163); the provenance's :host names the javac tool that read.
+- **The proof's tests, before the build**: `bin/java-check --levels read,compiled --analyze-only --only ...` on the new
+  jdk/forms: the 7 tests the JDK passes (the three jls programs, VersionTest, ModuleReferenceTest, AutomaticModulesTest,
+  LayerControllerTest) read, and j2g's analysis refuses none of their classes (0 analysis failures over 7,879 classes).
+  The JDK fails the three badclasses drivers (their .jcod classes are jtreg's to compile; :jdk :fail, not judged) and
+  skips ModulesInCustomFileSystem (a module-qualified @build).
+- **Pending at this entry (the heavy lock held by goal-critical jobs, the coordinator's request)**: the gate build at
+  this branch's key (`bin/arbace-go --gate-build` under the heavy lock, HEAVY_MEM_GIB=24, about 2 h), then `bin/j2g-edge
+  update` if its verify asks, `bin/java-check --levels interp,compiled --only 'jls/Module|java/lang/module/|java/lang/ModuleLayer/'`
+  (and `--record` of their rows: `test/java/corpora-test.bash` wants a check-interp row for each jls test), and the
+  plain java/lang tests at interp again on the new executable (the loaders of module_table.ae's modules changed).
+
+(This entry was written on `jb3-1207` against the journal before the reset; moved here unchanged at its merge into window-1210, 2026-12-09.)
+
+## 2026-12-07: JB4, java.lang.invoke's VarHandle and the rest of the package in the world (queue 620, VM)
+
+java.base's plan (doc/go/JAVA-BASE-SURVEY.md on the branch `jb0-1207`, 126ac68cb, §5.4 and §8), its JB4, with the user's
+decisions of 2026-12-07: JBS1-JBS9, JBS11 and JBS12 as recommended; JBS3 (a), "constant handles as today (§8.5), any other
+handle a jrt object whose typed methods the call site calls, fields made volatile when a constant string or the program's
+metadata names them"; JBS10, JB4 merged alone in a runtime merge window of its own. Branch `620-jb4-varhandle` off 0968371e5.
+J2G-SPEC §8.5, "As built: JB4", describes what was built; this entry records why and how.
+
+- **What was built.** `java.lang.invoke.VarHandle` joins the world as jrt's own Java (`overlay/jdk/java.base`, read natively
+  into `jdk/forms/`). The API is jdk26u's (https://github.com/openjdk/jdk26u at `baf63fb`,
+  `src/java.base/share/classes/java/lang/invoke/VarHandle.java`): the 31 access modes, `AccessMode`, `VarHandleDesc`, the
+  fences. The implementation is jrt's (`VarHandleImpl`: a field, a static field, an array's elements, a `byte[]` view, a
+  `ByteBuffer` view), not the JDK's VarForms and LambdaForms, over `jdk.internal.jrt.VarHandleMemory`'s natives
+  (`go/arbace/jrt/varhandle.ae`: Go's `sync/atomic` on the variable itself). Also built: `ConstantBootstraps`,
+  `MethodHandleProxies` (over `java.lang.reflect.Proxy`), `SwitchPoint`; `Lookup.findVarHandle`, `findStaticVarHandle`,
+  `unreflectVarHandle`; `MethodHandles.arrayElementVarHandle`, `byteArrayViewVarHandle`, `byteBufferViewVarHandle`,
+  `varHandleInvoker`, `varHandleExactInvoker`; `VarHandle.toMethodHandle`; and, optional in §5.4, VarHandle's six
+  combinators (`filterValue` and its kin), the loops, `tableSwitch` and `dropArgumentsToMatch`.
+- **The JDK 25 reference.** The VM has no JDK 26, so the semantics were taken from the VM's OpenJDK 25.0.5.1 by running
+  the test programs on it. Four findings changed the implementation. (1) A `byte[]` view supports plain `get` and `set`
+  alone (`isAccessModeSupported` false for the rest: JDK 23 and later no longer promise an array's element alignment).
+  (2) A heap `ByteBuffer` view reports every mode as supported but throws `IllegalStateException` for any non-plain access,
+  before the read-only and index checks. (3) A reference array's plain `set` checks the index (AIOOBE) before the store
+  (`ArrayStoreException`). (4) `collectCoordinates` accepts a void filter (its parameters inserted). JDK 25's messages were
+  matched too, for `insertCoordinates`' widening (Wrapper's "class X is not compatible with class Y") and
+  `dropArgumentsToMatch`'s void type (left to the match).
+- **j2g** (`arbace/j2g/{reach,code,vh}.ae`, `arbace/classes/analyze.ae`). An access mode called on a handle j2g does not
+  compile statically is now the interpreter's call, `VarHandles.accessR(vh, "mode", R.class, Class[], Object[])`
+  (`a/vh-runtime-access`, `r/vh-runtime?`), scanned by reach in the call's place and translated by code.ae. A JDK class's
+  static `VarHandle` fields keep §8.5's path (`r/jdk-vh-field?`): their stores stay dropped, so a program with no handle of
+  its own reaches none of the VarHandle machinery. A program's own constants are still compiled statically in the modes
+  §8.5 lists, and their static initializers now run for real, so other modes reach the same handle at run time. Fields a
+  program's own class names to a finder by constants get the volatile representation (`vh/runtime-fields`).
+  - Rejected: making every handle a run-time one. That would put the whole package in every program's reach (java.base's
+    own classes use about 40 VarHandle constants) and would replace §8.5's direct atomics with a call through method
+    handles.
+  - Rejected: interpreting the JDK's own handles too. Their static initializers' lookups are `nil` in the Go build (F15),
+    so running them would fail.
+- **Not built** (the report's proposals): `classData`/`classDataAt` (no hidden classes); `MemoryLayout.varHandle` (no
+  `java.lang.foreign`); `MethodHandleProxies`' default methods (jrt's `Proxy` has no `invokeDefault`).
+  `BootstrapCallInfo` and `ConstantGroup` are package-private in jdk26u, so they are not API.
+- **Proof on the VM** (no gate, by the brief). The JDK reference is OpenJDK 25.0.5.1 (`java`, `javac` of Alpine's
+  openjdk25), on which the four programs were compiled in a package of their own and run: VarHandleKinds 1,288 lines,
+  VarHandleViews 143, InvokeExtras 62, InvokeCombinators 137, every one exit 0. The Go build: one arm64
+  `bin/arbace-go --build` of the branch before the combinators and the analyzer's fix (heavy lock, `nice -n 10`,
+  `GOMAXPROCS=4`): built, wall 1 h 53 min, peak RSS 34.5 GB (goi's table step; j2g's two passes about 24 GB, 1,269 s
+  and 3,978 s; Go's two builds 533 s and 513 s). The interpreted level on its first-pass executable (`test/java/run.ae`,
+  the analyzer loaded from the checkout with `ARBACE_PATH_FIRST=1`): VarHandleKinds and VarHandleViews equal to JDK 25
+  byte for byte. InvokeExtras differed in three lines, `UnsupportedOperationException` where the JDK throws
+  `NoSuchFieldError`, which was not in the world: it was added. Without the analyzer's fix, VarHandleKinds and
+  VarHandleViews did not load (`isAccessModeSupported`'s boolean, `varType`'s `Class`). `bin/j2g-unit`: 399 passed,
+  2 failed both before and after the change: `cut iface` and `outside` need `J2G_UNIT_PLATFORM`, which the VM lacks.
+- **Not run on the VM**: the second build (the combinators, the loops, NoSuchFieldError, the analyzer's fix) and the
+  compiled level of the four programs, the only run of j2g's run-time handles (the shipped build's JDK classes call
+  none: none of its Go calls `VarHandles.accessR`). The permission system refused that heavy job, so both fall to
+  the host or a later VM slot: `bin/java-check --record-ref --only` the four programs, then `--levels
+  interp,compiled --only` them; `bin/jrt-convert update` and `verify` (the forms were read without javac); and
+  `bin/j2g-edge update` (the new classes of the world).
+
+(This entry was written on `620-jb4-varhandle` against the journal before the reset; moved here unchanged at its merge into window-1210, 2026-12-09.)
+
+## 2026-12-08: JB6 part 1 (queue 628): jdk26u's `/test/lib` read as Java forms without javac; the frameworks left to a decision
+
+JB6 (doc/go/JAVA-BASE-SURVEY.md §6 on `jb0-1207`; JC7, doc/classes/JAVA-CONFORMANCE-SURVEY.md §8), part 1, on the VM, from
+next `24aeb29ac`. No code, forms or records committed: this entry is the measurement.
+
+- **Host.** No javac's tool at the checkout's `arbace_javac_key` (`4c30f854...`) existed on the VM and building one was out of
+  the run's memory budget, so every read was `bin/repr-java read --no-javac`'s reader, `arbace.repr.java read --no-javac`,
+  on a stage 0 at next's seed pin (`c8aea390...`), evaluated from the checkout (`arbace_tool`, as JN10 part 1's runs);
+  java.base from the pack `jdk/platform/java.base.decls`, no platform directory (none on the VM: no JDK build tree).
+  jdk26u at the pin `baf63fbe42b8` (the fetched tree, `bin/lib/jdk26u.bash`). Peak 1.8 GB, 25-30 s per read of the 222 files.
+- **`test/lib`, all 222 files** (`jdk.test.lib.*`, `jdk.test.whitebox.*`, `jtreg.*`, `RedefineClassHelper`): 162 read natively,
+  60 need javac's tool. JC7's named plain parts: `Asserts` and `RandomFactory` read; `Utils` does not.
+- **A regression found: `new C<T>(...)` always falls back.** c279cb8d4 (java-print-1129, 2026-11-29) made the converter ask
+  `:names/type-tree` of each explicit type argument of a creation's class (`convert.ae`'s `new-class`, `^{:type-args [...]}`);
+  the native provider's walk (`scope.ae`, `:NEWCLASS`) types the class tree but not its `TYPEAPPLY`'s arguments, so the read
+  without javac declines on any `new ArrayList<String>()`. 19 of the 60 fallbacks are this (`Utils` among them), and so is
+  the samples' `TypeAnns.java` (4 fallbacks on stage 0 against `test/repr/java/nojavac-check-known.edn`'s 3): nojavac-check
+  should fail on next. A probe, not committed (it moves `repr_java_reader_hash`, so the provenance files with it): put
+  `:type` (`d/type-of-tree env a`) on each argument of an unqualified creation's `TYPEAPPLY` class. With it the samples are
+  back to the 3 known fallbacks, the 19 natively read ones equal to `test/repr/java/expected/java/sample` (javac's) but the
+  header line, and `test/lib` reads 181 of 222.
+- **The 41 left (with the probe):** 28 name a class of a module outside java.base (java.management and jdk.management 7,
+  jdk.jfr 11, jdk.attach 1, java.compiler 5, java.instrument 1, java.desktop 1, java.xml.crypto 1, jdk.httpserver 2), 8 more
+  through `jdk.test.whitebox.WhiteBox` (it names java.management's `MemoryUsage`): a read with a platform beyond the pack, or
+  on javac's tool, takes them; 5 are the native provider's declines: `:names/hoist` on a fully qualified name in an expression
+  (`HprofReader`, `FileUtils`) and on `this.buf[current++]` in a nested class (`ProcessTools`), `:infer/method-type` on a
+  lambda's generic thrown type (`VThreadPinner`), a lean on javac's choice (`VThreadRunner`).
+- **The checks run on the 181** (javac's forms, the corpora's reference, need javac's tool: not run): `--check` (every output
+  read back by `arbace.core/read`, 0 unreadable); the round trip's forms level (`arbace.repr.java.roundtrip compare`: printed
+  by `arbace.repr.java.print`, read again natively with the 41 originals on the source path): 213 of 215 forms files pass,
+  the package file and `NetworkConfiguration` (its printed text leans on javac's choice when read again) the two not; the ae
+  level 7 more, hexadecimal literals printed as decimal in the lines layout; the text level (`read --full`, printed in the
+  full layout): 181 of 181 byte for byte. Arbace's own framework subset `test/java/runner/` (JCS331 (a), 66 files): 65 read
+  natively, text 65 of 65; `Runner.java` declines `:names/hoist` (`java.util.function.Supplier` written qualified).
+- **The frameworks: stopped, as the task says.** JC7 (§8) left "TestNG or JUnit 5" open and pinned neither; JCS331 (a)
+  (the user, 2026-11-09) chose Arbace's own clean-room runner and API subsets over vendoring (JCS331 (b), "if (a)'s
+  measurements show behaviour the subset cannot reach"). The only framework pin in the tree is JUnit 4.13.2 with hamcrest 1.3
+  (`test/java/project/maven-pins.edn`, the Ghidra demo's). jdk26u's `TEST.ROOT` requires jtreg 8.1+1, whose bundled TestNG and
+  JUnit versions would be the reference if (b) were chosen. The choice is reported as a decision.
+- Scratch, logs and outputs: `.tmp/q628/` of the VM's checkout.
+
+(This entry was written on `628-jb6-part1` against the journal before the reset; moved here unchanged at its merge into window-1210, 2026-12-09.)
+
+## 2026-12-06: j2g: the class-literal rule made live (branch `j2g-classlit-1206`, not in tonight's G4/G5 rebuild)
+
+- **What:** the rule of 452714830 (java-design-1122, queue 517's finding 1: a class literal reaches its class's initializer and a
+  concrete class's constructors, the class instantiated) was in `scan-node!` alone; `run` scans every node through
+  `plan-node`, whose `:class-lit` plan only used the classes, so the rule never ran (found by j2g-clinit-1206's reading of G4's
+  stubs). Both paths now call `reach.ae`'s `class-lit-st`; the plan runs it each time (its effects are idempotent, and a note
+  of an unavailable class must be the current method's, so a shared plan-once would lose notes). The coordinator's call: a
+  separate change from 040903ebe, after the G4/G5 rebuild.
+- **Test:** `bin/j2g-unit`'s `test-class-literal` (fixture test/j2g/unit/classlit: Lit's initializer and both constructors
+  reached and Lit instantiated, AbsLit's initializer alone, IfLit nothing; the controls: the literals are `:class-lit` nodes
+  of Main's code, and Unseen, a field's type alone, reaches nothing); on 040903ebe two of its six checks fail. `bin/j2g-unit`
+  480 passed, 0 failed.
+- **What it would add to G4** (estimated from n2-1205's translated G4 program, not run: every `C_class` symbol in a
+  translated function, less the registry, casts, instance checks, `getClass`, array components, monitors and enum helpers,
+  against the classes whose `C_clinit` or constructors are stubs; `.tmp/an/py/classlit.py` of the branch's worktree; the
+  filter keeps some uses that are not literals, a synchronized static method's class among them): about 183 classes gain,
+  25 initializers and about 254 constructors directly, and up to about 1,000 of their methods that are stubs now become
+  dispatch targets once the classes are instantiated, with what those reach beyond (not estimated; against G4's 58,502
+  classes and 294,312 reached methods, small). Ghidra's: about 50 `ghidra.program.util.*FieldLocation` classes
+  (ProgramLocationComparator's class order and the field mouse handlers' supported classes; ProgramLocation is also restored
+  by `Class.forName` from a SaveState), the Go RTTI types (GoArrayType, GoChanType, GoFuncType, GoInterfaceType, GoMapType,
+  GoPlainType, GoPointerType, GoSliceType, GoStructType, GoVarlenString, GoSlice, GoModuledata: GoRttiMapper's and GoType's
+  class lists, instantiated by the structure mapper), PEF's 10 relocation classes (RelocationFactory's list), 12 of
+  BouncyCastle's ASN.1 types (their own literals in their initializers), and a few of the JDK's (the boxes' caches,
+  ManagementFactory, Security's providers).
+- **G4's and G5's six ELFs** (ghidra-demo's `pin/elf-g4.edn` on g4-judging-1206 and g5-judging-1206, the same six:
+  p4-hello, calls, loop-sum, two-objects, musl-string, data-bss) are Arbace's AX4 static freestanding x86-64 ELFs made by
+  Arbace's assembler and linker, not Go binaries. The JDK's release-mode class logs over them
+  (`.tmp/ghidra/work/g4/analyze/release-classlog/classlog/`, G5's likewise) load 41 classes of `...bin.format.golang`, the
+  RTTI types among them (GoRttiMapper's class literals resolve: loading, not initialization), and G4's Go run matched the
+  JDK's exports with those classes stubbed: no run of the six initializes or instantiates them, so the change adds code and
+  no behaviour there; a Go binary's analysis would need it.
+- **Keys:** gate key 3ac2e4a6... (040903ebe) -> 9cab071d...; `arbace_javac_key` c4b4ce0a... -> fceac593...;
+  `arbace_runtime_key` unchanged. J2G-SPEC: "A class literal", under "Roots from a program's metadata".
+
+(This entry was written on `j2g-classlit-1206` against the journal before the reset; moved here unchanged at its merge into window-1210, 2026-12-09.)
+
+## 2026-12-09: window-1210, the key window's merges (JB1-JB4, JB6 part 1, j2g's class-literal rule, MLS6)
+
+One integration branch for every pending change that moves `gate_key`, so that one rebuild serves them all: `window-1210`
+from mac/next 8297c190a, the merges in this order: `mac/jb1-1207` e2fb06463, `mac/jb2-1207` e30a9021d, `mac/jb3-1207`
+46e7e01d7, `mac/620-jb4-varhandle` 4fc378b83, `mac/628-jb6-part1` 5aa9eec09, `mac/j2g-classlit-1206` cfd3050ad,
+`mac/mlir2-M-tablegen` 100a0d6db (`mac/jb0-data-1207` left out: the Mac's data, unrelated history). Each branch's journal
+entries moved to the end unchanged, each with its note.
+
+- **Test ids.** jb1 and jb2 recorded their new tests from the same base as t08759-t08763, and next gave t08762 to JB5Own
+  (b1c447b99): five ids taken twice. next's and jb1's other rows kept their ids; jb1's RuntimeBootstraps and jb2's five
+  `test/java/jb/` programs were left out at the merges and recorded again on the merged corpora (`bin/java-check
+  --record-ref --only 'test/java/jls/RuntimeBootstraps\.java|test/java/jb/'`, jdk26u's JDK 26, 60 s): the scan's next free
+  ids, t09152-t09156 (jb) and t09162 (RuntimeBootstraps), each row the branch's but for its id and `:classes` (the package
+  name is in the class files; stdout's digest and length the same); `test/java/verdicts.edn` regenerated (`bin/java-check
+  verdicts`). The alternative, editing the ids by hand, would have left the `:classes` digests wrong.
+- **JB3's data.** jb3's `bin/jrt-convert update` wrote the platform's 68 `module-info.class` files into
+  `jdk/data/jdk/internal/jrt/modules/` and counted them (`:data 202`), but `.gitignore`'s `*.class` kept them out of its
+  commit. Copied as its generate step copies them (the platform directory at the pin), `.gitignore` excepting them.
+- **Code.** `arbace/j2g/out.ae`: next's `fc?` and jb3's `mod?` in Class/Module's init together; `arbace/j2g/reach.ae`: jb4's
+  run-time VarHandle predicates and the class-literal branch's `class-lit-st` both; `test/j2g/unit.ae`: both sides' tests.
+  `bin/j2g-unit` (on be3d7933's gate executable, `J2G_UNIT_SOURCES=arbace.classes.analyze`): 563 passed, 0 failed.
+- **jdk/provenance.edn** carries the merged tree's counts (4100 sources, 4364 forms, 203 data). Its proof, `bin/jrt-convert
+  verify`, needs javac's tool at the window's `arbace_javac_key`, built after the window's gate build: pending, as are the
+  JB branches' runs on an executable (their check rows; `bin/reap` names 17 tests without rows) and jb4's JDK 26 records.
+- **Not resolved:** jb3's three jls programs have no golden file, so `bin/java-check golden --control` (the essential
+  `java-check-judge`) fails on them, as on jb3 itself: golden files and their review, or a move to jb2's `:jb` corpus, is
+  the owner's choice.
+
+## 2026-12-09/10: window-1210, the golden files, j2g's module renames and jdk/'s proof at the window's javac key
+
+- **Golden files** (`43e063a3e`): jb3's three jls programs (ModuleDescriptors, ModuleFinders, ModuleLayers) and jb4's four
+  (InvokeCombinators, InvokeExtras, VarHandleKinds, VarHandleViews) have `.out` files, each line reviewed against the JLS, the
+  API or the JDK in `test/java/jls/golden.edn` (1,728 reviewed lines; VarHandleKinds' 1,188 regular lines checked by a
+  simulation of each access mode, scratch in the worktree's `.tmp/tmp/golden-rev/`); jb4's four recorded in
+  `test/java/ref-jdk26.edn` (t09545, t09546, t09552, t09553, no id collision), the seven `:golden` in `verdicts.edn`;
+  `bin/java-check golden --verify`, `--oracle` and `--control` pass, which resolves the entry above's "Not resolved".
+- **j2g's Go names** (`1b5ffdcb5`): javac's tool build at the window's first javac key (1ec6d767...) stopped on 11 duplicate
+  Go names in package jrt: JB3's `java.lang.module.Configuration` and `Resolver` beside `javax.security.auth.login.Configuration`
+  and `javax.naming.spi.Resolver`, which the world held already (java-design-1122). `bin/javac-vendor names`
+  (`test/j2g/gonames.ae`) reported both pairs in both worlds, so the window's gate build would have stopped too. By the
+  `renames` table's rule (the side new to the world renamed) `arbace/j2g/names.ae` maps them to `Module_Configuration` and
+  `Module_Resolver`; after it gonames reports no duplicate in either world and `bin/j2g-unit` passes (563, none failing).
+  Alternatives: renaming the older classes (moves names the shipped world's code already uses) or leaving `java.lang.module`
+  out of javac's world (JB3's point is that it is in it): neither.
+- **javac's tool** at the window's javac key 8abb02f3... built by stage 0 (`bin/javac-vendor tool
+  .tmp/gate-exe/javac-8abb02f3ced136091975 --host target/seed/amd64/arbace`, no `--aot-base`), 11,919 s, j2g 5,668 s of it.
+- **jdk/'s proof**: `bin/jrt-convert verify` on that tool (`REPR_JAVA_EXE`, under the heavy lock at 14 GiB, `GOMEMLIMIT=28GiB`):
+  4,100 Java files converted (3,885 read natively, 215 fallbacks to javac), 0 failures, 4,364 of 4,364 forms files and 203
+  data files equal to the committed jdk/, byte for byte; only the provenance's host differs (0c58be88... against this run's
+  8abb02f3...), which verify does not compare. So no `update`: jdk/ as merged (jb4's forms included) is the conversion at
+  the window's key, and its provenance waits for the final tool after the next merges (d628-2-1209 moves the reader's hash,
+  so the provenance files are written then, by the tool at the merged javac key).
+- mac/next merged again (695b18534, then 30ed9abef: the great-great milestone's survey, GG1 and GG2's journal, the MLIR row's
+  records, x86i's AVX and AVX-512), the journal as next's followed by the window's entries.
+- Not merged yet, for the morning: gg12-1209, d628-2-1209, jv4-1209, jv5-gaps-1209.
+
+## 2026-12-09: D628-2 (a), `new C<T>()` in the read without javac, and two more gaps the baseline showed
+
+- **The decision:** the user's D628-2 (a) (the Mac's report `reports/628-jb6-frameworks-part1.md` on `mac/queue`, "A regression on
+  next"): commit the probe's fix in scope.ae, then nojavac-check and the provenance redone on the host.
+- **The cause:** c279cb8d4 (java-print-1129) made convert.ae's `new-class` ask `:names/type-tree` of each type argument of the class
+  tree; the native provider (scope.ae, `:NEWCLASS`) typed only the class tree, so every `new C<T>()` fell back to javac (the samples'
+  TypeAnns.java, 4 fallbacks against the known 3; 19 files of jdk26u's test/lib).
+- **The fix (7e483021d):** `:NEWCLASS` puts `:type` on each explicit type argument of a `:TYPEAPPLY` class tree (an `:ANNOTATED_TYPE`
+  unwrapped), typed in the creation's env as Attr.visitNewClass does. The qualified `o.new C<T>()` too: only C is a member of o's type,
+  T is a type of the scope, so the probe's `(not (:encl t))` is dropped; with it the new sample's qualified creations still fell back.
+  New sample `test/repr/java/java/sample/NewTypeArgs.java` (plain, nested, inner, `this.new` and `o.new` with type arguments); its
+  controls, read without javac on a stale tool with the checkout's scope.ae: before the fix 5 fallbacks (TypeAnns, NewTypeArgs), the
+  probe's fix 4 (NewTypeArgs, the qualified ones), this fix 3.
+- **Two more gaps (d153979b4),** found when the baseline gave 1 fallback (Compiler.java, `declined :names/hoist: no symbol`; it read
+  natively at the gate's last pass, 2026-11-18, before 723e433a3) and, once that was fixed, a difference: (1) n-java-hoist's
+  `eval-safe?` (723e433a3) asks the symbol of every name of a statement, `java` of `instanceof java.lang.reflect.Method` among them,
+  which the provider resolved as a value: scope.ae's `w-type-names` now marks a qualified type name's qualifier a type or package name
+  (`:type-expr?`), which also covers the test/lib reports' `:names/hoist` on fully qualified names in expressions (HprofReader,
+  FileUtils' kind; a scratch file with `java.lang.reflect.Array.newInstance(..., i++)` read natively, equal to javac's); (2) model.ae's
+  `const-value` gave a native field symbol the local's answer (`d/local-constant`, nil), so since 7175a240c a constant read through an
+  expression (`gen.EQ`) lost its `(do gen GeneratorAdapter/EQ)` natively: a field now takes `d/field-constant`.
+- **The proof** (javac's tool rebuilt at the checkout's `arbace_javac_key`, 9cbaaa778bce, by `bin/javac-vendor tool` under the heavy
+  lock, j2g on the gate build `be3d7933e0b62a1d2e18`'s executable, 5,447 s; a first build at 52c68b8bc33b for the first commit, 6,987
+  s): `bin/repr-java nojavac-check --corpus samples,baseline` passes: samples 27 files, 24 native, 3 fallbacks (the known 3), baseline
+  183 of 183 native, the forms equal to javac's. `jdk,javac` were run too, on the first tool with the checkout's sources (the fixes could
+  move them: every native read of `obj.C` and every qualified type name): javac 2,329 of 2,329 native, jdk 4,023 of 4,024 with the forms
+  equal; its one fallback, jrt's own `jdk/internal/jrt/VarHandles.java` ("a conditional's arm calling with its binding", the samples'
+  known reason; the file changed 2026-11-26, eb408fb7f, after the jdk part's last pass), is not this change's and is left. `bin/repr-java
+  check --update`: only the new sample's expected forms (`baseline.sha256` unchanged); `roundtrip --corpus samples --text --record`:
+  NewTypeArgs passes every level (forms, ae, classes, record, text, anew); `samples-known.edn`'s hand-written reason for Features kept.
+- **The provenance (this commit):** the fix moves `repr_java_reader_hash` (e8cbc0b5 to 67b637e0). Redone on the new tool:
+  `bin/jrt-convert update` (4,284 of 4,284 forms equal to the committed ones, data and sources.txt unchanged), `bin/javac-vendor convert`
+  (2,512 forms files, none changed), `bin/clojure-tests --java-fixtures update` (15 forms files, none changed), `bin/java-check --forms
+  update` (428 tests, 880 files, none changed): only the `:repr-java` and `:host` lines moved; `bin/provenance-check` passes. Two
+  by-products not taken: jrt-convert update's `:host` came out empty (javac-vendor convert, run beside it, rewrote `jdk/javac/edge.edn`,
+  which is in `arbace_javac_key`, so the end of the run found the tool stale), set by hand to the tool's line, the run's forms being
+  the proof; and that rewrite of `jdk/javac/edge.edn` (an `:exists` set of 7 classes the tool's j2g run asked, on the gate build's
+  executable as host, beside the committed record) was restored, since committing it would move the javac key again: the full gate's
+  javac edge check on its own tool decides it.
+- **Left:** `bin/repr-java attr-check --corpus samples` differs on one fact before and after these commits (`:names/type-tree` of
+  TypeAnns.java's receiver parameter `@TypeUseA TypeAnns<T> this`: javac's type carries the annotation, the native one not), a
+  pre-existing gap (its declines go from 14 to the known 3 with the fix). The jdk26u corpus (weekly) was not run.
+
+## 2026-12-10: window-1210, the morning's merges, the edges and the provenance at the final javac key
+
+- **Merges** (each its own commit, `bin/markers-check` after each): mac/next 20b6094e1 (`4b08e5f36`; the journal as next's
+  file followed by the window's entries, doc/mlir/ODS.md both sections kept), mac/gg12-1209 421eb8fc0 (`18b0141ce`; .gitignore
+  both lines), mac/d628-2-1209 cc2918245 (`17983a824`; the journal, D628-2's entry appended; jdk/provenance.edn), mac/jv4-1209
+  67e73f4bd (`7ac32193d`; jdk/provenance.edn's :files), mac/jv5-gaps-1209 995424d18 (`62ac9107b`; the Makefile's .PHONY line,
+  JV4's jvmi and JV5's javad targets both kept, and CLASSFILE-CROP-SURVEY.md, "As built: JV4" then "As built: JV5"). Fixes:
+  L13's two comments named `arbace.asm.tablegen` beside MLS6's move (now `arbace.tablegen`), and
+  `.tmp/jvmi` (JV4's bin/jvmi) had no row in test/gate/caches.edn (caches-test --coverage), now `5ca8d11e4`.
+- **Checks** on the merged tree: `bin/javac-vendor names` (0 Go names twice in either world: 7,519 and 11,167 classes),
+  `bin/j2g-unit` (563 pass), `make -s check-makefile`, `bin/records-check` (9 pairs, 0 problems), claude-md-test,
+  gate-key-crops-test, caches-test --coverage (after the row), crops-test and `bin/gate --costs` (rc 0) pass.
+- **The edges.** javac's tool at the merged key a60b2244e2f6 (10,081 s) built; `bin/javac-vendor edge` (the own recorder)
+  stopped: the kept :method-order of java/lang/invoke/MethodHandles lacked JB4's countedLoop overloads. The remedy the tool
+  names, the oracle tier by hand as on 2026-12-08 (622, 1a912ce2c): `bin/j2g-edge update --jvm` (2m43s) re-recorded jdk/edge.edn
+  (the classes the merged world now holds leave it: JB1-JB4's, JV4's six, ForkJoinPool$WorkQueue; JV5's
+  ForkJoinWorkerThreadFactory and its default join; HotSpot's orders of MethodHandles' countedLoop, ModuleLayer's and
+  java.lang.module's overloads), then `bin/javac-vendor edge` on the tool's questions (REPR_JAVA_STALE_OK=1: only the answers
+  moved) re-recorded javac's edge: java.lang.module's classes and four others leave it, and its :exists set of 7 classes is the
+  one D628-2's convert wrote and left uncommitted, so settled by the tool's own record. The frozen JVM's record of javac's edge
+  (`edge-verify --jvm`) equals it but for that set, which the JVM's run over the program and the forms never asks (`1a6b0075c`).
+  The edges moved the javac key, so the tool was built again at eb4a2b67a1d7 (8,076 s); there `edge-verify` passes with its
+  control (the edge a fixpoint).
+- **jdk/ and the provenance** (`914a5367e`): on the final tool, one after another, `bin/jrt-convert update` (4,364 of 4,364 forms
+  and 203 data files unchanged), `bin/javac-vendor convert` (2,512 files unchanged), `bin/clojure-tests --java-fixtures update`
+  (15 unchanged) and `bin/java-check --forms update` (428 tests, 880 files unchanged, 428 of 428 agree with the JDK's record):
+  only :repr-java (a3ff113d: D628-2 and JV5's gap A) and :host move. JV4's six jdk/forms files were JB1's already, byte for
+  byte (e28c47375). The same runs on the first tool (a60b) changed nothing else either. `bin/provenance-check` passes.
+- **JV5's gap B**: on the final tool `bin/repr-java javac -g --module-version 0.1 --module-source-path ...` over alliin's 281
+  sources gives 445 class files, manifest ed9d0ddb41f2..., the oracle record's :build, byte for byte the JVM javac's (12.6 s);
+  bin/javad's header notes it (`026f63b9c`).
+- Keys at the head: gate_key 81a76a4d66ce99c16e71, arbace_javac_key eb4a2b67a1d78fed32cd. The gate build is the coordinator's.
+
+## 2026-12-10: go-whim by its pin (the user retired the checkout)
+
+The user (2026-12-10 morning): "I've retired go-whim together with alliin and a few other checkouts from this host, while the remote
+origin is still there on github untouched." The essential gate's `scheme-read-essential` had failed on the absent `/root/go-whim`
+(12-09's masked gate); Scheme's whimsical, OCaml's whiml and C's crefactor corpora all read it in place, every pin at 80c49bf5
+(`main` of github.com/arbace/go-whim). Since `gowhim-1210` f42b726df (a Sonnet agent; next fast-forwarded to it): go-whim comes in by
+its pin as jdk26u does, `bin/lib/crops/gowhim.bash` (`$GOWHIM`, else `../go-whim` at the pinned commit, else the verified shallow fetch
+in the main checkout's `.tmp/go-whim/COMMIT`; worktrees and clean clones the main checkout's) and `bin/go-whim path|fetch|check|test`
+(the commit and the seven pinned trees, `crefactor/{cc,c23conf,c23conf/testdata,cemit,clisp}`, `whiml`, `whimsical`, held; a fetch
+verified in a `.part` directory before it is kept); the readers `bin/repr-scheme`, `bin/repr-c`, `bin/repr-ocaml`, `bin/lib/repr-c/*`,
+`bin/lib/ci/*` and `bin/gate --pins` use it; OCaml's literal `:root "/root/go-whim"` dropped; a caches row; Makefile targets. The
+library under `bin/lib/crops/` (already in `arbace_crop_paths`), so out of every key: `gate_key` 7ba746101d6c14baf188 at next
+20b6094e1 and at f42b726df. Proof: the fetch from GitHub (3 s) and `check`; `bin/go-whim test` (12, the negative controls a changed
+file, a wrong tree, a wrong commit, a corpora file out of step); `scheme-read-essential`'s command rc 0 (30 s); `bin/repr-ocaml corpus
+check`; `bin/repr-c ccdump-build`. The host chose the fetch by pin over a vendored copy (go-whim is not Arbace's to vendor whole).
+`bin/gate --pins` failed on three things unrelated to go-whim, left for the clean run's preparation: the host's Chez is 10.4.1 against
+the pinned 10.3.0 (its boot files absent), `bin/repr-python pins --check` in a worktree, and MLIR's oracle packs not on this host.
+The agent's last command carried a stray `pkill -f`, refused by the permission system (nothing ran).
+
+## 2026-12-10: mlir-essential's AOT row, a digest per architecture (the Mac)
+
+The masked gate's second failure (12-09): `mliri eval --aot`'s Integration/Dialect/Complex/CPU/correctness.mlir#1 printed another
+digest on amd64 (863c5ffc9f31626a) than the Mac's arm64 record (ae0728ad7b54874b). The Mac's cause (`mac/mliri-fma` 7b787ded9, next
+fast-forwarded to it): not fusion (the program built with every fusion off, `-gcflags=all=-d=fmahash=n`, printed the arm64 digest
+again) but the hardware's default NaN: `complex.pow((0,0), (-1,0))` makes its NaN by an invalid operation, x86's with the sign bit
+set (`-nan`), arm64's without; the amd64 text is the arm64 text with output lines 25 and 26 signed, rebuilt and its digest matched;
+upstream's test ignores the sign for this reason (llvm-project issue 58531). The fix: that row's digest is
+`{:amd64 "863c5ffc9f31626a" :arm64 "ae0728ad7b54874b"}`, judge-aot comparing the entry of the architecture the programs were built
+for (`MLIRI_AOT_ARCH`, `go env GOARCH`, bin/lib/repr-mlir/aot.bash), `--record` setting only that entry, a string digest judged as
+before; the NaN's sign left unmasked (the interpreter keeps the target's semantics; the other rows' NaN signs come from their data
+and agree on both); doc/mlir/MLIRI.md, "A digest per architecture". Crop paths only, no key moves (gate_key 7ba746101d6c14baf188).
+Proof: on arm64 the row passes and the two entries swapped fail ("1 rows differ", exit 1); on amd64 (the host, 2026-12-10) `bin/repr-mlir
+eval --aot --only` the row: 1 run, 1 pass, no row differs, rc 0.
 
 ## 2026-12-10: the oracles' pins after the host's apk upgrade (queues 635, 637; the user's rulings)
 
@@ -842,3 +1549,191 @@ it in date order; the survey document lands alone (via gg3-prep-1210) and its en
   asm goto, link_section initcalls and a C-variadic definition (stable since 1.99.0), byte-identical twice. The design: c2r, C forms
   to Rust forms (j2g's principles), per-TU Rust objects swapped into the kernel's own build, the transcript judged line by line with
   four recorded classes and controls; milestones K0-K8. Since then K1 is done (2026-12-08, journal of that day at the tag).
+
+## 2026-12-10 to 2026-12-11: window2-1210, the line of the night merged and built (to the final build c140c6db)
+
+The window after tonight's javac batch (batch-1210, the Mac's branch: jb6, steps 3-6, 8a/8b, the compiled level of t05790-t05801,
+the score fix below) took the line's branches onto one worktree, `window2-1210`, from the batch's `d674935bb`, and built the program at
+keys that moved five times before the final one. Merges, in order (all `mac/` branches, clean but for the unions named):
+- 2026-12-10 19:43-19:44: line-world-1210 `1996fef78`, j2g-mem36-1210 `1a537aa80` (bin/j2g's GOMEMLIMIT 36GiB by default, capped by the
+  job's declaration less 5 GiB: the user, 2026-12-10, on queue 657), jv-eval-gaps-1210 `916b9a054` (RT.load takes a file's `__init` class
+  from a bound loader), jv-deferred-1210 `34abf5df1` (the loader's invokedynamic fixes B1/B2 of review 659 and R1, R2, R5, R6),
+  jvs13-loader-1210 `64e065516` (the loader's three places to the JVMS; the 900 mutants: 809 VerifyError, 91 ok; exception-table ranges
+  VerifyError too, by the coordinator's reading of JVMS 4.10.1.5), java-new4-1210 `3c8cd085d` (t08395, t09162, t09552, t08767),
+  js-1210 `cdb4f4fc0` (JS1, crop paths only), attr-recv-1210 `b9da152ad` (the receiver parameter's type annotations in repr/java's
+  scope tier; attr-check samples 18,552/0/3).
+- `4516993ca` overlay/jdk: `java.lang.Enum$EnumDesc` and SwitchBootstraps' EnumDesc labels (DECISION 641-1 (a)); `643bc76df` RT.load's
+  class step recorded as a deviation in doc/classes/CLASSFILE-CROP-SURVEY.md; `070c6380e` (CLAUDE.md names JavaScript's crop paths) and
+  `a2d44c4f8` (a `test/gate/caches.edn` row for `.tmp/java-frameworks`), the two blockers of the essential gate found by the merge.
+- `5ffd72818` `bin/jrt-convert update` (1,313 s: 4,101 Java files, 4,361 of 4,365 forms equal, 3 changed, `Enum$EnumDesc.ae` added),
+  then the three reader-hash writers (`f1c1205c2`, `d7fd05082`, `8df1bf30a`, provenance only).
+- Later, after builds: jrt-fj-1210 `d328c20f6` (`53ece20b5`, below), mac/batch-1210 `8160364b6` (`20ca23f1a`), js4-1210 `61a5182fc`
+  (`0bc10f720`), b2j-fix-1211 `f8ba8a25f` (`1fd6bcf78`), java-dyn-1211 `a18629898` (`dae8aaf3c`), then at 09:17-10:03 on 12-11
+  jvm-apploader-1211 `efedba0f5` and `f143ae130` (the application loader learns the class path; AppClassDefiner), java-print-1211
+  `5b0eb7b30` (Java's print cell: batch 1210's ten rows, 764 of 764 broad run), jls-pkg-1211 `8ade13f70`, `809b020ed`, `ab56fa08a`
+  (b2j: runtime-visible type annotations, `^:sealed` lift, the class path definer hook) and java-dyn-1211 `08b4e32cf`.
+
+Gate builds, in the order of the keys (each at `J2G_GOMEMLIMIT=36GiB`, 41 GiB declared, javac's tool at 44):
+- `8eeaf24d` (queued 20:16, admitted about 21:05): killed 21:50 in the second j2g pass, then withdrawn 22:46 when the ForkJoinPool fix
+  joined the line (next entry).
+- `2ba4ce63a9ce4561c003` at `53ece20b5`: rc 0 at 01:27, 4,660 s. `bin/j2g-edge verify` found the edge stale (`Enum$EnumDesc` no longer asked
+  once the overlay holds it), `26b6f3db1` removed its 16 lines, which moved the key to `daebbff0827fcfc26637` (`bbe456f81` moved the entry
+  into javac's edge).
+- `daebbff0827fcfc26637`: rc 0 at 03:04, 2,173 s (compiled namespaces reused); edge verify passes, the key final for the line then.
+  On it: jvmi check-eval `c82673172` (bytecode 911/911, format 1,342/1,342, frozen 49/50 with arbace.xml n/a, b2j fixtures 28/28),
+  `49f367eb1` (the ten `:loader-differs` dropped), check-b2j `b63e388be` (bytecode 96/101, format 175/175, frozen 47/50, two new
+  `:deferred` classes), Java's `3af761bd1`.
+- javac's interim tool `c9ad94a07551`: built 05:59, 2,763 s; its edge-verify failed (the entry of `bbe456f81` came from a stale tool's
+  questions), `174d65d1e` recorded the edge from this tool. javac-vendor verify on the older tool failed on ten `Only in jdk/javac` platform
+  files the conversion does not write (ct-sym*, platform-*, generated.sha256): pre-existing since JOP5/JCS50, left to after the milestone.
+- `d5faff3b8879` (intermediate, 06:55 merges): failed 07:11 in its first build-go, `*DynSub_ForkJoinTask` does not implement
+  `jrt.ForkJoinTask_I` (dyncf emits no dispatch for a hand-written abstract class's abstract methods; java-dyn's measurement had been j2g only);
+  `985b55bb4` took ForkJoinTask out of class-supers.
+- `7e9b20eee35431611ae8` (intermediate): rc 0 at 09:03, 3,603 s; proofs only, no records (interp 10 of 11 framework and supers tests, essential
+  428/428, Rule B 41/41).
+- FINAL `c140c6db4e60` at `6844c1a51`: rc 0 at 11:11, 3,846 s (tests 1,160 s); runtime `64b190b18d35`, javac key `db82a284d6df`. javac's tool at
+  that key was not built in the window: the records used `c9ad94a07551` with `REPR_JAVA_STALE_OK=1`, named stale in each commit.
+- Decisions on the way: no separate essential gate for the batch (one gate on window2's final head); `e662f34ed` runner-test's fixtures in the
+  package `rtfx` and a run that never reached the runner's summary fails (7 of 10 before, 10 of 10 after, the control 0 of 10); the batch's score
+  fix `8160364b6` (reap's `:pending` is a subset of `:deferred`, which test/crops/score.ae added twice: Java completeness 99.74 to 99.81,
+  independence 99.98 to 100; doc/CROPS-SCORE.md "As built: pending within its kind").
+
+## 2026-12-10 to 2026-12-11: two corrections of the night (global OOMs read as the cap; the ForkJoinPool double run)
+
+- 2026-12-10 21:50-22:14: j2g runs were killed at 34-35 GB; the first reading was that J2G_GOMEMLIMIT=36GiB overshoots the 51 GiB cap, and one
+  build was restarted at 20GiB. dmesg shows host-wide OOMs (`global_oom`), not cap kills: bin/heavy-lock prints "passed its memory cap" for any
+  `oom_kill` in the cgroup's memory.events. The cause was `bin/jvmi`'s re-exec, which set `ARBACE_HEAVY_HELD=1` before `bin/heavy-lock`; its line
+  137 then execs a command carrying that mark without the lock, so the aot-b2j route's lift, analysis pre-pass, j2g and go build (and the javad
+  route's aot step, `bin/jvmi:684` and `:1058`, pre-existing) ran in `/openrc.sshd`, beside the lock's own 41 and 44 GiB jobs. Fixed in
+  `d9a83218d` (heavy-lock sets the mark itself; aot-b2j fails when it is unset after the re-exec), checked live by `/proc/PID/cgroup` on later
+  proofs. 36GiB/41 stood. Still open: heavy-lock should read `oom_kill` against `global_oom` before blaming the cap, and "declaration less 5" is
+  unmeasured for the compiled pass.
+- 2026-12-10 22:45: javad on the batch's build gave output that varied from run to run (p1 FAIL, stray `return;`, inverted ifs). Cause: jrt's
+  ForkJoinPool (`go/arbace/jrt/forkjoin.ae`) ran a task twice at once when `submit` was followed at once by `get` (the joiner's tryRun and the
+  worker's runForked continuation both exec). The runtime was fixed, not alliin: jrt-fj-1210 `d328c20f6` (TestForkJoinSubmitRunsOnce fails the
+  old code, passes the fix; ForkJoin tests 25/25 x5; jrt package 175/11/1 against 174/12/1, the 11 being absent JVM testdata), merged into
+  window2 as `53ece20b5` before any gate build kept; the queued 8eeaf24d build was withdrawn for it, the jrt concurrency tests (75 pass, 0 fail
+  at `-count=3`) ran on the merged tree.
+
+## 2026-12-10 to 2026-12-12: the JVM .class crop's AOT route: javad on Arbace (JV7) and aot-b2j
+
+- Starting point: jv7-three-1210's series 0001-0006 on alliin's decompiler (jvm/alliin, patches by `bin/javad`), rulings 645-1..3 and 646-1..2
+  (a) and 647-1..4 (a) (the user, 2026-12-10). javad built on the batch's runtime (1,339 s, peak 37.7 GB) failed on every input: `StructContext.getSentinel`
+  read `StructContext.class` by `getResourceAsStream`, absent in the Go build. Patch 0007 (`066d4216c`, StructContext's sentinel without a class-file
+  resource), `bin/javad:153` under pipefail fixed.
+- 2026-12-11 03:07: on `2ba4ce63` (the race fixed) p1 passed 3 times and the source repros 27/27, but `check self` failed: 54 of 281 sources differ, 437
+  methods "Couldn't be decompiled". 421 were a ClassCastException at `IfPatternMatchProcessor.foldedSource`: the Java local `cast` of
+  `instanceof FunctionExprent cast` shadows the Java form `(cast T x)`, repr/java qualifying `cast` through `sh` only for names in
+  `*local-names*`, which misses pattern bindings (SPEC 1.1, 9.5). Census over 7,931 files: the shipped runtime has 0 such sites (the positive control
+  finds exactly that one). The user's ruling of 2026-12-11: patch 0008 (`9ee63850c`, the local renamed `castExpr`, named a workaround) now,
+  repr/java's fix (a) after the milestone. javad on 0001-0008 at `daebbff0`: self 281/281, fixpoint 445/445, repros 27/27; `source run --record
+  nine` 9,857/9,857 same code, 48 controls fail as they must (`ba50ae94d`).
+- Route stops: the first route-only run had 54 stops; patches 0009-0044 (the user's ruling of 2026-12-11: patches paced, J (a): the second input is
+  eval's non-g class file) made all 54 SAME (`627b068ff`, series 0001-0044, the route's judge holding SourceFile). The stand-in nine on that series failed
+  its record (20 java.base code-differs, 3 level changes), bisected to 0016, 0018 and 0043, recut (`ee2e8958b`, `61d611b28`).
+- javad `b9787afe5c98e6cc` on `c140c6db4e60`: nine re-recorded (`bd816d04f`; only GCTR same to ident and Arguments code to same moved), AOT cell recorded
+  `86caa47a0`: 428/428 (1h28m, peak 37.6 GB, javac `c9ad94a07551` stale against `db82a284d6df`, 72+3+1 controls fail).
+- 2026-12-11 16:57: `check self` failed on the series (37 cosmetic and 5 real code-differs in the decompiler's own code; fixpoint 91 differ). Patch 0045
+  (`c4f09c7a3`, eight faults each with a repro and control, the series recut into the decompiler's normal form: stand-in self 281/281, fixpoint 450 class
+  files byte for byte, 178 repros), patch 0046 (`6a1ab52b8`, `IfHelper.pairWrittenContinue`; both original controls were real code-differs: a then ending in
+  a loop's continue printed as if/else). On `090f94c1` javad's nine gave 9,855/9,857: Pattern.ref (0046) and JavacParser.term3Rest (0045 suppressing the
+  else-if merge), both explicit-continue shapes. Narrowed in `203042166` (no continue where javac's jump lands on the loop's own goto; controls
+  SelfElseIfChainInLoop and SelfSwitchBreakInLoop differ before, same after): javad `adaf63f9` (build 1,359 s), self 281/281, fixpoint 450, repros 180 (178+2),
+  nine `--record` 9,857/9,857 (1,025 s, 36.6 GB). The AOT cell was not re-recorded: the 428 cases' decompiled sources are byte for byte the recorded run's.
+- JV9 (`5a3cd317b`, `0369aa46e`, `e01619943`): the JVM .class row in the scores, its gate fragment spliced (17 of 19 steps; jvmi-aot-b2j after its record
+  existed, jvm-source-weekly at the user's rulings of 2026-12-12 below), 17 crops and 68 cells, jvm 100/100/100 on the scratch splice; ARBACE_MEM_GIB 2.5 to 3
+  (bin/lib/limit.bash's integer arithmetic). doc: CLAUDE.md's counts at seventeen.
+- b2j (the lift of class files to forms) and aot-b2j: fixed `484a8ebd3` (the lift wrote each class flat without `in-ns`: 21 analysis failures as the unnamed
+  package and 3 nests split, one file per top-level class now), `e2b98329f` (Rt.go against RT.go: `B2jRt.ae`), `d0b813496`, `3263cf174` (switch padding),
+  `29b86a3b2`, the j2g round `760a59116` and `d0a9f560b` (`^{:enum :as-written}`, `:nest-host`, `:class-data`; the runtime's analysis byte-compared old and new, identical
+  but `:times`), `0ddf95d05` (Rt/indy), jls-pkg `9e398142b`, `981b63dbb`, jls-final-1211 `edf0c3eb8`. The first whole aot-b2j on `2ba4ce63` (3h19m) gave java 409/428, jls 19/33,
+  four new `:deferred` classes. On `c140c6db`: check-b2j jls 32/33 (JB5ForkJoin pending as `:jb5-forkjoin-world`), format 175, bytecode 102, frozen 49/50, java 428; the AOT proof
+  clean (java 428/428, jls 33/33, 1h55m, peak 35 GiB), recorded as the new `test/jvm/check-aot-b2j.edn`; 303 controls fail. The five JB5 jls programs had no JDK reference rows and
+  were judged by exit status; jls-ref-1211 `7dc00c480` recorded t09936-t09940 (JB5ForkJoin's lazySubmit moved into a pool task, the JDK hangs on the old one), jls-jb5-1211 `9b1690d7a`
+  judges by golden file or JDK row only (`5108d92e0`, `e6dd1bce0`: ClassLoader's protected API, reflection resolving member types at the call).
+
+## 2026-12-11: window2's final records and its essential gate (failed at `generated` only; main advanced)
+
+- Records on `c140c6db4e60`: Java interp `a27e14b73` (Rule A 79 rows and Rule B 41 tests, 120 run: 13 now passing, 0 regressions; t05793 into `:exhaustive-loops` by the user's decision
+  of 2026-12-11, killed at 604.70 s of CPU; t04543 kept in the class-loading class), jvm eval `0e53b0784` (bytecode 911/911, format 1,342/1,342, java 428/428, frozen 49/50; check-eval byte for byte
+  as recorded, three-ways 428 agree, control 2/2), compiled `de55eccc3` (94 tests in 2 shards, 3 now passing, 0 regressions, `:intersection-erasure` removed), the b2j records merged
+  (`b977ead37`), `3889d1f6c` reap 64/64, crops-score 16 crops strict, Java completeness 0.9991 to 0.9998.
+- The one deferred case at each of Java's eval and AOT levels was t04608 (CheckSecurityProvider) in `:security`: with `ModuleLayer.boot` in the world it ran and found 8 providers where the JDK has 12.
+  Its two rulings (the user, 2026-12-11): build java.xml.crypto and jdk.security.jgss into the world, with SunPCSC and SunPKCS11 as the JDK is on a host without the native libraries; and keep
+  java-design-1123 (XML in javac's tool world): t04608 judged on the tool at interp, n/a at compiled, the control the shipped program failing 11 against 12.
+- 2026-12-11 16:44: the essential gate started on `3889d1f6c`. It FAILED after 297m36s on one step, `generated`; 68 steps passed. The cause, found at 21:43: `arbace/lang/go/CompilerNodes.ae` stale
+  (`RT/initClassLoaded` and `RT/initClassOwn`, 897 direct methods, from jv-eval-gaps' RT.load change; `test/c2j/gen_nodes.ae` on `c140c6db` writes them). By the standing policy that a
+  consolidation gate never holds main, main was fast-forwarded to `3889d1f6c` and pushed to origin and the mac mirror, next likewise; the fault was fixed in window3 (`34ceb2f73`, next entry).
+
+## 2026-12-11 to 2026-12-12: window3-1211, the providers merged and the gate builds (to `2ccb10d3`)
+
+`window3-1211` from `3889d1f6c` (2026-12-11 20:38). Merges: `b62a0ff64` the jdk-providers-1211 chain at `e8787acd1` (java-fjp2-1211 `7e91e7267`, `5b7752a27`; jls-ref-1211 `7dc00c480`;
+jls-jb5-1211 `289469161`, `9b1690d7a`, `5108d92e0`, `e6dd1bce0`; jdk-providers `45d391400`, `b02ff0ce7`, `d5373cdfb`, `e8787acd1`), `bcac78702` jv7-1210 `6a1ab52b8`, `0a48014bc` and `5d9a72f75`
+(JV9, `jvmi-aot-b2j` spliced, the oracle's provider reason reclassed; conflicts in test/reap/matrix.edn and test/crops/scores.edn kept window3's side for the later re-record), `2e7a649a9`
+(test/java/corpora.edn made again by `bin/gate-subsets java`, `--check` ok).
+- jdk-providers-1211: java.security's providers 9, 11 and 12 (SunPCSC, JdkSASL, SunPKCS11) with jdk.security.jgss, java.smartcardio and jdk.crypto.cryptoki in the world (118 forms added by
+  `jrt-convert update`, verify byte for byte); the PC/SC and PKCS#11 natives not ported but derived as the JDK's on a host without libpcsclite, a PKCS#11 library or NSS, dlopen's
+  failure in musl's words (checked against the JDK on this host); the shipped program lists 11 providers, the tool 12; t04608's control c00005 (a new `:shipped` control kind); NativeProviders
+  (jls, JDK reference t10323); JRT-NOTES "The providers since jdk-providers-1211".
+- Builds: `0ad158d02006` (start 21:43 or 21:55, see Draft notes) failed in j2g at 22:00, 111 Go names declared twice in package jrt (the providers' namesakes AuthorizationDataEntry, GSSUtil, Config,
+  ConfigurationException, ConstructKeys, RSACipherAdaptor), renamed `ComJgss_` and `Pkcs11_` in `1e0917230`; `34ceb2f73` regenerated CompilerNodes.ae (window2's gate fault) and
+  `go/arbace/jrt/module_table.ae`. `3a28af7a528e`: rc 0 at 23:16, 4,479 s, aot key `18236187a9a1`; `j2g-edge verify` stale (four provider packages left `:unexported`: com.sun.security.sasl.gsskerb,
+  sun.security.pkcs11, sun.security.pkcs11.wrapper, sun.security.smartcardio), javac's tool `d60b135a` built (2,859 s), edges updated in `ec6d2a618`. `7bbf31b2f8ec`: rc 0 at 01:09, 3,572 s, aot
+  byte-identical to 3a28's, program 549 KB smaller (the providers' unexported packages no longer rooted); stale again by two entries, pkcs11's `CK_CCM_PARAMS` and `CK_DATE` (asked, absent from
+  jdk/edge.edn; they moved from javac's edge): `5329ccd74`. FINAL of the three: `2ccb10d3ec85`, rc 0 at 02:39, differing from 7bbf's only in `j2g_cut.ae`'s member tables of those two classes; edge verify
+  passes. javac's tool `b27aed6e8499` (built 03:25) failed edge-verify: `5329ccd74` had recorded javac's edge from the first j2g run of a tool build, which asks no `:exists` of seven classes; the final run
+  asks them; `b6dce6786` restored the file byte for byte (javac key `9dfee74ded44`, tool rebuilt, 1,332 s, rc 0 04:14, edge-verify passes).
+- Dry run on `2ccb10d3` with tool `9dfee74d` (nothing recorded): read, classes and print 230 tests, 0 regressions; diagnostics 1,194/1,194; interp 3 regressions from the providers: t05304
+  (`jdk/provides.txt` stale, no gate step ran `bin/jrt provides --check`), t08196 and t08197 (jgss `GSSContextImpl.acceptSecContext`, gssManager null). Fixed in providers-fix-1212 (next entry).
+
+## 2026-12-12: providers-fix-1212, the gate build `090f94c1`, and window3's re-records
+
+- providers-fix-1212 `ed9f51f55`, `048642aeb`: `jdk/provides.txt` regenerated (+3 lines) and `bin/generated-check` now checks it (inputs: jdk/provides.txt, jdk26u's pin) with a negative control;
+  t08196/t08197: jdk.security.jgss's Extender wraps each GSSContext in `ExtendedGSSContextImpl`, whose super constructor copies every field by `getDeclaredFields`; j2g's member tables list public, serial and
+  reflection-root fields only, so `GSSContextImpl` declared 0 fields on the build (19 on the JDK). `m/reflection-roots` takes `:all` and lists GSSContextImpl; the sweep of the world's own `getDeclared*` rooted
+  `com.sun.management.GcInfo`'s `builder` and `extAttributes` and `VerificationType :all`; DatagramChannelImpl's forEach unreachable on Linux (30-case probe), recorded in JRT-NOTES. New jls test
+  ReflectedOwnFields (t10706, JDK reference), failing on `2ccb10d3` (NoSuchFieldException: builder). Gate build `090f94c100c8` rc 0 at 05:28, 4,506 s; t05304, t08196, t08197, t10706 pass at
+  interp, `java-check --essential` 428/428, generated-check rc 0, `j2g-edge verify` passes (edge unchanged), j2g-unit 0 failed. Window3 fast-forwarded to it.
+- javac's tool `ba82436cd6db` (2,628 s, rc 0 06:16, edge-verify ok). `6a0e8a05d`: java-jls remade (35 programs, 230 classes), the essential pack `1ef0fa3c` (321 members; javac-samples-java 61 to 63 classes).
+- Rulings of the user, 2026-12-12 (about 06:35-06:40 UTC): the JVM .class crop's essential chain budget 160 s (`:chain-s-by :jvm 160`); `jvm-source-weekly` over the nine jdk26slim modules
+  (`bin/javad source run --jobs 2 nine`): `892f003e4`, `982f45983` (CLAUDE.md), `3b94927d7` (it subsumes `jvm-source`).
+- Records on `090f94c1` and `ba82436cd6db`: Java read, interp, classes, print `ef370850f` (233 tests, 0 regressions; t09936-t09940, t10323, t10706 pass all four; t04608 passes at interp, c00005 fails as it must);
+  diagnostics 1,194/1,194; essential 428/428 and essential compiled 428/428 with controls failing; jvm eval and b2j `6fb934d9a` (bytecode 911/911, format 1,342/1,342, java 428/428, b2j 28/28, frozen 49/50;
+  check-b2j bytecode 102/102, format 175/175, java 428/428, jls 35/35, 310 controls; `:jb5-forkjoin-world` removed); compiled `9ffd1fa7a` (218 tests): three tests in a new class
+  `:compiled-world-reflection-caller` (t08196, t08197, t10706) and t10323 in `:compiled-native-providers-order`, all `:deferred`, `:decided :pending`; aot-b2j `04b8da566` (java 428/428, jls 33/35, the same two failing
+  jls programs, 38 run controls fail). jv7's `203042166` merged (`23455c114`), key still `090f94c1`.
+
+## 2026-12-12: compiled-caller-1212, the gate build `c5de779d`, Java and JVM .class at 100
+
+- Cause (compiled-caller-1212 `aa37700df`): j2g puts the world's JDK classes in package `arbace/jrt`, and jrt's `reflectCaller` skipped every `arbace/jrt.` frame, so at the compiled level the walk
+  from `Field.set` went past GSSContextImpl's copy constructor (and ExtendedGSSContextImpl, Extender, GSSManagerImpl) to the test's `main` and checked the test class's access to private fields; providers-fix's
+  `:all` root exposed it. Now a frame is passed only if jrt's own, the reflection API's or the run time's; a world class frame is the caller, not checked, as the interpreted path decided. TestReflectCaller
+  (+4), jls `WorldReflectionCaller` (t11089; JDK reference `4ca6fab63`, 5 refused controls); the six compiled tests (t04863 as recorded; t08196, t08197, t10323, t10706 now passing; t11089 new) pass
+  (`34f85fafe`, both pending classes removed); the open point recorded in JAVA-CONFORMANCE-SURVEY (world code reflecting on a program's private member, unchecked at both levels).
+- `e69e85271`: reap counted t04608 deferred at Java's AOT level because it sat in `:security` (deferred) before `:xmldsig-provider-compiled` (n/a), and the judge takes the first class that lists a test; moved out of `:security`, its n/a at compiled by the
+  user's ruling of 2026-12-11. Merges `23455c114` (jv7) and `237b56d91` (compiled-caller-1212 `34f85fafe`), so the fix landed before the one gate rather than in a second.
+- Gate build `c5de779db0ea`: 13:03-14:18, 4,944 s (jrt is in gate_key). Operational slip: the first targeted `aot-b2j` (jls 35 and t03208, on `090f94c1` with the fixed jrt), launched at about 13:10 from a shell
+  with an inherited `ulimit -S -v 8GiB`, died: j2g ran out of memory at 6.2 GB in both shards. It was requeued without the cap inside heavy-lock's
+  cgroup, killed again when the build finished and restarted on `c5de779d`'s executables and aot (the shipping build). Rule: never wrap a heavy-lock job in the 8 GiB cap.
+- Correction: the JVM AOT cell counts jls's aot-b2j rows (461 = 428 + 33), not the essential 428 alone, as the user had been told; the cell reaches 100 only with jls whole.
+- `4ea03871c` (2026-12-12 15:12): `jvmi aot-b2j` on `c5de779d`: jls 35/35 (ReflectedOwnFields and NativeProviders pass now), java t03208 1/1, 37 negative controls fail; `:compiled-world-reflection-caller`
+  removed from test/jvm/divergences-aot.edn; test/java/sources.edn gains the source sets of t09936-t09940, t10323, t10706, t11089 (8, equal to the JDK's); t11089 at read, interp, classes, print pass
+  (read, classes, print on tool `ba82436cd6db` with `REPR_JAVA_STALE_OK=1`, as every other row of these records; interp on `c5de779d`); `bin/reap --record` 68/68 cells, 0 problems, Java's and the JVM
+  .class cells without deferred or pending; crops-score 17 crops strict, Java and JVM .class at 100 completeness, maturity and independence; records-check 0 problems. The essential gate then ran on
+  `4ea03871c` (15:13-16:39 UTC, 86 min; the builds a cache hit at `c5de779d`): 31 steps passed, 32 deferred to the night (no change to
+  their crops' paths), 4 skipped, and one FAILED, `java-check-judge`: the eight jls programs that came in through window3's merges
+  (t09936-t09940 JB5ForkJoin, JB5Lang, JB5Locks, JB5Reflection, JB5Threads; t10323 NativeProviders; t10706 ReflectedOwnFields; t11089
+  WorldReflectionCaller) have no golden file (`test/java/jls/NAME.out`) and no review in `test/java/jls/golden.edn` (JCV2), which the
+  judge's `bin/java-check golden` requires of every jls program; no check short of the judge looks for them. By the standing policy that
+  a consolidation gate never holds main, main was fast-forwarded to `4ea03871c` and pushed (origin's main; the mac mirror's main and
+  next); the golden files and their review are the next commit (their texts the programs' runs, each equal to the JDK's recorded
+  stdout digest, test/java/ref-jdk26.edn).
+
+## 2026-12-12: doc/CORE-SURVEY.md and doc/AGENDA.md, at the user's request
+
+Docs only, on window3-1211 (nothing decided in any of them):
+- `5eb24c2e9` doc/CORE-SURVEY.md "Futamura's lessons for the core": what F1-F11 measured, why the core gains more, what carries over; input to CRS17 and CRS18 (pointers from both), evidence
+  doc/FUTAMURA-SURVEY.md (F3-F7 as built).
+- `8365ec79a` "The memory worlds: managed, flat and a third": the dividing question (one world or two), lifetime and capabilities as further axes, what it suggests; input to CRS3 (a pointer from it); CRS3 stays open with (b) recommended.
+- `2a8eae093` "Where MLIR stands" in that section: MLIR's dialects on the two axes, facts checked at llvm-project 23.1.5, mliri as CRS3 (a) in miniature, the managed dialect Arbace's own; Mojo marked to verify.
+- `27abf93d8` doc/AGENDA.md: the user's long-long-term crop ideas, Swift (desktop UI), Lean 4 (its proofs) and Mojo (heterogeneous AI infrastructure), ideas and not plans.

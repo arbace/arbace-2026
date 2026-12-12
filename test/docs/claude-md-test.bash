@@ -91,10 +91,25 @@ lacks CLAUDE.md "the live parts wait in"
 lacks CLAUDE.md "The fragments of later batches (haskell,"
 has CLAUDE.md "\`gate-run.bash\`, \`cover.bash\` and since JO1 \`jdk26u.bash\`"
 has CLAUDE.md "\`arbace_embedded_resources\` (si's \`scheme/psyntax/psyntax.pp.ae\`)"
+# GG1, GG2 (doc/GREAT-GREAT-SURVEY.md): the seed out of git, the old history by pin
+has CLAUDE.md "since JO1 \`jdk26u.bash\`, keyed with the pin \`jdk/javac/platform.sha256\`, and since GG2 \`arbace2026.bash\`"
+has CLAUDE.md "the main checkout's cache \`.tmp/seeds/SHA256.tar.xz\`"
+has CLAUDE.md "\`ARBACE_SEED_OFFLINE=1\` never fetches"
+has CLAUDE.md "(a kept stage 0 never downloads)"
+has CLAUDE.md "\`bin/arbace-2026 fetch|check|show|worktree|ancestors\`"
+has CLAUDE.md "\`test/gate/ancestors-arbace-2026.txt\`"
+lacks CLAUDE.md "- \`seed/arbace-seed-go.tar.xz\` is the seed of the bootstrap"
+lacks CLAUDE.md "\`bin/seed --check\` checks the hash;"
+
 # queue 637: the oracles CPython 3.14.10 and Chez 10.3.0 at their pins, extracted from pinned apks, never installed
 has CLAUDE.md "\`.tmp/python-3.14.10/root\` with the wrapper"
 has CLAUDE.md "\`.tmp/chez-10.3.0/root\` (\`bin/repr-scheme chez fetch|take|which\`"
 has doc/ALPINE.md "never installed, into \`.tmp/python-3.14.10/root\` and \`.tmp/chez-10.3.0/root\`"
+# queue 638: the libraries refuse a missing $root, the guard and its test named as they are
+has CLAUDE.md "The libraries of \`bin/lib/\` refuse a missing \`\$root\`"
+has CLAUDE.md "(\`bin/lib/root-guard.bash\`, queue 638"
+has bin/lib/root-guard.bash "arbace_root_guard() {"
+[ -f "$here/test/gate/root-guard-test.bash" ] && echo "ok   test/gate/root-guard-test.bash exists" || { echo "FAIL no test/gate/root-guard-test.bash"; fail=1; }
 
 # the negative control (queue 421): each wrong claim below, put into a copy of CLAUDE.md, must fail this test
 if [ -z "${CLAUDE_MD_CONTROL:-}" ]; then
@@ -113,8 +128,10 @@ s/`jdk\/provenance.edn`, `jdk\/platform\/`, /`jdk\/provenance.edn`, /
 s/claude-md,$/claude-md, gate-tests,/
 s/`wasm-essential`, `llvm-essential`,/`wasm-check-essential`, `llvm-essential`,/
 s/ si-ecraven-aot, / /
-s/sixteen rows, 64 cells since/fifteen rows, 60 cells since/
-s/each of the sixteen crops'/each of the fifteen crops'/
+s/seventeen rows, 68 cells since/sixteen rows, 64 cells since/
+s/each of the seventeen crops'/each of the sixteen crops'/
+s/since GG2 `arbace2026.bash`, its pins/its pins/
+s/refuse a missing `\$root`/accept any `\$root`/
 CONTROLS
   rm -f "$ctl" "$ctl.log"
 fi

@@ -46,6 +46,7 @@
 # GATE_OUTS, their digests in its key: known at the plan when the producers are skipped, else computed
 # here once they ran (the decision "after", an early cutoff).
 
+. "${BASH_SOURCE[0]%/*}/root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
 gate_env() {
   local main
   . "$root/bin/lib/gate-cache.bash" # the main checkout and the executables' directory, shared with the tools run by hand (GTS120)
@@ -110,6 +111,8 @@ plan_inputs() {  # plan_inputs DIR: DIR/files.sha256, DIR/hosts.edn and DIR/ance
   mkdir -p "$d"
   # review 181 (the user's (a)): this commit's ancestors, the commits whose runs count toward the rotation's record
   git rev-list HEAD > "$d/ancestors.txt" 2>"$d/ancestors.err" || : > "$d/ancestors.txt"
+  # GGS12 (a) (doc/GREAT-GREAT-SURVEY.md §3.1 H9): and arbace-2026's commits whose runs count after the cut, a committed list
+  grep -v '^#' test/gate/ancestors-arbace-2026.txt >> "$d/ancestors.txt" 2>>"$d/ancestors.err" || :
   find . \( -path ./.git -o -path ./.tmp -o -path ./target -o -path ./.claude \) -prune -o -type f -printf '%P\n' \
     | LC_ALL=C sort | xargs -d '\n' sha256sum > "$d/files.sha256" || return 1
   # queue 023, report 022 finding 9: a symbolic link is keyed by its target's text (the SHA-256 of
@@ -128,7 +131,7 @@ plan_inputs() {  # plan_inputs DIR: DIR/files.sha256, DIR/hosts.edn and DIR/ance
   # java's (the frozen jar's JVM, bin/lib/frozen.bash) and javac's (the reference javac): the explicit
   # Java 26, ARBACE_FROZEN_JAVA_HOME (bin/lib/java26.bash), never the system's default; none when it is not there
   local b r h= jh
-  jh=${ARBACE_FROZEN_JAVA_HOME:-${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk}
+  jh=${ARBACE_FROZEN_JAVA_HOME:-${JDK:-/root/jdk26u}/build/linux-$(uname -m)-server-release/images/jdk}
   for b in java javac; do
     r=none
     jdk=$(readlink -f "$jh/bin/$b" 2>"$TMPDIR/jdk.err") && [ -f "${jdk%/bin/$b}/release" ] \

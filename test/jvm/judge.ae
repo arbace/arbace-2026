@@ -13,6 +13,8 @@
   (:require [arbace.string :as str]
             [arbace.repr.jvm.full :as full]))
 
+(load-file (str (System/getProperty "user.dir") "/test/jvm/controls.ae"))
+
 (defn- sha256 ^String [^String s]
   (let [d (java.security.MessageDigest/getInstance "SHA-256")]
     (.formatHex (java.util.HexFormat/of) (.digest d (.getBytes s "UTF-8")))))
@@ -28,9 +30,14 @@
      :non-pass (vec (sort (for [[n r why] rows :when (not= r "pass")] [n (keyword r) why])))}))
 
 (defn- classed? [classes [n r why]]
-  (some (fn [{:keys [results names match]}]
-          (and (contains? (set results) r)
-               (or (contains? (set names) n) (and match (re-find (re-pattern match) (str n " " why))))))
+  (some (fn [{:keys [id results names tests match]}]
+          (if id
+            ;; goi's format (test/goi/divergences.edn; queue 639, the REAP row's classes): :tests names the file, or one of the
+            ;; :match regexps finds "RESULT REASON"; :results, when given, admits the result
+            (and (or (nil? results) (contains? (set (map keyword results)) r))
+                 (or (contains? (set tests) n) (some #(re-find % (str (name r) " " why)) match)))
+            (and (contains? (set results) r)
+                 (or (contains? (set names) n) (and match (re-find (re-pattern match) (str n " " why)))))))
         classes))
 
 (defn- write-records [f m]
@@ -60,8 +67,11 @@
     (println (str "repr-jvm roundtrip: attributes structured: " (count (filter seen full/known-attribute?)) " of "
                   (count full/known-attribute?) " seen" (when (seq never) (str "; never in these corpora: " (str/join " " never)))
                   (when (seen "attr") (str "; kept as bytes (unknown names or not their structure): " (counts "attr") " files")))))
+  ;; queue 651: a judgment of no corpus, or of a corpus with no class file, fails (a check that passes on nothing hides a lost corpus)
+  (when (empty? ids) (fail "no corpus judged"))
   (doseq [id ids]
     (let [rs (by id) e (entry rs) r (get rec (keyword id))]
+      (when (zero? (count rs)) (fail id "no class file judged (an absent or empty corpus)"))
       (println (format "repr-jvm roundtrip: %-22s %6d class files, %6d printed back byte for byte and read again equal, %d non-pass%s"
                        id (:files e) (:pass e) (count (:non-pass e))
                        (let [f (frequencies (map second (:non-pass e)))] (if (seq f) (str " " (pr-str f)) ""))))
@@ -75,10 +85,12 @@
                   (when (not= (dissoc e :non-pass) (dissoc r :non-pass))
                     (fail id "the run's counts or passing names are not the record's:" (pr-str (dissoc e :non-pass))
                           "recorded" (pr-str (dissoc r :non-pass)))))))))
-  (let [cs (tsv-rows controls)
+  (let [[listed cs] ((juxt filter remove) #(jvm.controls/listed? (first %)) (tsv-rows controls))
         passed (filter #(not= "fail" (second %)) cs)]
     (doseq [c passed] (fail "negative control passed (its judge cannot fail):" (first c)))
-    (println (str "repr-jvm roundtrip: negative controls: " (count cs) ", " (- (count cs) (count passed)) " failing as they must")))
+    (println (str "repr-jvm roundtrip: negative controls: " (count cs) ", " (- (count cs) (count passed)) " failing as they must"))
+    ;; the listed controls (DECISION 639-2 (a)): test/jvm/controls-read.edn's, each with its line
+    (doseq [m (:failures (jvm.controls/judge-listed "test/jvm/controls-read.edn" listed "repr-jvm roundtrip"))] (fail m)))
   (when record?
     (write-records records (merge rec (into {} (for [id ids] [(keyword id) (entry (by id))]))))
     (println "repr-jvm roundtrip: recorded" (str/join " " ids) "into" records))
