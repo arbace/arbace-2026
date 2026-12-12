@@ -45,10 +45,15 @@
 #                                              page build run headless on jsi's page world (go/arbace/js/page; jsi page's
 #                                              options --frames N,
 #                                              --input FILE, --record FILE, --search S, --entry PATH, --drop KIND.MEMBER; JS7.2:
-#                                              --dir GUEST=HOST, --dpr N, --storage FILE, --swap-channels, --found-missing)
+#                                              --dir GUEST=HOST, --dpr N, --storage FILE, --swap-channels, --found-missing;
+#                                              JS7.5: --census FILE, --bad-call KIND.METHOD=member|enum|arg)
 #   bin/jsi page --check [--record] [--work DIR]
 #                                              JS7.1: test/js/web's apps run and judged by their statements (expected/), with
 #                                              test/js/controls-page.txt, against test/js/page-results.edn (bin/lib/jsi/page.bash)
+#   bin/jsi idl gen|check                      JS7.5: WebGPU's IDL from the pinned gpuweb tree into go/arbace/js/page/idl/webgpu.ae
+#                                              (gen), or checked: the IDL jsi holds the tree's, read, printed and read again,
+#                                              merged (bin/lib/jsi/idl.bash); with arguments jsi idl's verbs (check FILE..., print,
+#                                              text, table)
 #   bin/jsi shim node|page [OPTION...] ...     JS7.3: Go's js/wasm programs on jsi's page world through the browser's
 #                                              glue (wasm_exec_node.js, arbace.js), WebAssembly's API over wai, by the shim's
 #                                              driver (go/arbace/jsi/shim), built apart (bin/lib/jsi/shim.bash)
@@ -86,6 +91,8 @@ case $verb in
              . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/aot.bash"; jsi_aot_main "$verb" "$@" ;;
   page) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
         . "$root/bin/lib/jsi/page.bash"; jsi_page_main "$@" ;;
+  idl) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
+       . "$root/bin/lib/jsi/idl.bash"; jsi_idl_main "$@" ;;
   shim) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/shim.bash"; shim_main "$@" ;;
   program) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
              . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/aot.bash"; . "$root/bin/lib/jsi/program.bash"; jsi_program_main "$@" ;;

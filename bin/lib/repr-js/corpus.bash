@@ -7,7 +7,8 @@ corpus_usage() {
 bin/repr-js corpus list [ID]    the corpus's files as a TSV, .tmp/repr-js/lists/ID.tsv (sorted by path, C locale; a first line
                                 starting #), with a summary of counts on stdout. IDs: test262, typescript-cases,
                                 typescript-baselines (JSS33 (a): the parser's expected diagnostics), typescript-go,
-                                quickjs, arbace-own (default: every one that is there). test262's rows: path, kind (test,
+                                quickjs, arbace-own, gpuweb (JS7.5: spec/index.bs and its sections, the IDL's lines counted) (default:
+                                every one that is there). test262's rows: path, kind (test,
                                 fixture, harness), goals (sloppy,strict by default; strict: onlyStrict; sloppy: noStrict;
                                 module; raw), negative phase and type, async, features, flags; a file whose front matter could
                                 not be parsed is listed with goals ? and named in ID.bad.tsv, with its reason. The others:
@@ -15,10 +16,11 @@ bin/repr-js corpus list [ID]    the corpus's files as a TSV, .tmp/repr-js/lists/
                                 front matter read by the check's plan.
 bin/repr-js corpus check [ID]   the pins verified: a fetched tree's commit and tree id and its tracked files, and the stamp
                                 STORE/NAME/COMMIT.verified written; QuickJS's module and files' digest; Arbace's own files'
-                                digests (default: all six)
-bin/repr-js corpus fetch [ID]   test262, typescript-cases, typescript-baselines or typescript-go fetched shallow (sparse where pinned) into
+                                digests; gpuweb's tree and its IDL (spec/index.bs's <script type=idl> blocks, includes in place) at
+                                their digests (default: all seven)
+bin/repr-js corpus fetch [ID]   test262, typescript-cases, typescript-baselines, typescript-go or gpuweb fetched shallow (sparse where pinned) into
                                 $ARBACE_JS_CORPORA (default MAIN/.tmp/js-corpora)/NAME/COMMIT, checked, stamped; nothing when
-                                verified already (default: the four); needs the network. --from SRC: another source (a path)
+                                verified already (default: the five); needs the network. --from SRC: another source (a path)
 bin/repr-js corpus test         the fetch and check on a fabricated repository and negative controls; no network
 Environment: ARBACE_JS_CORPORA (the store), GOMODCACHE (else TamaGo's go env, for QuickJS), ARBACE_GOROOT.
 USAGE
@@ -29,11 +31,11 @@ USAGE
 corpus_store_name() {
   case $1 in
     test262) echo test262 ;; typescript-cases) echo typescript ;; typescript-baselines) echo typescript-baselines ;;
-    typescript-go) echo typescript-go ;;
+    typescript-go) echo typescript-go ;; gpuweb) echo gpuweb ;;
     *) return 1 ;;
   esac
 }
-corpus_ids="test262 typescript-cases typescript-baselines typescript-go quickjs arbace-own"
+corpus_ids="test262 typescript-cases typescript-baselines typescript-go quickjs arbace-own gpuweb"
 corpus_lists=$root/.tmp/repr-js/lists
 
 corpus_valid() { case " $corpus_ids " in *" $1 "*) return 0 ;; *) echo "repr-js corpus: unknown corpus $1 (one of: $corpus_ids)" >&2; return 1 ;; esac; }
@@ -110,13 +112,16 @@ find_ts() { find tests/cases -type f; }
 find_tsb() { find tests/baselines/reference -type f; }
 find_tsgo() { find internal -type f; }
 find_qjs() { ls tests/*.js repl.js examples/*.js; }
+find_gpuweb() { ls spec/index.bs spec/sections/*.bs; }
 
 corpus_list_one() {
   local id=$1 d st
   case $id in
-    test262|typescript-cases|typescript-baselines|typescript-go)
+    test262|typescript-cases|typescript-baselines|typescript-go|gpuweb)
       st=$(corpus_store_name "$id"); d=$(jscorp_root "$st") || return 1
       case $id in
+        gpuweb) corpus_list_generic "$id" "$d" find_gpuweb
+                echo "  the IDL: $(jscorp_gpuweb_idl "$d" | wc -l) lines of $JSC_GPUWEB_IDL_BLOCKS <script type=idl> blocks (index.bs, its includes in place)" ;;
         test262) corpus_list_test262 "$d" ;;
         typescript-cases) corpus_list_generic "$id" "$d" find_ts ;;
         typescript-baselines) corpus_list_generic "$id" "$d" find_tsb ;;
@@ -136,6 +141,7 @@ corpus_list_one() {
 
 corpus_check_one() {
   case $1 in
+    gpuweb) jscorp_check_gpuweb ;;
     test262|typescript-cases|typescript-baselines|typescript-go) jscorp_check "$(corpus_store_name "$1")" ;;
     quickjs) jscorp_check_quickjs ;;
     arbace-own) jscorp_check_own ;;
@@ -145,6 +151,7 @@ corpus_check_one() {
 corpus_fetch_one() {
   case $1 in
     test262|typescript-cases|typescript-baselines|typescript-go) jscorp_fetch "$(corpus_store_name "$1")" "${2:-}" ;;
+    gpuweb) jscorp_fetch gpuweb "${2:-}" && jscorp_check_gpuweb ;;
     quickjs|arbace-own) echo "js corpora: $1 is read in place: nothing to fetch" ;;
   esac
 }
@@ -217,6 +224,15 @@ JS
   [ "$(grep '^b.js' "$t/rows" | cut -f3-8)" = "$(printf 'module\truntime\tTest262Error\t-\tx\tmodule')" ] && ok "front matter: block lists, a flow map" || bad "b.js: $(grep '^b.js' "$t/rows")"
   [ "$(grep '^f.js' "$t/rows" | cut -f3,8)" = "$(printf 'raw\traw,generated')" ] && ok "front matter: a flow list over lines" || bad "f.js: $(grep '^f.js' "$t/rows")"
   [ "$(LC_ALL=C sort "$t/bad" | cut -f1 | tr '\n' ' ')" = "c.js d.js e.js " ] && ok "unparsed: an unknown flag, no front matter, a conflict named" || bad "bad list: $(cat "$t/bad")"
+  # gpuweb's IDL extractor (JS7.5) on a fabricated spec/index.bs: three blocks in order, the second in an included file read
+  # in its place, the text between them left out; a block left open, and a count not the pin's, refused
+  mkdir -p "$t/g/spec/sections" && printf 'text\n<script type=idl>\ninterface A {};\n</script>\n<pre class=include>\npath: sections/s.bs\n</pre>\n<pre>x</pre>\n<script type=idl>\nenum E { "e" };\n  // c\n</script>\n' > "$t/g/spec/index.bs"
+  printf 's\n<script type=idl>\ntypedef long L;\n</script>\n' > "$t/g/spec/sections/s.bs"
+  [ "$(JSC_GPUWEB_IDL_BLOCKS=3 jscorp_gpuweb_idl "$t/g" 2>&1)" = "$(printf 'interface A {};\ntypedef long L;\nenum E { "e" };\n  // c')" ] \
+    && ok "the IDL: the blocks' lines in order, an include in its place" || bad "the IDL: $(JSC_GPUWEB_IDL_BLOCKS=3 jscorp_gpuweb_idl "$t/g" 2>&1 | tr '\n' '|')"
+  (JSC_GPUWEB_IDL_BLOCKS=2 jscorp_gpuweb_idl "$t/g" > "$t/o" 2>&1) && bad "the IDL: a count not the pin's passed" || ok "the IDL: a count not the pin's refused"
+  printf '<script type=idl>\ninterface A {};\n' > "$t/g/spec/index.bs"
+  (JSC_GPUWEB_IDL_BLOCKS=1 jscorp_gpuweb_idl "$t/g" > "$t/o" 2>&1) && bad "the IDL: an open block passed" || ok "the IDL: an open block refused"
   rm -rf "$t"
   [ $st = 0 ] && echo "repr-js corpus test: ok" || echo "repr-js corpus test: FAILED"
   return $st
@@ -229,7 +245,7 @@ case $sub in
     if [ "$sub" = fetch ] && [ "${1:-}" = --from ]; then from=${2:?--from SRC}; shift 2; else from=""; fi
     id=${1:-}
     if [ -n "$id" ]; then ids=$id; corpus_valid "$id" || exit 2; else ids=$corpus_ids; fi
-    [ "$sub" = fetch ] && [ -z "$id" ] && ids="test262 typescript-cases typescript-baselines typescript-go"
+    [ "$sub" = fetch ] && [ -z "$id" ] && ids="test262 typescript-cases typescript-baselines typescript-go gpuweb"
     st=0
     for i in $ids; do
       case $sub in

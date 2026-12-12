@@ -1,55 +1,310 @@
-(in-ns 'go.arbace.js.page) ^{:go/comments [[3 1 "// The fakes' table (doc/js/SPEC.md §16.2, JS7.1), data: wai's gojspage's fakeSpec (go/arbace/wai/gojspage.ae) with the"] [4 1 "// members the TypeScript scene reaches beyond it (§16.1): GPUDevice's `lost` (a promise that never settles) and"] [5 1 "// `addEventListener` (recorded), and the namespaces GPUBufferUsage and GPUTextureUsage (WebGPU's flags, with GPUShaderStage,"] [6 1 "// GPUMapMode and GPUColorWrite beside them); JS7.2 adds GPUQueue's `copyExternalImageToTexture` (an ImageBitmap's upload)."] [7 1 "// JS7.5 makes it from webgpu.idl."] [9 1 "// fakeSpec: each fake kind's methods and the kind of what they return (\"\" undefined, \"promise:K\" a promise of a new K,"] [10 1 "// \"str:S\" the string S, a kind K a new K; a method \"*\": any method recorded, returning undefined)."] [34 1 "// fakeProps: the properties a fake of a kind is made with, in order (\"pending\": a promise that never settles; else a new"] [35 1 "// fake of that kind)."] [38 1 "// namespaces: WebGPU's flag namespaces, each a frozen object of Numbers."] [52 1 "// notMembers: the names a fake reads as an ordinary object would, never recorded: what promise resolution, conversions and"] [53 1 "// the console read of any object."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [] :go/trails [[31 39] [49 95]]} (go/file "table.go" :imports [])
-
-;; The fakes' table (doc/js/SPEC.md §16.2, JS7.1), data: wai's gojspage's fakeSpec (go/arbace/wai/gojspage.ae) with the
-;; members the TypeScript scene reaches beyond it (§16.1): GPUDevice's `lost` (a promise that never settles) and
-;; `addEventListener` (recorded), and the namespaces GPUBufferUsage and GPUTextureUsage (WebGPU's flags, with GPUShaderStage,
-;; GPUMapMode and GPUColorWrite beside them); JS7.2 adds GPUQueue's `copyExternalImageToTexture` (an ImageBitmap's upload).
-;; JS7.5 makes it from webgpu.idl.
+(in-ns 'go.arbace.js.page) ^{:go/comments [[14 1 "// The fakes' table (doc/js/SPEC.md §16.2, JS7.5): WebGPU's IDL (idl.WebGPU, generated from the pinned specification by"] [15 1 "// bin/jsi idl gen) and the world's own IDL below, read by arbace/js/page/idl and merged. A fake of kind K is a recording"] [16 1 "// object of the interface K: its operations are the IDL's (with its inherited interfaces', partials' and mixins'), each call"] [17 1 "// converted by Web IDL's rules before it is recorded (conv.go); a readonly attribute whose type is an interface is a fake of"] [18 1 "// that interface made with it, one whose type is a promise a promise that never settles; the flag namespaces are the IDL's"] [19 1 "// namespaces. Until JS7.4 this was gojspage's fakeSpec, by hand."] [21 1 "// worldIDL is what WebGPU's IDL names and the page world defines beside it: DOM's EventTarget and its listener types, HTML's"] [22 1 "// event handler type and the image sources' interfaces, written for the world from the DOM and HTML standards (the members"] [23 1 "// the world provides; an interface without members is a name a value is checked against). Its interfaces are not fake kinds"] [24 1 "// (WebGPU's are): GPUDevice's addEventListener is EventTarget's, recorded as GPUDevice's."] [81 1 "// IDLSources are the table's sources, each a name and its text, in the order they merge."] [89 2 "// gpuKinds: the interfaces of WebGPU's IDL, the fake kinds whose members are the table's"] [93 1 "// Table is the page world's IDL, read once; a source the reader refuses, a merge Web IDL refuses, or a name neither source"] [94 1 "// defines is the world's own fault (a panic)."] [144 1 "// anyMember: the kinds outside the IDL whose every member is recorded, returning undefined (the 2D context and an"] [145 1 "// HTMLElement: recorded, not drawn or laid out)"] [148 1 "// answers: what an operation returns where its IDL type is neither undefined, an interface nor a promise of one (the world's"] [149 1 "// choice, checked against the type when the table is read)"] [152 1 "// notMembers: the names a fake reads as an ordinary object would, never recorded: what promise resolution, conversions and"] [153 1 "// the console read of any object."] [157 1 "// fakeAttrs is the readonly attributes a fake of the kind is made with, in the IDL's order: [name, kind] with kind an"] [158 1 "// interface (a new fake of it) or \"pending\" (a promise that never settles: GPUDevice's lost)"] [183 1 "// installNamespaces defines WebGPU's namespaces (the flags) on the window, each a frozen object of its constants."] [202 1 "// constValue is an IDL constant's value (§2.5.1: an integer token in decimal, hexadecimal or octal)"] [234 1 "// count adds one to the census's line (the IDL's members a run reached: `op I.name`, `attr I.name`, `member D.name`,"] [235 1 "// `enum E.\"value\"`)"] [243 1 "// Census is the run's census, a line `KIND\\tNAME\\tCOUNT` each, sorted."] [253 1 "// declaring is the interface of the kind's chain that declares the operation or attribute"] [263 1 "// TableText is the fakes' table as the world reads it: each WebGPU kind's operations, their arguments and results, sorted"] [264 1 "// (jsi idl table)."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[117 24] [126 52] [166 25] [166 33] [286 35]]} (go/file "table.go" :imports [
 
 
+    ^{:go/apos {1 [4 2]} :go/pos {:lparen [3 8] :rparen [12 1] :tok-pos [3 1]}} [fmt "fmt"]
+    ^{:go/apos {1 [5 2]}} [sort "sort"]
+    ^{:go/apos {1 [6 2]}} [strconv "strconv"]
+    ^{:go/apos {1 [7 2]}} [strings "strings"]
+    ^{:go/apos {1 [8 2]}} [sync "sync"]
 
-^{:go/pos {:doc [9 1] :tok-pos [11 1]}} (go/var ^{:doc "fakeSpec: each fake kind's methods and the kind of what they return (\"\" undefined, \"promise:K\" a promise of a new K,\n\"str:S\" the string S, a kind K a new K; a method \"*\": any method recorded, returning undefined).\n" :go/pos {:name-pos [11 5]}} fakeSpec ^{:go/pos {:lbrace [11 44] :rbrace [32 1]}} (lit ^{:go/pos {:map [11 16]}} (map ^{:go/pos {:name-pos [11 20]}} string ^{:go/pos {:map [11 27]}} (map ^{:go/pos {:name-pos [11 31]}} string ^{:go/pos {:name-pos [11 38]}} string))
-    ^{:go/apos {0 [12 2]} :go/pos {:colon [12 7]}} ["GPU" ^{:go/pos {:lbrace [12 16] :rbrace [12 101]}} (lit _ ^{:go/apos {0 [12 17] 1 [12 35]} :go/pos {:colon [12 33]}} ["requestAdapter" "promise:GPUAdapter"] ^{:go/apos {0 [12 57] 1 [12 85]} :go/pos {:colon [12 83]}} ["getPreferredCanvasFormat" "str:bgra8unorm"])]
-    ^{:go/apos {0 [13 2]} :go/pos {:colon [13 14]}} ["GPUAdapter" ^{:go/pos {:lbrace [13 16] :rbrace [13 53]}} (lit _ ^{:go/apos {0 [13 17] 1 [13 34]} :go/pos {:colon [13 32]}} ["requestDevice" "promise:GPUDevice"])]
-    ^{:go/apos {0 [14 2]} :go/pos {:colon [14 13]}} ["GPUDevice" ^{:go/pos {:lbrace [14 15] :rbrace [18 25]}} (lit _ ^{:go/apos {0 [14 16] 1 [14 38]} :go/pos {:colon [14 36]}} ["createShaderModule" "GPUShaderModule"] ^{:go/apos {0 [14 57] 1 [14 73]} :go/pos {:colon [14 71]}} ["createBuffer" "GPUBuffer"] ^{:go/apos {0 [14 86] 1 [14 103]} :go/pos {:colon [14 101]}} ["createTexture" "GPUTexture"]
-        ^{:go/apos {0 [15 3] 1 [15 20]} :go/pos {:colon [15 18]}} ["createSampler" "GPUSampler"] ^{:go/apos {0 [15 34] 1 [15 59]} :go/pos {:colon [15 57]}} ["createBindGroupLayout" "GPUBindGroupLayout"] ^{:go/apos {0 [15 81] 1 [15 105]} :go/pos {:colon [15 103]}} ["createPipelineLayout" "GPUPipelineLayout"]
-        ^{:go/apos {0 [16 3] 1 [16 27]} :go/pos {:colon [16 25]}} ["createRenderPipeline" "GPURenderPipeline"] ^{:go/apos {0 [16 48] 1 [16 73]} :go/pos {:colon [16 71]}} ["createComputePipeline" "GPUComputePipeline"]
-        ^{:go/apos {0 [17 3] 1 [17 22]} :go/pos {:colon [17 20]}} ["createBindGroup" "GPUBindGroup"] ^{:go/apos {0 [17 38] 1 [17 62]} :go/pos {:colon [17 60]}} ["createCommandEncoder" "GPUCommandEncoder"] ^{:go/apos {0 [17 83] 1 [17 94]} :go/pos {:colon [17 92]}} ["destroy" ""]
-        ^{:go/apos {0 [18 3] 1 [18 23]} :go/pos {:colon [18 21]}} ["addEventListener" ""])]
-    ^{:go/apos {0 [19 2]} :go/pos {:colon [19 12]}} ["GPUQueue" ^{:go/pos {:lbrace [19 14] :rbrace [19 100]}} (lit _ ^{:go/apos {0 [19 15] 1 [19 30]} :go/pos {:colon [19 28]}} ["writeBuffer" ""] ^{:go/apos {0 [19 34] 1 [19 44]} :go/pos {:colon [19 42]}} ["submit" ""] ^{:go/apos {0 [19 48] 1 [19 64]} :go/pos {:colon [19 62]}} ["writeTexture" ""] ^{:go/apos {0 [19 68] 1 [19 98]} :go/pos {:colon [19 96]}} ["copyExternalImageToTexture" ""])]
-    ^{:go/apos {0 [20 2]} :go/pos {:colon [20 21]}} ["GPUCommandEncoder" ^{:go/pos {:lbrace [20 23] :rbrace [21 57]}} (lit _ ^{:go/apos {0 [20 24] 1 [20 43]} :go/pos {:colon [20 41]}} ["beginRenderPass" "GPURenderPassEncoder"] ^{:go/apos {0 [20 67] 1 [20 87]} :go/pos {:colon [20 85]}} ["beginComputePass" "GPUComputePassEncoder"]
-        ^{:go/apos {0 [21 3] 1 [21 13]} :go/pos {:colon [21 11]}} ["finish" "GPUCommandBuffer"] ^{:go/apos {0 [21 33] 1 [21 55]} :go/pos {:colon [21 53]}} ["copyBufferToBuffer" ""])]
-    ^{:go/apos {0 [22 2]} :go/pos {:colon [22 24]}} ["GPURenderPassEncoder" ^{:go/pos {:lbrace [22 26] :rbrace [23 72]}} (lit _ ^{:go/apos {0 [22 27] 1 [22 42]} :go/pos {:colon [22 40]}} ["setPipeline" ""] ^{:go/apos {0 [22 46] 1 [22 62]} :go/pos {:colon [22 60]}} ["setBindGroup" ""] ^{:go/apos {0 [22 66] 1 [22 85]} :go/pos {:colon [22 83]}} ["setVertexBuffer" ""] ^{:go/apos {0 [22 89] 1 [22 107]} :go/pos {:colon [22 105]}} ["setIndexBuffer" ""] ^{:go/apos {0 [22 111] 1 [22 119]} :go/pos {:colon [22 117]}} ["draw" ""]
-        ^{:go/apos {0 [23 3] 1 [23 18]} :go/pos {:colon [23 16]}} ["drawIndexed" ""] ^{:go/apos {0 [23 22] 1 [23 37]} :go/pos {:colon [23 35]}} ["setViewport" ""] ^{:go/apos {0 [23 41] 1 [23 59]} :go/pos {:colon [23 57]}} ["setScissorRect" ""] ^{:go/apos {0 [23 63] 1 [23 70]} :go/pos {:colon [23 68]}} ["end" ""])]
-    ^{:go/apos {0 [24 2]} :go/pos {:colon [24 25]}} ["GPUComputePassEncoder" ^{:go/pos {:lbrace [24 30] :rbrace [24 105]}} (lit _ ^{:go/apos {0 [24 31] 1 [24 46]} :go/pos {:colon [24 44]}} ["setPipeline" ""] ^{:go/apos {0 [24 50] 1 [24 66]} :go/pos {:colon [24 64]}} ["setBindGroup" ""] ^{:go/apos {0 [24 70] 1 [24 92]} :go/pos {:colon [24 90]}} ["dispatchWorkgroups" ""] ^{:go/apos {0 [24 96] 1 [24 103]} :go/pos {:colon [24 101]}} ["end" ""])]
-    ^{:go/apos {0 [25 2]} :go/pos {:colon [25 21]}} ["GPURenderPipeline" ^{:go/pos {:lbrace [25 30] :rbrace [25 73]}} (lit _ ^{:go/apos {0 [25 31] 1 [25 53]} :go/pos {:colon [25 51]}} ["getBindGroupLayout" "GPUBindGroupLayout"])]
-    ^{:go/apos {0 [26 2]} :go/pos {:colon [26 22]}} ["GPUComputePipeline" ^{:go/pos {:lbrace [26 30] :rbrace [26 73]}} (lit _ ^{:go/apos {0 [26 31] 1 [26 53]} :go/pos {:colon [26 51]}} ["getBindGroupLayout" "GPUBindGroupLayout"])]
-    ^{:go/apos {0 [27 2]} :go/pos {:colon [27 14]}} ["GPUTexture" ^{:go/pos {:lbrace [27 30] :rbrace [27 76]}} (lit _ ^{:go/apos {0 [27 31] 1 [27 45]} :go/pos {:colon [27 43]}} ["createView" "GPUTextureView"] ^{:go/apos {0 [27 63] 1 [27 74]} :go/pos {:colon [27 72]}} ["destroy" ""])]
-    ^{:go/apos {0 [28 2]} :go/pos {:colon [28 13]}} ["GPUBuffer" ^{:go/pos {:lbrace [28 30] :rbrace [28 44]}} (lit _ ^{:go/apos {0 [28 31] 1 [28 42]} :go/pos {:colon [28 40]}} ["destroy" ""])]
-    ^{:go/apos {0 [29 2]} :go/pos {:colon [29 20]}} ["GPUCanvasContext" ^{:go/pos {:lbrace [29 30] :rbrace [29 100]}} (lit _ ^{:go/apos {0 [29 31] 1 [29 44]} :go/pos {:colon [29 42]}} ["configure" ""] ^{:go/apos {0 [29 48] 1 [29 63]} :go/pos {:colon [29 61]}} ["unconfigure" ""] ^{:go/apos {0 [29 67] 1 [29 88]} :go/pos {:colon [29 86]}} ["getCurrentTexture" "GPUTexture"])]
-    ^{:go/apos {0 [30 2]} :go/pos {:colon [30 28]}} ["CanvasRenderingContext2D" ^{:go/pos {:lbrace [30 30] :rbrace [30 38]}} (lit _ ^{:go/apos {0 [30 31] 1 [30 36]} :go/pos {:colon [30 34]}} ["*" ""])]
-    ^{:go/apos {0 [31 2]} :go/pos {:colon [31 15]}} ["HTMLElement" ^{:go/pos {:lbrace [31 30] :rbrace [31 38]}} (lit _ ^{:go/apos {0 [31 31] 1 [31 36]} :go/pos {:colon [31 34]}} ["*" ""])]))
+    ^{:go/apos {1 [10 2]}} [idl "arbace/js/page/idl"]
+    ^{:go/apos {1 [11 2]}} [rt "arbace/js/rt"]])
+
+
+;; The fakes' table (doc/js/SPEC.md §16.2, JS7.5): WebGPU's IDL (idl.WebGPU, generated from the pinned specification by
+;; bin/jsi idl gen) and the world's own IDL below, read by arbace/js/page/idl and merged. A fake of kind K is a recording
+;; object of the interface K: its operations are the IDL's (with its inherited interfaces', partials' and mixins'), each call
+;; converted by Web IDL's rules before it is recorded (conv.go); a readonly attribute whose type is an interface is a fake of
+;; that interface made with it, one whose type is a promise a promise that never settles; the flag namespaces are the IDL's
+;; namespaces. Until JS7.4 this was gojspage's fakeSpec, by hand.
 
 
 
 
-^{:go/pos {:doc [34 1] :tok-pos [36 1]}} (go/var ^{:doc "fakeProps: the properties a fake of a kind is made with, in order (\"pending\": a promise that never settles; else a new\nfake of that kind).\n" :go/pos {:name-pos [36 5]}} fakeProps ^{:go/pos {:lbrace [36 39] :rbrace [36 97]}} (lit ^{:go/pos {:map [36 17]}} (map ^{:go/pos {:name-pos [36 21]}} string ^{:go/pos {:lbrack [36 28]}} (slice ^{:go/apos {1 [36 31]} :go/pos {:lbrack [36 30]}} (array 2 ^{:go/pos {:name-pos [36 33]}} string))) ^{:go/apos {0 [36 40]} :go/pos {:colon [36 51]}} ["GPUDevice" ^{:go/pos {:lbrace [36 53] :rbrace [36 96]}} (lit _ ^{:go/apos {2 [36 55] 3 [36 64]} :go/pos {:lbrace [36 54] :rbrace [36 74]}} (lit _ "queue" "GPUQueue") ^{:go/apos {2 [36 78] 3 [36 86]} :go/pos {:lbrace [36 77] :rbrace [36 95]}} (lit _ "lost" "pending"))]))
 
-
-^{:go/pos {:doc [38 1] :tok-pos [39 1]}} (go/var ^{:doc "namespaces: WebGPU's flag namespaces, each a frozen object of Numbers.\n" :go/pos {:name-pos [39 5]}} namespaces ^{:go/pos {:lbrace [42 2] :rbrace [50 1]}} (lit ^{:go/pos {:lbrack [39 18]}} (slice ^{:go/pos {:lbrace [39 27] :rbrace [42 1] :struct [39 20]}} (struct
-        ^{:tag ^{:go/pos {:name-pos [40 8]}} string :go/pos {:name-pos [40 2]}} name
-        ^{:tag ^{:go/pos {:lbrack [41 8]}} (slice ^{:go/apos {1 [41 11]} :go/pos {:lbrack [41 10]}} (array 2 ^{:go/pos {:name-pos [41 13]}} any)) :go/pos {:name-pos [41 2]}} flags))
-
-    ^{:go/apos {2 [43 3]} :go/pos {:lbrace [43 2] :rbrace [44 96]}} (lit _ "GPUBufferUsage" ^{:go/pos {:lbrace [43 29] :rbrace [44 95]}} (lit ^{:go/pos {:lbrack [43 21]}} (slice ^{:go/apos {1 [43 24]} :go/pos {:lbrack [43 23]}} (array 2 ^{:go/pos {:name-pos [43 26]}} any)) ^{:go/apos {2 [43 31] 3 [43 43]} :go/pos {:lbrace [43 30] :rbrace [43 44]}} (lit _ "MAP_READ" 1) ^{:go/apos {2 [43 48] 3 [43 61]} :go/pos {:lbrace [43 47] :rbrace [43 62]}} (lit _ "MAP_WRITE" 2) ^{:go/apos {2 [43 66] 3 [43 78]} :go/pos {:lbrace [43 65] :rbrace [43 79]}} (lit _ "COPY_SRC" 4) ^{:go/apos {2 [43 83] 3 [43 95]} :go/pos {:lbrace [43 82] :rbrace [43 96]}} (lit _ "COPY_DST" 8) ^{:go/apos {2 [43 100] 3 [43 109]} :go/pos {:lbrace [43 99] :rbrace [43 111]}} (lit _ "INDEX" 16)
-        ^{:go/apos {2 [44 4] 3 [44 14]} :go/pos {:lbrace [44 3] :rbrace [44 16]}} (lit _ "VERTEX" 32) ^{:go/apos {2 [44 20] 3 [44 31]} :go/pos {:lbrace [44 19] :rbrace [44 33]}} (lit _ "UNIFORM" 64) ^{:go/apos {2 [44 37] 3 [44 48]} :go/pos {:lbrace [44 36] :rbrace [44 51]}} (lit _ "STORAGE" 128) ^{:go/apos {2 [44 55] 3 [44 67]} :go/pos {:lbrace [44 54] :rbrace [44 70]}} (lit _ "INDIRECT" 256) ^{:go/apos {2 [44 74] 3 [44 91]} :go/pos {:lbrace [44 73] :rbrace [44 94]}} (lit _ "QUERY_RESOLVE" 512)))
-    ^{:go/apos {2 [45 3]} :go/pos {:lbrace [45 2] :rbrace [46 29]}} (lit _ "GPUTextureUsage" ^{:go/pos {:lbrace [45 30] :rbrace [46 28]}} (lit ^{:go/pos {:lbrack [45 22]}} (slice ^{:go/apos {1 [45 25]} :go/pos {:lbrack [45 24]}} (array 2 ^{:go/pos {:name-pos [45 27]}} any)) ^{:go/apos {2 [45 32] 3 [45 44]} :go/pos {:lbrace [45 31] :rbrace [45 45]}} (lit _ "COPY_SRC" 1) ^{:go/apos {2 [45 49] 3 [45 61]} :go/pos {:lbrace [45 48] :rbrace [45 62]}} (lit _ "COPY_DST" 2) ^{:go/apos {2 [45 66] 3 [45 85]} :go/pos {:lbrace [45 65] :rbrace [45 86]}} (lit _ "TEXTURE_BINDING" 4) ^{:go/apos {2 [45 90] 3 [45 109]} :go/pos {:lbrace [45 89] :rbrace [45 110]}} (lit _ "STORAGE_BINDING" 8)
-        ^{:go/apos {2 [46 4] 3 [46 25]} :go/pos {:lbrace [46 3] :rbrace [46 27]}} (lit _ "RENDER_ATTACHMENT" 16)))
-    ^{:go/apos {2 [47 3]} :go/pos {:lbrace [47 2] :rbrace [47 77]}} (lit _ "GPUShaderStage" ^{:go/pos {:lbrace [47 29] :rbrace [47 76]}} (lit ^{:go/pos {:lbrack [47 21]}} (slice ^{:go/apos {1 [47 24]} :go/pos {:lbrack [47 23]}} (array 2 ^{:go/pos {:name-pos [47 26]}} any)) ^{:go/apos {2 [47 31] 3 [47 41]} :go/pos {:lbrace [47 30] :rbrace [47 42]}} (lit _ "VERTEX" 1) ^{:go/apos {2 [47 46] 3 [47 58]} :go/pos {:lbrace [47 45] :rbrace [47 59]}} (lit _ "FRAGMENT" 2) ^{:go/apos {2 [47 63] 3 [47 74]} :go/pos {:lbrace [47 62] :rbrace [47 75]}} (lit _ "COMPUTE" 4)))
-    ^{:go/apos {2 [48 3]} :go/pos {:lbrace [48 2] :rbrace [48 52]}} (lit _ "GPUMapMode" ^{:go/pos {:lbrace [48 25] :rbrace [48 51]}} (lit ^{:go/pos {:lbrack [48 17]}} (slice ^{:go/apos {1 [48 20]} :go/pos {:lbrack [48 19]}} (array 2 ^{:go/pos {:name-pos [48 22]}} any)) ^{:go/apos {2 [48 27] 3 [48 35]} :go/pos {:lbrace [48 26] :rbrace [48 36]}} (lit _ "READ" 1) ^{:go/apos {2 [48 40] 3 [48 49]} :go/pos {:lbrace [48 39] :rbrace [48 50]}} (lit _ "WRITE" 2)))
-    ^{:go/apos {2 [49 3]} :go/pos {:lbrace [49 2] :rbrace [49 94]}} (lit _ "GPUColorWrite" ^{:go/pos {:lbrace [49 28] :rbrace [49 93]}} (lit ^{:go/pos {:lbrack [49 20]}} (slice ^{:go/apos {1 [49 23]} :go/pos {:lbrack [49 22]}} (array 2 ^{:go/pos {:name-pos [49 25]}} any)) ^{:go/apos {2 [49 30] 3 [49 37]} :go/pos {:lbrace [49 29] :rbrace [49 38]}} (lit _ "RED" 1) ^{:go/apos {2 [49 42] 3 [49 51]} :go/pos {:lbrace [49 41] :rbrace [49 52]}} (lit _ "GREEN" 2) ^{:go/apos {2 [49 56] 3 [49 64]} :go/pos {:lbrace [49 55] :rbrace [49 65]}} (lit _ "BLUE" 4) ^{:go/apos {2 [49 69] 3 [49 78]} :go/pos {:lbrace [49 68] :rbrace [49 79]}} (lit _ "ALPHA" 8) ^{:go/apos {2 [49 83] 3 [49 90]} :go/pos {:lbrace [49 82] :rbrace [49 92]}} (lit _ "ALL" 15)))))
+^{:go/apos {2 [25 18]} :go/atext {2 "`interface EventTarget {\n    undefined addEventListener(DOMString type, EventListener? callback, optional (AddEventListenerOptions or boolean) options = {});\n    undefined removeEventListener(DOMString type, EventListener? callback, optional (EventListenerOptions or boolean) options = {});\n    boolean dispatchEvent(Event event);\n};\ncallback interface EventListener {\n    undefined handleEvent(Event event);\n};\ndictionary EventListenerOptions {\n    boolean capture = false;\n};\ndictionary AddEventListenerOptions : EventListenerOptions {\n    boolean passive;\n    boolean once = false;\n    AbortSignal signal;\n};\ninterface AbortSignal : EventTarget {\n};\ninterface Event {\n    constructor(DOMString type, optional EventInit eventInitDict = {});\n};\ndictionary EventInit {\n    boolean bubbles = false;\n    boolean cancelable = false;\n    boolean composed = false;\n};\n[LegacyTreatNonObjectAsNull]\ncallback EventHandlerNonNull = any (Event event);\ntypedef EventHandlerNonNull? EventHandler;\ninterface DOMException {\n};\ninterface Navigator {\n};\ninterface WorkerNavigator {\n};\ninterface HTMLCanvasElement {\n};\ninterface OffscreenCanvas {\n};\ninterface ImageBitmap {\n};\ninterface ImageData {\n};\ninterface HTMLImageElement {\n};\ninterface HTMLVideoElement {\n};\ninterface VideoFrame {\n};\nenum PredefinedColorSpace { \"srgb\", \"display-p3\" };\ndictionary CanvasToneMapping {\n    CanvasToneMappingMode mode = \"standard\";\n};\nenum CanvasToneMappingMode { \"standard\", \"extended\" };\n`"} :go/pos {:doc [21 1] :tok-pos [25 1]}} (go/const ^{:val "interface EventTarget {\n    undefined addEventListener(DOMString type, EventListener? callback, optional (AddEventListenerOptions or boolean) options = {});\n    undefined removeEventListener(DOMString type, EventListener? callback, optional (EventListenerOptions or boolean) options = {});\n    boolean dispatchEvent(Event event);\n};\ncallback interface EventListener {\n    undefined handleEvent(Event event);\n};\ndictionary EventListenerOptions {\n    boolean capture = false;\n};\ndictionary AddEventListenerOptions : EventListenerOptions {\n    boolean passive;\n    boolean once = false;\n    AbortSignal signal;\n};\ninterface AbortSignal : EventTarget {\n};\ninterface Event {\n    constructor(DOMString type, optional EventInit eventInitDict = {});\n};\ndictionary EventInit {\n    boolean bubbles = false;\n    boolean cancelable = false;\n    boolean composed = false;\n};\n[LegacyTreatNonObjectAsNull]\ncallback EventHandlerNonNull = any (Event event);\ntypedef EventHandlerNonNull? EventHandler;\ninterface DOMException {\n};\ninterface Navigator {\n};\ninterface WorkerNavigator {\n};\ninterface HTMLCanvasElement {\n};\ninterface OffscreenCanvas {\n};\ninterface ImageBitmap {\n};\ninterface ImageData {\n};\ninterface HTMLImageElement {\n};\ninterface HTMLVideoElement {\n};\ninterface VideoFrame {\n};\nenum PredefinedColorSpace { \"srgb\", \"display-p3\" };\ndictionary CanvasToneMapping {\n    CanvasToneMappingMode mode = \"standard\";\n};\nenum CanvasToneMappingMode { \"standard\", \"extended\" };\n" :doc "worldIDL is what WebGPU's IDL names and the page world defines beside it: DOM's EventTarget and its listener types, HTML's\nevent handler type and the image sources' interfaces, written for the world from the DOM and HTML standards (the members\nthe world provides; an interface without members is a name a value is checked against). Its interfaces are not fake kinds\n(WebGPU's are): GPUDevice's addEventListener is EventTarget's, recorded as GPUDevice's.\n" :go/pos {:name-pos [25 7]}} worldIDL "interface EventTarget {\n    undefined addEventListener(DOMString type, EventListener? callback, optional (AddEventListenerOptions or boolean) options = {});\n    undefined removeEventListener(DOMString type, EventListener? callback, optional (EventListenerOptions or boolean) options = {});\n    boolean dispatchEvent(Event event);\n};\ncallback interface EventListener {\n    undefined handleEvent(Event event);\n};\ndictionary EventListenerOptions {\n    boolean capture = false;\n};\ndictionary AddEventListenerOptions : EventListenerOptions {\n    boolean passive;\n    boolean once = false;\n    AbortSignal signal;\n};\ninterface AbortSignal : EventTarget {\n};\ninterface Event {\n    constructor(DOMString type, optional EventInit eventInitDict = {});\n};\ndictionary EventInit {\n    boolean bubbles = false;\n    boolean cancelable = false;\n    boolean composed = false;\n};\n[LegacyTreatNonObjectAsNull]\ncallback EventHandlerNonNull = any (Event event);\ntypedef EventHandlerNonNull? EventHandler;\ninterface DOMException {\n};\ninterface Navigator {\n};\ninterface WorkerNavigator {\n};\ninterface HTMLCanvasElement {\n};\ninterface OffscreenCanvas {\n};\ninterface ImageBitmap {\n};\ninterface ImageData {\n};\ninterface HTMLImageElement {\n};\ninterface HTMLVideoElement {\n};\ninterface VideoFrame {\n};\nenum PredefinedColorSpace { \"srgb\", \"display-p3\" };\ndictionary CanvasToneMapping {\n    CanvasToneMappingMode mode = \"standard\";\n};\nenum CanvasToneMappingMode { \"standard\", \"extended\" };\n")
 
 
 
 
-^{:go/pos {:doc [52 1] :tok-pos [54 1]}} (go/var ^{:doc "notMembers: the names a fake reads as an ordinary object would, never recorded: what promise resolution, conversions and\nthe console read of any object.\n" :go/pos {:name-pos [54 5]}} notMembers ^{:go/pos {:lbrace [54 33] :rbrace [55 24]}} (lit ^{:go/pos {:map [54 18]}} (map ^{:go/pos {:name-pos [54 22]}} string ^{:go/pos {:name-pos [54 29]}} bool) ^{:go/apos {0 [54 34] 1 [54 42]} :go/pos {:colon [54 40]}} ["then" true] ^{:go/apos {0 [54 48] 1 [54 63]} :go/pos {:colon [54 61]}} ["constructor" true] ^{:go/apos {0 [54 69] 1 [54 81]} :go/pos {:colon [54 79]}} ["toString" true] ^{:go/apos {0 [54 87] 1 [54 98]} :go/pos {:colon [54 96]}} ["valueOf" true] ^{:go/apos {0 [54 104] 1 [54 114]} :go/pos {:colon [54 112]}} ["toJSON" true]
-    ^{:go/apos {0 [55 2] 1 [55 20]} :go/pos {:colon [55 18]}} ["hasOwnProperty" true]))
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+^{:go/pos {:doc [81 1] :func [82 1] :lbrace [82 31] :rbrace [84 1] :return [83 2]}} (go/func ^{:go/pos {:name-pos [82 6]}} IDLSources "IDLSources are the table's sources, each a name and its text, in the order they merge.\n" ^{:tag ^{:go/pos {:lbrack [82 19]}} (slice ^{:go/apos {1 [82 22]} :go/pos {:lbrack [82 21]}} (array 2 ^{:go/pos {:name-pos [82 24]}} string)) :go/pos {:closing [82 17] :opening [82 16]}} []
+  ^{:go/pos {:lbrace [83 20] :rbrace [83 72]}} (lit ^{:go/pos {:lbrack [83 9]}} (slice ^{:go/apos {1 [83 12]} :go/pos {:lbrack [83 11]}} (array 2 ^{:go/pos {:name-pos [83 14]}} string)) ^{:go/apos {2 [83 22]} :go/pos {:lbrace [83 21] :rbrace [83 46]}} (lit _ "webgpu.idl" ^{:go/pos {:dot [83 39] :name-pos [83 40] :x-pos [83 36]}} idl/WebGPU) ^{:go/apos {2 [83 50]} :go/pos {:lbrace [83 49] :rbrace [83 71]}} (lit _ "world.idl" ^{:go/pos {:name-pos [83 63]}} worldIDL)))
+
+
+^{:go/pos {:lparen [86 5] :rparen [91 1] :tok-pos [86 1]}} (go/var
+  [^{:tag ^{:go/pos {:dot [87 16] :name-pos [87 17] :x-pos [87 12]}} sync/Once :go/pos {:name-pos [87 2]}} tableOnce]
+  [^{:tag ^{:go/pos {:star [88 12]}} (* ^{:go/pos {:dot [88 16] :name-pos [88 17] :x-pos [88 13]}} idl/Table) :go/pos {:name-pos [88 2]}} theTable]
+
+  [^{:tag ^{:go/pos {:map [90 11]}} (map ^{:go/pos {:name-pos [90 15]}} string ^{:go/pos {:name-pos [90 22]}} bool) :doc "gpuKinds: the interfaces of WebGPU's IDL, the fake kinds whose members are the table's\n" :go/pos {:name-pos [90 2]}} gpuKinds])
+
+
+
+
+^{:go/pos {:doc [93 1] :func [95 1] :lbrace [95 25] :rbrace [133 1] :return [132 2]}} (go/func ^{:go/pos {:name-pos [95 6]}} Table "Table is the page world's IDL, read once; a source the reader refuses, a merge Web IDL refuses, or a name neither source\ndefines is the world's own fault (a panic).\n" ^{:tag ^{:go/pos {:star [95 14]}} (* ^{:go/pos {:dot [95 18] :name-pos [95 19] :x-pos [95 15]}} idl/Table) :go/pos {:closing [95 12] :opening [95 11]}} []
+  ^{:go/pos {:dot [96 11] :lparen [96 14] :name-pos [96 12] :rparen [131 3]}} (.Do ^{:go/pos {:name-pos [96 2]}} tableOnce ^{:go/pos {:func [96 15] :lbrace [96 22] :rbrace [131 2]}} (fn ^{:go/pos {:closing [96 20] :opening [96 19]}} []
+      (let [^{:tag ^{:go/pos {:lbrack [97 11]}} (slice ^{:go/pos {:lbrack [97 13]}} (slice ^{:go/pos {:star [97 15]}} (* ^{:go/pos {:dot [97 19] :name-pos [97 20] :x-pos [97 16]}} idl/Definition))) :go/pos {:name-pos [97 7] :tok-pos [97 3]}} all (zero ^{:go/pos {:lbrack [97 11]}} (slice ^{:go/pos {:lbrack [97 13]}} (slice ^{:go/pos {:star [97 15]}} (* ^{:go/pos {:dot [97 19] :name-pos [97 20] :x-pos [97 16]}} idl/Definition))))]
+        ^{:go/pos {:tok-pos [98 12]}} (set! ^{:go/pos {:name-pos [98 3]}} gpuKinds ^{:go/pos {:lbrace [98 29] :rbrace [98 30]}} (lit ^{:go/pos {:map [98 14]}} (map ^{:go/pos {:name-pos [98 18]}} string ^{:go/pos {:name-pos [98 25]}} bool)))
+        ^{:go/pos {:for [99 3] :lbrace [99 34] :range [99 15] :rbrace [112 3] :tok-pos [99 12]}} (range [^{:go/pos {:name-pos [99 7]}} i ^{:go/pos {:name-pos [99 10]}} s ^{:go/pos {:lparen [99 31] :rparen [99 32]}} (^{:go/pos {:name-pos [99 21]}} IDLSources)]
+          (let [^{:go/pos {:tok-pos [100 14]}} (values ^{:go/pos {:name-pos [100 4]}} defs ^{:go/pos {:name-pos [100 10]}} err) ^{:go/pos {:lparen [100 26] :rparen [100 31]}} (^{:go/pos {:dot [100 20] :name-pos [100 21] :x-pos [100 17]}} idl/Parse ^{:go/apos {2 [100 29]} :go/pos {:lbrack [100 28] :rbrack [100 30]}} (aget ^{:go/pos {:name-pos [100 27]}} s 1))]
+            ^{:go/pos {:if [101 4] :lbrace [101 18] :rbrace [103 4]}} (when ^{:go/apos {2 [101 14]} :go/pos {:op-pos [101 11]}} (!= ^{:go/pos {:name-pos [101 7]}} err nil)
+              ^{:go/pos {:lparen [102 10] :rparen [102 47]}} (^{:go/pos {:name-pos [102 5]}} panic ^{:go/apos {1 [102 11] 3 [102 29]} :go/ops [[102 20] [102 27] [102 34]] :go/pos {:op-pos [102 34]}} (+ "page: " ^{:go/apos {2 [102 24]} :go/pos {:lbrack [102 23] :rbrack [102 25]}} (aget ^{:go/pos {:name-pos [102 22]}} s 0) ": " ^{:go/pos {:dot [102 39] :lparen [102 45] :name-pos [102 40] :rparen [102 46]}} (.Error ^{:go/pos {:name-pos [102 36]}} err))))
+
+            ^{:go/pos {:if [104 4] :lbrace [104 14] :rbrace [110 4]}} (when ^{:go/apos {2 [104 12]} :go/pos {:op-pos [104 9]}} (== ^{:go/pos {:name-pos [104 7]}} i 0)
+              ^{:go/pos {:for [105 5] :lbrace [105 28] :range [105 17] :rbrace [109 5] :tok-pos [105 14]}} (range [^{:go/pos {:name-pos [105 9]}} _ ^{:go/pos {:name-pos [105 12]}} d ^{:go/pos {:name-pos [105 23]}} defs]
+                ^{:go/pos {:if [106 6] :lbrace [106 45] :rbrace [108 6]}} (when ^{:go/pos {:op-pos [106 31]}} (and ^{:go/apos {2 [106 19]} :go/pos {:op-pos [106 16]}} (== ^{:go/pos {:dot [106 10] :name-pos [106 11]}} (.-Kind ^{:go/pos {:name-pos [106 9]}} d) "interface") ^{:go/pos {:op-pos [106 34]}} (not ^{:go/pos {:dot [106 36] :name-pos [106 37]}} (.-Partial ^{:go/pos {:name-pos [106 35]}} d)))
+                  ^{:go/apos {3 [107 26]} :go/pos {:lbrack [107 15] :rbrack [107 22] :tok-pos [107 24]}} (aset ^{:go/pos {:name-pos [107 7]}} gpuKinds ^{:go/pos {:dot [107 17] :name-pos [107 18]}} (.-Name ^{:go/pos {:name-pos [107 16]}} d) true))))
+
+
+
+            ^{:go/pos {:tok-pos [111 8]}} (set! ^{:go/pos {:name-pos [111 4]}} all ^{:go/pos {:lparen [111 16] :rparen [111 26]}} (^{:go/pos {:name-pos [111 10]}} append ^{:go/pos {:name-pos [111 17]}} all ^{:go/pos {:name-pos [111 22]}} defs))))
+
+        (let [^{:go/pos {:tok-pos [113 10]}} (values ^{:go/pos {:name-pos [113 3]}} t ^{:go/pos {:name-pos [113 6]}} err) ^{:go/pos {:ellipsis [113 26] :lparen [113 22] :rparen [113 29]}} (^{:go/pos {:dot [113 16] :name-pos [113 17] :x-pos [113 13]}} idl/Build (spread ^{:go/pos {:name-pos [113 23]}} all))]
+          ^{:go/pos {:if [114 3] :lbrace [114 17] :rbrace [116 3]}} (when ^{:go/apos {2 [114 13]} :go/pos {:op-pos [114 10]}} (!= ^{:go/pos {:name-pos [114 6]}} err nil)
+            ^{:go/pos {:lparen [115 9] :rparen [115 41]}} (^{:go/pos {:name-pos [115 4]}} panic ^{:go/apos {1 [115 10]} :go/pos {:op-pos [115 28]}} (+ "page: the IDL: " ^{:go/pos {:dot [115 33] :lparen [115 39] :name-pos [115 34] :rparen [115 40]}} (.Error ^{:go/pos {:name-pos [115 30]}} err))))
+
+          ^{:go/pos {:if [117 3] :lbrace [117 37] :rbrace [119 3]}} (when [^{:go/pos {:name-pos [117 6] :tok-pos [117 8]}} u ^{:go/pos {:dot [117 12] :lparen [117 22] :name-pos [117 13] :rparen [117 23]}} (.Undefined ^{:go/pos {:name-pos [117 11]}} t)] ^{:go/apos {2 [117 35]} :go/pos {:op-pos [117 33]}} (> ^{:go/pos {:lparen [117 29] :rparen [117 31]}} (^{:go/pos {:name-pos [117 26]}} len ^{:go/pos {:name-pos [117 30]}} u) 0)
+            ^{:go/pos {:lparen [118 9] :rparen [118 84]}} (^{:go/pos {:name-pos [118 4]}} panic ^{:go/apos {1 [118 10]} :go/pos {:op-pos [118 62]}} (+ "page: the IDL names what neither source defines: " ^{:go/apos {2 [118 80]} :go/pos {:lparen [118 76] :rparen [118 83]}} (^{:go/pos {:dot [118 71] :name-pos [118 72] :x-pos [118 64]}} strings/Join ^{:go/pos {:name-pos [118 77]}} u " "))))
+
+          ^{:go/pos {:for [120 3] :lbrace [120 29] :range [120 15] :rbrace [129 3] :tok-pos [120 12]}} (range [^{:go/pos {:name-pos [120 7]}} k ^{:go/pos {:name-pos [120 10]}} v ^{:go/pos {:name-pos [120 21]}} answers]
+            (let [^{:go/pos {:tok-pos [121 18]}} (values ^{:go/pos {:name-pos [121 4]}} kind ^{:go/pos {:name-pos [121 10]}} name ^{:go/pos {:name-pos [121 16]}} _) ^{:go/apos {2 [121 36]} :go/pos {:lparen [121 32] :rparen [121 39]}} (^{:go/pos {:dot [121 28] :name-pos [121 29] :x-pos [121 21]}} strings/Cut ^{:go/pos {:name-pos [121 33]}} k ".")
+                ^{:go/pos {:name-pos [122 4] :tok-pos [122 8]}} ops ^{:go/pos {:dot [122 12] :lparen [122 15] :name-pos [122 13] :rparen [122 26]}} (.Op ^{:go/pos {:name-pos [122 11]}} t ^{:go/pos {:name-pos [122 16]}} kind ^{:go/pos {:name-pos [122 22]}} name)]
+              ^{:go/pos {:if [123 4] :lbrace [123 21] :rbrace [125 4]}} (when ^{:go/apos {2 [123 19]} :go/pos {:op-pos [123 16]}} (== ^{:go/pos {:lparen [123 10] :rparen [123 14]}} (^{:go/pos {:name-pos [123 7]}} len ^{:go/pos {:name-pos [123 11]}} ops) 0)
+                ^{:go/pos {:lparen [124 10] :rparen [124 61]}} (^{:go/pos {:name-pos [124 5]}} panic ^{:go/apos {1 [124 11] 3 [124 40]} :go/ops [[124 34] [124 38]] :go/pos {:op-pos [124 38]}} (+ "page: an answer for " ^{:go/pos {:name-pos [124 36]}} k ", no such operation")))
+
+              ^{:go/pos {:if [126 4] :lbrace [126 83] :rbrace [128 4]}} (when [^{:go/pos {:tok-pos [126 13]}} (values ^{:go/pos {:name-pos [126 7]}} e ^{:go/pos {:name-pos [126 10]}} ok) ^{:go/pos {:lbrack [126 23] :rbrack [126 51]}} (aget ^{:go/pos {:dot [126 17] :name-pos [126 18]}} (.-Enums ^{:go/pos {:name-pos [126 16]}} t) ^{:go/pos {:dot [126 46] :name-pos [126 47]}} (.-Name ^{:go/pos {:dot [126 25] :lparen [126 33] :name-pos [126 26] :rparen [126 45]}} (.Resolve ^{:go/pos {:name-pos [126 24]}} t ^{:go/pos {:dot [126 40] :name-pos [126 41]}} (.-Type ^{:go/apos {2 [126 38]} :go/pos {:lbrack [126 37] :rbrack [126 39]}} (aget ^{:go/pos {:name-pos [126 34]}} ops 0)))))] ^{:go/pos {:op-pos [126 57]}} (and ^{:go/pos {:name-pos [126 54]}} ok ^{:go/pos {:op-pos [126 60]}} (not ^{:go/pos {:lparen [126 69] :rparen [126 81]}} (^{:go/pos {:name-pos [126 61]}} contains ^{:go/pos {:dot [126 71] :name-pos [126 72]}} (.-Values ^{:go/pos {:name-pos [126 70]}} e) ^{:go/pos {:name-pos [126 80]}} v)))
+                ^{:go/pos {:lparen [127 10] :rparen [127 86]}} (^{:go/pos {:name-pos [127 5]}} panic ^{:go/apos {1 [127 11] 3 [127 52] 5 [127 65]} :go/ops [[127 31] [127 50] [127 59] [127 63] [127 78]] :go/pos {:op-pos [127 78]}} (+ "page: the answer " ^{:go/pos {:lparen [127 46] :rparen [127 48]}} (^{:go/pos {:dot [127 40] :name-pos [127 41] :x-pos [127 33]}} strconv/Quote ^{:go/pos {:name-pos [127 47]}} v) " of " ^{:go/pos {:name-pos [127 61]}} k " is not a " ^{:go/pos {:dot [127 81] :name-pos [127 82]}} (.-Name ^{:go/pos {:name-pos [127 80]}} e))))))
+
+
+          ^{:go/pos {:tok-pos [130 12]}} (set! ^{:go/pos {:name-pos [130 3]}} theTable ^{:go/pos {:name-pos [130 14]}} t)))))
+
+  ^{:go/pos {:name-pos [132 9]}} theTable)
+
+
+^{:go/apos {4 [141 9]} :go/pos {:func [135 1] :lbrace [135 43] :rbrace [142 1] :return [141 2]}} (go/func ^{:go/pos {:name-pos [135 6]}} contains ^{:tag ^{:go/pos {:name-pos [135 38]}} bool :go/pos {:closing [135 36] :opening [135 14]}} [^{:tag ^{:go/pos {:lbrack [135 18]}} (slice ^{:go/pos {:name-pos [135 20]}} string) :go/pos {:name-pos [135 15]}} xs ^{:tag ^{:go/pos {:name-pos [135 30]}} string :go/pos {:name-pos [135 28]}} x]
+  ^{:go/pos {:for [136 2] :lbrace [136 23] :range [136 14] :rbrace [140 2] :tok-pos [136 11]}} (range [^{:go/pos {:name-pos [136 6]}} _ ^{:go/pos {:name-pos [136 9]}} y ^{:go/pos {:name-pos [136 20]}} xs]
+    ^{:go/pos {:if [137 3] :lbrace [137 13] :rbrace [139 3]}} (when ^{:go/pos {:op-pos [137 8]}} (== ^{:go/pos {:name-pos [137 6]}} y ^{:go/pos {:name-pos [137 11]}} x)
+      ^{:go/apos {1 [138 11]} :go/pos {:return [138 4]}} (return true)))
+
+
+  false)
+
+
+
+
+^{:go/pos {:doc [144 1] :tok-pos [146 1]}} (go/var ^{:doc "anyMember: the kinds outside the IDL whose every member is recorded, returning undefined (the 2D context and an\nHTMLElement: recorded, not drawn or laid out)\n" :go/pos {:name-pos [146 5]}} anyMember ^{:go/pos {:lbrace [146 32] :rbrace [146 86]}} (lit ^{:go/pos {:map [146 17]}} (map ^{:go/pos {:name-pos [146 21]}} string ^{:go/pos {:name-pos [146 28]}} bool) ^{:go/apos {0 [146 33] 1 [146 61]} :go/pos {:colon [146 59]}} ["CanvasRenderingContext2D" true] ^{:go/apos {0 [146 67] 1 [146 82]} :go/pos {:colon [146 80]}} ["HTMLElement" true]))
+
+
+
+^{:go/pos {:doc [148 1] :tok-pos [150 1]}} (go/var ^{:doc "answers: what an operation returns where its IDL type is neither undefined, an interface nor a promise of one (the world's\nchoice, checked against the type when the table is read)\n" :go/pos {:name-pos [150 5]}} answers ^{:go/pos {:lbrace [150 32] :rbrace [150 77]}} (lit ^{:go/pos {:map [150 15]}} (map ^{:go/pos {:name-pos [150 19]}} string ^{:go/pos {:name-pos [150 26]}} string) ^{:go/apos {0 [150 33] 1 [150 65]} :go/pos {:colon [150 63]}} ["GPU.getPreferredCanvasFormat" "bgra8unorm"]))
+
+
+
+^{:go/pos {:doc [152 1] :tok-pos [154 1]}} (go/var ^{:doc "notMembers: the names a fake reads as an ordinary object would, never recorded: what promise resolution, conversions and\nthe console read of any object.\n" :go/pos {:name-pos [154 5]}} notMembers ^{:go/pos {:lbrace [154 33] :rbrace [155 24]}} (lit ^{:go/pos {:map [154 18]}} (map ^{:go/pos {:name-pos [154 22]}} string ^{:go/pos {:name-pos [154 29]}} bool) ^{:go/apos {0 [154 34] 1 [154 42]} :go/pos {:colon [154 40]}} ["then" true] ^{:go/apos {0 [154 48] 1 [154 63]} :go/pos {:colon [154 61]}} ["constructor" true] ^{:go/apos {0 [154 69] 1 [154 81]} :go/pos {:colon [154 79]}} ["toString" true] ^{:go/apos {0 [154 87] 1 [154 98]} :go/pos {:colon [154 96]}} ["valueOf" true] ^{:go/apos {0 [154 104] 1 [154 114]} :go/pos {:colon [154 112]}} ["toJSON" true]
+    ^{:go/apos {0 [155 2] 1 [155 20]} :go/pos {:colon [155 18]}} ["hasOwnProperty" true]))
+
+
+
+^{:go/pos {:doc [157 1] :func [159 1] :lbrace [159 41] :rbrace [181 1] :return [180 2]}} (go/func ^{:go/pos {:name-pos [159 6]}} fakeAttrs "fakeAttrs is the readonly attributes a fake of the kind is made with, in the IDL's order: [name, kind] with kind an\ninterface (a new fake of it) or \"pending\" (a promise that never settles: GPUDevice's lost)\n" ^{:tag ^{:go/pos {:lbrack [159 29]}} (slice ^{:go/apos {1 [159 32]} :go/pos {:lbrack [159 31]}} (array 2 ^{:go/pos {:name-pos [159 34]}} string)) :go/pos {:closing [159 27] :opening [159 15]}} [^{:tag ^{:go/pos {:name-pos [159 21]}} string :go/pos {:name-pos [159 16]}} kind]
+  (let [^{:go/pos {:name-pos [160 2] :tok-pos [160 4]}} t ^{:go/pos {:lparen [160 12] :rparen [160 13]}} (^{:go/pos {:name-pos [160 7]}} Table)]
+    ^{:go/pos {:if [161 2] :lbrace [161 21] :rbrace [163 2]}} (when ^{:go/pos {:op-pos [161 5]}} (not ^{:go/pos {:lbrack [161 14] :rbrack [161 19]}} (aget ^{:go/pos {:name-pos [161 6]}} gpuKinds ^{:go/pos {:name-pos [161 15]}} kind))
+      ^{:go/apos {1 [162 10]} :go/pos {:return [162 3]}} (return nil))
+
+    (let [^{:tag ^{:go/pos {:lbrack [164 10]}} (slice ^{:go/apos {1 [164 13]} :go/pos {:lbrack [164 12]}} (array 2 ^{:go/pos {:name-pos [164 15]}} string)) :go/pos {:name-pos [164 6] :tok-pos [164 2]}} out (zero ^{:go/pos {:lbrack [164 10]}} (slice ^{:go/apos {1 [164 13]} :go/pos {:lbrack [164 12]}} (array 2 ^{:go/pos {:name-pos [164 15]}} string)))
+        ^{:go/pos {:name-pos [165 2] :tok-pos [165 8]}} chain ^{:go/pos {:dot [165 12] :lparen [165 18] :name-pos [165 13] :rparen [165 23]}} (.Chain ^{:go/pos {:name-pos [165 11]}} t ^{:go/pos {:name-pos [165 19]}} kind)]
+      ^{:go/pos {:for [166 2] :lbrace [166 39] :rbrace [179 2]}} (for [^{:go/pos {:name-pos [166 6] :tok-pos [166 8]}} i ^{:go/apos {2 [166 24]} :go/pos {:op-pos [166 22]}} (- ^{:go/pos {:lparen [166 14] :rparen [166 20]}} (^{:go/pos {:name-pos [166 11]}} len ^{:go/pos {:name-pos [166 15]}} chain) 1)] ^{:go/apos {2 [166 32]} :go/pos {:op-pos [166 29]}} (>= ^{:go/pos {:name-pos [166 27]}} i 0) ^{:go/pos {:tok-pos [166 36]}} (dec! ^{:go/pos {:name-pos [166 35]}} i)
+        ^{:go/pos {:for [167 3] :lbrace [167 52] :range [167 15] :rbrace [178 3] :tok-pos [167 12]}} (range [^{:go/pos {:name-pos [167 7]}} _ ^{:go/pos {:name-pos [167 10]}} m ^{:go/pos {:dot [167 43] :name-pos [167 44]}} (.-Members ^{:go/pos {:lbrack [167 33] :rbrack [167 42]}} (aget ^{:go/pos {:dot [167 22] :name-pos [167 23]}} (.-Interfaces ^{:go/pos {:name-pos [167 21]}} t) ^{:go/pos {:lbrack [167 39] :rbrack [167 41]}} (aget ^{:go/pos {:name-pos [167 34]}} chain ^{:go/pos {:name-pos [167 40]}} i)))]
+          ^{:go/pos {:if [168 4] :lbrace [168 56] :rbrace [170 4]}} (when ^{:go/ops [[168 29] [168 44]] :go/pos {:op-pos [168 44]}} (or ^{:go/apos {2 [168 17]} :go/pos {:op-pos [168 14]}} (!= ^{:go/pos {:dot [168 8] :name-pos [168 9]}} (.-Kind ^{:go/pos {:name-pos [168 7]}} m) "attribute") ^{:go/pos {:op-pos [168 32]}} (not ^{:go/pos {:dot [168 34] :name-pos [168 35]}} (.-Readonly ^{:go/pos {:name-pos [168 33]}} m)) ^{:go/pos {:dot [168 48] :name-pos [168 49]}} (.-Static ^{:go/pos {:name-pos [168 47]}} m))
+            ^{:go/pos {:tok-pos [169 5]}} (continue))
+
+          (let [^{:go/pos {:name-pos [171 4] :tok-pos [171 7]}} ty ^{:go/pos {:dot [171 11] :lparen [171 19] :name-pos [171 12] :rparen [171 26]}} (.Resolve ^{:go/pos {:name-pos [171 10]}} t ^{:go/pos {:dot [171 21] :name-pos [171 22]}} (.-Type ^{:go/pos {:name-pos [171 20]}} m))]
+            ^{:go/pos {:lbrace [172 11] :rbrace [177 4] :switch [172 4]}} (switch
+              ^{:go/pos {:case [173 4] :colon [173 29]}} (case [^{:go/apos {2 [173 20]} :go/pos {:op-pos [173 17]}} (== ^{:go/pos {:dot [173 11] :name-pos [173 12]}} (.-Name ^{:go/pos {:name-pos [173 9]}} ty) "Promise")]
+                ^{:go/pos {:tok-pos [174 9]}} (set! ^{:go/pos {:name-pos [174 5]}} out ^{:go/pos {:lparen [174 17] :rparen [174 51]}} (^{:go/pos {:name-pos [174 11]}} append ^{:go/pos {:name-pos [174 18]}} out ^{:go/apos {3 [174 41]} :go/pos {:lbrace [174 32] :rbrace [174 50]}} (lit ^{:go/apos {1 [174 24]} :go/pos {:lbrack [174 23]}} (array 2 ^{:go/pos {:name-pos [174 26]}} string) ^{:go/pos {:dot [174 34] :name-pos [174 35]}} (.-Name ^{:go/pos {:name-pos [174 33]}} m) "pending"))))
+              ^{:go/pos {:case [175 4] :colon [175 26]}} (case [^{:go/pos {:lbrack [175 17] :rbrack [175 25]}} (aget ^{:go/pos {:name-pos [175 9]}} gpuKinds ^{:go/pos {:dot [175 20] :name-pos [175 21]}} (.-Name ^{:go/pos {:name-pos [175 18]}} ty))]
+                ^{:go/pos {:tok-pos [176 9]}} (set! ^{:go/pos {:name-pos [176 5]}} out ^{:go/pos {:lparen [176 17] :rparen [176 49]}} (^{:go/pos {:name-pos [176 11]}} append ^{:go/pos {:name-pos [176 18]}} out ^{:go/pos {:lbrace [176 32] :rbrace [176 48]}} (lit ^{:go/apos {1 [176 24]} :go/pos {:lbrack [176 23]}} (array 2 ^{:go/pos {:name-pos [176 26]}} string) ^{:go/pos {:dot [176 34] :name-pos [176 35]}} (.-Name ^{:go/pos {:name-pos [176 33]}} m) ^{:go/pos {:dot [176 43] :name-pos [176 44]}} (.-Name ^{:go/pos {:name-pos [176 41]}} ty)))))))))
+
+
+
+      ^{:go/pos {:name-pos [180 9]}} out)))
+
+
+
+^{:go/pos {:doc [183 1] :func [184 1] :lbrace [184 37] :rbrace [200 1]}} (go/method ^{:go/pos {:name-pos [184 17]}} installNamespaces "installNamespaces defines WebGPU's namespaces (the flags) on the window, each a frozen object of its constants.\n" ^{:go/pos {:closing [184 35] :opening [184 34] :recv-closing [184 15] :recv-opening [184 6]}} [^{:tag ^{:go/pos {:star [184 9]}} (* ^{:go/pos {:name-pos [184 10]}} World) :go/pos {:name-pos [184 7]}} w]
+  (let [^{:go/pos {:name-pos [185 2] :tok-pos [185 4]}} t ^{:go/pos {:lparen [185 12] :rparen [185 13]}} (^{:go/pos {:name-pos [185 7]}} Table)]
+    ^{:go/pos {:for [186 2] :lbrace [186 27] :range [186 14] :rbrace [199 2] :tok-pos [186 11]}} (range [^{:go/pos {:name-pos [186 6]}} _ ^{:go/pos {:name-pos [186 9]}} d ^{:go/pos {:dot [186 21] :name-pos [186 22]}} (.-Defs ^{:go/pos {:name-pos [186 20]}} t)]
+      ^{:go/pos {:if [187 3] :lbrace [187 41] :rbrace [189 3]}} (when ^{:go/pos {:op-pos [187 28]}} (or ^{:go/apos {2 [187 16]} :go/pos {:op-pos [187 13]}} (!= ^{:go/pos {:dot [187 7] :name-pos [187 8]}} (.-Kind ^{:go/pos {:name-pos [187 6]}} d) "namespace") ^{:go/pos {:dot [187 32] :name-pos [187 33]}} (.-Partial ^{:go/pos {:name-pos [187 31]}} d))
+        ^{:go/pos {:tok-pos [188 4]}} (continue))
+
+      (let [^{:go/pos {:name-pos [190 3] :tok-pos [190 5]}} o ^{:go/pos {:dot [190 9] :lparen [190 16] :name-pos [190 10] :rparen [190 17]}} (.Object ^{:go/pos {:name-pos [190 8]}} w)]
+        ^{:go/pos {:for [191 3] :lbrace [191 50] :range [191 15] :rbrace [196 3] :tok-pos [191 12]}} (range [^{:go/pos {:name-pos [191 7]}} _ ^{:go/pos {:name-pos [191 10]}} m ^{:go/pos {:dot [191 41] :name-pos [191 42]}} (.-Members ^{:go/pos {:lbrack [191 33] :rbrack [191 40]}} (aget ^{:go/pos {:dot [191 22] :name-pos [191 23]}} (.-Namespaces ^{:go/pos {:name-pos [191 21]}} t) ^{:go/pos {:dot [191 35] :name-pos [191 36]}} (.-Name ^{:go/pos {:name-pos [191 34]}} d)))]
+          ^{:go/pos {:if [192 4] :lbrace [192 25] :rbrace [194 4]}} (when ^{:go/apos {2 [192 17]} :go/pos {:op-pos [192 14]}} (!= ^{:go/pos {:dot [192 8] :name-pos [192 9]}} (.-Kind ^{:go/pos {:name-pos [192 7]}} m) "const")
+            ^{:go/pos {:tok-pos [193 5]}} (continue))
+
+          ^{:go/pos {:lparen [195 25] :rparen [195 72]}} (^{:go/pos {:dot [195 6] :name-pos [195 7] :x-pos [195 4]}} rt/CreateDataProperty ^{:go/pos {:dot [195 27] :name-pos [195 28]}} (.-ag ^{:go/pos {:name-pos [195 26]}} w) ^{:go/pos {:name-pos [195 32]}} o ^{:go/pos {:lparen [195 43] :rparen [195 50]}} (^{:go/pos {:dot [195 37] :name-pos [195 38] :x-pos [195 35]}} rt/KeyOf ^{:go/pos {:dot [195 45] :name-pos [195 46]}} (.-Name ^{:go/pos {:name-pos [195 44]}} m)) ^{:go/pos {:lparen [195 63] :rparen [195 71]}} (^{:go/pos {:name-pos [195 53]}} constValue ^{:go/pos {:dot [195 65] :name-pos [195 66]}} (.-Value ^{:go/pos {:name-pos [195 64]}} m))))
+
+        ^{:go/pos {:lparen [197 23] :rparen [197 42]}} (^{:go/pos {:dot [197 5] :name-pos [197 6] :x-pos [197 3]}} rt/SetIntegrityLevel ^{:go/pos {:dot [197 25] :name-pos [197 26]}} (.-ag ^{:go/pos {:name-pos [197 24]}} w) ^{:go/pos {:name-pos [197 30]}} o ^{:go/pos {:dot [197 35] :name-pos [197 36] :x-pos [197 33]}} rt/Frozen)
+        ^{:go/pos {:dot [198 4] :lparen [198 11] :name-pos [198 5] :rparen [198 21]}} (.Global ^{:go/pos {:name-pos [198 3]}} w ^{:go/pos {:dot [198 13] :name-pos [198 14]}} (.-Name ^{:go/pos {:name-pos [198 12]}} d) ^{:go/pos {:name-pos [198 20]}} o)))))
+
+
+
+
+^{:go/pos {:doc [202 1] :func [203 1] :lbrace [203 40] :rbrace [232 1] :return [231 2]}} (go/func ^{:go/pos {:name-pos [203 6]}} constValue "constValue is an IDL constant's value (§2.5.1: an integer token in decimal, hexadecimal or octal)\n" ^{:tag ^{:go/pos {:dot [203 33] :name-pos [203 34] :x-pos [203 31]}} rt/Value :go/pos {:closing [203 29] :opening [203 16]}} [^{:tag ^{:go/pos {:star [203 19]}} (* ^{:go/pos {:dot [203 23] :name-pos [203 24] :x-pos [203 20]}} idl/Value) :go/pos {:name-pos [203 17]}} v]
+  ^{:go/pos {:lbrace [204 16] :rbrace [229 2] :switch [204 2]}} (switch ^{:go/pos {:dot [204 10] :name-pos [204 11]}} (.-Kind ^{:go/pos {:name-pos [204 9]}} v)
+    ^{:go/pos {:case [205 2] :colon [205 16]}} (case ^{:go/apos {0 [205 7]}} ["boolean"]
+      ^{:go/pos {:return [206 3]}} (return ^{:go/apos {2 [206 20]} :go/pos {:op-pos [206 17]}} (== ^{:go/pos {:dot [206 11] :name-pos [206 12]}} (.-Text ^{:go/pos {:name-pos [206 10]}} v) "true")))
+    ^{:go/pos {:case [207 2] :colon [207 16]}} (case ^{:go/apos {0 [207 7]}} ["integer"]
+      (let [^{:go/pos {:tok-pos [208 10]}} (values ^{:go/pos {:name-pos [208 3]}} s ^{:go/pos {:name-pos [208 6]}} neg) ^{:go/apos {2 [208 21]}} (values ^{:go/pos {:dot [208 14] :name-pos [208 15]}} (.-Text ^{:go/pos {:name-pos [208 13]}} v) false)]
+        ^{:go/pos {:if [209 3] :lbrace [209 32] :rbrace [211 3]}} (when ^{:go/apos {2 [209 27]} :go/pos {:lparen [209 23] :rparen [209 30]}} (^{:go/pos {:dot [209 13] :name-pos [209 14] :x-pos [209 6]}} strings/HasPrefix ^{:go/pos {:name-pos [209 24]}} s "-")
+          ^{:go/pos {:tok-pos [210 11]}} (set! (values ^{:go/pos {:name-pos [210 4]}} s ^{:go/pos {:name-pos [210 7]}} neg) ^{:go/apos {2 [210 20]}} (values ^{:go/apos {2 [210 15]} :go/pos {:lbrack [210 14] :rbrack [210 17]}} (subslice ^{:go/pos {:name-pos [210 13]}} s 1) true)))
+
+        (let [^{:tag ^{:go/pos {:name-pos [212 9]}} int64 :go/pos {:name-pos [212 7] :tok-pos [212 3]}} n (zero ^{:go/pos {:name-pos [212 9]}} int64)
+            ^{:tag ^{:go/pos {:name-pos [213 11]}} error :go/pos {:name-pos [213 7] :tok-pos [213 3]}} err (zero ^{:go/pos {:name-pos [213 11]}} error)]
+          ^{:go/pos {:lbrace [214 10] :rbrace [221 3] :switch [214 3]}} (switch
+            ^{:go/pos {:case [215 3] :colon [215 64]}} (case [^{:go/pos {:op-pos [215 35]}} (or ^{:go/apos {2 [215 29]} :go/pos {:lparen [215 25] :rparen [215 33]}} (^{:go/pos {:dot [215 15] :name-pos [215 16] :x-pos [215 8]}} strings/HasPrefix ^{:go/pos {:name-pos [215 26]}} s "0x") ^{:go/apos {2 [215 59]} :go/pos {:lparen [215 55] :rparen [215 63]}} (^{:go/pos {:dot [215 45] :name-pos [215 46] :x-pos [215 38]}} strings/HasPrefix ^{:go/pos {:name-pos [215 56]}} s "0X"))]
+              ^{:go/pos {:tok-pos [216 11]}} (set! (values ^{:go/pos {:name-pos [216 4]}} n ^{:go/pos {:name-pos [216 7]}} err) ^{:go/apos {2 [216 37] 3 [216 41]} :go/pos {:lparen [216 29] :rparen [216 43]}} (^{:go/pos {:dot [216 20] :name-pos [216 21] :x-pos [216 13]}} strconv/ParseInt ^{:go/apos {2 [216 32]} :go/pos {:lbrack [216 31] :rbrack [216 34]}} (subslice ^{:go/pos {:name-pos [216 30]}} s 2) 16 64)))
+            ^{:go/pos {:case [217 3] :colon [217 33]}} (case [^{:go/pos {:op-pos [217 19]}} (and ^{:go/apos {2 [217 17]} :go/pos {:op-pos [217 15]}} (> ^{:go/pos {:lparen [217 11] :rparen [217 13]}} (^{:go/pos {:name-pos [217 8]}} len ^{:go/pos {:name-pos [217 12]}} s) 1) ^{:go/apos {2 [217 30]} :go/pos {:op-pos [217 27]}} (== ^{:go/apos {2 [217 24]} :go/pos {:lbrack [217 23] :rbrack [217 25]}} (aget ^{:go/pos {:name-pos [217 22]}} s 0) \0))]
+              ^{:go/pos {:tok-pos [218 11]}} (set! (values ^{:go/pos {:name-pos [218 4]}} n ^{:go/pos {:name-pos [218 7]}} err) ^{:go/apos {2 [218 37] 3 [218 40]} :go/pos {:lparen [218 29] :rparen [218 42]}} (^{:go/pos {:dot [218 20] :name-pos [218 21] :x-pos [218 13]}} strconv/ParseInt ^{:go/apos {2 [218 32]} :go/pos {:lbrack [218 31] :rbrack [218 34]}} (subslice ^{:go/pos {:name-pos [218 30]}} s 1) 8 64)))
+            ^{:go/pos {:case [219 3] :colon [219 10]}} (default
+              ^{:go/pos {:tok-pos [220 11]}} (set! (values ^{:go/pos {:name-pos [220 4]}} n ^{:go/pos {:name-pos [220 7]}} err) ^{:go/apos {2 [220 33] 3 [220 37]} :go/pos {:lparen [220 29] :rparen [220 39]}} (^{:go/pos {:dot [220 20] :name-pos [220 21] :x-pos [220 13]}} strconv/ParseInt ^{:go/pos {:name-pos [220 30]}} s 10 64))))
+
+          ^{:go/pos {:if [222 3] :lbrace [222 17] :rbrace [224 3]}} (when ^{:go/apos {2 [222 13]} :go/pos {:op-pos [222 10]}} (!= ^{:go/pos {:name-pos [222 6]}} err nil)
+            ^{:go/pos {:lparen [223 9] :rparen [223 46]}} (^{:go/pos {:name-pos [223 4]}} panic ^{:go/apos {1 [223 10]} :go/pos {:op-pos [223 38]}} (+ "page: the IDL's constant " ^{:go/pos {:dot [223 41] :name-pos [223 42]}} (.-Text ^{:go/pos {:name-pos [223 40]}} v))))
+
+          ^{:go/pos {:if [225 3] :lbrace [225 10] :rbrace [227 3]}} (when ^{:go/pos {:name-pos [225 6]}} neg
+            ^{:go/pos {:tok-pos [226 6]}} (set! ^{:go/pos {:name-pos [226 4]}} n ^{:go/pos {:op-pos [226 8]}} (- ^{:go/pos {:name-pos [226 9]}} n)))
+
+          ^{:go/pos {:return [228 3]}} (return ^{:go/pos {:lparen [228 17] :rparen [228 19]}} (conv ^{:go/pos {:name-pos [228 10]}} float64 ^{:go/pos {:name-pos [228 18]}} n))))))
+
+  (let [^{:go/pos {:tok-pos [230 7]}} (values ^{:go/pos {:name-pos [230 2]}} f ^{:go/pos {:name-pos [230 5]}} _) ^{:go/apos {2 [230 37]} :go/pos {:lparen [230 28] :rparen [230 39]}} (^{:go/pos {:dot [230 17] :name-pos [230 18] :x-pos [230 10]}} strconv/ParseFloat ^{:go/pos {:dot [230 30] :name-pos [230 31]}} (.-Text ^{:go/pos {:name-pos [230 29]}} v) 64)]
+    ^{:go/pos {:name-pos [231 9]}} f))
+
+
+
+
+^{:go/pos {:doc [234 1] :func [236 1] :lbrace [236 42] :rbrace [241 1]}} (go/method ^{:go/pos {:name-pos [236 17]}} count "count adds one to the census's line (the IDL's members a run reached: `op I.name`, `attr I.name`, `member D.name`,\n`enum E.\"value\"`)\n" ^{:go/pos {:closing [236 40] :opening [236 22] :recv-closing [236 15] :recv-opening [236 6]}} [^{:tag ^{:go/pos {:star [236 9]}} (* ^{:go/pos {:name-pos [236 10]}} World) :go/pos {:name-pos [236 7]}} w ^{:tag ^{:go/pos {:name-pos [236 34]}} string :go/pos {:name-pos [236 23]}} kind ^{:tag ^{:go/pos {:name-pos [236 34]}} string :go/pos {:name-pos [236 29]}} name]
+  ^{:go/pos {:if [237 2] :lbrace [237 21] :rbrace [239 2]}} (when ^{:go/apos {2 [237 17]} :go/pos {:op-pos [237 14]}} (== ^{:go/pos {:dot [237 6] :name-pos [237 7]}} (.-census ^{:go/pos {:name-pos [237 5]}} w) nil)
+    ^{:go/pos {:tok-pos [238 12]}} (set! ^{:go/pos {:dot [238 4] :name-pos [238 5]}} (.-census ^{:go/pos {:name-pos [238 3]}} w) ^{:go/pos {:lbrace [238 28] :rbrace [238 29]}} (lit ^{:go/pos {:map [238 14]}} (map ^{:go/pos {:name-pos [238 18]}} string ^{:go/pos {:name-pos [238 25]}} int))))
+
+  ^{:go/pos {:tok-pos [240 26]}} (inc! ^{:go/pos {:lbrack [240 10] :rbrack [240 25]}} (aget ^{:go/pos {:dot [240 3] :name-pos [240 4]}} (.-census ^{:go/pos {:name-pos [240 2]}} w) ^{:go/apos {2 [240 16]} :go/ops [[240 15] [240 20]] :go/pos {:op-pos [240 20]}} (+ ^{:go/pos {:name-pos [240 11]}} kind "\t" ^{:go/pos {:name-pos [240 21]}} name))))
+
+
+
+^{:go/pos {:doc [243 1] :func [244 1] :lbrace [244 35] :rbrace [251 1] :return [250 2]}} (go/method ^{:go/pos {:name-pos [244 17]}} Census "Census is the run's census, a line `KIND\\tNAME\\tCOUNT` each, sorted.\n" ^{:tag ^{:go/pos {:lbrack [244 26]}} (slice ^{:go/pos {:name-pos [244 28]}} string) :go/pos {:closing [244 24] :opening [244 23] :recv-closing [244 15] :recv-opening [244 6]}} [^{:tag ^{:go/pos {:star [244 9]}} (* ^{:go/pos {:name-pos [244 10]}} World) :go/pos {:name-pos [244 7]}} w]
+  (let [^{:tag ^{:go/pos {:lbrack [245 10]}} (slice ^{:go/pos {:name-pos [245 12]}} string) :go/pos {:name-pos [245 6] :tok-pos [245 2]}} out (zero ^{:go/pos {:lbrack [245 10]}} (slice ^{:go/pos {:name-pos [245 12]}} string))]
+    ^{:go/pos {:for [246 2] :lbrace [246 29] :range [246 14] :rbrace [248 2] :tok-pos [246 11]}} (range [^{:go/pos {:name-pos [246 6]}} k ^{:go/pos {:name-pos [246 9]}} n ^{:go/pos {:dot [246 21] :name-pos [246 22]}} (.-census ^{:go/pos {:name-pos [246 20]}} w)]
+      ^{:go/pos {:tok-pos [247 7]}} (set! ^{:go/pos {:name-pos [247 3]}} out ^{:go/pos {:lparen [247 15] :rparen [247 43]}} (^{:go/pos {:name-pos [247 9]}} append ^{:go/pos {:name-pos [247 16]}} out ^{:go/apos {2 [247 23]} :go/ops [[247 22] [247 27]] :go/pos {:op-pos [247 27]}} (+ ^{:go/pos {:name-pos [247 21]}} k "\t" ^{:go/pos {:lparen [247 40] :rparen [247 42]}} (^{:go/pos {:dot [247 35] :name-pos [247 36] :x-pos [247 28]}} strconv/Itoa ^{:go/pos {:name-pos [247 41]}} n)))))
+
+    ^{:go/pos {:lparen [249 14] :rparen [249 18]}} (^{:go/pos {:dot [249 6] :name-pos [249 7] :x-pos [249 2]}} sort/Strings ^{:go/pos {:name-pos [249 15]}} out)
+    ^{:go/pos {:name-pos [250 9]}} out))
+
+
+
+^{:go/pos {:doc [253 1] :func [254 1] :lbrace [254 65] :rbrace [261 1] :return [260 2]}} (go/func ^{:go/pos {:name-pos [254 6]}} declaring "declaring is the interface of the kind's chain that declares the operation or attribute\n" ^{:tag ^{:go/pos {:name-pos [254 58]}} string :go/pos {:closing [254 56] :opening [254 15]}} [^{:tag ^{:go/pos {:star [254 18]}} (* ^{:go/pos {:dot [254 22] :name-pos [254 23] :x-pos [254 19]}} idl/Table) :go/pos {:name-pos [254 16]}} t ^{:tag ^{:go/pos {:name-pos [254 41]}} string :go/pos {:name-pos [254 30]}} kind ^{:tag ^{:go/pos {:name-pos [254 41]}} string :go/pos {:name-pos [254 36]}} name ^{:tag ^{:go/pos {:name-pos [254 52]}} bool :go/pos {:name-pos [254 49]}} op]
+  ^{:go/pos {:for [255 2] :lbrace [255 34] :range [255 14] :rbrace [259 2] :tok-pos [255 11]}} (range [^{:go/pos {:name-pos [255 6]}} _ ^{:go/pos {:name-pos [255 9]}} n ^{:go/pos {:dot [255 21] :lparen [255 27] :name-pos [255 22] :rparen [255 32]}} (.Chain ^{:go/pos {:name-pos [255 20]}} t ^{:go/pos {:name-pos [255 28]}} kind)]
+    ^{:go/pos {:if [256 3] :lbrace [256 92] :rbrace [258 3]}} (when ^{:go/pos {:op-pos [256 47]}} (or ^{:go/pos {:op-pos [256 9]}} (and ^{:go/pos {:name-pos [256 6]}} op ^{:go/apos {2 [256 45]} :go/pos {:op-pos [256 43]}} (> ^{:go/pos {:lparen [256 15] :rparen [256 41]}} (^{:go/pos {:name-pos [256 12]}} len ^{:go/pos {:lbrack [256 35] :rbrack [256 40]}} (aget ^{:go/pos {:dot [256 31] :name-pos [256 32]}} (.-Ops ^{:go/pos {:lbrack [256 28] :rbrack [256 30]}} (aget ^{:go/pos {:dot [256 17] :name-pos [256 18]}} (.-Interfaces ^{:go/pos {:name-pos [256 16]}} t) ^{:go/pos {:name-pos [256 29]}} n)) ^{:go/pos {:name-pos [256 36]}} name)) 0)) ^{:go/pos {:op-pos [256 54]}} (and ^{:go/pos {:op-pos [256 50]}} (not ^{:go/pos {:name-pos [256 51]}} op) ^{:go/apos {2 [256 88]} :go/pos {:op-pos [256 85]}} (!= ^{:go/pos {:lbrack [256 78] :rbrack [256 83]}} (aget ^{:go/pos {:dot [256 72] :name-pos [256 73]}} (.-Attrs ^{:go/pos {:lbrack [256 69] :rbrack [256 71]}} (aget ^{:go/pos {:dot [256 58] :name-pos [256 59]}} (.-Interfaces ^{:go/pos {:name-pos [256 57]}} t) ^{:go/pos {:name-pos [256 70]}} n)) ^{:go/pos {:name-pos [256 79]}} name) nil)))
+      ^{:go/pos {:return [257 4]}} (return ^{:go/pos {:name-pos [257 11]}} n)))
+
+
+  ^{:go/pos {:name-pos [260 9]}} kind)
+
+
+
+
+^{:go/pos {:doc [263 1] :func [265 1] :lbrace [265 25] :rbrace [311 1] :return [310 2]}} (go/func ^{:go/pos {:name-pos [265 6]}} TableText "TableText is the fakes' table as the world reads it: each WebGPU kind's operations, their arguments and results, sorted\n(jsi idl table).\n" ^{:tag ^{:go/pos {:name-pos [265 18]}} string :go/pos {:closing [265 16] :opening [265 15]}} []
+  (let [^{:go/pos {:name-pos [266 2] :tok-pos [266 4]}} t ^{:go/pos {:lparen [266 12] :rparen [266 13]}} (^{:go/pos {:name-pos [266 7]}} Table)
+      ^{:tag ^{:go/pos {:lbrack [267 12]}} (slice ^{:go/pos {:name-pos [267 14]}} string) :go/pos {:name-pos [267 6] :tok-pos [267 2]}} kinds (zero ^{:go/pos {:lbrack [267 12]}} (slice ^{:go/pos {:name-pos [267 14]}} string))]
+    ^{:go/pos {:for [268 2] :lbrace [268 26] :range [268 11] :rbrace [270 2] :tok-pos [268 8]}} (range [^{:go/pos {:name-pos [268 6]}} k ^{:go/pos {:name-pos [268 17]}} gpuKinds]
+      ^{:go/pos {:tok-pos [269 9]}} (set! ^{:go/pos {:name-pos [269 3]}} kinds ^{:go/pos {:lparen [269 17] :rparen [269 26]}} (^{:go/pos {:name-pos [269 11]}} append ^{:go/pos {:name-pos [269 18]}} kinds ^{:go/pos {:name-pos [269 25]}} k)))
+
+    ^{:go/pos {:lparen [271 14] :rparen [271 20]}} (^{:go/pos {:dot [271 6] :name-pos [271 7] :x-pos [271 2]}} sort/Strings ^{:go/pos {:name-pos [271 15]}} kinds)
+    (let [^{:tag ^{:go/pos {:dot [272 15] :name-pos [272 16] :x-pos [272 8]}} strings/Builder :go/pos {:name-pos [272 6] :tok-pos [272 2]}} b (zero ^{:go/pos {:dot [272 15] :name-pos [272 16] :x-pos [272 8]}} strings/Builder)]
+      ^{:go/pos {:for [273 2] :lbrace [273 26] :range [273 14] :rbrace [309 2] :tok-pos [273 11]}} (range [^{:go/pos {:name-pos [273 6]}} _ ^{:go/pos {:name-pos [273 9]}} k ^{:go/pos {:name-pos [273 20]}} kinds]
+        (let [^{:tag ^{:go/pos {:lbrack [274 13]}} (slice ^{:go/pos {:name-pos [274 15]}} string) :go/pos {:name-pos [274 7] :tok-pos [274 3]}} names (zero ^{:go/pos {:lbrack [274 13]}} (slice ^{:go/pos {:name-pos [274 15]}} string))
+            ^{:go/pos {:name-pos [275 3] :tok-pos [275 8]}} seen ^{:go/pos {:lbrace [275 26] :rbrace [275 27]}} (lit ^{:go/pos {:map [275 11]}} (map ^{:go/pos {:name-pos [275 15]}} string ^{:go/pos {:name-pos [275 22]}} bool))]
+          ^{:go/pos {:for [276 3] :lbrace [276 32] :range [276 15] :rbrace [283 3] :tok-pos [276 12]}} (range [^{:go/pos {:name-pos [276 7]}} _ ^{:go/pos {:name-pos [276 10]}} n ^{:go/pos {:dot [276 22] :lparen [276 28] :name-pos [276 23] :rparen [276 30]}} (.Chain ^{:go/pos {:name-pos [276 21]}} t ^{:go/pos {:name-pos [276 29]}} k)]
+            ^{:go/pos {:for [277 4] :lbrace [277 42] :range [277 16] :rbrace [282 4] :tok-pos [277 13]}} (range [^{:go/pos {:name-pos [277 8]}} name ^{:go/pos {:dot [277 37] :name-pos [277 38]}} (.-Ops ^{:go/pos {:lbrack [277 34] :rbrack [277 36]}} (aget ^{:go/pos {:dot [277 23] :name-pos [277 24]}} (.-Interfaces ^{:go/pos {:name-pos [277 22]}} t) ^{:go/pos {:name-pos [277 35]}} n))]
+              ^{:go/pos {:if [278 5] :lbrace [278 20] :rbrace [281 5]}} (when ^{:go/pos {:op-pos [278 8]}} (not ^{:go/pos {:lbrack [278 13] :rbrack [278 18]}} (aget ^{:go/pos {:name-pos [278 9]}} seen ^{:go/pos {:name-pos [278 14]}} name))
+                ^{:go/apos {3 [279 19]} :go/pos {:lbrack [279 10] :rbrack [279 15] :tok-pos [279 17]}} (aset ^{:go/pos {:name-pos [279 6]}} seen ^{:go/pos {:name-pos [279 11]}} name true)
+                ^{:go/pos {:tok-pos [280 12]}} (set! ^{:go/pos {:name-pos [280 6]}} names ^{:go/pos {:lparen [280 20] :rparen [280 32]}} (^{:go/pos {:name-pos [280 14]}} append ^{:go/pos {:name-pos [280 21]}} names ^{:go/pos {:name-pos [280 28]}} name)))))
+
+
+
+          ^{:go/pos {:lparen [284 15] :rparen [284 21]}} (^{:go/pos {:dot [284 7] :name-pos [284 8] :x-pos [284 3]}} sort/Strings ^{:go/pos {:name-pos [284 16]}} names)
+          ^{:go/apos {2 [285 19]} :go/pos {:lparen [285 14] :rparen [285 26]}} (^{:go/pos {:dot [285 6] :name-pos [285 7] :x-pos [285 3]}} fmt/Fprintf ^{:go/pos {:op-pos [285 15]}} (addr ^{:go/pos {:name-pos [285 16]}} b) "%s" ^{:go/pos {:name-pos [285 25]}} k)
+          ^{:go/pos {:if [286 3] :lbrace [286 45] :rbrace [288 3]}} (when [^{:go/pos {:name-pos [286 6] :tok-pos [286 8]}} p ^{:go/pos {:dot [286 26] :name-pos [286 27]}} (.-Inherits ^{:go/pos {:lbrack [286 23] :rbrack [286 25]}} (aget ^{:go/pos {:dot [286 12] :name-pos [286 13]}} (.-Interfaces ^{:go/pos {:name-pos [286 11]}} t) ^{:go/pos {:name-pos [286 24]}} k))] ^{:go/apos {2 [286 42]} :go/pos {:op-pos [286 39]}} (!= ^{:go/pos {:name-pos [286 37]}} p "")
+            ^{:go/apos {2 [287 20]} :go/pos {:lparen [287 15] :rparen [287 30]}} (^{:go/pos {:dot [287 7] :name-pos [287 8] :x-pos [287 4]}} fmt/Fprintf ^{:go/pos {:op-pos [287 16]}} (addr ^{:go/pos {:name-pos [287 17]}} b) " : %s" ^{:go/pos {:name-pos [287 29]}} p))
+
+          ^{:go/apos {2 [289 17]} :go/pos {:dot [289 4] :lparen [289 16] :name-pos [289 5] :rparen [289 21]}} (.WriteString ^{:go/pos {:name-pos [289 3]}} b "\n")
+          ^{:go/pos {:for [290 3] :lbrace [290 34] :range [290 15] :rbrace [292 3] :tok-pos [290 12]}} (range [^{:go/pos {:name-pos [290 7]}} _ ^{:go/pos {:name-pos [290 10]}} a ^{:go/pos {:lparen [290 30] :rparen [290 32]}} (^{:go/pos {:name-pos [290 21]}} fakeAttrs ^{:go/pos {:name-pos [290 31]}} k)]
+            ^{:go/apos {2 [291 20]} :go/pos {:lparen [291 15] :rparen [291 46]}} (^{:go/pos {:dot [291 7] :name-pos [291 8] :x-pos [291 4]}} fmt/Fprintf ^{:go/pos {:op-pos [291 16]}} (addr ^{:go/pos {:name-pos [291 17]}} b) "  .%s = %s\n" ^{:go/apos {2 [291 38]} :go/pos {:lbrack [291 37] :rbrack [291 39]}} (aget ^{:go/pos {:name-pos [291 36]}} a 0) ^{:go/apos {2 [291 44]} :go/pos {:lbrack [291 43] :rbrack [291 45]}} (aget ^{:go/pos {:name-pos [291 42]}} a 1)))
+
+          ^{:go/pos {:for [293 3] :lbrace [293 30] :range [293 18] :rbrace [308 3] :tok-pos [293 15]}} (range [^{:go/pos {:name-pos [293 7]}} _ ^{:go/pos {:name-pos [293 10]}} name ^{:go/pos {:name-pos [293 24]}} names]
+            ^{:go/pos {:for [294 4] :lbrace [294 37] :range [294 17] :rbrace [307 4] :tok-pos [294 14]}} (range [^{:go/pos {:name-pos [294 8]}} _ ^{:go/pos {:name-pos [294 11]}} op ^{:go/pos {:dot [294 24] :lparen [294 27] :name-pos [294 25] :rparen [294 35]}} (.Op ^{:go/pos {:name-pos [294 23]}} t ^{:go/pos {:name-pos [294 28]}} k ^{:go/pos {:name-pos [294 31]}} name)]
+              (let [^{:tag ^{:go/pos {:lbrack [295 14]}} (slice ^{:go/pos {:name-pos [295 16]}} string) :go/pos {:name-pos [295 9] :tok-pos [295 5]}} args (zero ^{:go/pos {:lbrack [295 14]}} (slice ^{:go/pos {:name-pos [295 16]}} string))]
+                ^{:go/pos {:for [296 5] :lbrace [296 31] :range [296 17] :rbrace [305 5] :tok-pos [296 14]}} (range [^{:go/pos {:name-pos [296 9]}} _ ^{:go/pos {:name-pos [296 12]}} a ^{:go/pos {:dot [296 25] :name-pos [296 26]}} (.-Args ^{:go/pos {:name-pos [296 23]}} op)]
+                  (let [^{:go/pos {:name-pos [297 6] :tok-pos [297 8]}} s ^{:go/apos {2 [297 36]} :go/ops [[297 34] [297 40]] :go/pos {:op-pos [297 40]}} (+ ^{:go/pos {:lparen [297 25] :rparen [297 32]}} (^{:go/pos {:dot [297 14] :name-pos [297 15] :x-pos [297 11]}} idl/TypeString ^{:go/pos {:dot [297 27] :name-pos [297 28]}} (.-Type ^{:go/pos {:name-pos [297 26]}} a)) " " ^{:go/pos {:dot [297 43] :name-pos [297 44]}} (.-Name ^{:go/pos {:name-pos [297 42]}} a))]
+                    ^{:go/pos {:if [298 6] :lbrace [298 20] :rbrace [300 6]}} (when ^{:go/pos {:dot [298 10] :name-pos [298 11]}} (.-Optional ^{:go/pos {:name-pos [298 9]}} a)
+                      ^{:go/pos {:tok-pos [299 9]}} (set! ^{:go/pos {:name-pos [299 7]}} s ^{:go/apos {1 [299 11]} :go/pos {:op-pos [299 23]}} (+ "optional " ^{:go/pos {:name-pos [299 25]}} s)))
+
+                    ^{:go/pos {:if [301 6] :lbrace [301 20] :rbrace [303 6]}} (when ^{:go/pos {:dot [301 10] :name-pos [301 11]}} (.-Variadic ^{:go/pos {:name-pos [301 9]}} a)
+                      ^{:go/apos {3 [302 12]} :go/pos {:tok-pos [302 9]}} (set! ^{:go/pos {:name-pos [302 7]}} s + "..."))
+
+                    ^{:go/pos {:tok-pos [304 11]}} (set! ^{:go/pos {:name-pos [304 6]}} args ^{:go/pos {:lparen [304 19] :rparen [304 27]}} (^{:go/pos {:name-pos [304 13]}} append ^{:go/pos {:name-pos [304 20]}} args ^{:go/pos {:name-pos [304 26]}} s))))
+
+                ^{:go/apos {2 [306 21]} :go/pos {:lparen [306 16] :rparen [306 96]}} (^{:go/pos {:dot [306 8] :name-pos [306 9] :x-pos [306 5]}} fmt/Fprintf ^{:go/pos {:op-pos [306 17]}} (addr ^{:go/pos {:name-pos [306 18]}} b) "  %s(%s) -> %s\n" ^{:go/pos {:name-pos [306 41]}} name ^{:go/apos {2 [306 66]} :go/pos {:lparen [306 59] :rparen [306 70]}} (^{:go/pos {:dot [306 54] :name-pos [306 55] :x-pos [306 47]}} strings/Join ^{:go/pos {:name-pos [306 60]}} args ", ") ^{:go/pos {:lparen [306 87] :rparen [306 95]}} (^{:go/pos {:dot [306 76] :name-pos [306 77] :x-pos [306 73]}} idl/TypeString ^{:go/pos {:dot [306 90] :name-pos [306 91]}} (.-Type ^{:go/pos {:name-pos [306 88]}} op))))))))
+
+
+
+      ^{:go/pos {:dot [310 10] :lparen [310 17] :name-pos [310 11] :rparen [310 18]}} (.String ^{:go/pos {:name-pos [310 9]}} b))))
