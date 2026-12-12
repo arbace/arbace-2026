@@ -150,3 +150,6 @@ _control/streams-compress-whole own/bun-streams fault compress-whole
 _control/streams-direct-per-write own/bun-streams fault direct-per-write
 _control/streams-web-never-disturbed own/bun-streams layer-replace node/stream.ts if%20(w)%20return%20w.disturbed; if%20(w)%20return%20false;
 _check/streams-self own/bun-streams self
+# JS11.4 (other, own/bun-gc): Bun.gc not run, so no cleanup ever happens: the sample's loop ends "stuck" (exit 1). Must fail.
+_control/gc-never-collected own/bun-gc replace app/main.cjs Bun.gc(true); void%200;
+_check/gc-self own/bun-gc self
