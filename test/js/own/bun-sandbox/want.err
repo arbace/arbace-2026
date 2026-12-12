@@ -1,1 +1,13 @@
-error: Cannot find module '../outside.js' from '/app/main.js': '/outside.js' is outside the run's mounts (ERR_ACCESS_DENIED)
+14 |   require("../outside.js");
+15 | } catch (e) {
+16 |   console.log("require ../outside.js: " + e.code);
+17 | }
+18 | console.log("an absolute guest path inside: " + (await import("/app/sub/inside.js")).default);
+19 | await import("../outside.js");
+           ^
+error: Cannot find module '../outside.js' from '/app/main.js': '/outside.js' is outside the run's mounts
+ code: "ERR_ACCESS_DENIED"
+
+      at /app/main.js:19:7
+
+Bun v1.4.5 (Linux x64)

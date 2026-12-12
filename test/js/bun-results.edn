@@ -39,6 +39,7 @@
 ["own/bun-builtins" :pass ""]
 ["own/bun-cjs" :pass ""]
 ["own/bun-conditions" :pass ""]
+["own/bun-errors" :pass ""]
 ["own/bun-ext-order" :pass ""]
 ["own/bun-gc" :pass ""]
 ["own/bun-import-meta" :pass ""]
