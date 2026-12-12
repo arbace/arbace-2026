@@ -332,6 +332,21 @@ method("slice", function (this: any, begin?: any, end?: any, type?: any) {
   return makeFile({ ...r, start: r.start + s, end: e === Infinity ? Infinity : r.start + Math.max(s, e), type: typeof type === "string" ? type : r.type });
 });
 Object.defineProperty(BunFileProto, Symbol.toStringTag, { value: "Blob", configurable: true });
+// JS10.15: fetch's check of a BunFile body (the serve glue's bunFileCheck): the ENOENT a missing file's open gives, else null,
+// so that fetch rejects before the request and the network, as Bun's does
+Object.defineProperty(BunFileProto, Symbol.for("arbace.bunfile.check"), {
+  value: function (this: any) {
+    const r = recs.get(this);
+    if (!r || r.kind !== "path") return null;
+    try {
+      fs.statSync(r.path);
+      return null;
+    } catch (e: any) {
+      return e && e.code === "ENOENT" ? fileError("ENOENT", "open", r.path) : null;
+    }
+  },
+  configurable: true,
+});
 
 export function file(path: any, options?: any): any {
   if (arguments.length === 0) throw new TypeError("Expected file path string or file descriptor");

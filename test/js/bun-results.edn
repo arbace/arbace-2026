@@ -55,6 +55,7 @@
 ["proc/stubs" :pass ""]
 ["serve/body" :pass ""]
 ["serve/fetch" :pass ""]
+["serve/glue" :pass ""]
 ["serve/loop" :pass ""]
 ["serve/routes" :pass ""]
 ["serve/sandbox" :pass ""]

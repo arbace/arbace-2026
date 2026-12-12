@@ -131,3 +131,9 @@ _control/node-zstd-no-last-block node/zlib layer-replace internal/zstd.ts (b%20=
 # walk not asking exclude: each must fail.
 _control/node-crypto-no-rmd160 node/crypto layer-replace node/crypto.ts if%20(n%20===%20"rmd160")%20n%20=%20"ripemd160"; if%20(n%20===%20"rmd")%20n%20=%20"ripemd160";
 _control/node-fs-glob-exclude-ignored node/fs layer-replace node/fs.ts if%20(excluded(rel,%20d))%20continue; if%20(false)%20continue;
+# JS10.15 (node:tls's sockets and servers, the serve glue): node-tls-client-trusts-nothing, the node:tls sample's first client
+# without its ca, which must refuse the server's certificate (an uncaught error, status 1); glue-cookie-kept, the glue sample
+# reading the cookie it should delete, which must leave it in place and send no Set-Cookie for it
+_control/node-tls-client-trusts-nothing node/tls replace app/main.mjs const%20c%20=%20tls.connect({%20port,%20host:%20"localhost",%20ca:%20validCert%20}); const%20c%20=%20tls.connect({%20port,%20host:%20"localhost"%20});
+_control/glue-cookie-kept serve/glue replace main.js c.delete("gone"); c.get("gone");
+_check/glue-self serve/glue self

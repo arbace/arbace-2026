@@ -722,6 +722,11 @@ export const createConnection = connect;
 
 export const Stream = Socket;
 
+// node:tls's way in (JS10.15, js/bun/node/tls.ts): a TLSSocket is a Socket whose id names a TLS socket of the natives
+Object.defineProperty(Socket, Symbol.for("arbace.net.internal"), {
+  value: Object.freeze({ kId, kOnEvent, onEvent, validPort, errAccess, adopt }),
+});
+
 const exportsObj: any = {
   BlockList, Server, Socket, SocketAddress, Stream, connect, createConnection, createServer, getDefaultAutoSelectFamily,
   setDefaultAutoSelectFamily, getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamilyAttemptTimeout, isIP,
