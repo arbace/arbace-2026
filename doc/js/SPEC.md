@@ -2658,6 +2658,57 @@ AOT record keeps them so (the programs' paths never enter a row). The four facts
 print, judge) become verified when their stages' `:steps` name `js-essential`, `js-read`, `jsi-check` and `jsi-selfcheck`, and
 the AOT stage's `jsi-aot`.
 
+**As built: JS9.1** (queue 663, 2026-12-12; 1e006be50). rt's staged definitions generated (JSS30 (c)): `arbace.js.cases gen`
+(`bin/jsi cases gen|check`, `make jsi-cases-gen`) writes, from the table and the 125 cases, `rt/nodes.ae`, the interpreter's half
+(each case wrapped by the builder its signature names: the families v, w, e, c, r, vr, vt and vc, and `n` without statics;
+`js.await` and `js.private-accessor-add` overridden as data), and `rt/aot_cases.ae`, the emitter's (`AOTCase_KEY` with the case's
+own parameters, `AOTStatic_KEY` its statics' maker, `AOTStaticT_KEY` their type, and `AOTCases`, each case's kind as data:
+operands, variadic, results, control, regions, repeat, test, clear). The generated `nodes.ae` replaced the hand-written table and
+equals it as forms (its printed Go equal to the old but the section comments, which the generator does not write); `gen-check`
+compares both files with the committed ones as data (forms and every `:tag` and `:alias` in order), and `lower-check` runs it with
+`test/js/controls-gen.txt`'s 8 lines (a node dropped, a case's parameters reordered, an entry for no case, a maker missing: each
+must fail it; a `_check/` line). No case body changed; the eval record's rows equal before and after.
+
+**As built: JS9.2** (2026-12-12; 7196ae9b8). js2g (`go/arbace/js/aot`, `jsi js2g`): a unit's js.funcs become methods of the unit's
+struct of rt's own `Region` type, not §14.3's `func F_KEY_SYM(ag, f) Ctl`: the attach sets `FuncCode.body` and nothing else, so
+calls, generators' coroutines and frames stay the machine's. Each op is its `AOTCase_` call with its operands, its statics (a
+slice a case in the unit's struct, made at attach from the live unit's ops in `rt.AOTWalk`'s order) and its regions (function
+literals), the throw test and the control as the builders make them; the registers are Go locals, or past 500 ops the frame's
+`f.Regs`, each region a method and a block cut into methods of at most 500 ops. Units register at init by `rt.AOTUnitKey` with
+their shape (`AOTWalk`'s hash of every function's register count and every op's code, results, operands, regions and blocks'
+arguments; attributes are read at attach, never compiled in); `rt.NewUnitCode` attaches a registered unit whose shape matches,
+else the machine runs it, counted: interp-static for a file's unit (a unit the host made from a file and js2g did not register
+counts too, so a key computed differently fails), interp-dynamic for eval's and Function's. machine.ae's four edits are inert when
+no unit is registered, as in jsi itself: `Machine.aot`, `UnitCode.aotInfo`, NewUnitCode's attach as its last step (before any
+closure of the unit's functions exists), `Body()` counting the machine's entries; run.ae's outcome line has the AOT fields only in
+an AOT program (`--aot-disable` runs one as interpreted). `bin/jsi aot-own` (`make jsi-aot-own`): jsi's 10 own run cases and
+QuickJS's four at AOT, none on the machine, with its controls: as-interpreted; wrong-case (`js.binary` calling `js.delete`'s case,
+the one of js.binary's signature: js.set's does not compile in its place); stale-shape (`0;` appended, registered under the
+original's key: a text one `;` longer lowers to the same shape, and such a unit is rightly attached).
+
+**As built: JS9.3** (2026-12-12; d53ec9c35). `bin/jsi check --aot` (`bin/lib/jsi/aot.bash`, `make jsi-check-aot`) runs the eval
+level's plan in 680 shards of at most 150 runs and 30,000 ops (`jsi js2g --count`; by count alone go ran out of 8 GiB on RegExp's
+generated property-escape files and the identifiers' start-unicode files), two built at a time and removed after their runs, the
+harness files compiled once into packages of their own, Go's cache `.tmp/jsi/aot/gocache` warmed once and swept of the shards'
+packages every eighth shard (unswept it grew 25 MB a shard, about 16 GB a check); `arbace.js.check aot` judges each run as eval
+does, then the AOT rule ("interpreted: N functions of UNIT"). `test/js/check-aot.edn`: 92,614 rows (92,604 runs: 84,120 with
+units, 8,484 parse negatives judged by the front end's rejection; the 10 own cases), 92,587 pass, the 27 others in eval's classes,
+which `test/js/divergences-aot.edn` carries by ID (all seven, `:js6t` and `:quickjs-front-matter` too, since the AOT record holds
+their rows); no row differs from `check-eval.edn`'s; interp-static 0 in every run; interp-dynamic 1,055,375 functions in 2,528
+runs (eval's code, Function's bodies, `$262.evalScript`'s); `test/js/controls-aot.txt`'s 58 controls held (eval's 52,
+as-interpreted on two test262 runs, aot-own's four). A shard of parse negatives alone registers no unit, so its outcome lines lack
+the AOT fields, which the judge reads as 0 (no function runs). A QuickJS unit's name is its absolute path, so a QuickJS row
+failing the AOT rule would put a host path in its reason (none does; JS9.4 names units from their corpus' root). MEASURED on the
+Mac VM (aarch64), 4 CPUs, under busybox's `time -v`, the review's `--record` run at d53ec9c35 (05:41 UTC; the record rewritten
+unchanged): 3,005 s wall (357% CPU), the programs' runs 1,185 s summed (12.8 ms a run), a build's peak 5.55 GiB (a 50,000-op unit
+cut into methods), a run's 0.27 GB, 566 MiB of disk beside the start, Go's cache 217 MiB after. So §14.2's and §14.5's 20-25
+minutes by shards are 50, the builds most of it, and §14.7's `jsi-aot` row is 50 minutes and two builds of up to 5.55 GiB at
+once: building by shape (JS9.4, JSS59 (a)) is the remedy the numbers point at, and JSS62's costs are to be measured again after
+it. The review's rerun at d53ec9c35 on 4 cores (04:34-05:41 UTC): `bin/jsi cases check` (8 controls held), `aot-own` (14 rows, 4
+controls), the selfcheck (11,628 cases, 491 controls; 325 s), the eval check (the record unchanged; 553 s), essential (11 s),
+lower-check (unchanged; 121 s), then `check --aot --record`, every step leaving the tree clean. Left of JS9: JS9.4 (JSS59), JS9.5
+(JSS61), JS9.6.
+
 ## 15. JS6T: Temporal (write-ahead)
 
 **Write-ahead** (queue 663, 2026-12-11, before any of JS6T's code; its place before or after JS9 is JSS58's, §14.6): Temporal as

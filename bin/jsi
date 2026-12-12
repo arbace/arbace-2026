@@ -17,7 +17,10 @@
 #                                              the lower level: every unit of JS4's directories lowered, verified and printed
 #                                              again equal by arbace.js.dialect on stage 0, the table and the inventory, the
 #                                              negative controls of test/js/controls-lower.txt, rt's cases' shape
-#                                              (arbace.js.cases, test/js/controls-cases.txt), against test/js/check-lower.edn
+#                                              (arbace.js.cases, test/js/controls-cases.txt; JS9.1: the generated halves and
+#                                              test/js/controls-gen.txt), against test/js/check-lower.edn
+#   bin/jsi cases gen|check                    JS9.1: rt's staged definitions (go/arbace/js/rt/nodes.ae, aot_cases.ae) generated
+#                                              by arbace.js.cases gen from the table and the cases and installed, or checked
 #   bin/jsi run [--strict] [--module] [--zone host|utc] FILE...
 #                                              JS4.2b: the files run as scripts of one realm on test262's host (`print`, `$262`), then
 #                                              the outcome (completed, threw CTOR: MSG, rejected CTOR: MSG, aborted: REASON); Date's
@@ -28,6 +31,15 @@
 #                                              tests and jsi's own run cases, judged by arbace.js.check by their own
 #                                              metadata, with test/js/controls-eval.txt, against test/js/check-eval.edn;
 #                                              --essential: test/js/essential-eval.txt's rows alone, each passing as recorded
+#   bin/jsi check --aot [--record] [--only LIST] [--shard N] [--builds N] [--work DIR]
+#                                              JS9.3: the AOT level: eval's runs built by js2g into programs of shards of runs
+#                                              and run, judged by arbace.js.check aot (eval's verdict and the AOT rule), with
+#                                              test/js/controls-aot.txt, against test/js/check-aot.edn (bin/lib/jsi/aot.bash)
+#   bin/jsi js2g [OPTION...] LIST OUT           JS9.2: LIST's runs' units (run-batch's list) written as Go by js2g into OUT/units.go
+#                                              (go/arbace/js/aot; jsi js2g's usage), the units an AOT program knows at build
+#   bin/jsi aot-own [--work DIR]               JS9.2: jsi's own run cases and QuickJS's four tests built by js2g into one AOT
+#                                              program and run, none on the machine, with test/js/controls-aot.txt's own lines
+#                                              (bin/lib/jsi/aot.bash)
 #   bin/jsi ucd gen|check [--work DIR]         String's Unicode data and RegExp's property tables from jdk26u's UCD 17.0.0 and the
 #                                              four files test/js/ucd.edn pins, made or checked (bin/lib/jsi/ucd.bash)
 #   bin/jsi ucd fetch|pins                     the four files fetched by their pins (the network), or checked against them
@@ -47,10 +59,12 @@ case $verb in
   build) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; jsi_build; jsi_exe ;;
   selfcheck) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
              . "$root/bin/lib/jsi/selfcheck.bash" "$@" ;;
-  lower|dialect|lower-check) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
+  lower|dialect|lower-check|cases) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
              . "$root/bin/lib/jsi/lower.bash"; jsi_lower_main "$verb" "$@" ;;
   run|check) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
              . "$root/bin/lib/jsi/check.bash"; jsi_check_main "$verb" "$@" ;;
+  js2g|aot-own) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
+             . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/aot.bash"; jsi_aot_main "$verb" "$@" ;;
   ucd) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/ucd.bash" "$@" ;;
   ""|-h|--help|help) usage; exit 2 ;;
   *) echo "jsi: unknown verb $verb" >&2; usage >&2; exit 2 ;;
