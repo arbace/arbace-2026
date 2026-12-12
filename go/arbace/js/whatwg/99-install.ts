@@ -19,6 +19,17 @@ if (host.bun) {
     writable: true, configurable: true,
   });
 }
+// Bun's globalThis is an EventTarget: addEventListener, removeEventListener and dispatchEvent as globals (the realm's global the
+// target; EventTarget's methods take an undefined `this` as the global)
+if (host.bun) {
+  const et: any = EventTarget.prototype;
+  for (const name of ["addEventListener", "removeEventListener", "dispatchEvent"]) {
+    const f: any = et[name];
+    const g: any = { [name](this: any, ...args: any[]) { return f.apply(host.global, args); } }[name];
+    $defineProperty(g, "length", { value: f.length, configurable: true });
+    exported(name, g);
+  }
+}
 // Worker, parked (the survey's §10.2, "until agents are solid"): the Bun host's global refuses by name when constructed, as
 // node:worker_threads' Worker does (JS11.4k)
 if (host.bun) {

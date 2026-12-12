@@ -911,6 +911,7 @@ class URLSearchParams {
     paramsUpdate(p);
   }
   delete(name: any, value: any = undefined) {
+    if (arguments.length < 1) throw new $TypeError("Failed to execute 'delete' on 'URLSearchParams': 1 argument required, but only 0 present.");
     const p = paramsOf(this);
     const n = toUSVString(name);
     if (value !== undefined) {
@@ -922,15 +923,18 @@ class URLSearchParams {
     paramsUpdate(p);
   }
   get(name: any) {
+    if (arguments.length < 1) throw new $TypeError("Failed to execute 'get' on 'URLSearchParams': 1 argument required, but only 0 present.");
     const n = toUSVString(name);
     const e = paramsOf(this).list.find(([a]: [string, string]) => a === n);
     return e ? e[1] : null;
   }
   getAll(name: any) {
+    if (arguments.length < 1) throw new $TypeError("Failed to execute 'getAll' on 'URLSearchParams': 1 argument required, but only 0 present.");
     const n = toUSVString(name);
     return paramsOf(this).list.filter(([a]: [string, string]) => a === n).map(([, b]: [string, string]) => b);
   }
   has(name: any, value: any = undefined) {
+    if (arguments.length < 1) throw new $TypeError("Failed to execute 'has' on 'URLSearchParams': 1 argument required, but only 0 present.");
     const n = toUSVString(name);
     const v = value === undefined ? undefined : toUSVString(value);
     return paramsOf(this).list.some(([a, b]: [string, string]) => a === n && (v === undefined || b === v));

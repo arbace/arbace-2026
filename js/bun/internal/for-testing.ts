@@ -6,6 +6,7 @@
 // tests' statements.
 import { highlightJavaScript, highlightJavaScriptRedacted } from "arbace:layer/bun/highlight";
 import un from "arbace:native/util";
+import { getSyntheticLimit, setSyntheticLimit } from "arbace:layer/internal/errors";
 import sq from "arbace:native/sqlite";
 
 function notProvided(name: string): any {
@@ -80,11 +81,10 @@ export function decodeURIComponentSIMD(s: any): string {
 }
 
 export function setSyntheticAllocationLimitForTesting(n: any): number {
-  const old = syntheticLimit;
-  syntheticLimit = Number(n);
+  const old = getSyntheticLimit();
+  setSyntheticLimit(Number(n));
   return old;
 }
-let syntheticLimit = 2 ** 32 - 1;
 
 export const stringsInternals = {
   // bun.strings.toUTF16AllocForReal(..., sentinel = true): UTF-8 read as UTF-16, each bad sequence one U+FFFD

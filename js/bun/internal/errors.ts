@@ -91,3 +91,17 @@ export class AbortError extends Error {
     if (options !== undefined && options !== null && "cause" in options) this.cause = options.cause;
   }
 }
+
+// Bun's synthetic allocation limit (bun:internal-for-testing's setSyntheticAllocationLimitForTesting): an allocation of more
+// than the limit's bytes fails as Bun's allocator fails, a RangeError "Out of memory"; the limit unset, none fails
+const kSyntheticLimit = Symbol.for("arbace.syntheticAllocationLimit");
+export function getSyntheticLimit(): number {
+  const v = (globalThis as any)[kSyntheticLimit];
+  return typeof v === "number" ? v : 2 ** 32 - 1;
+}
+export function setSyntheticLimit(n: number): void {
+  Object.defineProperty(globalThis, kSyntheticLimit, { value: n, writable: true, configurable: true, enumerable: false });
+}
+export function checkAllocation(bytes: number): void {
+  if (bytes > getSyntheticLimit()) throw new RangeError("Out of memory");
+}
