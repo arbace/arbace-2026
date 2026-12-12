@@ -4013,3 +4013,146 @@ A probe past its load, with its imports stubbed (not a record), ran 645 tests: 2
 - about 35 differences of the glue's own. These are: binding a non-plain object alone; `changes` of a multi-statement run and of
   FTS5's savepoints; null bytes in names; strict mode's prefixed parameter names; a deferred foreign key failing at the commit of
   `RETURNING`; and the async transaction.
+
+**As built: JS10.3** (queue 663, 2026-12-12; js103-1212 at dddc97f81: 0644f0058, dddc97f81; merged onto the Bun line by
+jsm107-1212 8c5396e6e, merged 7e8a1d35c). The process and `Bun` on jsi's Bun host. A prelude (`go/arbace/js/bun/prelude`, Arbace's
+own JavaScript written from Bun's and Node's documentation and the HTML standard) runs once as the host installs. It runs over
+natives only the host has (`process`): the streams, the virtual and real clocks, the next-tick queue, the exit, objects' internal
+slots, and Go's memory numbers.
+
+From it come:
+- The global `process`, also `node:process`. Its `argv` is `[execPath, main, ...ARGs]` with `execPath` `/arbace/bin/bun`. Its
+  `env` holds only the driver's `--env` entries and is `Bun.env`. `platform` is linux (the driver's `--platform` for a control).
+  `arch` follows Go's GOARCH. `versions` is Bun 1.4.5's: Node 26.3.0, modules 147. `report.getReport()` has no
+  `glibcVersionRuntime`: musl. It also has `hrtime`, `memoryUsage` and `nextTick`, whose queue runs before the promise jobs.
+- The exit:
+  - `exit` runs the 'exit' listeners once and unwinds the JavaScript (an abort the host ignores).
+  - `exitCode` is the status of a process that ends by itself.
+  - An exit listener's `exitCode` is the final status.
+  - `beforeExit` fires when the loop empties by itself.
+  - `uncaughtException` takes a task's, a job's or a timer's exception.
+- `structuredClone`, `queueMicrotask`, and `console` with Bun's formatting: objects multi-line; arrays inline up to 10 primitives,
+  else packed lines; `[Object ...]` past depth 2; `[Circular]`; `[Getter/Setter]`; class instances with their methods; Map, Set
+  and typed arrays sized; boxed values; and the format specifiers.
+
+`Bun` and the module `bun` come from one registry (`bunobject`). Each member's file adds its own in an `init` (`addBunMember`), a
+provided member replacing a pending one of its name. Members made only as the host installs enter through `setBunMember`, or as a
+script's on the global `Bun`; an earlier `Bun`'s members are adopted. The module `bun` is made when first imported and exports
+every own enumerable member `Bun` then holds.
+- Provided: `version`, `revision`, `env`, `main`, `argv`, `sleep`, `sleepSync` (on the virtual clock), `nanoseconds`, `deepEquals`
+  (loose and strict, `skipProto`), `inspect` (with `.custom`), `gc`, `which` (the mounts only), `unsafe`.
+- Pending, refusing when called with their slice: `file` and `write` (JS10.5); `serve`, `listen` and `connect` (JS10.7, whose glue
+  sets them at install since the merge); `spawn` and `spawnSync` (JS10.9).
+
+Builtins (`pending`), with `registerBuiltin` the registry's hook for builtin modules:
+- `bun:jsc`'s `heapStats`, `gc` and `fullGC` with Go's numbers;
+- `bun:internal-for-testing`'s `isASANEnabled` and `crash_handler.getFeatureData` (false: a release build, not ASAN);
+- `node:child_process`, `node:net` and `bun:ffi`, and `bun:jsc`'s other exports, importable with exports that refuse when called
+  (ERR_BUILTIN_NOT_PROVIDED, naming the export and the slice).
+
+Records:
+- `test/js/bun-proc`'s eight samples, rows `proc/NAME`.
+- `proc/harness-load` reads Bun's `test/harness.ts` and `test/preload.ts` unchanged in place, with Bun's tree mounted read-only at
+  `/bun`. Classed `:pending` on its own branch, it passes since the merge with JS10.2's `bun:test` and JS10.4's `node:fs`,
+  `node:fs/promises`, `node:os`, `path` and `Buffer`: its top level gives linux, musl, not CI, not ASAN, not canary, not debug.
+- Controls: `_control/harness-not-linux` (`--platform darwin`) and `_control/exit-code-ignored` (the `exitCode` assignment
+  deleted) must fail, and do.
+
+Approximations recorded:
+- The array line-packing width is 120 columns, from `console-log.expected.txt`'s lines.
+- An Error prints as `Name: message`, without Bun's code frame and stack.
+- Iterators print without their contents.
+- A fulfilled Promise prints Node's way.
+- `ArrayBuffer(n) [ bytes ]`.
+- `heapStats().objectTypeCounts` is empty.
+- `process.pid`/`ppid` are the driver's.
+- `console.table` prints as `log`.
+- `hrtime` and `nanoseconds` are the virtual clock plus real time.
+
+**As built: JS10.4** (queue 663, 2026-12-12; js104-1212 at 59239c92a: 831e6d1a0, 59239c92a; merged by jsm107-1212 d94ee1392,
+merged 7e8a1d35c). Node's modules are builtins of the Bun host's registry: node:path
+(posix, win32), util (types, sys), events, buffer, assert (strict), fs (promises), string_decoder, querystring, url,
+timers (promises), os, stream (promises), zlib and crypto, by their bare and node: names, imported and required alike.
+Their JavaScript semantics are the Node layer, TypeScript under js/bun (node/NAME.ts is node:NAME; internal/ its helpers;
+outside every key), written from Node's documentation; the host loads a layer module stripped and compiled as an ES module
+named node:NAME, require taking its default as module.exports. The byte work is the host's natives (go/arbace/js/bun's
+node*.ae), which only the layer reaches (arbace:native/NAME, arbace:layer/PATH, honoured from layer modules alone): the
+encodings (WHATWG UTF-8 decoding, lenient base64), the file system through the mounts (a write only in a read-write
+mount, EROFS in a read-only one before anything is touched, a path outside the mounts EACCES; Node's error messages,
+errno, code, syscall, path, dest; descriptors of the host's own table), Go's compress/flate, gzip and zlib (inflatable
+by any inflater, not zlib's bytes), Go's crypto (the SHA-1/2/3 families, MD5, SHAKE, HMAC, PBKDF2, HKDF, AES in ECB, CBC,
+CTR, CFB, OFB and GCM, streaming). The driver embeds js/bun as the package arbace/js/bunts that bin/lib/jsi/bun.bash makes
+after the print (go:embed, not forms), js/bun in bun_key; --mount GUEST=:tmp mounts a fresh read-write directory,
+--layer DIR reads the layer from the host (the controls' mutants). node:os answers fixed values (linux x64, localhost,
+/home/bun, 4 CPUs, 8 GiB); process.nextTick is a microtask until JS10.3; crypto.subtle and webcrypto (JS10.6), the
+asymmetric keys, scrypt, brotli, zstd and fs.watch are refused by name. Records: test/js/bun-node/NAME, rows node/NAME
+(14, all pass) in test/js/bun-results.edn; controls: utf8 read as latin1 in the layer, path.join unnormalized, the
+read-only mount made read-write (the EROFS write then succeeds), each failing as it must. Bun's test/js/node directories,
+measured on a local merge with JS10.2 (not recorded): 81 of 126 files stop at loading, 55 of them at the module bun
+(JS10.3); of the tests that load, path 46/48, assert 395/481, crypto 87/133.
+
+**As built: JS10.7** (queue 663, 2026-12-12; js107-1212 at e6bcaf8a2: 8c584a340, e6bcaf8a2; merged by jsm107-1212 c059771f5,
+merged 7e8a1d35c). The HTTP/1.1 engine is Arbace's own, in Go forms at `go/arbace/js/bun/http`, written from RFC 9112, 9110 and
+6455 over Go's `net` (JSS74 (a)). It provides:
+- the request and response heads and bodies (Content-Length, chunked with trailers, close-delimited) and their errors (400, 413,
+  431, 505);
+- keep-alive and 100-continue;
+- the response head in Bun's order: set-cookie first, the common names in a canonical spelling of Arbace's own table, the others
+  as given, Date, then Content-Length or chunked;
+- a client that dials only the loopback (gzip and deflate);
+- WebSocket's handshake and framing.
+
+Its Go tests run with `bin/jsi bun --go-test`.
+
+The Bun host's `net.go` binds the engine to the loop. Goroutines post completions to the host's queue. `step` runs a completion
+first, moves the virtual clock to the next timer when no I/O holds a ref, and otherwise waits in real time (§17.4).
+
+`serve.go` holds the glue as embedded JS:
+- `Bun.serve`: routes with params, static Responses, reload, stop, upgrade with the websocket handlers and pub/sub, requestIP,
+  timeout;
+- `fetch`: redirects, signal, streaming both ways, keepalive, decompress;
+- `Bun.listen`/`connect` on loopback, the `WebSocket` client, and the builtin `bun`.
+
+Because JS10.6's and JS10.3's classes were absent on the base, the glue carries a seam of its own (Request, Response, Headers, the
+streams, URL, AbortController, TextEncoder/Decoder, EventTarget), installed only when absent, and the smallest `Bun` object, made
+only when `Bun` is absent: since the merge the glue sets its four names on JS10.3's `Bun` (the module `bun` is JS10.3's), and
+JS10.6's classes take over at their merge.
+
+The following are refused:
+- every non-loopback address (`ERR_ACCESS_DENIED`, JSS75);
+- TLS, `https:`, `wss:` and unix sockets;
+- `node:http` and `node:net`, still by name.
+
+The samples `test/js/bun-serve/` are rows `serve/NAME` (6, pass). The controls `fault canonicalize-headers` (the raw-socket sample
+fails) and `fault drop-chunk-boundary` (the fetch sample fails) are held. Bun's `js/bun/http` and `js/web/fetch`, measured after
+the merge (below), not recorded. TLS was not reached.
+
+**The Bun line merged** (queue 663, 2026-12-12; jsm107-1212 at d94ee1392: JS10.7 c059771f5, JS10.3 8c5396e6e, JS10.4 d94ee1392,
+each merged three-way at the Go level, the merged Go converted back and printed again byte for byte; merged 7e8a1d35c). One
+`Host`, whose `Install` is console, timers, process, Node's globals, net, serve. Builtins resolve as `bun:test`, then the Node
+layer (JS10.3's where both give a name: `node:process`, `node:child_process`, `node:net`), then `node:module`, then JS10.3's
+registry with the module `bun` and the hosts' builtins (`bun:sqlite`, JS10.8). `bun:test`'s settling steps JS10.7's loop: real
+I/O while a ref is held, the virtual clock otherwise; `Run` ends through `beforeExit` and `finish`. JS10.4's `nextTick` is
+`process.nextTick`, and `node:os`'s `arch` and `platform` are `process`'s. `bin/jsi bun --check`: 151 rows pass, 27 controls held;
+`bin/jsi bun --go-test` passes; jsi's key unmoved. Bun's directories measured on loopback at d94ee1392 (120 s and 4 GiB a file,
+not recorded): files, loaded, tests pass/fail/skip:
+
+| directory | files | loaded | pass / fail / skip |
+|---|---:|---:|---|
+| `test/js/node/path` | 19 | 19 | 108 / 17 / 4 |
+| `test/js/node/url` | 18 | 16 | 36 / 34 / 7 |
+| `test/js/node/util` | 19 | 10 | 82 / 63 / 2 |
+| `test/js/node/events` | 1 | 1 | 64 / 27 / 0 |
+| `test/js/node/assert` | 3 | 3 | 389 / 85 / 0 |
+| `test/js/node/fs` | 26 | 18 | 65 / 169 / 43 |
+| `test/js/node/timers`, `os`, `stream` | 5 | 4 | 25 / 116 / 0 |
+| `test/js/node/zlib` | 9 | 8 | 2 / 72 / 0 |
+| `test/js/node/crypto` | 22 | 15 | 100 / 154 / 7 |
+| `test/js/bun/http` | 74 | 47 | 145 / 757 / 25 |
+| `test/js/web/fetch` | 73 | 43 | 420 / 1,598 / 10 |
+
+Bun's harness loads (`proc/harness-load` passes). `sqlite.test.js` and `node/string_decoder` stop at `node:vm`. The first missing
+pieces by files stopped at load: `node:http` 18, `node:tls` 16, `bun:internal-for-testing`'s exports 11, `node:vm` 6, `Blob` 5
+(JS10.6's), `node:test` 4, `node:http2` 4, `util.parseArgs` 3, `node:async_hooks` 2, `node:quic` 2. Left for later: the three
+ways the layer's sources are embedded (JS10.2's `:embed-files`, JS10.4's generated `bunts`, JS10.7's glue as a Go string)
+made one.
