@@ -10,6 +10,12 @@ import { isBunFile } from "arbace:layer/bun/io";
 
 const $blob = web.get("$blob");
 
+function stateError(message: string): any {
+  const e: any = new Error(message);
+  e.code = "ERR_INVALID_STATE";
+  return e;
+}
+
 function typeError(code: string, message: string): any {
   const e: any = new TypeError(message);
   e.code = code;
@@ -112,9 +118,9 @@ function output(d: Uint8Array, enc: any): any {
   const given = enc;
   if (enc instanceof ArrayBuffer) enc = new Uint8Array(enc);
   if (ArrayBuffer.isView(enc)) {
-    const t = new Uint8Array(enc.buffer, enc.byteOffset, enc.byteLength);
-    if (t.length < d.length) throw typeError("ERR_INVALID_ARG_TYPE", "TypedArray must be at least " + d.length + " bytes");
-    t.set(d);
+    // a view whose buffer was detached meanwhile has no bytes: too small
+    if (enc.byteLength < d.length) throw typeError("ERR_INVALID_ARG_TYPE", "TypedArray must be at least " + d.length + " bytes");
+    new Uint8Array(enc.buffer, enc.byteOffset, enc.byteLength).set(d);
     return given;
   }
   if (typeof enc === "string") {
@@ -216,15 +222,15 @@ function named(cls: string, alg: string): any {
       #parts: Uint8Array[] = [];
       #done = false;
       update(data: any, encoding?: any): any {
-        if (this.#done) throw new Error(cls + " hasher already digested, create a new instance to update");
+        if (this.#done) throw stateError(cls + " hasher already digested, create a new instance to update");
         const b = updateBytes(data, encoding);
         // the input's conversion may have run user code that digested this hasher
-        if (this.#done) throw new Error(cls + " hasher already digested, create a new instance to update");
+        if (this.#done) throw stateError(cls + " hasher already digested, create a new instance to update");
         this.#parts.push(b);
         return this;
       }
       digest(encoding?: any): any {
-        if (this.#done) throw new Error(cls + " hasher already digested, create a new instance to digest again");
+        if (this.#done) throw stateError(cls + " hasher already digested, create a new instance to digest again");
         const d = compute(alg, null, concat(this.#parts));
         this.#done = true;
         return output(d, encoding);
