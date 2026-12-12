@@ -14,5 +14,5 @@
 env {
   NO_COLOR: "1",
   TZ: "Etc/UTC",
-} Bun.$ undefined
+} Bun.$ function
 gc undefined

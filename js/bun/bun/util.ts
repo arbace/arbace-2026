@@ -8,6 +8,7 @@ import { Buffer } from "node:buffer";
 import zn from "arbace:native/zlib";
 import io from "arbace:native/bunio";
 import web from "arbace:native/web";
+import { parse as tomlParse, stringify as tomlStringify } from "arbace:layer/bun/toml";
 
 const $blob = web.get("$blob");
 const blobRecord = (v: any) => $blob.record(v);
@@ -281,8 +282,9 @@ export const TOML = {
       }
     } else s = String(text);
     if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
-    return io.toml(s.toWellFormed ? s.toWellFormed() : s);
+    return tomlParse(s.toWellFormed ? s.toWellFormed() : s);
   },
+  stringify: tomlStringify,
 };
 
 // escapeHTML

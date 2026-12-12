@@ -269,7 +269,9 @@ class Utf8State {
   }
   error(): string {
     if (this.fatal) {
-      throw new $TypeError("The encoded data was not valid for encoding utf-8");
+      const e: any = new $TypeError("The encoded data was not valid for encoding utf-8");
+      e.code = "ERR_ENCODING_INVALID_ENCODED_DATA";
+      throw e;
     }
     return "�";
   }
