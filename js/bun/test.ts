@@ -1196,19 +1196,32 @@ function snapshotCheck(received, props, hint, name) {
   const n = (current.snapCounts.get(base) || 0) + 1;
   current.snapCounts.set(base, n);
   const key = base + " " + n;
+  // a snapshot file whose path is over PATH_MAX (4,096 bytes with its NUL): the test fails (snapshot.test.ts)
+  if (new TextEncoder().encode(file.snapPath).length >= 4096) {
+    return { pass: false, message: () => "Failed to open snapshot file for test file: " + file.guest };
+  }
   const snaps = file.snapshots();
   const want = snaps.get(key);
   const got = s.includes("\n") ? "\n" + s + "\n" : s;
+  file.used.set(key, got);
   if (want === undefined) {
-    // a new snapshot: written at the file's end, except in CI (docs/test/snapshots.mdx; ci-restrictions.test.ts)
-    if (inCI()) {
+    // a new snapshot: written at the file's end, except in CI unless -u (docs/test/snapshots.mdx; ci-restrictions.test.ts)
+    if (inCI() && !runOpts.update) {
       return { pass: false, message: () => "Snapshot creation is disabled in CI environments. To override, set the environment variable CI=false.\n\nSnapshot name: " + JSON.stringify(key) + "\nReceived: " + s };
     }
     snaps.set(key, got);
     file.added.set(key, got);
+    file.snapStats.added++;
     return { pass: true, message: () => "" };
   }
   const pass = want === got;
+  if (pass) file.snapStats.matched++;
+  else if (runOpts.update) {
+    // -u: the snapshot replaced by the value
+    snaps.set(key, got);
+    file.snapStats.updated++;
+    return { pass: true, message: () => "" };
+  }
   return { pass, message: () => hdr(name, false, "", props ? "properties" : "") + "\n\n" + linesDiff(want.replace(/^\n|\n$/g, ""), s) + "\n" };
 }
 
@@ -1261,6 +1274,7 @@ function inlineCheck(received, props, snap, name) {
   }
   const want = stripIndent(String(snap));
   const pass = want === s || want === "\n" + s + "\n";
+  if (pass && file) file.snapStats.matched++;
   return { pass, message: () => hdr(name, false, "", props ? "properties" : "") + "\n\n" + linesDiff(want, s) + "\n" };
 }
 
@@ -1278,8 +1292,10 @@ async function writeSnapshots(f) {
   try {
     const fs = await import("node:fs");
     const old = host.readFile(f.snapPath);
-    let text = old === undefined ? SNAP_HEADER : old.endsWith("\n") ? old : old + "\n";
-    for (const [k, v] of f.added) text += "\nexports[`" + snapEscape(k) + "`] = `" + snapEscape(v) + "`;\n";
+    // -u: the file made again from the snapshots the run checked, in their order (the others dropped)
+    const update = runOpts.update && f.used.size > 0;
+    let text = old === undefined || update ? SNAP_HEADER : old.endsWith("\n") ? old : old + "\n";
+    for (const [k, v] of update ? f.used : f.added) text += "\nexports[`" + snapEscape(k) + "`] = `" + snapEscape(v) + "`;\n";
     fs.mkdirSync(f.snapPath.slice(0, f.snapPath.lastIndexOf("/")), { recursive: true });
     fs.writeFileSync(f.snapPath, text);
   } catch (e) {
@@ -1922,6 +1938,8 @@ function addTest(mods, label, a, b) {
   }
   if (typeof opts === "number") opts = { timeout: opts };
   opts = opts || {};
+  // test-retry-repeats-basic-fixture.ts: a test retries or repeats, not both
+  if (opts.retry && opts.repeats) throw new Error("Cannot set both retry and repeats");
   let mode = mods.mode;
   if (fn === undefined && mode === "run") mode = "todo";
   if (fn !== undefined && typeof fn !== "function") throw new TypeError("test() expects second argument to be a function");
@@ -2398,10 +2416,11 @@ async function runTest(t, failure, emit = report, park) {
   }
   const attempts = 1 + (t.retry || runOpts.retry || 0);
   const runs = runOpts.rerunEach > 0 ? runOpts.rerunEach : 1 + (t.repeats || 0);
-  let err;
+  let err, tries = 1;
   for (let r = 0; r < runs; r++) {
     for (let a = 0; a < attempts; a++) {
       err = await runOnce(t, path, park);
+      tries = a + 1;
       if (err === undefined) break;
     }
     if (err !== undefined) break;
@@ -2411,7 +2430,8 @@ async function runTest(t, failure, emit = report, park) {
     return emit(path, "pass", "");
   }
   if (err !== undefined) return emit(path, "fail", reasonOf(err));
-  emit(path, "pass", "");
+  // a pass after retries: its attempt for the reporter of a `bun test` command line (Bun's "(attempt N)")
+  emit(path, "pass", tries > 1 && runOpts.files !== undefined ? "(attempt " + tries + ")" : "");
 }
 
 // running: the tests running, test.concurrent's groups more than one; current is the latest begun of those that run (an
@@ -2553,6 +2573,7 @@ host.register({
       preload: (runOpts.preload || []).includes(guest),
       display, guest, root: newScope("", null, "run"), hasOnly: false, pending: [], ids: new Map(),
       counts: { pass: 0, fail: 0, skip: 0, todo: 0 }, snapPath: dir + "/__snapshots__/" + base + ".snap", added: new Map(),
+      used: new Map(), snapStats: { added: 0, updated: 0, matched: 0 },
       snapshots: () => {
         if (!snaps) {
           const t = host.readFile(dir + "/__snapshots__/" + base + ".snap");
@@ -2592,7 +2613,11 @@ host.register({
         }
       }
       await runScope(file.root, undefined);
-      if (file.added.size) await writeSnapshots(file);
+      // -u after --bail stopped the run: the old file kept
+      if ((file.added.size || (runOpts.update && file.used.size)) && !(runOpts.update && bailed)) await writeSnapshots(file);
+      // a `bun test` command line's reporter: the file's snapshots, added, updated and matched
+      const st = file.snapStats;
+      if (runOpts.files !== undefined && st.added + st.updated + st.matched > 0) host.report(file.display + " > (snapshots)\tpass\t" + st.added + " " + st.updated + " " + st.matched);
       return file.counts;
     } finally {
       if (++filesRun === runOpts.files && runStarted && runHooks0.afterAll.length) {
