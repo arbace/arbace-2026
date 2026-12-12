@@ -20,6 +20,7 @@
 ["sqlite/bigint" :pass ""]
 ["sqlite/errors" :pass ""]
 ["sqlite/files" :pass ""]
+["sqlite/native" :pass ""]
 ["sqlite/transactions" :pass ""]
 ["test/async.test.ts > (load)" :pass ""]
 ["test/async.test.ts > async > a promise that never settles" :pass ""]
