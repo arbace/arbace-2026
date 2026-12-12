@@ -80,6 +80,16 @@ cursor-live-kept slRun "var s = new Set([1, 2]); globalThis.it = s.values(); it.
 cursor-foreach-detached slRun "var s = new Set([1, 2]); s.forEach(function () {}); 0" ; collCursors (slRun "s") => 0
 cursor-foreach-throw-detached slRun "var s = new Set([1, 2]); try { s.forEach(function () { throw 1; }); } catch (e) {} 0" ; collCursors (slRun "s") => 0
 cursor-clear-resets slRun "var s = new Set([1, 2, 3]); globalThis.it = s.values(); it.next(); it.next(); s.clear(); s.add(9); s.add(8); [...it].join()" => "9,8"
+# CollectionIterator.Remaining (a host's preview: Bun's inspect of a Map or Set Iterator, JS11.4): what the iterator's next
+# steps give, by the same walk, taking none of them (collRemaining: selfcheckcoll.ae's)
+remaining-set-rest slRun "var s = new Set([1, 2, 3, 4]); globalThis.it = s.values(); it.next(); it" ; collRemaining (slRun "it") => "2;3;4"
+remaining-set-no-step slRun "var s = new Set([1, 2, 3, 4]); globalThis.it = s.values(); it.next(); it" ; collRemaining (slRun "it") ; slRun "[...it].join()" => "2,3,4"
+remaining-set-live slRun "var s = new Set([1, 2, 3, 4]); globalThis.it = s.values(); it.next(); s.delete(3); s.add(5); it" ; collRemaining (slRun "it") => "2;4;5"
+remaining-map-entries slRun "var m = new Map([['a', 1], ['b', 2], ['c', 3]]); globalThis.it = m.entries(); it.next(); it" ; collRemaining (slRun "it") => "b,2;c,3"
+remaining-map-keys slRun "var m = new Map([['a', 1], ['b', 2]]); globalThis.it = m.keys(); it" ; collRemaining (slRun "it") => "a;b"
+remaining-map-values slRun "var m = new Map([['a', 1], ['b', 2]]); globalThis.it = m.values(); it.next(); it" ; collRemaining (slRun "it") => "2"
+remaining-set-entries slRun "var s = new Set(['x', 'y']); globalThis.it = s.entries(); it" ; collRemaining (slRun "it") => "x,x;y,y"
+remaining-done slRun "var s = new Set([1]); globalThis.it = s.values(); it.next(); it.next(); s.add(2); it" ; collRemaining (slRun "it") => ""
 
 # Map (the constructor and Map.prototype): the constructor, AddEntriesFromIterable, the methods' results
 map-new-only slRun "try { Map(); 'no throw' } catch (e) { e.constructor.name }" => "TypeError"
