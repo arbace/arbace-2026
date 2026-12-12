@@ -205,11 +205,12 @@ jscorp_check_own() {
 # jscorp_gpuweb_idl_awk: WebGPU's IDL as Bikeshed assembles the specification: spec/index.bs read with each `<pre class=include>`
 # block's `path: FILE` read in its place (its own includes too), and of that text the lines between each `<script type=idl>`
 # line and the `</script>` that ends it, in order, each block's lines as they are, nothing between the blocks. Run with
-# -v dir=SPEC -v blocks=FILE (the blocks' count written there) on no input.
+# -v dir=SPEC -v blocks=FILE (the blocks' count written there) on no input; -v noinc=1 (JSC_GPUWEB_NO_INCLUDES=1, a negative
+# control's): the includes left out.
 jscorp_gpuweb_idl_awk='
 function scan(f,   l, p, r) {
   while ((r = (getline l < f)) > 0) {
-    if (l ~ /^<pre class=include>[ \t]*$/) {
+    if (!noinc && l ~ /^<pre class=include>[ \t]*$/) {
       if ((getline p < f) <= 0 || p !~ /^path: /) { print "jscorp: " f ": an include without its path" > "/dev/stderr"; bad = 1; return }
       sub(/^path: /, "", p); sub(/[ \t]+$/, "", p)
       scan(dir "/" p)
@@ -234,7 +235,7 @@ jscorp_gpuweb_idl() {
   local d=${1:-} n
   [ -n "$d" ] || d=$(jscorp_root gpuweb) || return 1
   n=$(mktemp "${TMPDIR:-/tmp}/jscorp-idl.XXXXXX")
-  awk -v dir="$d/spec" -v blocks="$n" "$jscorp_gpuweb_idl_awk" < /dev/null || { rm -f "$n"; return 1; }
+  awk -v dir="$d/spec" -v blocks="$n" -v noinc="${JSC_GPUWEB_NO_INCLUDES:-}" "$jscorp_gpuweb_idl_awk" < /dev/null || { rm -f "$n"; return 1; }
   [ "$(cat "$n")" = "$JSC_GPUWEB_IDL_BLOCKS" ] || { jscorp_die "gpuweb: $(cat "$n") IDL blocks in $d/spec/index.bs and its includes, the pin's $JSC_GPUWEB_IDL_BLOCKS"; rm -f "$n"; return 1; }
   rm -f "$n"
 }

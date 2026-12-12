@@ -12,13 +12,16 @@
 #                                   each app of test/js/web/ with expected/want.out built and run (frames.edn's :frames and
 #                                   :input when it states frames, expected/args's options), judged by arbace.js.page by its
 #                                   own statements, with the negative controls of test/js/controls-page.txt, every row not
-#                                   passing in a class of test/js/divergences-page.edn, against test/js/page-results.edn
-#                                   (--record: it and each app's expected/digests.edn written, from a run that holds)
+#                                   passing in a class of test/js/divergences-page.edn, against test/js/page-results.edn;
+#                                   JS7.5: the census of WebGPU's IDL members the apps reached held to
+#                                   test/js/page-idl-census.edn (--record: these, and each app's expected/digests.edn,
+#                                   written, from a run that holds)
 #
-# The work (default .tmp/jsi/page/check): build/APP (the pages), runs/ID (status, out, err, frames.edn), plan.tsv, results.edn.
+# The work (default .tmp/jsi/page/check): build/APP (the pages), runs/ID (status, out, err, frames.edn, census.tsv), plan.tsv,
+# results.edn, census.edn.
 # Memory: bin/js page under 1 GB a build; jsi page tens of MB, under ulimit -v 4 GiB; the judge one stage-0 process.
 
-jsi_page_usage() { sed -n '6,19p' "$root/bin/lib/jsi/page.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+jsi_page_usage() { sed -n '6,21p' "$root/bin/lib/jsi/page.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # jsi_page_build APP-DIR OUT: the app's page (bin/js page), quietly
 jsi_page_build() {
@@ -29,7 +32,7 @@ jsi_page_build() {
 jsi_page_run() {
   local o=$1 pg=$2 st=0; shift 2
   rm -rf "$o"; mkdir -p "$o"
-  (ulimit -v 4194304; exec "$(jsi_exe)" page --record "$o/frames.edn" "$@" "$pg") > "$o/out" 2> "$o/err" < /dev/null || st=$?
+  (ulimit -v 4194304; exec "$(jsi_exe)" page --record "$o/frames.edn" --census "$o/census.tsv" "$@" "$pg") > "$o/out" 2> "$o/err" < /dev/null || st=$?
   echo "$st" > "$o/status"
 }
 
@@ -98,7 +101,39 @@ jsi_page_check() {
     esac
   done < "$controls"
   cd "$root"
-  arbace_tool -m arbace.js.page check "$work" test/js/page-results.edn test/js/divergences-page.edn test/js/controls-page.txt "$record"
+  arbace_tool -m arbace.js.page check "$work" test/js/page-results.edn test/js/divergences-page.edn test/js/controls-page.txt "$record" || return 1
+  jsi_page_census "$work" "$record" "${apps[@]}"
+}
+
+# jsi_page_census WORK MODE APP...: the census of WebGPU's IDL members the apps' runs reached (JS7.5, doc/js/SPEC.md §16.3):
+# each run's census.tsv (jsi page --census) summed into WORK/census.edn beside the IDL's own counts (jsi idl check), held to
+# test/js/page-idl-census.edn, or written there (MODE record)
+jsi_page_census() {
+  local work=$1 mode=$2 rec=$root/test/js/page-idl-census.edn app; shift 2
+  (ulimit -v 4194304; "$(jsi_exe)" idl check) > "$work/idl.log" 2>&1 || { echo "jsi page: jsi idl check failed: $(grep -m1 FAILED "$work/idl.log")" >&2; return 1; }
+  for app in "$@"; do cat "$work/runs/$app/census.tsv"; done | awk -F'\t' -v logf="$work/idl.log" -v apps="$*" '
+    { n[$1 "\t" $2] += $3; if (!($1 "\t" $2 in seen)) { seen[$1 "\t" $2] = 1; k[$1]++ } }
+    END {
+      print ";; The census of the WebGPU IDL the page world apps reach (doc/js/SPEC.md §16.3; JS7.5, queue 663): the IDL counts"
+      print ";; (jsi idl check: webgpu.idl and the world IDL merged), then each member the runs of the apps of test/js/web (" apps ")"
+      print ";; reached, with how many times: op (an operation called, by the interface that has it), attr (an attribute read),"
+      print ";; member (a dictionary member given, by the dictionary that declares it), enum (an enum value given). Written by"
+      print ";; `bin/jsi page --check --record`, held to by `bin/jsi page --check`. Read with the Clojure reader."
+      printf "{:idl {"; sep = ""
+      while ((getline l < logf) > 0) if (l ~ /^  [a-z]/ && l !~ /undefined:/) { sub(/^  /, "", l); v = l; sub(/.* /, "", v); sub(/ +[0-9]+$/, "", l); printf "%s\"%s\" %s", sep, l, v; sep = " " }
+      printf "}\n :reached {:op %d :attr %d :member %d :enum %d}\n :members [\n", k["op"], k["attr"], k["member"], k["enum"]
+      for (x in n) { split(x, p, "\t"); gsub(/"/, "\\\"", p[2]); rows[++m] = sprintf("  [\"%s\" \"%s\" %d]", p[1], p[2], n[x]) }
+      for (i = 1; i <= m; i++) print rows[i] | "LC_ALL=C sort"
+      close("LC_ALL=C sort")
+      print " ]}"
+    }' > "$work/census.edn"
+  if [ "$mode" = record ]; then
+    cp "$work/census.edn" "$rec"; echo "jsi page: $rec written"
+  elif ! cmp -s "$work/census.edn" "$rec"; then
+    echo "jsi page: FAILED: the IDL census differs from $rec ($work/census.edn; --record writes it)" >&2; return 1
+  else
+    echo "jsi page: the IDL census as recorded ($(grep -c '^  \[' "$rec") members reached)"
+  fi
 }
 
 jsi_page_main() {
