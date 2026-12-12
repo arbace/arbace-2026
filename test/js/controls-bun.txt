@@ -286,3 +286,10 @@ _check/fetch-misc-self own/bun-fetch-misc self
 _control/errors-caret-off-by-one own/bun-errors fault caret-off-by-one
 _control/errors-drop-appended own/bun-errors fault drop-appended
 _check/errors-self own/bun-errors self
+# JS11.4's modules slice (own/bun-modules): modules-getter-quiet, the accessor's getter made to return: node:process loads
+# and both imports evaluate; modules-esmodule-unset, the namespace's __esModule left unset; modules-star-unambiguous, b.mjs's
+# star export narrowed to onlyB: the named import of dup resolves (no SyntaxError line): each must fail.
+_control/modules-getter-quiet own/bun-modules replace app/main.mjs throw%20new%20Error("getter%20throws"); return%201;
+_control/modules-esmodule-unset own/bun-modules replace app/esm/self.mjs Self.__esModule%20=%20true; void%200;
+_control/modules-star-unambiguous own/bun-modules replace app/star/root.mjs export%20*%20from%20"./b.mjs"; export%20{%20onlyB%20}%20from%20"./b.mjs";
+_check/modules-self own/bun-modules self
