@@ -36,6 +36,7 @@
 #   llvm_pin_have, llvm_pin_why    status 0 when every tool is at the pin; the refusal's reason
 #   llvm_pin_take         the tree from the store's apks (bin/repr-llvm llvm take); llvm_pin_fetch downloads them first
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
 . "$root/bin/lib/crops/apk-pin.bash"
 llvm_pin_file=${ARBACE_LLVM_PIN:-$root/tools/llvm/llvm-apks.sha256}
 llvm_pin_absent=llvm-not-at-the-pin
