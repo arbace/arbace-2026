@@ -2798,7 +2798,7 @@ rows, held out of JS6.4's record as pending) **9,250 rows**. intl402's 2,066 Tem
 | ISO strings parsed | about 1,470 with a date, time or duration string (ZonedDateTime 333, PlainDate 232, PlainDateTime 214, Instant 186, PlainYearMonth 166, PlainTime 155, Duration 120, PlainMonthDay 48, Now 17) | Temporal's ISO 8601 and RFC 9557 grammar: dates with expanded years, times, offsets, the bracketed time zone and annotations (`[u-ca=iso8601]`, `[!...]`), durations |
 | property bags | 993 name a field (`year:`, `monthCode:`, `hours:`, `days:` ...) | PrepareCalendarFields, ToTemporalTimeRecord, ToTemporalDurationRecord with their orders of reads |
 | test262's helper | 1,494 include `temporalHelpers.js` (1,292 lines) | the harness file run as any other |
-| the host's clock and zone | 66 (`Temporal.Now`) | the clock Date reads; the system time zone UTC in every check (JSS54 (b)) |
+| the host's clock and zone | 67 name `Temporal.Now`: `Now`'s 66 and `PlainDateTime/prototype/with/calendar-temporal-object-throws.js` (three of `Now`'s values among its arguments) | the clock Date reads; the system time zone UTC in every check (JSS54 (b)) |
 
 By directory (rows): ZonedDateTime 1,806, PlainDateTime 1,552, PlainDate 1,304, PlainYearMonth 1,022, PlainTime 986, Instant 934,
 Duration 1,090, PlainMonthDay 398, Now 132, the namespace's own 10; Date's `toTemporalInstant` 16.

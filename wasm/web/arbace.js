@@ -6,8 +6,8 @@
 //
 // Part 1, the gojs imports and the Go class, is derived from Go's lib/wasm/wasm_exec.js at the pinned TamaGo go1.27.1
 // ($GOROOT/lib/wasm/wasm_exec.js, 575 lines; Copyright 2018 The Go Authors, BSD-3-Clause, LICENSE.md's Go section):
-// its 24 imports kept as they are (bin/wai js shim-check compares their names with Go's //go:wasmimport gojs directives, with
-// wasm_exec.js's and with wai's headless world's), its fs and process placeholders replaced by part 2. The other parts are
+// its 24 imports kept as they are (bin/wai shim-check compares their names with Go's //go:wasmimport gojs directives and
+// with wasm_exec.js's; bin/jsi shim --check runs the shim), its fs and process placeholders replaced by part 2. The other parts are
 // Arbace's own: 2 the file system (Node's callback API over memory, standard input from the page's input line), 3 the frame
 // loop, 4 the input ring, 5 the WebGPU bridge (the command buffer of doc/wasm/WEB.md §2), 6 the start. No build step, no npm.
 "use strict";
@@ -467,7 +467,7 @@ canvas.addEventListener("wheel", (e) => { pushEvent("wheel", 0, e.deltaX, e.delt
 const handles = [null];
 let encoderObj = null, pass = null;
 const h = (i) => { if (i === 0 || i >= handles.length) throw new RangeError("arbace.gpu: no handle " + i); return handles[i]; };
-// the operations' argument counts, by number (wai's GPUOps: the same table)
+// the operations' argument counts, by number (wasm/demo/webgpu's operations: bin/wai shim-check compares the two tables)
 const nargs = [0, 1, 7, 1, 2, 4, 4, 4, 5, 0, 0, 3, 5, 1];
 function exec(p, n) {
 	const v = new DataView(memory(), p, n);
