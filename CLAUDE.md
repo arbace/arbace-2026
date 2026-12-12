@@ -142,7 +142,8 @@ Prior art:
   `test/arbace-go-aot-results.edn` (classes `test/clojure/divergences-aot.edn`), the two levels'
   disagreements listed (`bin/gate --full`'s `suite-aot`).
 - `bin/reap` (and `make reap`; REAP1, doc/FULL-SUPPORT-SURVEY.md, RPS3, RPS13): the REAP matrix,
-  read, eval, AOT and print for Clojure, Java, Go, C, C++, Scheme, OCaml, Python, LLVM IR, Rust, Haskell, x86-64 assembly, arm64 assembly, RISC-V assembly, WebAssembly, MLIR and JVM .class (seventeen rows, 68 cells since JV9, 2026-12-11, doc/classes/CLASSFILE-CROP-SURVEY.md;
+  read, eval, AOT and print for Clojure, Java, Go, C, C++, Scheme, OCaml, Python, LLVM IR, Rust, Haskell, x86-64 assembly, arm64 assembly, RISC-V assembly, WebAssembly, MLIR, JVM .class and JavaScript (eighteen rows, 72 cells since JS12, 2026-12-12, doc/js/ROW.md,
+  doc/js/JS-SURVEY.md; seventeen rows, 68 cells since JV9, 2026-12-11, doc/classes/CLASSFILE-CROP-SURVEY.md;
   sixteen rows, 64 cells since ML11, 2026-12-09, doc/mlir/ROW.md; fifteen rows, 60 cells since the RISC-V line, `asm-rv-1207`, 2026-12-08, doc/asm/RISCV64-SURVEY.md; fourteen rows, 56 cells since WA2,
   2026-11-13, doc/wasm/WASM-SURVEY.md; thirteen rows, 52 cells since AX10, 2026-11-10; ten rows, 40 cells since merge plan
   batch 2, 2026-11-07, llvm-90's and rust-row's rows; eight rows, 32 cells since batch 1, the rows' branches merged: four rows, 16 cells since C8, doc/C23-SURVEY.md §10; C++'s since CX10,
@@ -192,8 +193,22 @@ Prior art:
   crops tier's `mlir-essential`; nightly `mlir-units`, `mlir-roundtrip`, `mlir-print-check`, `mlir-bytecode`, `mliri-check`,
   `mliri-aot` (rotated, `test/mlir/subsets.edn`), `mlir-translate`, `mlir-filecheck`; weekly `mlir-diag`, `mlir-read`,
   `mlir-bytecode-weekly`, `mlir-tables`, `mliri-synth-aot`.
+  JavaScript's row since JS12 (doc/js/ROW.md; doc/js/JS-SURVEY.md §13.3, §14; the Mac's line, landed 2026-12-12): read `bin/repr-js check`
+  (test262 in the goals its flags name, QuickJS's files, Arbace's own cases, and TypeScript's compiler and conformance cases by their
+  error baselines' verdict, JSS41 (a)), counts read through `bin/repr-js reap-rows`' `test/js/{read,print}-reap.edn`; eval `bin/jsi check`
+  (`test/js/check-eval.edn`; jsi selfcheck beside) and Bun's own tests on Arbace's Bun driver, `bin/jsi bun check` (`test/js/check-bun.edn`,
+  in the cells by the user's ruling of 2026-12-12); AOT `bin/jsi check --aot` (js2g) and `bin/jsi bun check --aot`
+  (`test/js/check{,-bun}-aot.edn`); print the round trip's print side and TypeScript's strip; classes `test/js/divergences*.edn`, each
+  test judged by its own verdict (test262's metadata and harness, QuickJS's asserts, bun:test's), no engine and no tool at check time;
+  out-of-scope cases not recorded (`test/js/features.edn`; Bun's parked APIs, the survey's §10.2). Its gate steps are
+  `test/gate/crops/js.edn`'s: the crops tier's `js-essential`, `jsi-page-essential`, `jsi-bun-essential` and `jsi-bun-aot-essential`;
+  the full gate's `jsi-check`, `jsi-aot`, `jsi-bun-tests`, `jsi-bun-aot` and the rest; weekly `jsi-ucd`. The browser host `:browser`
+  (JS8.4's oracle stream, the oracle tier alone): Chromium's headless shell 159.0.8154.58 at its pin, never installed:
+  `tools/js/chromium-apks.sha256`'s apks extracted into the main checkout's `.tmp/chromium-159.0.8154.58/root` with a wrapper
+  (`bin/jsi chromium fetch|take|which`, `bin/lib/jsi/chromium-pin.bash`, `ARBACE_CHROMIUM`), WebGPU on SwiftShader headless (probed
+  on this host, 2026-12-12).
   `bin/clojure-tests --divergences [RESULTS]` judges a suite run per test against the Clojure classes.
-- `bin/crops-score` (and `make crops-score`; doc/CROPS-SCORE.md): each of the seventeen crops' completeness (the REAP cells'
+- `bin/crops-score` (and `make crops-score`; doc/CROPS-SCORE.md): each of the eighteen crops' completeness (the REAP cells'
   pass / (pass + by design + deferred + pending) from a tree's `test/reap/matrix.edn`), maturity (a checklist measured on the
   tree: cells recorded, none unclassed, negative controls, gate steps, a REAP row, records without a host path) and
   independence (per stage, read, eval, AOT, print and judge, the reviewed facts of `test/crops/independence.edn`
@@ -801,7 +816,7 @@ Prior art:
   seven nights, the subset every night), on the
   night that starts on Saturday `bin/gate --weekly` (since GD3 `--full` with the `:phase :weekly` steps and parts: the jdk corpora
   of repr/java's front and nojavac checks, cpp-roundtrip's libstdcxx-testsuite-every-40, rsi-aot's samples, javac-platform-rebuild, javac-ctsym-rebuild,
-  rsi-check, si-ecraven-aot, haskell-target-probe, llvmi-aot, ocaml-ppx-expect, RISC-V's rv64i-goroot and rv64i-torture (RV9+), the JVM .class crop's jvm-classfile, jvmi-java-whole, javad-check, jvm-aot, jvmi-aot-b2j and jvm-source-weekly (JV9; the nine modules, the user 2026-12-12), the fixpoint and programs-full, these two also
+  rsi-check, si-ecraven-aot, haskell-target-probe, llvmi-aot, ocaml-ppx-expect, RISC-V's rv64i-goroot and rv64i-torture (RV9+), the JVM .class crop's jvm-classfile, jvmi-java-whole, javad-check, jvm-aot, jvmi-aot-b2j and jvm-source-weekly (JV9; the nine modules, the user 2026-12-12), JavaScript's jsi-ucd (JS12), the fixpoint and programs-full, these two also
   on a night whose changes touch their `:also-changed` files; the parked `:clean-only` parts the clean run's alone); since GD3
   every key holds the epoch `test/gate/epoch` in place of the runner's and planner's text, and an audited step's arbace/ files are
   its load closure, `test/gate/loads.edn` (`bin/gate --loads-update`); `gate-tests`
