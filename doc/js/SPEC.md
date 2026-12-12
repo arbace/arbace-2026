@@ -4156,3 +4156,47 @@ pieces by files stopped at load: `node:http` 18, `node:tls` 16, `bun:internal-fo
 (JS10.6's), `node:test` 4, `node:http2` 4, `util.parseArgs` 3, `node:async_hooks` 2, `node:quic` 2. Left for later: the three
 ways the layer's sources are embedded (JS10.2's `:embed-files`, JS10.4's generated `bunts`, JS10.7's glue as a Go string)
 made one.
+
+**As built: JS10.6** (queue 663, 2026-12-12; js106-1212 at 50dad2360, merged onto JS10.2, JS10.8, JS10.7, JS10.3 and JS10.4 by
+jsm107-1212 at 4b1483bb8, merged f382d8f07).
+
+JS10.6's WHATWG and W3C classes are one package, `go/arbace/js/whatwg`, shared by the hosts that install it.
+
+- **Sources.** TypeScript written from the standards: DOM, Streams, Encoding, Compression, File API, URL, URL Pattern, Fetch,
+  XHR's FormData, HTML's base64 and BroadcastChannel, and Web Cryptography Level 2 with the secure curves. The files are
+  `NN-name.ts` beside the package's forms, embedded with go:embed and pinned by sha256 in the forms' `:embed-files`.
+- **How they run.** As one strict function over a Go natives object (Go's crypto, compress and randomness). `Install` returns the
+  exports.
+- **The Bun host** installs them in `Host.Install`, after its console and timers and before process, Node's globals, net and
+  serve, so no module code runs first. The installed set is `Host.Web`. JS10.7's glue therefore finds the realm's classes, and its
+  seam classes step aside.
+- **Options.Bun** (the Bun host's) gives Bun's documented spellings where Bun leaves the standards:
+  - a string body's implied type is `text/plain;charset=utf-8`;
+  - Response.json's is `application/json;charset=utf-8`;
+  - Response.redirect keeps a URL that does not parse as absolute as given in Location, with no base URL
+    (docs/runtime/http/server.mdx); a code point above U+00FF is a TypeError.
+  - The page world and other hosts keep the standard's spellings.
+- **One fault mode.** The driver's `--fault NAME` fills `Host.Faults`, which both whatwg's controls and the HTTP engine's (net.go)
+  read.
+- **fetch.** The glue keeps the realm's fetch and delegates `data:` and `blob:` to it. It takes the network itself, refusing a
+  host beyond the loopback with one TypeError that names the network (code ERR_ACCESS_DENIED).
+- **The `$fetch` seam.** The glue reads JS10.6's objects through it:
+  - `request` and `responseParts` give the header list as stored and a byte body's bytes;
+  - `headerList` gives a Headers' list;
+  - `response` builds a Response with its URL list.
+  - So Bun.serve writes header names as given and in order, with a known Content-Length, and fetch's Responses have their `url`
+    and `redirected`.
+- **WebSocket.** The client's `on*` attributes are accessors that wire one listener on the realm's EventTarget.
+- **Node's modules.** node:crypto's `subtle` and `webcrypto` are `Host.Web`'s `$subtle` and `crypto`, the same objects as the
+  globals (the native module `arbace:native/web`). node:buffer's `atob` and `btoa`, node:util's `TextEncoder`/`TextDecoder`,
+  node:url's `URL` and node:buffer's `Blob`/`File` are the globals.
+- **Keys.** jsi's and the shim's builds leave the package out, so their keys are unchanged.
+- **The page world** keeps its own URL, Blob, Response, TextEncoder and TextDecoder. Moving it is one `whatwg.Install` with `Skip`
+  and `Seeded`, a change that moves jsi's key.
+- **Records.** Arbace's own samples are 17 `web/` rows of `test/js/bun-results.edn` (168 rows in all), with two negative controls
+  on `--fault` (29 controls in all): a stream's pull called before start settles, and a body readable twice.
+- **Bun's directories, measured at the merge and not recorded:**
+  - `test/js/web/{fetch,url,encoding,timers,streams,request,abort,crypto,console,util}`: 119 files, 82 load, 1,028 tests pass;
+  - `test/js/bun/http`: 74 files, 48 load, 144 tests pass.
+  - The first missing pieces are `Bun.SHA1`, `Bun.spawn`, TLS, node:net's server, `Bun.file` and node:http/tls.
+
