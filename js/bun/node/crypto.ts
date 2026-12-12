@@ -10,17 +10,21 @@ import hn from "arbace:native/bunhash";
 import { Buffer } from "node:buffer";
 import { StringDecoder } from "node:string_decoder";
 import { Transform } from "node:stream";
-import { argType, nodeError, outOfRange, validateFunction } from "arbace:layer/internal/errors";
+import { argType, argValue, nodeError, outOfRange, validateFunction } from "arbace:layer/internal/errors";
 import { normalizeEncoding } from "arbace:layer/internal/encoding";
 import { X509Certificate as X509 } from "arbace:layer/internal/x509";
 
 const g: any = globalThis;
 
+// secretOf holds each secret KeyObject's bytes (JS11.4a), which bytes() takes wherever a key is accepted.
+const secretOf = new WeakMap<object, Uint8Array>();
+
 function bytes(data: any, enc?: any, name = "data"): Uint8Array {
   if (typeof data === "string") return Buffer.from(data, enc === "buffer" ? "utf8" : enc ?? "utf8");
   if (data instanceof ArrayBuffer) return new Uint8Array(data);
   if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
-  if (data && typeof data === "object" && data.type === "secret" && data._bytes) return data._bytes;
+  const secret = data !== null && typeof data === "object" ? secretOf.get(data) : undefined;
+  if (secret !== undefined) return secret;
   throw argType(name, "of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView", data);
 }
 
@@ -40,12 +44,14 @@ function concat(parts: Uint8Array[]): Uint8Array {
 // (ripemd160, blake2b512, blake2s256: the natives bunhash) and md5-sha1 (MD5's digest then SHA-1's, TLS 1.1's); and
 // undefined for the names Bun refuses (BoringSSL's table): the WithRSAEncryption and id-rsassa forms, the RSA- forms of
 // MD5, SHA-3 and SHA-512/t, ssl3-md5 and ssl3-sha1.
-const bunOnly = new Set(["ripemd160", "blake2b512", "blake2s256", "md5-sha1"]);
+const bunOnly = new Set(["ripemd160", "blake2b512", "blake2s256", "md5-sha1", "md4"]);
 function digestName(alg: string): string | undefined {
   let n = alg.toLowerCase();
   const shake = /^shake-?(128|256)$/.exec(n);
   if (shake) return "shake" + shake[1];
   if (n === "rmd160") n = "ripemd160";
+  if (n === "sha128") n = "sha1";
+  n = n.replace(/^sha-?512[_/]?(224|256)$/, "sha512-$1");
   if (/withrsa(encryption)?$|^id-rsassa|^ssl3-/.test(n)) return undefined;
   if (n.startsWith("rsa-")) {
     n = n.slice(4);
@@ -54,7 +60,56 @@ function digestName(alg: string): string | undefined {
   if (bunOnly.has(n)) return n;
   return cn.hasHash(n) ? n : undefined;
 }
+// md4 is RFC 1320's MD4 (JS11.4a): Go's std has none, and Node's createHash and Bun's take it.
+function md4(data: Uint8Array): Uint8Array {
+  const n = data.length, padded = ((n + 8) >>> 6) + 1 << 6;
+  const m = new Uint8Array(padded);
+  m.set(data);
+  m[n] = 0x80;
+  const bits = n * 8;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(padded - 8, bits >>> 0, true);
+  dv.setUint32(padded - 4, Math.floor(bits / 2 ** 32), true);
+  let a = 0x67452301, b = 0xefcdab89, c = 0x98badcfe, d = 0x10325476;
+  const rotl = (x: number, s: number) => (x << s) | (x >>> (32 - s));
+  const x = new Array<number>(16);
+  for (let off = 0; off < padded; off += 64) {
+    for (let i = 0; i < 16; i++) x[i] = dv.getUint32(off + i * 4, true);
+    const [aa, bb, cc, dd] = [a, b, c, d];
+    const f = (p: number, q: number, r: number) => (p & q) | (~p & r);
+    const g2 = (p: number, q: number, r: number) => (p & q) | (p & r) | (q & r);
+    const h = (p: number, q: number, r: number) => p ^ q ^ r;
+    for (const i of [0, 4, 8, 12]) {
+      a = rotl((a + f(b, c, d) + x[i]) | 0, 3);
+      d = rotl((d + f(a, b, c) + x[i + 1]) | 0, 7);
+      c = rotl((c + f(d, a, b) + x[i + 2]) | 0, 11);
+      b = rotl((b + f(c, d, a) + x[i + 3]) | 0, 19);
+    }
+    for (const i of [0, 1, 2, 3]) {
+      a = rotl((a + g2(b, c, d) + x[i] + 0x5a827999) | 0, 3);
+      d = rotl((d + g2(a, b, c) + x[i + 4] + 0x5a827999) | 0, 5);
+      c = rotl((c + g2(d, a, b) + x[i + 8] + 0x5a827999) | 0, 9);
+      b = rotl((b + g2(c, d, a) + x[i + 12] + 0x5a827999) | 0, 13);
+    }
+    for (const i of [0, 2, 1, 3]) {
+      a = rotl((a + h(b, c, d) + x[i] + 0x6ed9eba1) | 0, 3);
+      d = rotl((d + h(a, b, c) + x[i + 8] + 0x6ed9eba1) | 0, 9);
+      c = rotl((c + h(d, a, b) + x[i + 4] + 0x6ed9eba1) | 0, 11);
+      b = rotl((b + h(c, d, a) + x[i + 12] + 0x6ed9eba1) | 0, 15);
+    }
+    a = (a + aa) | 0;
+    b = (b + bb) | 0;
+    c = (c + cc) | 0;
+    d = (d + dd) | 0;
+  }
+  const o = new Uint8Array(16);
+  const ov = new DataView(o.buffer);
+  [a, b, c, d].forEach((w, i) => ov.setUint32(i * 4, w >>> 0, true));
+  return o;
+}
+
 function digestOf(name: string, data: Uint8Array, outLen: number): ArrayBuffer | Uint8Array {
+  if (name === "md4") return md4(data);
   if (name === "md5-sha1") return concat([new Uint8Array(cn.hash("md5", data, 0)), new Uint8Array(cn.hash("sha1", data, 0))]);
   if (bunOnly.has(name)) return hn.digest(name, data);
   return cn.hash(name, data, outLen);
@@ -97,11 +152,14 @@ export function createHash(alg: string, options?: any): Hash {
 }
 
 export function hash(alg: string, data: any, outputEncoding: any = "hex"): any {
+  if (typeof alg !== "string") throw argType("algorithm", "of type string", alg);
+  if (typeof outputEncoding !== "string") throw argType("outputEncoding", "of type string", outputEncoding);
+  if (outputEncoding !== "buffer" && normalizeEncoding(outputEncoding) === undefined) throw argValue("outputEncoding", outputEncoding);
   if (typeof data !== "string" && !ArrayBuffer.isView(data)) throw argType("input", "of type string or an instance of Buffer, TypedArray, or DataView", data);
   return new Hash(alg).update(data).digest(outputEncoding);
 }
 
-export class Hmac extends (Transform as any) {
+class HmacClass extends (Transform as any) {
   #alg: string;
   #key: Uint8Array;
   #parts: Uint8Array[] = [];
@@ -110,6 +168,9 @@ export class Hmac extends (Transform as any) {
     super(options);
     if (typeof alg !== "string") throw argType("hmac", "of type string", alg);
     if (!cn.hasHash(alg) || /^shake/i.test(alg)) throw new Error("Invalid digest: " + alg);
+    if (typeof key !== "string" && !(key instanceof ArrayBuffer) && !ArrayBuffer.isView(key) && !(key !== null && typeof key === "object" && secretOf.has(key))) {
+      throw argType("key", "of type string or an instance of ArrayBuffer, Buffer, TypedArray, DataView, KeyObject, or CryptoKey", key);
+    }
     this.#alg = alg;
     this.#key = Uint8Array.from(bytes(key, options?.encoding, "key"));
   }
@@ -127,7 +188,7 @@ export class Hmac extends (Transform as any) {
 
 // Hash and Hmac are Transforms (Node's documentation: a stream whose written data is hashed and whose readable side is the
 // digest at the end).
-for (const C of [Hash, Hmac] as any[]) {
+for (const C of [Hash, HmacClass] as any[]) {
   C.prototype._transform = function (chunk: any, enc: any, cb: any) {
     this.update(chunk, enc === "buffer" ? undefined : enc);
     cb();
@@ -138,8 +199,11 @@ for (const C of [Hash, Hmac] as any[]) {
   };
 }
 
-export function createHmac(alg: string, key: any, options?: any): Hmac {
-  return new Hmac(alg, key, options);
+// Hmac is callable without new, as Node's function constructor is (JS11.4a): the call constructs.
+export const Hmac: any = new Proxy(HmacClass, { apply: (C: any, _this: any, args: any[]) => new C(...args) });
+
+export function createHmac(alg: string, key: any, options?: any): HmacClass {
+  return new HmacClass(alg, key, options);
 }
 
 const MAX_RANDOM = 2 ** 31 - 1;
@@ -258,11 +322,19 @@ export function pbkdf2(password: any, salt: any, iterations: number, keylen: num
 
 export function hkdfSync(digest: string, ikm: any, salt: any, info: any, keylen: number): ArrayBuffer {
   if (!cn.hasHash(digest)) throw nodeError(TypeError, "ERR_CRYPTO_INVALID_DIGEST", "Invalid digest: " + digest);
+  // Node validates a keylen of 0 and then fails the derivation: a plain Error, no code (crypto.md: "Must be greater than 0")
+  if (keylen === 0) throw new Error("HKDF derivation failed");
   return cn.hkdf(digest, bytes(ikm, undefined, "ikm"), bytes(salt, undefined, "salt"), bytes(info, undefined, "info"), keylen);
 }
 
 export function hkdf(digest: string, ikm: any, salt: any, info: any, keylen: number, cb: any): void {
   validateFunction(cb, "callback");
+  if (!cn.hasHash(digest)) throw nodeError(TypeError, "ERR_CRYPTO_INVALID_DIGEST", "Invalid digest: " + digest);
+  if (keylen === 0) {
+    const e = new Error("HKDF derivation failed");
+    later(() => cb(e));
+    return;
+  }
   const r = hkdfSync(digest, ikm, salt, info, keylen);
   later(() => cb(null, r));
 }
@@ -400,6 +472,63 @@ export const constants = Object.freeze({
   POINT_CONVERSION_COMPRESSED: 2, POINT_CONVERSION_UNCOMPRESSED: 4, POINT_CONVERSION_HYBRID: 6,
 });
 
+// KeyObject (JS11.4a; crypto.md's "Class: KeyObject"): its secret keys. The constructor takes only the layer's own token, as
+// Node's takes only a native handle; KeyObject.from takes a CryptoKey, whose material is the WHATWG layer's own and is not
+// reached from here (refused). The asymmetric keys are not provided yet: createPublicKey and createPrivateKey stay refused.
+const keyToken = Symbol("KeyObject");
+export class KeyObject {
+  #type: string;
+  constructor(type: any, handle?: any) {
+    if (type !== "secret" && type !== "public" && type !== "private") throw argValue("type", type);
+    if (handle !== keyToken) throw argType("handle", "of type object", handle);
+    this.#type = type;
+  }
+  static from(key: any): KeyObject {
+    if (key === null || typeof key !== "object" || Object.prototype.toString.call(key) !== "[object CryptoKey]") {
+      throw argType("key", "an instance of CryptoKey", key);
+    }
+    throw nodeError(Error, "ERR_METHOD_NOT_IMPLEMENTED", "The KeyObject.from method is not implemented for a CryptoKey (Arbace's Bun layer: not provided)");
+  }
+  get type(): string {
+    return this.#type;
+  }
+  equals(other: any): boolean {
+    if (!(other instanceof KeyObject)) throw argType("otherKeyObject", "an instance of KeyObject", other);
+    if (other.type !== this.#type) return false;
+    const a = secretOf.get(this), b = secretOf.get(other);
+    if (a === undefined || b === undefined || a.length !== b.length) return false;
+    return a.length === 0 || cn.timingSafeEqual(a, b);
+  }
+}
+Object.defineProperty(KeyObject.prototype, Symbol.toStringTag, { value: "KeyObject", configurable: true });
+
+export class SecretKeyObject extends KeyObject {
+  constructor(handle: any) {
+    super("secret", handle);
+  }
+  get symmetricKeySize(): number {
+    return secretOf.get(this)!.length;
+  }
+  export(options?: any): any {
+    if (options !== undefined && (options === null || typeof options !== "object")) throw argType("options", "of type object", options);
+    const b = secretOf.get(this)!;
+    const format = options?.format;
+    if (format === undefined || format === "buffer") return Buffer.from(b);
+    if (format === "jwk") return { kty: "oct", k: Buffer.from(b).toString("base64url") };
+    throw argValue("options.format", format, "must be one of: undefined, 'buffer', 'jwk'");
+  }
+}
+
+export function createSecretKey(key: any, encoding?: any): SecretKeyObject {
+  let b: Uint8Array;
+  if (typeof key === "string") b = Uint8Array.from(Buffer.from(key, encoding === undefined || encoding === "buffer" ? "utf8" : encoding));
+  else if (key instanceof ArrayBuffer || ArrayBuffer.isView(key)) b = Uint8Array.from(bytes(key));
+  else throw argType("key", "of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView", key);
+  const k = new SecretKeyObject(keyToken);
+  secretOf.set(k, b);
+  return k;
+}
+
 function refused(name: string, why = "not provided"): () => never {
   return () => {
     throw nodeError(Error, "ERR_METHOD_NOT_IMPLEMENTED", "The crypto." + name + " method is not implemented (Arbace's Bun layer: " + why + ")");
@@ -408,16 +537,17 @@ function refused(name: string, why = "not provided"): () => never {
 
 const notProvided = [
   "createSign", "createVerify", "sign", "verify", "generateKeyPair", "generateKeyPairSync", "generateKey",
-  "generateKeySync", "createPrivateKey", "createPublicKey", "createSecretKey", "createDiffieHellman",
+  "generateKeySync", "createPrivateKey", "createPublicKey", "createDiffieHellman",
   "createDiffieHellmanGroup", "getDiffieHellman", "createECDH", "diffieHellman", "publicEncrypt", "privateDecrypt",
   "privateEncrypt", "publicDecrypt", "scrypt", "scryptSync", "generatePrime", "generatePrimeSync", "checkPrime",
-  "checkPrimeSync", "createCipher", "createDecipher", "secureHeapUsed", "certificate", "Certificate", "KeyObject",
+  "checkPrimeSync", "createCipher", "createDecipher", "secureHeapUsed", "certificate", "Certificate",
 ];
 
 const crypto: any = {
   Hash, Hmac, Cipheriv, Decipheriv, createHash, hash, createHmac, randomBytes, pseudoRandomBytes, prng, rng,
   randomFillSync, randomFill, randomInt, randomUUID, getRandomValues, pbkdf2, pbkdf2Sync, hkdf, hkdfSync,
   timingSafeEqual, createCipheriv, createDecipheriv, getHashes, getCiphers, getCurves, getFips, setFips, constants,
+  KeyObject, createSecretKey,
 };
 for (const n of notProvided) crypto[n] = refused(n);
 // X509Certificate (JS10.15): js/bun/internal/x509.ts over Go's crypto/x509
@@ -435,9 +565,9 @@ Object.defineProperty(crypto, "fips", { enumerable: true, get: getFips, set: set
 
 export const {
   createSign, createVerify, sign, verify, generateKeyPair, generateKeyPairSync, generateKey, generateKeySync,
-  createPrivateKey, createPublicKey, createSecretKey, createDiffieHellman, createDiffieHellmanGroup, getDiffieHellman,
+  createPrivateKey, createPublicKey, createDiffieHellman, createDiffieHellmanGroup, getDiffieHellman,
   createECDH, diffieHellman, publicEncrypt, privateDecrypt, privateEncrypt, publicDecrypt, scrypt, scryptSync,
   generatePrime, generatePrimeSync, checkPrime, checkPrimeSync, createCipher, createDecipher, secureHeapUsed,
-  Certificate, KeyObject, X509Certificate,
+  Certificate, X509Certificate,
 } = crypto;
 export default crypto;
