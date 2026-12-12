@@ -2756,3 +2756,50 @@ AOT check by shape. Under JSS58 (a) JS9's exit covers them; under (c) they wait 
   the 86 files outside `staging/sm` (by `find` at the pin, `staging/Temporal`'s 2 among them) recorded, classed where they
   need a proposal; (c) all 1,487 with a shim for SpiderMonkey's shell functions. *Recommended:
   (a)*: staging is test262's waiting room, nothing in it is ECMA-262's yet. Blocks only JS6T.5.
+
+
+**As built: JS6T.1** (queue 663, 2026-12-11; 20baebf2e). Temporal's namespace (rt/temporal.ae, its @@toStringTag; NewRealm calls
+its installer `InstallTemporal`, realm.ae's one new line) and its foundations: the ISO date and time records' arithmetic
+(`tpiso`), epoch nanoseconds as rt's own 128-bit integer `tpI128` (`tpnanos`; `*big.Int` only at the API and in a nudge's or
+total's exact fraction, `big.Rat` for total's one rounding to a Number), the options' getters in their orders of reads with the
+rounding modes (`tpoptions`), the ISO strings' parser (`tpparse`). The plan (`bin/lib/jsi/check.bash`) holds all 9,250 rows from
+this slice: each type a later slice runs `:skip` with the reason `JS6T: Temporal.TYPE (JS6T.N)`, in the class `:js6t` (`:pending`,
+`^JS6T: ` and a harness abort carrying it); arbace.js.check's milestones take `JS6T.N: `; the census's `pending-Temporal` rule
+keeps out only what the plan does not hold, none. 83,347 pass (the namespace's 10 new), 9,240 skip, the 27 n/a. temporal.txt 320
+cases; 9 controls and 4 checks (controls-selfcheck.txt's `tp-` lines); 11,314 cases, 465 controls.
+
+**As built: JS6T.2** (2026-12-11; 0024dc3cb). PlainDate, PlainDateTime, PlainTime, PlainYearMonth and PlainMonthDay
+(`lib_temporal_date`, `lib_temporal_time`; intrinsics.ae's enum gains each constructor and prototype), the calendar iso8601's
+field resolution (`tpfields`), Duration's objects (`tpdur`: construction, fields, with, negated, abs, toString, toJSON), which
+§15.2 put in JS6T.3 but the plain types' until and since return, and their differences rounded by RoundRelativeDuration without a
+zone (`tpround`). 4,982 rows pass (PlainDate 1,174, PlainDateTime 1,448, PlainMonthDay 392, PlainTime 962, PlainYearMonth 1,006);
+280 abort with a later slice's reason (`:js6t`: the conversions to ZonedDateTime, Duration's total). JS6T.1's parser read `"0230"`
+as an ambiguous month-day: there is no February 30, so it is a time (temporal.txt's case replaced by two). temporal-plain.txt 171
+cases; 6 controls, 4 checks; realm.txt's census 134 intrinsics; 11,486 cases, 475 controls.
+
+**As built: JS6T.3** (2026-12-11; 104adf101). Duration's arithmetic (`tpdurarith`): add, subtract, round, total and compare,
+relative to nothing, a PlainDate or a PlainDateTime, each nudge's progress an exact fraction and total's only rounding the one to
+a Number; the time zone identifiers' parser (`tpzone`: UTC and offsets). 982 rows pass (Duration 958, the plain types' 24); 388
+abort `:js6t`, 2,888 skip. temporal-duration.txt 43 cases; 4 controls, 3 checks; 11,529 cases, 482 controls.
+
+**As built: JS6T.4** (2026-12-12; 0132c2437). Instant and ZonedDateTime over UTC and offset zones (`lib_temporal_zoned`):
+InterpretISODateTimeOffset, GetEpochNanosecondsFor with CheckISODaysRange on the wall clock balanced by the offset (at the range's
+ends offset `use` and `ignore` accept what `prefer` and `reject` refuse), AddZonedDateTime, and the zoned differences with
+rounding and totals by NudgeToZonedTime (the time rounded within its day, a RangeError past the instants' range);
+getTimeZoneTransition checks its direction and returns null (a fixed offset has no transition); a ZonedDateTime's calendar is
+iso8601. Temporal.Now's SystemTimeZoneIdentifier is UTC in every check; in `jsi run` UTC and jsi's fixed zone give their
+identifiers and a named host zone aborts `JS6T: Temporal.Now's host zone in jsi run (JSS63)` until JSS63 is ruled.
+Date.prototype.toTemporalInstant is installed by Temporal's installer, no Date file changed (date.txt's method count 47 -> 48;
+realm.txt 138 intrinsics). 3,276 rows pass (ZonedDateTime 1,806, Instant 934, Now 132, Duration's zoned relativeTo 132, the plain
+types' 256 that take or make a ZonedDateTime, Date's 16): the eval level 92,614 rows, 92,587 pass, the 27 n/a of JS6.5
+(caller-extension 23, QuickJS's four), no `:js6t` row, none of JS6.5's rows changed. temporal-zoned.txt 99 cases; 5 controls, 4
+checks. JS6T's own verdicts: 633 cases worked from Temporal's text, 24 controls and 15 checks; 11,628 cases, 491 controls. The
+essential subset by JS4.6's rule 1,036 IDs (22 new). The review's rerun on 4 cores held it all: the selfcheck under UTC and under
+TZ=Asia/Kolkata, 326 and 325 s (278 s at JS6.5); the eval level under UTC and under TZ=America/Los_Angeles, the record unchanged,
+543 and 546 s (473 s at JS6.5); essential 11 s; lower-check 116 s, unchanged; the census 92,578 rows, 0 stray, 0 missing. A plain
+`jsi run` on a host whose zone is UTC stops at Now's zone too (its host zone is Go's `time.Local`, whatever its name);
+`jsi run --zone utc` gives `UTC`. By the clock JS6T.1-JS6T.4 took from 21:53 on 12-11 (the branch's checkout) to 00:20 on 12-12
+(its last commit), against §15.2's 10-15 days; JS6T.5 stays under 1. Left: JS6T.5 (with JSS64) and Now's named host zone in
+`jsi run` (JSS63: (b) a named-zone kind over Go's `time.Local` behind `tpZoneOffset` and `tpEpochFor`, its offsets, its 0, 1 or 2
+candidates at a transition, the disambiguation and the transitions' search, about 300-400 lines and 30 cases on a fixed zone; (a)
+about 10 lines, the host zone's current offset as an offset identifier).
