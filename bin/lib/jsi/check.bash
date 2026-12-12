@@ -25,11 +25,12 @@
 # directories; since JS5.9 test/harness, the harness's own tests: every file of the four in a row or out by a rule,
 # test/js/census.bash). Each
 # file's runs planned from its metadata (bin/repr-js corpus list's test262.tsv, the includes from its front matter) as §11.7.1 and
-# §11.7.4 say: out of scope (test/js/features.edn) not recorded; a :pending feature's (Temporal, JS6T's,
-# JSS35 (b)) not recorded, as test/js/census.bash leaves its files out (since JS6.4, which brought Date's directories in: 8 of
-# their files are Temporal's); no row is a :skip (each slice retired its own rule: JS5.9 the plan's last JS5 notes, JS6.2
-# RegExp's features, JS6.3a the property escapes, JS6.4 Date, JS6.5 the last, Intl's features, which no file of the four
-# directories names); a module file runs in mode module, its includes as
+# §11.7.4 say: out of scope (test/js/features.edn) not recorded; a :pending feature's not recorded but Temporal's
+# (JS6T's, JSS35 (b)): since JS6T.1 its files (built-ins/Temporal's 4,617 in scope and Date's 8 toTemporalInstant files)
+# are rows, each a :skip with the reason "JS6T: Temporal.TYPE (JS6T.N)" by its directory (the class :js6t) until its slice
+# adds the type to jsi_check_temporal_run (doc/js/SPEC.md §15.3); no other row is a :skip (each slice retired its own rule:
+# JS5.9 the plan's last JS5 notes, JS6.2 RegExp's features, JS6.3a the property escapes, JS6.4 Date, JS6.5 the last,
+# Intl's features, which no file of the four directories names); a module file runs in mode module, its includes as
 # scripts first, a resolution negative judged by its load's or link's error; a CanBlockIsFalse file not recorded: jsi's
 # main agent can block, JSS39 (a)); else its runs (both modes, onlyStrict, noStrict, raw; an async file's mode with ",async", JS5.2a: doneprintHandle.js after sta.js, judged by the last Test262:AsyncTest line
 # $DONE printed).
@@ -60,7 +61,8 @@ jsi_check_excluded=""
 # memory; JS5.5: BigInt; JS5.6a: ArrayBuffer, DataView, %TypedArray% and its constructors with Annex B's, Uint8Array's base64;
 # JS5.6b: SharedArrayBuffer and Atomics; JS5.8: Iterator, its helpers, iterator-sequencing and joint-iteration, and
 # explicit resource management: SuppressedError, DisposableStack and AsyncDisposableStack; JS5.9: test/harness, the
-# harness's own tests, test262 whole in JS5's scope, test/js/census.bash)
+# harness's own tests, test262 whole in JS5's scope, test/js/census.bash; JS6T.1: built-ins/Temporal, its types' runs by
+# jsi_check_temporal_run)
 jsi_check_builtins="built-ins/Object built-ins/Function built-ins/Error built-ins/NativeErrors built-ins/AggregateError
 built-ins/ThrowTypeError built-ins/Boolean built-ins/Symbol built-ins/Reflect annexB/built-ins/Object annexB/built-ins/Function
 annexB/language built-ins/eval built-ins/Array built-ins/ArrayIteratorPrototype built-ins/String built-ins/StringIteratorPrototype
@@ -73,7 +75,12 @@ built-ins/Map built-ins/MapIteratorPrototype built-ins/Set built-ins/SetIterator
 built-ins/WeakRef built-ins/FinalizationRegistry built-ins/BigInt built-ins/ArrayBuffer built-ins/DataView built-ins/TypedArray
 built-ins/TypedArrayConstructors annexB/built-ins/TypedArrayConstructors built-ins/Uint8Array built-ins/SharedArrayBuffer built-ins/Atomics
 built-ins/Iterator built-ins/SuppressedError built-ins/DisposableStack built-ins/AsyncDisposableStack
-built-ins/Date annexB/built-ins/Date harness"
+built-ins/Date annexB/built-ins/Date harness built-ins/Temporal"
+# Temporal's types whose files run (JS6T, doc/js/SPEC.md §15.3): Temporal (the namespace's own files) since JS6T.1, the plain
+# types since JS6T.2, Duration since JS6T.3, Instant, ZonedDateTime, Now and Date.prototype.toTemporalInstant since JS6T.4; a
+# type not listed would be planned as :skip rows "JS6T: Temporal.TYPE (JS6T.N)"
+jsi_check_temporal_run="Temporal PlainDate PlainDateTime PlainTime PlainYearMonth PlainMonthDay Duration
+Instant ZonedDateTime Now Date.prototype.toTemporalInstant"
 # QuickJS's tests the record runs (§11.7.2), quickjs:tests/FILE
 jsi_check_quickjs="test_closure.js test_language.js test_loop.js test_bigint.js"
 # QuickJS's module tests (JS5.7), run as modules
@@ -86,9 +93,20 @@ jsi_check_plan() {
   [ -s "$list" ] || "$root/bin/repr-js" corpus list test262 >&2
   oos=$(sed -n '/:out-of-scope/,/:pending/p' "$root/test/js/features.edn" | grep -o '^ *{\{0,1\} *"[^"]*"' | tr -d ' {"' | paste -sd, -)
   pend=$(sed -n '/:pending/,$p' "$root/test/js/features.edn" | grep -o '{ *"[^"]*"\|^ *"[^"]*"' | tr -d ' {"' | paste -sd, -)
-  awk -F'\t' -v oos="$oos" -v pend="$pend" -v ex="$(echo $jsi_check_excluded)" -v bi="$(echo $jsi_check_builtins)" '
+  awk -F'\t' -v oos="$oos" -v pend="$pend" -v ex="$(echo $jsi_check_excluded)" -v bi="$(echo $jsi_check_builtins)" \
+      -v tprun="$(echo $jsi_check_temporal_run)" '
+    # the type of a Temporal file: its directory under built-ins/Temporal (Temporal for the namespace files), or
+    # Date.prototype.toTemporalInstant (of JS6T.4)
+    function tptype(p,   a) {
+      if (index(p, "test/built-ins/Date/prototype/toTemporalInstant/") == 1) return "Date.prototype.toTemporalInstant"
+      split(p, a, "/"); return (a[4] in TPSLICE) ? a[4] : "Temporal"
+    }
     BEGIN { n = split(oos, o, ","); for (i = 1; i <= n; i++) OOS[o[i]] = 1
-            n = split(pend, o, ","); for (i = 1; i <= n; i++) OOS[o[i]] = 1
+            n = split(pend, o, ","); for (i = 1; i <= n; i++) PEND[o[i]] = 1
+            n = split(tprun, o, " "); for (i = 1; i <= n; i++) TPRUN[o[i]] = 1
+            TPSLICE["Duration"] = "JS6T.3"; TPSLICE["Instant"] = "JS6T.4"; TPSLICE["ZonedDateTime"] = "JS6T.4"
+            TPSLICE["Now"] = "JS6T.4"; TPSLICE["PlainDate"] = "JS6T.2"; TPSLICE["PlainDateTime"] = "JS6T.2"
+            TPSLICE["PlainTime"] = "JS6T.2"; TPSLICE["PlainYearMonth"] = "JS6T.2"; TPSLICE["PlainMonthDay"] = "JS6T.2"
             k = split(bi, bs, " "); for (i = 1; i <= k; i++) BI["test/" bs[i] "/"] = 1
             m = split(ex, e, " "); for (i = 1; i <= m; i++) EX["test/language/" e[i] "/"] = 1 }
     /^#/ { next }
@@ -98,19 +116,24 @@ jsi_check_plan() {
       if (substr(p, 1, 14) != "test/language/" && !inb) next
       for (e in EX) if (index(p, e) == 1) next
       nf = (f == "-") ? 0 : split(f, fs, ",")
-      skip = 0
+      skip = 0; tp = 0; reason = ""
       for (i = 1; i <= nf; i++) if (fs[i] in OOS) skip = 1
       if (skip) next
+      for (i = 1; i <= nf; i++) if (fs[i] in PEND) { if (fs[i] == "Temporal") tp = 1; else skip = 1 }
+      if (skip) next
+      if (tp) { ty = tptype(p)
+                if (!(ty in TPRUN)) reason = "JS6T: " (ty ~ /^Date/ ? ty : "Temporal." ty) " (" (ty in TPSLICE ? TPSLICE[ty] : "JS6T.4") ")" }
+      kind = (reason == "") ? "run" : "skip"
       if (fl ~ /(^|,)CanBlockIsFalse(,|$)/) next
       async = ($6 != "-" || fl ~ /(^|,)async(,|$)/) ? ",async" : ""
       if (ntype == "-") ntype = ""
       if (neg == "-") neg = ""
-      if (g == "sloppy,strict" || g == "?") { print "test262:" p "\trun\t" p "\tsloppy" async "\t?\t" neg "\t" ntype "\t"
-                                               print "test262-strict:" p "\trun\t" p "\tstrict" async "\t?\t" neg "\t" ntype "\t" }
-      else if (g == "module" || fl ~ /(^|,)module(,|$)/) print "test262:" p "\trun\t" p "\tmodule" async "\t?\t" neg "\t" ntype "\t"
-      else if (g == "strict") print "test262:" p "\trun\t" p "\tstrict" async "\t?\t" neg "\t" ntype "\t"
-      else if (g == "raw") print "test262:" p "\trun\t" p "\traw" async "\t?\t" neg "\t" ntype "\t"
-      else print "test262:" p "\trun\t" p "\tsloppy" async "\t?\t" neg "\t" ntype "\t"
+      if (g == "sloppy,strict" || g == "?") { print "test262:" p "\t" kind "\t" p "\tsloppy" async "\t?\t" neg "\t" ntype "\t" reason
+                                               print "test262-strict:" p "\t" kind "\t" p "\tstrict" async "\t?\t" neg "\t" ntype "\t" reason }
+      else if (g == "module" || fl ~ /(^|,)module(,|$)/) print "test262:" p "\t" kind "\t" p "\tmodule" async "\t?\t" neg "\t" ntype "\t" reason
+      else if (g == "strict") print "test262:" p "\t" kind "\t" p "\tstrict" async "\t?\t" neg "\t" ntype "\t" reason
+      else if (g == "raw") print "test262:" p "\t" kind "\t" p "\traw" async "\t?\t" neg "\t" ntype "\t" reason
+      else print "test262:" p "\t" kind "\t" p "\tsloppy" async "\t?\t" neg "\t" ntype "\t" reason
     }' "$list" | LC_ALL=C sort > "$work/plan0.tsv"
   # QuickJS's four tests (§11.7.2), read in place at the C crop's pin in Go's module cache: one run each, judged by their
   # own asserts (mode quickjs: no harness, sloppy; the outcome names the top-level call the exception left through)

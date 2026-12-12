@@ -139,7 +139,7 @@
     (vec (for [^String l (str/split-lines (slurp-text path)) :when (not= "" l)] (vec (.split l "\t" -1))))
     []))
 
-(defn- milestone? [^String s] (boolean (re-find #"^JS[0-9]+(\.[0-9]+[a-z]?)?: " s)))
+(defn- milestone? [^String s] (boolean (re-find #"^JS[0-9]+T?(\.[0-9]+[a-z]?)?: " s)))
 
 (defn- short-reason
   "a reason kept short for the record (the run's whole outcome stays in the work's out.tsv)"
