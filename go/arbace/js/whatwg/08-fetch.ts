@@ -685,7 +685,8 @@ class Request {
     if (o.headers !== undefined) fillHeaders(r.headers, o.headers);
     else r.headers.list = req.headers;
     const initBody = o.body;
-    if ((initBody !== undefined && initBody !== null || inputBody !== null) && (req.method === "GET" || req.method === "HEAD")) {
+    // Bun's Request takes a body on GET and HEAD (its fetch refuses one: the serve glue, JS11.4f); the standard's refuses it here
+    if (!bunSpelling && (initBody !== undefined && initBody !== null || inputBody !== null) && (req.method === "GET" || req.method === "HEAD")) {
       throw new $TypeError("Failed to construct 'Request': Request with GET/HEAD method cannot have body.");
     }
     let body = inputBody;

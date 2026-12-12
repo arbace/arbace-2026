@@ -155,3 +155,8 @@ _check/streams-self own/bun-streams self
 # the handshake in place of meeting the refusal). Must fail.
 _control/h2-never-offered own/bun-http2-parked fault fetch-h2-never-offered
 _check/h2-parked-self own/bun-http2-parked self
+# JS11.4f (fetch's proxy, test/js/own/bun-fetch-proxy): proxy-bypassed, every proxied fetch sent to its origin directly (the
+# Bun host's fault fetch-proxy-bypassed: the proxy sees no connection, an https origin's request goes out with no CONNECT).
+# Must fail.
+_control/proxy-bypassed own/bun-fetch-proxy fault fetch-proxy-bypassed
+_check/fetch-proxy-self own/bun-fetch-proxy self
