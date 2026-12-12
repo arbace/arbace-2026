@@ -1,0 +1,5 @@
+linux Linux x64 x86_64 LE "\n" /dev/null
+localhost /home/bun /tmp bun 4 4
+8589934592 true true 3 lo
+2 9 2 13 -14
+5

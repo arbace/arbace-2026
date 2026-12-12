@@ -1,0 +1,25 @@
+ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+kAFQmDzST7DWlj99KOF/cg== a9993e364706816aba3e25717850c26c9cd0d89d cf83e1357eefb8bd
+3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532 7f9c2ba4e88f827d
+fb8e20fc ba7816bf
+f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8
+0c60c80f961f0e71f3a9b524af6012062fe037a6 9ca0d662557439e3b83365f2da4626d3
+aes-128-cbc 32 hello world, this is aes
+aes-128-ecb 32 hello world, this is aes
+aes-128-ctr 24 hello world, this is aes
+aes-128-cfb 24 hello world, this is aes
+aes-128-ofb 24 hello world, this is aes
+16
+wrong final block length
+0388dace60b6a392f328c2b971b2fe78 ab6e47d42cec13bdf53a67b21257bddf
+00000000000000000000000000000000 0
+Unsupported state or unable to authenticate data
+undefined Digest method not supported
+ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+ERR_CRYPTO_UNKNOWN_CIPHER Unknown cipher
+ERR_METHOD_NOT_IMPLEMENTED The crypto.subtle method is not implemented (Arbace's Bun layer: the Web Crypto API is JS10.6's)
+ERR_METHOD_NOT_IMPLEMENTED The crypto.webcrypto method is not implemented (Arbace's Bun layer: the Web Crypto API is JS10.6's)
+ERR_METHOD_NOT_IMPLEMENTED The crypto.createSign method is not implemented (Arbace's Bun layer: not provided)
+8 true true
+true 4 true true
+callback: null 4

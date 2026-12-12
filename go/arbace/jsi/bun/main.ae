@@ -6,96 +6,119 @@
 ;;	    FILE's module graph (or its CommonJS module) run, then the event loop's timers; standard output and error the
 ;;	    program's (console's), the status 0, 1 after an uncaught exception, 2 a usage error, 3 an abort.
 ;;
-;; OPTION: --mount GUEST=HOST[:ro] (a guest directory over the host's; every mount is read-only in JS10.1), --cwd GUEST (the
-;; working directory, default the first mount's), --conditions NAME (an export condition more, as Bun's --conditions).
-;; Without --mount, FILE's directory is mounted at /app and FILE is /app/BASENAME; with them, FILE is a guest path (relative
-;; to --cwd). Nothing outside the mounts is read.
-(in-ns 'go.arbace.jsi.bun) ^{:go/comments [[1 1 "// Command bun is jsi's Bun driver (doc/js/SPEC.md §17.2's JS10.1, §17.4): a JavaScript or TypeScript file run as Bun runs"] [2 1 "// it, on jsi's Bun host (arbace/js/bun) in a sandbox of mounts. A driver of its own, built apart from jsi with a key of its"] [3 1 "// own (bin/lib/jsi/bun.bash), as the shim's is."] [4 1 "//"] [5 1 "//\tbun run [OPTION...] FILE [ARG...]"] [6 1 "//\t    FILE's module graph (or its CommonJS module) run, then the event loop's timers; standard output and error the"] [7 1 "//\t    program's (console's), the status 0, 1 after an uncaught exception, 2 a usage error, 3 an abort."] [8 1 "//"] [9 1 "// OPTION: --mount GUEST=HOST[:ro] (a guest directory over the host's; every mount is read-only in JS10.1), --cwd GUEST (the"] [10 1 "// working directory, default the first mount's), --conditions NAME (an export condition more, as Bun's --conditions)."] [11 1 "// Without --mount, FILE's directory is mounted at /app and FILE is /app/BASENAME; with them, FILE is a guest path (relative"] [12 1 "// to --cwd). Nothing outside the mounts is read."] [96 1 "// stderrAfter writes standard error after flushing standard output (the two streams' order kept on a terminal)."]] :go/pos {:name [13 9] :package [13 1]} :go/semis [[87 28]]} (go/file "main.go" :doc "Command bun is jsi's Bun driver (doc/js/SPEC.md §17.2's JS10.1, §17.4): a JavaScript or TypeScript file run as Bun runs\nit, on jsi's Bun host (arbace/js/bun) in a sandbox of mounts. A driver of its own, built apart from jsi with a key of its\nown (bin/lib/jsi/bun.bash), as the shim's is.\n\n\tbun run [OPTION...] FILE [ARG...]\n\t    FILE's module graph (or its CommonJS module) run, then the event loop's timers; standard output and error the\n\t    program's (console's), the status 0, 1 after an uncaught exception, 2 a usage error, 3 an abort.\n\nOPTION: --mount GUEST=HOST[:ro] (a guest directory over the host's; every mount is read-only in JS10.1), --cwd GUEST (the\nworking directory, default the first mount's), --conditions NAME (an export condition more, as Bun's --conditions).\nWithout --mount, FILE's directory is mounted at /app and FILE is /app/BASENAME; with them, FILE is a guest path (relative\nto --cwd). Nothing outside the mounts is read.\n" :imports [
+;; OPTION: --mount GUEST=HOST[:ro] (a guest directory over the host's, read-only with :ro; GUEST=:tmp a new empty directory,
+;; read-write, removed at the end: JS10.4), --cwd GUEST (the working directory, default the first mount's), --conditions
+;; NAME (an export condition more, as Bun's --conditions), --layer DIR (the Node layer, js/bun's TypeScript, read from the
+;; host directory DIR in place of the copy built in: the negative controls' mutants, JS10.4). Without --mount, FILE's
+;; directory is mounted at /app and FILE is /app/BASENAME; with them, FILE is a guest path (relative to --cwd). Nothing
+;; outside the mounts is read.
+(in-ns 'go.arbace.jsi.bun) ^{:go/comments [[1 1 "// Command bun is jsi's Bun driver (doc/js/SPEC.md §17.2's JS10.1, §17.4): a JavaScript or TypeScript file run as Bun runs"] [2 1 "// it, on jsi's Bun host (arbace/js/bun) in a sandbox of mounts. A driver of its own, built apart from jsi with a key of its"] [3 1 "// own (bin/lib/jsi/bun.bash), as the shim's is."] [4 1 "//"] [5 1 "//\tbun run [OPTION...] FILE [ARG...]"] [6 1 "//\t    FILE's module graph (or its CommonJS module) run, then the event loop's timers; standard output and error the"] [7 1 "//\t    program's (console's), the status 0, 1 after an uncaught exception, 2 a usage error, 3 an abort."] [8 1 "//"] [9 1 "// OPTION: --mount GUEST=HOST[:ro] (a guest directory over the host's, read-only with :ro; GUEST=:tmp a new empty directory,"] [10 1 "// read-write, removed at the end: JS10.4), --cwd GUEST (the working directory, default the first mount's), --conditions"] [11 1 "// NAME (an export condition more, as Bun's --conditions), --layer DIR (the Node layer, js/bun's TypeScript, read from the"] [12 1 "// host directory DIR in place of the copy built in: the negative controls' mutants, JS10.4). Without --mount, FILE's"] [13 1 "// directory is mounted at /app and FILE is /app/BASENAME; with them, FILE is a guest path (relative to --cwd). Nothing"] [14 1 "// outside the mounts is read."] [119 1 "// stderrAfter writes standard error after flushing standard output (the two streams' order kept on a terminal)."]] :go/pos {:name [15 9] :package [15 1]} :go/semis [[107 28]]} (go/file "main.go" :doc "Command bun is jsi's Bun driver (doc/js/SPEC.md §17.2's JS10.1, §17.4): a JavaScript or TypeScript file run as Bun runs\nit, on jsi's Bun host (arbace/js/bun) in a sandbox of mounts. A driver of its own, built apart from jsi with a key of its\nown (bin/lib/jsi/bun.bash), as the shim's is.\n\n\tbun run [OPTION...] FILE [ARG...]\n\t    FILE's module graph (or its CommonJS module) run, then the event loop's timers; standard output and error the\n\t    program's (console's), the status 0, 1 after an uncaught exception, 2 a usage error, 3 an abort.\n\nOPTION: --mount GUEST=HOST[:ro] (a guest directory over the host's, read-only with :ro; GUEST=:tmp a new empty directory,\nread-write, removed at the end: JS10.4), --cwd GUEST (the working directory, default the first mount's), --conditions\nNAME (an export condition more, as Bun's --conditions), --layer DIR (the Node layer, js/bun's TypeScript, read from the\nhost directory DIR in place of the copy built in: the negative controls' mutants, JS10.4). Without --mount, FILE's\ndirectory is mounted at /app and FILE is /app/BASENAME; with them, FILE is a guest path (relative to --cwd). Nothing\noutside the mounts is read.\n" :imports [
 
 
-    ^{:go/apos {1 [16 2]} :go/pos {:lparen [15 8] :rparen [24 1] :tok-pos [15 1]}} [bufio "bufio"]
-    ^{:go/apos {1 [17 2]}} [fmt "fmt"]
-    ^{:go/apos {1 [18 2]}} [os "os"]
-    ^{:go/apos {1 [19 2]}} [filepath "path/filepath"]
-    ^{:go/apos {1 [20 2]}} [strings "strings"]
+    ^{:go/apos {1 [18 2]} :go/pos {:lparen [17 8] :rparen [27 1] :tok-pos [17 1]}} [bufio "bufio"]
+    ^{:go/apos {1 [19 2]}} [fmt "fmt"]
+    ^{:go/apos {1 [20 2]}} [os "os"]
+    ^{:go/apos {1 [21 2]}} [filepath "path/filepath"]
+    ^{:go/apos {1 [22 2]}} [strings "strings"]
 
-    ^{:go/apos {1 [22 2]}} [bun "arbace/js/bun"]
-    ^{:go/apos {1 [23 2]}} [rt "arbace/js/rt"]])
-
-
-^{:go/pos {:func [26 1] :lbrace [26 14] :rbrace [29 1]}} (go/func ^{:go/pos {:name-pos [26 6]}} usage ^{:go/pos {:closing [26 12] :opening [26 11]}} []
-  ^{:go/apos {2 [27 26]} :go/pos {:lparen [27 14] :rparen [27 122]}} (^{:go/pos {:dot [27 5] :name-pos [27 6] :x-pos [27 2]}} fmt/Fprintln ^{:go/pos {:dot [27 17] :name-pos [27 18] :x-pos [27 15]}} os/Stderr "usage: bun run [--mount GUEST=HOST[:ro]]... [--cwd GUEST] [--conditions NAME]... FILE [ARG...]")
-  ^{:go/apos {1 [28 10]} :go/pos {:lparen [28 9] :rparen [28 11]}} (^{:go/pos {:dot [28 4] :name-pos [28 5] :x-pos [28 2]}} os/Exit 2))
+    ^{:go/apos {1 [24 2]}} [bun "arbace/js/bun"]
+    ^{:go/apos {1 [25 2]}} [bunts "arbace/js/bunts"]
+    ^{:go/apos {1 [26 2]}} [rt "arbace/js/rt"]])
 
 
-^{:go/pos {:func [31 1] :lbrace [31 13] :rbrace [94 1]}} (go/func ^{:go/pos {:name-pos [31 6]}} main ^{:go/pos {:closing [31 11] :opening [31 10]}} []
-  ^{:go/pos {:if [32 2] :lbrace [32 45] :rbrace [34 2]}} (when ^{:go/pos {:op-pos [32 22]}} (or ^{:go/apos {2 [32 20]} :go/pos {:op-pos [32 18]}} (< ^{:go/pos {:lparen [32 8] :rparen [32 16]}} (^{:go/pos {:name-pos [32 5]}} len ^{:go/pos {:dot [32 11] :name-pos [32 12] :x-pos [32 9]}} os/Args) 3) ^{:go/apos {2 [32 39]} :go/pos {:op-pos [32 36]}} (!= ^{:go/apos {2 [32 33]} :go/pos {:lbrack [32 32] :rbrack [32 34]}} (aget ^{:go/pos {:dot [32 27] :name-pos [32 28] :x-pos [32 25]}} os/Args 1) "run"))
-    ^{:go/pos {:lparen [33 8] :rparen [33 9]}} (^{:go/pos {:name-pos [33 3]}} usage))
-
-  (let ^{:go/apos {7 [38 9]}} [^{:go/pos {:name-pos [35 2] :tok-pos [35 7]}} args ^{:go/apos {2 [35 18]} :go/pos {:lbrack [35 17] :rbrack [35 20]}} (subslice ^{:go/pos {:dot [35 12] :name-pos [35 13] :x-pos [35 10]}} os/Args 2)
-      ^{:tag ^{:go/pos {:lbrack [36 13]}} (slice ^{:go/pos {:dot [36 18] :name-pos [36 19] :x-pos [36 15]}} bun/Mount) :go/pos {:name-pos [36 6] :tok-pos [36 2]}} mounts (zero ^{:go/pos {:lbrack [36 13]}} (slice ^{:go/pos {:dot [36 18] :name-pos [36 19] :x-pos [36 15]}} bun/Mount))
-      ^{:tag ^{:go/pos {:lbrack [37 12]}} (slice ^{:go/pos {:name-pos [37 14]}} string) :go/pos {:name-pos [37 6] :tok-pos [37 2]}} conds (zero ^{:go/pos {:lbrack [37 12]}} (slice ^{:go/pos {:name-pos [37 14]}} string))
-      ^{:go/pos {:name-pos [38 2] :tok-pos [38 6]}} cwd ""]
-    ^{:go/pos {:for [39 2] :lbrace [39 56] :rbrace [63 2]}} (while ^{:go/pos {:op-pos [39 20]}} (and ^{:go/apos {2 [39 18]} :go/pos {:op-pos [39 16]}} (> ^{:go/pos {:lparen [39 9] :rparen [39 14]}} (^{:go/pos {:name-pos [39 6]}} len ^{:go/pos {:name-pos [39 10]}} args) 0) ^{:go/apos {2 [39 50]} :go/pos {:lparen [39 40] :rparen [39 54]}} (^{:go/pos {:dot [39 30] :name-pos [39 31] :x-pos [39 23]}} strings/HasPrefix ^{:go/apos {2 [39 46]} :go/pos {:lbrack [39 45] :rbrack [39 47]}} (aget ^{:go/pos {:name-pos [39 41]}} args 0) "--"))
-      ^{:go/pos {:if [40 3] :lbrace [40 20] :rbrace [42 3]}} (when ^{:go/apos {2 [40 18]} :go/pos {:op-pos [40 16]}} (< ^{:go/pos {:lparen [40 9] :rparen [40 14]}} (^{:go/pos {:name-pos [40 6]}} len ^{:go/pos {:name-pos [40 10]}} args) 2)
-        ^{:go/pos {:lparen [41 9] :rparen [41 10]}} (^{:go/pos {:name-pos [41 4]}} usage))
-
-      (let [^{:go/pos {:tok-pos [43 8]}} (values ^{:go/pos {:name-pos [43 3]}} a ^{:go/pos {:name-pos [43 6]}} v) (values ^{:go/apos {2 [43 16]} :go/pos {:lbrack [43 15] :rbrack [43 17]}} (aget ^{:go/pos {:name-pos [43 11]}} args 0) ^{:go/apos {2 [43 25]} :go/pos {:lbrack [43 24] :rbrack [43 26]}} (aget ^{:go/pos {:name-pos [43 20]}} args 1))]
-        ^{:go/pos {:tok-pos [44 8]}} (set! ^{:go/pos {:name-pos [44 3]}} args ^{:go/apos {2 [44 15]} :go/pos {:lbrack [44 14] :rbrack [44 17]}} (subslice ^{:go/pos {:name-pos [44 10]}} args 2))
-        ^{:go/pos {:lbrace [45 12] :rbrace [62 3] :switch [45 3]}} (switch ^{:go/pos {:name-pos [45 10]}} a
-          ^{:go/pos {:case [46 3] :colon [46 17]}} (case ^{:go/apos {0 [46 8]}} ["--mount"]
-            (let [^{:go/pos {:tok-pos [47 14]}} (values ^{:go/pos {:name-pos [47 4]}} g ^{:go/pos {:name-pos [47 7]}} hp ^{:go/pos {:name-pos [47 11]}} ok) ^{:go/apos {2 [47 32]} :go/pos {:lparen [47 28] :rparen [47 35]}} (^{:go/pos {:dot [47 24] :name-pos [47 25] :x-pos [47 17]}} strings/Cut ^{:go/pos {:name-pos [47 29]}} v "=")]
-              ^{:go/pos {:if [48 4] :lbrace [48 11] :rbrace [50 4]}} (when ^{:go/pos {:op-pos [48 7]}} (not ^{:go/pos {:name-pos [48 8]}} ok)
-                ^{:go/pos {:lparen [49 10] :rparen [49 11]}} (^{:go/pos {:name-pos [49 5]}} usage))
-
-              (let [^{:go/pos {:name-pos [51 4] :tok-pos [51 6]}} m ^{:go/acolon {2 [51 24] 4 [51 33]} :go/apos {2 [51 19] 4 [51 29]} :go/pos {:lbrace [51 18] :rbrace [51 37]}} (lit ^{:go/pos {:dot [51 12] :name-pos [51 13] :x-pos [51 9]}} bun/Mount :Guest ^{:go/pos {:name-pos [51 26]}} g :Host ^{:go/pos {:name-pos [51 35]}} hp)]
-                ^{:go/pos {:if [52 4] :lbrace [52 36] :rbrace [54 4]}} (when ^{:go/apos {2 [52 29]} :go/pos {:lparen [52 24] :rparen [52 34]}} (^{:go/pos {:dot [52 14] :name-pos [52 15] :x-pos [52 7]}} strings/HasSuffix ^{:go/pos {:name-pos [52 25]}} hp ":ro")
-                  ^{:go/pos {:tok-pos [53 18]}} (set! (values ^{:go/pos {:dot [53 6] :name-pos [53 7]}} (.-Host ^{:go/pos {:name-pos [53 5]}} m) ^{:go/pos {:dot [53 14] :name-pos [53 15]}} (.-RO ^{:go/pos {:name-pos [53 13]}} m)) ^{:go/apos {2 [53 51]}} (values ^{:go/apos {2 [53 43]} :go/pos {:lparen [53 38] :rparen [53 48]}} (^{:go/pos {:dot [53 27] :name-pos [53 28] :x-pos [53 20]}} strings/TrimSuffix ^{:go/pos {:name-pos [53 39]}} hp ":ro") true)))
-
-                ^{:go/pos {:tok-pos [55 11]}} (set! ^{:go/pos {:name-pos [55 4]}} mounts ^{:go/pos {:lparen [55 19] :rparen [55 29]}} (^{:go/pos {:name-pos [55 13]}} append ^{:go/pos {:name-pos [55 20]}} mounts ^{:go/pos {:name-pos [55 28]}} m)))))
-          ^{:go/pos {:case [56 3] :colon [56 15]}} (case ^{:go/apos {0 [56 8]}} ["--cwd"]
-            ^{:go/pos {:tok-pos [57 8]}} (set! ^{:go/pos {:name-pos [57 4]}} cwd ^{:go/pos {:name-pos [57 10]}} v))
-          ^{:go/pos {:case [58 3] :colon [58 22]}} (case ^{:go/apos {0 [58 8]}} ["--conditions"]
-            ^{:go/pos {:tok-pos [59 10]}} (set! ^{:go/pos {:name-pos [59 4]}} conds ^{:go/pos {:lparen [59 18] :rparen [59 27]}} (^{:go/pos {:name-pos [59 12]}} append ^{:go/pos {:name-pos [59 19]}} conds ^{:go/pos {:name-pos [59 26]}} v)))
-          ^{:go/pos {:case [60 3] :colon [60 10]}} (default
-            ^{:go/pos {:lparen [61 9] :rparen [61 10]}} (^{:go/pos {:name-pos [61 4]}} usage)))))
+^{:go/pos {:func [29 1] :lbrace [29 14] :rbrace [32 1]}} (go/func ^{:go/pos {:name-pos [29 6]}} usage ^{:go/pos {:closing [29 12] :opening [29 11]}} []
+  ^{:go/apos {2 [30 26]} :go/pos {:lparen [30 14] :rparen [30 147]}} (^{:go/pos {:dot [30 5] :name-pos [30 6] :x-pos [30 2]}} fmt/Fprintln ^{:go/pos {:dot [30 17] :name-pos [30 18] :x-pos [30 15]}} os/Stderr "usage: bun run [--mount GUEST=HOST[:ro]|GUEST=:tmp]... [--cwd GUEST] [--conditions NAME]... [--layer DIR] FILE [ARG...]")
+  ^{:go/apos {1 [31 10]} :go/pos {:lparen [31 9] :rparen [31 11]}} (^{:go/pos {:dot [31 4] :name-pos [31 5] :x-pos [31 2]}} os/Exit 2))
 
 
-    ^{:go/pos {:if [64 2] :lbrace [64 19] :rbrace [66 2]}} (when ^{:go/apos {2 [64 17]} :go/pos {:op-pos [64 15]}} (< ^{:go/pos {:lparen [64 8] :rparen [64 13]}} (^{:go/pos {:name-pos [64 5]}} len ^{:go/pos {:name-pos [64 9]}} args) 1)
-      ^{:go/pos {:lparen [65 8] :rparen [65 9]}} (^{:go/pos {:name-pos [65 3]}} usage))
+^{:go/pos {:func [34 1] :lbrace [34 13] :rbrace [117 1]}} (go/func ^{:go/pos {:name-pos [34 6]}} main ^{:go/pos {:closing [34 11] :opening [34 10]}} []
+  ^{:go/pos {:if [35 2] :lbrace [35 45] :rbrace [37 2]}} (when ^{:go/pos {:op-pos [35 22]}} (or ^{:go/apos {2 [35 20]} :go/pos {:op-pos [35 18]}} (< ^{:go/pos {:lparen [35 8] :rparen [35 16]}} (^{:go/pos {:name-pos [35 5]}} len ^{:go/pos {:dot [35 11] :name-pos [35 12] :x-pos [35 9]}} os/Args) 3) ^{:go/apos {2 [35 39]} :go/pos {:op-pos [35 36]}} (!= ^{:go/apos {2 [35 33]} :go/pos {:lbrack [35 32] :rbrack [35 34]}} (aget ^{:go/pos {:dot [35 27] :name-pos [35 28] :x-pos [35 25]}} os/Args 1) "run"))
+    ^{:go/pos {:lparen [36 8] :rparen [36 9]}} (^{:go/pos {:name-pos [36 3]}} usage))
 
-    (let [^{:go/pos {:name-pos [67 2] :tok-pos [67 7]}} file ^{:go/apos {2 [67 15]} :go/pos {:lbrack [67 14] :rbrack [67 16]}} (aget ^{:go/pos {:name-pos [67 10]}} args 0)]
-      ^{:go/pos {:if [68 2] :lbrace [68 22] :rbrace [76 2]}} (when ^{:go/apos {2 [68 20]} :go/pos {:op-pos [68 17]}} (== ^{:go/pos {:lparen [68 8] :rparen [68 15]}} (^{:go/pos {:name-pos [68 5]}} len ^{:go/pos {:name-pos [68 9]}} mounts) 0)
-        (let [^{:go/pos {:tok-pos [69 12]}} (values ^{:go/pos {:name-pos [69 3]}} abs ^{:go/pos {:name-pos [69 8]}} err) ^{:go/pos {:lparen [69 27] :rparen [69 32]}} (^{:go/pos {:dot [69 23] :name-pos [69 24] :x-pos [69 15]}} filepath/Abs ^{:go/pos {:name-pos [69 28]}} file)]
-          ^{:go/pos {:if [70 3] :lbrace [70 17] :rbrace [73 3]}} (when ^{:go/apos {2 [70 13]} :go/pos {:op-pos [70 10]}} (!= ^{:go/pos {:name-pos [70 6]}} err nil)
-            ^{:go/apos {2 [71 28]} :go/pos {:lparen [71 16] :rparen [71 39]}} (^{:go/pos {:dot [71 7] :name-pos [71 8] :x-pos [71 4]}} fmt/Fprintln ^{:go/pos {:dot [71 19] :name-pos [71 20] :x-pos [71 17]}} os/Stderr "bun:" ^{:go/pos {:name-pos [71 36]}} err)
-            ^{:go/apos {1 [72 12]} :go/pos {:lparen [72 11] :rparen [72 13]}} (^{:go/pos {:dot [72 6] :name-pos [72 7] :x-pos [72 4]}} os/Exit 2))
+  (let ^{:go/apos {9 [42 11] 11 [43 9]}} [^{:go/pos {:name-pos [38 2] :tok-pos [38 7]}} args ^{:go/apos {2 [38 18]} :go/pos {:lbrack [38 17] :rbrack [38 20]}} (subslice ^{:go/pos {:dot [38 12] :name-pos [38 13] :x-pos [38 10]}} os/Args 2)
+      ^{:tag ^{:go/pos {:lbrack [39 13]}} (slice ^{:go/pos {:dot [39 18] :name-pos [39 19] :x-pos [39 15]}} bun/Mount) :go/pos {:name-pos [39 6] :tok-pos [39 2]}} mounts (zero ^{:go/pos {:lbrack [39 13]}} (slice ^{:go/pos {:dot [39 18] :name-pos [39 19] :x-pos [39 15]}} bun/Mount))
+      ^{:tag ^{:go/pos {:lbrack [40 12]}} (slice ^{:go/pos {:name-pos [40 14]}} string) :go/pos {:name-pos [40 6] :tok-pos [40 2]}} conds (zero ^{:go/pos {:lbrack [40 12]}} (slice ^{:go/pos {:name-pos [40 14]}} string))
+      ^{:tag ^{:go/pos {:lbrack [41 12]}} (slice ^{:go/pos {:name-pos [41 14]}} string) :go/pos {:name-pos [41 6] :tok-pos [41 2]}} temps (zero ^{:go/pos {:lbrack [41 12]}} (slice ^{:go/pos {:name-pos [41 14]}} string))
+      ^{:go/pos {:name-pos [42 2] :tok-pos [42 8]}} layer ""
+      ^{:go/pos {:name-pos [43 2] :tok-pos [43 6]}} cwd ""]
+    ^{:go/pos {:for [44 2] :lbrace [44 56] :rbrace [79 2]}} (while ^{:go/pos {:op-pos [44 20]}} (and ^{:go/apos {2 [44 18]} :go/pos {:op-pos [44 16]}} (> ^{:go/pos {:lparen [44 9] :rparen [44 14]}} (^{:go/pos {:name-pos [44 6]}} len ^{:go/pos {:name-pos [44 10]}} args) 0) ^{:go/apos {2 [44 50]} :go/pos {:lparen [44 40] :rparen [44 54]}} (^{:go/pos {:dot [44 30] :name-pos [44 31] :x-pos [44 23]}} strings/HasPrefix ^{:go/apos {2 [44 46]} :go/pos {:lbrack [44 45] :rbrack [44 47]}} (aget ^{:go/pos {:name-pos [44 41]}} args 0) "--"))
+      ^{:go/pos {:if [45 3] :lbrace [45 20] :rbrace [47 3]}} (when ^{:go/apos {2 [45 18]} :go/pos {:op-pos [45 16]}} (< ^{:go/pos {:lparen [45 9] :rparen [45 14]}} (^{:go/pos {:name-pos [45 6]}} len ^{:go/pos {:name-pos [45 10]}} args) 2)
+        ^{:go/pos {:lparen [46 9] :rparen [46 10]}} (^{:go/pos {:name-pos [46 4]}} usage))
 
-          ^{:go/pos {:tok-pos [74 10]}} (set! ^{:go/pos {:name-pos [74 3]}} mounts ^{:go/pos {:lbrace [74 23] :rbrace [74 74]}} (lit ^{:go/pos {:lbrack [74 12]}} (slice ^{:go/pos {:dot [74 17] :name-pos [74 18] :x-pos [74 14]}} bun/Mount) ^{:go/acolon {2 [74 30] 4 [74 44] 6 [74 67]} :go/apos {2 [74 25] 3 [74 32] 4 [74 40] 6 [74 65] 7 [74 69]} :go/pos {:lbrace [74 24] :rbrace [74 73]}} (lit _ :Guest "/app" :Host ^{:go/pos {:lparen [74 58] :rparen [74 62]}} (^{:go/pos {:dot [74 54] :name-pos [74 55] :x-pos [74 46]}} filepath/Dir ^{:go/pos {:name-pos [74 59]}} abs) :RO true)))
-          ^{:go/pos {:tok-pos [75 8]}} (set! ^{:go/pos {:name-pos [75 3]}} file ^{:go/apos {1 [75 10]} :go/pos {:op-pos [75 18]}} (+ "/app/" ^{:go/pos {:lparen [75 33] :rparen [75 37]}} (^{:go/pos {:dot [75 28] :name-pos [75 29] :x-pos [75 20]}} filepath/Base ^{:go/pos {:name-pos [75 34]}} abs)))))
+      (let [^{:go/pos {:tok-pos [48 8]}} (values ^{:go/pos {:name-pos [48 3]}} a ^{:go/pos {:name-pos [48 6]}} v) (values ^{:go/apos {2 [48 16]} :go/pos {:lbrack [48 15] :rbrack [48 17]}} (aget ^{:go/pos {:name-pos [48 11]}} args 0) ^{:go/apos {2 [48 25]} :go/pos {:lbrack [48 24] :rbrack [48 26]}} (aget ^{:go/pos {:name-pos [48 20]}} args 1))]
+        ^{:go/pos {:tok-pos [49 8]}} (set! ^{:go/pos {:name-pos [49 3]}} args ^{:go/apos {2 [49 15]} :go/pos {:lbrack [49 14] :rbrack [49 17]}} (subslice ^{:go/pos {:name-pos [49 10]}} args 2))
+        ^{:go/pos {:lbrace [50 12] :rbrace [78 3] :switch [50 3]}} (switch ^{:go/pos {:name-pos [50 10]}} a
+          ^{:go/pos {:case [51 3] :colon [51 17]}} (case ^{:go/apos {0 [51 8]}} ["--mount"]
+            (let [^{:go/pos {:tok-pos [52 14]}} (values ^{:go/pos {:name-pos [52 4]}} g ^{:go/pos {:name-pos [52 7]}} hp ^{:go/pos {:name-pos [52 11]}} ok) ^{:go/apos {2 [52 32]} :go/pos {:lparen [52 28] :rparen [52 35]}} (^{:go/pos {:dot [52 24] :name-pos [52 25] :x-pos [52 17]}} strings/Cut ^{:go/pos {:name-pos [52 29]}} v "=")]
+              ^{:go/pos {:if [53 4] :lbrace [53 11] :rbrace [55 4]}} (when ^{:go/pos {:op-pos [53 7]}} (not ^{:go/pos {:name-pos [53 8]}} ok)
+                ^{:go/pos {:lparen [54 10] :rparen [54 11]}} (^{:go/pos {:name-pos [54 5]}} usage))
 
-      (let [^{:go/pos {:name-pos [77 2] :tok-pos [77 6]}} out ^{:go/pos {:lparen [77 28] :rparen [77 45]}} (^{:go/pos {:dot [77 14] :name-pos [77 15] :x-pos [77 9]}} bufio/NewWriterSize ^{:go/pos {:dot [77 31] :name-pos [77 32] :x-pos [77 29]}} os/Stdout ^{:go/apos {1 [77 40] 2 [77 43]} :go/pos {:op-pos [77 41]}} (<< 1 16))
-          ^{:go/pos {:name-pos [78 2] :tok-pos [78 4]}} h ^{:go/pos {:lparen [78 14] :rparen [78 49]}} (^{:go/pos {:dot [78 10] :name-pos [78 11] :x-pos [78 7]}} bun/New ^{:go/pos {:name-pos [78 15]}} mounts ^{:go/pos {:name-pos [78 23]}} cwd ^{:go/pos {:name-pos [78 28]}} out ^{:go/pos {:lbrace [78 44] :rbrace [78 48]}} (lit ^{:go/pos {:name-pos [78 33]}} stderrAfter ^{:go/pos {:name-pos [78 45]}} out))]
-        ^{:go/pos {:tok-pos [79 15]}} (set! ^{:go/pos {:dot [79 3] :name-pos [79 4]}} (.-Conditions ^{:go/pos {:name-pos [79 2]}} h) ^{:go/pos {:name-pos [79 17]}} conds)
-        ^{:go/apos {1 [80 24]} :go/pos {:lparen [80 23] :rparen [80 29]}} (^{:go/pos {:dot [80 4] :name-pos [80 5] :x-pos [80 2]}} rt/SetDefaultTimeZone "utc")
-        (let [^{:go/pos {:name-pos [81 2] :tok-pos [81 5]}} ag ^{:go/pos {:lparen [81 19] :rparen [81 20]}} (^{:go/pos {:dot [81 10] :name-pos [81 11] :x-pos [81 8]}} rt/NewAgent)]
-          ^{:go/pos {:tok-pos [82 13]}} (set! ^{:go/pos {:dot [82 6] :name-pos [82 7]}} (.-Units ^{:go/pos {:dot [82 4] :name-pos [82 5]}} (.-M ^{:go/pos {:name-pos [82 2]}} ag)) ^{:go/pos {:op-pos [82 15]}} (addr ^{:go/pos {:lbrace [82 28] :rbrace [82 29]}} (lit ^{:go/pos {:dot [82 18] :name-pos [82 19] :x-pos [82 16]}} rt/UnitCache)))
-          ^{:go/apos {2 [83 19]} :go/pos {:tok-pos [83 17]}} (set! ^{:go/pos {:dot [83 6] :name-pos [83 7]}} (.-StepLimit ^{:go/pos {:dot [83 4] :name-pos [83 5]}} (.-M ^{:go/pos {:name-pos [83 2]}} ag)) 0)
-          ^{:go/pos {:tok-pos [84 18]}} (set! ^{:go/pos {:dot [84 6] :name-pos [84 7]}} (.-DepthLimit ^{:go/pos {:dot [84 4] :name-pos [84 5]}} (.-M ^{:go/pos {:name-pos [84 2]}} ag)) ^{:go/pos {:dot [84 22] :name-pos [84 23] :x-pos [84 20]}} rt/DefaultDepthLimit)
-          (let [^{:go/pos {:name-pos [85 2] :tok-pos [85 4]}} r ^{:go/pos {:lparen [85 18] :rparen [85 21]}} (^{:go/pos {:dot [85 9] :name-pos [85 10] :x-pos [85 7]}} rt/NewRealm ^{:go/pos {:name-pos [85 19]}} ag)]
-            ^{:go/pos {:tok-pos [86 11]}} (set! ^{:go/pos {:dot [86 4] :name-pos [86 5]}} (.-Realm ^{:go/pos {:name-pos [86 2]}} ag) ^{:go/pos {:name-pos [86 13]}} r)
-            ^{:go/pos {:if [87 2] :lbrace [87 41] :rbrace [90 2]}} (when [^{:go/pos {:name-pos [87 5] :tok-pos [87 9]}} err ^{:go/pos {:dot [87 13] :lparen [87 21] :name-pos [87 14] :rparen [87 27]}} (.Install ^{:go/pos {:name-pos [87 12]}} h ^{:go/pos {:name-pos [87 22]}} ag ^{:go/pos {:name-pos [87 26]}} r)] ^{:go/apos {2 [87 37]} :go/pos {:op-pos [87 34]}} (!= ^{:go/pos {:name-pos [87 30]}} err nil)
-              ^{:go/apos {2 [88 27]} :go/pos {:lparen [88 15] :rparen [88 38]}} (^{:go/pos {:dot [88 6] :name-pos [88 7] :x-pos [88 3]}} fmt/Fprintln ^{:go/pos {:dot [88 18] :name-pos [88 19] :x-pos [88 16]}} os/Stderr "bun:" ^{:go/pos {:name-pos [88 35]}} err)
-              ^{:go/apos {1 [89 11]} :go/pos {:lparen [89 10] :rparen [89 12]}} (^{:go/pos {:dot [89 5] :name-pos [89 6] :x-pos [89 3]}} os/Exit 2))
+              (let [^{:go/pos {:name-pos [56 4] :tok-pos [56 6]}} m ^{:go/acolon {2 [56 24] 4 [56 33]} :go/apos {2 [56 19] 4 [56 29]} :go/pos {:lbrace [56 18] :rbrace [56 37]}} (lit ^{:go/pos {:dot [56 12] :name-pos [56 13] :x-pos [56 9]}} bun/Mount :Guest ^{:go/pos {:name-pos [56 26]}} g :Host ^{:go/pos {:name-pos [56 35]}} hp)]
+                ^{:go/pos {:if [57 4] :lbrace [57 20] :rbrace [65 4]}} (when ^{:go/apos {2 [57 13]} :go/pos {:op-pos [57 10]}} (== ^{:go/pos {:name-pos [57 7]}} hp ":tmp")
+                  (let [^{:go/pos {:tok-pos [58 12]}} (values ^{:go/pos {:name-pos [58 5]}} d ^{:go/pos {:name-pos [58 8]}} err) ^{:go/apos {1 [58 28] 2 [58 32]} :go/pos {:lparen [58 27] :rparen [58 44]}} (^{:go/pos {:dot [58 17] :name-pos [58 18] :x-pos [58 15]}} os/MkdirTemp "" "bun-mount-")]
+                    ^{:go/pos {:if [59 5] :lbrace [59 19] :rbrace [62 5]}} (when ^{:go/apos {2 [59 15]} :go/pos {:op-pos [59 12]}} (!= ^{:go/pos {:name-pos [59 8]}} err nil)
+                      ^{:go/apos {2 [60 30]} :go/pos {:lparen [60 18] :rparen [60 41]}} (^{:go/pos {:dot [60 9] :name-pos [60 10] :x-pos [60 6]}} fmt/Fprintln ^{:go/pos {:dot [60 21] :name-pos [60 22] :x-pos [60 19]}} os/Stderr "bun:" ^{:go/pos {:name-pos [60 38]}} err)
+                      ^{:go/apos {1 [61 14]} :go/pos {:lparen [61 13] :rparen [61 15]}} (^{:go/pos {:dot [61 8] :name-pos [61 9] :x-pos [61 6]}} os/Exit 2))
 
-            (let [^{:go/pos {:name-pos [91 2] :tok-pos [91 7]}} code ^{:go/pos {:dot [91 11] :lparen [91 15] :name-pos [91 12] :rparen [91 20]}} (.Run ^{:go/pos {:name-pos [91 10]}} h ^{:go/pos {:name-pos [91 16]}} file)]
-              ^{:go/pos {:dot [92 5] :lparen [92 11] :name-pos [92 6] :rparen [92 12]}} (.Flush ^{:go/pos {:name-pos [92 2]}} out)
-              ^{:go/pos {:lparen [93 9] :rparen [93 14]}} (^{:go/pos {:dot [93 4] :name-pos [93 5] :x-pos [93 2]}} os/Exit ^{:go/pos {:name-pos [93 10]}} code))))))))
+                    ^{:go/pos {:tok-pos [63 11]}} (set! ^{:go/pos {:name-pos [63 5]}} temps ^{:go/pos {:lparen [63 19] :rparen [63 28]}} (^{:go/pos {:name-pos [63 13]}} append ^{:go/pos {:name-pos [63 20]}} temps ^{:go/pos {:name-pos [63 27]}} d))
+                    ^{:go/pos {:tok-pos [64 12]}} (set! ^{:go/pos {:dot [64 6] :name-pos [64 7]}} (.-Host ^{:go/pos {:name-pos [64 5]}} m) ^{:go/pos {:name-pos [64 14]}} d)))
+
+                ^{:go/pos {:if [66 4] :lbrace [66 36] :rbrace [68 4]}} (when ^{:go/apos {2 [66 29]} :go/pos {:lparen [66 24] :rparen [66 34]}} (^{:go/pos {:dot [66 14] :name-pos [66 15] :x-pos [66 7]}} strings/HasSuffix ^{:go/pos {:name-pos [66 25]}} hp ":ro")
+                  ^{:go/pos {:tok-pos [67 18]}} (set! (values ^{:go/pos {:dot [67 6] :name-pos [67 7]}} (.-Host ^{:go/pos {:name-pos [67 5]}} m) ^{:go/pos {:dot [67 14] :name-pos [67 15]}} (.-RO ^{:go/pos {:name-pos [67 13]}} m)) ^{:go/apos {2 [67 51]}} (values ^{:go/apos {2 [67 43]} :go/pos {:lparen [67 38] :rparen [67 48]}} (^{:go/pos {:dot [67 27] :name-pos [67 28] :x-pos [67 20]}} strings/TrimSuffix ^{:go/pos {:name-pos [67 39]}} hp ":ro") true)))
+
+                ^{:go/pos {:tok-pos [69 11]}} (set! ^{:go/pos {:name-pos [69 4]}} mounts ^{:go/pos {:lparen [69 19] :rparen [69 29]}} (^{:go/pos {:name-pos [69 13]}} append ^{:go/pos {:name-pos [69 20]}} mounts ^{:go/pos {:name-pos [69 28]}} m)))))
+          ^{:go/pos {:case [70 3] :colon [70 15]}} (case ^{:go/apos {0 [70 8]}} ["--cwd"]
+            ^{:go/pos {:tok-pos [71 8]}} (set! ^{:go/pos {:name-pos [71 4]}} cwd ^{:go/pos {:name-pos [71 10]}} v))
+          ^{:go/pos {:case [72 3] :colon [72 22]}} (case ^{:go/apos {0 [72 8]}} ["--conditions"]
+            ^{:go/pos {:tok-pos [73 10]}} (set! ^{:go/pos {:name-pos [73 4]}} conds ^{:go/pos {:lparen [73 18] :rparen [73 27]}} (^{:go/pos {:name-pos [73 12]}} append ^{:go/pos {:name-pos [73 19]}} conds ^{:go/pos {:name-pos [73 26]}} v)))
+          ^{:go/pos {:case [74 3] :colon [74 17]}} (case ^{:go/apos {0 [74 8]}} ["--layer"]
+            ^{:go/pos {:tok-pos [75 10]}} (set! ^{:go/pos {:name-pos [75 4]}} layer ^{:go/pos {:name-pos [75 12]}} v))
+          ^{:go/pos {:case [76 3] :colon [76 10]}} (default
+            ^{:go/pos {:lparen [77 9] :rparen [77 10]}} (^{:go/pos {:name-pos [77 4]}} usage)))))
+
+
+    ^{:go/pos {:if [80 2] :lbrace [80 19] :rbrace [82 2]}} (when ^{:go/apos {2 [80 17]} :go/pos {:op-pos [80 15]}} (< ^{:go/pos {:lparen [80 8] :rparen [80 13]}} (^{:go/pos {:name-pos [80 5]}} len ^{:go/pos {:name-pos [80 9]}} args) 1)
+      ^{:go/pos {:lparen [81 8] :rparen [81 9]}} (^{:go/pos {:name-pos [81 3]}} usage))
+
+    (let [^{:go/pos {:name-pos [83 2] :tok-pos [83 7]}} file ^{:go/apos {2 [83 15]} :go/pos {:lbrack [83 14] :rbrack [83 16]}} (aget ^{:go/pos {:name-pos [83 10]}} args 0)]
+      ^{:go/pos {:if [84 2] :lbrace [84 22] :rbrace [92 2]}} (when ^{:go/apos {2 [84 20]} :go/pos {:op-pos [84 17]}} (== ^{:go/pos {:lparen [84 8] :rparen [84 15]}} (^{:go/pos {:name-pos [84 5]}} len ^{:go/pos {:name-pos [84 9]}} mounts) 0)
+        (let [^{:go/pos {:tok-pos [85 12]}} (values ^{:go/pos {:name-pos [85 3]}} abs ^{:go/pos {:name-pos [85 8]}} err) ^{:go/pos {:lparen [85 27] :rparen [85 32]}} (^{:go/pos {:dot [85 23] :name-pos [85 24] :x-pos [85 15]}} filepath/Abs ^{:go/pos {:name-pos [85 28]}} file)]
+          ^{:go/pos {:if [86 3] :lbrace [86 17] :rbrace [89 3]}} (when ^{:go/apos {2 [86 13]} :go/pos {:op-pos [86 10]}} (!= ^{:go/pos {:name-pos [86 6]}} err nil)
+            ^{:go/apos {2 [87 28]} :go/pos {:lparen [87 16] :rparen [87 39]}} (^{:go/pos {:dot [87 7] :name-pos [87 8] :x-pos [87 4]}} fmt/Fprintln ^{:go/pos {:dot [87 19] :name-pos [87 20] :x-pos [87 17]}} os/Stderr "bun:" ^{:go/pos {:name-pos [87 36]}} err)
+            ^{:go/apos {1 [88 12]} :go/pos {:lparen [88 11] :rparen [88 13]}} (^{:go/pos {:dot [88 6] :name-pos [88 7] :x-pos [88 4]}} os/Exit 2))
+
+          ^{:go/pos {:tok-pos [90 10]}} (set! ^{:go/pos {:name-pos [90 3]}} mounts ^{:go/pos {:lbrace [90 23] :rbrace [90 74]}} (lit ^{:go/pos {:lbrack [90 12]}} (slice ^{:go/pos {:dot [90 17] :name-pos [90 18] :x-pos [90 14]}} bun/Mount) ^{:go/acolon {2 [90 30] 4 [90 44] 6 [90 67]} :go/apos {2 [90 25] 3 [90 32] 4 [90 40] 6 [90 65] 7 [90 69]} :go/pos {:lbrace [90 24] :rbrace [90 73]}} (lit _ :Guest "/app" :Host ^{:go/pos {:lparen [90 58] :rparen [90 62]}} (^{:go/pos {:dot [90 54] :name-pos [90 55] :x-pos [90 46]}} filepath/Dir ^{:go/pos {:name-pos [90 59]}} abs) :RO true)))
+          ^{:go/pos {:tok-pos [91 8]}} (set! ^{:go/pos {:name-pos [91 3]}} file ^{:go/apos {1 [91 10]} :go/pos {:op-pos [91 18]}} (+ "/app/" ^{:go/pos {:lparen [91 33] :rparen [91 37]}} (^{:go/pos {:dot [91 28] :name-pos [91 29] :x-pos [91 20]}} filepath/Base ^{:go/pos {:name-pos [91 34]}} abs)))))
+
+      (let [^{:go/pos {:name-pos [93 2] :tok-pos [93 6]}} out ^{:go/pos {:lparen [93 28] :rparen [93 45]}} (^{:go/pos {:dot [93 14] :name-pos [93 15] :x-pos [93 9]}} bufio/NewWriterSize ^{:go/pos {:dot [93 31] :name-pos [93 32] :x-pos [93 29]}} os/Stdout ^{:go/apos {1 [93 40] 2 [93 43]} :go/pos {:op-pos [93 41]}} (<< 1 16))
+          ^{:go/pos {:name-pos [94 2] :tok-pos [94 4]}} h ^{:go/pos {:lparen [94 14] :rparen [94 49]}} (^{:go/pos {:dot [94 10] :name-pos [94 11] :x-pos [94 7]}} bun/New ^{:go/pos {:name-pos [94 15]}} mounts ^{:go/pos {:name-pos [94 23]}} cwd ^{:go/pos {:name-pos [94 28]}} out ^{:go/pos {:lbrace [94 44] :rbrace [94 48]}} (lit ^{:go/pos {:name-pos [94 33]}} stderrAfter ^{:go/pos {:name-pos [94 45]}} out))]
+        ^{:go/pos {:tok-pos [95 15]}} (set! ^{:go/pos {:dot [95 3] :name-pos [95 4]}} (.-Conditions ^{:go/pos {:name-pos [95 2]}} h) ^{:go/pos {:name-pos [95 17]}} conds)
+        ^{:go/pos {:tok-pos [96 12]}} (set! ^{:go/pos {:dot [96 3] :name-pos [96 4]}} (.-Sources ^{:go/pos {:name-pos [96 2]}} h) ^{:go/pos {:lparen [96 27] :rparen [96 28]}} (^{:go/pos {:dot [96 19] :name-pos [96 20] :x-pos [96 14]}} bunts/Sources))
+        ^{:go/pos {:if [97 2] :lbrace [97 17] :rbrace [99 2]}} (when ^{:go/apos {2 [97 14]} :go/pos {:op-pos [97 11]}} (!= ^{:go/pos {:name-pos [97 5]}} layer "")
+          ^{:go/pos {:tok-pos [98 13]}} (set! ^{:go/pos {:dot [98 4] :name-pos [98 5]}} (.-Sources ^{:go/pos {:name-pos [98 3]}} h) ^{:go/pos {:lparen [98 23] :rparen [98 29]}} (^{:go/pos {:dot [98 17] :name-pos [98 18] :x-pos [98 15]}} os/DirFS ^{:go/pos {:name-pos [98 24]}} layer)))
+
+        ^{:go/apos {1 [100 24]} :go/pos {:lparen [100 23] :rparen [100 29]}} (^{:go/pos {:dot [100 4] :name-pos [100 5] :x-pos [100 2]}} rt/SetDefaultTimeZone "utc")
+        (let [^{:go/pos {:name-pos [101 2] :tok-pos [101 5]}} ag ^{:go/pos {:lparen [101 19] :rparen [101 20]}} (^{:go/pos {:dot [101 10] :name-pos [101 11] :x-pos [101 8]}} rt/NewAgent)]
+          ^{:go/pos {:tok-pos [102 13]}} (set! ^{:go/pos {:dot [102 6] :name-pos [102 7]}} (.-Units ^{:go/pos {:dot [102 4] :name-pos [102 5]}} (.-M ^{:go/pos {:name-pos [102 2]}} ag)) ^{:go/pos {:op-pos [102 15]}} (addr ^{:go/pos {:lbrace [102 28] :rbrace [102 29]}} (lit ^{:go/pos {:dot [102 18] :name-pos [102 19] :x-pos [102 16]}} rt/UnitCache)))
+          ^{:go/apos {2 [103 19]} :go/pos {:tok-pos [103 17]}} (set! ^{:go/pos {:dot [103 6] :name-pos [103 7]}} (.-StepLimit ^{:go/pos {:dot [103 4] :name-pos [103 5]}} (.-M ^{:go/pos {:name-pos [103 2]}} ag)) 0)
+          ^{:go/pos {:tok-pos [104 18]}} (set! ^{:go/pos {:dot [104 6] :name-pos [104 7]}} (.-DepthLimit ^{:go/pos {:dot [104 4] :name-pos [104 5]}} (.-M ^{:go/pos {:name-pos [104 2]}} ag)) ^{:go/pos {:dot [104 22] :name-pos [104 23] :x-pos [104 20]}} rt/DefaultDepthLimit)
+          (let [^{:go/pos {:name-pos [105 2] :tok-pos [105 4]}} r ^{:go/pos {:lparen [105 18] :rparen [105 21]}} (^{:go/pos {:dot [105 9] :name-pos [105 10] :x-pos [105 7]}} rt/NewRealm ^{:go/pos {:name-pos [105 19]}} ag)]
+            ^{:go/pos {:tok-pos [106 11]}} (set! ^{:go/pos {:dot [106 4] :name-pos [106 5]}} (.-Realm ^{:go/pos {:name-pos [106 2]}} ag) ^{:go/pos {:name-pos [106 13]}} r)
+            ^{:go/pos {:if [107 2] :lbrace [107 41] :rbrace [110 2]}} (when [^{:go/pos {:name-pos [107 5] :tok-pos [107 9]}} err ^{:go/pos {:dot [107 13] :lparen [107 21] :name-pos [107 14] :rparen [107 27]}} (.Install ^{:go/pos {:name-pos [107 12]}} h ^{:go/pos {:name-pos [107 22]}} ag ^{:go/pos {:name-pos [107 26]}} r)] ^{:go/apos {2 [107 37]} :go/pos {:op-pos [107 34]}} (!= ^{:go/pos {:name-pos [107 30]}} err nil)
+              ^{:go/apos {2 [108 27]} :go/pos {:lparen [108 15] :rparen [108 38]}} (^{:go/pos {:dot [108 6] :name-pos [108 7] :x-pos [108 3]}} fmt/Fprintln ^{:go/pos {:dot [108 18] :name-pos [108 19] :x-pos [108 16]}} os/Stderr "bun:" ^{:go/pos {:name-pos [108 35]}} err)
+              ^{:go/apos {1 [109 11]} :go/pos {:lparen [109 10] :rparen [109 12]}} (^{:go/pos {:dot [109 5] :name-pos [109 6] :x-pos [109 3]}} os/Exit 2))
+
+            (let [^{:go/pos {:name-pos [111 2] :tok-pos [111 7]}} code ^{:go/pos {:dot [111 11] :lparen [111 15] :name-pos [111 12] :rparen [111 20]}} (.Run ^{:go/pos {:name-pos [111 10]}} h ^{:go/pos {:name-pos [111 16]}} file)]
+              ^{:go/pos {:dot [112 5] :lparen [112 11] :name-pos [112 6] :rparen [112 12]}} (.Flush ^{:go/pos {:name-pos [112 2]}} out)
+              ^{:go/pos {:for [113 2] :lbrace [113 26] :range [113 14] :rbrace [115 2] :tok-pos [113 11]}} (range [^{:go/pos {:name-pos [113 6]}} _ ^{:go/pos {:name-pos [113 9]}} d ^{:go/pos {:name-pos [113 20]}} temps]
+                ^{:go/pos {:lparen [114 15] :rparen [114 17]}} (^{:go/pos {:dot [114 5] :name-pos [114 6] :x-pos [114 3]}} os/RemoveAll ^{:go/pos {:name-pos [114 16]}} d))
+
+              ^{:go/pos {:lparen [116 9] :rparen [116 14]}} (^{:go/pos {:dot [116 4] :name-pos [116 5] :x-pos [116 2]}} os/Exit ^{:go/pos {:name-pos [116 10]}} code))))))))
 
 
 
-^{:go/pos {:doc [96 1] :tok-pos [97 1]}} (go/type ^{:go/pos {:name-pos [97 6]}} stderrAfter "stderrAfter writes standard error after flushing standard output (the two streams' order kept on a terminal).\n" ^{:go/pos {:lbrace [97 24] :rbrace [97 44] :struct [97 18]}} (struct ^{:tag ^{:go/pos {:star [97 30]}} (* ^{:go/pos {:dot [97 36] :name-pos [97 37] :x-pos [97 31]}} bufio/Writer) :go/pos {:name-pos [97 26]}} out))
+^{:go/pos {:doc [119 1] :tok-pos [120 1]}} (go/type ^{:go/pos {:name-pos [120 6]}} stderrAfter "stderrAfter writes standard error after flushing standard output (the two streams' order kept on a terminal).\n" ^{:go/pos {:lbrace [120 24] :rbrace [120 44] :struct [120 18]}} (struct ^{:tag ^{:go/pos {:star [120 30]}} (* ^{:go/pos {:dot [120 36] :name-pos [120 37] :x-pos [120 31]}} bufio/Writer) :go/pos {:name-pos [120 26]}} out))
 
-^{:go/pos {:func [99 1] :lbrace [99 51] :rbrace [102 1] :return [101 2]}} (go/method ^{:go/pos {:name-pos [99 22]}} Write ^{:go/pos {:closing [99 36] :opening [99 27] :recv-closing [99 20] :recv-opening [99 6]}} [^{:tag ^{:go/pos {:name-pos [99 9]}} stderrAfter :go/pos {:name-pos [99 7]}} e ^{:tag ^{:go/pos {:lbrack [99 30]}} (slice ^{:go/pos {:name-pos [99 32]}} byte) :go/pos {:name-pos [99 28]}} b] :results ^{:go/pos {:closing [99 49] :opening [99 38]}} [^{:go/pos {:name-pos [99 39]}} int ^{:go/pos {:name-pos [99 44]}} error]
-  ^{:go/pos {:dot [100 7] :lparen [100 13] :name-pos [100 8] :rparen [100 14]}} (.Flush ^{:go/pos {:dot [100 3] :name-pos [100 4]}} (.-out ^{:go/pos {:name-pos [100 2]}} e))
-  ^{:go/pos {:dot [101 18] :lparen [101 24] :name-pos [101 19] :rparen [101 26]}} (.Write ^{:go/pos {:dot [101 11] :name-pos [101 12] :x-pos [101 9]}} os/Stderr ^{:go/pos {:name-pos [101 25]}} b))
+^{:go/pos {:func [122 1] :lbrace [122 51] :rbrace [125 1] :return [124 2]}} (go/method ^{:go/pos {:name-pos [122 22]}} Write ^{:go/pos {:closing [122 36] :opening [122 27] :recv-closing [122 20] :recv-opening [122 6]}} [^{:tag ^{:go/pos {:name-pos [122 9]}} stderrAfter :go/pos {:name-pos [122 7]}} e ^{:tag ^{:go/pos {:lbrack [122 30]}} (slice ^{:go/pos {:name-pos [122 32]}} byte) :go/pos {:name-pos [122 28]}} b] :results ^{:go/pos {:closing [122 49] :opening [122 38]}} [^{:go/pos {:name-pos [122 39]}} int ^{:go/pos {:name-pos [122 44]}} error]
+  ^{:go/pos {:dot [123 7] :lparen [123 13] :name-pos [123 8] :rparen [123 14]}} (.Flush ^{:go/pos {:dot [123 3] :name-pos [123 4]}} (.-out ^{:go/pos {:name-pos [123 2]}} e))
+  ^{:go/pos {:dot [124 18] :lparen [124 24] :name-pos [124 19] :rparen [124 26]}} (.Write ^{:go/pos {:dot [124 11] :name-pos [124 12] :x-pos [124 9]}} os/Stderr ^{:go/pos {:name-pos [124 25]}} b))
