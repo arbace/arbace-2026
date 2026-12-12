@@ -4229,3 +4229,36 @@ Records:
 - The app run from its sources on the Bun driver is `test/js/bun-results.edn`'s `app/guestbook` (169 rows, 29 controls).
 - The Mac's checklist: `test/js/mac/engine-checklist.md`'s guestbook section.
 
+
+**As built: JS10.9** (queue 663, 2026-12-12; js109-1212 at de1be5c50, on js5-1211 at b94646627; merged 8f2a84db4 with JS11.3's
+guestbook). The sandbox's defaults (JSS75 (a) with (b)) are the Bun driver's own:
+- mounts only, loopback only, a declared environment;
+- no child but the driver itself;
+- caps: `--cpu S` (RLIMIT_CPU, default 300 s, status 152 at the cap) and `--wall S` (default 600 s, status 124) for the process,
+  and `--child-cpu`/`--child-wall` (default 120 s each) for each child. A cap says so on standard error.
+
+`Bun.spawn` and `Bun.spawnSync` (`go/arbace/js/bun/spawn.go`) and `node:child_process` (`js/bun/node/child_process.ts`, over them)
+start only the executable JSS76 (c) allows: `bunExe()` (`process.execPath`, `/arbace/bin/bun`) or `bun`. Every other executable is
+refused as a missing one is (ENOENT).
+- A child is the driver again, started as `bun cli [OPTION...] -- ARG...`. It runs in the parent's sandbox: its directory mounts,
+  the working directory given, its environment as given, the parent's platform, layer and faults, and its own caps. Its OS
+  environment carries nothing of the host's but Go's limits.
+- Its command line answers `bun FILE`, `bun -e CODE`, `bun run FILE` and `bun test FILE...`. `bun test` prints the reporter's
+  lines as Bun's default reporter does (the version line on stdout; on stderr the file, a line a test, a failure's error, and the
+  summary with its expect() calls). Every other verb and flag is refused with status 1.
+- Pipes are read by goroutines that post into the loop (§17.4). A running child holds a ref, and its exit is posted after its
+  output has been read to the end.
+- `Bun.stdin` and `process.stdin` read a child's input whole.
+- **Approximations:** no elapsed times on the reporter's lines (the clock is virtual); a failure printed as `error: REASON`
+  without Bun's code frame; the repetition of skips and failures after 20 passes not printed; IPC, terminals, descriptors and
+  shells not provided; `fork` refused.
+
+The samples `test/js/bun-spawn/NAME` (rows `spawn/NAME`: eval, run-file, test-child, child-process, refusals, caps) all pass, and
+the controls are held:
+- `spawn-sh-allowed`, the new mode `statement` (the refusals judged by a statement where `/bin/sh` ran);
+- `spawn-test-summary-changed`, the fault `reporter-summary` passed to the child.
+
+`bin/jsi bun --check`: 174 rows pass; 33 controls held. Bun's spawning test files measured: 552 files that spawn the child (JSS76
+(c)), 367 load, 1,419 tests pass (not recorded); the first missing pieces are the bundler, `Bun.file` and `Bun.write`, the direct
+ReadableStream, `Bun.Terminal`, node:net's server, the harness's `tempDir` as a path, `Bun.CryptoHasher`, node:tls and node:http.
+

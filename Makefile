@@ -1814,7 +1814,7 @@ jsi-wasm-page: ## JS8.2: APP=NAME (or a page build) run by jsi.wasm on the page'
 .PHONY: jsi-bun-run jsi-bun-check
 jsi-bun-run: ## JS10.1: FILE=PATH run as Bun runs it on jsi's Bun host (go/arbace/js/bun), files only through mounts; MOUNT=GUEST=HOST[:ro] (bin/jsi bun run)
 	bin/jsi bun run $(if $(MOUNT),--mount $(MOUNT)) $(FILE)
-jsi-bun-check: ## JS10.1-JS10.4, JS10.6-JS10.8: the Bun samples (test/js/bun-apps, test/js/own/bun-*), bun:test's own suite (test/js/bun-apps/tests), bun:sqlite's (test/js/bun-sqlite), process and Bun's (test/js/bun-proc), Node's modules' (test/js/bun-node) Bun.serve's and fetch's on loopback (test/js/bun-serve) and the WHATWG classes' (test/js/whatwg, rows web/*; its controls on the driver's --fault) judged by their statements, with test/js/controls-bun.txt, against test/js/bun-results.edn (bin/jsi bun --check)
+jsi-bun-check: ## JS10.1-JS10.4, JS10.6-JS10.9: the Bun samples (test/js/bun-apps, test/js/own/bun-*), bun:test's own suite (test/js/bun-apps/tests), bun:sqlite's (test/js/bun-sqlite), process and Bun's (test/js/bun-proc), Node's modules' (test/js/bun-node) Bun.serve's and fetch's on loopback (test/js/bun-serve), the child bun's (test/js/bun-spawn: Bun.spawn and node:child_process in the sandbox) and the WHATWG classes' (test/js/whatwg, rows web/*; its controls on the driver's --fault) judged by their statements, with test/js/controls-bun.txt, against test/js/bun-results.edn (bin/jsi bun --check)
 	bin/jsi bun --check $(if $(RECORD),--record)
 .PHONY: jsi-bun-go-test
 jsi-bun-go-test: ## JS10.7: the Bun host's HTTP/1.1 and WebSocket engine (go/arbace/js/bun/http) printed with its Go tests and run by go test, on loopback (bin/jsi bun --go-test)
