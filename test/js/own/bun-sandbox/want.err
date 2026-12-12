@@ -1,0 +1,1 @@
+error: Cannot find module '../outside.js' from '/app/main.js': '/outside.js' is outside the run's mounts (ERR_ACCESS_DENIED)

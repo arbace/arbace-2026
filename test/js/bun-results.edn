@@ -1,0 +1,19 @@
+;; The Bun samples on jsi's Bun host (doc/js/SPEC.md §17.2's JS10.1, queue 663): Arbace's own samples
+;; (test/js/bun-apps/NAME, rows app/NAME) and jsi's own Bun cases (test/js/own/bun-NAME, rows own/bun-NAME), run by
+;; the Bun driver (bin/jsi bun) in a sandbox of mounts, each judged by its own statement (want.out, want.status,
+;; want.err): :pass, :skip or :fail with the reason, classed in test/js/divergences-bun.edn. None of Bun's own tests
+;; (JS11.1's). Written by `bin/jsi bun --check --record`. Read with the Clojure reader.
+;; (verdict own)
+[
+["app/cjs-esm" :pass ""]
+["app/modgraph" :pass ""]
+["app/ts-paths" :pass ""]
+["own/bun-builtins" :pass ""]
+["own/bun-cjs" :pass ""]
+["own/bun-conditions" :pass ""]
+["own/bun-ext-order" :pass ""]
+["own/bun-import-meta" :pass ""]
+["own/bun-refusals" :pass ""]
+["own/bun-sandbox" :pass ""]
+["own/bun-toml" :pass ""]
+]
