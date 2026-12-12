@@ -1549,3 +1549,191 @@ it in date order; the survey document lands alone (via gg3-prep-1210) and its en
   asm goto, link_section initcalls and a C-variadic definition (stable since 1.99.0), byte-identical twice. The design: c2r, C forms
   to Rust forms (j2g's principles), per-TU Rust objects swapped into the kernel's own build, the transcript judged line by line with
   four recorded classes and controls; milestones K0-K8. Since then K1 is done (2026-12-08, journal of that day at the tag).
+
+## 2026-12-10 to 2026-12-11: window2-1210, the line of the night merged and built (to the final build c140c6db)
+
+The window after tonight's javac batch (batch-1210, the Mac's branch: jb6, steps 3-6, 8a/8b, the compiled level of t05790-t05801,
+the score fix below) took the line's branches onto one worktree, `window2-1210`, from the batch's `d674935bb`, and built the program at
+keys that moved five times before the final one. Merges, in order (all `mac/` branches, clean but for the unions named):
+- 2026-12-10 19:43-19:44: line-world-1210 `1996fef78`, j2g-mem36-1210 `1a537aa80` (bin/j2g's GOMEMLIMIT 36GiB by default, capped by the
+  job's declaration less 5 GiB: the user, 2026-12-10, on queue 657), jv-eval-gaps-1210 `916b9a054` (RT.load takes a file's `__init` class
+  from a bound loader), jv-deferred-1210 `34abf5df1` (the loader's invokedynamic fixes B1/B2 of review 659 and R1, R2, R5, R6),
+  jvs13-loader-1210 `64e065516` (the loader's three places to the JVMS; the 900 mutants: 809 VerifyError, 91 ok; exception-table ranges
+  VerifyError too, by the coordinator's reading of JVMS 4.10.1.5), java-new4-1210 `3c8cd085d` (t08395, t09162, t09552, t08767),
+  js-1210 `cdb4f4fc0` (JS1, crop paths only), attr-recv-1210 `b9da152ad` (the receiver parameter's type annotations in repr/java's
+  scope tier; attr-check samples 18,552/0/3).
+- `4516993ca` overlay/jdk: `java.lang.Enum$EnumDesc` and SwitchBootstraps' EnumDesc labels (DECISION 641-1 (a)); `643bc76df` RT.load's
+  class step recorded as a deviation in doc/classes/CLASSFILE-CROP-SURVEY.md; `070c6380e` (CLAUDE.md names JavaScript's crop paths) and
+  `a2d44c4f8` (a `test/gate/caches.edn` row for `.tmp/java-frameworks`), the two blockers of the essential gate found by the merge.
+- `5ffd72818` `bin/jrt-convert update` (1,313 s: 4,101 Java files, 4,361 of 4,365 forms equal, 3 changed, `Enum$EnumDesc.ae` added),
+  then the three reader-hash writers (`f1c1205c2`, `d7fd05082`, `8df1bf30a`, provenance only).
+- Later, after builds: jrt-fj-1210 `d328c20f6` (`53ece20b5`, below), mac/batch-1210 `8160364b6` (`20ca23f1a`), js4-1210 `61a5182fc`
+  (`0bc10f720`), b2j-fix-1211 `f8ba8a25f` (`1fd6bcf78`), java-dyn-1211 `a18629898` (`dae8aaf3c`), then at 09:17-10:03 on 12-11
+  jvm-apploader-1211 `efedba0f5` and `f143ae130` (the application loader learns the class path; AppClassDefiner), java-print-1211
+  `5b0eb7b30` (Java's print cell: batch 1210's ten rows, 764 of 764 broad run), jls-pkg-1211 `8ade13f70`, `809b020ed`, `ab56fa08a`
+  (b2j: runtime-visible type annotations, `^:sealed` lift, the class path definer hook) and java-dyn-1211 `08b4e32cf`.
+
+Gate builds, in the order of the keys (each at `J2G_GOMEMLIMIT=36GiB`, 41 GiB declared, javac's tool at 44):
+- `8eeaf24d` (queued 20:16, admitted about 21:05): killed 21:50 in the second j2g pass, then withdrawn 22:46 when the ForkJoinPool fix
+  joined the line (next entry).
+- `2ba4ce63a9ce4561c003` at `53ece20b5`: rc 0 at 01:27, 4,660 s. `bin/j2g-edge verify` found the edge stale (`Enum$EnumDesc` no longer asked
+  once the overlay holds it), `26b6f3db1` removed its 16 lines, which moved the key to `daebbff0827fcfc26637` (`bbe456f81` moved the entry
+  into javac's edge).
+- `daebbff0827fcfc26637`: rc 0 at 03:04, 2,173 s (compiled namespaces reused); edge verify passes, the key final for the line then.
+  On it: jvmi check-eval `c82673172` (bytecode 911/911, format 1,342/1,342, frozen 49/50 with arbace.xml n/a, b2j fixtures 28/28),
+  `49f367eb1` (the ten `:loader-differs` dropped), check-b2j `b63e388be` (bytecode 96/101, format 175/175, frozen 47/50, two new
+  `:deferred` classes), Java's `3af761bd1`.
+- javac's interim tool `c9ad94a07551`: built 05:59, 2,763 s; its edge-verify failed (the entry of `bbe456f81` came from a stale tool's
+  questions), `174d65d1e` recorded the edge from this tool. javac-vendor verify on the older tool failed on ten `Only in jdk/javac` platform
+  files the conversion does not write (ct-sym*, platform-*, generated.sha256): pre-existing since JOP5/JCS50, left to after the milestone.
+- `d5faff3b8879` (intermediate, 06:55 merges): failed 07:11 in its first build-go, `*DynSub_ForkJoinTask` does not implement
+  `jrt.ForkJoinTask_I` (dyncf emits no dispatch for a hand-written abstract class's abstract methods; java-dyn's measurement had been j2g only);
+  `985b55bb4` took ForkJoinTask out of class-supers.
+- `7e9b20eee35431611ae8` (intermediate): rc 0 at 09:03, 3,603 s; proofs only, no records (interp 10 of 11 framework and supers tests, essential
+  428/428, Rule B 41/41).
+- FINAL `c140c6db4e60` at `6844c1a51`: rc 0 at 11:11, 3,846 s (tests 1,160 s); runtime `64b190b18d35`, javac key `db82a284d6df`. javac's tool at
+  that key was not built in the window: the records used `c9ad94a07551` with `REPR_JAVA_STALE_OK=1`, named stale in each commit.
+- Decisions on the way: no separate essential gate for the batch (one gate on window2's final head); `e662f34ed` runner-test's fixtures in the
+  package `rtfx` and a run that never reached the runner's summary fails (7 of 10 before, 10 of 10 after, the control 0 of 10); the batch's score
+  fix `8160364b6` (reap's `:pending` is a subset of `:deferred`, which test/crops/score.ae added twice: Java completeness 99.74 to 99.81,
+  independence 99.98 to 100; doc/CROPS-SCORE.md "As built: pending within its kind").
+
+## 2026-12-10 to 2026-12-11: two corrections of the night (global OOMs read as the cap; the ForkJoinPool double run)
+
+- 2026-12-10 21:50-22:14: j2g runs were killed at 34-35 GB; the first reading was that J2G_GOMEMLIMIT=36GiB overshoots the 51 GiB cap, and one
+  build was restarted at 20GiB. dmesg shows host-wide OOMs (`global_oom`), not cap kills: bin/heavy-lock prints "passed its memory cap" for any
+  `oom_kill` in the cgroup's memory.events. The cause was `bin/jvmi`'s re-exec, which set `ARBACE_HEAVY_HELD=1` before `bin/heavy-lock`; its line
+  137 then execs a command carrying that mark without the lock, so the aot-b2j route's lift, analysis pre-pass, j2g and go build (and the javad
+  route's aot step, `bin/jvmi:684` and `:1058`, pre-existing) ran in `/openrc.sshd`, beside the lock's own 41 and 44 GiB jobs. Fixed in
+  `d9a83218d` (heavy-lock sets the mark itself; aot-b2j fails when it is unset after the re-exec), checked live by `/proc/PID/cgroup` on later
+  proofs. 36GiB/41 stood. Still open: heavy-lock should read `oom_kill` against `global_oom` before blaming the cap, and "declaration less 5" is
+  unmeasured for the compiled pass.
+- 2026-12-10 22:45: javad on the batch's build gave output that varied from run to run (p1 FAIL, stray `return;`, inverted ifs). Cause: jrt's
+  ForkJoinPool (`go/arbace/jrt/forkjoin.ae`) ran a task twice at once when `submit` was followed at once by `get` (the joiner's tryRun and the
+  worker's runForked continuation both exec). The runtime was fixed, not alliin: jrt-fj-1210 `d328c20f6` (TestForkJoinSubmitRunsOnce fails the
+  old code, passes the fix; ForkJoin tests 25/25 x5; jrt package 175/11/1 against 174/12/1, the 11 being absent JVM testdata), merged into
+  window2 as `53ece20b5` before any gate build kept; the queued 8eeaf24d build was withdrawn for it, the jrt concurrency tests (75 pass, 0 fail
+  at `-count=3`) ran on the merged tree.
+
+## 2026-12-10 to 2026-12-12: the JVM .class crop's AOT route: javad on Arbace (JV7) and aot-b2j
+
+- Starting point: jv7-three-1210's series 0001-0006 on alliin's decompiler (jvm/alliin, patches by `bin/javad`), rulings 645-1..3 and 646-1..2
+  (a) and 647-1..4 (a) (the user, 2026-12-10). javad built on the batch's runtime (1,339 s, peak 37.7 GB) failed on every input: `StructContext.getSentinel`
+  read `StructContext.class` by `getResourceAsStream`, absent in the Go build. Patch 0007 (`066d4216c`, StructContext's sentinel without a class-file
+  resource), `bin/javad:153` under pipefail fixed.
+- 2026-12-11 03:07: on `2ba4ce63` (the race fixed) p1 passed 3 times and the source repros 27/27, but `check self` failed: 54 of 281 sources differ, 437
+  methods "Couldn't be decompiled". 421 were a ClassCastException at `IfPatternMatchProcessor.foldedSource`: the Java local `cast` of
+  `instanceof FunctionExprent cast` shadows the Java form `(cast T x)`, repr/java qualifying `cast` through `sh` only for names in
+  `*local-names*`, which misses pattern bindings (SPEC 1.1, 9.5). Census over 7,931 files: the shipped runtime has 0 such sites (the positive control
+  finds exactly that one). The user's ruling of 2026-12-11: patch 0008 (`9ee63850c`, the local renamed `castExpr`, named a workaround) now,
+  repr/java's fix (a) after the milestone. javad on 0001-0008 at `daebbff0`: self 281/281, fixpoint 445/445, repros 27/27; `source run --record
+  nine` 9,857/9,857 same code, 48 controls fail as they must (`ba50ae94d`).
+- Route stops: the first route-only run had 54 stops; patches 0009-0044 (the user's ruling of 2026-12-11: patches paced, J (a): the second input is
+  eval's non-g class file) made all 54 SAME (`627b068ff`, series 0001-0044, the route's judge holding SourceFile). The stand-in nine on that series failed
+  its record (20 java.base code-differs, 3 level changes), bisected to 0016, 0018 and 0043, recut (`ee2e8958b`, `61d611b28`).
+- javad `b9787afe5c98e6cc` on `c140c6db4e60`: nine re-recorded (`bd816d04f`; only GCTR same to ident and Arguments code to same moved), AOT cell recorded
+  `86caa47a0`: 428/428 (1h28m, peak 37.6 GB, javac `c9ad94a07551` stale against `db82a284d6df`, 72+3+1 controls fail).
+- 2026-12-11 16:57: `check self` failed on the series (37 cosmetic and 5 real code-differs in the decompiler's own code; fixpoint 91 differ). Patch 0045
+  (`c4f09c7a3`, eight faults each with a repro and control, the series recut into the decompiler's normal form: stand-in self 281/281, fixpoint 450 class
+  files byte for byte, 178 repros), patch 0046 (`6a1ab52b8`, `IfHelper.pairWrittenContinue`; both original controls were real code-differs: a then ending in
+  a loop's continue printed as if/else). On `090f94c1` javad's nine gave 9,855/9,857: Pattern.ref (0046) and JavacParser.term3Rest (0045 suppressing the
+  else-if merge), both explicit-continue shapes. Narrowed in `203042166` (no continue where javac's jump lands on the loop's own goto; controls
+  SelfElseIfChainInLoop and SelfSwitchBreakInLoop differ before, same after): javad `adaf63f9` (build 1,359 s), self 281/281, fixpoint 450, repros 180 (178+2),
+  nine `--record` 9,857/9,857 (1,025 s, 36.6 GB). The AOT cell was not re-recorded: the 428 cases' decompiled sources are byte for byte the recorded run's.
+- JV9 (`5a3cd317b`, `0369aa46e`, `e01619943`): the JVM .class row in the scores, its gate fragment spliced (17 of 19 steps; jvmi-aot-b2j after its record
+  existed, jvm-source-weekly at the user's rulings of 2026-12-12 below), 17 crops and 68 cells, jvm 100/100/100 on the scratch splice; ARBACE_MEM_GIB 2.5 to 3
+  (bin/lib/limit.bash's integer arithmetic). doc: CLAUDE.md's counts at seventeen.
+- b2j (the lift of class files to forms) and aot-b2j: fixed `484a8ebd3` (the lift wrote each class flat without `in-ns`: 21 analysis failures as the unnamed
+  package and 3 nests split, one file per top-level class now), `e2b98329f` (Rt.go against RT.go: `B2jRt.ae`), `d0b813496`, `3263cf174` (switch padding),
+  `29b86a3b2`, the j2g round `760a59116` and `d0a9f560b` (`^{:enum :as-written}`, `:nest-host`, `:class-data`; the runtime's analysis byte-compared old and new, identical
+  but `:times`), `0ddf95d05` (Rt/indy), jls-pkg `9e398142b`, `981b63dbb`, jls-final-1211 `edf0c3eb8`. The first whole aot-b2j on `2ba4ce63` (3h19m) gave java 409/428, jls 19/33,
+  four new `:deferred` classes. On `c140c6db`: check-b2j jls 32/33 (JB5ForkJoin pending as `:jb5-forkjoin-world`), format 175, bytecode 102, frozen 49/50, java 428; the AOT proof
+  clean (java 428/428, jls 33/33, 1h55m, peak 35 GiB), recorded as the new `test/jvm/check-aot-b2j.edn`; 303 controls fail. The five JB5 jls programs had no JDK reference rows and
+  were judged by exit status; jls-ref-1211 `7dc00c480` recorded t09936-t09940 (JB5ForkJoin's lazySubmit moved into a pool task, the JDK hangs on the old one), jls-jb5-1211 `9b1690d7a`
+  judges by golden file or JDK row only (`5108d92e0`, `e6dd1bce0`: ClassLoader's protected API, reflection resolving member types at the call).
+
+## 2026-12-11: window2's final records and its essential gate (failed at `generated` only; main advanced)
+
+- Records on `c140c6db4e60`: Java interp `a27e14b73` (Rule A 79 rows and Rule B 41 tests, 120 run: 13 now passing, 0 regressions; t05793 into `:exhaustive-loops` by the user's decision
+  of 2026-12-11, killed at 604.70 s of CPU; t04543 kept in the class-loading class), jvm eval `0e53b0784` (bytecode 911/911, format 1,342/1,342, java 428/428, frozen 49/50; check-eval byte for byte
+  as recorded, three-ways 428 agree, control 2/2), compiled `de55eccc3` (94 tests in 2 shards, 3 now passing, 0 regressions, `:intersection-erasure` removed), the b2j records merged
+  (`b977ead37`), `3889d1f6c` reap 64/64, crops-score 16 crops strict, Java completeness 0.9991 to 0.9998.
+- The one deferred case at each of Java's eval and AOT levels was t04608 (CheckSecurityProvider) in `:security`: with `ModuleLayer.boot` in the world it ran and found 8 providers where the JDK has 12.
+  Its two rulings (the user, 2026-12-11): build java.xml.crypto and jdk.security.jgss into the world, with SunPCSC and SunPKCS11 as the JDK is on a host without the native libraries; and keep
+  java-design-1123 (XML in javac's tool world): t04608 judged on the tool at interp, n/a at compiled, the control the shipped program failing 11 against 12.
+- 2026-12-11 16:44: the essential gate started on `3889d1f6c`. It FAILED after 297m36s on one step, `generated`; 68 steps passed. The cause, found at 21:43: `arbace/lang/go/CompilerNodes.ae` stale
+  (`RT/initClassLoaded` and `RT/initClassOwn`, 897 direct methods, from jv-eval-gaps' RT.load change; `test/c2j/gen_nodes.ae` on `c140c6db` writes them). By the standing policy that a
+  consolidation gate never holds main, main was fast-forwarded to `3889d1f6c` and pushed to origin and the mac mirror, next likewise; the fault was fixed in window3 (`34ceb2f73`, next entry).
+
+## 2026-12-11 to 2026-12-12: window3-1211, the providers merged and the gate builds (to `2ccb10d3`)
+
+`window3-1211` from `3889d1f6c` (2026-12-11 20:38). Merges: `b62a0ff64` the jdk-providers-1211 chain at `e8787acd1` (java-fjp2-1211 `7e91e7267`, `5b7752a27`; jls-ref-1211 `7dc00c480`;
+jls-jb5-1211 `289469161`, `9b1690d7a`, `5108d92e0`, `e6dd1bce0`; jdk-providers `45d391400`, `b02ff0ce7`, `d5373cdfb`, `e8787acd1`), `bcac78702` jv7-1210 `6a1ab52b8`, `0a48014bc` and `5d9a72f75`
+(JV9, `jvmi-aot-b2j` spliced, the oracle's provider reason reclassed; conflicts in test/reap/matrix.edn and test/crops/scores.edn kept window3's side for the later re-record), `2e7a649a9`
+(test/java/corpora.edn made again by `bin/gate-subsets java`, `--check` ok).
+- jdk-providers-1211: java.security's providers 9, 11 and 12 (SunPCSC, JdkSASL, SunPKCS11) with jdk.security.jgss, java.smartcardio and jdk.crypto.cryptoki in the world (118 forms added by
+  `jrt-convert update`, verify byte for byte); the PC/SC and PKCS#11 natives not ported but derived as the JDK's on a host without libpcsclite, a PKCS#11 library or NSS, dlopen's
+  failure in musl's words (checked against the JDK on this host); the shipped program lists 11 providers, the tool 12; t04608's control c00005 (a new `:shipped` control kind); NativeProviders
+  (jls, JDK reference t10323); JRT-NOTES "The providers since jdk-providers-1211".
+- Builds: `0ad158d02006` (start 21:43 or 21:55, see Draft notes) failed in j2g at 22:00, 111 Go names declared twice in package jrt (the providers' namesakes AuthorizationDataEntry, GSSUtil, Config,
+  ConfigurationException, ConstructKeys, RSACipherAdaptor), renamed `ComJgss_` and `Pkcs11_` in `1e0917230`; `34ceb2f73` regenerated CompilerNodes.ae (window2's gate fault) and
+  `go/arbace/jrt/module_table.ae`. `3a28af7a528e`: rc 0 at 23:16, 4,479 s, aot key `18236187a9a1`; `j2g-edge verify` stale (four provider packages left `:unexported`: com.sun.security.sasl.gsskerb,
+  sun.security.pkcs11, sun.security.pkcs11.wrapper, sun.security.smartcardio), javac's tool `d60b135a` built (2,859 s), edges updated in `ec6d2a618`. `7bbf31b2f8ec`: rc 0 at 01:09, 3,572 s, aot
+  byte-identical to 3a28's, program 549 KB smaller (the providers' unexported packages no longer rooted); stale again by two entries, pkcs11's `CK_CCM_PARAMS` and `CK_DATE` (asked, absent from
+  jdk/edge.edn; they moved from javac's edge): `5329ccd74`. FINAL of the three: `2ccb10d3ec85`, rc 0 at 02:39, differing from 7bbf's only in `j2g_cut.ae`'s member tables of those two classes; edge verify
+  passes. javac's tool `b27aed6e8499` (built 03:25) failed edge-verify: `5329ccd74` had recorded javac's edge from the first j2g run of a tool build, which asks no `:exists` of seven classes; the final run
+  asks them; `b6dce6786` restored the file byte for byte (javac key `9dfee74ded44`, tool rebuilt, 1,332 s, rc 0 04:14, edge-verify passes).
+- Dry run on `2ccb10d3` with tool `9dfee74d` (nothing recorded): read, classes and print 230 tests, 0 regressions; diagnostics 1,194/1,194; interp 3 regressions from the providers: t05304
+  (`jdk/provides.txt` stale, no gate step ran `bin/jrt provides --check`), t08196 and t08197 (jgss `GSSContextImpl.acceptSecContext`, gssManager null). Fixed in providers-fix-1212 (next entry).
+
+## 2026-12-12: providers-fix-1212, the gate build `090f94c1`, and window3's re-records
+
+- providers-fix-1212 `ed9f51f55`, `048642aeb`: `jdk/provides.txt` regenerated (+3 lines) and `bin/generated-check` now checks it (inputs: jdk/provides.txt, jdk26u's pin) with a negative control;
+  t08196/t08197: jdk.security.jgss's Extender wraps each GSSContext in `ExtendedGSSContextImpl`, whose super constructor copies every field by `getDeclaredFields`; j2g's member tables list public, serial and
+  reflection-root fields only, so `GSSContextImpl` declared 0 fields on the build (19 on the JDK). `m/reflection-roots` takes `:all` and lists GSSContextImpl; the sweep of the world's own `getDeclared*` rooted
+  `com.sun.management.GcInfo`'s `builder` and `extAttributes` and `VerificationType :all`; DatagramChannelImpl's forEach unreachable on Linux (30-case probe), recorded in JRT-NOTES. New jls test
+  ReflectedOwnFields (t10706, JDK reference), failing on `2ccb10d3` (NoSuchFieldException: builder). Gate build `090f94c100c8` rc 0 at 05:28, 4,506 s; t05304, t08196, t08197, t10706 pass at
+  interp, `java-check --essential` 428/428, generated-check rc 0, `j2g-edge verify` passes (edge unchanged), j2g-unit 0 failed. Window3 fast-forwarded to it.
+- javac's tool `ba82436cd6db` (2,628 s, rc 0 06:16, edge-verify ok). `6a0e8a05d`: java-jls remade (35 programs, 230 classes), the essential pack `1ef0fa3c` (321 members; javac-samples-java 61 to 63 classes).
+- Rulings of the user, 2026-12-12 (about 06:35-06:40 UTC): the JVM .class crop's essential chain budget 160 s (`:chain-s-by :jvm 160`); `jvm-source-weekly` over the nine jdk26slim modules
+  (`bin/javad source run --jobs 2 nine`): `892f003e4`, `982f45983` (CLAUDE.md), `3b94927d7` (it subsumes `jvm-source`).
+- Records on `090f94c1` and `ba82436cd6db`: Java read, interp, classes, print `ef370850f` (233 tests, 0 regressions; t09936-t09940, t10323, t10706 pass all four; t04608 passes at interp, c00005 fails as it must);
+  diagnostics 1,194/1,194; essential 428/428 and essential compiled 428/428 with controls failing; jvm eval and b2j `6fb934d9a` (bytecode 911/911, format 1,342/1,342, java 428/428, b2j 28/28, frozen 49/50;
+  check-b2j bytecode 102/102, format 175/175, java 428/428, jls 35/35, 310 controls; `:jb5-forkjoin-world` removed); compiled `9ffd1fa7a` (218 tests): three tests in a new class
+  `:compiled-world-reflection-caller` (t08196, t08197, t10706) and t10323 in `:compiled-native-providers-order`, all `:deferred`, `:decided :pending`; aot-b2j `04b8da566` (java 428/428, jls 33/35, the same two failing
+  jls programs, 38 run controls fail). jv7's `203042166` merged (`23455c114`), key still `090f94c1`.
+
+## 2026-12-12: compiled-caller-1212, the gate build `c5de779d`, Java and JVM .class at 100
+
+- Cause (compiled-caller-1212 `aa37700df`): j2g puts the world's JDK classes in package `arbace/jrt`, and jrt's `reflectCaller` skipped every `arbace/jrt.` frame, so at the compiled level the walk
+  from `Field.set` went past GSSContextImpl's copy constructor (and ExtendedGSSContextImpl, Extender, GSSManagerImpl) to the test's `main` and checked the test class's access to private fields; providers-fix's
+  `:all` root exposed it. Now a frame is passed only if jrt's own, the reflection API's or the run time's; a world class frame is the caller, not checked, as the interpreted path decided. TestReflectCaller
+  (+4), jls `WorldReflectionCaller` (t11089; JDK reference `4ca6fab63`, 5 refused controls); the six compiled tests (t04863 as recorded; t08196, t08197, t10323, t10706 now passing; t11089 new) pass
+  (`34f85fafe`, both pending classes removed); the open point recorded in JAVA-CONFORMANCE-SURVEY (world code reflecting on a program's private member, unchecked at both levels).
+- `e69e85271`: reap counted t04608 deferred at Java's AOT level because it sat in `:security` (deferred) before `:xmldsig-provider-compiled` (n/a), and the judge takes the first class that lists a test; moved out of `:security`, its n/a at compiled by the
+  user's ruling of 2026-12-11. Merges `23455c114` (jv7) and `237b56d91` (compiled-caller-1212 `34f85fafe`), so the fix landed before the one gate rather than in a second.
+- Gate build `c5de779db0ea`: 13:03-14:18, 4,944 s (jrt is in gate_key). Operational slip: the first targeted `aot-b2j` (jls 35 and t03208, on `090f94c1` with the fixed jrt), launched at about 13:10 from a shell
+  with an inherited `ulimit -S -v 8GiB`, died: j2g ran out of memory at 6.2 GB in both shards. It was requeued without the cap inside heavy-lock's
+  cgroup, killed again when the build finished and restarted on `c5de779d`'s executables and aot (the shipping build). Rule: never wrap a heavy-lock job in the 8 GiB cap.
+- Correction: the JVM AOT cell counts jls's aot-b2j rows (461 = 428 + 33), not the essential 428 alone, as the user had been told; the cell reaches 100 only with jls whole.
+- `4ea03871c` (2026-12-12 15:12): `jvmi aot-b2j` on `c5de779d`: jls 35/35 (ReflectedOwnFields and NativeProviders pass now), java t03208 1/1, 37 negative controls fail; `:compiled-world-reflection-caller`
+  removed from test/jvm/divergences-aot.edn; test/java/sources.edn gains the source sets of t09936-t09940, t10323, t10706, t11089 (8, equal to the JDK's); t11089 at read, interp, classes, print pass
+  (read, classes, print on tool `ba82436cd6db` with `REPR_JAVA_STALE_OK=1`, as every other row of these records; interp on `c5de779d`); `bin/reap --record` 68/68 cells, 0 problems, Java's and the JVM
+  .class cells without deferred or pending; crops-score 17 crops strict, Java and JVM .class at 100 completeness, maturity and independence; records-check 0 problems. The essential gate then ran on
+  `4ea03871c` (15:13-16:39 UTC, 86 min; the builds a cache hit at `c5de779d`): 31 steps passed, 32 deferred to the night (no change to
+  their crops' paths), 4 skipped, and one FAILED, `java-check-judge`: the eight jls programs that came in through window3's merges
+  (t09936-t09940 JB5ForkJoin, JB5Lang, JB5Locks, JB5Reflection, JB5Threads; t10323 NativeProviders; t10706 ReflectedOwnFields; t11089
+  WorldReflectionCaller) have no golden file (`test/java/jls/NAME.out`) and no review in `test/java/jls/golden.edn` (JCV2), which the
+  judge's `bin/java-check golden` requires of every jls program; no check short of the judge looks for them. By the standing policy that
+  a consolidation gate never holds main, main was fast-forwarded to `4ea03871c` and pushed (origin's main; the mac mirror's main and
+  next); the golden files and their review are the next commit (their texts the programs' runs, each equal to the JDK's recorded
+  stdout digest, test/java/ref-jdk26.edn).
+
+## 2026-12-12: doc/CORE-SURVEY.md and doc/AGENDA.md, at the user's request
+
+Docs only, on window3-1211 (nothing decided in any of them):
+- `5eb24c2e9` doc/CORE-SURVEY.md "Futamura's lessons for the core": what F1-F11 measured, why the core gains more, what carries over; input to CRS17 and CRS18 (pointers from both), evidence
+  doc/FUTAMURA-SURVEY.md (F3-F7 as built).
+- `8365ec79a` "The memory worlds: managed, flat and a third": the dividing question (one world or two), lifetime and capabilities as further axes, what it suggests; input to CRS3 (a pointer from it); CRS3 stays open with (b) recommended.
+- `2a8eae093` "Where MLIR stands" in that section: MLIR's dialects on the two axes, facts checked at llvm-project 23.1.5, mliri as CRS3 (a) in miniature, the managed dialect Arbace's own; Mojo marked to verify.
+- `27abf93d8` doc/AGENDA.md: the user's long-long-term crop ideas, Swift (desktop UI), Lean 4 (its proofs) and Mojo (heterogeneous AI infrastructure), ideas and not plans.
