@@ -4649,3 +4649,28 @@ keys, ML-KEM round trips), controls `crypto-kdf-argon2-swapped` and `crypto-kdf-
 The 27 files: 941 passing rows became 1,074, none lost. Left: ML-DSA (FIPS 204, not in Go's std) and crypto-extra-memory's 8 rows
 (the collector's external-memory accounting), for a ruling; the raw key formats, Certificate, CryptoHasher's SHAKE aliases and
 smaller validation rows pending.
+
+**As built: JS11.4d** (queue 663, 2026-12-12; js114d-1212 at 687bd267c, from c0955e21a, merged 964495a28). The web streams'
+leftovers. The Bun host's direct stream (`03-streams.ts`'s `setUpDirectStream`) keeps Bun's backpressure contract with a reader:
+written bytes are held until a read takes them, up to the strategy's high water mark in bytes (64 KiB by default); at that mark
+`write()` returns one parked promise, shared by every later write and by `flush(true)`, resolved with the bytes written since it
+armed when a read drains them, or `false` on cancel. A read takes everything held as one chunk, and the end queues what is held.
+The source's pull runs at the read, and again only once it has settled and a delivery has answered its read; its methods are read
+once, at construction, and a cancel after `end()` does not reach the source's cancel. `write()` refuses null
+(ERR_STREAM_NULL_VALUES) and anything neither a string nor a buffer source (ERR_INVALID_ARG_TYPE); destinations that take the
+whole body never park (fault `direct-no-park`). A tee's reads, close steps and source cancels past a depth of 128 links run a
+microtask later (`teeStep`, fault `tee-recursive`), so a chain 50,000 deep no longer overflows the stack; on this engine it still
+takes about 9 s against the tests' 5 s. Response and Request have Bun's `textStream()` (`08-fetch.ts`'s `bodyTextStream`): UTF-8
+with the BOM dropped and split sequences joined, the body used and its stream locked at once and released at the end, a non-buffer
+chunk erroring it and cancelling the source. A Request built from one object takes its body whatever the method. `Bun.write` takes
+a ReadableStream, whose error becomes the write's. A compression flush parked on backpressure wakes when its readable goes away.
+An object-mode write given no encoding passes `undefined` (`js/bun/node/stream.ts`). bun:test kills the `Bun.spawn` children of a
+test that times out, Bun's documented zombie process killer (`js/bun/test.ts`). Own case `own/bun-streams-direct`, controls
+`streams-direct-no-park`, `streams-tee-recursive` (faults), `streams-object-mode-encoding` (layer-replace) and
+`streams-direct-self`. Over its 18 files: body.test.ts 596 to 689, textstream-wpt 5 to 15, compression 53 to 56 (run alone),
+pipeTo-shutdown-gc 1 to 2, web-stream-state 28 to 29, node-stream-uint8array 4 to 5; streams.test.js 80 to 88 with six rows the
+record passes cut by the sandbox's 120 s wall cap, which the deep textStream tests' 5 s timeouts now reach (the file never
+finishes inside the cap, at the record's base either; bun:test's `test.concurrent` run concurrently, as Bun does, is main's
+buntest slice). Still pending: Bun.serve's native response sink (`pause`, a sink fed by a CompressionStream), real brotli and
+zstd, the deep chains' speed, web-stream-state's native consumers, and the 2^31 limits (children near 2 GiB, beyond the 4 GiB
+cap).
