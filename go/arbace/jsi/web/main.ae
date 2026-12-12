@@ -1,0 +1,115 @@
+;; Command web is jsi in the page (doc/js/SPEC.md §16.2, JS8.1; JSS69 (a)): jsi's engine built for GOOS=js GOARCH=wasm
+;; (bin/jsi build --wasm, jsi.wasm), started by the page's loader (js/web/loader.js) through Go's wasm_exec.js. The loader
+;; fetches the page's manifest and the files it names and serves them to this program as a file system of its own (Node's
+;; fs as wasm_exec.js calls it, each file at its URL's path, read-only; standard output the page's <pre id="console">,
+;; standard error the browser's console), then starts it with one argument, the page file it wrote:
+;;
+;;	{"key": KEY, "origin": ORIGIN, "entry": PATH, "runs": [RUN, ...]}
+;;
+;; KEY is the jsi key the page was made for (bin/lib/repr-js/build.bash's jsi_key): a jsi.wasm built at another key (main.key,
+;; set at the build by -ldflags -X) refuses the page, its one line "refused: ..." on the console. Each RUN is evaluated by jsi
+;; in a fresh agent and realm, its files read from the loader's (never fetched again), a file's URL ORIGIN and its path:
+;;
+;;	{"kind": "run", "goal": "script"|"strict"|"module", "files": [PATH, ...]}
+;;	    as `jsi run [--strict|--module] FILE...` runs files: each in turn, then the event loop, then the outcome line
+;;	    (completed, threw CTOR: MSG, rejected CTOR: MSG, unresolved CTOR: MSG, aborted: REASON) and, when the run reached
+;;	    a built-in not built yet, "missing NAME"; print's lines before them. A module's imports are resolved against its URL
+;;	    among the loader's files, import.meta.url its URL.
+;;	{"kind": "test262", "mode": MODE[,async], "files": [HARNESS-PATH, ..., TEST-PATH]}
+;;	    as `jsi run-batch` runs a test262 run: the test compiled first (rejected: its outcome), the harness files evaluated
+;;	    as scripts, then the test (a module when MODE is module), the async test's event loop until $DONE printed; print's
+;;	    lines discarded; the outcome line and the missing line as above.
+;;
+;; A run with an "id" is headed by the line "=== ID". When the page names no runs its entry runs as the app's module (kind
+;; run, goal module). The time zone is UTC. The host is the page's (host.go): print and console to the console, $262
+;; without agents (a page's agents are workers, outside JS8, §16.4), setTimeout on the page's clock. The program holds no
+;; syscall/js: the loader's file system is its only door to the page (repr/go reads Go for linux and darwin alone, so its
+;; forms are read at linux/amd64 and the same text built for js/wasm).
+(in-ns 'go.arbace.jsi.web) ^{:go/comments [[1 1 "// Command web is jsi in the page (doc/js/SPEC.md §16.2, JS8.1; JSS69 (a)): jsi's engine built for GOOS=js GOARCH=wasm"] [2 1 "// (bin/jsi build --wasm, jsi.wasm), started by the page's loader (js/web/loader.js) through Go's wasm_exec.js. The loader"] [3 1 "// fetches the page's manifest and the files it names and serves them to this program as a file system of its own (Node's"] [4 1 "// fs as wasm_exec.js calls it, each file at its URL's path, read-only; standard output the page's <pre id=\"console\">,"] [5 1 "// standard error the browser's console), then starts it with one argument, the page file it wrote:"] [6 1 "//"] [7 1 "//\t{\"key\": KEY, \"origin\": ORIGIN, \"entry\": PATH, \"runs\": [RUN, ...]}"] [8 1 "//"] [9 1 "// KEY is the jsi key the page was made for (bin/lib/repr-js/build.bash's jsi_key): a jsi.wasm built at another key (main.key,"] [10 1 "// set at the build by -ldflags -X) refuses the page, its one line \"refused: ...\" on the console. Each RUN is evaluated by jsi"] [11 1 "// in a fresh agent and realm, its files read from the loader's (never fetched again), a file's URL ORIGIN and its path:"] [12 1 "//"] [13 1 "//\t{\"kind\": \"run\", \"goal\": \"script\"|\"strict\"|\"module\", \"files\": [PATH, ...]}"] [14 1 "//\t    as `jsi run [--strict|--module] FILE...` runs files: each in turn, then the event loop, then the outcome line"] [15 1 "//\t    (completed, threw CTOR: MSG, rejected CTOR: MSG, unresolved CTOR: MSG, aborted: REASON) and, when the run reached"] [16 1 "//\t    a built-in not built yet, \"missing NAME\"; print's lines before them. A module's imports are resolved against its URL"] [17 1 "//\t    among the loader's files, import.meta.url its URL."] [18 1 "//\t{\"kind\": \"test262\", \"mode\": MODE[,async], \"files\": [HARNESS-PATH, ..., TEST-PATH]}"] [19 1 "//\t    as `jsi run-batch` runs a test262 run: the test compiled first (rejected: its outcome), the harness files evaluated"] [20 1 "//\t    as scripts, then the test (a module when MODE is module), the async test's event loop until $DONE printed; print's"] [21 1 "//\t    lines discarded; the outcome line and the missing line as above."] [22 1 "//"] [23 1 "// A run with an \"id\" is headed by the line \"=== ID\". When the page names no runs its entry runs as the app's module (kind"] [24 1 "// run, goal module). The time zone is UTC. The host is the page's (host.go): print and console to the console, $262"] [25 1 "// without agents (a page's agents are workers, outside JS8, §16.4), setTimeout on the page's clock. The program holds no"] [26 1 "// syscall/js: the loader's file system is its only door to the page (repr/go reads Go for linux and darwin alone, so its"] [27 1 "// forms are read at linux/amd64 and the same text built for js/wasm)."] [40 1 "// key is jsi's key, set at the build (-ldflags -X main.key=KEY)"] [43 1 "// pageFile is the loader's page file"] [113 1 "// line1 is a text on one line, without tabs (an outcome's field)"]] :go/pos {:name [28 9] :package [28 1]} :go/semis [[75 34] [87 55]]} (go/file "main.go" :doc "Command web is jsi in the page (doc/js/SPEC.md §16.2, JS8.1; JSS69 (a)): jsi's engine built for GOOS=js GOARCH=wasm\n(bin/jsi build --wasm, jsi.wasm), started by the page's loader (js/web/loader.js) through Go's wasm_exec.js. The loader\nfetches the page's manifest and the files it names and serves them to this program as a file system of its own (Node's\nfs as wasm_exec.js calls it, each file at its URL's path, read-only; standard output the page's <pre id=\"console\">,\nstandard error the browser's console), then starts it with one argument, the page file it wrote:\n\n\t{\"key\": KEY, \"origin\": ORIGIN, \"entry\": PATH, \"runs\": [RUN, ...]}\n\nKEY is the jsi key the page was made for (bin/lib/repr-js/build.bash's jsi_key): a jsi.wasm built at another key (main.key,\nset at the build by -ldflags -X) refuses the page, its one line \"refused: ...\" on the console. Each RUN is evaluated by jsi\nin a fresh agent and realm, its files read from the loader's (never fetched again), a file's URL ORIGIN and its path:\n\n\t{\"kind\": \"run\", \"goal\": \"script\"|\"strict\"|\"module\", \"files\": [PATH, ...]}\n\t    as `jsi run [--strict|--module] FILE...` runs files: each in turn, then the event loop, then the outcome line\n\t    (completed, threw CTOR: MSG, rejected CTOR: MSG, unresolved CTOR: MSG, aborted: REASON) and, when the run reached\n\t    a built-in not built yet, \"missing NAME\"; print's lines before them. A module's imports are resolved against its URL\n\t    among the loader's files, import.meta.url its URL.\n\t{\"kind\": \"test262\", \"mode\": MODE[,async], \"files\": [HARNESS-PATH, ..., TEST-PATH]}\n\t    as `jsi run-batch` runs a test262 run: the test compiled first (rejected: its outcome), the harness files evaluated\n\t    as scripts, then the test (a module when MODE is module), the async test's event loop until $DONE printed; print's\n\t    lines discarded; the outcome line and the missing line as above.\n\nA run with an \"id\" is headed by the line \"=== ID\". When the page names no runs its entry runs as the app's module (kind\nrun, goal module). The time zone is UTC. The host is the page's (host.go): print and console to the console, $262\nwithout agents (a page's agents are workers, outside JS8, §16.4), setTimeout on the page's clock. The program holds no\nsyscall/js: the loader's file system is its only door to the page (repr/go reads Go for linux and darwin alone, so its\nforms are read at linux/amd64 and the same text built for js/wasm).\n" :imports [
+
+
+    ^{:go/apos {1 [31 2]} :go/pos {:lparen [30 8] :rparen [38 1] :tok-pos [30 1]}} [bufio "bufio"]
+    ^{:go/apos {1 [32 2]}} [json "encoding/json"]
+    ^{:go/apos {1 [33 2]}} [fmt "fmt"]
+    ^{:go/apos {1 [34 2]}} [os "os"]
+    ^{:go/apos {1 [35 2]}} [strings "strings"]
+
+    ^{:go/apos {1 [37 2]}} [rt "arbace/js/rt"]])
+
+
+
+^{:go/pos {:doc [40 1] :tok-pos [41 1]}} (go/var ^{:tag ^{:go/pos {:name-pos [41 9]}} string :doc "key is jsi's key, set at the build (-ldflags -X main.key=KEY)\n" :go/pos {:name-pos [41 5]}} key)
+
+
+^{:go/pos {:doc [43 1] :tok-pos [44 1]}} (go/type ^{:go/pos {:name-pos [44 6]}} pageFile "pageFile is the loader's page file\n" ^{:go/pos {:lbrace [44 22] :rbrace [49 1] :struct [44 15]}} (struct
+    ^{:tag ^{:go/pos {:name-pos [45 9]}} string :go/tag "json:\"key\"" :go/pos {:name-pos [45 2]} :go/tag-pos [45 19] :go/tag-text "`json:\"key\"`"} Key
+    ^{:tag ^{:go/pos {:name-pos [46 9]}} string :go/tag "json:\"origin\"" :go/pos {:name-pos [46 2]} :go/tag-pos [46 19] :go/tag-text "`json:\"origin\"`"} Origin
+    ^{:tag ^{:go/pos {:name-pos [47 9]}} string :go/tag "json:\"entry\"" :go/pos {:name-pos [47 2]} :go/tag-pos [47 19] :go/tag-text "`json:\"entry\"`"} Entry
+    ^{:tag ^{:go/pos {:lbrack [48 9]}} (slice ^{:go/pos {:name-pos [48 11]}} pageRun) :go/tag "json:\"runs\"" :go/pos {:name-pos [48 2]} :go/tag-pos [48 19] :go/tag-text "`json:\"runs\"`"} Runs))
+
+
+^{:go/pos {:tok-pos [51 1]}} (go/type ^{:go/pos {:name-pos [51 6]}} pageRun ^{:go/pos {:lbrace [51 21] :rbrace [57 1] :struct [51 14]}} (struct
+    ^{:tag ^{:go/pos {:name-pos [52 8]}} string :go/tag "json:\"id\"" :go/pos {:name-pos [52 2]} :go/tag-pos [52 17] :go/tag-text "`json:\"id\"`"} ID
+    ^{:tag ^{:go/pos {:name-pos [53 8]}} string :go/tag "json:\"kind\"" :go/pos {:name-pos [53 2]} :go/tag-pos [53 17] :go/tag-text "`json:\"kind\"`"} Kind
+    ^{:tag ^{:go/pos {:name-pos [54 8]}} string :go/tag "json:\"goal\"" :go/pos {:name-pos [54 2]} :go/tag-pos [54 17] :go/tag-text "`json:\"goal\"`"} Goal
+    ^{:tag ^{:go/pos {:name-pos [55 8]}} string :go/tag "json:\"mode\"" :go/pos {:name-pos [55 2]} :go/tag-pos [55 17] :go/tag-text "`json:\"mode\"`"} Mode
+    ^{:tag ^{:go/pos {:lbrack [56 8]}} (slice ^{:go/pos {:name-pos [56 10]}} string) :go/tag "json:\"files\"" :go/pos {:name-pos [56 2]} :go/tag-pos [56 17] :go/tag-text "`json:\"files\"`"} Files))
+
+
+^{:go/pos {:func [59 1] :lbrace [59 13] :rbrace [111 1]}} (go/func ^{:go/pos {:name-pos [59 6]}} main ^{:go/pos {:closing [59 11] :opening [59 10]}} []
+  (let [^{:go/pos {:name-pos [60 2] :tok-pos [60 6]}} out ^{:go/pos {:lparen [60 28] :rparen [60 45]}} (^{:go/pos {:dot [60 14] :name-pos [60 15] :x-pos [60 9]}} bufio/NewWriterSize ^{:go/pos {:dot [60 31] :name-pos [60 32] :x-pos [60 29]}} os/Stdout ^{:go/apos {1 [60 40] 2 [60 43]} :go/pos {:op-pos [60 41]}} (<< 1 16))]
+    ^{:go/pos {:defer [61 2]}} (defer ^{:go/pos {:dot [61 11] :lparen [61 17] :name-pos [61 12] :rparen [61 18]}} (.Flush ^{:go/pos {:name-pos [61 8]}} out))
+    (let [^{:go/pos {:name-pos [62 2] :tok-pos [62 9]}} refuse ^{:go/pos {:func [62 12] :lbrace [62 29] :rbrace [66 2]}} (fn ^{:go/pos {:closing [62 27] :opening [62 16]}} [^{:tag ^{:go/pos {:name-pos [62 21]}} string :go/pos {:name-pos [62 17]}} msg]
+          ^{:go/pos {:lparen [63 15] :rparen [63 36]}} (^{:go/pos {:dot [63 6] :name-pos [63 7] :x-pos [63 3]}} fmt/Fprintln ^{:go/pos {:name-pos [63 16]}} out ^{:go/apos {1 [63 21]} :go/pos {:op-pos [63 32]}} (+ "refused: " ^{:go/pos {:name-pos [63 33]}} msg))
+          ^{:go/pos {:dot [64 6] :lparen [64 12] :name-pos [64 7] :rparen [64 13]}} (.Flush ^{:go/pos {:name-pos [64 3]}} out)
+          ^{:go/apos {1 [65 11]} :go/pos {:lparen [65 10] :rparen [65 12]}} (^{:go/pos {:dot [65 5] :name-pos [65 6] :x-pos [65 3]}} os/Exit 2))]
+
+      ^{:go/pos {:if [67 2] :lbrace [67 23] :rbrace [69 2]}} (when ^{:go/apos {2 [67 21]} :go/pos {:op-pos [67 18]}} (!= ^{:go/pos {:lparen [67 8] :rparen [67 16]}} (^{:go/pos {:name-pos [67 5]}} len ^{:go/pos {:dot [67 11] :name-pos [67 12] :x-pos [67 9]}} os/Args) 2)
+        ^{:go/apos {1 [68 10]} :go/pos {:lparen [68 9] :rparen [68 54]}} (^{:go/pos {:name-pos [68 3]}} refuse "jsi.wasm takes one argument, the page file"))
+
+      (let [^{:go/pos {:tok-pos [70 9]}} (values ^{:go/pos {:name-pos [70 2]}} b ^{:go/pos {:name-pos [70 5]}} err) ^{:go/pos {:lparen [70 23] :rparen [70 34]}} (^{:go/pos {:dot [70 14] :name-pos [70 15] :x-pos [70 12]}} os/ReadFile ^{:go/apos {2 [70 32]} :go/pos {:lbrack [70 31] :rbrack [70 33]}} (aget ^{:go/pos {:dot [70 26] :name-pos [70 27] :x-pos [70 24]}} os/Args 1))]
+        ^{:go/pos {:if [71 2] :lbrace [71 16] :rbrace [73 2]}} (when ^{:go/apos {2 [71 12]} :go/pos {:op-pos [71 9]}} (!= ^{:go/pos {:name-pos [71 5]}} err nil)
+          ^{:go/pos {:lparen [72 9] :rparen [72 41]}} (^{:go/pos {:name-pos [72 3]}} refuse ^{:go/apos {1 [72 10]} :go/pos {:op-pos [72 28]}} (+ "the page file: " ^{:go/pos {:dot [72 33] :lparen [72 39] :name-pos [72 34] :rparen [72 40]}} (.Error ^{:go/pos {:name-pos [72 30]}} err))))
+
+        (let [^{:tag ^{:go/pos {:name-pos [74 9]}} pageFile :go/pos {:name-pos [74 6] :tok-pos [74 2]}} pg (zero ^{:go/pos {:name-pos [74 9]}} pageFile)]
+          ^{:go/pos {:if [75 2] :lbrace [75 47] :rbrace [77 2]}} (when [^{:go/pos {:name-pos [75 5] :tok-pos [75 9]}} err ^{:go/pos {:lparen [75 26] :rparen [75 33]}} (^{:go/pos {:dot [75 16] :name-pos [75 17] :x-pos [75 12]}} json/Unmarshal ^{:go/pos {:name-pos [75 27]}} b ^{:go/pos {:op-pos [75 30]}} (addr ^{:go/pos {:name-pos [75 31]}} pg))] ^{:go/apos {2 [75 43]} :go/pos {:op-pos [75 40]}} (!= ^{:go/pos {:name-pos [75 36]}} err nil)
+            ^{:go/pos {:lparen [76 9] :rparen [76 41]}} (^{:go/pos {:name-pos [76 3]}} refuse ^{:go/apos {1 [76 10]} :go/pos {:op-pos [76 28]}} (+ "the page file: " ^{:go/pos {:dot [76 33] :lparen [76 39] :name-pos [76 34] :rparen [76 40]}} (.Error ^{:go/pos {:name-pos [76 30]}} err))))
+
+          ^{:go/pos {:if [78 2] :lbrace [78 32] :rbrace [80 2]}} (when ^{:go/pos {:op-pos [78 15]}} (or ^{:go/apos {2 [78 12]} :go/pos {:op-pos [78 9]}} (== ^{:go/pos {:name-pos [78 5]}} key "") ^{:go/pos {:op-pos [78 25]}} (!= ^{:go/pos {:dot [78 20] :name-pos [78 21]}} (.-Key ^{:go/pos {:name-pos [78 18]}} pg) ^{:go/pos {:name-pos [78 28]}} key))
+            ^{:go/pos {:lparen [79 9] :rparen [79 70]}} (^{:go/pos {:name-pos [79 3]}} refuse ^{:go/apos {1 [79 22]} :go/pos {:lparen [79 21] :rparen [79 69]}} (^{:go/pos {:dot [79 13] :name-pos [79 14] :x-pos [79 10]}} fmt/Sprintf "jsi.wasm's key %q, the page's %q" ^{:go/pos {:name-pos [79 58]}} key ^{:go/pos {:dot [79 65] :name-pos [79 66]}} (.-Key ^{:go/pos {:name-pos [79 63]}} pg))))
+
+          ^{:go/apos {1 [81 24]} :go/pos {:lparen [81 23] :rparen [81 29]}} (^{:go/pos {:dot [81 4] :name-pos [81 5] :x-pos [81 2]}} rt/SetDefaultTimeZone "utc")
+          (let [^{:go/pos {:name-pos [82 2] :tok-pos [82 4]}} h ^{:go/pos {:op-pos [82 7]}} (addr ^{:go/acolon {2 [82 16] 4 [82 29]} :go/apos {2 [82 13] 4 [82 23]} :go/pos {:lbrace [82 12] :rbrace [82 40]}} (lit ^{:go/pos {:name-pos [82 8]}} host :out ^{:go/pos {:name-pos [82 18]}} out :origin ^{:go/pos {:dot [82 33] :name-pos [82 34]}} (.-Origin ^{:go/pos {:name-pos [82 31]}} pg)))]
+            ^{:go/pos {:if [83 2] :lbrace [83 23] :rbrace [92 2]}} (when ^{:go/apos {2 [83 21]} :go/pos {:op-pos [83 18]}} (== ^{:go/pos {:lparen [83 8] :rparen [83 16]}} (^{:go/pos {:name-pos [83 5]}} len ^{:go/pos {:dot [83 11] :name-pos [83 12]}} (.-Runs ^{:go/pos {:name-pos [83 9]}} pg)) 0)
+              ^{:go/pos {:if [84 3] :lbrace [84 21] :rbrace [86 3]}} (when ^{:go/apos {2 [84 18]} :go/pos {:op-pos [84 15]}} (== ^{:go/pos {:dot [84 8] :name-pos [84 9]}} (.-Entry ^{:go/pos {:name-pos [84 6]}} pg) "")
+                ^{:go/apos {1 [85 11]} :go/pos {:lparen [85 10] :rparen [85 48]}} (^{:go/pos {:name-pos [85 4]}} refuse "the page names no runs and no entry"))
+
+              ^{:go/pos {:if [87 3] :lbrace [87 76] :rbrace [90 3]}} (when [^{:go/pos {:name-pos [87 6] :tok-pos [87 10]}} res ^{:go/apos {2 [87 19]} :go/pos {:dot [87 14] :lparen [87 18] :name-pos [87 15] :rparen [87 54]}} (.run ^{:go/pos {:name-pos [87 13]}} h "module" ^{:go/pos {:lbrace [87 37] :rbrace [87 53]}} (lit ^{:go/pos {:lbrack [87 29]}} (slice ^{:go/pos {:name-pos [87 31]}} string) ^{:go/pos {:dot [87 39] :lparen [87 43] :name-pos [87 40] :rparen [87 52]}} (.url ^{:go/pos {:name-pos [87 38]}} h ^{:go/pos {:dot [87 46] :name-pos [87 47]}} (.-Entry ^{:go/pos {:name-pos [87 44]}} pg))))] ^{:go/apos {2 [87 64]} :go/pos {:op-pos [87 61]}} (!= ^{:go/pos {:name-pos [87 57]}} res "completed")
+                ^{:go/pos {:dot [88 7] :lparen [88 13] :name-pos [88 8] :rparen [88 14]}} (.Flush ^{:go/pos {:name-pos [88 4]}} out)
+                ^{:go/apos {1 [89 12]} :go/pos {:lparen [89 11] :rparen [89 13]}} (^{:go/pos {:dot [89 6] :name-pos [89 7] :x-pos [89 4]}} os/Exit 1))
+
+              ^{:go/pos {:return [91 3]}} (return))
+
+            ^{:go/pos {:for [93 2] :lbrace [93 28] :range [93 14] :rbrace [110 2] :tok-pos [93 11]}} (range [^{:go/pos {:name-pos [93 6]}} _ ^{:go/pos {:name-pos [93 9]}} r ^{:go/pos {:dot [93 22] :name-pos [93 23]}} (.-Runs ^{:go/pos {:name-pos [93 20]}} pg)]
+              ^{:go/pos {:if [94 3] :lbrace [94 17] :rbrace [96 3]}} (when ^{:go/apos {2 [94 14]} :go/pos {:op-pos [94 11]}} (!= ^{:go/pos {:dot [94 7] :name-pos [94 8]}} (.-ID ^{:go/pos {:name-pos [94 6]}} r) "")
+                ^{:go/pos {:lparen [95 16] :rparen [95 33]}} (^{:go/pos {:dot [95 7] :name-pos [95 8] :x-pos [95 4]}} fmt/Fprintln ^{:go/pos {:name-pos [95 17]}} out ^{:go/apos {1 [95 22]} :go/pos {:op-pos [95 28]}} (+ "=== " ^{:go/pos {:dot [95 30] :name-pos [95 31]}} (.-ID ^{:go/pos {:name-pos [95 29]}} r))))
+
+              (let [^{:go/pos {:name-pos [97 3] :tok-pos [97 9]}} files ^{:go/pos {:lparen [97 16] :rparen [97 39]}} (^{:go/pos {:name-pos [97 12]}} make ^{:go/pos {:lbrack [97 17]}} (slice ^{:go/pos {:name-pos [97 19]}} string) ^{:go/pos {:lparen [97 30] :rparen [97 38]}} (^{:go/pos {:name-pos [97 27]}} len ^{:go/pos {:dot [97 32] :name-pos [97 33]}} (.-Files ^{:go/pos {:name-pos [97 31]}} r)))]
+                ^{:go/pos {:for [98 3] :lbrace [98 29] :range [98 15] :rbrace [100 3] :tok-pos [98 12]}} (range [^{:go/pos {:name-pos [98 7]}} i ^{:go/pos {:name-pos [98 10]}} f ^{:go/pos {:dot [98 22] :name-pos [98 23]}} (.-Files ^{:go/pos {:name-pos [98 21]}} r)]
+                  ^{:go/pos {:lbrack [99 9] :rbrack [99 11] :tok-pos [99 13]}} (aset ^{:go/pos {:name-pos [99 4]}} files ^{:go/pos {:name-pos [99 10]}} i ^{:go/pos {:dot [99 16] :lparen [99 20] :name-pos [99 17] :rparen [99 22]}} (.url ^{:go/pos {:name-pos [99 15]}} h ^{:go/pos {:name-pos [99 21]}} f)))
+
+                ^{:go/pos {:lbrace [101 17] :rbrace [108 3] :switch [101 3]}} (switch ^{:go/pos {:dot [101 11] :name-pos [101 12]}} (.-Kind ^{:go/pos {:name-pos [101 10]}} r)
+                  ^{:go/pos {:case [102 3] :colon [102 13]}} (case ^{:go/apos {0 [102 8]}} ["run"]
+                    ^{:go/pos {:dot [103 5] :lparen [103 9] :name-pos [103 6] :rparen [103 23]}} (.run ^{:go/pos {:name-pos [103 4]}} h ^{:go/pos {:dot [103 11] :name-pos [103 12]}} (.-Goal ^{:go/pos {:name-pos [103 10]}} r) ^{:go/pos {:name-pos [103 18]}} files))
+                  ^{:go/pos {:case [104 3] :colon [104 17]}} (case ^{:go/apos {0 [104 8]}} ["test262"]
+                    ^{:go/pos {:dot [105 5] :lparen [105 13] :name-pos [105 6] :rparen [105 27]}} (.test262 ^{:go/pos {:name-pos [105 4]}} h ^{:go/pos {:dot [105 15] :name-pos [105 16]}} (.-Mode ^{:go/pos {:name-pos [105 14]}} r) ^{:go/pos {:name-pos [105 22]}} files))
+                  ^{:go/pos {:case [106 3] :colon [106 10]}} (default
+                    ^{:go/pos {:lparen [107 16] :rparen [107 76]}} (^{:go/pos {:dot [107 7] :name-pos [107 8] :x-pos [107 4]}} fmt/Fprintln ^{:go/pos {:name-pos [107 17]}} out ^{:go/apos {1 [107 22] 3 [107 61]} :go/ops [[107 53] [107 60]] :go/pos {:op-pos [107 60]}} (+ "aborted: the page's run kind " ^{:go/pos {:dot [107 55] :name-pos [107 56]}} (.-Kind ^{:go/pos {:name-pos [107 54]}} r) " is not jsi's"))))
+
+                ^{:go/pos {:dot [109 6] :lparen [109 12] :name-pos [109 7] :rparen [109 13]}} (.Flush ^{:go/pos {:name-pos [109 3]}} out)))))))))
+
+
+
+
+^{:go/pos {:doc [113 1] :func [114 1] :lbrace [114 29] :rbrace [116 1] :return [115 2]}} (go/func ^{:go/pos {:name-pos [114 6]}} line1 "line1 is a text on one line, without tabs (an outcome's field)\n" ^{:tag ^{:go/pos {:name-pos [114 22]}} string :go/pos {:closing [114 20] :opening [114 11]}} [^{:tag ^{:go/pos {:name-pos [114 14]}} string :go/pos {:name-pos [114 12]}} s]
+  ^{:go/pos {:dot [115 61] :lparen [115 69] :name-pos [115 62] :rparen [115 71]}} (.Replace ^{:go/apos {1 [115 29] 2 [115 35] 3 [115 40] 4 [115 46] 5 [115 51] 6 [115 57]} :go/pos {:lparen [115 28] :rparen [115 60]}} (^{:go/pos {:dot [115 16] :name-pos [115 17] :x-pos [115 9]}} strings/NewReplacer "\n" " " "\t" " " "\r" " ") ^{:go/pos {:name-pos [115 70]}} s))

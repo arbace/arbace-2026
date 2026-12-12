@@ -5,6 +5,7 @@
 #   jsi_key     the SHA-256 of the forms and Go's VERSION (the shim's packages left out, JS7.3)
 #   jsi_build   .tmp/repr-js/jsi/jsi built when its key changed ($JSI_EXE: that executable instead); prints nothing
 #   jsi_exe     the executable's path
+#   jsi_wasm, jsi_wasm_build, jsi_wasm_link   jsi.wasm, jsi in the page (JS8.1, below)
 #
 # Memory: the print about 1 GB, go build about 1 GB, one at a time; about 40 s cold, nothing when the key is unchanged.
 
@@ -37,4 +38,34 @@ jsi_build() {
      "$goroot/bin/go" build -p 2 -trimpath -o "$exe.new" ./jsi/)
   mv -f "$exe.new" "$exe"
   echo "$key" > "$jsi_dir/key"
+}
+
+# jsi.wasm (doc/js/SPEC.md §16.2, JS8.1): jsi's engine in the page, go/arbace/jsi/web, built for js/wasm from jsi's print
+# (jsi_build's, which prints it with jsi's packages: jsi's key covers it) when jsi's key changed, the key linked in
+# (main.key, which the page's must equal) and kept beside it in jsi.wasm.key ($JSI_WASM: that module instead)
+#
+#   jsi_wasm             the module's path
+#   jsi_wasm_build       built when jsi's key changed (jsi built first); prints nothing
+#   jsi_wasm_link KEY OUT  the same module linked with another key into OUT (a negative control's)
+
+jsi_wasm() { echo "${JSI_WASM:-$jsi_dir/jsi.wasm}"; }
+
+jsi_wasm_link() {
+  local goroot; goroot=$(jscorp_goroot)
+  [ "$(cat "$jsi_dir/key" 2>/dev/null)" = "$(jsi_key)" ] && [ -d "$jsi_dir/print/mod/jsi/web" ] ||
+    { echo "jsi build --wasm: jsi's print is not at jsi's key (JSI_EXE set? bin/jsi build first)" >&2; return 1; }
+  (cd "$jsi_dir/print/mod" && export GOROOT="$goroot" GOTOOLCHAIN=local GOFLAGS= GOWORK=off GO111MODULE=on GOPROXY=off \
+     CGO_ENABLED=0 GOOS=js GOARCH=wasm GOCACHE="${JSI_GOCACHE:-${GOCACHE:-$jsi_dir/gocache}}" GOMAXPROCS=${GOMAXPROCS:-4} &&
+     "$goroot/bin/go" build -p 2 -trimpath -ldflags="-X main.key=$1" -o "$2.new" ./jsi/web/)
+  mv -f "$2.new" "$2"
+}
+
+jsi_wasm_build() {
+  [ -z "${JSI_WASM:-}" ] || return 0
+  local key
+  jsi_build
+  key=$(jsi_key)
+  if [ -f "$jsi_dir/jsi.wasm" ] && [ "$(cat "$jsi_dir/jsi.wasm.key" 2>/dev/null)" = "$key" ]; then return 0; fi
+  jsi_wasm_link "$key" "$jsi_dir/jsi.wasm"
+  echo "$key" > "$jsi_dir/jsi.wasm.key"
 }

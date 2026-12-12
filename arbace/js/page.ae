@@ -20,6 +20,12 @@
             _control/ line must judge :fail, a _check/ line :pass. The rows [page/APP RESULT REASON] sorted into
             WORK/results.edn, every one not :pass in a class of CLASSES; MODE record: RESULTS and each app's digests.edn written
             from a run whose every statement holds, check: held to RESULTS and the digests.
+    wasm WORK RESULTS CLASSES MODE
+            JS8.1 (bin/jsi wasm --check, bin/lib/jsi/wasm.bash): jsi.wasm in a page judged run by run against native jsi's
+            run of the same files there: WORK/rows.tsv (ID<TAB>pass|fail<TAB>REASON, the IDs wasm/...) and WORK/controls.tsv
+            (ID<TAB>held|BROKEN<TAB>REASON, test/js/controls-wasm.txt's); the rows held to RESULTS' wasm/ rows, every one not
+            :pass in a class of CLASSES; MODE record: RESULTS' wasm/ rows written from a run whose controls hold. Each verb
+            keeps the other's rows of RESULTS as they are.
 
   No engine: the statements are the apps' own, jsi's runs the only runs."
   (:require [arbace.string :as str]))
@@ -153,9 +159,23 @@
        ";; page world, [page/APP RESULT REASON], judged by arbace.js.page by the app's own statements (test/js/web/APP/expected/:\n"
        ";; want.out, and frames.edn's stated writes and digests.edn's digests when the app has frames). Every row not :pass is in a\n"
        ";; class of test/js/divergences-page.edn; the negative controls are test/js/controls-page.txt's. Written by\n"
-       ";; `bin/jsi page --check --record`. Read with the Clojure reader.\n"
+       ";; `bin/jsi page --check --record`. JS8.1: the rows [wasm/ID RESULT REASON], jsi.wasm in a page (bin/jsi wasm --check) judged\n"
+       ";; run by run against native jsi's run of the same files, written by `bin/jsi wasm --check --record`; each verb keeps\n"
+       ";; the other's rows. Read with the Clojure reader.\n"
        ";; (verdict own)\n"
        "[\n" (apply str (for [r rows] (str (pr-str r) "\n"))) "]\n"))
+
+(defn- page-row? [r] (.startsWith ^String (first r) "page/"))
+
+(defn- record-rows
+  "RESULTS' rows (none when it does not exist)"
+  [path]
+  (if (exists? path) (read-string (slurp-text path)) []))
+
+(defn- merged-text
+  "RESULTS' text with the rows of one verb (keep? false) replaced by rows, the other's kept"
+  [path keep? rows]
+  (results-text (vec (sort-by first (concat (filter keep? (record-rows path)) rows)))))
 
 (defn check [work results-path classes-path controls-path mode]
   (let [record (= mode "record")
@@ -196,13 +216,13 @@
               (let [rec (read-string (slurp-text (str work "/" (nth p 2) "/frames.edn")))]
                 (spit-text (str (expected-dir (nth p 1)) "/digests.edn") (digests-text (nth p 1) rec))
                 (println (str "jsi page: recorded " (count rec) " digests into " (expected-dir (nth p 1)) "/digests.edn"))))
-            (spit-text results-path text)
+            (spit-text results-path (merged-text results-path (complement page-row?) rows))
             (println (str "jsi page: recorded " results-path)))
         (do (println "jsi page: not recorded: the check fails") (System/exit 1)))
       (not ok) (System/exit 1)
       (not (exists? results-path)) (do (println (str "jsi page: no record " results-path " (--record writes it)")) (System/exit 1))
       :else
-      (let [want (read-string (slurp-text results-path))]
+      (let [want (vec (filter page-row? (record-rows results-path)))]
         (when (not= want rows)
           (let [w (into {} (map (juxt first identity) want)) g (into {} (map (juxt first identity) rows))]
             (doseq [id (sort (distinct (concat (keys w) (keys g)))) :when (not= (w id) (g id))]
@@ -210,7 +230,42 @@
           (System/exit 1))))
     (System/exit 0)))
 
+(defn- tsv [path] (vec (for [^String l (str/split-lines (slurp-text path)) :when (not= "" l)] (vec (.split l "\t" -1)))))
+
+(defn wasm [work results-path classes-path mode]
+  (let [record (= mode "record")
+        rows (vec (sort-by first (for [[id res reason] (tsv (str work "/rows.tsv"))] [id (keyword res) (or reason "")])))
+        ctl (tsv (str work "/controls.tsv"))
+        classes (classes-of classes-path)
+        unclassed (vec (for [r rows :when (and (not= :pass (second r)) (nil? (class-of classes r)))] r))
+        broken (remove #(= "held" (second %)) ctl)
+        ok (and (empty? unclassed) (empty? broken) (some #(.startsWith ^String (first %) "_control/") ctl)
+                (every? #(.startsWith ^String (first %) "wasm/") rows))
+        summary {:rows (count rows) :pass (count (filter #(= :pass (second %)) rows))
+                 :fail (count (filter #(= :fail (second %)) rows)) :controls (count ctl)
+                 :controls-held (count (filter #(= "held" (second %)) ctl))}]
+    (spit-text (str work "/results.edn") (results-text rows))
+    (doseq [r rows :when (not= :pass (second r))] (println (str "jsi wasm: " (first r) " " (name (second r)) ": " (nth r 2))))
+    (doseq [r unclassed] (println (str "jsi wasm: UNCLASSED " (first r))))
+    (doseq [[id held reason] ctl] (println (str "jsi wasm: " held " " id ": " reason)))
+    (println (str "jsi wasm: " (pr-str summary)))
+    (cond
+      record (if ok
+               (do (spit-text results-path (merged-text results-path page-row? rows))
+                   (println (str "jsi wasm: recorded " results-path)))
+               (do (println "jsi wasm: not recorded: the check fails") (System/exit 1)))
+      (not ok) (System/exit 1)
+      :else
+      (let [want (vec (remove page-row? (record-rows results-path)))]
+        (when (not= want rows)
+          (let [w (into {} (map (juxt first identity) want)) g (into {} (map (juxt first identity) rows))]
+            (doseq [id (sort (distinct (concat (keys w) (keys g)))) :when (not= (w id) (g id))]
+              (println (str "jsi wasm: differs from the record: " (pr-str (w id)) " now " (pr-str (g id))))))
+          (System/exit 1))))
+    (System/exit 0)))
+
 (defn -main [verb & args]
   (case verb
     "check" (apply check args)
+    "wasm" (apply wasm args)
     (do (println (str "arbace.js.page: unknown verb " verb)) (System/exit 2))))
