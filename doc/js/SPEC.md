@@ -2630,6 +2630,13 @@ each a fraction of that), its runs about 17 s of CPU: about one minute cold and 
 
 JSS58 blocks the order of JS9 and JS6T, not JS9.1-JS9.3, which neither order changes; JSS59 blocks JS9.4, JSS61 JS9.5.
 
+**Ruled** (the user, 2026-12-12, about 06:40 UTC, through main): **JSS58**: settled by events: JS6T.1-JS6T.4 landed before JS9
+(main's order of 12-11's night), and Temporal's 9,250 rows passed at AOT from JS9.3 with no slice of their own. **JSS59 (a)**:
+shards of runs at JS9.3, as built, then shapes at JS9.4. **JSS60 (a)**: the cases called at JS9, as built; inlining is a later
+speed slice measured against the called form. **JSS61 (b)**: `bin/jsi program DIR` now on the crop's side (JS9.5); REAP7's
+`--build-program` with `js/` and mixed programs at a key window. **JSS62 (a)**, with §14.5's measured figures: the whole AOT
+record nightly in the crop's chain and its essential subset in the crops tier (JS12's fragment).
+
 ### 14.7 JS12's fragment as JS9 leaves it
 
 A plan, no file: `test/gate/crops/js.edn` is JS12's (GT9's form, as `mlir.edn` and `wasm.edn`), spliced by `gate.crops splice`.
@@ -2814,6 +2821,9 @@ AOT check by shape. Under JSS58 (a) JS9's exit covers them; under (c) they wait 
   need a proposal; (c) all 1,487 with a shim for SpiderMonkey's shell functions. *Recommended:
   (a)*: staging is test262's waiting room, nothing in it is ECMA-262's yet. Blocks only JS6T.5.
 
+**Ruled** (the user, 2026-12-12, about 06:40 UTC, through main): **JSS63 (b)**: `jsi run`'s Temporal.Now takes the host's named
+zone through Go's `time` and the system's zoneinfo, as Date does (JSS54 (b)'s rule), never in a check, whose zone stays UTC; no
+fetch. **JSS64 (a)**: `test/staging` stays out, revisited at JS12 with the row.
 
 **As built: JS6T.1** (queue 663, 2026-12-11; 20baebf2e). Temporal's namespace (rt/temporal.ae, its @@toStringTag; NewRealm calls
 its installer `InstallTemporal`, realm.ae's one new line) and its foundations: the ISO date and time records' arithmetic
@@ -3117,3 +3127,13 @@ and for fetches (JSS68, JSS34's), and JS8's exit for the Mac by hand, which no r
   JS8.3 and JS8.5.
 
 JSS66 blocks JS7.4; JSS67 and JSS68 block JS7.5-JS7.7; JSS69 blocks JS8; JSS70 JS8's exit. JS7.1-JS7.3 wait for none of them.
+
+**Ruled** (the user, 2026-12-12, about 06:40 UTC, through main): **JSS66 (c)**: one model the other way: jsi's page world imports
+wai (JS7.3's route), and wai's JavaScript world is deleted once its 45 run rows pass on jsi (JS7.4). **JSS67 (a)**: WGSL read and
+printed, not executed (JS7.6). **JSS68 (a)**: each fetch by pin when its slice starts, its licence read before any file of it
+enters, and reported to main before anything fetched is committed (`webgpu.idl`'s W3C licence the one to verify). **JSS69 (a)**:
+jsi alone in the page (JS8). **JSS70 (c)**: JS8's exit by the user's Mac checklist and by the oracle tier's stream, both. And
+**JSS65 (a)** (the row's sources, put to the user with JSS58): every source of the row before the milestone's tag: test262,
+QuickJS's tests and TypeScript's cases as today, the demos' page runs (JS7) and Bun's tests (JS10, JS11); the tag waits for JS11.
+So §16.5 holds until JS7.8, where the page rows enter the row as a source (their cell and its form decided at that slice), and
+Bun's at JS11.
