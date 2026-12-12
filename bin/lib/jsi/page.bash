@@ -4,20 +4,21 @@
 # first.
 #
 #   page APP|PAGE [--frames N] [--input FILE] [--record FILE] [--search S] [--entry PATH] [--drop KIND.MEMBER]...
+#                 [--dir GUEST=HOST]... [--dpr N] [--storage FILE] [--swap-channels] [--found-missing]   (JS7.2)
 #                                   APP an app of test/js/web/ (a directory with page.edn), built by bin/js page into
 #                                   .tmp/jsi/page/build/NAME first, or PAGE a page build's directory: its app/main.js run by
 #                                   `jsi page` (the console on stdout, errors on stderr; --record the recording by frame)
 #   page --check [--record] [--work DIR]
 #                                   each app of test/js/web/ with expected/want.out built and run (frames.edn's :frames and
-#                                   :input when it states frames), judged by arbace.js.page by its own statements, with the
-#                                   negative controls of test/js/controls-page.txt, every row not passing in a class of
-#                                   test/js/divergences-page.edn, against test/js/page-results.edn (--record: it and each
-#                                   app's expected/digests.edn written, from a run that holds)
+#                                   :input when it states frames, expected/args's options), judged by arbace.js.page by its
+#                                   own statements, with the negative controls of test/js/controls-page.txt, every row not
+#                                   passing in a class of test/js/divergences-page.edn, against test/js/page-results.edn
+#                                   (--record: it and each app's expected/digests.edn written, from a run that holds)
 #
 # The work (default .tmp/jsi/page/check): build/APP (the pages), runs/ID (status, out, err, frames.edn), plan.tsv, results.edn.
 # Memory: bin/js page under 1 GB a build; jsi page tens of MB, under ulimit -v 4 GiB; the judge one stage-0 process.
 
-jsi_page_usage() { sed -n '6,18p' "$root/bin/lib/jsi/page.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+jsi_page_usage() { sed -n '6,19p' "$root/bin/lib/jsi/page.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # jsi_page_build APP-DIR OUT: the app's page (bin/js page), quietly
 jsi_page_build() {
@@ -32,20 +33,23 @@ jsi_page_run() {
   echo "$st" > "$o/status"
 }
 
-# jsi_page_args APP: the run's options from expected/frames.edn (--frames, --input), one a line
+# jsi_page_args APP: the run's options from expected/frames.edn (--frames, --input) and expected/args, one a line
 jsi_page_args() {
   local e=$root/test/js/web/$1/expected f n i
   f=$e/frames.edn
-  [ -f "$f" ] || return 0
-  n=$(sed -n 's/^{:frames \([0-9]*\).*/\1/p' "$f")
-  i=$(sed -n 's/^ *:input "\([^"]*\)".*/\1/p' "$f")
-  [ -n "$n" ] && printf -- '--frames\n%s\n' "$n"
-  [ -n "$i" ] && printf -- '--input\n%s\n' "$e/$i"
+  if [ -f "$f" ]; then
+    n=$(sed -n 's/^{:frames \([0-9]*\).*/\1/p' "$f")
+    i=$(sed -n 's/^ *:input "\([^"]*\)".*/\1/p' "$f")
+    [ -n "$n" ] && printf -- '--frames\n%s\n' "$n"
+    [ -n "$i" ] && printf -- '--input\n%s\n' "$e/$i"
+  fi
+  # expected/args (JS7.2): more of jsi page's options, one a line, $EXPECTED the expected directory
+  [ -f "$e/args" ] && sed "s|\$EXPECTED|$e|g" "$e/args"
   return 0
 }
 
 jsi_page_check() {
-  local record=check work=$root/.tmp/jsi/page/check app apps=() id subj mode arg args
+  local record=check work=$root/.tmp/jsi/page/check app apps=() id subj mode arg args extra
   local controls=$root/test/js/controls-page.txt
   while [ $# -gt 0 ]; do
     case $1 in
@@ -68,13 +72,23 @@ jsi_page_check() {
     jsi_page_run "$work/runs/$app" "$work/build/$app" ${args[@]+"${args[@]}"}
     printf 'page/%s\t%s\truns/%s\tself\t\n' "$app" "$app" "$app" >> "$work/plan.tsv"
   done
-  # the negative controls: shift, vs, digit and self judge the subject's own run; input and drop run it again
+  # the negative controls: shift, vs, digit and self judge the subject's own run; input, args, storage and drop run it again
   while read -r id subj mode arg; do
     case $id in ''|'#'*) continue ;; esac
     case $mode in
       input)
         mapfile -t args < <(jsi_page_args "$subj" | sed "s|^$root/test/js/web/$subj/expected/[^/]*$|$root/test/js/web/$subj/expected/$arg|")
         jsi_page_run "$work/runs/ctl-${id##*/}" "$work/build/$subj" ${args[@]+"${args[@]}"}
+        printf '%s\t%s\truns/ctl-%s\t%s\t%s\n' "$id" "$subj" "${id##*/}" "$mode" "$arg" >> "$work/plan.tsv" ;;
+      args)
+        mapfile -t args < <(jsi_page_args "$subj")
+        read -r -a extra <<< "$arg"
+        jsi_page_run "$work/runs/ctl-${id##*/}" "$work/build/$subj" ${args[@]+"${args[@]}"} "${extra[@]}"
+        printf '%s\t%s\truns/ctl-%s\t%s\t%s\n' "$id" "$subj" "${id##*/}" "$mode" "$arg" >> "$work/plan.tsv" ;;
+      storage)
+        mapfile -t args < <(jsi_page_args "$subj")
+        mkdir -p "$work/storage"; cp "$root/test/js/web/$subj/expected/$arg" "$work/storage/${id##*/}.tsv"
+        jsi_page_run "$work/runs/ctl-${id##*/}" "$work/build/$subj" ${args[@]+"${args[@]}"} --storage "$work/storage/${id##*/}.tsv"
         printf '%s\t%s\truns/ctl-%s\t%s\t%s\n' "$id" "$subj" "${id##*/}" "$mode" "$arg" >> "$work/plan.tsv" ;;
       drop)
         mapfile -t args < <(jsi_page_args "$subj")

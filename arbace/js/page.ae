@@ -5,7 +5,9 @@
   test/wasm/js/scene/expected/frames.edn: :frames, :input, :expect [{:frame N :writes [[K [F ...]] ...]} ...]), the recording
   (jsi page --record, waidriver gojs's FRAMES.EDN format) has frame 0 and :frames frames, no UNKNOWN line (a member the page
   reached that the world's table lacks), each stated frame's K-th queue.writeBuffer's first float32s within 1e-5 of the
-  statement, then each frame's digest (the SHA-256 of its lines) equal to digests.edn's (a run's, written by --record).
+  statement, each stated frame's K-th copyExternalImageToTexture's bitmap's first bytes within TOL of :images
+  [[K [U8 ...] TOL]] (JS7.2), then each frame's digest (the SHA-256 of its lines) equal to digests.edn's (a run's, written
+  by --record).
 
     check WORK RESULTS CLASSES CONTROLS MODE
             WORK/plan.tsv's lines ID<TAB>APP<TAB>RUN<TAB>MODE<TAB>ARG: a row (MODE self) or a control of CONTROLS (test/js/
@@ -13,10 +15,11 @@
             statement judged against the recording's frame N+K), vs OTHER (judged by OTHER's want.out and frames), digit F K I
             (the statement of frame F's write K with its I-th float's last digit raised by one, modulo 10), input FILE and drop
             KIND.MEMBER (the run with another input script, or without a member of the table, judged by the app's own
-            statements); RUN the run's directory under WORK (status, out, err, frames.edn). A _control/ line must judge :fail,
-            a _check/ line :pass. The rows [page/APP RESULT REASON] sorted into WORK/results.edn, every one not :pass in a class
-            of CLASSES; MODE record: RESULTS and each app's digests.edn written from a run whose every statement holds, check:
-            held to RESULTS and the digests.
+            statements), args ARG... and storage FILE (JS7.2: the run with more of jsi page's options, or with localStorage
+            from expected/FILE, judged likewise); RUN the run's directory under WORK (status, out, err, frames.edn). A
+            _control/ line must judge :fail, a _check/ line :pass. The rows [page/APP RESULT REASON] sorted into
+            WORK/results.edn, every one not :pass in a class of CLASSES; MODE record: RESULTS and each app's digests.edn written
+            from a run whose every statement holds, check: held to RESULTS and the digests.
 
   No engine: the statements are the apps' own, jsi's runs the only runs."
   (:require [arbace.string :as str]))
@@ -40,6 +43,12 @@
 
 (defn- writes [frame] (vec (filter #(str/includes? % ".writeBuffer(") (:lines frame))))
 
+(defn- copies [frame] (vec (filter #(str/includes? % ".copyExternalImageToTexture(") (:lines frame))))
+
+(defn- bytes-of [line]
+  (when-let [m (re-find #"<bitmap [^>]*u8\[([^\]]*)\]" line)]
+    (mapv #(Long/parseLong %) (remove empty? (str/split (second m) #" ")))))
+
 (defn- first-diff-line [^String a ^String b]
   (let [as (str/split-lines a) bs (str/split-lines b)]
     (inc (or (first (for [i (range (max (count as) (count bs))) :when (not= (get as i) (get bs i))] i)) (count as)))))
@@ -62,7 +71,19 @@
       (fail! (str "the recording has " (count rec) " frames, the statement " (inc (:frames exp)) " (frame 0 and " (:frames exp) ")")))
     (doseq [f rec l (:lines f) :when (.startsWith ^String l "UNKNOWN ")]
       (fail! (str "frame " (:frame f) ": " l)))
-    (doseq [{:keys [frame] ws :writes} (:expect exp)]
+    (doseq [{:keys [frame] is :images} (:expect exp) :when is]
+      (if-let [f (by (+ frame shift))]
+        (let [fc (copies f)]
+          (doseq [[k want tol] is]
+            (let [got (some-> (get fc k) bytes-of)]
+              (cond
+                (nil? got) (fail! (str "frame " frame ": no copy " k " of a bitmap"))
+                (< (count got) (count want)) (fail! (str "frame " frame ": copy " k " has " (count got) " bytes, " (count want) " stated"))
+                :else (doseq [i (range (count want))]
+                        (when (> (Math/abs (- (long (nth got i)) (long (nth want i)))) (long (or tol 0)))
+                          (fail! (str "frame " frame ": copy " k " byte " i ": " (nth got i) ", stated " (nth want i)))))))))
+        (fail! (str "frame " frame ": not recorded"))))
+    (doseq [{:keys [frame] ws :writes} (:expect exp) :when ws]
       (let [f (by (+ frame shift))]
         (if-not f
           (fail! (str "frame " frame ": not recorded"))
@@ -143,7 +164,7 @@
                   (let [rd (str work "/" run)
                         [a b c] (str/split (str arg) #" ")]
                     (case m
-                      ("self" "input" "drop") (judge app rd {:record record})
+                      ("self" "input" "drop" "args" "storage") (judge app rd {:record record})
                       "shift" (judge app rd {:record record :shift (Long/parseLong a)})
                       "vs" (judge a rd {:record record})
                       "digit" (judge app rd {:record record :digit [(Long/parseLong a) (Long/parseLong b) (Long/parseLong c)]})

@@ -6,6 +6,7 @@
 ;; (verdict own)
 [
 ["page/heads" :pass ""]
+["page/quad" :pass ""]
 ["page/scene" :pass ""]
 ["page/tiny" :pass ""]
 ]

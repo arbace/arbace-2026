@@ -40,9 +40,11 @@
 #   bin/jsi aot-own [--work DIR]               JS9.2: jsi's own run cases and QuickJS's four tests built by js2g into one AOT
 #                                              program and run, none on the machine, with test/js/controls-aot.txt's own lines
 #                                              (bin/lib/jsi/aot.bash)
-#   bin/jsi page APP|PAGE [OPTION...]       JS7.1: a page build's app (test/js/web/APP, built by bin/js page first) or a page build run
-#                                              headless on jsi's page world (go/arbace/js/page; jsi page's options --frames N,
-#                                              --input FILE, --record FILE, --search S, --entry PATH, --drop KIND.MEMBER)
+#   bin/jsi page APP|PAGE [OPTION...]          JS7.1: a page build's app (test/js/web/APP, built by bin/js page first) or a
+#                                              page build run headless on jsi's page world (go/arbace/js/page; jsi page's
+#                                              options --frames N,
+#                                              --input FILE, --record FILE, --search S, --entry PATH, --drop KIND.MEMBER; JS7.2:
+#                                              --dir GUEST=HOST, --dpr N, --storage FILE, --swap-channels, --found-missing)
 #   bin/jsi page --check [--record] [--work DIR]
 #                                              JS7.1: test/js/web's apps run and judged by their statements (expected/), with
 #                                              test/js/controls-page.txt, against test/js/page-results.edn (bin/lib/jsi/page.bash)
