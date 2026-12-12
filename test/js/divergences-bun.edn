@@ -4,7 +4,8 @@
 ;;   test/js/bun-results.edn. None today: every row passes.
 ;; - Bun's own tests' (bin/jsi bun check; §17.2's JS11.1, §17.3, arbace.js.buncheck): the entries with :scope :check-bun, over
 ;;   test/js/check-bun.edn. :kind :na leaves the completeness denominator by a ruling (Bun's own verdicts, JSS's rulings); :kind
-;;   :pending waits for the slice it names (empty at JS11.4); the last, JS10.10's, takes every gap the earlier ones do not name.
+;;   :pending waits for the slice it names (empty at JS11.4); the last, JS11.4's (JS10.10's until JS10's slices landed), takes every gap the
+;;   earlier ones do not name.
 ;; Read with the Clojure reader.
 [
  {:id :unstable :scope :check-bun :kind :pending :unstable true
@@ -54,9 +55,9 @@
   :why "Error.prepareStackTrace, Error.captureStackTrace's frames, ShadowRealm"
   :decided "doc/js/SPEC.md §17.3"
   :match [#"prepareStackTrace" #"ShadowRealm"]}
- {:id :pending-js10.10 :scope :check-bun :kind :pending
-  :title "JS10.10: every other gap a test reaches in the layer, the driver or the engine"
-  :why "JS10's exit examines each failing test and provides what it needs or moves it to a class of its own; the REASON names the missing piece (a builtin, a member, an export, a cap) or the expect that failed"
-  :decided "doc/js/SPEC.md §17.2's JS10.10, §17.3"
+ {:id :pending-js11.4 :scope :check-bun :kind :pending
+  :title "JS11.4: every other gap a test reaches in the layer, the driver or the engine"
+  :why "JS10's slices (JS10.1 to JS10.16) provided what they reached; JS11's exit examines each failing test left and provides what it needs or moves it to a class of its own; the REASON names the missing piece (a builtin, a member, an export, a cap) or the expect that failed"
+  :decided "doc/js/SPEC.md §17.2's JS11.4 (JS10.10's until 2026-12-12), §17.3"
   :match [#""]}
 ]
