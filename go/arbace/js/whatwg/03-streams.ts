@@ -1448,6 +1448,9 @@ function setUpReadableByteStreamControllerFromUnderlyingSource(s: any, src: any,
 // tee
 
 function readableStreamTee(s: any, cloneForBranch2: boolean): any[] {
+  // Bun's host gives the second branch the same chunk objects (JS11.4o: Bun's clone shares chunk references), as the
+  // standard's tee() does and its clone (cloneForBranch2) does not
+  if (host.bun) cloneForBranch2 = false;
   if (s.controller.kind === "byte") return readableByteStreamTee(s);
   return readableStreamDefaultTee(s, cloneForBranch2);
 }
@@ -1805,7 +1808,8 @@ function readableStreamFromIterable(asyncIterable: any, asBytes = false): any {
     if (ret === undefined || ret === null) return resolvedWith(undefined);
     let r: any;
     try {
-      r = $apply(ret, iterator, [reason]);
+      // a Bun body (asBytes) closes its iterator as for await leaves one: return() with no argument (JS11.4o)
+      r = $apply(ret, iterator, asBytes ? [] : [reason]);
     } catch (e) {
       return rejectedWith(e);
     }
@@ -2803,7 +2807,8 @@ function readAllBytes(s: any, asText = false): any {
             return;
           }
           if (isBufferSource(chunk)) {
-            parts.push(bytesCopy(chunk));
+            // a copy of its bytes; a detached one holds none (JS11.4o)
+            parts.push(bytesView(chunk).slice());
             step();
             return;
           }

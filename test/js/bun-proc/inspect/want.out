@@ -131,7 +131,12 @@ Error:
 }
 <Revoked Proxy>
 [
-  MapIterator { }, SetIterator { }
+  MapIterator { 
+    1,
+  },
+  SetIterator { 
+    1,
+  }
 ]
 depth {
   a: [Object ...],

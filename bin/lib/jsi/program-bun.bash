@@ -70,6 +70,7 @@ import (
 	"syscall"
 
 	"arbace/js/bun"
+	_ "arbace/js/bun/ccomp"
 	_ "arbace/js/bun/sqlite"
 	"arbace/js/bunts"
 	"arbace/js/rt"

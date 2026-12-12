@@ -6,7 +6,6 @@
 // tests' statements.
 import { highlightJavaScript, highlightJavaScriptRedacted } from "arbace:layer/bun/highlight";
 import un from "arbace:native/util";
-import { getSyntheticLimit, setSyntheticLimit } from "arbace:layer/internal/errors";
 import sq from "arbace:native/sqlite";
 
 function notProvided(name: string): any {
@@ -80,9 +79,17 @@ export function decodeURIComponentSIMD(s: any): string {
   return decodeURIComponent(String(s));
 }
 
+// the limit is one value on the global object (a symbol key, not enumerable): the layer's allocating functions read it (Bun.wrapAnsi's
+// rows and output), the environment's BUN_FEATURE_FLAG_SYNTHETIC_MEMORY_LIMIT being its first value
+const SYNTH = Symbol.for("arbace.syntheticAllocationLimit");
 export function setSyntheticAllocationLimitForTesting(n: any): number {
-  const old = getSyntheticLimit();
-  setSyntheticLimit(Number(n));
+  const g: any = globalThis;
+  let old = g[SYNTH];
+  if (old === undefined) {
+    const e = Number(g.process?.env?.BUN_FEATURE_FLAG_SYNTHETIC_MEMORY_LIMIT);
+    old = e > 0 ? e : 2 ** 32 - 1;
+  }
+  Object.defineProperty(g, SYNTH, { value: Number(n), writable: true, configurable: true, enumerable: false });
   return old;
 }
 

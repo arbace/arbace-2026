@@ -139,10 +139,6 @@ _control/node-als-timer-unwrapped node/async-hooks layer-replace node/async_hook
 _control/test-nodetest-skip-ignored	replace-text	nodetest.test.ts	{ skip: true }	{ skip: false }	nodetest.test.ts > node:test > skipped by option
 # JS10.13's node:http: node-http-dup-headers-unspaced, a request's repeated header joined by "," in place of Node's ", ": must fail.
 _control/node-http-dup-headers-unspaced node/http layer-replace node/http.ts (k%20===%20"cookie"%20?%20";%20"%20:%20",%20") (k%20===%20"cookie"%20?%20";%20"%20:%20",")
-# JS10.13's brotli and zstd: node-brotli-compressed-flag, a meta-block written with ISUNCOMPRESSED 0; node-zstd-no-last-block,
-# a frame whose last block is not marked last: each must fail.
-_control/node-brotli-compressed-flag node/zlib layer-replace internal/brotli.ts w.put(1,%201);%20//%20ISUNCOMPRESSED w.put(0,%201);%20//%20ISUNCOMPRESSED
-_control/node-zstd-no-last-block node/zlib layer-replace internal/zstd.ts (b%20===%20blocks%20-%201%20?%201%20:%200) (b%20===%20blocks%20-%201%20?%200%20:%200)
 # JS10.13's digest names and glob: node-crypto-no-rmd160, rmd160 not taken for ripemd160; node-fs-glob-exclude-ignored, the
 # walk not asking exclude: each must fail.
 _control/node-crypto-no-rmd160 node/crypto layer-replace node/crypto.ts if%20(n%20===%20"rmd160")%20n%20=%20"ripemd160"; if%20(n%20===%20"rmd")%20n%20=%20"ripemd160";
@@ -161,6 +157,22 @@ _control/streams-compress-whole own/bun-streams fault compress-whole
 _control/streams-direct-per-write own/bun-streams fault direct-per-write
 _control/streams-web-never-disturbed own/bun-streams layer-replace node/stream.ts if%20(w)%20return%20w.disturbed; if%20(w)%20return%20false;
 _check/streams-self own/bun-streams self
+# JS11.4 (zlib): the own sample's statements. The write state's input count not stored (bytesWritten stays 0); the
+# libdeflate level's bound 12 moved to 13 (a level 13 accepted); the Date clock the
+# virtual clock alone (a busy wait never ends: the sample's loop is bounded, its line false).
+_control/zlib-write-state-in own/bun-zlib layer-replace node/zlib.ts ws[1]%20=%20r[1]; ws[1]%20=%200;
+_control/zlib-libdeflate-level-bound own/bun-zlib layer-replace bun/util.ts n%20>%2012 n%20>%2013
+_control/zlib-clock-virtual-only own/bun-zlib fault date-virtual-clock
+# JS11.4 round 2 (brotli and zstd, the libraries through clib): zlib-brotli-error-lost, the brotli handle's error message dropped (a
+# corrupt stream decompresses to nothing, no error); zlib-zstd-error-lost likewise zstd's; zlib-zstd-level-ignored, Bun.zstdCompress's
+# level always 3 (the compressed lengths of the levels agree). Each must fail.
+_control/zlib-brotli-error-lost own/bun-zlib layer-replace node/zlib.ts return%20cc.brotliWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen); return%20cc.brotliWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen).map((v:%20any,%20i:%20number)%20=>%20(i%20===%202%20?%20null%20:%20v));
+_control/zlib-zstd-error-lost own/bun-zlib layer-replace node/zlib.ts return%20cc.zstdWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen); return%20cc.zstdWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen).map((v:%20any,%20i:%20number)%20=>%20(i%20===%202%20?%20null%20:%20v));
+_control/zlib-zstd-level-ignored own/bun-zlib layer-replace bun/util.ts cc.zstdCompress(bytes,%20level) cc.zstdCompress(bytes,%203)
+# JS11.4 round 3 (the compiled libraries, WHATWG's streams over the codecs): zlib-compress-error-lost, the codecs' errors dropped (the
+# fault compression-error-lost: a corrupt stream decompresses to what it gave, no error); must fail.
+_control/zlib-compress-error-lost own/bun-zlib fault compression-error-lost
+_check/zlib-self own/bun-zlib self
 # JS11.4's resolve bucket (own/bun-resolve): resolve-cache-kept, the sample with require.cache's delete of a query's key made a
 # read: the import after it is the cached module (evicted: true 1), not a fresh evaluation: must fail.
 _control/resolve-cache-kept own/bun-resolve replace app/main.mjs delete%20require.cache void%20require.cache
@@ -305,6 +317,13 @@ _check/errors-self own/bun-errors self
 _control/consolereq-signal-null own/bun-console-request replace app/main.ts new%20Request(orig,%20{%20signal:%20null%20}) new%20Request(orig,%20{})
 _control/consolereq-dir-depth own/bun-console-request statement want.out n:%20[Object%20...], n:%20{},
 _check/consolereq-self own/bun-console-request self
+# JS11.4's modules slice (own/bun-modules): modules-getter-quiet, the accessor's getter made to return: node:process loads
+# and both imports evaluate; modules-esmodule-unset, the namespace's __esModule left unset; modules-star-unambiguous, b.mjs's
+# star export narrowed to onlyB: the named import of dup resolves (no SyntaxError line): each must fail.
+_control/modules-getter-quiet own/bun-modules replace app/main.mjs throw%20new%20Error("getter%20throws"); return%201;
+_control/modules-esmodule-unset own/bun-modules replace app/esm/self.mjs Self.__esModule%20=%20true; void%200;
+_control/modules-star-unambiguous own/bun-modules replace app/star/root.mjs export%20*%20from%20"./b.mjs"; export%20{%20onlyB%20}%20from%20"./b.mjs";
+_check/modules-self own/bun-modules self
 # nodefs-link-into-mount, the link into another mount made to name a path outside every mount (it must not be read then)
 _control/nodefs-link-into-mount own/bun-nodefs replace app/main.ts path.join("/app",%20"main.ts") path.join("/etc",%20"main.ts")
 # nodefs-readfile-flag, readFileSync's read-write flag a+ made r (the missing file then throws ENOENT). Must fail.
@@ -332,6 +351,15 @@ _control/sweepw-jwk-short-key own/bun-sweepw replace app/main.mjs k:%20"xxx", k:
 _control/sweepw-resolve-builtin-exists own/bun-sweepw replace app/main.mjs import.meta.resolve("node:doesnotexist") import.meta.resolve("node:path")
 _control/sweepw-loop-link-valid own/bun-sweepw replace app/main.mjs fs.symlinkSync("zz",%20path.join(base,%20"a",%20"zz")); fs.symlinkSync("f.txt",%20path.join(base,%20"a",%20"zz"));
 _check/sweepw-self own/bun-sweepw self
+# JS11.4 util sweep (own/bun-tty-wrap: node:tty, Bun.wrapAnsi, the hashers): each family's implementation broken in the layer's
+# copy must fail the sample: ttywrap-color-depth (FORCE_COLOR=3 read as 256 colors), ttywrap-bold-close (SGR 1 given no close code at a
+# row break), ttywrap-prepend-modifier (an emoji modifier after a Prepend counted no columns), ttywrap-hash-length (Bun.hash's seed a
+# second declared parameter). A _check line passes.
+_control/ttywrap-color-depth own/bun-tty-wrap layer-replace node/tty.ts case%20"3":%20return%2024; case%20"3":%20return%208;
+_control/ttywrap-bold-close own/bun-tty-wrap layer-replace bun/ansi.ts if%20(code%20===%201%20||%20code%20===%202)%20return%2022; if%20(code%20===%202)%20return%2022;
+_control/ttywrap-prepend-modifier own/bun-tty-wrap layer-replace bun/ansi.ts cps[m]%20<=%200x1f3ff)%20w%20+=%202; cps[m]%20<=%200x1f3ff)%20w%20+=%200;
+_control/ttywrap-hash-length own/bun-tty-wrap layer-replace bun/hash.ts seed:%20any%20=%20undefined) seed?:%20any)
+_check/ttywrap-self own/bun-tty-wrap self
 # JS11.4m (Bun.FetchSession, wss:, a client's hang-up in Bun.serve, test/js/own/bun-fetch-session): fetch-session-shared, every
 # session's connections kept in plain fetch's pool (the Bun host's fault fetch-session-shared: two sessions and plain fetch share
 # one connection, close() closes none of a session's own). Must fail.
@@ -341,3 +369,19 @@ _check/fetch-session-self own/bun-fetch-session self
 # loaded and run after a preload that threw (the driver's fault: Bun loads no test file then, each failing with the preload's error)
 _control/preload-failure-ignored own/bun-preload fault preload-failure-ignored
 _check/preload-self own/bun-preload self
+# JS11.4's engine slice (own/bun-pin-date): pin-date-unpinned, fs.ts's held made to pin nothing: the in-flight buffers detach;
+# pin-date-readsync-unchecked, readSync's detach check after the length's coercion removed: the read goes ahead: each must fail.
+_control/pin-date-unpinned own/bun-pin-date layer-replace node/fs.ts for%20(const%20b%20of%20ab)%20n0.pin(b); void%20ab;
+_control/pin-date-readsync-unchecked own/bun-pin-date layer-replace node/fs.ts if%20(buffer.buffer.detached)%20{ if%20(false)%20{
+_check/pin-date-self own/bun-pin-date self
+# JS11.4o (ML-DSA, the raw key formats, Bun's Blob and its stream read whole, test/js/own/bun-mldsa-blob): mldsa-context-dropped,
+# sign's context not passed to ML-DSA (the context's signature verifies without it and not with it); blob-stream-not-whole,
+# Bun.readableStreamToText of a Blob's stream not taken whole (its promise still pending when it returns).
+_control/mldsa-context-dropped own/bun-mldsa-blob layer-replace node/crypto.ts ck.mldsaSign(mldsaLevel(s.kind),%20s.h.seed,%20data,%20ctx) ck.mldsaSign(mldsaLevel(s.kind),%20s.h.seed,%20data,%20new%20Uint8Array(0))
+_control/blob-stream-not-whole own/bun-mldsa-blob layer-replace bun/sink.ts typeof%20blobStreamBytes%20===%20"function"%20?%20blobStreamBytes(s)%20:%20undefined undefined
+_check/mldsa-blob-self own/bun-mldsa-blob self
+# JS11.4 (the util sweep): test-namespace-equal, the namespace's toEqual inverted. Must fail.
+_control/test-namespace-equal	replace-text	matchers.test.ts	expect(ns).toEqual({ double: ns.double });	expect(ns).not.toEqual({ double: ns.double });	matchers.test.ts > equality > a module namespace is an ordinary object to toEqual, not to toStrictEqual (JS11.4)
+# JS11.4 (the util sweep): test-runner-then, the count of then calls the test expects made 0 where the patched then is called once by
+# the test's own await. Must fail.
+_control/test-runner-then	replace-text	async.test.ts	expect(calls).toBe(0);	expect(calls).toBe(99);	async.test.ts > async > the runner does not call a patched Promise.prototype.then (JS11.4)

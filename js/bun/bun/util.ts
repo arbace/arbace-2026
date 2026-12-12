@@ -11,7 +11,9 @@ import web from "arbace:native/web";
 import { parse as tomlParse, stringify as tomlStringify } from "arbace:layer/bun/toml";
 import { stringWidth } from "arbace:layer/bun/ansi";
 import * as zstd from "arbace:layer/internal/zstd";
+import cc from "arbace:native/ccomp";
 import * as errors from "arbace:layer/internal/errors";
+import { argType, nodeError, outOfRange } from "arbace:layer/internal/errors";
 
 const $blob = web.get("$blob");
 const blobRecord = (v: any) => $blob.record(v);
@@ -113,13 +115,45 @@ function optNumber(v: any): number {
 const zlibInvalid = () => new Error("Zlib error: Invalid argument");
 const fits32 = (n: number) => n >= -(2 ** 31) && n < 2 ** 31;
 
+// the options of Bun.gzipSync and the others: library "libdeflate" (the default, levels 0..12, neither memLevel nor strategy) or
+// "zlib" (levels -1..9, memLevel 1..9, strategy 0..4, node:zlib's own checks and codes); memLevel or strategy asked of no
+// library names zlib's. Arbace has one deflate, zlib's, for both: a libdeflate level above 9 is zlib's best.
 function levelOf(o: any): number {
   const l = o?.level;
+  const lib = o?.library;
+  if (lib !== undefined && lib !== "zlib" && lib !== "libdeflate") {
+    throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "The property 'options.library' must be one of: 'libdeflate', 'zlib'. Received " + String(lib));
+  }
+  const deflib = lib === "libdeflate" || (lib === undefined && o?.memLevel === undefined && o?.strategy === undefined);
   if (l === undefined) return -1;
+  if (!deflib) {
+    if (typeof l !== "number") throw argType("options.level", "of type number", l);
+    if (!Number.isFinite(l) || l < -1 || l > 9) throw outOfRange("options.level", ">= -1 and <= 9", l);
+    return l;
+  }
   const n = optNumber(l);
   if (!fits32(n) && n === n) throw zlibInvalid();
-  if (!Number.isInteger(n) || n < -1 || n > 9) throw new RangeError("level must be between -1 and 9");
+  if (!Number.isInteger(n) || n < 0 || n > 12) throw new Error("Compression level must be between 0 and 12");
+  return n > 9 ? 9 : n;
+}
+
+function wholeOf(o: any, name: string, lo: number, hi: number, dflt: number): number {
+  const n = o?.[name];
+  if (n === undefined) return dflt;
+  if (typeof n !== "number") throw argType("options." + name, "of type number", n);
+  if (!Number.isFinite(n) || n < lo || n > hi) throw outOfRange("options." + name, ">= " + lo + " and <= " + hi, n);
+  if (!Number.isInteger(n)) throw outOfRange("options." + name, "an integer", n);
   return n;
+}
+
+function memLevelOf(o: any): number {
+  if (o?.library === "libdeflate") return 8;
+  return wholeOf(o, "memLevel", 1, 9, 8);
+}
+
+function strategyOf(o: any): number {
+  if (o?.library === "libdeflate") return 0;
+  return wholeOf(o, "strategy", 0, 4, 0);
 }
 
 // formatOf: the format windowBits names (9..15 zlib, -9..-15 raw, 25..31 gzip), else the function's own
@@ -134,17 +168,23 @@ function formatOf(o: any, dflt: string): string {
   throw new RangeError("windowBits must be in 9..15, -9..-15 or 25..31");
 }
 
+function windowBitsOf(o: any): number {
+  const w = o?.windowBits;
+  if (w === undefined) return 15;
+  return w >= 25 ? w - 16 : Math.abs(w);
+}
+
 const unformat: Record<string, string> = { deflate: "inflate", raw: "raw", gzip: "gunzip" };
 
 export function gzipSync(data: any, options?: any): Uint8Array {
   checkInput(data);
   const f = formatOf(options, "gzip"), l = levelOf(options);
-  return new Uint8Array(zn.deflate(inputBytes(data), f, l));
+  return new Uint8Array(zn.deflate(inputBytes(data), f, l, memLevelOf(options), strategyOf(options), windowBitsOf(options)));
 }
 export function deflateSync(data: any, options?: any): Uint8Array {
   checkInput(data);
   const f = formatOf(options, "raw"), l = levelOf(options);
-  return new Uint8Array(zn.deflate(inputBytes(data), f, l));
+  return new Uint8Array(zn.deflate(inputBytes(data), f, l, memLevelOf(options), strategyOf(options), windowBitsOf(options)));
 }
 export function gunzipSync(data: any, options?: any): Uint8Array {
   checkInput(data);
@@ -160,17 +200,23 @@ export function inflateSync(data: any, options?: any): Uint8Array {
 // zstd (Bun.zstdCompress and zstdDecompress, with their synchronous forms): the frame format of internal/zstd.ts, the level
 // 1 to 22, the async forms promises that settle on the next task; input a string, a buffer or a view
 
-function zstdLevel(o: any): void {
+function zstdLevel(o: any): number {
   const l = o?.level;
-  if (l === undefined) return;
+  if (l === undefined) return 3;
   const n = optNumber(l);
   if (!Number.isInteger(n) || n < 1 || n > 22) throw new Error("Compression level must be between 1 and 22");
+  return n;
+}
+
+// the frame of the reference encoder (zstd 1.5.7's ZSTD_compress at the level, byte for byte Bun's: clib's node program)
+function zstdEncode(bytes: Uint8Array, level: number): Uint8Array {
+  return new Uint8Array(cc.zstdCompress(bytes, level));
 }
 
 export function zstdCompressSync(data: any, options?: any): Buffer {
   checkInput(data);
-  zstdLevel(options);
-  const out = zstd.encodeRaw(inputBytes(data));
+  const level = zstdLevel(options);
+  const out = zstdEncode(inputBytes(data), level);
   return Buffer.from(out.buffer, out.byteOffset, out.byteLength);
 }
 export function zstdDecompressSync(data: any): Buffer {
@@ -179,12 +225,12 @@ export function zstdDecompressSync(data: any): Buffer {
 }
 export function zstdCompress(data: any, options?: any): Promise<Buffer> {
   checkInput(data);
-  zstdLevel(options);
+  const level = zstdLevel(options);
   const bytes = inputBytes(data).slice();
   return new Promise((resolve, reject) => {
     setTimeout(() => {
       try {
-        const out = zstd.encodeRaw(bytes);
+        const out = zstdEncode(bytes, level);
         resolve(Buffer.from(out.buffer, out.byteOffset, out.byteLength));
       } catch (e) {
         reject(e);

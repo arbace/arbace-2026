@@ -27,11 +27,15 @@ function normalizeBlobType(t: any): string {
 
 function blobPartsBytes(parts: any, endings: string): Uint8Array {
   if (parts === undefined) return new $Uint8Array(0);
+  // Bun's host takes a lone buffer source as the one part (JS11.4o; Bun's issue 13049), where the standard wants a sequence
+  if (host.bun && isBufferSource(parts)) return bytesCopy(parts);
   if (!isObject(parts) || typeof parts[$Symbol.iterator] !== "function") {
     throw new $TypeError("Failed to construct 'Blob': The provided value cannot be converted to a sequence.");
   }
   const out: Uint8Array[] = [];
   for (const p of parts) {
+    // Bun's host skips an undefined part (a hole of a sparse array; JS11.4o), where the standard writes "undefined"
+    if (p === undefined && host.bun) continue;
     if (isBufferSource(p)) out.push(bytesCopy(p));
     else if (isBlob(p)) out.push(blobBytes(p));
     else {
@@ -51,9 +55,19 @@ function newBlob(bytes: Uint8Array, type: string): any {
 
 function cloneBlob(v: any): any {
   const b = blobOf(v);
-  const out = Object.create(Object.getPrototypeOf(v));
+  // a host's file-backed Blob (Bun.file, its slices) clones as a Blob of its bytes as they are now (JS11.4o)
+  const out = Object.create(b.file ? (b.name !== undefined ? File.prototype : Blob.prototype) : Object.getPrototypeOf(v));
   blobSlot.set(out, { bytes: b.bytes, type: b.type, name: b.name, lastModified: b.lastModified });
   return out;
+}
+
+// bunSliceArgs: Bun's slice arguments (JS11.4o; Bun's Blob.slice): a string among them is the content type, a number a bound,
+// anything else no bound
+function bunSliceArgs(start: any, end: any, contentType: any): any[] {
+  if (typeof start === "string") return [undefined, undefined, start];
+  const bound = (v: any) => (typeof v === "number" ? v : undefined);
+  if (typeof end === "string") return [bound(start), undefined, end];
+  return [bound(start), bound(end), contentType];
 }
 
 class Blob {
@@ -72,6 +86,7 @@ class Blob {
   }
   slice(start: any = undefined, end: any = undefined, contentType: any = undefined) {
     const b = blobOf(this);
+    if (host.bun) [start, end, contentType] = bunSliceArgs(start, end, contentType);
     const n = b.bytes.length;
     const rel = (v: any, d: number) => {
       if (v === undefined) return d;
@@ -103,25 +118,66 @@ class Blob {
 }
 idlEnumerable(Blob);
 setToStringTag(Blob, "Blob");
+// Bun's Blob of bytes refuses its file methods (the Bun host's alone, JS11.4o; a BunFile, Bun.file's, has its own): write,
+// unlink, delete and writer throw, stat resolves to undefined
+if (host.bun) {
+  const readOnly = () => new $TypeError("Cannot write to a Blob backed by bytes, which are always read-only");
+  const methods: any = {
+    write() { throw readOnly(); },
+    unlink() { throw readOnly(); },
+    delete() { throw readOnly(); },
+    writer() { throw readOnly(); },
+    stat() { return resolvedWith(undefined); },
+  };
+  for (const k of Object.keys(methods)) $defineProperty(Blob.prototype, k, { value: methods[k], writable: true, configurable: true });
+}
+// Bun's Blob name (the Bun host's alone, JS11.4o): undefined until a string is set, any other value ignored
+if (host.bun) {
+  $defineProperty(Blob.prototype, "name", {
+    get: function name(this: any) {
+      return blobOf(this).bunName;
+    },
+    set: function name(this: any, v: any) {
+      if (typeof v === "string") blobOf(this).bunName = v;
+    },
+    configurable: true,
+  });
+}
 
-// blobStream: a byte stream of the bytes, a chunk of at most 64 KiB a pull
+// blobStream: a byte stream of the bytes, a chunk of at most 64 KiB a pull; each kept with its position for the Bun host's
+// whole read ($blobStreamBytes)
+const blobStreams = new WeakMap<object, { bytes: Uint8Array; off: number }>();
 function blobStream(bytes: Uint8Array): any {
-  let off = 0;
+  const st = { bytes, off: 0 };
   let s: any;
   s = createReadableByteStream(() => undefined, () => {
     const c = s.controller;
-    if (off >= bytes.length) {
+    if (st.off >= bytes.length) {
       readableByteStreamControllerClose(c);
       if (c.pendingPullIntos.length > 0) readableByteStreamControllerRespond(c, 0);
       return resolvedWith(undefined);
     }
-    const n = Math.min(65536, bytes.length - off);
-    readableByteStreamControllerEnqueue(c, bytes.slice(off, off + n));
-    off += n;
+    const n = Math.min(65536, bytes.length - st.off);
+    readableByteStreamControllerEnqueue(c, bytes.slice(st.off, st.off + n));
+    st.off += n;
     return resolvedWith(undefined);
   }, () => resolvedWith(undefined));
+  blobStreams.set(s.obj, st);
   return s.obj;
 }
+// $blobStreamBytes (the Bun host's seam, JS11.4o: Bun's ByteBlobLoader): a Blob's stream not yet read, locked or disturbed
+// gives its bytes whole at once, a copy, and is left closed and disturbed as a read to its end leaves it; undefined for
+// any other stream, which the caller reads as it would
+exported("$blobStreamBytes", (o: any) => {
+  const st = isObject(o) ? blobStreams.get(o) : undefined;
+  const s = st !== undefined ? rsSlot.get(o) : undefined;
+  if (!s || s.state !== "readable" || s.disturbed || s.reader !== undefined || st!.off !== 0) return undefined;
+  if (s.controller.queueTotalSize > 0) return undefined;
+  st!.off = st!.bytes.length;
+  s.disturbed = true;
+  readableByteStreamControllerClose(s.controller);
+  return st!.bytes.slice();
+});
 
 class File extends Blob {
   constructor(fileBits: any, fileName: any, options: any = undefined) {

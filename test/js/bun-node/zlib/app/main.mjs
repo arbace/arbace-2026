@@ -1,6 +1,6 @@
 // node:zlib (doc/js/SPEC.md §17.2's JS10.4): deflate, gzip and their inverses, sync, callback, promisified and as
-// streams; crc32; brotli and zstd in their uncompressed forms (JS10.13: what they write read back, any decoder's; a
-// compressed brotli stream refused by name). The compressed bytes are Go's, so only round trips and headers print.
+// streams; crc32; brotli and zstd, the libraries themselves (JS11.4 round 2: google/brotli 1.1.0 and facebook/zstd 1.5.7 through
+// clib: their own bytes, and their own errors), so the round trips and the compressed lengths print.
 import zlib from "node:zlib";
 import { promisify } from "node:util";
 const text = "hello hello hello hello, zlib";

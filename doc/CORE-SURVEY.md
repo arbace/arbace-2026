@@ -6,6 +6,10 @@ eval and AOT work for every crop, the crops reduced to read and print. This is a
 as proposals CRS1-CRS24 (§4); the stages are CR0-CR12 (§5). The user will refine the direction step by step, and this survey is
 meant as the first step's material, not as a plan to start.
 
+Updated 2026-12-12 for the eighteen crops (the user's request): the section "Update, 2026-12-12: eighteen crops" after the summary,
+the four new rows of §1.1's table, and the word "crop" below. The rest of the survey is as of 2026-12-08, and its counts are as of
+`24aeb29ac`.
+
 Base: branch `core-survey-1208` from `main` `24aeb29ac`. The work was reading and light counting (`wc -l`, `grep`):
 
 - CLAUDE.md, every crop's SPEC.md and survey (doc/go, doc/c, doc/C23-SURVEY.md, doc/cpp, doc/llvm, doc/rust, doc/scheme,
@@ -24,10 +28,10 @@ confirmed from a fetched page is marked **to verify**.
 
 Words used throughout:
 
-- **a crop**: one of the languages Arbace reads, evaluates, compiles and prints: the fourteen rows of `test/reap/cells.edn`
-  (Clojure, Java, Go, C, C++, Scheme, OCaml, Python, LLVM IR, Rust, Haskell, x86-64, arm64 and WebAssembly), with RISC-V's
-  assembly (built on `mac/asm-rv-1207`) and the JVM's class files (repr/jvm, JV0-JV1 on main) beside the matrix. MLIR (unparked
-  2026-12-08, `mac/mlir-1208`) and JavaScript (surveyed, doc/js/JS-SURVEY.md) are the candidates for the next ones.
+- **a crop**: one of the languages Arbace reads, evaluates, compiles and prints: the eighteen rows of `test/reap/cells.edn`
+  (Clojure, Java, Go, C, C++, Scheme, OCaml, Python, LLVM IR, Rust, Haskell, x86-64, arm64, RISC-V, WebAssembly, MLIR, the JVM's
+  class files and JavaScript; 72 cells). On 2026-12-08 there were fourteen rows, with RISC-V and the class files beside the
+  matrix and MLIR and JavaScript the candidates.
 - **crop forms**: a crop's own forms, the output of its reader (Go forms, C forms, Rust forms, ...), each specified in its SPEC.md.
 - **the core**: the program representation this survey is about: one data structure for a program of any crop or of several,
   on which one evaluator and one compiler work. The user calls the language it represents **the definitive Arbace language**.
@@ -88,6 +92,77 @@ Words used throughout:
   and c2r (K1-K2 of the kernel-demo) are the two pieces of work in progress that could become the core's kernel and its first pass,
   or two more one-off representations.
 
+## Update, 2026-12-12: eighteen crops
+
+Four crops joined the matrix after this survey was written. That makes eighteen rows and 72 cells. The user ruled on 2026-12-08
+that MLIR, JavaScript and the class files all count as crops, and RISC-V's line landed that same day. With these four, the "two
+more crops" of §0 (5) are done: the next languages (Swift, Lean 4, Mojo) are ideas only, with no work planned. What §0 calls the
+shift (the common representation, speed and space, the bridges) starts after the milestone `arbace-reaps-18-crops-v1`, in the fresh
+repository.
+
+### The scores
+
+Taken from `bin/crops-score`'s record (`test/crops/scores.edn`) on the JavaScript line's head `619ff1af9`. The columns are
+completeness, maturity and independence, then the cases the four cells judge.
+
+| crop | completeness | maturity | independence | cases judged |
+|---|---|---|---|---|
+| Clojure, Java, Go, C, C++, OCaml, Scheme, Haskell, Rust, LLVM IR, Python | 100% | 100% | 100% | 5,126 to 66,704 each |
+| x86-64, arm64, RISC-V assembly | 100% | 100% | 100% | 221,297; 24,234; 71,368 |
+| WebAssembly | 100% | 100% | 100% | 137,352 |
+| MLIR | 100% | 100% | 100% | 36,096 |
+| JVM class files | 100% | 100% | 100% | 226,783 |
+| JavaScript | 98.4% | 100% | 100% | 441,183 |
+
+- JavaScript's last 1.6% is Bun's own test suite in the eval and AOT cells. Its gaps are being closed in slices, and its records
+  are taken again once (JS11.4).
+- Every cell judges a test by the test's own verdict, or by a recorded oracle where none exists. No oracle tool runs at check time.
+
+### What the four add to the picture of §1
+
+- **MLIR is the first crop whose forms already have the core's proposed shape.**
+  - Its forms are generic operations with regions, blocks and attributes, the shape CRS2 (b) proposes for the kernel.
+  - Its evaluator, mliri, runs those operations directly. Its AOT, m2g, emits Go forms.
+  - Its TableGen is shared with the assembly crops (`arbace.tablegen`, MLS6 (a)).
+  - So the kernel's syntax can be tried on a crop that is already written in that syntax. The 2026-12-12 notes (the end of this
+    survey) place MLIR among the memory worlds.
+- **The JVM class files join the Java-forms hub (§1.4) from below.**
+  - repr/jvm reads a class file into forms of its format and prints them back byte for byte. javad (alliin's decompiler,
+    harvested and built as an Arbace program from 131,272 lines of Java forms) gives `.java`.
+  - Eval is the executable's own loader: `arbace.lang.Bytecode`, about 4,900 lines, defines classes through jrt's `defineClass`,
+    then verifies and interprets them.
+  - AOT is b2j (3,131 lines): bytecode → Java forms → j2g → Go forms. Bytecode is now a third way into the Java-forms hub, beside
+    Clojure (c2j) and OCaml (o2j).
+- **JavaScript brings a lowered representation of its own** and the largest runtime after Python's.
+  - The path: parser → AST → `lower` (4,747 lines) → `ir` (1,032) → a machine over `rt` (43,637).
+  - Its AOT (`aot`, 811 lines) compiles the same operations to Go forms that call the same `rt`. So stacks, positions and errors
+    are equal at eval and AOT by construction.
+  - It has three hosts on one engine: test262's plain host; a page world (6,974 lines, with WebGPU recorded and a virtual clock);
+    and Bun's host (17,857 lines of Go forms and about 23,000 lines of the Bun and Node layer in TypeScript and JavaScript), with
+    its own sandbox, event loop and HTTP engine.
+  - For the core this is the first crop whose semantics are mostly in its runtime library, not in its forms. Its forms are close
+    to ESTree, and what the evaluator knows beyond them (§1.2) is the realm's built-ins and the job queue.
+- **RISC-V** is a third CPU on emu (rv64i, 4,383 lines), beside x86i and a64i. It changes nothing in the core's picture.
+
+### Ten lowered representations, then twelve
+
+§1.3's list gains two: MLIR's operations, run directly as Go's forms are, and JavaScript's IR. Bytecode joins as a third entry to
+the Java-forms hub, not as a new machine. The case for the core in the summary is unchanged by this. If anything it is stronger:
+each new crop brought its own machine, and only MLIR came in the kernel's shape.
+
+### The decisions since
+
+- **CRS1 (c) and CRS2 (b)** (the user, 2026-12-08): a multi-level core whose kernel borrows MLIR's shape of operations and
+  regions, without being identical to it.
+- **The inputs of 2026-12-12**, for CRS3 and after, are the sections at the end of this survey:
+  - Futamura's lessons;
+  - the memory worlds (managed, flat and a third);
+  - where MLIR stands;
+  - ownership as distinct from compile-time garbage collection.
+- **CRS3-CRS24 stay open.** The user's sequence: the milestone first (the eighteen crops at 100%, tagged), then the fresh
+  repository's refocus on the common representation (doc/AGENDA.md, "after the milestone"). The own native-ISA back end (the long
+  term) comes after that.
+
 ## 0. The request
 
 The user's foundation concepts (2026-12-08, condensed in the brief, the user's words where quoted):
@@ -132,6 +207,10 @@ is listed apart where it is large.
 | WebAssembly | 15 items + 493 instructions (generated `ops.ae`) | native, 3,648 | **the bytes**: wai's own decoder and validator → flat internal code | wai 14,393 | w2g → **Go text** (not forms) | `:full` byte for byte |
 | x86-64 asm | open: a head per directive and mnemonic, from LLVM's tables | native, 6,017 (with arm64) | **machine code** of a static ELF (x86i) | x86i 6,304 + emu 1,770 | own encoder, linker, ELF/Mach-O/COFF writers (no Go) | `:full` byte for byte |
 | arm64 asm | as x86-64 | as above | machine code, or the forms lowered to `Inst` (a64i) | a64i 12,101 | as above | as above |
+| RISC-V asm (2026-12-08) | as x86-64 | as above | machine code on emu (rv64i) | rv64i 4,383 | as above | as above |
+| MLIR (2026-12-09) | generic operations with regions, blocks and attributes, per dialect | native, repr/mlir 47,498 | **the operations themselves** (mliri) | mliri 22,342 (+ `arbace/mlir` 43,766) | m2g → Go forms | `:full` byte for byte; the bytecode format |
+| JVM class files (2026-12-11) | the class-file format's structures and the JVM's opcodes (`ops.ae`) | native, repr/jvm 3,073; javad (alliin's decompiler on Arbace) to `.java` | **bytecode**, defined through jrt's `defineClass`, verified and interpreted (`arbace.lang.Bytecode`) | in `arbace/lang` (Bytecode* 4,909) | b2j (3,131) → Java forms → j2g | byte for byte |
+| JavaScript (2026-12-12) | ESTree-like (estimate: about 70 node kinds), TypeScript stripped to JavaScript | native parser in `go/arbace/js` (11,051 with the scanner and TypeScript's grammar; repr/js 3,116) | AST → `lower` → **its IR** → a machine over `rt` | `go/arbace/js` 90,589 (rt 43,637; Bun's host 17,857; page 6,974) + jsi 9,802 | `aot` → Go forms over the same `rt` | `:full` byte for byte |
 
 The machines in Go forms sum to about 243,000 lines (goi 8,996, ci/cinterp/crt 8,124, si 18,320, oi 16,582, py 141,741, hs 14,637,
 wai 14,393, x86i 6,304, a64i 12,101, emu 1,770). With RISC-V (`mac/asm-rv-1207`: rv64i 4,383) and repr/jvm the picture does not
