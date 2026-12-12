@@ -3365,6 +3365,29 @@ host's). The records: page 5 rows, 5 pass; 14 controls held. Built from Go read 
 layout (the build's print drops floating comments). test262's 134 rows that call Temporal.Now equal their records at eval
 and at AOT; selfcheck 11,690 cases, 503 controls; both essential checks 1,037. §15's "Left" (Now on pageClock) done.
 
+**As built: JS7.7** (queue 663, 2026-12-12; js77-1212 at 3d12f1fc6, merged 68ea0e31c). The samples' streams. The npm packages
+webgpu-samples imports are pins (test/js/corpora.edn's `:npm-dat.gui` 0.7.9, `:npm-wgpu-matrix` 3.4.0, `:npm-teapot` 1.0.0, by the
+package-lock's sha512 integrity, every unpacked member checked, teapot's image never read; `:npm-stats.js` by git commit and
+tree), read in place from the store and never committed (`bin/repr-js corpus check npm-NAME`, nine negative controls in
+`corpus test`). `bin/js page` resolves page.edn's `:npm` bare specifiers to the packages' entry modules (package.json's `module`,
+else `main`), wraps a CommonJS entry (teapot.js) as the samples' commonjs plugin does (`const exports = {};` ...
+`export default exports;`), and makes a `.wgsl` a default import names a module whose default export is its text (the wgslPlugin's
+rule); a `.wgsl` WGSL's grammar rejects still stops the build. test/js/web/samples.edn lists the pinned tree's 52 directories of
+sample/ (not 53): 27 in, 14 out by a third-party asset, 11 external, held to the tree by arbace.js.samples (its control: cubemap
+flipped in is refused). `bin/jsi page --samples` stages each sample in, builds it, runs it on the page world for its `:frames`
+(30; 0 for blending and packedIntegerDotProduct, which draw once) with its index.html's body (`jsi page --body`), and records the
+rows `[sample/NAME RESULT REASON]` in test/js/page-results.edn: 22 `:recorded`, their streams (the console's and each frame's
+SHA-256) in test/js/web/samples/NAME/digests.edn, and 5 `:fail` with their first missing piece (generateMipmap,
+resizeObserverHDDPI and stencilMask need the 2D context to draw or measure text: `:page-2d-draws-nothing`; worker needs Worker:
+`:page-worker`; cornell's tonemapper.wgsl is a text template, so its build stops: `:page-wgsl-template`), with five negative
+controls (test/js/controls-samples.txt) and the samples' IDL census (test/js/page-idl-census-samples.edn). For them the page world
+grew a document tree (elements made by createElement, the tree's members, attributes, querySelector by tag, id, class and
+descendants, getComputedStyle as the page set it, OffscreenCanvas; dat.gui's DOM recorded, not rendered) and the device's state
+the IDL declares (features as Sets, limits at the specification's defaults and the device's requiredLimits, WGSL's language
+extensions, buffer mapping with unmap recording the mapped bytes, the textures' and query sets' attributes); a dictionary key the
+IDL does not define stays an UNKNOWN line of the stream (the user's ruling of 2026-12-12). Each verb of arbace.js.page keeps and
+compares only its own rows (page/, wasm/, sample/).
+
 **As built: JS8.1** (queue 663, 2026-12-12; bd74b1436; merged 6ebc9c09b). jsi in the page: `go/arbace/jsi/web` (package main),
 built for js/wasm from jsi's print by `bin/jsi build --wasm` (.tmp/repr-js/jsi/jsi.wasm, 13.2 MB, gzip 3.3 MB; kept by jsi's key,
 which covers it, the key linked in as main.key: a page naming another key is refused). It holds no syscall/js: repr/go has no
