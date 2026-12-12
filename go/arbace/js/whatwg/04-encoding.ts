@@ -52,24 +52,11 @@ idlEnumerable(TextEncoder);
 setToStringTag(TextEncoder, "TextEncoder");
 
 // a decoder's state (every encoding's: UTF-8, UTF-16, the single-byte encodings, x-user-defined, gb18030, GBK, Big5, EUC-JP,
-// ISO-2022-JP, Shift_JIS, EUC-KR): encoding.go's decoder, a function (bytes, flush) whose null is an error under fatal
-class DecoderState {
-  decoder: any;
-  encoding: string;
-  constructor(encoding: string, fatal: boolean) {
-    this.encoding = encoding;
-    // the deliberate fault decoder-no-restore (the driver's --fault, a control's): the bytes a handler restores dropped
-    this.decoder = host.encoding.decoder(encoding, fatal, faults.has("decoder-no-restore"));
-  }
-  decode(b: Uint8Array, flush: boolean): string {
-    const s = this.decoder(b, flush);
-    if (s === null) {
-      const e: any = new $TypeError("The encoded data was not valid for encoding " + this.encoding);
-      e.code = "ERR_ENCODING_INVALID_ENCODED_DATA";
-      throw e;
-    }
-    return s;
-  }
+// ISO-2022-JP, Shift_JIS, EUC-KR): encoding.go's decoder, a function (buffer, offset, length, flush, reset) over the bytes
+// of the buffer (length -1: all of them; a detached buffer none), reset first when reset, whose null is an error under
+// fatal; the deliberate fault decoder-no-restore (the driver's --fault, a control's): the bytes a handler restores dropped
+function newDecoderState(d: any): any {
+  return host.encoding.decoder(d.encoding, d.fatal, faults.has("decoder-no-restore"));
 }
 
 const decoderSlot = new WeakMap<object, any>();
@@ -80,17 +67,21 @@ function decoderOf(o: any): any {
   return d;
 }
 
-function newDecoderState(d: any): any {
-  return new DecoderState(d.encoding, d.fatal);
-}
-
-function decoderDecode(d: any, bytes: Uint8Array, stream: boolean): string {
-  if (!d.doNotFlush) {
-    d.state = newDecoderState(d);
-    d.bomSeen = false;
-  }
+// decoderDecode decodes a buffer source's bytes (undefined: none) with the decoder d's state
+function decoderDecode(d: any, input: any, stream: boolean): string {
+  const reset = !d.doNotFlush;
+  if (reset) d.bomSeen = false;
+  if (d.state === undefined) d.state = newDecoderState(d);
   d.doNotFlush = stream;
-  let s = d.state.decode(bytes, !stream);
+  let s: any;
+  if (input === undefined) s = d.state(undefined, 0, 0, !stream, reset);
+  else if ($isView(input)) s = d.state(viewBuffer(input), viewByteOffset(input), viewByteLength(input), !stream, reset);
+  else s = d.state(input, 0, -1, !stream, reset);
+  if (s === null) {
+    const e: any = new $TypeError("The encoded data was not valid for encoding " + d.encoding);
+    e.code = "ERR_ENCODING_INVALID_ENCODED_DATA";
+    throw e;
+  }
   if (!d.ignoreBOM && !d.bomSeen && (d.encoding === "utf-8" || d.encoding === "utf-16le" || d.encoding === "utf-16be")) {
     if (s.length > 0) {
       d.bomSeen = true;
@@ -113,13 +104,10 @@ class TextDecoder {
   decode(input: any = undefined, options: any = undefined) {
     const d = decoderOf(this);
     const opts = decoderOptions(options);
-    let bytes: Uint8Array;
-    if (input === undefined) bytes = new $Uint8Array(0);
-    else if (isBufferSource(input)) bytes = bytesView(input);
-    else throw new $TypeError("Failed to execute 'decode' on 'TextDecoder': parameter 1 is not of type 'ArrayBuffer' or 'ArrayBufferView'.");
+    if (input !== undefined && !isBufferSource(input)) throw new $TypeError("Failed to execute 'decode' on 'TextDecoder': parameter 1 is not of type 'ArrayBuffer' or 'ArrayBufferView'.");
     const stream = !!opts.stream;
     try {
-      return decoderDecode(d, bytes, stream);
+      return decoderDecode(d, input, stream);
     } catch (e) {
       d.doNotFlush = false;
       throw e;
@@ -233,7 +221,7 @@ class TextDecoderStream {
     const ts = createTransformStream((chunk: any) => {
       try {
         if (!isBufferSource(chunk)) throw new $TypeError("The chunk is not an ArrayBuffer or an ArrayBufferView");
-        const s = decoderDecode(d, bytesView(chunk), true);
+        const s = decoderDecode(d, chunk, true);
         if (s.length > 0) transformStreamDefaultControllerEnqueue(ts.controller, s);
         return resolvedWith(undefined);
       } catch (e) {
@@ -241,7 +229,7 @@ class TextDecoderStream {
       }
     }, () => {
       try {
-        const s = decoderDecode(d, new $Uint8Array(0), false);
+        const s = decoderDecode(d, undefined, false);
         if (s.length > 0) transformStreamDefaultControllerEnqueue(ts.controller, s);
         return resolvedWith(undefined);
       } catch (e) {
