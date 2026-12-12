@@ -53,7 +53,8 @@ row, gate and budget · 14 Plan (WA1-WA12) · 15 Proposals (WAS1-WAS26) · 16 Wh
 - **The engine, wai, is Arbace's own** (Go forms, hand-written after the spec's semantics, wasmi's and wazero's designs as references,
   WAS6), with three hosts: the testsuite's `spectest` module, WASI preview 1 (the 38 functions Go's `wasip1` port imports, P3), and a
   **headless `gojs` world** (the 24 imports Go's `wasm_exec.js` provides, P3) that lets Go's `js/wasm` programs, Arbace's included, run
-  and be judged without a browser.
+  and be judged without a browser (built at WA11; retired at JS7.4, 2026-12-12, by the user's JSS66 (c): the programs run since through
+  the browser's own glue on jsi's page world, WebAssembly's JavaScript API over wai, doc/js/SPEC.md §16).
 - **The browser part is small and honest about its judge.** The shim is Arbace's own `index.html` and one JavaScript file derived from Go
   1.27.1's `wasm_exec.js` (BSD-3), with an asynchronous file system (memory plus `fetch`), a frame loop, input, and a WebGPU bridge whose
   per-frame calls go as one command buffer in linear memory (WAS15, WAS16). At check time the Go side's command stream is judged under
@@ -1207,6 +1208,18 @@ the headless world (WA11), `wasmexport.go` and `wasmexport2.go` (errorcheck prog
 (WA8), Go's SIMD programs and WA6's SIMD corpus.
 
 ## As built: WA11, WA12 (begun) (2026-11-14, branch `wasm-wa7`)
+
+**Retired at JS7.4** (2026-12-12; the user's JSS66 (c), doc/js/SPEC.md §16.2 and §16.7; a note, the record below unchanged): WA11's
+headless world (`gojs.ae`, `gojsnode.ae`, `gojspage.ae`, `js.ae`, `jsrt.ae`, `jseval.ae`), `waidriver gojs`, `gojs-imports` and
+`gpu-ops`, `bin/wai js` with `bin/lib/wai/js-run.bash`, `test/wasm/essential-js.txt` and the gate's `bin/wai js --essential` are
+deleted; the `--full` step `wai-js` runs `bin/wai shim-check` since.
+The js corpus's 45 run rows are the JavaScript crop's (`bin/jsi shim --check`, `test/js/shim-results.edn`:
+the same programs and statements through Go's `wasm_exec_node.js`, `wasm_exec.js` and `arbace.js` on jsi, 45 of 45); the shim's two
+static rows stay here, checked against Go's side alone (`bin/wai shim-check`, `bin/lib/wai/web.bash`: the import names against Go's
+directives and `wasm_exec.js`'s, `nargs` against `wasm/demo/webgpu`'s operations; `test/wasm/js-results.edn` holds those two rows;
+the essential step runs it). `test/wasm/controls-js.txt` stays whole: its seven program lines held by `bin/jsi shim --check`, its two
+static lines by `bin/wai shim-check`. `Machine.HostCall` stays (the shim's WebAssembly API nests through it). No REAP cell moved:
+the corpus was never one (WAS17 (a)).
 
 Built from `mac/wasm-wa6` (`176a00065`). The user's focus for the crop: a minimal HTML and JavaScript shim, Wasm in the browser as the
 single-page WebGPU games do it. doc/wasm/WAI.md §10 (the headless world) and doc/wasm/WEB.md (the shim, the bridge, the demo) describe

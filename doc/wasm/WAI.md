@@ -315,7 +315,16 @@ program. By shape (WAS50 (a)) the whole Go corpus, 1,188 programs, runs at AOT i
 `controls-eval.txt`'s modes run by the AOT program, and `as-interpreted`: the command run by the same AOT program with its
 translated functions not attached (`AOTDisable`), which passes on the interpreter and so must be refused by the AOT judge.
 
-## 10. gojs, the headless world (`gojs.go`, `js.go`, `jsrt.go`, `jseval.go`, `gojsnode.go`, `gojspage.go`; WA11)
+## 10. gojs, the headless world (`gojs.go`, `js.go`, `jsrt.go`, `jseval.go`, `gojsnode.go`, `gojspage.go`; WA11; retired at JS7.4)
+
+**Retired** (JS7.4, 2026-12-12; the user's JSS66 (c), doc/js/SPEC.md §16.2 and §16.7): the six files above, `waidriver gojs`
+and `bin/wai js` are deleted. The corpus's 45 run rows run since on jsi's page world through the browser's own glue (`bin/jsi shim
+--check`, `test/js/shim-results.edn`; WebAssembly's JavaScript API over wai in `go/arbace/js/page/wasm`, doc/js/SPEC.md §16),
+judged by the same statements (§10.7's files, `test/wasm/frames.ae`), the same IDs; the shim's two static rows are checked against
+Go's side alone by `bin/wai shim-check` (§10.7). Why: one model of JavaScript in Arbace, jsi's; the browser's own glue judged
+rather than wai's copy of it (WAS17 (b)); and the coupling running from the crop that changes often (JavaScript) to the one that
+rarely does (wai). §10.1-§10.6 describe the world as it was (in git up to 47d1521d1); `Machine.HostCall` (§10.1's re-entry) stays,
+the shim's WebAssembly API nesting through it, and §10.6's clock is the page world's (doc/js/SPEC.md §16.4).
 
 WAS13 (a), WAS16 (a), WAS17 (a): Go's `js/wasm` port run with no browser and no JavaScript engine. A Go program built for `GOOS=js`
 imports module `gojs` (and syscall/js's tests `_gotest` too) and exports `run`, `resume`, `getsp` and its memory `mem`; the world
@@ -399,9 +408,14 @@ waits, the wall clock from 2026-01-01T00:00:00Z (`GoJS.Epoch`); a run past a vir
 module, its arguments and its input, and its outputs judge it. The status: the program's (`wasmExit`'s), 0 when the frames are done,
 126 a trap or a crash (with `wai: ...`).
 
-### 10.7 The corpus (`bin/wai js`)
+### 10.7 The corpus (`bin/wai js` until JS7.4; `bin/jsi shim --check` and `bin/wai shim-check` since)
 
-`bin/lib/wai/js-run.bash`: syscall/js's tests (`go test -c syscall/js` for js/wasm, run with `-test.v`), Go's own programs of
+Since JS7.4 the runs are `bin/jsi shim --check`'s (above) and `bin/wai shim-check` (`bin/lib/wai/web.bash`) checks the shim's two
+static rows against Go's side alone: `arbace.js`'s gojs import names against the pinned Go's `//go:wasmimport gojs` directives and
+`wasm_exec.js`'s (`js/shim/imports`), its bridge's argument counts against `wasm/demo/webgpu`'s operations (`js/shim/gpu-ops`),
+rows against `test/wasm/js-results.edn` (held to those two), with `test/wasm/controls-js.txt`'s two static lines; the file's seven
+program lines are the shim check's.
+Until JS7.4, `bin/lib/wai/js-run.bash`: syscall/js's tests (`go test -c syscall/js` for js/wasm, run with `-test.v`), Go's own programs of
 `test/wasm/js-run.txt` (`test/wasm/js/NAME/main.go`: `want.out`, `want.status`, `want.err`, `args`), the demo scene's frames
 (doc/wasm/WEB.md §5) and the shim's checks, built by TamaGo's go (cached by key in the main checkout's `.tmp/wai-go/js`) and run by
 the light driver; rows `[js/ID RESULT REASON]` against `test/wasm/js-results.edn`, classes `test/wasm/divergences-js.edn`, the negative

@@ -211,7 +211,7 @@ from the script's name in `runScript`, the plan's path in `control` and a module
 - `:custom-descriptors`, `proposals/custom-descriptors/`: `br_on_cast` and `br_on_cast_fail` take the proposal's relaxed rule, the
   target type in the source type's hierarchy (the rule the descriptor casts take everywhere), not a subtype of it.
 
-A program's run (`bin/wai run`, `gojs`, the Go corpus) and repr/wasm's round trips validate by nil. The controls: the read level's
+A program's run (`bin/wai run`, the Go corpus; `gojs` until JS7.4) and repr/wasm's round trips validate by nil. The controls: the read level's
 `_control/threads-memories-as-valid`, `_control/threads-tables-as-valid` and `_control/custom-descriptors-cast-as-invalid` (each
 must differ: the profile decides), the eval level's `_control/custom-descriptors-cast-valid-flip`, `_check/custom-descriptors-cast-module`
 and `_check/threads-memories-valid`, the AOT level's `_check/custom-descriptors-cast-module`.
