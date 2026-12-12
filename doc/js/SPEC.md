@@ -3309,3 +3309,18 @@ comments that name the deleted world (lines 5 and 466; the file is pinned by sha
 that pin); LICENSE.md's credit of wasm_exec_node.js in arbace.js's derivation, to be checked; the comments of
 go/arbace/js/page/*.ae, js/rt/numconv.ae and jsi/page.ae that cite the deleted files as the origin of what they port stay
 (history, and jsi_key).
+
+**As built: Temporal.Now on the page clock** (queue 663, 2026-12-12; b1b4472be). Temporal.Now reads the page world's clock,
+as Date has since JS7.1: SystemUTCEpochNanoseconds (`lib_temporal_zoned`'s tpNowNs) reads the host clock pagehost.go's
+SetHostClock sets, else Go's time.Now as before (test262's host and `jsi run` set none: no record moves). The clock's
+float64 milliseconds become epoch nanoseconds as far as they go (tpPageNs: the whole milliseconds by floor, Date's, and the
+fraction's nanoseconds truncated, so floor(ns / 10^6) is Date.now of the same reading; clamped to the instants' range), so
+Instant, ZonedDateTime and the Plain* of Now all stand on the page's frame time. The page check's fifth app,
+`test/js/web/clock`, reads Temporal.Now.instant(), zonedDateTimeISO("UTC"), plainDateTimeISO() and Date.now() at frame 0
+and each of 30 animation frames and writes them; its frames.edn states each from the clock's arithmetic (frame k at k *
+1000/60 ms: floor of it four times, and the instant's tenths of a millisecond 0, 6, 3 by k modulo 3, below Date's
+resolution), and its console the app's own count, 31 of 31 frames agreeing. Its control `clock-shift` judges each frame's
+statement against the next frame's recording (must fail, held); before the change the row fails (Temporal's time was the
+host's). The records: page 5 rows, 5 pass; 14 controls held. Built from Go read back from `bin/repr-go print`'s full
+layout (the build's print drops floating comments). test262's 134 rows that call Temporal.Now equal their records at eval
+and at AOT; selfcheck 11,690 cases, 503 controls; both essential checks 1,037. §15's "Left" (Now on pageClock) done.
