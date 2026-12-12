@@ -11,7 +11,8 @@
             read back to the same forms with their metadata, and the :lines print written for jsi
     b       each :lines print's dump read again: its forms equal to the original's (the positions aside)
     judge   every case against its expectation, the known divergences (test/js/read-known.edn) and the controls (each must
-            fail); the summary, and with --record test/js/read-results.edn; a difference from the record fails
+            fail; a run owes at least two held when a control's subject is in its corpora, none when not: arbace-own and quickjs
+            alone); the summary, and with --record test/js/read-results.edn; a difference from the record fails
 
   Judged by test262's metadata and the round trip alone: no JavaScript engine and no other tool at check time."
   (:require [arbace.repr.js :as js]
@@ -597,10 +598,17 @@
     (doseq [r controls :when (not (#{"control-held" "check-passed"} (nth r 3)))]
       (println (str "repr-js check: CONTROL NOT CAUGHT " (apply str (interpose " " r)))))
     (println (str "repr-js check: " (pr-str summary)))
-    (let [rec (cond-> {:by-corpus (:by-corpus summary) :classed (:classed summary) :known (:known summary)}
+    ;; the controls a run owes are those whose subject's corpus it ran: a run of corpora with none (arbace-own, quickjs: every
+    ;; control's subject is test262's or TypeScript's) is judged on its cases alone and says so; a run with one owes at least two
+    ;; held (the judge's discrimination shown)
+    (let [due (count (for [[cid subject] (control-lines) :when (planned (first (.split ^String subject ":" 2)))] cid))
+          _ (when (zero? due)
+              (println (str "repr-js check: no negative control's subject is in this run's corpora " (pr-str (vec (sort planned)))
+                            ": judged on its cases alone (the controls run with test262 and typescript)")))
+          rec (cond-> {:by-corpus (:by-corpus summary) :classed (:classed summary) :known (:known summary)}
                 (:strip summary) (assoc :strip (:strip summary)))
           ok (and (empty? bad) (empty? sbad) (empty? unplanned) (every? #(#{"control-held" "check-passed"} (nth % 3)) controls)
-                  (>= (count (filter #(= "control-held" (nth % 3)) controls)) 2))]
+                  (or (zero? due) (>= (count (filter #(= "control-held" (nth % 3)) controls)) 2)))]
       (cond (= record "record")
             (if ok
               (do (js/spit-text record-path (str ";; bin/repr-js check --record (doc/js/SPEC.md §8): the round trip's counts by corpus and verdict\n"
