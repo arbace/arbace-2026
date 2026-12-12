@@ -28,6 +28,8 @@
 #                                    JS10.9: also the child bun's samples, test/js/bun-spawn/NAME (rows spawn/NAME), and the
 #                                    control mode statement FILE FROM TO (the sample as it is, judged against a copy of its
 #                                    statement whose FILE has FROM replaced by TO)
+#                                    JS10.5: also Bun's files, streams, Glob, hashers and utilities' samples, test/js/bun-io/NAME
+#                                    (rows io/NAME)
 #   bun --go-test                    the HTTP engine's own Go tests (go/arbace/js/bun/http, JS10.7), the package printed alone
 #
 # The work (default .tmp/jsi/bun/check): runs/ID (out, err, status), rows.tsv, controls.tsv, results.edn. The build:
@@ -150,6 +152,7 @@ bun_subject() {
     node/*) echo "$root/test/js/bun-node/${1#node/}" ;;
     web/*) echo "$root/test/js/whatwg/${1#web/}" ;;
     spawn/*) echo "$root/test/js/bun-spawn/${1#spawn/}" ;;
+    io/*) echo "$root/test/js/bun-io/${1#io/}" ;;
   esac
 }
 
@@ -268,6 +271,10 @@ bun_check() {
   # the child bun's samples (JS10.9): test/js/bun-spawn/NAME, rows spawn/NAME
   for d in "$root"/test/js/bun-spawn/*/; do
     n=$(basename "$d"); bun_row "spawn/$n" "${d%/}" >> "$work/rows.tsv"
+  done
+  # Bun's files, streams, Glob, hashers and utilities (JS10.5): test/js/bun-io/NAME, rows io/NAME
+  for d in "$root"/test/js/bun-io/*/; do
+    n=$(basename "$d"); bun_row "io/$n" "${d%/}" >> "$work/rows.tsv"
   done
   # the controls (each run under its own ID, judged by the rows' judge against its subject's statement): swap-condition FILE A
   # B (a copy of the sample whose FILE, a package.json, has the targets of its first conditions A and B swapped: the other

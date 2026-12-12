@@ -58,3 +58,10 @@ _control/spawn-sh-allowed spawn/refusals statement want.out /bin/sh%20ENOENT%20E
 _control/spawn-test-summary-changed spawn/test-child fault reporter-summary
 _check/spawn-refusals-self spawn/refusals self
 _check/spawn-test-child-self spawn/test-child self
+# JS10.5 (Bun's files, streams, Glob, hashers and utilities): io-file-erofs-write-succeeds, the file sample with its /app mounted
+# writable, so that its write to the read-only mount (EROFS in the statement) succeeds; io-hash-seed-truncated, the layer's
+# Bun.hash with a BigInt seed taken modulo 2^32 rather than 2^64, so that the 64-bit seeds' vectors change. Must fail.
+_control/io-file-erofs-write-succeeds io/file replace args /app=app:ro /app=app
+_control/io-hash-seed-truncated io/hash layer-replace bun/hash.ts BigInt.asUintN(64,%20s) BigInt.asUintN(32,%20s)
+_check/io-file-self io/file self
+_check/io-hash-self io/hash self
