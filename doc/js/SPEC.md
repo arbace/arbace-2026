@@ -4488,3 +4488,33 @@ row; the record 101 of 9,087), `body.test.ts` 408 → 458, `fetch-args.test.ts` 
 `fetch-tls-abortsignal-timeout.test.ts` 7 of 7; `bun-serve-ssl`, `fetch.tls`, `fetch-connection-header`, `fetch-keepalive`,
 `fetch-session`, `x509` and the five `proxy-stress-*` files now load. Pending: `node:tls`'s sockets, servers and contexts and
 `node:https` (with `node:net` and `node:http`), `X509Certificate`, `Bun.FetchSession`, `wss:` in the WebSocket client.
+
+**As built: JS10.13** (queue 663, 2026-12-12; js1013-1212 at 0deb8e784, merged 2cc88a5e4 with JS10.11, JS10.12 and JS11.2). Node's
+modules beyond JS10.4 on the Bun host, each Arbace's own from Node's documentation and the RFCs. `node:net` (`js/bun/node/net.ts`
+over the natives `nodenet`, `go/arbace/js/bun/node_net.ae`): `isIP` and its kin, `SocketAddress`, `BlockList`; `Socket` (connect,
+`allowHalfOpen` and half-close, pause and resume, timeouts, `setNoDelay`, `setKeepAlive`, `ref`, `unref`) and `Server` (the
+`listen` forms with dual-stack `"::"`, `close`, `address`, `asyncDispose`), `createServer`, `createConnection`, `connect`, on the
+loopback alone (a connection elsewhere errs with ERR_ACCESS_DENIED). `node:http` over `node:net` (`js/bun/node/http.ts`): the
+server (keep-alive answered in order, Content-Length and chunked bodies, 100-continue, upgrade and CONNECT, `clientError`'s 400
+and 431), `IncomingMessage`, `ServerResponse` with Node's implicit framing and its Date, Connection and Keep-Alive headers,
+`ClientRequest`, `request`, `get`, `Agent` and `globalAgent`, `METHODS`, `STATUS_CODES`, the header validators. `node:vm` with
+each context a realm of its own (`node_vm.ae`: `Script`, `createContext`, `isContext`, the `runIn*` forms, `compileFunction`).
+`node:test` over bun:test (subtests by `t.test`, done callbacks). `node:async_hooks`' `AsyncLocalStorage`, carried through timers,
+immediates, microtasks, `nextTick` and then-callbacks but not across `await` (the engine has no host hook for promise jobs; the
+module's header says so). `node:stream/consumers`. `node:worker_threads` as the main thread, `Worker` parked (survey §10.2);
+`node:http2`'s constants, its functions parked (§17.4). zlib's brotli and zstd functions, classes and constants writing RFC
+7932's uncompressed meta-blocks and RFC 8878's raw blocks, a compressed meta-block or block refused by name (not the reference
+encoders' bytes; real brotli needs RFC 7932's dictionary). node:crypto's digest names as Bun takes them (`shake128` and
+`shake256`, `rmd160`, `ripemd160`, `blake2b512`, `blake2s256`, `md5-sha1`, the `RSA-` forms of SHA-1 and SHA-2; the forms Bun
+refuses refused). `fs.glob`, `fs.globSync` and `fs.promises.glob` over `Bun.Glob`'s matcher (`exclude` as a function or patterns,
+pruning; `withFileTypes`); a String object taken as a path by node:fs and node:path. Node's `global`. fetch's idle pooled
+connections are watched (`net.go`'s pool): a peer that closes one, or sends bytes no request asked for, takes it out of the pool
+(the cause of the `await using server` hangs); and `mock.module` with a layer module importing another no longer overflows
+(`runner.go`). Samples `node/net`, `node/vm`, `node/async-hooks`, `node/http` and bun:test's `nodetest.test.ts`, nine controls;
+statements of earlier samples that said `node:net`, `node:test` or `node:http` refuse now say what they do. Against
+`check-bun.edn` (one scoped run over the 138 files the slice reaches, not recorded): 1,065 rows gained, none lost
+(`sqlite.test.js` 357, `node-crypto.test.js` 169, `string-decoder.test.js` 87, `request-smuggling.test.ts` 70). Pending:
+node:crypto's asymmetric keys (`KeyObject`, `generateKeyPair`, sign and verify, DH and ECDH: a port over Go's crypto/rsa, ecdsa,
+ed25519 and x509), `pbkdf2.test.ts` (the 4 GiB cap at load), `zlib.test.js` past its `deflateBound` test (the wall cap), Bun's
+`deepStrictEqual` comparing constructors where the layer compares prototypes, and the sandbox's answers for long paths and
+symlinks.
