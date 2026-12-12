@@ -4457,3 +4457,34 @@ the crops tier's 3 GiB.
 An AOT program starts 18-36 ms after the eval driver. Most of that is the eager attach of every function of each loaded unit
 (shape hashes, statics), paid again by each child; about 8 ms is the 107-116 MB binary. Lazy attach in rt would remove it and is
 left undone (jsi's key).
+
+**As built: JS10.11** (queue 663, 2026-12-12; js1011-1212 at 21838b8e9, merged 3794a07f4 with JS10.12 and JS11.2). TLS and the
+fetch body streams. `body-stream.test.ts`' 4,680 "Expected: 200 | Received: 500" rows had one cause in three parts, the server's
+fetch handler throwing: no global `navigator`, no direct `ReadableStream` (`type: "direct"`, Bun's docs/runtime/streams.mdx) and
+no Bun spelling of `new Request({url, ...})`; then its "streaming back" tests failed their SHA-1, because a handler echoing the
+request's headers gives a streamed body a Content-Length the HTTP/1.1 engine wrote chunked: the engine (`http/server.go`) now
+writes such a body as it comes. The direct stream is the WHATWG layer's and the Bun host's alone (`03-streams.ts`: read through a
+reader, pull is a demand signal; a destination taking the whole body is handed it whole; `08-fetch.ts`: `Request({url})`, the
+seam's `direct`). The host's globals `navigator` (`navigator.go`: `userAgent` "Bun/1.4.5", `platform`, `hardwareConcurrency` 4,
+getter-only; `Navigator` not a global) and `performance` (`perf.go`: `now()` on the virtual clock plus the real time since it last
+moved, monotonic; `timeOrigin`; User Timing's marks, measures and entries). TLS is Go's crypto/tls (`tls.go`): `Bun.serve`'s `tls`
+(`key`, `cert`, `ca`, a passphrase for a legacy encrypted PEM key, an array chosen by `serverName` through SNI, `requestCert`,
+`minVersion`, `maxVersion`; strings, buffers, `Bun.file`'s Blobs or arrays; `server.url` and the requests' URLs `https:`), and
+fetch over `https:` on the loopback (the sandbox refuses any other host first; `tls`'s `ca`, `rejectUnauthorized`, `serverName`,
+`key`, `cert`, `ALPNProtocols`, the versions; `NODE_TLS_REJECT_UNAUTHORIZED=0`; the client verifies the peer against the option's
+`ca` alone, no system store, the sandbox reading nothing outside its mounts; failures named as OpenSSL's results are,
+DEPTH_ZERO_SELF_SIGNED_CERT "self signed certificate", CERT_HAS_EXPIRED, ERR_TLS_CERT_ALTNAME_INVALID and the rest; the keep-alive
+pool keyed by the configuration, so a connection made with verification off is never reused by a fetch that verifies). `node:tls`
+is a builtin with `rootCertificates` (Mozilla's roots as Go's x509roots bundle carries them, 120 PEM texts, frozen; the driver
+links `x509roots/`'s bundle, `bun_tls_links`) and the defaults; its sockets, servers and contexts refuse until `node:net`
+(JS10.13). bun:test's `toThrow` and `toThrowError` wait for a function's pending promise, as Bun's expect does, the judgment made
+when it settles (without it, `bun-server.test.ts`' handshake test left a fetch pending that failed the next test). HTTP/3 and QUIC
+stay out (§17.4, the survey's §10.2) and are refused, never served over TCP in their place: `Bun.serve`'s `http3` a TypeError,
+fetch's `protocol: "http3"` ERR_UNSUPPORTED_PROTOCOL (Go's standard library has crypto/tls's QUIC hooks but no QUIC transport,
+loss recovery, HTTP/3 framing or QPACK). Own cases `serve/tls`, `serve/body` and `node/tls`, with the controls `tls-wrong-ca`,
+`body-direct-write-dropped` and `node-tls-roots-newline`; `serve/sandbox`'s `https:` line is the sandbox's refusal of a host off
+the loopback. Against `check-bun.edn` (scoped runs, not recorded): `body-stream.test.ts` 4,884 of 5,111 rows pass (every http/1.1
+row; the record 101 of 9,087), `body.test.ts` 408 → 458, `fetch-args.test.ts` 13 → 32, `performance.test.js` 8 of 8,
+`fetch-tls-abortsignal-timeout.test.ts` 7 of 7; `bun-serve-ssl`, `fetch.tls`, `fetch-connection-header`, `fetch-keepalive`,
+`fetch-session`, `x509` and the five `proxy-stress-*` files now load. Pending: `node:tls`'s sockets, servers and contexts and
+`node:https` (with `node:net` and `node:http`), `X509Certificate`, `Bun.FetchSession`, `wss:` in the WebSocket client.
