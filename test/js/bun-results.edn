@@ -51,6 +51,7 @@
 ["own/bun-http2-parked" :pass ""]
 ["own/bun-import-meta" :pass ""]
 ["own/bun-js114-util" :pass ""]
+["own/bun-lazy-esm" :pass ""]
 ["own/bun-loaders" :pass ""]
 ["own/bun-modules" :pass ""]
 ["own/bun-nodefs" :pass ""]

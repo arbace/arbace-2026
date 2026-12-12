@@ -1804,14 +1804,14 @@ export function createWriteStream(p: any, options?: any): any {
 }
 
 const fs: any = {
-  constants, F_OK, R_OK, W_OK, X_OK, Stats, Dirent, Dir, FileHandle, ReadStream, WriteStream,
+  constants, F_OK, R_OK, W_OK, X_OK, Stats, Dirent, Dir, FileHandle,
   existsSync, accessSync, statSync, lstatSync, fstatSync, readFileSync, writeFileSync, appendFileSync, readdirSync,
   mkdirSync, rmSync, rmdirSync, unlinkSync, renameSync, copyFileSync, cpSync, realpathSync, readlinkSync, symlinkSync,
   chmodSync, chownSync, lchownSync, truncateSync, ftruncateSync, utimesSync, lutimesSync, futimesSync, mkdtempSync,
   openSync, closeSync, readSync, writeSync, linkSync, link, fsyncSync, fdatasyncSync, opendirSync, readvSync, writevSync,
   exists, access, stat, lstat, fstat, readFile, writeFile, appendFile, readdir, mkdir, rm, rmdir, unlink, rename,
   copyFile, cp, realpath, readlink, symlink, chmod, chown, lchown, truncate, ftruncate, utimes, lutimes, futimes,
-  mkdtemp, open, close, fsync, fdatasync, opendir, read, write, readv, writev, watch, watchFile, unwatchFile, statfs, statfsSync, StatFs, openAsBlob,
+  mkdtemp, open, close, fsync, fdatasync, opendir, read, write, readv, writev, watch, watchFile, unwatchFile, statfs, statfsSync, StatFs, openAsBlob, lchmodSync,
   createReadStream, createWriteStream, glob, globSync,
 };
 Object.defineProperty(fs, "promises", { get: () => promises, enumerable: true, configurable: true });
@@ -1830,5 +1830,34 @@ for (const k of Object.keys(fs)) {
     Object.defineProperty(w, "name", { value: k, configurable: true });
     fs[k] = w;
   }
+}
+
+// fs.Utf8Stream (Node's SonicBoom port) is not provided: its export a function that refuses by name
+function Utf8Stream(this: any): never {
+  throw nodeError(Error, "ERR_METHOD_NOT_IMPLEMENTED", "The fs.Utf8Stream class is not implemented (Arbace's Bun layer, JS10.4)");
+}
+
+// The stream classes as Bun's node:fs gives them (JS11.4): accessors of the exports object, the class made on the first read
+// and the accessor then replaced by it (a data property), so a require or an import that does not use one leaves it as it
+// is (an import's binding reads it on its first link: the loader's lazy exports). A sealed or frozen object keeps the
+// accessor, which still gives the class; an assignment then is ignored. FileReadStream and FileWriteStream are ReadStream
+// and WriteStream.
+for (const [k, make] of [
+  ["ReadStream", () => ReadStream], ["WriteStream", () => WriteStream], ["FileReadStream", () => ReadStream],
+  ["FileWriteStream", () => WriteStream], ["Utf8Stream", () => Utf8Stream],
+] as [string, () => any][]) {
+  const settle = (v: any) => Reflect.defineProperty(fs, k, { value: v, writable: true, enumerable: true, configurable: true });
+  Object.defineProperty(fs, k, {
+    enumerable: true,
+    configurable: true,
+    get() {
+      const v = make();
+      settle(v);
+      return v;
+    },
+    set(v: any) {
+      settle(v);
+    },
+  });
 }
 export default fs;
