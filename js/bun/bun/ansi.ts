@@ -18,8 +18,22 @@ interface Esc {
   kind: "sgr" | "link" | "other";
   units?: { code: number; text: string }[];
   uri?: string;
+  params?: string;
   intro?: string;
   term?: string;
+}
+
+// an SGR sequence: its parameter groups are made when asked (units), most escapes are only carried
+class SgrEsc implements Esc {
+  kind: "sgr" = "sgr";
+  private u: { code: number; text: string }[] | undefined;
+  constructor(
+    public raw: string,
+    private params: string,
+  ) {}
+  get units(): { code: number; text: string }[] {
+    return (this.u ??= sgrUnits(this.params, this.raw));
+  }
 }
 
 // tokens: text code points (t.cp) and escapes (t.esc), each with its UTF-16 span
@@ -42,7 +56,11 @@ function scanString(s: string, k: number, bel: boolean): [number, string] {
     const c = s.charCodeAt(k);
     if (bel && c === BEL) return [k + 1, "\u0007"];
     if (c === 0x9c) return [k + 1, "\u009c"];
-    if (c === ESC && k + 1 < n && s.charCodeAt(k + 1) === 0x5c) return [k + 2, "\u001b\\"];
+    if (c === ESC) {
+      if (k + 1 < n && s.charCodeAt(k + 1) === 0x5c) return [k + 2, "\u001b\\"];
+      return [k, ""]; // a new escape sequence aborts the string: its payload is discarded and the sequence ends before it
+    }
+    if (c === 0x18 || c === 0x1a) return [k, ""]; // CAN and SUB abort it too (the character itself is text)
     k++;
   }
   return [n, ""];
@@ -133,7 +151,7 @@ function escapeAt(s: string, i: number): [number, Esc] {
     if (k >= n) return [n, { raw: s.slice(i, n), kind: "other" }];
     const params = s.slice(p0, k);
     const raw = s.slice(i, k + 1);
-    if (s.charCodeAt(k) === 0x6d && /^[0-9;:]*$/.test(params)) return [k + 1, { raw, kind: "sgr", units: sgrUnits(params, raw) }];
+    if (s.charCodeAt(k) === 0x6d && /^[0-9;:]*$/.test(params)) return [k + 1, new SgrEsc(raw, params)];
     return [k + 1, { raw, kind: "other" }];
   }
   // OSC: until BEL or ST; OSC 8 is a hyperlink
@@ -143,7 +161,7 @@ function escapeAt(s: string, i: number): [number, Esc] {
     const body = s.slice(k, e - term.length);
     if (body.startsWith("8;")) {
       const semi = body.indexOf(";", 2);
-      if (semi >= 0) return [e, { raw, kind: "link", uri: body.slice(semi + 1), intro, term }];
+      if (semi >= 0) return [e, { raw, kind: "link", uri: body.slice(semi + 1), params: body.slice(2, semi), intro, term }];
     }
   }
   return [e, { raw, kind: "other" }];
@@ -161,6 +179,17 @@ function tokenize(s: string, countAnsi = false): Tok[] {
   while (i < n) {
     const c = s.charCodeAt(i);
     if (!countAnsi && isIntroducer(c)) {
+      if (c === ESC && i + 2 < n && s.charCodeAt(i + 1) === 0x5b) {
+        // the common case: a plain SGR (ESC [ digits, ; or : m)
+        let k = i + 2;
+        let d = s.charCodeAt(k);
+        while ((d >= 0x30 && d <= 0x3b) && k + 1 < n) d = s.charCodeAt(++k);
+        if (d === 0x6d) {
+          out.push({ i, j: k + 1, cp: -1, esc: new SgrEsc(s.slice(i, k + 1), s.slice(i + 2, k)), cl: -1 });
+          i = k + 1;
+          continue;
+        }
+      }
       const [e, esc] = escapeAt(s, i);
       out.push({ i, j: e, cp: -1, esc, cl: -1 });
       i = e;
@@ -302,6 +331,15 @@ function cpWidth(cp: number, ambiguousNarrow: boolean): number {
   return 1;
 }
 
+const reEmoji = /^\p{Emoji}$/u;
+const emojiCache = new Map<number, boolean>();
+function isEmojiBase(cp: number): boolean {
+  if (cp === 0x20) return false;
+  let r = emojiCache.get(cp);
+  if (r === undefined) emojiCache.set(cp, (r = reEmoji.test(String.fromCodePoint(cp))));
+  return r;
+}
+
 // clusterWidth: a cluster's columns, from its code points
 function clusterWidth(cps: number[], ambiguousNarrow: boolean): number {
   let k = 0;
@@ -313,9 +351,13 @@ function clusterWidth(cps: number[], ambiguousNarrow: boolean): number {
   if (gb(first) === G.Prepend) return 0;
   let w = cpWidth(first, ambiguousNarrow);
   if (w === 0) return 0;
+  // after a Prepend the emoji modifiers do not fold into the base (Bun reads the cluster as a stream whose state restarts at the
+  // base): each is two columns again
+  if (k > 0) for (let m = k + 1; m < cps.length; m++) if (cps[m] >= 0x1f3fb && cps[m] <= 0x1f3ff) w += 2;
   if (w === 1) {
     // emoji presentation (VS16) and keycaps are two columns
-    for (let m = k + 1; m < cps.length; m++) if (cps[m] === 0xfe0f || cps[m] === 0x20e3) return 2;
+    // (VS16 only on a character that has an emoji presentation: not on a space)
+    for (let m = k + 1; m < cps.length; m++) if ((cps[m] === 0xfe0f && isEmojiBase(first)) || cps[m] === 0x20e3) return 2;
   }
   return w;
 }
@@ -641,110 +683,525 @@ export function sliceAnsi(input: any, start?: any, end?: any, options?: any, amb
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// wrapAnsi: the wrap-ansi package's documented behaviour (word wrapping by columns, hard breaks of long words, trimming, the
-// styles and hyperlinks closed before each line break and reopened after it)
+// ---------------------------------------------------------------------------------------------------------------------
+// wrapAnsi: the wrap-ansi package's documented algorithm (words split at spaces, rows filled by columns, hard breaks of long
+// words, trimming) over the recognizer's tokens, so that an escape sequence is one zero-width unit that is never split and
+// whose payload is never a word boundary; a row's width is the real width of its text (clusters fuse across a seam and across
+// escapes); the styles and hyperlinks are closed before each line break and reopened after it as wrap-ansi does (the last
+// simple SGR code with a close code, the open hyperlink with its parameters); the allocation limit (the synthetic one of
+// Bun's testing) bounds the rows of a line, the length of a row and of the output.
 
-function visibleTrimRight(row: string): string {
-  const words = row.split(" ");
-  let last = words.length;
-  while (last > 0 && stringWidth(words[last - 1]) === 0) last--;
-  if (last === words.length) return row;
-  return words.slice(0, last).join(" ") + words.slice(last).join("");
+const SYNTH = Symbol.for("arbace.syntheticAllocationLimit");
+
+function allocLimit(): number {
+  const g: any = globalThis;
+  let v = g[SYNTH];
+  if (v === undefined) {
+    const e = Number(g.process?.env?.BUN_FEATURE_FLAG_SYNTHETIC_MEMORY_LIMIT);
+    v = e > 0 ? e : 2 ** 32 - 1;
+    Object.defineProperty(g, SYNTH, { value: v, writable: true, configurable: true, enumerable: false });
+  }
+  return v;
 }
 
-function wrapWord(rows: string[], word: string, columns: number) {
-  const chars = [...word];
-  let inEscape = false;
-  let inLink = false;
-  let visible = stringWidth(stripANSI(rows[rows.length - 1]));
-  for (let k = 0; k < chars.length; k++) {
-    const ch = chars[k];
-    const w = stringWidth(ch);
-    if (visible + w <= columns) rows[rows.length - 1] += ch;
+function outOfMemory(): never {
+  throw new RangeError("Out of memory");
+}
+
+interface WrapCtx {
+  limit: number;
+  maxRows: number;
+  narrow: boolean;
+}
+
+const reWide = /[^\x00-\xff]/;
+const reWs = /\s/;
+const rePlain = /^[\x20-\x7e]*$/;
+const reAnyWs = /[\t-\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]/;
+const reIntro = /[\x1b\x9b\x9d\x90\x98\x9e\x9f\x9c]/;
+
+function isWs(cp: number): boolean {
+  if (cp < 0x80) return cp === 0x20 || (cp >= 9 && cp <= 13);
+  return reWs.test(String.fromCodePoint(cp));
+}
+
+function codesOf(s: string): number[] {
+  const out: number[] = [];
+  for (let k = 0; k < s.length; k++) out.push(s.charCodeAt(k));
+  return out;
+}
+
+// cpsWidth: the width of a run of text code points (clusters fusing within it), and its last cluster's start and width
+function cpsWidth(cps: number[], narrow: boolean): { w: number; lastStart: number; lastW: number } {
+  const n = cps.length;
+  if (n === 0) return { w: 0, lastStart: 0, lastW: 0 };
+  let plain = true;
+  for (let k = 0; k < n; k++) {
+    const c = cps[k];
+    if (c < 0x20 || c > 0x7e) {
+      plain = false;
+      break;
+    }
+  }
+  if (plain) return { w: n, lastStart: n - 1, lastW: 1 };
+  // a run of ASCII, CJK ideographs, kana and Hangul syllables: each one cluster of its own
+  let sw = 0;
+  let simple = true;
+  for (let k = 0; k < n; k++) {
+    const c = cps[k];
+    if (c >= 0x20 && c <= 0x7e) sw++;
+    else if ((c >= 0x3041 && c <= 0x30ff && c !== 0x3099 && c !== 0x309a) || (c >= 0x4e00 && c <= 0x9fff) || (c >= 0xac00 && c <= 0xd7a3)) sw += 2;
     else {
-      rows.push(ch);
-      visible = 0;
+      simple = false;
+      break;
     }
-    if (ch === "\u001b") {
-      inEscape = true;
-      inLink = chars.slice(k + 1, k + 5).join("") === "]8;;";
-    }
-    if (inEscape) {
-      if (inLink) {
-        if (ch === "\u0007") {
-          inEscape = false;
-          inLink = false;
-        }
-      } else if (ch === "m") inEscape = false;
+  }
+  if (simple) return { w: sw, lastStart: n - 1, lastW: cps[n - 1] <= 0x7e ? 1 : 2 };
+  const toks: Tok[] = new Array(n);
+  for (let k = 0; k < n; k++) toks[k] = { i: 0, j: 0, cp: cps[k], cl: -1 };
+  const cls = segment(toks, narrow);
+  let w = 0;
+  for (const c of cls) w += c.w;
+  const last = cls[cls.length - 1];
+  return { w, lastStart: last.t0, lastW: last.w };
+}
+
+function tailPlain(t: number[]): boolean {
+  return t.length === 0 || (t.length === 1 && t[0] >= 0x20 && t[0] < 0x7f);
+}
+
+// trimLead: the whitespace before the first visible character removed, the escapes before it kept; found: that character exists
+function trimLead(s: string): { s: string; found: boolean } {
+  const n = s.length;
+  let out = "";
+  let i = 0;
+  let changed = false;
+  while (i < n) {
+    const c = s.charCodeAt(i);
+    if (isIntroducer(c)) {
+      const [e] = escapeAt(s, i);
+      out += s.slice(i, e);
+      i = e;
       continue;
     }
-    visible += w;
-    if (visible === columns && k < chars.length - 1) {
-      rows.push("");
+    const cp = s.codePointAt(i)!;
+    if (isWs(cp)) {
+      i += cp > 0xffff ? 2 : 1;
+      changed = true;
+      continue;
+    }
+    return { s: changed ? out + s.slice(i) : s, found: true };
+  }
+  return { s: changed ? out : s, found: false };
+}
+
+// a row of the output: its text pieces, its width as the text really measures and the last cluster (what the next piece can fuse with)
+class Row {
+  parts: string[] = [];
+  len = 0;
+  wide = false;
+  scanned = 0; // the pieces tested for characters above Latin-1
+  width = 0;
+  tail: number[] = [];
+  tailW = 0;
+  pk: boolean[] = []; // a piece holds text (else only escapes)
+  leadParts = 0; // the pieces before this one hold no visible character and no whitespace
+  checked = false; // a visible character is in the row: no leading whitespace to remove
+  str(): string {
+    if (this.parts.length > 1) {
+      this.parts = [this.parts.join("")];
+      this.pk = [true];
+      this.leadParts = 0;
+      this.scanned = 0;
+    }
+    return this.parts.length ? this.parts[0] : "";
+  }
+  // checkCap: the row is longer than half the limit: past the limit, or past half of it when it holds a character above Latin-1
+  checkCap(ctx: WrapCtx): void {
+    if (this.len > ctx.limit) outOfMemory();
+    if (!this.wide) {
+      for (; this.scanned < this.parts.length; this.scanned++) if (reWide.test(this.parts[this.scanned])) { this.wide = true; break; }
+    }
+    if (this.wide) outOfMemory();
+  }
+  // widthWith: the row's width were s (text code points cps; null: s is printable ASCII) appended
+  widthWith(ctx: WrapCtx, s: string, cps: number[] | null): number {
+    if (cps === null) {
+      if (tailPlain(this.tail)) return this.width + s.length;
+      cps = codesOf(s);
+    }
+    if (cps.length === 0) return this.width;
+    if (tailPlain(this.tail) && cps.length > 0) {
+      let plain = true;
+      for (let k = 0; k < cps.length; k++) if (cps[k] < 0x20 || cps[k] > 0x7e) { plain = false; break; }
+      if (plain) return this.width + cps.length;
+    }
+    return this.width - this.tailW + cpsWidth(this.tail.concat(cps), ctx.narrow).w;
+  }
+  append(ctx: WrapCtx, s: string, cps: number[] | null): void {
+    if (s.length === 0) return;
+    this.parts.push(s);
+    this.pk.push(cps === null || cps.length > 0);
+    this.len += s.length;
+    if (this.len > (ctx.limit >>> 1)) this.checkCap(ctx);
+    if (cps === null) {
+      if (tailPlain(this.tail)) {
+        this.width += s.length;
+        this.tail = [s.charCodeAt(s.length - 1)];
+        this.tailW = 1;
+        return;
+      }
+      cps = codesOf(s);
+    }
+    if (cps.length === 0) return;
+    if (cps.length === 1 && cps[0] >= 0x20 && cps[0] < 0x7f && tailPlain(this.tail)) {
+      this.width++;
+      this.tail = cps;
+      this.tailW = 1;
+      return;
+    }
+    const joint = this.tail.concat(cps);
+    const r = cpsWidth(joint, ctx.narrow);
+    this.width = this.width - this.tailW + r.w;
+    this.tail = r.lastStart === 0 ? joint : joint.slice(r.lastStart);
+    this.tailW = r.lastW;
+  }
+  trimStart(ctx: WrapCtx): void {
+    if (this.checked) return;
+    let changed = false;
+    while (this.leadParts < this.parts.length) {
+      const p = this.parts[this.leadParts];
+      if (!this.pk[this.leadParts]) {
+        this.leadParts++; // only escapes
+        continue;
+      }
+      if (!reAnyWs.test(p)) {
+        this.checked = true; // text with no whitespace: its first visible character is found
+        break;
+      }
+      const r = trimLead(p);
+      if (r.s !== p) {
+        this.len -= p.length - r.s.length;
+        this.parts[this.leadParts] = r.s;
+        changed = true;
+      }
+      if (r.found) {
+        this.checked = true;
+        break;
+      }
+      this.leadParts++;
+    }
+    if (changed) {
+      const cps: number[] = [];
+      for (const t of tokenize(this.str())) if (t.cp >= 0) cps.push(t.cp);
+      const r = cpsWidth(cps, ctx.narrow);
+      this.width = r.w;
+      this.tail = cps.slice(r.lastStart);
+      this.tailW = r.lastW;
+    }
+  }
+}
+
+function pushRow(ctx: WrapCtx, rows: Row[]): Row {
+  if (rows.length >= ctx.maxRows) outOfMemory();
+  const r = new Row();
+  rows.push(r);
+  return r;
+}
+
+// wrapWord: the word placed one code point at a time, a row ended where the next would pass the columns; an escape sequence is a
+// unit of no width, and a run of printable ASCII (one column each) goes in as far as the row has columns
+function wrapWord(ctx: WrapCtx, rows: Row[], str: string, cols: number): void {
+  let cur = rows[rows.length - 1];
+  let visible = cur.width;
+  const n = str.length;
+  let i = 0;
+  while (i < n) {
+    const c = str.charCodeAt(i);
+    let j: number;
+    let cp: number;
+    if (c >= 0x20 && c < 0x7f) {
+      if (cols - visible > 0) {
+        let m = i + 1;
+        const room = cols - visible;
+        while (m < n && m - i < room) {
+          const d = str.charCodeAt(m);
+          if (d >= 0x20 && d < 0x7f) m++;
+          else break;
+        }
+        if (m - i > 1) {
+          cur.append(ctx, str.slice(i, m), null);
+          visible += m - i;
+          if (visible === cols && m < n) {
+            cur = pushRow(ctx, rows);
+            visible = 0;
+          }
+          i = m;
+          continue;
+        }
+      }
+      cp = c;
+      j = i + 1;
+    } else if (isIntroducer(c)) {
+      cp = -1;
+      j = escapeAt(str, i)[0];
+    } else {
+      cp = str.codePointAt(i)!;
+      j = i + (cp > 0xffff ? 2 : 1);
+    }
+    const s = str.slice(i, j);
+    const esc = cp < 0;
+    const cps = esc ? NONE : [cp];
+    const cl = esc ? 0 : cp >= 0x20 && cp < 0x7f ? 1 : cpsWidth(cps, ctx.narrow).w;
+    if (visible + cl <= cols) cur.append(ctx, s, cps);
+    else {
+      cur = pushRow(ctx, rows);
+      cur.append(ctx, s, cps);
+      visible = 0;
+    }
+    i = j;
+    if (esc) continue;
+    visible += cl;
+    if (visible === cols && j < n) {
+      cur = pushRow(ctx, rows);
       visible = 0;
     }
   }
-  if (!visible && rows[rows.length - 1].length > 0 && rows.length > 1) rows[rows.length - 2] += rows.pop();
+  // a last row of only escape sequences goes back into the row before it
+  if (!visible && cur.len > 0 && rows.length > 1) {
+    const last = rows.pop()!;
+    const prev = rows[rows.length - 1];
+    const text = last.str();
+    const cps: number[] = [];
+    if (last.pk.includes(true)) for (const t of tokenize(text)) if (t.cp >= 0) cps.push(t.cp);
+    prev.append(ctx, text, cps);
+  }
 }
 
-function wrapLine(line: string, columns: number, hard: boolean, wordWrap: boolean, trim: boolean): string {
+// trimRight: the spaces after the last visible word removed; words of no width after it keep their text without the spaces
+function trimRight(row: string, plain: boolean, narrow: boolean): string {
+  if (plain) {
+    let e = row.length;
+    while (e > 0 && row.charCodeAt(e - 1) === 0x20) e--;
+    return e === row.length ? row : row.slice(0, e);
+  }
+  if (row.indexOf(" ") < 0) return row;
+  const toks = tokenize(row);
+  const sp: number[] = [];
+  for (let k = 0; k < toks.length; k++) if (toks[k].cp === 0x20) sp.push(k);
+  if (sp.length === 0) return row;
+  // the words between the spaces, from the last: their widths
+  const bounds: [number, number][] = []; // token ranges [a, b)
+  let a = 0;
+  for (const k of sp) {
+    bounds.push([a, k]);
+    a = k + 1;
+  }
+  bounds.push([a, toks.length]);
+  let last = bounds.length;
+  while (last > 0) {
+    const [x, y] = bounds[last - 1];
+    const cps: number[] = [];
+    for (let k = x; k < y; k++) if (toks[k].cp >= 0) cps.push(toks[k].cp);
+    if (cpsWidth(cps, narrow).w !== 0) break;
+    last--;
+  }
+  if (last === bounds.length) return row;
+  const text = (x: number, y: number) => (y > x ? row.slice(toks[x].i, toks[y - 1].j) : "");
+  let out = "";
+  for (let w = 0; w < last; w++) out += (w ? " " : "") + text(bounds[w][0], bounds[w][1]);
+  for (let w = last; w < bounds.length; w++) out += text(bounds[w][0], bounds[w][1]);
+  return out;
+}
+
+// the close codes of the open codes wrap-ansi knows (ansi-styles'): bold and dim 22, italic 23, underline 24, inverse 27, hidden 28,
+// strikethrough 29, overline 55, the foreground colors 39, the background colors 49
+function closeOf(code: number): number {
+  if (code === 1 || code === 2) return 22;
+  if (code === 3) return 23;
+  if (code === 4) return 24;
+  if (code === 7) return 27;
+  if (code === 8) return 28;
+  if (code === 9) return 29;
+  if (code === 53) return 55;
+  if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) return 39;
+  if ((code >= 40 && code <= 47) || (code >= 100 && code <= 107)) return 49;
+  return 0;
+}
+
+const reSimpleSgr = /^(?:\x1b+\[|\x9b)(\d+)m$/;
+
+// breaks: the styles and the hyperlink closed before each newline of text and reopened after it (the last simple SGR code with a
+// close code, the open hyperlink with its parameters)
+function breaks(ctx: WrapCtx, text: string): string {
+  const toks = tokenize(text);
+  const out: string[] = [];
+  let total = 0;
+  let wide = false;
+  const cap = () => (wide ? ctx.limit >>> 1 : ctx.limit);
+  let code = 0; // 0: none (39 clears it)
+  let link: { params: string; uri: string } | null = null;
+  const put = (s: string) => {
+    out.push(s);
+    total += s.length;
+    if (!wide && reWide.test(s)) wide = true;
+    if (total > cap()) outOfMemory();
+  };
+  for (let k = 0; k < toks.length; k++) {
+    const t = toks[k];
+    put(text.slice(t.i, t.j));
+    if (t.esc) {
+      if (t.esc.kind === "sgr") {
+        const m = reSimpleSgr.exec(t.esc.raw);
+        if (m) {
+          const c = Number(m[1]);
+          code = c === 39 ? 0 : c;
+        }
+      } else if (t.esc.kind === "link") {
+        link = t.esc.uri === "" ? null : { params: t.esc.params ?? "", uri: t.esc.uri! };
+      }
+    }
+    if (k + 1 < toks.length && toks[k + 1].cp === 0x0a) {
+      if (link) put("\u001b]8;;\u0007");
+      if (code && closeOf(code)) put("\u001b[" + closeOf(code) + "m");
+    } else if (t.cp === 0x0a) {
+      if (code && closeOf(code)) put("\u001b[" + code + "m");
+      if (link) put("\u001b]8;" + link.params + ";" + link.uri + "\u0007");
+    }
+  }
+  return out.join("");
+}
+
+const NONE: number[] = [];
+
+// scanWords: the words of a line (split at spaces outside escape sequences) as their spans and text code points
+function scanWords(line: string): { ws: number[]; we: number[]; cps: number[][] } {
+  const ws: number[] = [];
+  const we: number[] = [];
+  const cps: number[][] = [];
+  const n = line.length;
+  let start = 0;
+  let cur: number[] | null = null;
+  let i = 0;
+  while (i < n) {
+    const c = line.charCodeAt(i);
+    if (isIntroducer(c)) {
+      if (c === ESC && i + 2 < n && line.charCodeAt(i + 1) === 0x5b) {
+        let k = i + 2;
+        let d = line.charCodeAt(k);
+        while (d >= 0x30 && d <= 0x3b && k + 1 < n) d = line.charCodeAt(++k);
+        if (d === 0x6d) {
+          i = k + 1;
+          continue;
+        }
+      }
+      i = escapeAt(line, i)[0];
+      continue;
+    }
+    if (c === 0x20) {
+      ws.push(start);
+      we.push(i);
+      cps.push(cur ?? NONE);
+      cur = null;
+      start = ++i;
+      continue;
+    }
+    if (c >= 0xd800 && c < 0xdc00 && i + 1 < n) {
+      const cp = line.codePointAt(i)!;
+      (cur ??= []).push(cp);
+      i += cp > 0xffff ? 2 : 1;
+      continue;
+    }
+    (cur ??= []).push(c);
+    i++;
+  }
+  ws.push(start);
+  we.push(n);
+  cps.push(cur ?? NONE);
+  return { ws, we, cps };
+}
+
+function wrapLine(ctx: WrapCtx, line: string, cols: number, hard: boolean, wordWrap: boolean, trim: boolean): string {
   if (trim && line.trim() === "") return "";
-  const rows = [""];
-  const words = line.split(" ");
-  const lengths = words.map(w => stringWidth(w));
-  for (let index = 0; index < words.length; index++) {
-    const word = words[index];
-    if (trim) rows[rows.length - 1] = rows[rows.length - 1].trimStart();
-    let rowLength = stringWidth(rows[rows.length - 1]);
+  const plain = rePlain.test(line);
+  // everything fits: only the edges are trimmed
+  if (plain && line.length <= cols) {
+    if (line.length > ctx.limit) outOfMemory(); // the one row
+    if (!trim) return line;
+    let a = 0;
+    let e = line.length;
+    while (a < e && line.charCodeAt(a) === 0x20) a++;
+    while (e > a && line.charCodeAt(e - 1) === 0x20) e--;
+    return line.slice(a, e);
+  }
+  let words: string[] = [];
+  let sc: { ws: number[]; we: number[]; cps: number[][] } | null = null;
+  let count: number;
+  if (plain) {
+    words = line.split(" ");
+    count = words.length;
+  } else {
+    sc = scanWords(line);
+    count = sc.ws.length;
+  }
+  const rows: Row[] = [new Row()];
+  for (let index = 0; index < count; index++) {
+    let cur = rows[rows.length - 1];
+    if (trim) cur.trimStart(ctx);
+    let rowLength = cur.width;
     if (index !== 0) {
-      if (rowLength >= columns && (!wordWrap || !trim)) {
-        rows.push("");
+      if (rowLength >= cols && (!wordWrap || !trim)) {
+        cur = pushRow(ctx, rows);
         rowLength = 0;
       }
       if (rowLength > 0 || !trim) {
-        rows[rows.length - 1] += " ";
-        rowLength++;
+        cur.append(ctx, " ", null);
+        rowLength = cur.width;
       }
     }
-    if (hard && lengths[index] > columns) {
-      const remaining = columns - rowLength;
-      const breaksThisLine = 1 + Math.floor((lengths[index] - remaining - 1) / columns);
-      const breaksNextLine = Math.floor((lengths[index] - 1) / columns);
-      if (breaksNextLine < breaksThisLine) rows.push("");
-      wrapWord(rows, word, columns);
+    // the word: its text, its text code points (null: printable ASCII) and its own width
+    let s: string;
+    let cps: number[] | null;
+    let len: number;
+    if (plain) {
+      s = words[index];
+      cps = null;
+      len = s.length;
+    } else {
+      s = line.slice(sc!.ws[index], sc!.we[index]);
+      cps = sc!.cps[index];
+      len = cps.length === 0 ? 0 : cpsWidth(cps, ctx.narrow).w;
+    }
+    if (hard && len > cols) {
+      const remaining = cols - rowLength;
+      const breaksThisLine = 1 + Math.floor((len - remaining - 1) / cols);
+      const breaksNextLine = Math.floor((len - 1) / cols);
+      if (breaksNextLine < breaksThisLine) cur = pushRow(ctx, rows);
+      wrapWord(ctx, rows, s, cols);
       continue;
     }
-    if (rowLength + lengths[index] > columns && rowLength > 0 && lengths[index] > 0) {
-      if (!wordWrap && rowLength < columns) {
-        wrapWord(rows, word, columns);
+    const total = cur.widthWith(ctx, s, cps);
+    if (total > cols && rowLength > 0 && len > 0) {
+      if (!wordWrap && rowLength < cols) {
+        wrapWord(ctx, rows, s, cols);
         continue;
       }
-      rows.push("");
+      cur = pushRow(ctx, rows);
     }
-    if (rowLength + lengths[index] > columns && !wordWrap) {
-      wrapWord(rows, word, columns);
+    if (total > cols && !wordWrap) {
+      wrapWord(ctx, rows, s, cols);
       continue;
     }
-    rows[rows.length - 1] += word;
+    cur.append(ctx, s, cps);
   }
-  const done = trim ? rows.map(visibleTrimRight) : rows;
-  const pre = done.join("\n");
-  // the styles across the breaks: closed before each, reopened after
-  const toks = tokenize(pre);
-  const st = new Style();
-  let out = "";
-  for (const t of toks) {
-    if (t.esc) {
-      st.apply(t.esc);
-      out += t.esc.raw;
-      continue;
-    }
-    if (t.cp === 0x0a) {
-      out += st.linkClose() + st.closesSgr() + "\n" + st.opens() + st.linkOpen();
-      continue;
-    }
-    out += pre.slice(t.i, t.j);
+  const lines: string[] = new Array(rows.length);
+  for (let k = 0; k < rows.length; k++) {
+    const r = rows[k].str();
+    lines[k] = trim ? trimRight(r, plain, ctx.narrow) : r;
   }
+  const pre = lines.join("\n");
+  const out = !plain && lines.length > 1 && reIntro.test(pre) ? breaks(ctx, pre) : pre;
+  if (out.length > (reWide.test(out) ? ctx.limit >>> 1 : ctx.limit)) outOfMemory();
   return out;
 }
 
@@ -755,11 +1212,14 @@ export function wrapAnsi(input: any, columns: any, options?: any): string {
   const wordWrap = options?.wordWrap !== false;
   const trim = options?.trim !== false;
   if (!(cols > 0) || !Number.isFinite(cols)) return s;
+  const limit = allocLimit();
+  const ctx: WrapCtx = { limit, maxRows: Math.max(Math.floor(limit / 32), 1), narrow: options?.ambiguousIsNarrow !== false };
   return s
     .normalize()
     .replaceAll("\r\n", "\n")
+    .replaceAll("\r", "\n")
     .split("\n")
-    .map(line => wrapLine(line, cols, hard, wordWrap, trim))
+    .map(line => wrapLine(ctx, line, cols, hard, wordWrap, trim))
     .join("\n");
 }
 
