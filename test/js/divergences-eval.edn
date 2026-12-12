@@ -3,15 +3,9 @@
 ;; decided. JS4.6 removed :js4-later (a JS4 slice not yet built), empty at JS4's exit, JS5.9 removed :js5 likewise, and JS6.5
 ;; removed :js6 (JS6's RegExp, Date and Intl: Intl's 22 rows pass since rt no longer notes the absent global, and
 ;; test_regexp's last assert is n/a by JSS57 (a), :quickjs-lastindex-trail): a JS4, JS5 or JS6 slice's reason is now a row no
-;; class holds. Read with the Clojure reader.
+;; class holds; JS6T.5 removed :js6t (Temporal's :skip rows by type, none since JS6T.4 ran its last types) likewise. Read with
+;; the Clojure reader.
 [
- {:id :js6t
-  :title "Temporal, JS6T's slices"
-  :kind :pending
-  :why "Temporal is JS6T's (doc/js/SPEC.md §15): since JS6T.1 its files are rows, built-ins/Temporal's by directory and Date.prototype.toTemporalInstant's, each a :skip with the reason \"JS6T: Temporal.TYPE (JS6T.N)\" (bin/lib/jsi/check.bash's jsi_check_temporal_run) until its slice runs it; a run that reaches a type a later slice builds aborts with that slice's reason (\"JS6T: Temporal.TYPE (JS6T.N)\", the namespace's placeholder)"
-  :decided "JSS35 (b): Temporal is JS6T's; doc/js/SPEC.md §15.2-§15.3 (queue 663, 2026-12-11); removed at JS6T.5"
-  :match [#"^JS6T: "
-          #"^expected completed, harness [^ ]+ aborted: JS6T: "]}
  {:id :caller-extension
   :title "a sloppy function's own \"caller\", an extension Arbace does not make"
   :kind :na

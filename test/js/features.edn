@@ -2,7 +2,8 @@
 ;; test262's pin, 3cd87557820ed0ddc5570f4ce0db09b7dc45e8d9). :out-of-scope: the features.txt section "Proposed language features"
 ;; (stage 3), each with that file's title and link; a test naming one is classed, not run (arbace.repr.js.check's plan). Every
 ;; other feature of features.txt is in scope ("Standard language features" and the harness's features). :pending: in scope for
-;; reading and printing, their run deferred to a later step by the user's ruling.
+;; reading and printing, their run deferred to a later step by the user's ruling: none since JS6T.5 (doc/js/SPEC.md §15.2), when
+;; Temporal (JSS35 (b)) left it, every one of its files run.
 {:pin "3cd87557820ed0ddc5570f4ce0db09b7dc45e8d9"
  :out-of-scope
  {"Intl.Era-monthcode" "stage 3: Intl Era Monthcode (https://github.com/tc39/proposal-intl-era-monthcode)"
@@ -22,4 +23,4 @@
   "await-dictionary" "stage 3: Await Dictionary (https://github.com/tc39/proposal-await-dictionary)"
   "error-stack-accessor" "stage 3: Error Stack Accessor (https://github.com/tc39/proposal-error-stack-accessor)"
   "Iterator.prototype.join" "stage 3: Iterator Join (https://github.com/tc39/proposal-iterator-join)"}
- :pending {"Temporal" "JSS35 (b): Temporal is JS6T's; its files are read and printed by JS1, run by JS6T"}}
+ :pending {}}
