@@ -1650,7 +1650,7 @@ check-makefile: ## every bin/ script this Makefile's recipes run exists and is e
 	  [ -x "$$s" ] || { echo "Makefile: $$s is not an executable script" >&2; missing=1; }; done; \
 	exit $$missing
 
-.PHONY: wai-light wai-check wai-essential wai-record wai-divergences wai-ops-check wai-go wai-go-essential wai-go-record wai-aot wai-aot-essential wai-aot-record wai-go-aot wai-go-aot-record wai-w2g-check wai-js wai-js-essential wai-js-record wasm-shim-check
+.PHONY: wai-light wai-check wai-essential wai-record wai-divergences wai-ops-check wai-go wai-go-essential wai-go-record wai-aot wai-aot-essential wai-aot-record wai-go-aot wai-go-aot-record wai-w2g-check wasm-shim-check
 wai-light: ## wai, Arbace's WebAssembly engine (WA4, doc/wasm/WAI.md): its light driver built alone by TamaGo's go into .tmp/wai/wai (bin/wai light)
 	bin/wai light
 wai-check: ## the testsuite's scripts planned by arbace.wasm.check and run on wai, each command by its own assertion, against test/wasm/eval-results.edn (bin/wai check)
@@ -1681,13 +1681,7 @@ wai-go-aot-record: ## the Go run corpus at AOT recorded (bin/wai go --aot --reco
 	bin/wai go --aot --record
 wai-w2g-check: ## w2g's bodies and wai's exports regenerated from exec.go and compared with the committed ones (bin/wai w2g check)
 	bin/wai w2g check
-wai-js: ## Go's js/wasm programs on wai's headless world (WA11, doc/wasm/WAI.md §10): syscall/js's tests, the own programs, the demo's frames, the shim's checks, with the controls (bin/wai js)
-	bin/wai js
-wai-js-essential: ## the js/wasm corpus's essential list, test/wasm/essential-js.txt (bin/wai js --essential)
-	bin/wai js --essential
-wai-js-record: ## the js/wasm corpus recorded into test/wasm/js-results.edn and the scene's digests (bin/wai js --record)
-	bin/wai js --record
-wasm-shim-check: ## the shim's gojs imports against Go's, wasm_exec.js's and wai's, its WebGPU operation table against wai's (bin/wasm check)
+wasm-shim-check: ## the shim's two static rows against Go's side alone: arbace.js's gojs import names against Go's //go:wasmimport gojs directives and wasm_exec.js's, its WebGPU nargs against wasm/demo/webgpu's operations, with test/wasm/controls-js.txt's static lines (bin/wasm check, which runs bin/wai shim-check); the js/wasm runs are jsi-shim-check's since JS7.4
 	bin/wasm check
 
 ## MLIR's by-hand oracle: Homebrew's mlir-opt 23.1.7 on the user's Mac, run as a bundle (queue 633 G; doc/mlir/ORACLE.md; bin/repr-mlir oracle)
@@ -1750,7 +1744,7 @@ js-check-page: ## JS3: the page build's check over test/js/web/*: two builds equ
 	bin/repr-js check page $(if $(RECORD),--record)
 
 ## jsi, JavaScript's interpreter (JS4, doc/js/SPEC.md §11; bin/jsi)
-.PHONY: jsi-build jsi-run jsi-selfcheck jsi-check jsi-check-essential jsi-lower-check jsi-ucd-check jsi-ucd-pins jsi-ucd-fetch jsi-cases-gen jsi-aot-own jsi-check-aot jsi-page-check jsi-shim-check
+.PHONY: jsi-build jsi-run jsi-selfcheck jsi-check jsi-check-essential jsi-lower-check jsi-ucd-check jsi-ucd-pins jsi-ucd-fetch jsi-cases-gen jsi-aot-own jsi-check-aot jsi-page-check jsi-shim-check jsi-check-aot-essential jsi-program jsi-programs-check
 jsi-build: ## jsi built from its Go forms (go/arbace/js, go/arbace/jsi) by TamaGo's go alone when its key changed; prints its path (bin/jsi build)
 	bin/jsi build
 jsi-run: ## FILE=PATH... run as scripts of one realm on test262's host (print and its host object), then the outcome; STRICT=1 strict (bin/jsi run)
@@ -1773,9 +1767,15 @@ jsi-cases-gen: ## JS9.1: rt's staged definitions (go/arbace/js/rt/nodes.ae, aot_
 	bin/jsi cases $(if $(CHECK),check,gen)
 jsi-aot-own: ## JS9.2: jsi's own run cases and QuickJS's four tests built by js2g into one AOT program and run, none on the machine, with test/js/controls-aot.txt's own lines (bin/jsi aot-own)
 	bin/jsi aot-own
-jsi-check-aot: ## JS9.3: the AOT level: the eval level's runs built by js2g and TamaGo's go in shards and run, each judged by eval's verdict and the AOT rule (no function of a unit known at build on the machine), with test/js/controls-aot.txt, against test/js/check-aot.edn; about 50 minutes on 4 cores; RECORD=1 writes it, ONLY=LIST the runs of LIST's paths (bin/jsi check --aot)
+jsi-check-aot: ## JS9.3-JS9.4: the AOT level: the eval level's runs built by js2g and TamaGo's go, each function's Go its shape's, in 19 slices of 5,000 runs, one build at a time beside the runs, and run, each judged by eval's verdict and the AOT rule (no function of a unit known at build on the machine), with test/js/controls-aot.txt, against test/js/check-aot.edn; about 23 minutes on 8 cores, 24 on 4, the whole tree 5.6 GiB at most; RECORD=1 writes it, ONLY=LIST the runs of LIST's paths (bin/jsi check --aot)
 	bin/jsi check --aot $(if $(RECORD),--record) $(if $(ONLY),--only $(ONLY))
 jsi-page-check: ## JS7.1-JS7.2: the page world's apps of test/js/web run headless on jsi's page world (go/arbace/js/page), each judged by its own expected/ statements (console, frames, writes, digests), with test/js/controls-page.txt, against test/js/page-results.edn; seconds; RECORD=1 writes it (bin/jsi page --check)
 	bin/jsi page --check $(if $(RECORD),--record)
-jsi-shim-check: ## JS7.3: wai's 45 js/wasm runs on jsi's page world through the browser's own glue (WebAssembly's JS API over wai, go/arbace/js/page/wasm), judged by wai's statements, with test/wasm/controls-js.txt and test/js/controls-shim.txt, against test/js/shim-results.edn; about 25 s warm; RECORD=1 writes it (bin/jsi shim --check)
+jsi-shim-check: ## JS7.3: wai's 45 js/wasm runs on jsi's page world through the browser's own glue (WebAssembly's JS API over wai, go/arbace/js/page/wasm), judged by wai's statements, with test/wasm/controls-js.txt and test/js/controls-shim.txt, against test/js/shim-results.edn; about 25 s warm; RECORD=1 writes it and, since JS7.4, the scene's digests.edn (bin/jsi shim --check)
 	bin/jsi shim --check $(if $(RECORD),--record)
+jsi-check-aot-essential: ## JS9.6: the AOT level's essential subset, test/js/essential-aot.txt (1,037 runs) in one slice with every control of test/js/controls-aot.txt, each row equal to test/js/check-aot.edn's; about 40 s, 2.5 GiB (bin/jsi check --aot --essential)
+	bin/jsi check --aot --essential
+jsi-program: ## JS9.5: a JavaScript or TypeScript program DIR=... (DIR/program.edn's :entry and :goal, DIR/js/) built by js2g into one static executable, rt and the machine linked in; OUT=FILE names it (bin/jsi program)
+	bin/jsi program $(DIR) $(if $(OUT),--out $(OUT))
+jsi-programs-check: ## JS9.5: test/js/programs/'s samples built and run, each judged by its want.out, status and no interpreted function, with test/js/controls-programs.txt, against test/js/programs-results.edn; seconds; RECORD=1 writes it (bin/jsi program --check)
+	bin/jsi program --check $(if $(RECORD),--record)

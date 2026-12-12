@@ -2722,6 +2722,47 @@ controls), the selfcheck (11,628 cases, 491 controls; 325 s), the eval check (th
 lower-check (unchanged; 121 s), then `check --aot --record`, every step leaving the tree clean. Left of JS9: JS9.4 (JSS59), JS9.5
 (JSS61), JS9.6.
 
+**As built: JS9.4** (2026-12-12; 7c08a77df). A function's Go is its shape's (JSS59 (a)): `rt.AOTFuncShape` keys its ops, operands,
+results and regions with every `:bool` and `:keyword` attribute of the op table and js.binary's and js.unary's `:op` (SHA-256's
+first 16 bytes, `AOTShapeVersion` 1); js.func's own attributes are out (no case reads them; the machine's FuncCode reads them from
+the op). §14.3 asked for each attribute argued; the key takes them all instead, the safe superset (an attribute that may choose a
+path is in the key), and the census over the whole plan (84,324 units, 261,789 functions, 8.29 M ops) prices it: 42,271 distinct
+shapes (2.95 M ops), 55,144 with js.func's attributes, 26,241 with no attribute. The next lever on the build's cost is a later key
+version without the attributes no case's Go branches on (measured per case from aot_cases.ae; `strict` alone is about 14,000
+shapes). js2g writes a program's units' table (key, the unit's name relative to its corpus' root, so no QuickJS row's reason can
+hold a host path, and its shapes' keys) and each shape once, in packages of at most 12,000 emitted ops; a frame-mode block's runs
+of repeated ops (a constant stride of registers and statics) are one loop (the heaviest slice's build 1,171 s of CPU before, 307
+after), and a register a chunk alone uses is that chunk's local. Attach finds the unit, then each function's shape; any miss
+leaves the unit on the machine. `bin/jsi check --aot` runs 19 slices of 5,000 runs, one build at a time beside the runs (60,046
+shapes written: a slice writes its own): MEASURED on the Mac VM beside other agents' checks (upper bounds), 1,380 s on 8 cores
+(JS9.3: 3,005 on 4), 1,442 s pinned to 4; a build's peak 2.2 GiB (JS9.3's shards 5.55, 6.75 at JS7.3), the whole check's process
+tree 5.58 GiB (summed RSS sampled every 2 s: one build beside one slice's runs), 1.1 GiB of disk beside the start on 8 cores, 493
+MiB on 4. So §14.7's `jsi-aot` row is 23 minutes on 8 cores and `:mem-gib 6.2` (1.1 x 5.58), not 12.5, and not heavy (no process
+near 8 GiB), which answers JS7.3's correction. `test/js/check-aot.edn` held byte for byte in each of three whole runs (92,604
+runs, interp-static 0, interp-dynamic 2,528 runs); no `--record`. Controls: two missing-shape lines (a unit built without shapes
+must fail the AOT rule) and the shape pairs of `test/js/aot/shape/` (op and tail distinct only with the attributes, data equal); a
+strict pair could not be built (`"use strict"` changes the ops themselves), so the strict pair became the tail pair.
+
+**As built: JS9.5** (2026-12-12; 46090a5da). `bin/jsi program DIR [--out FILE]` (`bin/lib/jsi/program.bash`,
+`make jsi-program DIR=...`): `DIR/program.edn`'s entry (`:entry "FILE"`, `:goal :script|:module`) and `DIR/js/`'s files,
+TypeScript stripped by `bin/repr-js strip`, the units the entry reaches (its imports too) compiled by js2g and built with rt, the
+machine and jsi's command into one static executable (about 9 MB), the sources embedded by go:embed and read by modHost through
+`jsiReadFile` (the file on disk when nothing is embedded: jsi's other runs unchanged); `ProgramMain` runs the entry on test262's
+host with `console.log`. A program whose entry does not parse does not build. `--check` (`make jsi-programs-check`):
+`test/js/programs/`'s four samples (a script, a four-module graph, a generator with async functions and a timer, TypeScript), each
+judged by its want.out, its status and no function of a known unit interpreted, against `test/js/programs-results.edn` (4 of 4,
+`--record` once, then held), with `test/js/controls-programs.txt`'s 8 lines held (three samples against another's output, bad-js
+not built, modules built, script and modules built without shapes failed by the AOT rule); about 5 s warm, a build 9 s cold. The
+modHost change was checked by an AOT `--only` run over 1,791 module rows, all the record's.
+
+**As built: JS9.6** (2026-12-12; 4587a2bab, 0f5d3b291). `test/js/essential-aot.txt`: JS4.6's rule over the AOT record and JS9.4's
+run times, 1,037 IDs; JS6T.5 remade `essential-eval.txt` beside it by the same rule over eval's times, 1,037 IDs too, and the two
+lists share 1,015 (each level's list made from its own times, as §14.5 has it). `bin/jsi check --aot --essential`
+(`make jsi-check-aot-essential`): one slice, every control of `test/js/controls-aot.txt` (65 held), each row :pass and equal to
+the record's: 72 s on 8 cores warm, 55 s on 4; at `go build -p 4` a cold run's process tree reached 3.2-3.7 GiB, over the crops
+tier's 3 GiB, so 0f5d3b291 builds two packages at once: 40 s cold, 2.51 GiB, and `js-essential`'s AOT part is `:mem-gib 2.8`
+(§14.7's "3 with the AOT part, until measured").
+
 ## 15. JS6T: Temporal (write-ahead)
 
 **Write-ahead** (queue 663, 2026-12-11, before any of JS6T's code; its place before or after JS9 is JSS58's, §14.6): Temporal as
@@ -2870,6 +2911,45 @@ TZ=Asia/Kolkata, 326 and 325 s (278 s at JS6.5); the eval level under UTC and un
 `jsi run` (JSS63: (b) a named-zone kind over Go's `time.Local` behind `tpZoneOffset` and `tpEpochFor`, its offsets, its 0, 1 or 2
 candidates at a transition, the disambiguation and the transitions' search, about 300-400 lines and 30 cases on a fixed zone; (a)
 about 10 lines, the host zone's current offset as an offset identifier).
+
+**As built: Temporal.Now's named host zone** (2026-12-12; cd612d066; JSS63 (b)). A named-zone kind behind GetOffsetNanosecondsFor
+(rt/tpnowzone.ae; `tpZoneOffset` now takes the instant): its offset at an instant and its next and previous transitions, over Go's
+time.Location for the host's zone (time.Local, the zone Date's dtHostZone reads) and over Date's rule zone's own arithmetic for
+the selfcheck's Arbace/Rule. SystemTimeZoneIdentifier is the agent's zone: UTC in every check, `+05:30` for jsi's fixed zone,
+Arbace/Rule, and in `jsi run` the host's IANA name (TZ, or /etc/localtime's link target after "zoneinfo/"; UTC for UTC's names; a
+host zone with no such name falls back to its current offset as an offset zone). A named zone is available
+(GetAvailableNamedTimeZoneIdentifier) only to the agent whose zone it is, in any ASCII case, beside UTC; every other name keeps
+its RangeError, so a check (UTC) sees what JS6T.4 built and no record moved. Over it, as Temporal's text has them:
+GetPossibleEpochNanoseconds' 0, 1 or 2 candidates (the offsets a day either side; CheckISODaysRange on the wall clock),
+DisambiguatePossibleEpochNanoseconds (the gap moved by its length, back for earlier, forward for compatible and later; reject's
+RangeError), InterpretISODateTimeOffset matching a candidate, the disambiguation option now read through from, with and
+PlainDateTime.prototype.toZonedDateTime, GetStartOfDay in a gap (the next transition), getTimeZoneTransition by the zone's
+transitions (Go's ZoneBounds, a bound that changes no offset passed over; none outside the instants), DifferenceZonedDateTime's
+day correction, the offsets at their instants in toString (rounded to minutes), offset, offsetNanoseconds, with and round. Go's
+time computes the years before 1970 a day late past a location's last transition (tzset on a negative second), so Arbace/Rule
+keeps Date's arithmetic, and the TZif zone jsi makes for the selfcheck, Arbace/Tzif (op tpnowZone: LMT +00:12:34 until 1900, then
++01:00 and from 2000 +02:00 in summer, transitions to 2030, the footer's rule after), holds the host's path to post-1970 rules and
+explicit transitions. temporal-now.txt 62 cases (the gap, the overlap, each disambiguation, both directions, the sub-minute LMT
+offset, Date's agreement); 6 controls, 6 checks; 11,690 cases, 503 controls. `jsi run` under TZ=America/Los_Angeles and
+TZ=Asia/Kolkata gives the named zone, Date and Temporal.Now agreeing on the offset. Departures from §15's plan, for the user's
+eye (report 663): a named zone is available per agent, not per implementation; Arbace/Rule and Arbace/Tzif are jsi's own names,
+not IANA's; every other named zone keeps its RangeError, as Temporal allows an implementation without zone data (its one demand on
+the host's identifier: Now.timeZoneId returns an available one), since any other name needs the system's zoneinfo, which no check
+could hold. Go's slip before 1970 (a TZif footer's rule applied a day late, a modulo on a negative second: a 1969-03-30 transition
+came out at 1969-03-31 01:00; years up to 0 wrong too) touches Date's and Temporal's host zone alike past its last explicit
+transition; overlay/go left as it is. Left: on the page world Temporal.Now's instant should read the page's clock (pageClock), as
+Date's has since JS7.1.
+
+**As built: JS6T.5, Temporal's exit** (2026-12-12; 0fc2f2e9f). Temporal left test/js/features.edn's :pending, now empty (JSS35
+(b)'s deferral done: every file of built-ins/Temporal in scope and Date's toTemporalInstant files run since JS6T.4); census.bash's
+exception for it went (a :pending feature would be pending-NAME again; the census holds: 92,578 rows, none missing or stray), and
+check.bash's plan its Temporal machinery (jsi_check_temporal_run, the type of a file, the :skip reasons "JS6T: Temporal.TYPE
+(JS6T.N)"), the plan byte for byte the one before. :js6t left both divergences files, empty since JS6T.4, so the AOT classes are
+eval's by ID (6 each) and test/js/check-aot.edn equals check-eval.edn row for row (92,616; Temporal's 9,251 among them): the level
+run whole once after the last rt change: 92,604 runs, 3,782 s, none differing. The essential subset made again by JS4.6's rule
+over the whole record, a run's time the lesser of two whole eval runs: 1,037 IDs (test_builtin.js:test_date added; six picks moved
+to an earlier or faster file in annexB/built-ins/RegExp, built-ins/RegExp/dotall, decodeURI and decodeURIComponent); test/staging
+stays outside (JSS64 (a)); essential-aot.txt is JS9.6's. No record of eval, selfcheck or the census moved.
 
 ## 16. JS7 and JS8: the page world and jsi in the page (write-ahead)
 
@@ -3205,3 +3285,27 @@ and 3 checks, all held. Walls on 8 cores: selfcheck 339 s, eval check 774 s (bes
   cores beside two other agents; a build's peak 6.75 GiB (5.55 at JS9.3), so two at once reach 13.5 GiB, over §14.7's 12.5
   (`:mem-gib` about 15 by 1.1 x the peak): JS9.6's measure by shape sets the declaration again.
 
+**As built: JS7.4** (2026-12-12; 96f3cc78e, 26a7ff8c1). One model, route (c) (JSS66 (c)): wai's JavaScript world retired. Deleted:
+go/arbace/wai's gojs.ae, gojsnode.ae, gojspage.ae, js.ae, jsrt.ae and jseval.ae (4,585 lines), the driver's gojs.ae (219) with its
+gojs, gojs-imports and gpu-ops verbs, `bin/wai js` with bin/lib/wai/js-run.bash (222) and test/wasm/essential-js.txt; wai keeps
+its runtime, Funcs, Trap and Machine.HostCall, which the shim's WebAssembly API nests through. The 45 run rows are the JavaScript
+crop's: `bin/jsi shim --check`, test/js/shim-results.edn, 45 of 45, judged by wai's statements in test/wasm/ (js-run.txt, js/NAME,
+frames.ae); its `--record` now also rewrites the scene's digests.edn through frames.ae, as `bin/wai js --record` did (the same 91
+digests, byte for byte). The two static rows stay wai's, checked against Go's side alone by `bin/wai shim-check`
+(bin/lib/wai/web.bash; `bin/wasm check`, `make wasm-shim-check`): arbace.js's gojs import names against Go's //go:wasmimport gojs
+directives and wasm_exec.js's, and its nargs against wasm/demo/webgpu's operations, each counted from the arguments its
+`c.op(...)` call writes, so a broken Go side fails it; test/wasm/js-results.edn holds those two rows, divergences-js.edn is empty
+(its skip class in test/js/divergences-shim.edn), and test/wasm/controls-js.txt is whole: its seven program lines held by
+`bin/jsi shim --check`, its two static lines by `bin/wai shim-check`. `bin/wai scene-build` stays (`bin/wasm build` uses it). The
+gate: wasm-essential runs `bin/wai shim-check` for `bin/wai js --essential`, the group :wai-js is :wasm-web with no wai sources
+(`gate.crops check` 0 problems, crops-test passes); the --full step wai-js runs `bin/wai shim-check` and is kept until main rules
+on it: deleting it moves wasm's maturity item "gate steps" from "1 essential, 7 full" to "1 essential, 6 full" (its score, 100,
+counts the phases, not the steps). The Makefile's wai-js, wai-js-essential and wai-js-record went with `bin/wai js`;
+wasm-shim-check's line says what it checks now. No key moved, jsi_key unchanged by it, no REAP cell moved: `bin/reap` (64 of 64
+cells, 0 problems) and `bin/crops-score --judge --strict` (16 crops, wasm at 100/100/100) print what they printed before. Not run
+on the Mac VM: `bin/wai essential`, `aot-essential` and `bin/repr-wasm ops check` (the wasm corpora are not here) and 38 of
+`bin/wai go --essential`'s programs (their gc references are amd64 executables); none reads what changed. Left: arbace.js's two
+comments that name the deleted world (lines 5 and 466; the file is pinned by sha256 as a JavaScript corpus, so they change with
+that pin); LICENSE.md's credit of wasm_exec_node.js in arbace.js's derivation, to be checked; the comments of
+go/arbace/js/page/*.ae, js/rt/numconv.ae and jsi/page.ae that cite the deleted files as the origin of what they port stay
+(history, and jsi_key).
