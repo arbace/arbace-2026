@@ -6,6 +6,7 @@
 // constants, atob, btoa, isUtf8, isAscii, transcode. The encodings' byte work is the native's (node_buffer.go). Arbace's
 // own, from the documentation.
 import bn from "arbace:native/buffer";
+import bunurl from "arbace:native/bunurl";
 import { argType, nodeError, outOfRange, validateNumber, validateString } from "arbace:layer/internal/errors";
 import { inspect as utilInspect } from "arbace:layer/internal/inspect";
 
@@ -653,9 +654,14 @@ export function transcode(source: any, from: string, to: string): any {
 export const Blob = (globalThis as any).Blob;
 export const File = (globalThis as any).File;
 
+// resolveObjectURL(id): the Blob URL.createObjectURL registered under id, else undefined (the host keeps the record, JS10.14)
+export function resolveObjectURL(id: any): any {
+  return bunurl.resolve(id);
+}
+
 const mod: any = {
   Buffer, SlowBuffer, kMaxLength, kStringMaxLength, constants, INSPECT_MAX_BYTES, atob, btoa, isUtf8, isAscii, transcode,
-  Blob, File,
+  Blob, File, resolveObjectURL,
 };
 Object.defineProperty(mod, "INSPECT_MAX_BYTES", {
   enumerable: true,

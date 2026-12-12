@@ -101,3 +101,8 @@ _check/cli-self app/cli self
 _control/utils-toml-dotted-message own/bun-utils layer-replace bun/toml.ts with%20a%20dotted%20key by%20a%20dotted%20key
 _control/utils-cookie-samesite-strict own/bun-utils layer-replace bun/cookie.ts #sameSite%20=%20"lax" #sameSite%20=%20"strict"
 _check/utils-self own/bun-utils self
+# JS10.14 (the Bun runtime's leftovers, own/bun-runtime-leftovers): sliceAnsi's string ellipsis ignored, and path.basename taking a
+# suffix that is the whole name after a directory: must fail.
+_control/leftovers-ellipsis-ignored own/bun-runtime-leftovers layer-replace bun/ansi.ts if%20(typeof%20options%20===%20"string")%20ellipsis%20=%20options; if%20(false)%20ellipsis%20=%20options;
+_control/leftovers-basename-whole-suffix own/bun-runtime-leftovers layer-replace node/path.ts if%20(inDir%20&&%20name%20===%20suffix)%20return%20name; ;
+_check/leftovers-self own/bun-runtime-leftovers self
