@@ -39,6 +39,8 @@
 ["own/bun-builtins" :pass ""]
 ["own/bun-cjs" :pass ""]
 ["own/bun-conditions" :pass ""]
+["own/bun-crypto-kdf" :pass ""]
+["own/bun-crypto-keys" :pass ""]
 ["own/bun-ext-order" :pass ""]
 ["own/bun-import-meta" :pass ""]
 ["own/bun-refusals" :pass ""]

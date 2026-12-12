@@ -19,7 +19,7 @@ ERR_CRYPTO_INVALID_KEYLEN Invalid key length
 ERR_CRYPTO_UNKNOWN_CIPHER Unknown cipher
 subtle: [object SubtleCrypto] true
 webcrypto: true true function function
-ERR_METHOD_NOT_IMPLEMENTED The crypto.createSign method is not implemented (Arbace's Bun layer: not provided)
+ERR_METHOD_NOT_IMPLEMENTED The crypto.createCipher method is not implemented (Arbace's Bun layer: not provided)
 8 true true
 true 4 true true
 digest shake-128 7f9c2ba4e88f827d616045507605853e

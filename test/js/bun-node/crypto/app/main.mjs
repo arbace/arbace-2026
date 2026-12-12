@@ -31,7 +31,7 @@ for (const f of [() => crypto.createHash("nope"), () => crypto.createCipheriv("a
 }
 console.log("subtle:", Object.prototype.toString.call(crypto.subtle), crypto.subtle === globalThis.crypto.subtle);
 console.log("webcrypto:", crypto.webcrypto === globalThis.crypto, crypto.webcrypto.subtle === crypto.subtle, typeof crypto.webcrypto.getRandomValues, typeof crypto.webcrypto.randomUUID);
-try { crypto.createSign("sha256"); console.log("no error") } catch (e) { console.log(e.code, e.message) }
+try { crypto.createCipher("aes-128-cbc", "pw"); console.log("no error") } catch (e) { console.log(e.code, e.message) }
 console.log(crypto.randomBytes(8).length, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(crypto.randomUUID()), crypto.timingSafeEqual(Buffer.from("a"), Buffer.from("a")));
 const ri = crypto.randomInt(10, 12); console.log(ri === 10 || ri === 11, crypto.getRandomValues(new Uint32Array(4)).length, crypto.getHashes().includes("sha256"), crypto.getCiphers().includes("aes-256-gcm"));
 crypto.randomBytes(4, (err, b) => console.log("callback:", err, b.length));
