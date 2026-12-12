@@ -4674,3 +4674,60 @@ finishes inside the cap, at the record's base either; bun:test's `test.concurren
 buntest slice). Still pending: Bun.serve's native response sink (`pause`, a sink fed by a CompressionStream), real brotli and
 zstd, the deep chains' speed, web-stream-state's native consumers, and the 2^31 limits (children near 2 GiB, beyond the 4 GiB
 cap).
+
+**As built: JS11.4b** (queue 663, 2026-12-12; js114b-1212 at c2e87e4a1). bun:sqlite's user-defined functions:
+`Database.prototype.function(name, [options], fn)` and `aggregate(name, {start, step, inverse, result, ...})`, with the options
+`varargs`, `deterministic`, `directOnly` and `safeIntegers` (the function's overriding the database's) and Bun's argument errors.
+An aggregate with `inverse` is a window function: `result` is called for each row through xValue, and its xFinal then calls
+nothing. Without rows an aggregate gives its start value; a step returning `undefined` keeps the accumulator. Arguments are what a
+column of the same value reads, and results are stored as the same value is when bound. A result SQLite cannot hold is a TypeError
+"User-defined function NAME() returned an invalid value". What a callback throws comes out of the call unchanged: it is kept,
+SQLite gets `sqlite3_result_error`, `dbError` throws it in place of SQLite's error, and no callback runs after it. While a
+function runs, every native call on its connection throws TypeError "This database connection is busy executing a query". SQLite's
+own refusals are `SQLiteError`s (SQLITE_MISUSE for a name over 255 bytes or too many arguments, SQLITE_BUSY for replacing a
+function under a running statement). No C changed: the glue registers clib's node program's
+`pysqlite_func/step/final/value/inverse/destroy` as its own `ci.Natives` before the library opens, and calls
+`pysqlite_create_function` and `pysqlite_create_window_function`. Own case `test/js/own/bun-sqlite-functions`; control
+`sqlite-udf-throw-lost` (the glue's fault: the thrown value lost, SQLite's error in its place) must fail. The update hooks need an
+update-hook helper in the C glue (`pysqlite.c`) and are left to the C crop. The "Refused: ... `function` and `aggregate`" sentence
+of As built: JS10.8 no longer holds.
+
+**As built: JS11.4g** (queue 663, 2026-12-12; js114g-1212 at 1f944dbdf, from JS11.4b's c2e87e4a1). bun:sqlite's update hooks and
+the file's time. `Database`'s `onInsert`, `onUpdate` and `onDelete` (`go/arbace/js/bun/sqlite`) are accessors on the prototype. A
+value that is not callable gives "Expected a function or null"; null and undefined remove a hook. On a closed Database the hooks
+read null and setting one throws "Database has closed". The hooks are SQLite's `sqlite3_update_hook`, whose C callback is a
+function of the library's program made by the glue through ci's API (`Prog.Fn` with a native body, its `Addr()` the pointer), so
+neither pysqlite.c nor the node program changes. A hook is called with the Database as `this` and as the first argument, then the
+table, the rowid (a BigInt in safeIntegers mode) and the schema, and the connection is busy meanwhile. What it throws goes at once
+to `process`'s "uncaughtException" listeners and the statement goes on; with none, it is rethrown from a microtask and the process
+ends with status 1. The busy rule now reaches `Statement.as()`, `safeIntegers()` and `Database.loadExtension()`, which also
+refuses null bytes in its arguments with ERR_INVALID_ARG_VALUE. aggregate() reads its options once, in Bun's order. A database
+file whose directory does not exist is refused with SQLite's own SQLITE_CANTOPEN before a connection is made: interpreted, such an
+open was a connection's setup and teardown, and sqlite.test.js's 40,000 failed opens burned their child's CPU cap. Records:
+own/bun-sqlite-hooks (row `own/bun-sqlite-hooks`), with the controls `_control/sqlite-hook-update-as-insert` (the glue's fault
+`hook-update-as-insert`) and `_check/sqlite-hooks-self`. sqlite.test.js passes 555 of 674 uncapped (499 at JS11.4b). It takes
+126-136 s alone on a loaded host and still meets the check's 120 s cap. About 70 s of its process's CPU is SQLite interpreted by
+ci (`sqlite3_step` 47 s, `sqlite3_prepare_v2` 12 s), and ci's loaded program makes each forced GC four times dearer. The remedy is
+SQLite compiled by cf2g (`clib.RegisterCompiled`, `bin/pyi-clib aot-forms sqlite`, linked by the driver through
+`bun_sqlite_links`), not built here.
+
+**As built: JS11.4i** (queue 663, 2026-12-12; js114i-1212 at f6584aa61 on 964495a28). WebAssembly on the Bun host, over the page
+world's API and wai, as one implementation. `go/arbace/js/page/wasm` takes its world as a `Host` interface (the page world's
+fifteen methods; `*page.World` satisfies it) and `Options`, whose zero value is the page world's behaviour (`Install` is
+`InstallWith(w, Options{})`). `Source` reads the Streaming entries' source. `Catchable` throws a machine's trap to the export's
+caller as a RuntimeError, not the page's uncaught error, and refuses a missing import object in Bun's words. `GCObjects` exports a
+struct or array reference as an exported GC object (the JS API's internal methods: null prototype, not extensible, no properties),
+which goes back to Wasm as that reference. `Globals` defines `WebAssembly.Global` (i32, i64, f32, f64; `value`, `valueOf`),
+exports globals as Global objects and links a Global object of the same type and mutability as an import. The Bun host
+(`go/arbace/js/bun/wasm.ae`, `Host.Install`'s `installWasm`) installs it through a `wasmHost` whose classes define no global of
+their own, with every option set. compileStreaming's and instantiateStreaming's source is read by the layer's
+`js/bun/internal/wasm.ts` over the WHATWG Response, as the Web API's "compile a potential WebAssembly response" reads it: a
+Response or a promise of one, the Content-Type trimmed and byte-case-insensitively `application/wasm` with no parameters, an ok
+status, an unused body, read chunk by chunk (each an ArrayBuffer or a view, neither detached nor out of bounds). The Bun driver's
+key and print take `go/arbace/wai` (`bin/lib/jsi/bun.bash`), and its AOT programs link it with the print; jsi's own build still
+never compiles wai or the Bun host. Rows: wasm-streaming 8 → 34, all its rows passing, its seven unhandled-error rows gone;
+test-timers 7 → 8; jest-extended's toBeEven and toBeOdd held with WebAssembly defined; eval and AOT verdicts equal, no row
+regressed. Own case `own/bun-wasm` with the control `wasm-status-unchecked` and `_check/wasm-self`; samples 205 rows, 85 controls
+held. The page world unchanged: shim 45 rows and 12 controls, page 5 and 18, wasm 112 and 8. Out of the slice: crypto-random's
+grown-memory randomFill (node:crypto), fuzzy-wuzzy's `node:tty`, fs-stats' `Stats.prototype` accessors, zlib's resizable-buffer
+messages, `.wasm` module loading.
