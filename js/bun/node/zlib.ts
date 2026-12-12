@@ -7,6 +7,7 @@
 // libraries'). A write runs when it is made and completes on a later turn of the loop (the threadpool of Node's). Arbace's own,
 // from the documentation.
 import zn from "arbace:native/zlib";
+import fsn from "arbace:native/fs";
 import { Buffer } from "node:buffer";
 import bufferModule from "node:buffer";
 import { Transform, finished } from "node:stream";
@@ -259,6 +260,13 @@ class Handle {
       a[2] = 0;
     }
     this.inProgress = true;
+    // the buffers held while the work is in flight, pinned (rt's ArrayBuffer.Pin: a transfer copies them and keeps them attached,
+    // as Bun's does while its worker thread reads and writes them), released before the callback runs
+    const pinned = [inBuf, out].filter((b: any) => b !== null && b !== undefined && ArrayBuffer.isView(b));
+    for (const b of pinned) fsn.pin(b);
+    const release = () => {
+      for (const b of pinned) fsn.unpin(b);
+    };
     // the work runs on a later turn of the loop (Node's threadpool): a params() or a close() made meanwhile comes first
     (globalThis as any).setImmediate(() => {
       let r: any[];
@@ -266,9 +274,11 @@ class Handle {
         r = this.work(a[0], a[1], a[2], a[3], a[4], a[5], a[6]);
       } catch (e) {
         this.inProgress = false;
+        release();
         throw e;
       }
       this.inProgress = false;
+      release();
       if (r[2] !== null) {
         this.emitError(r[2], r[4], r[3]);
       } else {

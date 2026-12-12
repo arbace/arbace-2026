@@ -317,7 +317,19 @@ _check/errors-self own/bun-errors self
 _control/consolereq-signal-null own/bun-console-request replace app/main.ts new%20Request(orig,%20{%20signal:%20null%20}) new%20Request(orig,%20{})
 _control/consolereq-dir-depth own/bun-console-request statement want.out n:%20[Object%20...], n:%20{},
 _check/consolereq-self own/bun-console-request self
+# JS11.4's modules slice (own/bun-modules): modules-getter-quiet, the accessor's getter made to return: node:process loads
+# and both imports evaluate; modules-esmodule-unset, the namespace's __esModule left unset; modules-star-unambiguous, b.mjs's
+# star export narrowed to onlyB: the named import of dup resolves (no SyntaxError line): each must fail.
+_control/modules-getter-quiet own/bun-modules replace app/main.mjs throw%20new%20Error("getter%20throws"); return%201;
+_control/modules-esmodule-unset own/bun-modules replace app/esm/self.mjs Self.__esModule%20=%20true; void%200;
+_control/modules-star-unambiguous own/bun-modules replace app/star/root.mjs export%20*%20from%20"./b.mjs"; export%20{%20onlyB%20}%20from%20"./b.mjs";
+_check/modules-self own/bun-modules self
 # nodefs-link-into-mount, the link into another mount made to name a path outside every mount (it must not be read then)
 _control/nodefs-link-into-mount own/bun-nodefs replace app/main.ts path.join("/app",%20"main.ts") path.join("/etc",%20"main.ts")
 # nodefs-readfile-flag, readFileSync's read-write flag a+ made r (the missing file then throws ENOENT). Must fail.
 _control/nodefs-readfile-flag own/bun-nodefs replace app/main.ts "a+",%20encoding: "r",%20encoding
+# JS11.4's engine slice (own/bun-pin-date): pin-date-unpinned, fs.ts's held made to pin nothing: the in-flight buffers detach;
+# pin-date-readsync-unchecked, readSync's detach check after the length's coercion removed: the read goes ahead: each must fail.
+_control/pin-date-unpinned own/bun-pin-date layer-replace node/fs.ts for%20(const%20b%20of%20ab)%20n0.pin(b); void%20ab;
+_control/pin-date-readsync-unchecked own/bun-pin-date layer-replace node/fs.ts if%20(buffer.buffer.detached)%20{ if%20(false)%20{
+_check/pin-date-self own/bun-pin-date self
