@@ -5,6 +5,7 @@
 ;; `bin/jsi page --check --record`. Read with the Clojure reader.
 ;; (verdict own)
 [
+["page/clock" :pass ""]
 ["page/heads" :pass ""]
 ["page/quad" :pass ""]
 ["page/scene" :pass ""]
