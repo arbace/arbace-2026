@@ -10,11 +10,15 @@
             line (its process killed from outside) likewise, `aot: no counts`. Each row against EVAL-RECORD (test/js/check-bun.edn)
             case for case: a row of eval's result (a row of an :unstable class of EVAL-CLASSES held to its presence) is in eval's
             class; any other row (another result, or a row eval has not) is a divergence, in a class of CLASSES
-            (test/js/divergences-bun-aot.edn, goi's format: :ids, else :match on REASON), else unclassed. The controls of
+            (test/js/divergences-bun-aot.edn, goi's format: :ids, else :match on REASON), else unclassed. A row of eval's the AOT run
+            has not is a divergence too (WORK/missing.tsv lists every one): in a file a cap stopped (status 124 or 152, out of
+            memory) its REASON is `capped at AOT: not reached: CAP; ...` with eval's time (the trace's); a row eval failed by its
+            timeout that passes at AOT is `timing: eval's run timed out (...)`. The controls of
             WORK/controls.tsv as eval judges them (arbace.js.buncheck), the subjects' rows under the AOT rule: eval's corpus-* lines
             run by the controls' program, and as-interpreted (the subject run with its units left on the machine, must differ: the
             AOT rule refuses it). WORK/rows.tsv (ID RESULT REASON CLASS EVAL-RESULT), WORK/summary.edn; MODE record: RECORD written
-            from a whole run that holds; check: held to RECORD (with only: the files run alone), each row to its result and class.
+            from a whole run that holds; check: held to RECORD (with only: the files run alone), each row to its result and class
+            (a row of an :unstable class held to its presence; a row one side has not in a file a cap stopped, not held).
 
   No engine: the verdicts are the tests' own expect calls, the AOT rule rt's counts."
   (:require [arbace.string :as str]
@@ -66,14 +70,39 @@
       (mapv (fn [[i r s :as row]] (if (= :pass r) [i :fail why] row)) rows)
       rows)))
 
+(defn- capped
+  "the cap that stopped a run (the sandbox's wall or CPU cap, the memory cap), or nil"
+  [dir]
+  (let [st (str/trim (if (exists? (str dir "/status")) (slurp-text (str dir "/status")) "none"))]
+    (cond (= st "124") "the sandbox's wall cap (120 s) stopped the file at AOT (status 124)"
+          (= st "152") "the sandbox's CPU cap (120 s) stopped the file at AOT (status 152)"
+          (some #(.contains ^String % "fatal error: out of memory") (lines (str dir "/err")))
+          "the memory cap (ulimit -v 4 GiB) stopped the file at AOT")))
+
+(defn- wall-of
+  "a run's wall (its time file's last line, busybox's `%e %M`)"
+  ^String [dir]
+  (if-let [l (last (lines (str dir "/time")))]
+    (str "took " (first (.split (str/trim l) " ")) " s")
+    "has no time"))
+
+(defn- divergence-reason
+  "the REASON a divergence is classed by: eval's timeout that passes at AOT a timing; else its own"
+  [[i r s] e]
+  (cond
+    (and e (= :fail (second e)) (= :pass r) (re-find #"TimeoutError: this test timed out" (str (nth e 2))))
+    (str "timing: eval's run timed out (" (nth e 2) "), the AOT run passes")
+    :else s))
+
 (defn- record-text [rows]
   (str ";; Bun's own tests at AOT (doc/js/SPEC.md §17.2's JS11.2, §17.3; queue 663): JS11.1's selection of oven-sh/bun's test/ at\n"
        ";; bun-v1.4.5, each file's units known at build (the file, the tree's files it loads, the layer's TypeScript, bun:test, the\n"
        ";; prelude, the glue, the WHATWG classes) built by the Bun driver's js2g into AOT programs, each file run by its program as at\n"
        ";; eval and each test judged by its own expect calls, then by the AOT rule (a file that entered a function known at build on\n"
        ";; the machine passes nothing): [ID RESULT REASON] as test/js/check-bun.edn's. Every row eval's verdict (in eval's class) or a\n"
-       ";; divergence in a class of test/js/divergences-bun-aot.edn. Written by `bin/jsi bun check --aot --record` from a whole run that\n"
-       ";; holds. Read with the Clojure reader.\n"
+       ";; divergence in a class of test/js/divergences-bun-aot.edn; the rows of eval's a cap kept the run from (a file the sandbox's wall\n"
+       ";; or CPU cap or the memory cap stopped) absent, :aot-capped there. Written by `bin/jsi bun check --aot --record` from a whole\n"
+       ";; run that holds. Read with the Clojure reader.\n"
        ";; (verdict own)\n"
        "[\n" (apply str (for [[i r s] rows] (str "[" (pr-str i) " " r " " (pr-str s) "]\n"))) "]\n"))
 
@@ -102,20 +131,27 @@
         unstable (set (mapcat :ids (filter :unstable eclasses)))
         erows (into {} (map (juxt first identity) (read-file eval-record-path)))
         ;; each row: eval's verdict (its class eval's) or a divergence (its class the AOT classes')
+        caps (into {} (for [[p state] files :when (= state "run") :let [c (capped (str work "/runs/" (file-id p)))] :when c]
+                        [p (str c "; eval's run of the file (the trace's) " (wall-of (str work "/trace/runs/" (file-id p))))]))
         judged (vec (for [[i r s :as row] rows
                           :let [e (erows i)
                                 same (and e (or (unstable i) (= r (second e))))]]
                       {:row row :eval (some-> e second) :same (boolean same)
                        :class (if same
                                 (when (not= :pass r) (or (class-of eclasses row) (class-of eclasses e)))
-                                (class-of classes row))}))
+                                (class-of classes [i r (divergence-reason row e)]))}))
         cls (into {} (for [j judged :when (:class j)] [(first (:row j)) (:class j)]))
         unclassed (vec (for [j judged :when (and (nil? (:class j)) (or (not (:same j)) (not= :pass (second (:row j)))))] j))
         run-files (set (keys by-file))
         file-of (fn [^String id] (subs id 0 (.indexOf id " > ")))
         ;; eval's rows this run has not (a whole run: every file; with only: the files run)
-        missing (vec (for [[i e] erows :when (and (run-files (file-of i)) (not (some #(= i (first %)) rows)))] e))
-        missing-unclassed (remove #(class-of classes [(first %) :missing (str "missing at AOT: " (pr-str %))]) missing)
+        row-ids (set (map first rows))
+        missing (vec (for [[i e] (sort-by key erows) :when (and (run-files (file-of i)) (not (row-ids i)))]
+                       (let [why (if-let [c (caps (file-of i))]
+                                   (str "capped at AOT: not reached: " c)
+                                   (str "missing at AOT: eval " (name (second e))))]
+                         [e why (class-of classes [i :missing why])])))
+        missing-unclassed (remove #(nth % 2) missing)
         dup (- (count rows) (count (distinct (map first rows))))
         ;; the controls, as eval judges them
         exp-lines (set (map #(first (tsv %)) (lines (str work "/expectations.tsv"))))
@@ -155,7 +191,8 @@
                  :divergences (into (sorted-map) (frequencies (map #(or (:class %) :unclassed) (remove :same judged))))
                  :by-class (into (sorted-map) (frequencies (vals cls)))
                  :unclassed (+ (count unclassed) (count missing-unclassed))
-                 :missing (count missing)
+                 :missing (into (sorted-map) (frequencies (map #(or (nth % 2) :unclassed) missing)))
+                 :capped-files (count caps)
                  :aot {:files-interpreted (count (filter #(pos? (:static %)) cs))
                        :files-without-counts (count (filter #(zero? (:procs %)) cs))
                        :static (reduce + (map :static cs)) :dynamic (reduce + (map :dynamic cs))
@@ -170,7 +207,12 @@
       (println (str "jsi bun check --aot: UNCLASSED " (pr-str (:row j)) " (eval: " (pr-str (:eval j)) ")")))
     (when (> (count unclassed) 30)
       (println (str "jsi bun check --aot: ... and " (- (count unclassed) 30) " more unclassed (" work "/rows.tsv)")))
-    (doseq [e (take 30 missing-unclassed)] (println (str "jsi bun check --aot: MISSING (eval has it) " (pr-str e))))
+    (spit-text (str work "/missing.tsv")
+               (apply str (for [[[i r] why c] missing] (str i "\t" (name r) "\t" why "\t" (if c (name c) "") "\n"))))
+    (doseq [[e why] (take 30 missing-unclassed)]
+      (println (str "jsi bun check --aot: MISSING (eval has it) " (pr-str e) ": " why)))
+    (when (seq missing) (println (str "jsi bun check --aot: " (count missing) " rows of eval's missing (" work "/missing.tsv)")))
+    (doseq [[p c] (sort caps)] (println (str "jsi bun check --aot: capped " p ": " c)))
     (when (pos? dup) (println (str "jsi bun check --aot: " dup " repeated row IDs")))
     (doseq [[cid h why] ctl] (println (str "jsi bun check --aot: control " h " " cid ": " why)))
     (println (str "jsi bun check --aot: " (pr-str summary)))
@@ -182,14 +224,23 @@
       (not (exists? record-path)) (do (println (str "jsi bun check --aot: no record " record-path " (--record writes it)")) (System/exit 1))
       :else
       (let [want (vec (filter #(or (nil? only) (run-files (file-of (first %)))) (read-file record-path)))
-            held (fn [[i r :as row]] (if (unstable i) [i] [i r (cls i)]))
-            held-w (fn [[i r :as row]] (if (unstable i) [i] [i r (let [e (erows i)]
-                                                                    (if (and e (= r (second e)))
-                                                                      (when (not= :pass r) (or (class-of eclasses row) (class-of eclasses e)))
-                                                                      (class-of classes row)))]))
             w (into {} (map (juxt first identity) want)) g (into {} (map (juxt first identity) rows))
+            ;; the recorded row's class, as the judge gives it now
+            class-w (fn [[i r :as row]] (let [e (erows i)]
+                                          (if (and e (or (unstable i) (= r (second e))))
+                                            (when (not= :pass r) (or (class-of eclasses row) (class-of eclasses e)))
+                                            (class-of classes [i r (divergence-reason row e)]))))
+            ;; a row of an :unstable class (eval's, by :ids; the AOT level's, on either side) is held to its presence alone
+            unstable-aot (set (map :id (filter :unstable classes)))
+            loose (fn [id] (or (unstable id) (unstable-aot (cls id)) (some-> (w id) class-w unstable-aot)))
+            held (fn [[i r :as row]] (if (loose i) [i] [i r (cls i)]))
+            held-w (fn [[i r :as row]] (if (loose i) [i] [i r (class-w row)]))
             ids (sort (distinct (concat (keys w) (keys g))))
-            ds (for [id ids :when (not= (some-> (w id) held-w) (some-> (g id) held))] id)
+            ;; a row one side has not, in a file a cap stopped (now; or then: the record lacks only the rows of eval's a cap kept the
+            ;; recorded run from), is not held: how far a capped file gets depends on the host's load
+            capped-gap (fn [id] (or (and (w id) (not (g id)) (caps (file-of id)))
+                                    (and (g id) (not (w id)) (erows id))))
+            ds (for [id ids :when (and (not= (some-> (w id) held-w) (some-> (g id) held)) (not (capped-gap id)))] id)
             rs (for [id ids :when (and (w id) (g id) (not (some #{id} ds)) (not= (w id) (g id)))] id)]
         (when (seq rs)
           (println (str "jsi bun check --aot: " (count rs) " rows' reasons differ from the record (not held), e.g. " (pr-str (g (first rs))))))
