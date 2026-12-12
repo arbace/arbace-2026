@@ -55,6 +55,7 @@
 ["own/bun-js114-util" :pass ""]
 ["own/bun-loaders" :pass ""]
 ["own/bun-loaders2" :pass ""]
+["own/bun-mldsa-blob" :pass ""]
 ["own/bun-nodefs" :pass ""]
 ["own/bun-nodeurl" :pass ""]
 ["own/bun-other" :pass ""]
