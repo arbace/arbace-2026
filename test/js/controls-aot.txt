@@ -1,18 +1,29 @@
-# jsi's AOT level's negative controls (doc/js/SPEC.md §14.3; JS9.2, JS9.3): ID SUBJECT MODE [ARG], each judged as the eval
+# jsi's AOT level's negative controls (doc/js/SPEC.md §14.3; JS9.2-JS9.4): ID SUBJECT MODE [ARG], each judged as the eval
 # level judges its subject, then by the AOT rule (no function of a unit known at build entered on the machine). A _control/
 # line must fail, a _check/ line must pass. The eval level's controls (test/js/controls-eval.txt's lines, their modes as
 # arbace.js.check's eval says), each run by an AOT program, and the AOT level's own modes: as-interpreted (the subject's run
 # with the program's units left on the machine: jsi run-batch --aot-disable), wrong-case (a program whose js.binary ops call
 # js.delete's case: js2g --swap), stale-shape (the subject's unit compiled from its text with `0;` appended and registered
 # under the original's key: js2g --rekey; the attach refuses it, so its functions run on the machine). SUBJECT own:NAME is
-# test/js/jsi/run/NAME.js (bin/jsi aot-own: self, as-interpreted, wrong-case, stale-shape); any other subject a planned run
-# (as-interpreted, beside eval's modes; JS9.3).
+# test/js/jsi/run/NAME.js (bin/jsi aot-own: self, as-interpreted, wrong-case, stale-shape, missing-shape); any other subject a
+# planned run (as-interpreted, missing-shape, beside eval's modes; JS9.3, JS9.4). JS9.4: missing-shape (the subject's run on a
+# program of its units' table without their shapes, js2g --no-shapes: its units known at build, none attached, must be refused);
+# SUBJECT shape:NAME the pair test/js/aot/shape/NAME.a.js and NAME.b.js, functions alike but for their path attributes (op, tail)
+# or but for data (data), compared by jsi js2g --shape-pair: attrs (the keys must differ), no-attrs (the keys without the path
+# attributes must differ: a _control/, the pair sharing such a key), same (the keys must be equal).
 _control/own-closures-as-interpreted own:closures as-interpreted
 _control/own-control-wrong-case own:control wrong-case
 _control/own-closures-stale-shape own:closures stale-shape
 _check/own-closures own:closures self
 _control/aot-quickjs-closure-as-interpreted quickjs:tests/test_closure.js as-interpreted
 _control/aot-instanceof-as-interpreted test262:test/language/expressions/instanceof/S11.8.6_A1.js as-interpreted
+_control/own-closures-missing-shape own:closures missing-shape
+_control/aot-instanceof-missing-shape test262:test/language/expressions/instanceof/S11.8.6_A1.js missing-shape
+_check/shape-op shape:op attrs
+_control/shape-op-no-attrs shape:op no-attrs
+_check/shape-tail shape:tail attrs
+_control/shape-tail-no-attrs shape:tail no-attrs
+_check/shape-data shape:data same
 # the eval level's controls (test/js/controls-eval.txt)
 _control/parse-negative-as-positive test262-strict:test/language/asi/S7.9.2_A1_T1.js positive
 _check/parse-negative test262-strict:test/language/asi/S7.9.2_A1_T1.js self

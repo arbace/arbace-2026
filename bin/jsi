@@ -31,8 +31,8 @@
 #                                              tests and jsi's own run cases, judged by arbace.js.check by their own
 #                                              metadata, with test/js/controls-eval.txt, against test/js/check-eval.edn;
 #                                              --essential: test/js/essential-eval.txt's rows alone, each passing as recorded
-#   bin/jsi check --aot [--record] [--only LIST] [--shard N] [--builds N] [--work DIR]
-#                                              JS9.3: the AOT level: eval's runs built by js2g into programs of shards of runs
+#   bin/jsi check --aot [--record] [--only LIST] [--slice N] [--work DIR]
+#                                              JS9.3, JS9.4: the AOT level: eval's runs built by js2g into programs of slices of runs
 #                                              and run, judged by arbace.js.check aot (eval's verdict and the AOT rule), with
 #                                              test/js/controls-aot.txt, against test/js/check-aot.edn (bin/lib/jsi/aot.bash)
 #   bin/jsi js2g [OPTION...] LIST OUT           JS9.2: LIST's runs' units (run-batch's list) written as Go by js2g into OUT/units.go

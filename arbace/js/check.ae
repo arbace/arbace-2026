@@ -249,10 +249,11 @@
   drained, judged by the async judge), phase PHASE[:TYPE] (JS5.7: its outcome judged as a negative of that phase and type,
   the subject's type when none), script (JS5.7: a module test's own run as a sloppy script, judged against its metadata),
   dispose-forward (JS5.8: the subject's own run with DisposeResources in the order the resources were added, judged as planned),
-  as-interpreted (JS9.3: an AOT program's own run of the subject with its units left on the machine, judged as planned); a line
-  whose subject is own:NAME is aot.bash's (WORK/aot-ctl.tsv), not judged here"
+  as-interpreted (JS9.3: an AOT program's own run of the subject with its units left on the machine, judged as planned),
+  missing-shape (JS9.4: an AOT program's own run of the subject, its units' table without their shapes, judged as planned); a
+  line whose subject is own:NAME or shape:NAME is aot.bash's (WORK/aot-ctl.tsv), not judged here"
   [path plan outs ctl-outs]
-  (for [^String l (lines-of path) :when (not (re-find #"^\S+ +own:" (str/trim l)))]
+  (for [^String l (lines-of path) :when (not (re-find #"^\S+ +(own|shape):" (str/trim l)))]
     (let [[id subject mode arg] (vec (.split (str/trim l) " +"))
           want (if (.startsWith ^String id "_check/") :pass :fail)
           meta (plan subject)
@@ -270,6 +271,8 @@
                   ("assert-changed" "nodone" "nodrain" "dispose-forward") (judge-planned subject pmode neg ntype (ctl-outs id))
                   ;; JS9.3: an AOT program's run with its units left on the machine, judged as planned (the AOT rule fails it)
                   "as-interpreted" (judge-planned subject pmode neg ntype (ctl-outs id))
+                  ;; JS9.4: an AOT program's run of the subject whose units' shapes the program lacks (the AOT rule fails it)
+                  "missing-shape" (judge-planned subject pmode neg ntype (ctl-outs id))
                   [id :none (str "unknown mode " mode)]))]
       [id (= verdict want) (str subject " " mode (when arg (str " " arg)) " judged " (name verdict)
                                (when (seq reason) (str ": " reason)) ", must " (name want))])))

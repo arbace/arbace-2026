@@ -1,7 +1,7 @@
-# jsi's AOT level (doc/js/SPEC.md §14; JS9.2, queue 663): js2g (go/arbace/js/aot, run by `jsi js2g`) writes the units an AOT
-# program knows at build as Go, which TamaGo's go builds with rt and jsi's runner into one program (the machine linked in for
-# the code made at run time). Sourced by bin/jsi with its root, which calls jsi_aot_main VERB ARGS... for the verbs js2g and
-# aot-own; corpora.bash, build.bash, tools.bash and check.bash sourced first.
+# jsi's AOT level (doc/js/SPEC.md §14; JS9.2-JS9.4, queue 663): js2g (go/arbace/js/aot, run by `jsi js2g`) writes the units an
+# AOT program knows at build as Go, a Go function a function's shape (JS9.4), which TamaGo's go builds with rt and jsi's runner
+# into one program (the machine linked in for the code made at run time). Sourced by bin/jsi with its root, which calls
+# jsi_aot_main VERB ARGS... for the verbs js2g and aot-own; corpora.bash, build.bash, tools.bash and check.bash sourced first.
 #
 #   js2g [OPTIONS] LIST OUT              jsi js2g: LIST's runs' units (run-batch's list) as Go, OUT/units.go (jsi's usage)
 #   aot-own [--work DIR]                 JS9.2: jsi's own run cases (test/js/jsi/run/NAME.js, judged by NAME.out as the eval
@@ -11,17 +11,25 @@
 #                                        (wrong-case: a program whose js.binary calls js.delete's case, its run must fail;
 #                                        stale-shape: a unit registered from a text one statement longer, refused at attach,
 #                                        must be refused; as-interpreted: the units left on the machine, must be refused;
-#                                        self: must pass)
-#   (check --aot)                        JS9.3: bin/jsi check --aot, jsi_aot_check (check.bash's usage): the eval level's plan
-#                                        in shards of programs, the harness files' packages h/h_NAME, the own cases by aot-own
+#                                        missing-shape (JS9.4): a program of the units' table without their shapes, must be
+#                                        refused; self: must pass) and its shape lines (JS9.4: shape:NAME, the pair
+#                                        test/js/aot/shape/NAME.a.js and NAME.b.js compared by jsi js2g --shape-pair: attrs,
+#                                        their keys must differ; no-attrs, the keys without the path attributes, must differ
+#                                        too, so a _control/ line's pair, alike but for its path attributes, fails; same, the
+#                                        keys must be equal)
+#   (check --aot)                        JS9.3, JS9.4: bin/jsi check --aot, jsi_aot_check (check.bash's usage): the eval
+#                                        level's plan in slices of programs, the harness files' packages h/h_NAME, the own
+#                                        cases by aot-own
 #
 # The programs' module is .tmp/jsi/aot/mod: jsi's printed module's js tree (bin/jsi build's print, linked) and jsi's command as
 # a library (aotjsi: its package clause and main renamed, so each program's main is a few lines and jsi's package is compiled
-# once), each program a directory p/NAME with its units' package and its main; their Go cache .tmp/jsi/aot/gocache, never the
-# gate's. Memory: a build of a few hundred units about 0.5 GB; each run under ulimit -v 4 GiB. Out of every key: bin/lib/jsi/ is
-# the crop's script library.
+# once), each program a directory p/NAME with its units' package (the units' table, and its shapes in packages of their own
+# of at most JSI_AOT_PKG_OPS emitted ops, default 12,000: a frame-mode function's run of repeated ops written once as a loop,
+# its window counted once) and its main; their Go cache .tmp/jsi/aot/gocache, never the gate's. Memory: a build compiles
+# JSI_AOT_P packages at once (default 4), each of at most 12,000 emitted ops (about 1.2 GB) or one large shape alone; each run
+# under ulimit -v 4 GiB. Out of every key: bin/lib/jsi/ is the crop's script library.
 
-jsi_aot_usage() { sed -n '6,16p' "$root/bin/lib/jsi/aot.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+jsi_aot_usage() { sed -n '6,23p' "$root/bin/lib/jsi/aot.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 declare -F jscorp_root >/dev/null || . "$root/bin/lib/repr-js/corpora.bash"
 declare -F jsi_build >/dev/null || . "$root/bin/lib/repr-js/build.bash"
@@ -52,6 +60,9 @@ jsi_aot_module() {
   grep -q '^func Main() {$' "$m"/aotjsi/*.go || { echo "jsi aot: jsi's main not found in its print" >&2; return 1; }
 }
 
+# jsi_aot_roots: js2g's --root options, so a unit is named relative to its corpus' root (test262's, QuickJS's, the checkout's)
+jsi_aot_roots() { printf -- '--root\n%s\n--root\n%s\n--root\n%s\n' "$(jscorp_root test262)" "$(jscorp_quickjs_root)" "$root"; }
+
 # jsi_aot_main_go NAME [IMPORT...]: the main of the program p/NAME: aotjsi's Main with its units' package and the imports
 jsi_aot_main_go() {
   local name=$1 i; shift
@@ -63,11 +74,12 @@ jsi_aot_main_go() {
 # jsi_aot_program NAME LIST OUT [JS2G-OPTION...]: LIST's units written by js2g into p/NAME (its harness files with them, from
 # test262's harness directory) and built into OUT (an executable); js2g's lines in OUT.units
 jsi_aot_program() {
-  local name=$1 list=$2 out=$3 p t262; shift 3
+  local name=$1 list=$2 out=$3 p t262 roots; shift 3
   p=$jsi_aot_dir/mod/p/$name
   t262=$(jscorp_root test262)
+  mapfile -t roots < <(jsi_aot_roots)
   rm -rf "$p"; mkdir -p "$p/units" "$p/main"
-  ( ulimit -v 4194304; "$(jsi_exe)" js2g --pkg units --harness "$t262/harness" --root "$t262" "$@" "$list" "$p/units" ) > "$out.units" ||
+  ( ulimit -v 4194304; "$(jsi_exe)" js2g --pkg units --harness "$t262/harness" "${roots[@]}" "$@" "$list" "$p/units" ) > "$out.units" ||
     { echo "jsi aot: js2g failed on $list" >&2; return 1; }
   jsi_aot_main_go "$name" > "$p/main/main.go"
   jsi_aot_go build -p 2 -trimpath -buildvcs=false -o "$out" "./p/$name/main" ||
@@ -84,6 +96,18 @@ jsi_aot_own_run() {
     printf 'fail\tgot %s\n' "$(printf '%s' "$got" | tr '\n\t' '| ' | cut -c1-200)"
   elif [ "${st:-x}" != 0 ]; then printf 'fail\tinterpreted: %s functions of test/js/jsi/run/%s.js\n' "${st:-?}" "$name"
   else printf 'pass\t\n'; fi
+}
+
+# jsi_aot_shape_pair NAME MODE: the shape control's pair test/js/aot/shape/NAME.{a,b}.js judged (JS9.4): pass or fail with the
+# reason; attrs and no-attrs pass when the keys differ, same when they are equal
+jsi_aot_shape_pair() {
+  local name=$1 mode=$2 d=$root/test/js/aot/shape flag=() got want
+  [ -f "$d/$name.a.js" ] && [ -f "$d/$name.b.js" ] || { printf 'none\tno pair %s\n' "$name"; return; }
+  [ "$mode" = no-attrs ] && flag=(--no-attrs)
+  want=distinct; [ "$mode" = same ] && want=same
+  got=$( cd "$d" && ulimit -v 4194304 && "$(jsi_exe)" js2g --shape-pair "${flag[@]}" "$name.a.js" "$name.b.js" 2>&1) || true
+  if [ "${got%%$'\t'*}" = "$want" ]; then printf 'pass\t\n'
+  else printf 'fail\tthe keys %s (%s), must be %s\n' "${got%%$'\t'*}" "$(printf '%s' "${got#*$'\t'}" | tr '\n\t' '  ' | cut -c1-120)" "$want"; fi
 }
 
 jsi_aot_own() {
@@ -116,20 +140,25 @@ jsi_aot_own() {
   (ulimit -v 4194304; "$work/prog" run-batch --harness "$(jscorp_root test262)/harness" "$work/qjs.tsv") > "$work/qjs.out" || rc=1
   awk -F'\t' '{ if ($2 != "completed") print $1 "\tfail\t" $2; else if ($7 != 0) print $1 "\tfail\tinterpreted: " $7 " functions of " $9
                 else print $1 "\tpass\t" }' "$work/qjs.out" >> "$work/rows.tsv"
-  # the controls (test/js/controls-aot.txt's own lines): their programs built apart
+  # the controls (test/js/controls-aot.txt's own and shape lines): their programs built apart
   local id subj mode alt held want got ctlbad=0
   : > "$work/controls.tsv"
   while read -r id subj mode; do
-    case $subj in own:*) ;; *) continue ;; esac
-    n=${subj#own:}
+    case $subj in own:*|shape:*) ;; *) continue ;; esac
+    n=${subj#*:}
     want=pass; case $id in _control/*) want=fail ;; esac
-    case $mode in
-      self) got=$(jsi_aot_own_run "$work/prog" "$n") ;;
-      as-interpreted) got=$(jsi_aot_own_run "$work/prog" "$n" --aot-disable) ;;
-      wrong-case)
+    case $subj:$mode in
+      shape:*) got=$(jsi_aot_shape_pair "$n" "$mode") ;;
+      *:self) got=$(jsi_aot_own_run "$work/prog" "$n") ;;
+      *:as-interpreted) got=$(jsi_aot_own_run "$work/prog" "$n" --aot-disable) ;;
+      *:wrong-case)
         [ -x "$work/prog-wrong" ] || jsi_aot_program own-wrong "$work/list.tsv" "$work/prog-wrong" --swap js.binary=js.delete || return 1
         got=$(jsi_aot_own_run "$work/prog-wrong" "$n") ;;
-      stale-shape)
+      *:missing-shape)
+        # the units' table without a shape (js2g --no-shapes): the units are known at build and none can attach
+        [ -x "$work/prog-miss" ] || jsi_aot_program own-miss "$work/list.tsv" "$work/prog-miss" --no-shapes || return 1
+        got=$(jsi_aot_own_run "$work/prog-miss" "$n") ;;
+      *:stale-shape)
         # the subject's text with an expression statement more (`0;` at its end: a js.const and a completion more in the
         # sloppy script's top level), its unit registered under the original's key
         alt=$work/stale-$n.js
@@ -148,6 +177,7 @@ jsi_aot_own() {
   awk -F'\t' '{ print "jsi aot-own: " ($2 == "yes" ? "held" : "BROKEN") " " $1 ": " $3 }' "$work/controls.tsv"
   echo "jsi aot-own: $nrows rows, $npass pass; $(wc -l < "$work/controls.tsv") controls, $ctlbad not as they must be; wall $(( $(date -u +%s) - t0 )) s"
   rm -f "$work"/prog*
+  rm -rf "$jsi_aot_dir"/mod/p/own*
   [ "$npass" = "$nrows" ] && [ $ctlbad = 0 ] && [ $rc = 0 ] && [ -s "$work/controls.tsv" ] || { echo "jsi aot-own: FAIL" >&2; return 1; }
   echo "jsi aot-own: ok"
 }
@@ -176,15 +206,19 @@ jsi_aot_harness() {
   done
 }
 
-# jsi_aot_shard_program NAME LIST OUT [JS2G-OPTION...]: LIST's runs' units into p/NAME (the harness files apart, their packages
-# imported) built into OUT; js2g's lines in OUT.units
-jsi_aot_shard_program() {
-  local name=$1 list=$2 out=$3 p t262 h imports=(); shift 3
+# jsi_aot_slice_program NAME LIST OUT [JS2G-OPTION...]: LIST's runs' units into p/NAME (JS9.4: the units' table in p/NAME/units,
+# their shapes, each once, in packages p/NAME/units/kNNN of at most JSI_AOT_PKG_OPS emitted ops; the harness files apart, their
+# packages imported) built into OUT by go build -p JSI_AOT_P; js2g's lines in OUT.units, its counts in OUT.stats
+jsi_aot_slice_program() {
+  local name=$1 list=$2 out=$3 p t262 h imports=() roots; shift 3
   p=$jsi_aot_dir/mod/p/$name
   t262=$(jscorp_root test262)
+  mapfile -t roots < <(jsi_aot_roots)
   rm -rf "$p"; mkdir -p "$p/units" "$p/main"
-  ( ulimit -v 4194304; "$(jsi_exe)" js2g --no-harness --pkg units --root "$t262" "$@" "$list" "$p/units" ) > "$out.units" ||
+  ( ulimit -v 4194304; "$(jsi_exe)" js2g --no-harness --pkg units "${roots[@]}" --pkg-ops "${JSI_AOT_PKG_OPS:-12000}" \
+      --import "arbace/p/$name/units" "$@" "$list" "$p/units" ) > "$out.units" ||
     { echo "jsi aot: js2g failed on $list" >&2; return 1; }
+  cp "$p/units/stats.txt" "$out.stats"
   while IFS= read -r h; do
     [ -n "$h" ] || continue
     [ -s "$jsi_aot_dir/mod/h/h_$(printf '%s' "$h" | sed 's/[^A-Za-z0-9]/_/g')/units.go" ] ||
@@ -198,26 +232,31 @@ jsi_aot_shard_program() {
   command time -v -o "$out.btime" "${lock[@]}" bash -c 'cd "$1" && shift && exec "$@"' _ "$jsi_aot_dir/mod" \
     env GOROOT="$(jscorp_goroot)" GOTOOLCHAIN=local GOFLAGS= GOWORK=off GO111MODULE=on GOPROXY=off CGO_ENABLED=0 \
       GOCACHE="${JSI_AOT_GOCACHE:-$jsi_aot_dir/gocache}" GOMAXPROCS=${GOMAXPROCS:-4} \
-      "$(jscorp_goroot)/bin/go" build -p 2 -trimpath -buildvcs=false -o "$out" "./p/$name/main" > "$out.blog" 2>&1 ||
+      "$(jscorp_goroot)/bin/go" build -p "${JSI_AOT_P:-4}" -trimpath -buildvcs=false -o "$out" "./p/$name/main" > "$out.blog" 2>&1 ||
     { echo "jsi aot: the program $name did not build: $(head -3 "$out.blog" | tr '\n' ' ')" >&2; return 1; }
 }
 
-# jsi_aot_shard WORK I T262 [SWEEP]: shard I's program built (Go's cache swept after it unless SWEEP is 0), its runs run (as
-# the eval level's shards, with the quiet retry), the program and its package removed; WORK/s/I.out
-jsi_aot_shard() {
-  local work=$1 i=$2 t262=$3 sweep=${4:-1} prog line id st cpu=${JSI_CHECK_RUN_CPU:-60}
+# jsi_aot_slice_runs WORK I T262: slice I's runs on its program (built: WORK/s/I.prog, else each run's row says it did not
+# build), in JSI_AOT_RUNS processes at once (default 4; a part of the slice's lines each, as the eval level's shards, with the
+# quiet retry of the runs a stopped process left), WORK/s/I.out; the program and its package removed after
+jsi_aot_slice_runs() {
+  local work=$1 i=$2 t262=$3 prog line id st cpu=${JSI_CHECK_RUN_CPU:-60} r nr=${JSI_AOT_RUNS:-4} k
   prog=$work/s/$i.prog
-  local built=0
-  jsi_aot_shard_program "s$i" "$work/s/$i.tsv" "$prog" && built=1
-  [ "$sweep" = 0 ] || jsi_aot_sweep "$work"
-  if [ $built = 0 ]; then
-    # a shard that does not build: each run's row says so (the check fails on them)
+  if [ ! -x "$prog" ]; then
     awk -F'\t' '{ print $1 "\taborted: the AOT program did not build\t-\t0\t0\t-\t0\t0\t-" }' "$work/s/$i.tsv" > "$work/s/$i.out"
     rm -rf "$jsi_aot_dir/mod/p/s$i"; return 0
   fi
-  ( ulimit -v 4194304; ulimit -t "${JSI_CHECK_SHARD_CPU:-1200}"
-    command time -v "$prog" run-batch --harness "$t262/harness" "$work/s/$i.tsv" > "$work/s/$i.out" 2> "$work/s/$i.time" ) || true
+  awk -F'\t' -v n="$nr" -v b="$work/s/$i.r" '{ print > (b (NR - 1) % n ".tsv") }' "$work/s/$i.tsv"
+  for r in $(seq 0 $((nr - 1))); do
+    [ -s "$work/s/$i.r$r.tsv" ] || continue
+    ( ulimit -v 4194304; ulimit -t "${JSI_CHECK_SHARD_CPU:-1200}"
+      command time -v "$prog" run-batch --harness "$t262/harness" "$work/s/$i.r$r.tsv" > "$work/s/$i.r$r.out" 2> "$work/s/$i.r$r.time" ) &
+  done
+  wait
+  cat "$work/s/$i".r*.out > "$work/s/$i.out" 2>/dev/null || : > "$work/s/$i.out"
+  cat "$work/s/$i".r*.time > "$work/s/$i.time" 2>/dev/null || true
   awk -F'\t' 'FILENAME == ARGV[1] { done[$1] = 1; next } !($1 in done)' "$work/s/$i.out" "$work/s/$i.tsv" > "$work/s/$i.left"
+  k=0
   while IFS= read -r line; do
     id=${line%%$'\t'*}
     printf '%s\n' "$line" > "$work/s/$i.one"
@@ -227,15 +266,15 @@ jsi_aot_shard() {
     else printf '%s\taborted: the run alone, status %s (a CPU limit of %s s, a wall cap or a crash)\t-\t0\t0\t-\t0\t0\t-\n' "$id" "$st" "$cpu" \
            >> "$work/s/$i.out"; fi
     echo "$id" >> "$work/retried.txt"
+    k=$((k + 1))
   done < "$work/s/$i.left"
-  rm -f "$prog" "$work/s/$i.one" "$work/s/$i.oneout"
+  rm -f "$prog" "$work/s/$i.one" "$work/s/$i.oneout" "$work/s/$i".r*.tsv "$work/s/$i".r*.out "$work/s/$i".r*.time
   rm -rf "$jsi_aot_dir/mod/p/s$i"
 }
 
-# jsi_aot_sweep: Go's cache less every entry the shards' builds added (the shards' packages are never built again: kept, they
-# grow the cache by about 25 MB a shard, 16 GB a check; a worker sweeps after every eighth shard of its own and the check once
-# at the end), the entries the warm build left (WORK/gocache.kept: std, rt, jsi's library, the harness files' packages) kept;
-# under the cache lock alone, so no build runs meanwhile
+# jsi_aot_sweep: Go's cache less every entry the slices' builds added (a slice's packages are never built again: kept, they
+# grow the cache by about 0.3 GB a slice), the entries the warm build left (WORK/gocache.kept: std, rt, jsi's library, the
+# harness files' packages) kept; under the cache lock alone, so no build runs meanwhile
 jsi_aot_sweep() {
   local work=$1 gc=${JSI_AOT_GOCACHE:-$jsi_aot_dir/gocache}
   flock -x "$jsi_aot_lock" sh -c 'cd "$1" && find . -type f | LC_ALL=C sort | LC_ALL=C comm -23 - "$2" | xargs -r rm -f' _ "$gc" "$work/gocache.kept"
@@ -245,27 +284,25 @@ jsi_aot_sweep() {
 jsi_aot_free_kib() { df -Pk "$jsi_aot_dir" | awk 'NR == 2 { print $4 }'; }
 
 jsi_aot_check() {
-  local record=0 only= work=$jsi_aot_dir/check shard=${JSI_AOT_SHARD:-150} builds=2 t262 rc=0 t0 free0 minfree f n q i w
+  local record=0 only= work=$jsi_aot_dir/check slice=${JSI_AOT_SLICE:-5000} t262 rc=0 t0 free0 minfree f n q i w
   while [ $# -gt 0 ]; do
     case $1 in
       --aot) ;;
       --record) record=1 ;;
       --only) only=$(cd "$(dirname "$2")" && pwd)/$(basename "$2"); shift ;;
       --work) work=$2; shift ;;
-      --shard) shard=$2; shift ;;
-      --builds) builds=$2; shift ;;
+      --slice) slice=$2; shift ;;
       *) jsi_check_usage ;;
     esac
     shift
   done
   case $work in /*) ;; *) work=$PWD/$work ;; esac
   [ -z "$only" ] || [ $record = 0 ] || { echo "jsi check --aot: --only does not record" >&2; return 2; }
-  [ "$builds" -ge 1 ] && [ "$builds" -le 2 ] || { echo "jsi check --aot: --builds 1 or 2" >&2; return 2; }
   t0=$(date -u +%s)
   mkdir -p "$jsi_aot_dir"
-  # the disk: the check needs at most about 8 GiB (the programs a shard at a time, Go's cache); it refuses below 18 GiB free
+  # the disk: the check needs at most about 3 GiB (two programs at a time, Go's cache); it refuses below 10 GiB free
   free0=$(jsi_aot_free_kib); minfree=$free0
-  [ "$free0" -ge $((18 * 1024 * 1024)) ] || { echo "jsi check --aot: $((free0 / 1024 / 1024)) GiB free, 18 needed" >&2; return 1; }
+  [ "$free0" -ge $((10 * 1024 * 1024)) ] || { echo "jsi check --aot: $((free0 / 1024 / 1024)) GiB free, 10 needed" >&2; return 1; }
   jsi_aot_module || return 1
   t262=$(jscorp_root test262)
   rm -rf "$work"; mkdir -p "$work/s"
@@ -280,7 +317,7 @@ jsi_aot_check() {
   printf 'assert.js\nsta.js\ndoneprintHandle.js\n' >> "$work/harness.txt"
   jsi_aot_harness "$t262" $(LC_ALL=C sort -u "$work/harness.txt") || return 1
   # Go's cache: cleaned above JSI_AOT_GOCACHE_GIB (default 4), then warmed by a program of no units that imports every harness
-  # package (std, rt, jsi's library and the harness compiled once), its entries the ones each shard's sweep keeps
+  # package (std, rt, jsi's library and the harness compiled once), its entries the ones each slice's sweep keeps
   local gc_kib h warm=()
   gc_kib=$(du -sk "${JSI_AOT_GOCACHE:-$jsi_aot_dir/gocache}" 2>/dev/null | cut -f1 || true)
   if [ "${gc_kib:-0}" -gt $(( ${JSI_AOT_GOCACHE_GIB:-4} * 1024 * 1024 )) ]; then jsi_aot_go clean -cache; fi
@@ -290,51 +327,60 @@ jsi_aot_check() {
   rm -rf "$jsi_aot_dir/mod/p/warm"; mkdir -p "$jsi_aot_dir/mod/p/warm/main"
   ( ulimit -v 4194304; "$(jsi_exe)" js2g --pkg units "$work/warm.tsv" "$jsi_aot_dir/mod/p/warm/units" ) > /dev/null || return 1
   jsi_aot_main_go warm "${warm[@]}" > "$jsi_aot_dir/mod/p/warm/main/main.go"
-  jsi_aot_go build -p 2 -trimpath -buildvcs=false -o "$work/warm.prog" ./p/warm/main || { echo "jsi check --aot: the warm build failed" >&2; return 1; }
+  jsi_aot_go build -p "${JSI_AOT_P:-4}" -trimpath -buildvcs=false -o "$work/warm.prog" ./p/warm/main || { echo "jsi check --aot: the warm build failed" >&2; return 1; }
   rm -rf "$work/warm.prog" "$jsi_aot_dir/mod/p/warm"
   (cd "${JSI_AOT_GOCACHE:-$jsi_aot_dir/gocache}" && find . -type f | LC_ALL=C sort) > "$work/gocache.kept"
-  # the runs in shards of at most SHARD lines and JSI_AOT_SHARD_OPS ops (default 30,000; js2g --count: the ops each run's
-  # units add, the harness files apart): go compiles a package of 10,000 ops in about 1 GB, of 30,000 in about 2.5 GB and of
-  # 100,000 (five of test/language/identifiers' start-unicode files) in 6 GB, and a run of more ops is a shard alone; in the
-  # plan's order (a directory's files together), BUILDS shards at a time, each built, run and removed
+  # the runs in slices of SLICE (default 5,000; JS9.4), in the plan's order (a directory's files together): each slice one
+  # program holding the shapes its runs need, each written once (js2g's packages of at most JSI_AOT_PKG_OPS emitted ops, compiled
+  # JSI_AOT_P at once); one build at a time, a slice's runs while the next slice builds
   awk -F'\t' -v R="$t262" '$2 == "run" { print $1 "\t" $4 "\t" ($3 ~ /^\// ? $3 : R "/" $3) "\t" $5 }' "$work/plan.tsv" > "$work/runs.tsv"
-  ( ulimit -v 4194304; "$(jsi_exe)" js2g --count "$work/runs.tsv" ) > "$work/ops.tsv" || { echo "jsi check --aot: js2g --count failed" >&2; return 1; }
-  awk -F'\t' -v n="$shard" -v b="${JSI_AOT_SHARD_OPS:-30000}" -v w="$work/s" '
-      FILENAME == ARGV[1] { ops[$1] = $2; next }
-      { if (k == n || (k > 0 && sum + ops[$1] > b)) { s++; k = 0; sum = 0 }
-        k++; sum += ops[$1]; print > (w "/" sprintf("%05d", s) ".tsv") }' "$work/ops.tsv" "$work/runs.tsv"
-  local shards nsh
-  shards=$(cd "$work/s" && ls *.tsv 2>/dev/null | sed 's/\.tsv$//')
-  nsh=$(printf '%s\n' $shards | grep -c .)
+  awk -v n="$slice" -v w="$work/s" '{ print > (w "/" sprintf("%05d", int((NR - 1) / n)) ".tsv") }' "$work/runs.tsv"
+  local slices nsl runpid=
+  slices=$(cd "$work/s" && ls *.tsv 2>/dev/null | sed 's/\.tsv$//')
+  nsl=$(printf '%s\n' $slices | grep -c . || true)
   : > "$work/retried.txt"
-  for w in $(seq 0 $((builds - 1))); do
-    ( k=0
-      for i in $shards; do
-        [ $((k % builds)) = "$w" ] && { jsi_aot_shard "$work" "$i" "$t262" $(( (k / builds) % 8 == 7 )); jsi_aot_free_kib >> "$work/free.$w"; }
-        k=$((k + 1))
-      done ) &
+  for i in $slices; do
+    date -u +%s > "$work/s/$i.bstart"
+    jsi_aot_slice_program "s$i" "$work/s/$i.tsv" "$work/s/$i.prog" || { rm -f "$work/s/$i.prog"; echo "s$i" >> "$work/unbuilt.txt"; }
+    date -u +%s > "$work/s/$i.bend"
+    jsi_aot_sweep "$work"
+    jsi_aot_free_kib >> "$work/free.txt"
+    [ -z "$runpid" ] || wait "$runpid"
+    jsi_aot_slice_runs "$work" "$i" "$t262" &
+    runpid=$!
   done
-  wait
+  [ -z "$runpid" ] || wait "$runpid"
   jsi_aot_sweep "$work"
-  minfree=$( { cat "$work"/free.* 2>/dev/null; echo "$free0"; } | sort -n | awk 'NR == 1')
-  cat "$work"/s/*.out | LC_ALL=C sort > "$work/out.tsv"
+  minfree=$( { cat "$work"/free.txt 2>/dev/null; echo "$free0"; } | sort -n | awk 'NR == 1')
+  cat "$work"/s/*.out 2>/dev/null | LC_ALL=C sort > "$work/out.tsv"
   [ -s "$work/retried.txt" ] && echo "jsi check --aot: $(wc -l < "$work/retried.txt") run(s) retried alone" >&2
-  # the controls: eval's (test/js/controls-aot.txt's lines of eval's modes) and as-interpreted on their own program
+  [ -s "$work/unbuilt.txt" ] && { echo "jsi check --aot: slice(s) that did not build: $(tr '\n' ' ' < "$work/unbuilt.txt")" >&2; rc=1; }
+  # the controls: eval's (test/js/controls-aot.txt's lines of eval's modes), as-interpreted on their own program, and
+  # missing-shape (JS9.4) on a program of their units' table without a shape
   jsi_check_ctl_runs "$work" "$t262" "$root/test/js/controls-aot.txt"
-  awk '!/^#/ && NF >= 3 && $3 == "as-interpreted" && $2 !~ /^own:/ { print $1 "\t" $2 }' "$root/test/js/controls-aot.txt" |
-    while IFS=$'\t' read -r cid subj; do
-      awk -F'\t' -v s="$subj" -v c="$cid" -v R="$t262" -v OFS='\t' '$1 == s { print c, $4, ($3 ~ /^\// ? $3 : R "/" $3), $5 }' "$work/plan.tsv"
-    done > "$work/ctl-dis.tsv"
+  local cm
+  for cm in as-interpreted missing-shape; do
+    awk -v m="$cm" '!/^#/ && NF >= 3 && $3 == m && $2 !~ /^(own|shape):/ { print $1 "\t" $2 }' "$root/test/js/controls-aot.txt" |
+      while IFS=$'\t' read -r cid subj; do
+        awk -F'\t' -v s="$subj" -v c="$cid" -v R="$t262" -v OFS='\t' '$1 == s { print c, $4, ($3 ~ /^\// ? $3 : R "/" $3), $5 }' "$work/plan.tsv"
+      done > "$work/ctl-$cm.tsv"
+  done
   : > "$work/ctl-out.tsv"
-  if [ -s "$work/ctl-runs.tsv" ] || [ -s "$work/ctl-dis.tsv" ]; then
-    cat "$work/ctl-runs.tsv" "$work/ctl-dis.tsv" > "$work/ctl-all.tsv"
-    if jsi_aot_shard_program ctl "$work/ctl-all.tsv" "$work/ctl.prog"; then
+  if [ -s "$work/ctl-runs.tsv" ] || [ -s "$work/ctl-as-interpreted.tsv" ]; then
+    cat "$work/ctl-runs.tsv" "$work/ctl-as-interpreted.tsv" > "$work/ctl-all.tsv"
+    if jsi_aot_slice_program ctl "$work/ctl-all.tsv" "$work/ctl.prog"; then
       [ -s "$work/ctl-runs.tsv" ] && { (ulimit -v 4194304; "$work/ctl.prog" run-batch --harness "$t262/harness" "$work/ctl-runs.tsv") >> "$work/ctl-out.tsv" || rc=1; }
-      [ -s "$work/ctl-dis.tsv" ] && { (ulimit -v 4194304; "$work/ctl.prog" run-batch --aot-disable --harness "$t262/harness" "$work/ctl-dis.tsv") >> "$work/ctl-out.tsv" || rc=1; }
+      [ -s "$work/ctl-as-interpreted.tsv" ] && { (ulimit -v 4194304; "$work/ctl.prog" run-batch --aot-disable --harness "$t262/harness" "$work/ctl-as-interpreted.tsv") >> "$work/ctl-out.tsv" || rc=1; }
     else rc=1; fi
     rm -f "$work/ctl.prog"; rm -rf "$jsi_aot_dir/mod/p/ctl"
   fi
-  # jsi's own run cases on their program, with the own controls (aot-own's)
+  if [ -s "$work/ctl-missing-shape.tsv" ]; then
+    if jsi_aot_slice_program ctlmiss "$work/ctl-missing-shape.tsv" "$work/ctlmiss.prog" --no-shapes; then
+      (ulimit -v 4194304; "$work/ctlmiss.prog" run-batch --harness "$t262/harness" "$work/ctl-missing-shape.tsv") >> "$work/ctl-out.tsv" || rc=1
+    else rc=1; fi
+    rm -f "$work/ctlmiss.prog"; rm -rf "$jsi_aot_dir/mod/p/ctlmiss"
+  fi
+  # jsi's own run cases on their program, with the own and shape controls (aot-own's)
   jsi_aot_own --work "$work/own" > "$work/own.log" 2>&1 || true
   awk -F'\t' '{ print $1 "\t" $2 "\t" $3 }' "$work/own/rows.tsv" > "$work/own.tsv" 2>/dev/null
   awk -F'\t' '$1 ~ /^own:/' "$work/own.tsv" > "$work/own.only" && mv "$work/own.only" "$work/own.tsv"
@@ -346,22 +392,27 @@ jsi_aot_check() {
   [ -n "$only" ] && mode=only
   (cd "$root" && ulimit -v 4194304 && GOMEMLIMIT=1500MiB arbace_tool -m arbace.js.check aot "$work" test/js/controls-aot.txt \
      test/js/divergences-aot.edn test/js/check-aot.edn "$mode" "$(echo $jsi_check_excluded)" "$(echo $jsi_check_builtins)") > "$work/judge.log" 2>&1 || rc=1
-  # Go's cache trimmed: the shards' packages are never used again (JSI_AOT_GOCACHE_GIB, default 4: above it the cache is
+  # Go's cache trimmed: the slices' packages are never used again (JSI_AOT_GOCACHE_GIB, default 4: above it the cache is
   # cleaned, the next check compiling rt and jsi's library again)
-  local gc_kib
   gc_kib=$(du -sk "${JSI_AOT_GOCACHE:-$jsi_aot_dir/gocache}" 2>/dev/null | cut -f1 || true)
   if [ "${gc_kib:-0}" -gt $(( ${JSI_AOT_GOCACHE_GIB:-4} * 1024 * 1024 )) ]; then jsi_aot_go clean -cache; fi
-  local runs us peak bpeak dyn
+  local runs us peak bpeak dyn bwall shapes sops eops funcs
   runs=$(wc -l < "$work/out.tsv")
   us=$(awk -F'\t' '{ s += $5 } END { print s + 0 }' "$work/out.tsv")
   dyn=$(awk -F'\t' '$8 > 0 { n++; s += $8 } END { print n + 0 " runs, " s + 0 " functions" }' "$work/out.tsv")
   peak=$(grep -h 'Maximum resident' "$work"/s/*.time 2>/dev/null | awk '{ if ($NF > m) m = $NF } END { print m + 0 }')
   bpeak=$(grep -h 'Maximum resident' "$work"/s/*.btime 2>/dev/null | awk '{ if ($NF > m) m = $NF } END { print m + 0 }')
+  bwall=$(for i in $slices; do echo $(( $(cat "$work/s/$i.bend") - $(cat "$work/s/$i.bstart") )); done | awk '{ s += $1 } END { print s + 0 }')
+  funcs=$(cat "$work"/s/*.stats 2>/dev/null | awk '$1 == "funcs" { s += $2 } END { print s + 0 }')
+  shapes=$(cat "$work"/s/*.stats 2>/dev/null | awk '$1 == "shapes" { s += $2 } END { print s + 0 }')
+  sops=$(cat "$work"/s/*.stats 2>/dev/null | awk '$1 == "shape-ops" { s += $2 } END { print s + 0 }')
+  eops=$(cat "$work"/s/*.stats 2>/dev/null | awk '$1 == "emitted-ops" { s += $2 } END { print s + 0 }')
   { cat "$work/judge.log"
-    echo "shards $nsh of at most $shard runs, $builds at a time; runs $runs, the programs' time ${us} us summed ($(( runs > 0 ? us / runs : 0 )) us a run)"
+    echo "slices $nsl of at most $slice runs: $funcs functions, $shapes shapes written ($sops ops, $eops emitted), the builds ${bwall} s of wall"
+    echo "runs $runs, the programs' time ${us} us summed ($(( runs > 0 ? us / runs : 0 )) us a run)"
     echo "interp-dynamic: $dyn (eval's code, Function's bodies, \$262.evalScript's, made at run time)"
-    echo "peak RSS: a shard's run ${peak} KiB, a shard's build ${bpeak} KiB"
-    echo "disk: $(( (free0 - minfree) / 1024 )) MiB at most beside the start ($(( minfree / 1024 / 1024 )) GiB free at least); Go's cache $(( ${gc_kib:-0} / 1024 )) MiB after the shards"
+    echo "peak RSS: a run ${peak} KiB, a slice's build ${bpeak} KiB"
+    echo "disk: $(( (free0 - minfree) / 1024 )) MiB at most beside the start ($(( minfree / 1024 / 1024 )) GiB free at least); Go's cache $(( ${gc_kib:-0} / 1024 )) MiB after the slices"
     echo "wall $(( $(date -u +%s) - t0 )) s"
   } > "$work/summary.txt"
   cat "$work/summary.txt"
