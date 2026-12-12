@@ -36,4 +36,14 @@ exports[`snapshots asymmetric properties 1`] = `
 }
 `;
 
+exports[`snapshots boxed primitives and carriage returns 1`] = `Number {}`;
+
+exports[`snapshots boxed primitives and carriage returns 2`] = `Boolean {}`;
+
+exports[`snapshots boxed primitives and carriage returns 3`] = `
+"a
+b
+c"
+`;
+
 exports[`snapshots thrown errors 1`] = `"broken"`;

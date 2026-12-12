@@ -41,6 +41,10 @@ hooks.test.ts > first	pass
 hooks.test.ts > inner > second	pass	
 hooks.test.ts > order	pass	
 hooks.test.ts > a failing beforeAll > not run	fail	beforeAll hook failed: setup broke
+hooks.test.ts > afterAll inside a test > registers	pass	
+hooks.test.ts > afterAll inside a test > ran after the body, before afterEach	pass	
+hooks.test.ts > onTestFinished refused in a concurrent test	pass	
+loadfail.test.ts > (load)	fail	Cannot find module './lib/missing.ts' from '/app/loadfail.test.ts' (ERR_MODULE_NOT_FOUND)
 matchers.test.ts > (load)	pass	
 matchers.test.ts > equality > toBe	pass	
 matchers.test.ts > equality > toEqual	pass	
@@ -95,5 +99,8 @@ snapshots.test.ts > (load)	pass
 snapshots.test.ts > snapshots > values	pass	
 snapshots.test.ts > snapshots > collections	pass	
 snapshots.test.ts > snapshots > asymmetric properties	pass	
+snapshots.test.ts > snapshots > boxed primitives and carriage returns	pass	
 snapshots.test.ts > snapshots > thrown errors	pass	
 snapshots.test.ts > snapshots > inline	pass	
+toplevel.test.ts > (load)	fail	top level broke
+toplevel.test.ts > declared before the throw	fail	the file did not load: top level broke

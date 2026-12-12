@@ -14,6 +14,11 @@ describe("snapshots", () => {
   test("asymmetric properties", () => {
     expect({ id: 17, name: "n" }).toMatchSnapshot({ id: expect.any(Number) });
   });
+  test("boxed primitives and carriage returns", () => {
+    expect(new Number(1)).toMatchSnapshot();
+    expect(new Boolean(false)).toMatchSnapshot();
+    expect("a\r\nb\rc").toMatchSnapshot();
+  });
   test("thrown errors", () => {
     expect(() => { throw new Error("broken"); }).toThrowErrorMatchingSnapshot();
   });

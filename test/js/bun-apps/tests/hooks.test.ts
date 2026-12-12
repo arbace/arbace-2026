@@ -21,3 +21,18 @@ describe("a failing beforeAll", () => {
   beforeAll(() => { throw new Error("setup broke"); });
   test("not run", () => {});
 });
+describe("afterAll inside a test", () => {
+  const out: string[] = [];
+  afterEach(() => { out.push("afterEach"); });
+  test("registers", () => {
+    afterAll(() => { out.push("inner afterAll"); });
+    onTestFinished(() => { out.push("onTestFinished"); });
+    out.push("test");
+  });
+  test("ran after the body, before afterEach", () => {
+    expect(out).toEqual(["test", "inner afterAll", "afterEach", "onTestFinished"]);
+  });
+});
+test.concurrent("onTestFinished refused in a concurrent test", () => {
+  expect(() => onTestFinished(() => {})).toThrow("It cannot be called inside a concurrent test");
+});

@@ -95,7 +95,7 @@ function pfv(v, indent, stack, min) {
   if (isError(v)) return "[" + Error.prototype.toString.call(v) + "]";
   if (tag === "RegExp") return String(v);
   if (tag === "Date") return isNaN(v.getTime()) ? "Date { NaN }" : v.toISOString();
-  if (tag === "Symbol" || tag === "Number" || tag === "String" || tag === "Boolean" || tag === "BigInt") {
+  if (tag === "Symbol" || tag === "BigInt") {
     return "[" + tag + ": " + pfv(v.valueOf(), indent, stack, min) + "]";
   }
   if (tag === "WeakMap" || tag === "WeakSet" || tag === "WeakRef") return tag + " {}";
@@ -964,7 +964,7 @@ throwMatcher("toThrowError");
 // the mock matchers
 function mockOf(ctx, received, name, expected = "") {
   if (!isMock(received)) {
-    throw new AssertionError(msg(hdr(name, ctx.isNot, ctx.promise, expected), "Matcher error: received value must be a mock or spy function", "", "Received: " + pr(received)));
+    throw new AssertionError(msg(hdr(name, ctx.isNot, ctx.promise, expected), "Expected value must be a mock function", "Received: " + pr(received)));
   }
   return received.mock;
 }
@@ -1133,7 +1133,7 @@ function mergeProps(v, props) {
 
 function snapshotCheck(received, props, hint, name) {
   if (!current) throw new Error(name + "() is not available outside a test");
-  const s = serialize(received, props, name);
+  const s = serialize(received, props, name).replace(/\r\n?/g, "\n");
   const base = current.snapName + (hint ? ": " + hint : "");
   const n = (current.snapCounts.get(base) || 0) + 1;
   current.snapCounts.set(base, n);
@@ -1186,7 +1186,7 @@ function stripIndent(s) {
 }
 
 function inlineCheck(received, props, snap, name) {
-  const s = serialize(received, props, name);
+  const s = serialize(received, props, name).replace(/\r\n?/g, "\n");
   if (snap === undefined) {
     return { pass: false, message: () => hdr(name, false, "", "") + "\n\nThe inline snapshot is missing: snapshots are never written (--ci)\n" };
   }
@@ -1608,6 +1608,7 @@ function addTest(mods, label, a, b) {
   const scope = collecting || file.root;
   scope.children.push({
     kind: "test", name: labelOf(label), fn, mode, only: mods.only, failing: mods.failing, parent: scope,
+    concurrent: mods.concurrent,
     timeout: opts.timeout, retry: opts.retry || 0, repeats: opts.repeats || 0, args: mods.args,
   });
   if (mods.only) markOnly(scope);
@@ -1629,6 +1630,7 @@ function addDescribe(mods, label, fn) {
   const s = newScope(labelOf(label), parent, mods.mode);
   s.only = mods.only;
   s.failing = mods.failing;
+  s.concurrent = mods.concurrent;
   parent.children.push(s);
   if (mods.only) markOnly(parent);
   if (typeof fn !== "function") {
@@ -1735,15 +1737,15 @@ function defineModifiers(f, mods, make, isTest) {
   lazy("only", { only: true });
   lazy("skip", { mode: "skip" });
   lazy("todo", { mode: mods.mode === "skip" ? "skip" : "todo" });
-  lazy("concurrent", {});
-  lazy("serial", {});
+  lazy("concurrent", { concurrent: true });
+  lazy("serial", { concurrent: false });
   lazy("failing", { failing: true });
   cond("if", c => (c ? {} : { mode: "skip" }));
   cond("skipIf", c => (c ? { mode: "skip" } : {}));
   cond("todoIf", c => (c ? { mode: mods.mode === "skip" ? "skip" : "todo" } : {}));
   cond("failingIf", c => (c ? { failing: true } : {}));
-  cond("concurrentIf", () => ({}));
-  cond("serialIf", () => ({}));
+  cond("concurrentIf", c => (c ? { concurrent: true } : {}));
+  cond("serialIf", c => (c ? { concurrent: false } : {}));
   Object.defineProperty(f, "each", {
     value: table => {
       if (!Array.isArray(table) && !(isObj(table) && typeof table[Symbol.iterator] === "function")) {
@@ -1767,6 +1769,11 @@ function hook(kind) {
     if (!file) throw new Error("bun:test: " + kind + "() called outside a test file's run");
     const timeout = typeof opts === "number" ? opts : opts && opts.timeout;
     if (current && !collecting) {
+      // afterAll inside a test runs when the test's body ends, before its afterEach hooks (Bun 1.4.5's order)
+      if (kind === "afterAll") {
+        current.afterBody.push(fn);
+        return;
+      }
       throw new Error("Cannot call " + kind + "() inside a test. Call it outside the test instead.");
     }
     (collecting || file.root).hooks[kind].push({ fn, timeout });
@@ -1779,6 +1786,9 @@ const afterAll = hook("afterAll");
 
 function onTestFinished(fn) {
   if (!current) throw new Error("onTestFinished() must be called inside a test");
+  if (current.concurrent) {
+    throw new Error("Cannot call onTestFinished() here. It cannot be called inside a concurrent test. Use test.serial or remove test.concurrent.");
+  }
   current.finished.push(fn);
 }
 
@@ -1967,10 +1977,16 @@ async function runTest(t, failure) {
 }
 
 // runOnce is one run of a test with its hooks: its first error, else undefined
+// isConcurrent: the test or its nearest scope that says so is concurrent (run in order all the same, on one agent)
+function isConcurrent(t) {
+  for (let n = t; n; n = n.parent) if (n.concurrent !== undefined) return n.concurrent;
+  return false;
+}
+
 async function runOnce(t, path) {
   const rec = {
     fullName: path.join(" "), snapName: path.join(" "), assertions: 0, expectAssertions: undefined, hasAssertions: false,
-    finished: [], snapCounts: new Map(), errors: [],
+    finished: [], afterBody: [], snapCounts: new Map(), errors: [], concurrent: isConcurrent(t),
   };
   current = rec;
   let err;
@@ -1980,6 +1996,13 @@ async function runOnce(t, path) {
     await call(t.fn, [], ms, "this test");
   } catch (e) {
     err = e;
+  }
+  for (const f of rec.afterBody) {
+    try {
+      await call(f, [], ms, "afterAll hook");
+    } catch (e) {
+      if (err === undefined) err = e;
+    }
   }
   try {
     await runHooks(eachHooks(t, "afterEach"), "afterEach hook");
