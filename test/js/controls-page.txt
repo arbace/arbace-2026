@@ -1,0 +1,14 @@
+# The page world's negative controls (doc/js/SPEC.md §16.2-§16.3; JS7.1; GTS81 (a)), wai's format: ID SUBJECT MODE [ARG...],
+# each judged by arbace.js.page by its own judge. `shift K`: the subject's recording judged frame N's statement against its
+# frame N+K, which must fail; `input FILE`: the subject run with another input script of its expected/ directory, judged by its
+# own statements, which must fail; `drop KIND.MEMBER`: the subject run with that member left out of the fakes' table (its call
+# records UNKNOWN), which must fail; `digit F K I`: the statement of frame F's write K with its I-th float's last digit raised by
+# one, which must fail; `vs OTHER`: the subject's run judged by OTHER's statements, which must fail. A `_check/` line (`self`,
+# the subject's own judgment) must pass.
+_control/scene-shift scene shift 1
+_control/scene-no-input scene input input-none.txt
+_control/scene-drop-setVertexBuffer scene drop GPURenderPassEncoder.setVertexBuffer
+_control/scene-digit scene digit 30 0 2
+_control/heads-vs-tiny heads vs tiny
+_check/scene scene self
+_check/heads heads self

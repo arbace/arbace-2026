@@ -1,0 +1,195 @@
+(ns arbace.js.page
+  "The page world's judge (doc/js/SPEC.md §16.3; JS7.1): a page build's app run by `jsi page` on the page world, judged by its
+  authors' statements in test/js/web/APP/expected/: the run's status 0 and nothing on standard error; its console
+  (standard output) byte for byte want.out; and when the app states frames (frames.edn, the format of
+  test/wasm/js/scene/expected/frames.edn: :frames, :input, :expect [{:frame N :writes [[K [F ...]] ...]} ...]), the recording
+  (jsi page --record, waidriver gojs's FRAMES.EDN format) has frame 0 and :frames frames, no UNKNOWN line (a member the page
+  reached that the world's table lacks), each stated frame's K-th queue.writeBuffer's first float32s within 1e-5 of the
+  statement, then each frame's digest (the SHA-256 of its lines) equal to digests.edn's (a run's, written by --record).
+
+    check WORK RESULTS CLASSES CONTROLS MODE
+            WORK/plan.tsv's lines ID<TAB>APP<TAB>RUN<TAB>MODE<TAB>ARG: a row (MODE self) or a control of CONTROLS (test/js/
+            controls-page.txt, `ID SUBJECT MODE [ARG...]`): self (the run judged by its app's statements), shift K (frame N's
+            statement judged against the recording's frame N+K), vs OTHER (judged by OTHER's want.out and frames), digit F K I
+            (the statement of frame F's write K with its I-th float's last digit raised by one, modulo 10), input FILE and drop
+            KIND.MEMBER (the run with another input script, or without a member of the table, judged by the app's own
+            statements); RUN the run's directory under WORK (status, out, err, frames.edn). A _control/ line must judge :fail,
+            a _check/ line :pass. The rows [page/APP RESULT REASON] sorted into WORK/results.edn, every one not :pass in a class
+            of CLASSES; MODE record: RESULTS and each app's digests.edn written from a run whose every statement holds, check:
+            held to RESULTS and the digests.
+
+  No engine: the statements are the apps' own, jsi's runs the only runs."
+  (:require [arbace.string :as str]))
+
+(set! *warn-on-reflection* true)
+
+(defn- slurp-text ^String [^String path]
+  (String. (java.nio.file.Files/readAllBytes (.toPath (java.io.File. path))) java.nio.charset.StandardCharsets/UTF_8))
+
+(defn- spit-text [^String path ^String s]
+  (let [f (java.io.File. path)] (when-let [d (.getParentFile f)] (.mkdirs d))
+    (with-open [o (java.io.FileOutputStream. f)] (.write o (.getBytes s java.nio.charset.StandardCharsets/UTF_8)))))
+
+(defn- exists? [^String path] (.exists (java.io.File. path)))
+
+(defn- lines-of [path] (remove #(or (= "" (str/trim %)) (.startsWith ^String (str/trim %) "#")) (str/split-lines (slurp-text path))))
+
+(defn- floats-of [line]
+  (when-let [m (re-find #"f32\[([^\]]*)\]" line)]
+    (mapv #(Double/parseDouble %) (remove empty? (str/split (second m) #" ")))))
+
+(defn- writes [frame] (vec (filter #(str/includes? % ".writeBuffer(") (:lines frame))))
+
+(defn- first-diff-line [^String a ^String b]
+  (let [as (str/split-lines a) bs (str/split-lines b)]
+    (inc (or (first (for [i (range (max (count as) (count bs))) :when (not= (get as i) (get bs i))] i)) (count as)))))
+
+(defn- raise-digit
+  "the decimal text of x with its last digit raised by one modulo 10"
+  [x]
+  (let [^String s (let [t (str (double x))] (if (.endsWith t ".0") (subs t 0 (- (count t) 2)) t))
+        c (.charAt s (dec (count s)))]
+    (Double/parseDouble (str (subs s 0 (dec (count s))) (char (+ 48 (mod (inc (- (int c) 48)) 10)))))))
+
+(defn frames-problems
+  "the recording against the statement (exp, frames.edn read) and the digests (a map frame -> SHA-256, nil: not judged);
+  shift: frame N's statement judged against the recording's frame N+shift"
+  [rec exp digests shift]
+  (let [by (into {} (map (fn [f] [(:frame f) f]) rec))
+        ps (atom [])
+        fail! (fn [s] (swap! ps conj s))]
+    (when (not= (count rec) (inc (:frames exp)))
+      (fail! (str "the recording has " (count rec) " frames, the statement " (inc (:frames exp)) " (frame 0 and " (:frames exp) ")")))
+    (doseq [f rec l (:lines f) :when (.startsWith ^String l "UNKNOWN ")]
+      (fail! (str "frame " (:frame f) ": " l)))
+    (doseq [{:keys [frame] ws :writes} (:expect exp)]
+      (let [f (by (+ frame shift))]
+        (if-not f
+          (fail! (str "frame " frame ": not recorded"))
+          (let [fw (writes f)]
+            (doseq [[k want] ws]
+              (let [got (some-> (get fw k) floats-of)]
+                (cond
+                  (nil? got) (fail! (str "frame " frame ": no write " k " with floats"))
+                  (< (count got) (count want)) (fail! (str "frame " frame ": write " k " has " (count got) " floats, " (count want) " stated"))
+                  :else (doseq [i (range (count want))]
+                          (when (> (Math/abs (- (double (nth got i)) (double (nth want i)))) 1e-5)
+                            (fail! (str "frame " frame ": write " k " float " i ": " (nth got i) ", stated " (nth want i))))))))))))
+    (when digests
+      (when (empty? digests) (fail! "no digests recorded"))
+      (doseq [[n d] (sort digests)]
+        (let [f (by (+ n shift))]
+          (when (not= d (:digest f))
+            (fail! (str "frame " n ": digest " (:digest f) ", recorded " d))))))
+    @ps))
+
+(defn- expected-dir [app] (str "test/js/web/" app "/expected"))
+
+(defn judge
+  "a run's verdict [RESULT REASON] by an app's statements: app names the statements (test/js/web/APP/expected/), run the
+  run's directory; opts :shift, :digit [F K I], :record (the digests not judged)"
+  [app run opts]
+  (let [ed (expected-dir app)
+        st (str/trim (slurp-text (str run "/status")))
+        err (slurp-text (str run "/err"))
+        out (slurp-text (str run "/out"))
+        want (slurp-text (str ed "/want.out"))
+        fpath (str ed "/frames.edn")]
+    (cond
+      (not= st "0") [:fail (str "status " st ": " (first (str/split-lines (str err " "))))]
+      (seq err) [:fail (str "standard error not empty: " (first (str/split-lines err)))]
+      (not= out want) [:fail (str "the console differs from want.out at line " (first-diff-line out want))]
+      (not (exists? fpath)) [:pass ""]
+      :else
+      (let [exp (read-string (slurp-text fpath))
+            exp (if-let [[f k i] (:digit opts)]
+                  (update exp :expect (fn [es] (mapv (fn [e] (if (= (:frame e) f)
+                                                               (update e :writes (fn [ws] (mapv (fn [[kk fs]] (if (= kk k) [kk (update fs i raise-digit)] [kk fs])) ws)))
+                                                               e)) es)))
+                  exp)
+            rp (str run "/frames.edn")
+            rec (if (exists? rp) (read-string (slurp-text rp)) [])
+            dp (str ed "/digests.edn")
+            digests (when-not (:record opts) (if (exists? dp) (read-string (slurp-text dp)) {}))
+            ps (frames-problems rec exp digests (or (:shift opts) 0))]
+        (if (empty? ps) [:pass ""] [:fail (str "frames: " (first ps) (when (next ps) (str " (" (count ps) " problems)")))])))))
+
+(defn- digests-text [app rec]
+  (str ";; the frames' digests of test/js/web/" app "'s run on jsi's page world (bin/jsi page --check --record; doc/js/SPEC.md §16.3):\n"
+       ";; each frame's recorded lines' SHA-256, frame 0 the setup's. Written from a run that meets expected/frames.edn's statements;\n"
+       ";; read by arbace.js.page. Read with the Clojure reader.\n"
+       "{\n" (apply str (for [f rec] (str " " (:frame f) " " (pr-str (:digest f)) "\n"))) "}\n"))
+
+(defn- classes-of [path]
+  (vec (for [c (read-string (slurp-text path))] (assoc c :match (let [m (:match c)] (if (sequential? m) (vec m) [m]))))))
+
+(defn- class-of [classes [_ result reason]]
+  (when (not= result :pass)
+    (some (fn [c] (when (some #(re-find % (str reason)) (:match c)) (:id c))) classes)))
+
+(defn- results-text [rows]
+  (str ";; The page world's record (doc/js/SPEC.md §16.3; JS7.1, queue 663): one row a page build's app run by `jsi page` on jsi's\n"
+       ";; page world, [page/APP RESULT REASON], judged by arbace.js.page by the app's own statements (test/js/web/APP/expected/:\n"
+       ";; want.out, and frames.edn's stated writes and digests.edn's digests when the app has frames). Every row not :pass is in a\n"
+       ";; class of test/js/divergences-page.edn; the negative controls are test/js/controls-page.txt's. Written by\n"
+       ";; `bin/jsi page --check --record`. Read with the Clojure reader.\n"
+       ";; (verdict own)\n"
+       "[\n" (apply str (for [r rows] (str (pr-str r) "\n"))) "]\n"))
+
+(defn check [work results-path classes-path controls-path mode]
+  (let [record (= mode "record")
+        plan (vec (for [^String l (str/split-lines (slurp-text (str work "/plan.tsv"))) :when (not= "" l)] (vec (.split l "\t" -1))))
+        verdict (fn [[id app run m arg]]
+                  (let [rd (str work "/" run)
+                        [a b c] (str/split (str arg) #" ")]
+                    (case m
+                      ("self" "input" "drop") (judge app rd {:record record})
+                      "shift" (judge app rd {:record record :shift (Long/parseLong a)})
+                      "vs" (judge a rd {:record record})
+                      "digit" (judge app rd {:record record :digit [(Long/parseLong a) (Long/parseLong b) (Long/parseLong c)]})
+                      [:none (str "unknown mode " m)])))
+        rows (vec (sort-by first (for [p plan :when (.startsWith ^String (first p) "page/")] (into [(first p)] (verdict p)))))
+        ctl (vec (for [p plan :when (not (.startsWith ^String (first p) "page/"))]
+                   (let [id (first p) want (if (.startsWith ^String id "_check/") :pass :fail) [v reason] (verdict p)]
+                     [id (= v want) (str (nth p 1) " " (nth p 3) (when (seq (nth p 4)) (str " " (nth p 4))) " judged " (name v)
+                                         (when (seq reason) (str ": " reason)) ", must " (name want))])))
+        classes (classes-of classes-path)
+        unclassed (vec (for [r rows :when (and (not= :pass (second r)) (nil? (class-of classes r)))] r))
+        ctl-bad (remove second ctl)
+        nctl (count (filter #(.startsWith ^String (first %) "_control/") ctl))
+        planned-ctl (count (lines-of controls-path))
+        ok (and (empty? unclassed) (empty? ctl-bad) (pos? nctl) (= planned-ctl (count ctl)))
+        summary {:rows (count rows) :pass (count (filter #(= :pass (second %)) rows))
+                 :fail (count (filter #(= :fail (second %)) rows)) :controls (count ctl) :controls-held (count (filter second ctl))}
+        text (results-text rows)]
+    (spit-text (str work "/results.edn") text)
+    (doseq [r rows :when (not= :pass (second r))] (println (str "jsi page: " (first r) " " (name (second r)) ": " (nth r 2))))
+    (doseq [r unclassed] (println (str "jsi page: UNCLASSED " (first r))))
+    (doseq [[id held reason] ctl] (println (str "jsi page: " (if held "held" "BROKEN") " " id ": " reason)))
+    (when (not= planned-ctl (count ctl)) (println (str "jsi page: " planned-ctl " controls listed, " (count ctl) " judged")))
+    (println (str "jsi page: " (pr-str summary)))
+    (cond
+      record
+      (if (and ok (every? #(= :pass (second %)) rows))
+        (do (doseq [p plan :when (and (.startsWith ^String (first p) "page/") (exists? (str (expected-dir (nth p 1)) "/frames.edn")))]
+              (let [rec (read-string (slurp-text (str work "/" (nth p 2) "/frames.edn")))]
+                (spit-text (str (expected-dir (nth p 1)) "/digests.edn") (digests-text (nth p 1) rec))
+                (println (str "jsi page: recorded " (count rec) " digests into " (expected-dir (nth p 1)) "/digests.edn"))))
+            (spit-text results-path text)
+            (println (str "jsi page: recorded " results-path)))
+        (do (println "jsi page: not recorded: the check fails") (System/exit 1)))
+      (not ok) (System/exit 1)
+      (not (exists? results-path)) (do (println (str "jsi page: no record " results-path " (--record writes it)")) (System/exit 1))
+      :else
+      (let [want (read-string (slurp-text results-path))]
+        (when (not= want rows)
+          (let [w (into {} (map (juxt first identity) want)) g (into {} (map (juxt first identity) rows))]
+            (doseq [id (sort (distinct (concat (keys w) (keys g)))) :when (not= (w id) (g id))]
+              (println (str "jsi page: differs from the record: " (pr-str (w id)) " now " (pr-str (g id))))))
+          (System/exit 1))))
+    (System/exit 0)))
+
+(defn -main [verb & args]
+  (case verb
+    "check" (apply check args)
+    (do (println (str "arbace.js.page: unknown verb " verb)) (System/exit 2))))

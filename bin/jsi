@@ -40,6 +40,12 @@
 #   bin/jsi aot-own [--work DIR]               JS9.2: jsi's own run cases and QuickJS's four tests built by js2g into one AOT
 #                                              program and run, none on the machine, with test/js/controls-aot.txt's own lines
 #                                              (bin/lib/jsi/aot.bash)
+#   bin/jsi page APP|PAGE [OPTION...]       JS7.1: a page build's app (test/js/web/APP, built by bin/js page first) or a page build run
+#                                              headless on jsi's page world (go/arbace/js/page; jsi page's options --frames N,
+#                                              --input FILE, --record FILE, --search S, --entry PATH, --drop KIND.MEMBER)
+#   bin/jsi page --check [--record] [--work DIR]
+#                                              JS7.1: test/js/web's apps run and judged by their statements (expected/), with
+#                                              test/js/controls-page.txt, against test/js/page-results.edn (bin/lib/jsi/page.bash)
 #   bin/jsi ucd gen|check [--work DIR]         String's Unicode data and RegExp's property tables from jdk26u's UCD 17.0.0 and the
 #                                              four files test/js/ucd.edn pins, made or checked (bin/lib/jsi/ucd.bash)
 #   bin/jsi ucd fetch|pins                     the four files fetched by their pins (the network), or checked against them
@@ -65,6 +71,8 @@ case $verb in
              . "$root/bin/lib/jsi/check.bash"; jsi_check_main "$verb" "$@" ;;
   js2g|aot-own) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
              . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/aot.bash"; jsi_aot_main "$verb" "$@" ;;
+  page) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
+        . "$root/bin/lib/jsi/page.bash"; jsi_page_main "$@" ;;
   ucd) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/ucd.bash" "$@" ;;
   ""|-h|--help|help) usage; exit 2 ;;
   *) echo "jsi: unknown verb $verb" >&2; usage >&2; exit 2 ;;

@@ -1,0 +1,11 @@
+;; The page world's record (doc/js/SPEC.md §16.3; JS7.1, queue 663): one row a page build's app run by `jsi page` on jsi's
+;; page world, [page/APP RESULT REASON], judged by arbace.js.page by the app's own statements (test/js/web/APP/expected/:
+;; want.out, and frames.edn's stated writes and digests.edn's digests when the app has frames). Every row not :pass is in a
+;; class of test/js/divergences-page.edn; the negative controls are test/js/controls-page.txt's. Written by
+;; `bin/jsi page --check --record`. Read with the Clojure reader.
+;; (verdict own)
+[
+["page/heads" :pass ""]
+["page/scene" :pass ""]
+["page/tiny" :pass ""]
+]
