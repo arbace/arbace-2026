@@ -1,18 +1,56 @@
 // node:fs (doc/js/SPEC.md §17.2's JS10.4) as Node's documentation states it (fs.md): the synchronous, callback and
 // promise forms over the host's mounts (the native, node_fs.go: a write only to a read-write mount, EROFS on a
-// read-only one; a path outside the mounts EACCES), Stats and Dirent, the descriptors, the constants, and the streams
+// read-only one; a path outside the mounts ENOENT, the sandbox is absent there: JSS82 (a)), Stats and Dirent, the descriptors, the constants, and the streams
 // createReadStream and createWriteStream over node:stream. A callback runs after the operation, at the loop's next turn
 // (setImmediate's). fs.watch, watchFile and the descriptors' vectored I/O are refused by name. Arbace's own, from the
 // documentation.
-import n from "arbace:native/fs";
+import n0 from "arbace:native/fs";
 import bn from "arbace:native/buffer";
 import { Buffer } from "node:buffer";
 import { argType, argValue, nodeError, validateFunction, validateBoolean, validateInteger, outOfRange, AbortError } from "arbace:layer/internal/errors";
 import { EventEmitter } from "node:events";
 import { normalizeEncoding } from "arbace:layer/internal/encoding";
 import { Glob } from "arbace:layer/bun/glob";
+import { inspect } from "arbace:layer/internal/inspect";
 
 const g: any = globalThis;
+
+// An error's path is the path as the caller gave it (Node's), not the guest's absolute one the native names it by: the natives
+// are called through wrappers that put the given text back into the error's message, path and dest.
+function resolveGiven(s: string): string {
+  const parts: string[] = [];
+  for (const c of (s.startsWith("/") ? s : n0.cwd() + "/" + s).split("/")) {
+    if (c === "" || c === ".") continue;
+    if (c === "..") parts.pop();
+    else parts.push(c);
+  }
+  return "/" + parts.join("/");
+}
+function withGivenPath(e: any, args: any[]): any {
+  if (!e || typeof e.message !== "string" || typeof e.path !== "string") return e;
+  const strs = args.filter((a: any) => typeof a === "string" && a !== "");
+  for (const field of ["path", "dest"]) {
+    const guest = e[field];
+    if (typeof guest !== "string") continue;
+    const given = strs.find((a: string) => a !== guest && resolveGiven(a) === guest);
+    if (given !== undefined) {
+      e.message = e.message.split("'" + guest + "'").join("'" + given + "'");
+      e[field] = given;
+    }
+  }
+  return e;
+}
+const n: any = {};
+for (const k of Object.getOwnPropertyNames(n0)) {
+  const f = n0[k];
+  n[k] = typeof f !== "function" ? f : function (...a: any[]) {
+    try {
+      return f(...a);
+    } catch (e: any) {
+      throw withGivenPath(e, a);
+    }
+  };
+}
 
 export const constants = Object.freeze({
   F_OK: 0, R_OK: 4, W_OK: 2, X_OK: 1,
@@ -50,7 +88,9 @@ function optionsOf(o: any, def: any): any {
   if (typeof o === "string") return { ...def, encoding: o };
   if (typeof o === "function") return def;
   if (typeof o !== "object") throw argType("options", "of type string or an instance of Object", o);
-  return { ...def, ...o };
+  const r = { ...def, ...o };
+  for (const k of Object.keys(def)) if (r[k] === undefined || (r[k] === null && (k === "flag" || k === "mode"))) r[k] = def[k];
+  return r;
 }
 
 function encodingOf(enc: any): string | null {
@@ -76,6 +116,7 @@ function nameAs(s: string, enc: string | null): any {
 function bytesOf(data: any, enc?: any, name = "data"): Uint8Array {
   if (typeof data === "string") return Buffer.from(data, encodingOf(enc) ?? "utf8");
   if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  if (data instanceof ArrayBuffer || (typeof SharedArrayBuffer !== "undefined" && data instanceof SharedArrayBuffer)) return new Uint8Array(data);
   throw argType(name, "of type string or an instance of Buffer, TypedArray, or DataView", data);
 }
 
@@ -83,9 +124,13 @@ function modeOf(m: any, def: number): number {
   if (m === undefined || m === null) return def;
   if (typeof m === "string") {
     if (!/^[0-7]+$/.test(m)) throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "The argument 'mode' must be a 32-bit unsigned integer or an octal string. Received '" + m + "'");
-    return parseInt(m, 8);
+    const v = parseInt(m, 8);
+    if (v > 4294967295) throw outOfRange("mode", ">= 0 && <= 4294967295", v);
+    return v;
   }
   if (typeof m !== "number") throw argType("mode", "of type number", m);
+  if (!Number.isInteger(m)) throw nodeError(RangeError, "ERR_OUT_OF_RANGE", 'The value of "mode" is out of range. It must be an integer. Received ' + m);
+  if (m < 0 || m > 4294967295) throw outOfRange("mode", ">= 0 && <= 4294967295", m);
   return m;
 }
 
@@ -238,6 +283,7 @@ export function fstatSync(fd: number, options?: any): any {
 export function readFileSync(p: any, options?: any): any {
   const o = optionsOf(options, { flag: "r" });
   const enc = encodingOf(o.encoding);
+  if (typeof o.flag !== "number") flagsOf(o.flag);
   let b: any;
   if (isFd(p)) {
     const chunks: any[] = [];
@@ -260,8 +306,9 @@ function writeAll(fd: number, b: Uint8Array): void {
 export function writeFileSync(p: any, data: any, options?: any): void {
   const o = optionsOf(options, { encoding: "utf8", mode: 0o666, flag: "w" });
   const b = bytesOf(data, o.encoding);
-  if (isFd(p)) return writeAll(p, b);
   const fl = o.flag;
+  if (typeof fl !== "number") flagsOf(fl);
+  if (isFd(p)) return writeAll(p, b);
   if (fl === "w" || fl === "a" || fl === "wx" || fl === "xw" || fl === "ax" || fl === "xa") {
     n.writeFile(pathOf(p), b, fl, modeOf(o.mode, 0o666));
     return;
@@ -301,7 +348,9 @@ export function readdirSync(p: any, options?: any): any[] {
 
 export function mkdirSync(p: any, options?: any): any {
   const o = typeof options === "number" || typeof options === "string" ? { mode: options } : options ?? {};
-  if (o.recursive !== undefined) validateBoolean(o.recursive, "options.recursive");
+  if (o.recursive !== undefined && typeof o.recursive !== "boolean") {
+    throw nodeError(TypeError, "ERR_INVALID_ARG_TYPE", 'The "recursive" property must be of type boolean, got ' + typeof o.recursive);
+  }
   const r = n.mkdir(pathOf(p), !!o.recursive, modeOf(o.mode, 0o777));
   return o.recursive ? r : undefined;
 }
@@ -462,20 +511,25 @@ export const lchmodSync = undefined;
 export function chownSync(p: any, _uid: number, _gid: number): void {
   n.access(pathOf(p), F_OK);
 }
-export const lchownSync = chownSync;
+export function lchownSync(p: any, _uid: number, _gid: number): void {
+  n.stat(pathOf(p), false);
+}
 
 export function truncateSync(p: any, len = 0): void {
+  validateInteger(len, "len");
+  if (len < 0) len = 0;
   if (isFd(p)) return n.ftruncate(p, len);
   n.truncate(pathOf(p), len);
 }
 
 export function ftruncateSync(fd: number, len = 0): void {
-  n.ftruncate(fd, len);
+  validateInteger(len, "len");
+  n.ftruncate(fd, len < 0 ? 0 : len);
 }
 
 function timeOf(t: any, name: string): number {
   if (t instanceof Date) return t.getTime();
-  if (typeof t === "number") return t * 1000;
+  if (typeof t === "number") return !Number.isFinite(t) || t < 0 ? Date.now() : t * 1000;
   if (typeof t === "string" && t !== "" && !Number.isNaN(Number(t))) return Number(t) * 1000;
   throw argType(name, "of type number or an instance of Date", t);
 }
@@ -483,10 +537,29 @@ function timeOf(t: any, name: string): number {
 export function utimesSync(p: any, atime: any, mtime: any): void {
   n.utimes(pathOf(p), timeOf(atime, "atime"), timeOf(mtime, "mtime"));
 }
-export const lutimesSync = utimesSync;
+
+// the operation's name in an error (Node's: lutime, futime), the native's being the one it was written for
+function named(e: any, from: string, to: string): any {
+  if (e && e.syscall === from) {
+    e.syscall = to;
+    if (typeof e.message === "string") e.message = e.message.replace(", " + from, ", " + to);
+  }
+  return e;
+}
+export function lutimesSync(p: any, atime: any, mtime: any): void {
+  try {
+    utimesSync(p, atime, mtime);
+  } catch (e: any) {
+    throw named(e, "utime", "lutime");
+  }
+}
 
 export function futimesSync(fd: number, atime: any, mtime: any): void {
-  n.utimes(n.fdPath(fd), timeOf(atime, "atime"), timeOf(mtime, "mtime"));
+  try {
+    n.utimes(n.fdPath(fd), timeOf(atime, "atime"), timeOf(mtime, "mtime"));
+  } catch (e: any) {
+    throw named(named(e, "fstat", "futime"), "utime", "futime");
+  }
 }
 
 export function mkdtempSync(prefix: any, options?: any): any {
@@ -538,22 +611,27 @@ export async function openAsBlob(p: any, options?: any): Promise<any> {
 
 const numericFlags: any = { 0: "r", 2: "r+", 577: "w", 705: "wx", 578: "w+", 706: "wx+", 1089: "a", 1217: "ax", 1090: "a+", 1218: "ax+" };
 
+function numericFlagOf(f: number): void {
+  if (!Number.isInteger(f)) throw nodeError(RangeError, "ERR_OUT_OF_RANGE", 'The value of "flags" is out of range. It must be an integer. Received ' + f);
+  if (f < -2147483648 || f > 4294967295) throw outOfRange("flags", ">= -2147483648 && <= 4294967295", f);
+}
 function flagsOf(f: any): string {
   if (f === undefined || f === null) return "r";
   if (typeof f === "number") {
+    numericFlagOf(f);
     const s = numericFlags[f];
     if (s === undefined) throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "The argument 'flags' is invalid. Received " + f);
     return s;
   }
-  if (!/^(r|rs|sr|r\+|rs\+|sr\+|w|wx|xw|w\+|wx\+|xw\+|a|ax|xa|as|sa|a\+|ax\+|xa\+|as\+|sa\+)$/.test(f)) {
-    throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "The argument 'flags' is invalid. Received '" + f + "'");
+  if (typeof f !== "string" || !/^(r|rs|sr|r\+|rs\+|sr\+|w|wx|xw|w\+|wx\+|xw\+|a|ax|xa|as|sa|a\+|ax\+|xa\+|as\+|sa\+)$/.test(f)) {
+    throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "The argument 'flags' is invalid. Received " + inspect(f));
   }
   return f;
 }
 
 export function openSync(p: any, flags?: any, mode?: any): number {
   if (typeof flags === "number") {
-    if (!Number.isInteger(flags)) throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "The argument 'flags' is invalid. Received " + flags);
+    numericFlagOf(flags);
     return n.open(pathOf(p), "r", modeOf(mode, 0o666), flags + 1);
   }
   return n.open(pathOf(p), flagsOf(flags), modeOf(mode, 0o666));
@@ -643,7 +721,7 @@ export function writeSync(fd: number, data: any, a?: any, b?: any, c?: any): num
   let bytes: Uint8Array, pos: any;
   if (typeof data === "string") {
     pos = a;
-    bytes = Buffer.from(data, b ?? "utf8");
+    bytes = Buffer.from(data, b === undefined || b === null || b === "buffer" ? "utf8" : b);
   } else {
     validateBuffer(data, "buffer");
     let offset = a, length = b;
@@ -661,9 +739,27 @@ export function writeSync(fd: number, data: any, a?: any, b?: any, c?: any): num
 }
 
 export function fsyncSync(fd: number): void {
-  n.fstat(fd);
+  try {
+    n.fstat(fd);
+  } catch (e: any) {
+    if (e && e.code === "EBADF") {
+      e.fd = fd;
+      e.syscall = "fsync";
+    }
+    throw e;
+  }
 }
-export const fdatasyncSync = fsyncSync;
+export function fdatasyncSync(fd: number): void {
+  try {
+    fsyncSync(fd);
+  } catch (e: any) {
+    if (e && e.syscall === "fsync") {
+      e.syscall = "fdatasync";
+      if (typeof e.message === "string") e.message = "EBADF: bad file descriptor, fdatasync";
+    }
+    throw e;
+  }
+}
 
 export function opendirSync(p: any, options?: any): any {
   const o = optionsOf(options, { encoding: "utf8" });
@@ -812,11 +908,11 @@ export const readlink = callbackForm(readlinkSync, 2);
 export const symlink = callbackForm(symlinkSync, 3);
 export const chmod = callbackForm(chmodSync, 2);
 export const chown = callbackForm(chownSync, 3);
-export const lchown = chown;
+export const lchown = callbackForm(lchownSync, 3);
 export const truncate = callbackForm(truncateSync, 2);
 export const ftruncate = callbackForm(ftruncateSync, 2);
 export const utimes = callbackForm(utimesSync, 3);
-export const lutimes = utimes;
+export const lutimes = callbackForm(lutimesSync, 3);
 export const futimes = callbackForm(futimesSync, 3);
 export const mkdtemp = callbackForm(mkdtempSync, 2);
 export const open = callbackForm(openSync, 3);
@@ -825,7 +921,7 @@ export const close = function (fd: number, cb?: any) {
   return callbackForm(closeSync, 1)(fd, cb);
 };
 export const fsync = callbackForm(fsyncSync, 1);
-export const fdatasync = fsync;
+export const fdatasync = callbackForm(fdatasyncSync, 1);
 export const opendir = callbackForm(opendirSync, 2, undefined, "callback");
 
 export function exists(p: any, cb: any): void {
@@ -833,6 +929,13 @@ export function exists(p: any, cb: any): void {
   const r = existsSync(p);
   later(() => cb(r));
 }
+// util.promisify(fs.exists) resolves with the boolean (the callback has no error argument), as fs.read and fs.write
+// resolve with an object of their results
+const promisifyCustom = Symbol.for("nodejs.util.promisify.custom");
+Object.defineProperty(exists, promisifyCustom, {
+  value: (p: any) => new Promise(resolve => exists(p, resolve)),
+  configurable: true,
+});
 
 export function read(fd: number, buffer: any, offset?: any, length?: any, position?: any, cb?: any): void {
   const args = [...arguments];
@@ -853,11 +956,15 @@ export function read(fd: number, buffer: any, offset?: any, length?: any, positi
     k = (readSync as any)(...args);
   } catch (e: any) {
     if (syncCodes.has(e?.code)) throw e;
-    later(() => cb(e));
+    later(() => cb(e, 0, buf));
     return;
   }
   later(() => cb(null, k, buf));
 }
+Object.defineProperty(read, promisifyCustom, {
+  value: (...a: any[]) => new Promise((resolve, reject) => (read as any)(...a, (e: any, bytesRead: number, buffer: any) => (e ? reject(e) : resolve({ bytesRead, buffer })))),
+  configurable: true,
+});
 
 export function write(fd: number, data: any, ...rest: any[]): void {
   const cb = rest.pop();
@@ -867,11 +974,15 @@ export function write(fd: number, data: any, ...rest: any[]): void {
     k = writeSync(fd, data, ...rest);
   } catch (e: any) {
     if (syncCodes.has(e?.code)) throw e;
-    later(() => cb(e));
+    later(() => cb(e, 0, data));
     return;
   }
   later(() => cb(null, k, data));
 }
+Object.defineProperty(write, promisifyCustom, {
+  value: (...a: any[]) => new Promise((resolve, reject) => (write as any)(...a, (e: any, bytesWritten: number, buffer: any) => (e ? reject(e) : resolve({ bytesWritten, buffer })))),
+  configurable: true,
+});
 
 function vectorForm(sync: (fd: number, buffers: any, position?: any) => number, name: string): any {
   return function (fd: number, buffers: any, position?: any, cb?: any): void {
@@ -887,7 +998,7 @@ function vectorForm(sync: (fd: number, buffers: any, position?: any) => number, 
       k = sync(fd, buffers, position);
     } catch (e: any) {
       if (e && e.syscall === "read" || e?.syscall === "write") e.syscall = name;
-      later(() => cb(e));
+      later(() => cb(e, 0, buffers));
       return;
     }
     later(() => cb(null, k, buffers));
@@ -933,7 +1044,29 @@ export class FileHandle extends EventEmitter {
   async appendFile(data: any, options?: any): Promise<void> {
     return this.writeFile(data, options);
   }
+  #live(sys: string): number {
+    if (this.fd < 0) {
+      const e: any = new Error("EBADF: bad file descriptor, " + sys);
+      e.errno = -9;
+      e.code = "EBADF";
+      e.syscall = sys;
+      throw e;
+    }
+    return this.fd;
+  }
+  readableWebStream(_options?: any): any {
+    const fh = this;
+    return new (globalThis as any).ReadableStream({
+      async pull(c: any) {
+        const b = Buffer.alloc(65536);
+        const k = readSync(fh.#live("read"), b, 0, b.length, null);
+        if (k === 0) c.close();
+        else c.enqueue(new Uint8Array(b.buffer, b.byteOffset, k).slice());
+      },
+    });
+  }
   async read(buffer?: any, offset?: any, length?: any, position?: any): Promise<any> {
+    this.#live("read");
     if (buffer === undefined || (buffer !== null && typeof buffer === "object" && !ArrayBuffer.isView(buffer))) {
       const o = buffer ?? {};
       buffer = o.buffer ?? Buffer.alloc(16384);
@@ -945,6 +1078,7 @@ export class FileHandle extends EventEmitter {
     return { bytesRead, buffer };
   }
   async write(data: any, a?: any, b?: any, c?: any): Promise<any> {
+    this.#live("write");
     const bytesWritten = writeSync(this.fd, data, a, b, c);
     return { bytesWritten, buffer: data };
   }
@@ -1223,6 +1357,9 @@ Object.defineProperty(globPromise, "name", { value: "glob" });
 export const promises: any = {
   glob: globPromise,
   access: promiseForm(accessSync),
+  exists: async (p: any) => existsSync(p),
+  fsync: promiseForm(fsyncSync),
+  fdatasync: promiseForm(fdatasyncSync),
   stat: promiseForm(statSync),
   lstat: promiseForm(lstatSync),
   readFile: async (p: any, options?: any) => {
@@ -1250,10 +1387,10 @@ export const promises: any = {
   chmod: promiseForm(chmodSync),
   lchmod: undefined,
   chown: promiseForm(chownSync),
-  lchown: promiseForm(chownSync),
+  lchown: promiseForm(lchownSync),
   truncate: promiseForm(truncateSync),
   utimes: promiseForm(utimesSync),
-  lutimes: promiseForm(utimesSync),
+  lutimes: promiseForm(lutimesSync),
   mkdtemp: promiseForm(mkdtempSync),
   opendir: promiseForm(opendirSync),
   statfs: promiseForm(statfsSync),
@@ -1270,145 +1407,288 @@ function stream(): any {
   return streamNS;
 }
 
-export function createReadStream(p: any, options?: any): any {
-  const o = optionsOf(options, {});
-  encodingOf(o.encoding);
-  const { Readable } = stream();
-  let fd: any = o.fd ?? null;
-  const handle: any = fd instanceof FileHandle ? fd : null;
-  if (handle) fd = handle.fd;
-  const start = o.start ?? 0;
-  const end = o.end ?? Infinity;
-  if (o.start !== undefined && typeof o.start !== "number") throw argType("start", "of type number", o.start);
-  let pos = start;
-  const hwm = o.highWaterMark ?? 65536;
-  const path = fd === null ? pathOf(p) : undefined;
-  const autoClose = o.autoClose ?? true;
-  const r = new Readable({
-    highWaterMark: hwm,
-    encoding: o.encoding,
-    construct(cb: any) {
-      if (fd !== null) return cb();
-      try {
-        fd = openSync(path, o.flags ?? "r", o.mode);
-      } catch (e) {
-        return cb(e);
-      }
-      r.fd = fd;
-      r.emit("open", fd);
-      r.emit("ready");
+// fs.ReadStream and fs.WriteStream as Node's lib/internal/fs/streams.js gives them (its documentation, fs.md): callable with
+// or without new, over options.fs (open, read or write and writev, close; the module's own by default) or a FileHandle; the
+// descriptor closed only when the I/O under way is done.
+const kIsPerformingIO = Symbol("kIsPerformingIO");
+const kIoDone = Symbol("kIoDone");
+const kFs = Symbol("kFs");
+const kHandle = Symbol("kHandle");
+
+function streamFs(options: any, names: string[]): any {
+  const given = options.fs;
+  if (given === undefined || given === null) return fs;
+  if (typeof given !== "object" && typeof given !== "function") throw argType("options.fs", "of type object", given);
+  for (const k of names) {
+    if (given[k] !== undefined && typeof given[k] !== "function") throw argType("options.fs." + k, "of type function", given[k]);
+  }
+  return given;
+}
+
+function handleOps(handle: any): any {
+  return {
+    read(_fd: any, buf: any, off: number, len: number, pos: any, cb: any) {
+      handle.read(buf, off, len, pos).then((r: any) => cb(null, r.bytesRead, r.buffer), cb);
+    },
+    write(_fd: any, buf: any, off: number, len: number, pos: any, cb: any) {
+      handle.write(buf, off, len, pos).then((r: any) => cb(null, r.bytesWritten, r.buffer), cb);
+    },
+    writev(_fd: any, bufs: any, pos: any, cb: any) {
+      handle.writev(bufs, pos).then((r: any) => cb(null, r.bytesWritten, r.buffers), cb);
+    },
+    close(_fd: any, cb: any) {
+      handle.close().then(() => cb(), cb);
+    },
+  };
+}
+
+function importFd(self: any, options: any, ops: string[]): void {
+  let fdOpt = options.fd;
+  if (typeof fdOpt === "number") {
+    self.fd = fdOpt;
+    self[kFs] = streamFs(options, ops);
+    return;
+  }
+  if (fdOpt !== null && typeof fdOpt === "object" && fdOpt instanceof FileHandle) {
+    if (options.fs) throw nodeError(TypeError, "ERR_METHOD_NOT_IMPLEMENTED", "The FileHandle with fs method is not implemented");
+    self[kHandle] = fdOpt;
+    self.fd = fdOpt.fd;
+    self[kFs] = handleOps(fdOpt);
+    fdOpt.on("close", () => {
+      self.fd = null;
+      if (!self.destroyed) self.destroy();
+    });
+    return;
+  }
+  if (fdOpt === undefined || fdOpt === null) {
+    self.fd = null;
+    self[kFs] = streamFs(options, ops);
+    return;
+  }
+  throw argType("options.fd", "of type number or an instance of FileHandle", fdOpt);
+}
+
+function closeStream(self: any, err: any, cb: any): void {
+  if (!self.fd) {
+    cb(err);
+  } else {
+    self[kFs].close(self.fd, (er: any) => cb(er || err));
+    self.fd = null;
+  }
+}
+
+function openStream(self: any, flags: any, mode: any, cb: any): void {
+  if (typeof self.fd === "number") return cb();
+  self[kFs].open(self.path, flags, mode, (er: any, fd: number) => {
+    if (er) {
+      cb(er);
+    } else {
+      self.fd = fd;
       cb();
-    },
-    read(size: number) {
-      const want = Math.min(size, end - pos + 1);
-      if (want <= 0) return this.push(null);
-      const b = Buffer.allocUnsafe(want);
-      let k: number;
-      try {
-        k = n.read(fd, b, pos);
-      } catch (e) {
-        return this.destroy(e);
-      }
-      pos += k;
-      r.bytesRead += k;
-      this.push(k > 0 ? b.subarray(0, k) : null);
-    },
-    destroy(err: any, cb: any) {
-      if (autoClose && fd !== null) {
-        if (handle) {
-          handle.close().then(() => r.emit("close"));
-        } else {
-          try {
-            closeSync(fd);
-          } catch {}
-          later(() => r.emit("close"));
-        }
-      }
-      cb(err);
-    },
-    emitClose: false,
+      self.emit("open", self.fd);
+      self.emit("ready");
+    }
   });
-  r.path = path;
-  r.autoClose = autoClose;
-  r.fd = fd;
-  r.bytesRead = 0;
-  r.pending = fd === null;
-  r.close = (cb?: any) => r.destroy(null, cb);
-  return r;
+}
+
+function validStartEnd(o: any, self: any): void {
+  if (o.start !== undefined) validateInteger(o.start, "start", 0);
+  if (o.end === undefined) o.end = Infinity;
+  else if (o.end !== Infinity) {
+    validateInteger(o.end, "end", 0);
+    if (o.start !== undefined && o.start > o.end) {
+      throw outOfRange("start", "<= \"end\" (here: " + o.end + ")", o.start);
+    }
+  }
+  self.start = o.start;
+  self.end = o.end;
+  self.pos = o.start;
+}
+
+export function ReadStream(this: any, p: any, options?: any): any {
+  if (!(this instanceof ReadStream)) return new (ReadStream as any)(p, options);
+  const o = { ...optionsOf(options, {}) };
+  if (o.highWaterMark === undefined) o.highWaterMark = 64 * 1024;
+  o.autoDestroy = o.autoClose === undefined ? true : o.autoClose;
+  if (o.emitClose === undefined) o.emitClose = true;
+  encodingOf(o.encoding);
+  importFd(this, o, ["open", "close", "read"]);
+  this.path = this.fd === null || o.path !== undefined ? pathOf(this.fd === null ? p : o.path) : undefined;
+  this.flags = o.flags === undefined ? "r" : o.flags;
+  this.mode = o.mode === undefined ? 0o666 : o.mode;
+  validStartEnd(o, this);
+  this.bytesRead = 0;
+  this[kIsPerformingIO] = false;
+  (stream().Readable as any).call(this, o);
+  return this;
+}
+Object.setPrototypeOf(ReadStream.prototype, stream().Readable.prototype);
+Object.setPrototypeOf(ReadStream, stream().Readable);
+Object.defineProperty(ReadStream.prototype, "pending", { get(this: any) { return this.fd === null; }, configurable: true });
+ReadStream.prototype._construct = function (this: any, cb: any) {
+  openStream(this, this.flags, this.mode, cb);
+};
+ReadStream.prototype._read = function (this: any, size: number) {
+  let n2 = this.pos !== undefined ? Math.min(this.end - this.pos + 1, size) : Math.min(this.end - this.bytesRead + 1, size);
+  if (n2 <= 0) {
+    this.push(null);
+    return;
+  }
+  const buf = Buffer.allocUnsafeSlow(n2);
+  this[kIsPerformingIO] = true;
+  this[kFs].read(this.fd, buf, 0, n2, this.pos, (er: any, bytesRead: number, b: any) => {
+    this[kIsPerformingIO] = false;
+    if (this.destroyed) {
+      this.emit(kIoDone, er);
+      return;
+    }
+    if (er) {
+      this.destroy(er);
+    } else if (bytesRead > 0) {
+      if (this.pos !== undefined) this.pos += bytesRead;
+      this.bytesRead += bytesRead;
+      if (bytesRead !== b.length) {
+        const dst = Buffer.allocUnsafeSlow(bytesRead);
+        b.copy(dst, 0, 0, bytesRead);
+        b = dst;
+      }
+      this.push(b);
+    } else {
+      this.push(null);
+    }
+  });
+};
+ReadStream.prototype._destroy = function (this: any, err: any, cb: any) {
+  if (this[kIsPerformingIO]) this.once(kIoDone, (er: any) => closeStream(this, err || er, cb));
+  else closeStream(this, err, cb);
+};
+ReadStream.prototype.close = function (this: any, cb?: any) {
+  if (typeof cb === "function") stream().finished(this, cb);
+  this.destroy();
+};
+Object.defineProperty(ReadStream.prototype, "autoClose", {
+  get(this: any) {
+    return this._readableState.autoDestroy;
+  },
+  set(this: any, v: any) {
+    this._readableState.autoDestroy = v;
+  },
+  configurable: true,
+});
+
+export function WriteStream(this: any, p: any, options?: any): any {
+  if (!(this instanceof WriteStream)) return new (WriteStream as any)(p, options);
+  const o = { ...optionsOf(options, {}) };
+  o.decodeStrings = true;
+  o.autoDestroy = o.autoClose === undefined ? true : o.autoClose;
+  if (o.emitClose === undefined) o.emitClose = true;
+  if (o.encoding !== undefined && o.encoding !== null) encodingOf(o.encoding);
+  importFd(this, o, ["open", "close", "write", "writev"]);
+  this.path = this.fd === null || o.path !== undefined ? pathOf(this.fd === null ? p : o.path) : undefined;
+  this.flags = o.flags === undefined ? "w" : o.flags;
+  this.mode = o.mode === undefined ? 0o666 : o.mode;
+  if (o.start !== undefined) validateInteger(o.start, "start", 0);
+  this.start = o.start;
+  this.pos = o.start;
+  this.bytesWritten = 0;
+  this[kIsPerformingIO] = false;
+  (stream().Writable as any).call(this, o);
+  if (o.encoding) this.setDefaultEncoding(o.encoding);
+  if (!this[kFs].writev) this._writev = null;
+  return this;
+}
+Object.setPrototypeOf(WriteStream.prototype, stream().Writable.prototype);
+Object.setPrototypeOf(WriteStream, stream().Writable);
+Object.defineProperty(WriteStream.prototype, "pending", { get(this: any) { return this.fd === null; }, configurable: true });
+WriteStream.prototype._construct = function (this: any, cb: any) {
+  openStream(this, this.flags, this.mode, cb);
+};
+// writeAll: the whole of the data, the rest again after a short write (the position kept as it was: undefined stays undefined)
+function streamWriteAll(self: any, data: any, size: number, pos: any, cb: any, retries = 0): void {
+  self[kFs].write(self.fd, data, 0, size, pos, (er: any, bytesWritten: number, buffer: any) => {
+    if (er) {
+      if (er.code === "EAGAIN" && retries < 1000) {
+        setTimeout(() => streamWriteAll(self, data, size, pos, cb, retries + 1), 1);
+        return;
+      }
+      return cb(er);
+    }
+    self.bytesWritten += bytesWritten;
+    if (bytesWritten >= size || bytesWritten === undefined) return cb();
+    streamWriteAll(self, data.subarray(bytesWritten), size - bytesWritten, pos !== undefined ? pos + bytesWritten : pos, cb);
+    void buffer;
+  });
+}
+WriteStream.prototype._write = function (this: any, data: any, _enc: any, cb: any) {
+  this[kIsPerformingIO] = true;
+  const pos = this.pos;
+  if (this.pos !== undefined) this.pos += data.length;
+  streamWriteAll(this, data, data.length, pos, (er: any) => {
+    this[kIsPerformingIO] = false;
+    if (this.destroyed) {
+      cb(er);
+      this.emit(kIoDone, er);
+      return;
+    }
+    cb(er);
+  });
+};
+WriteStream.prototype._writev = function (this: any, data: any, cb: any) {
+  const len = data.length;
+  const chunks = new Array(len);
+  let size = 0;
+  for (let i = 0; i < len; i++) {
+    const chunk = data[i].chunk;
+    chunks[i] = chunk;
+    size += chunk.length;
+  }
+  this[kIsPerformingIO] = true;
+  const pos = this.pos;
+  if (this.pos !== undefined) this.pos += size;
+  this[kFs].writev(this.fd, chunks, pos, (er: any, bytes: number) => {
+    this[kIsPerformingIO] = false;
+    if (this.destroyed) {
+      cb(er);
+      this.emit(kIoDone, er);
+      return;
+    }
+    if (!er) this.bytesWritten += bytes;
+    cb(er);
+  });
+};
+WriteStream.prototype._destroy = function (this: any, err: any, cb: any) {
+  if (this[kIsPerformingIO]) this.once(kIoDone, (er: any) => closeStream(this, err || er, cb));
+  else closeStream(this, err, cb);
+};
+WriteStream.prototype.close = function (this: any, cb?: any) {
+  if (cb) {
+    if (this.closed) {
+      later(cb);
+      return;
+    }
+    this.on("close", cb);
+  }
+  if (!this.autoClose) this.on("finish", this.destroy);
+  this.end();
+};
+WriteStream.prototype.destroySoon = WriteStream.prototype.end;
+Object.defineProperty(WriteStream.prototype, "autoClose", {
+  get(this: any) {
+    return this._writableState.autoDestroy;
+  },
+  set(this: any, v: any) {
+    this._writableState.autoDestroy = v;
+  },
+  configurable: true,
+});
+
+export function createReadStream(p: any, options?: any): any {
+  return new (ReadStream as any)(p, options);
 }
 
 export function createWriteStream(p: any, options?: any): any {
-  const o = optionsOf(options, {});
-  if (o.encoding !== undefined && o.encoding !== null) encodingOf(o.encoding);
-  const { Writable } = stream();
-  let fd: any = o.fd ?? null;
-  const handle: any = fd instanceof FileHandle ? fd : null;
-  if (handle) fd = handle.fd;
-  const path = fd === null ? pathOf(p) : undefined;
-  let pos = o.start ?? -1;
-  const autoClose = o.autoClose ?? true;
-  const w = new Writable({
-    decodeStrings: true,
-    defaultEncoding: o.encoding ?? "utf8",
-    construct(cb: any) {
-      if (fd !== null) return cb();
-      try {
-        fd = openSync(path, o.flags ?? "w", o.mode);
-      } catch (e) {
-        return cb(e);
-      }
-      w.fd = fd;
-      w.emit("open", fd);
-      w.emit("ready");
-      cb();
-    },
-    write(chunk: any, _enc: string, cb: any) {
-      try {
-        let off = 0;
-        while (off < chunk.length) {
-          const k = n.write(fd, chunk.subarray(off), pos);
-          off += k;
-          if (pos >= 0) pos += k;
-        }
-        w.bytesWritten += chunk.length;
-      } catch (e) {
-        return cb(e);
-      }
-      cb();
-    },
-    destroy(err: any, cb: any) {
-      if (autoClose && fd !== null) {
-        if (handle) {
-          handle.close().then(() => w.emit("close"));
-        } else {
-          try {
-            closeSync(fd);
-          } catch {}
-          later(() => w.emit("close"));
-        }
-      }
-      cb(err);
-    },
-    emitClose: false,
-  });
-  w.path = path;
-  w.autoClose = autoClose;
-  w.fd = fd;
-  w.bytesWritten = 0;
-  w.pending = fd === null;
-  w.close = (cb?: any) => {
-    if (cb) w.once("close", cb);
-    w.end();
-  };
-  return w;
+  return new (WriteStream as any)(p, options);
 }
-
-export const ReadStream = function ReadStream(this: any, p: any, o?: any) {
-  return createReadStream(p, o);
-};
-export const WriteStream = function WriteStream(this: any, p: any, o?: any) {
-  return createWriteStream(p, o);
-};
 
 const fs: any = {
   constants, F_OK, R_OK, W_OK, X_OK, Stats, Dirent, Dir, FileHandle, ReadStream, WriteStream,
@@ -1419,6 +1699,23 @@ const fs: any = {
   exists, access, stat, lstat, fstat, readFile, writeFile, appendFile, readdir, mkdir, rm, rmdir, unlink, rename,
   copyFile, cp, realpath, readlink, symlink, chmod, chown, lchown, truncate, ftruncate, utimes, lutimes, futimes,
   mkdtemp, open, close, fsync, fdatasync, opendir, read, write, readv, writev, watch, watchFile, unwatchFile, statfs, statfsSync, StatFs, openAsBlob,
-  createReadStream, createWriteStream, promises, glob, globSync,
+  createReadStream, createWriteStream, glob, globSync,
 };
+Object.defineProperty(fs, "promises", { get: () => promises, enumerable: true, configurable: true });
+// every function an export of its own, named as its export (an alias of another is a function of its own)
+for (const k of Object.keys(fs)) {
+  const f = fs[k];
+  if (typeof f !== "function" || f.name === k || k.startsWith("File")) continue;
+  if (Object.getOwnPropertyDescriptor(f, "name")?.configurable !== false && !/^[A-Z]/.test(k)) {
+    const w = function (this: any, ...a: any[]) {
+      return f.apply(this, a);
+    };
+    for (const key of Reflect.ownKeys(f)) {
+      if (key === "name" || key === "length" || key === "prototype") continue;
+      Object.defineProperty(w, key, Object.getOwnPropertyDescriptor(f, key)!);
+    }
+    Object.defineProperty(w, "name", { value: k, configurable: true });
+    fs[k] = w;
+  }
+}
 export default fs;

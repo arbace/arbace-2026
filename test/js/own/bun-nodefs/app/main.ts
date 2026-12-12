@@ -49,7 +49,22 @@ fs.symlinkSync("a.txt", path.join(root, "rel-link"));
 console.log("readlink relative:", fs.readlinkSync(path.join(root, "rel-link")));
 fs.symlinkSync(path.join(root, "b.txt"), path.join(root, "abs-link"));
 console.log("readlink absolute:", fs.readlinkSync(path.join(root, "abs-link")) === path.join(root, "b.txt"));
-console.log("symlink to a path outside every mount:", code(() => fs.symlinkSync("/etc/passwd", path.join(root, "out-link"))));
+// a link whose absolute target is outside every mount is allowed and reads as dangling (the sandbox is absent there)
+const outLink = path.join(root, "out-link");
+fs.symlinkSync("/etc/passwd", outLink);
+console.log("outside link: readlink", fs.readlinkSync(outLink), "lstat", fs.lstatSync(outLink).isSymbolicLink(), "stat", code(() => fs.statSync(outLink)), "exists", fs.existsSync(outLink));
+console.log("outside link: write through it", code(() => fs.writeFileSync(outLink, "x")), "unlink", code(() => fs.unlinkSync(outLink)), fs.existsSync(outLink));
+fs.symlinkSync("../..", path.join(root, "up-link"));
+console.log("link out by a relative target: stat", code(() => fs.statSync(path.join(root, "up-link", "etc"))), "mkdir", code(() => fs.mkdirSync(path.join(root, "up-link", "a", "b"), { recursive: true })));
+fs.rmSync(path.join(root, "up-link"));
+
+// the sandbox is absent outside the mounts: ENOENT, never EACCES; the root and the parents of the mounts are virtual
+// read-only directories listing the mount points
+console.log("outside: stat", code(() => fs.statSync("/etc/hostname")), "readFile", code(() => fs.readFileSync("/etc/passwd")), "write", code(() => fs.writeFileSync("/etc/x", "y")), "mkdir", code(() => fs.mkdirSync("/newdir")), "mkdtemp", code(() => fs.mkdtempSync("/etc/t-")), "realpath", code(() => fs.realpathSync("/etc")), "readdir", code(() => fs.readdirSync("/etc")), "access", code(() => fs.accessSync("/etc")), "exists", fs.existsSync("/etc/passwd"));
+console.log("outside is not EACCES:", code(() => fs.readFileSync("/etc/passwd")) !== "EACCES", code(() => fs.openSync("/etc/passwd", "w")) !== "EACCES", code(() => process.chdir("/etc")) !== "EACCES");
+console.log("outside error message:", (() => { try { fs.readFileSync("/etc/passwd"); } catch (e: any) { return e.message; } })());
+console.log("virtual root:", fs.readdirSync("/").join(","), fs.statSync("/").isDirectory(), fs.existsSync("/"), fs.realpathSync("/"), fs.readdirSync("/", { withFileTypes: true }).map(d => d.name + ":" + d.isDirectory()).join(","));
+console.log("virtual root is read-only:", code(() => fs.accessSync("/", fs.constants.W_OK)), code(() => fs.mkdirSync("/")), code(() => fs.readFileSync("/")), code(() => fs.readlinkSync("/")));
 
 // cp
 fs.mkdirSync(path.join(root, "src/sub"), { recursive: true });
@@ -84,7 +99,10 @@ console.log("relative path after chdir:", fs.existsSync(path.relative("/tmp", ro
 console.log("chdir to a missing directory:", code(() => process.chdir(path.join(root, "missing"))));
 console.log("chdir to a file:", code(() => process.chdir(f)));
 console.log("chdir outside every mount:", code(() => process.chdir("/etc")));
+console.log("chdir error:", (() => { try { process.chdir("/etc"); } catch (e: any) { return e.message; } })());
 console.log("cwd after the refusals:", process.cwd());
+process.chdir("/");
+console.log("chdir to the virtual root:", process.cwd(), fs.readdirSync(".").join(","), fs.statSync("app").isDirectory());
 process.chdir("/app");
 console.log("back:", process.cwd());
 

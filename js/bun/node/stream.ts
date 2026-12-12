@@ -131,7 +131,7 @@ function construct(stream: any): void {
         stream.destroy(err);
       } else {
         stream.emit(kConstructed);
-        if (r && r.needReadable !== false && !r.ended) maybeRead(stream);
+        if (r && r.needReadable !== false && !r.ended) maybeReadMore(stream, r);
         if (r && r.flowing) flow(stream);
         if (w) {
           clearBuffer(stream, w);
