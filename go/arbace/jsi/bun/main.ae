@@ -217,7 +217,7 @@
 
 
 
-^{:go/pos {:doc [219 1] :tok-pos [220 1]}} (go/type ^{:go/pos {:name-pos [220 6]}} stderrAfter "stderrAfter writes standard error after flushing standard output (the two streams' order kept on a terminal).\n" ^{:go/pos {:lbrace [220 24] :rbrace [220 44] :struct [220 18]}} (struct ^{:tag ^{:go/pos {:star [220 30]}} (* ^{:go/pos {:dot [220 36] :name-pos [220 37] :x-pos [220 31]}} bufio/Writer) :go/pos {:name-pos [220 26]}} out))
+^{:go/pos {:doc [219 1] :tok-pos [220 1]}} (go/type ^{:go/pos {:name-pos [220 6]}} stderrAfter "stderrAfter writes standard error after flushing standard output (the two streams' order kept on a terminal).\n" ^{:go/pos {:lbrace [220 24] :rbrace [220 57] :struct [220 18]}} (struct ^{:tag ^{:go/pos {:interface [220 30] :lbrace [220 39] :rbrace [220 55]}} (interface (^{:go/pos {:name-pos [220 41]}} Flush ^{:tag ^{:go/pos {:name-pos [220 49]}} error :go/pos {:closing [220 47] :opening [220 46]}} [])) :go/pos {:name-pos [220 26]}} out))
 
 ^{:go/pos {:func [222 1] :lbrace [222 51] :rbrace [225 1] :return [224 2]}} (go/method ^{:go/pos {:name-pos [222 22]}} Write ^{:go/pos {:closing [222 36] :opening [222 27] :recv-closing [222 20] :recv-opening [222 6]}} [^{:tag ^{:go/pos {:name-pos [222 9]}} stderrAfter :go/pos {:name-pos [222 7]}} e ^{:tag ^{:go/pos {:lbrack [222 30]}} (slice ^{:go/pos {:name-pos [222 32]}} byte) :go/pos {:name-pos [222 28]}} b] :results ^{:go/pos {:closing [222 49] :opening [222 38]}} [^{:go/pos {:name-pos [222 39]}} int ^{:go/pos {:name-pos [222 44]}} error]
   ^{:go/pos {:dot [223 7] :lparen [223 13] :name-pos [223 8] :rparen [223 14]}} (.Flush ^{:go/pos {:dot [223 3] :name-pos [223 4]}} (.-out ^{:go/pos {:name-pos [223 2]}} e))
