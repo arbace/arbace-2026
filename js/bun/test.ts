@@ -668,6 +668,7 @@ simple("toBeEmptyObject", r => isObj(r) && Object.keys(r).length === 0 && Object
 simple("toBeEmpty", r => {
   if (typeof r === "string" || r instanceof String) return String(r).length === 0;
   if (Array.isArray(r) || isTyped(r)) return r.length === 0;
+  if (typeof Blob === "function" && r instanceof Blob) return r.size === 0;
   if (isObj(r)) {
     if (typeof r.size === "number" && (tagOf(r) === "Map" || tagOf(r) === "Set")) return r.size === 0;
     if (typeof r[Symbol.iterator] === "function") {
@@ -689,7 +690,7 @@ simple("toSatisfy", (r, f) => {
   return !!f(r);
 });
 simple("toEqualIgnoringWhitespace", (r, e) => {
-  if (typeof r !== "string" || typeof e !== "string") return false;
+  if (typeof r !== "string" || typeof e !== "string") throw new TypeError("toEqualIgnoringWhitespace() requires argument to be a string");
   return r.replace(/\s/g, "") === e.replace(/\s/g, "");
 });
 
@@ -745,8 +746,8 @@ matchers.toBeWithin = function (received, start, end) {
   if (arguments.length < 3) throw new TypeError("toBeWithin() requires 2 arguments");
   if (typeof start !== "number") throw new TypeError("toBeWithin() requires the first argument to be a number");
   if (typeof end !== "number") throw new TypeError("toBeWithin() requires the second argument to be a number");
-  if (typeof received !== "number") throw new AssertionError(msg(hdr("toBeWithin", this.isNot, this.promise, "start, end"), "Matcher error: received value must be a number", "", "Received: " + pr(received)));
-  const pass = received >= start && received < end;
+  // a received value that is not a number is not within (jest-extended's: expect({}).not.toBeWithin(0, 1) passes)
+  const pass = typeof received === "number" && received >= start && received < end;
   return { pass, message: () => msg(hdr("toBeWithin", this.isNot, this.promise, "start, end"), "Expected: " + (this.isNot ? "not " : "") + "between " + pr(start) + " and " + pr(end), "Received: " + pr(received)) };
 };
 
@@ -803,6 +804,8 @@ str("toEndWith", (r, e) => r.endsWith(e));
 str("toInclude", (r, e) => r.includes(e));
 matchers.toIncludeRepeated = function (received, expected, times) {
   if (typeof received !== "string") throw new AssertionError(msg(hdr("toIncludeRepeated", this.isNot, this.promise, "expected, times"), "Matcher error: received value must be a string", "", "Received: " + pr(received)));
+  if (typeof expected !== "string" || expected.length === 0) throw new TypeError("toIncludeRepeated() requires the first argument to be a non-empty string");
+  if (!Number.isInteger(times) || times < 0 || Object.is(times, -0)) throw new TypeError("toIncludeRepeated() requires the second argument to be a non-negative integer");
   let n = 0, i = 0;
   if (expected.length > 0) {
     while ((i = received.indexOf(expected, i)) !== -1) {
@@ -1088,9 +1091,11 @@ returnedWith("toHaveLastReturnedWith", "last");
 returnedWith("toHaveNthReturnedWith", "nth");
 
 matchers.pass = function (_r, message) {
+  if (message !== undefined && typeof message !== "string") throw new TypeError("Expected message to be a string for 'pass'.");
   return { pass: true, message: () => message || "passes by .pass() assertion" };
 };
 matchers.fail = function (_r, message) {
+  if (message !== undefined && typeof message !== "string") throw new TypeError("Expected message to be a string for 'fail'.");
   return { pass: false, message: () => message || "fails by .fail() assertion" };
 };
 

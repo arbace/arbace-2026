@@ -49,6 +49,16 @@ describe("equality", () => {
     expect(new Uint8Array([1, 2])).not.toStrictEqual(new Int8Array([1, 2]));
     expect(Buffer.from([1, 2])).not.toStrictEqual(new Uint8ClampedArray([1, 2]));
   });
+  test("jest-extended's argument checks and Bun's not.not (JS11.4)", () => {
+    expect(() => expect().pass(1 as any)).toThrow("Expected message to be a string for 'pass'.");
+    expect(() => expect(1).toBeWithin(0)).toThrow("toBeWithin() requires 2 arguments");
+    expect({}).not.toBeWithin(0, 1);
+    expect(() => expect("a").toIncludeRepeated("", 1)).toThrow();
+    expect(() => expect({}).toEqualIgnoringWhitespace({})).toThrow("requires argument to be a string");
+    expect(new Blob(["x"])).not.toBeEmpty();
+    expect(1).not.not.toBe(1);
+    expect(() => expect.unreachable("")).toThrow(expect.objectContaining({ name: "UnreachableError" }));
+  });
   test("toMatchObject", () => {
     expect({ a: 1, b: { c: 2, d: 3 } }).toMatchObject({ b: { c: 2 } });
     expect([{ a: 1, b: 2 }]).toMatchObject([{ a: 1 }]);

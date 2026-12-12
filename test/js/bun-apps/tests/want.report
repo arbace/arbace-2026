@@ -50,6 +50,7 @@ matchers.test.ts > equality > toBe	pass
 matchers.test.ts > equality > toEqual	pass	
 matchers.test.ts > equality > toStrictEqual	pass	
 matchers.test.ts > equality > toStrictEqual: typed arrays	pass	
+matchers.test.ts > equality > jest-extended's argument checks and Bun's not.not (JS11.4)	pass	
 matchers.test.ts > equality > toMatchObject	pass	
 matchers.test.ts > values > truthiness and kinds	pass	
 matchers.test.ts > values > comparisons	pass	
