@@ -4,6 +4,16 @@
 # swapped, so that the other file loads: must fail; `mount-parent`: the sample with its own directory mounted at / beside its
 # mounts (the working directory /app), so that what the sandbox refuses is reachable: must fail (the sandbox's refusals are in the statement); `self`: the
 # sample as it is. A `_check/` line must pass.
+# JS10.3's modes: `options OPTION...`: the sample run with driver options more (--platform darwin: a harness that is not
+# linux): must fail; `delete-line FILE TEXT`: a copy of the sample with FILE's lines that hold TEXT deleted (the
+# process.exitCode assignment: a status ignored): must fail.
+# JS10.4: `replace FILE FROM TO`: a copy of the sample whose FILE has FROM replaced by TO; `layer-replace FILE FROM TO`: the
+# sample run on a copy of js/bun (the Node layer, --layer) whose FILE has FROM replaced by TO (%20 a space): must fail.
+_control/node-buffer-latin1-for-utf8 node/buffer layer-replace internal/encoding.ts utf8:%20"utf8" utf8:%20"latin1"
+_control/node-path-join-unnormalized node/path layer-replace node/path.ts posix.normalize(xs.join("/")) xs.join("/")
+_control/node-fs-erofs-write-succeeds node/fs replace args /app=app:ro /app=app
+_check/node-buffer-self node/buffer self
+_check/node-fs-self node/fs self
 _control/modgraph-swap-bun-import app/modgraph swap-condition app/node_modules/cond-pkg/package.json bun import
 _control/conditions-swap-dev-prod own/bun-conditions swap-condition app/node_modules/flavored/package.json production development
 _control/sandbox-outside-mounts own/bun-sandbox mount-parent
@@ -24,3 +34,15 @@ _control/sqlite-get-last sqlite/basics sqlite-fault get-last
 _control/sqlite-safe-ignored sqlite/bigint sqlite-fault safe-ignored
 _check/sqlite-basics-self sqlite/basics sqlite-self
 _check/sqlite-files-self sqlite/files sqlite-self
+# JS10.7's (the serve samples): `fault NAME`: the sample run with ARBACE_BUN_FAULT=NAME, a fault of the driver's own for the
+# controls alone: canonicalize-headers (the server writes every field name in Go's canonical form, as a server that does
+# not keep names would: the raw-socket sample's bytes differ), drop-chunk-boundary (fetch's chunked decoder keeps each
+# chunk's CRLF in the data: the chunked bodies differ). Must fail.
+_control/wire-canonicalized-names serve/wire fault canonicalize-headers
+_control/fetch-chunk-boundary-dropped serve/fetch fault drop-chunk-boundary
+_check/wire-self serve/wire self
+_check/fetch-self serve/fetch self
+_control/harness-not-linux proc/harness-answers options --platform darwin
+_control/exit-code-ignored proc/exit delete-line app/main.js exitCode=3
+_check/harness-answers-self proc/harness-answers self
+_check/exit-self proc/exit self

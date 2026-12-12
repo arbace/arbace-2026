@@ -1,0 +1,410 @@
+// node:crypto (doc/js/SPEC.md §17.2's JS10.4) as Node's documentation states it (crypto.md): createHash (with copy and
+// SHAKE's outputLength) and hash, createHmac, randomBytes, randomFill(Sync), randomInt, randomUUID, getRandomValues,
+// pbkdf2(Sync), hkdf(Sync), timingSafeEqual, createCipheriv and createDecipheriv for AES (ECB, CBC, CTR, CFB, OFB, GCM;
+// auto padding, AAD and the tag), getHashes, getCiphers, constants. The work is Go's crypto (the native, node_crypto.go).
+// crypto.subtle and webcrypto are JS10.6's, and the asymmetric keys, signatures, Diffie-Hellman and scrypt are not
+// provided: each is refused by name. Arbace's own, from the documentation.
+import cn from "arbace:native/crypto";
+import { Buffer } from "node:buffer";
+import { StringDecoder } from "node:string_decoder";
+import { Transform } from "node:stream";
+import { argType, nodeError, outOfRange, validateFunction } from "arbace:layer/internal/errors";
+import { normalizeEncoding } from "arbace:layer/internal/encoding";
+
+const g: any = globalThis;
+
+function bytes(data: any, enc?: any, name = "data"): Uint8Array {
+  if (typeof data === "string") return Buffer.from(data, enc === "buffer" ? "utf8" : enc ?? "utf8");
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  if (data && typeof data === "object" && data.type === "secret" && data._bytes) return data._bytes;
+  throw argType(name, "of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView", data);
+}
+
+function out(b: ArrayBuffer | Uint8Array, enc?: any): any {
+  const buf = Buffer.from(b instanceof ArrayBuffer ? b : b.buffer, b instanceof ArrayBuffer ? 0 : b.byteOffset, b.byteLength);
+  if (enc === undefined || enc === "buffer") return buf;
+  if (normalizeEncoding(enc) === undefined) throw nodeError(TypeError, "ERR_UNKNOWN_ENCODING", "Unknown encoding: " + enc);
+  return buf.toString(enc);
+}
+
+function concat(parts: Uint8Array[]): Uint8Array {
+  return Buffer.concat(parts);
+}
+
+export class Hash extends (Transform as any) {
+  #alg: string;
+  #parts: Uint8Array[] = [];
+  #done = false;
+  #outLen: number;
+  constructor(alg: string, options?: any) {
+    super(options);
+    if (typeof alg !== "string") throw argType("algorithm", "of type string", alg);
+    if (!cn.hasHash(alg)) throw new Error("Digest method not supported");
+    this.#alg = alg;
+    this.#outLen = options?.outputLength ?? 0;
+  }
+  update(data: any, enc?: any): this {
+    if (this.#done) throw nodeError(Error, "ERR_CRYPTO_HASH_FINALIZED", "Digest already called");
+    if (typeof data !== "string" && !ArrayBuffer.isView(data)) throw argType("data", "of type string or an instance of Buffer, TypedArray, or DataView", data);
+    this.#parts.push(Uint8Array.from(bytes(data, enc)));
+    return this;
+  }
+  digest(enc?: any): any {
+    if (this.#done) throw nodeError(Error, "ERR_CRYPTO_HASH_FINALIZED", "Digest already called");
+    this.#done = true;
+    return out(cn.hash(this.#alg, concat(this.#parts), this.#outLen), enc);
+  }
+  copy(options?: any): Hash {
+    if (this.#done) throw nodeError(Error, "ERR_CRYPTO_HASH_FINALIZED", "Digest already called");
+    const h = new Hash(this.#alg, { outputLength: options?.outputLength ?? this.#outLen });
+    for (const p of this.#parts) h.update(p);
+    return h;
+  }
+}
+
+export function createHash(alg: string, options?: any): Hash {
+  return new Hash(alg, options);
+}
+
+export function hash(alg: string, data: any, outputEncoding: any = "hex"): any {
+  if (typeof data !== "string" && !ArrayBuffer.isView(data)) throw argType("input", "of type string or an instance of Buffer, TypedArray, or DataView", data);
+  return new Hash(alg).update(data).digest(outputEncoding);
+}
+
+export class Hmac extends (Transform as any) {
+  #alg: string;
+  #key: Uint8Array;
+  #parts: Uint8Array[] = [];
+  #done = false;
+  constructor(alg: string, key: any, options?: any) {
+    super(options);
+    if (typeof alg !== "string") throw argType("hmac", "of type string", alg);
+    if (!cn.hasHash(alg) || /^shake/i.test(alg)) throw new Error("Invalid digest: " + alg);
+    this.#alg = alg;
+    this.#key = Uint8Array.from(bytes(key, options?.encoding, "key"));
+  }
+  update(data: any, enc?: any): this {
+    if (this.#done) throw nodeError(Error, "ERR_CRYPTO_HASH_FINALIZED", "Digest already called");
+    this.#parts.push(Uint8Array.from(bytes(data, enc)));
+    return this;
+  }
+  digest(enc?: any): any {
+    if (this.#done) return out(new Uint8Array(0), enc);
+    this.#done = true;
+    return out(cn.hmac(this.#alg, this.#key, concat(this.#parts)), enc);
+  }
+}
+
+// Hash and Hmac are Transforms (Node's documentation: a stream whose written data is hashed and whose readable side is the
+// digest at the end).
+for (const C of [Hash, Hmac] as any[]) {
+  C.prototype._transform = function (chunk: any, enc: any, cb: any) {
+    this.update(chunk, enc === "buffer" ? undefined : enc);
+    cb();
+  };
+  C.prototype._flush = function (cb: any) {
+    this.push(this.digest());
+    cb();
+  };
+}
+
+export function createHmac(alg: string, key: any, options?: any): Hmac {
+  return new Hmac(alg, key, options);
+}
+
+const MAX_RANDOM = 2 ** 31 - 1;
+
+function later(f: () => void): void {
+  g.setImmediate(f);
+}
+
+export function randomBytes(size: number, cb?: any): any {
+  if (typeof size !== "number") throw argType("size", "of type number", size);
+  if (!(size >= 0 && size <= MAX_RANDOM)) throw outOfRange("size", ">= 0 && <= " + MAX_RANDOM, size);
+  const b = Buffer.alloc(size);
+  cn.randomFill(b);
+  if (cb !== undefined) {
+    validateFunction(cb, "callback");
+    later(() => cb(null, b));
+    return;
+  }
+  return b;
+}
+export const pseudoRandomBytes = randomBytes;
+export const prng = randomBytes;
+export const rng = randomBytes;
+
+export function randomFillSync(buf: any, offset = 0, size?: number): any {
+  if (!ArrayBuffer.isView(buf) && !(buf instanceof ArrayBuffer)) throw argType("buf", "an instance of ArrayBuffer or ArrayBufferView", buf);
+  const v = buf instanceof ArrayBuffer ? new Uint8Array(buf) : new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  const end = size === undefined ? v.length : offset + size;
+  if (offset < 0 || offset > v.length) throw outOfRange("offset", ">= 0 && <= " + v.length, offset);
+  if (end > v.length) throw outOfRange("size + offset", "<= " + v.length, end);
+  cn.randomFill(v.subarray(offset, end));
+  return buf;
+}
+
+export function randomFill(buf: any, offset?: any, size?: any, cb?: any): void {
+  if (typeof offset === "function") {
+    cb = offset;
+    offset = 0;
+  } else if (typeof size === "function") {
+    cb = size;
+    size = undefined;
+  }
+  validateFunction(cb, "callback");
+  randomFillSync(buf, offset, size);
+  later(() => cb(null, buf));
+}
+
+export function randomInt(min: number, max?: any, cb?: any): any {
+  if (typeof max === "undefined" || typeof max === "function") {
+    cb = max;
+    max = min;
+    min = 0;
+  }
+  if (!Number.isSafeInteger(min)) throw argType("min", "a safe integer", min);
+  if (!Number.isSafeInteger(max)) throw argType("max", "a safe integer", max);
+  if (max <= min) {
+    throw nodeError(RangeError, "ERR_OUT_OF_RANGE", 'The value of "max" is out of range. It must be greater than the value of "min" (' + min + "). Received " + max);
+  }
+  const range = max - min;
+  if (range > 2 ** 48 - 1) throw outOfRange("max - min", "<= 281474976710655", range);
+  const limit = 2 ** 48 - (2 ** 48 % range);
+  let x: number;
+  const b = Buffer.alloc(6);
+  do {
+    cn.randomFill(b);
+    x = b.readUIntBE(0, 6);
+  } while (x >= limit);
+  const r = min + (x % range);
+  if (cb !== undefined) {
+    validateFunction(cb, "callback");
+    later(() => cb(null, r));
+    return;
+  }
+  return r;
+}
+
+export function randomUUID(_options?: any): string {
+  const b = Buffer.alloc(16);
+  cn.randomFill(b);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = b.toString("hex");
+  return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+}
+
+export function getRandomValues(view: any): any {
+  if (!ArrayBuffer.isView(view) || view instanceof Float32Array || view instanceof Float64Array || view instanceof DataView) {
+    const e: any = new TypeError("The data argument must be an integer-type TypedArray");
+    e.code = 17;
+    e.name = "TypeMismatchError";
+    throw e;
+  }
+  if (view.byteLength > 65536) {
+    const e: any = new Error("The ArrayBufferView's byte length (" + view.byteLength + ") exceeds the number of bytes of entropy available via this API (65536)");
+    e.name = "QuotaExceededError";
+    e.code = 22;
+    throw e;
+  }
+  cn.randomFill(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
+  return view;
+}
+
+export function pbkdf2Sync(password: any, salt: any, iterations: number, keylen: number, digest: string): any {
+  if (typeof digest !== "string") throw argType("digest", "of type string", digest);
+  if (!Number.isInteger(iterations) || iterations < 1) throw outOfRange("iterations", ">= 1 && <= 2147483647", iterations);
+  if (!Number.isInteger(keylen) || keylen < 0) throw outOfRange("keylen", ">= 0 && <= 2147483647", keylen);
+  if (!cn.hasHash(digest)) throw nodeError(TypeError, "ERR_CRYPTO_INVALID_DIGEST", "Invalid digest: " + digest);
+  return out(cn.pbkdf2(bytes(password, undefined, "password"), bytes(salt, undefined, "salt"), iterations, keylen, digest));
+}
+
+export function pbkdf2(password: any, salt: any, iterations: number, keylen: number, digest: string, cb: any): void {
+  validateFunction(cb, "callback");
+  const r = pbkdf2Sync(password, salt, iterations, keylen, digest);
+  later(() => cb(null, r));
+}
+
+export function hkdfSync(digest: string, ikm: any, salt: any, info: any, keylen: number): ArrayBuffer {
+  if (!cn.hasHash(digest)) throw nodeError(TypeError, "ERR_CRYPTO_INVALID_DIGEST", "Invalid digest: " + digest);
+  return cn.hkdf(digest, bytes(ikm, undefined, "ikm"), bytes(salt, undefined, "salt"), bytes(info, undefined, "info"), keylen);
+}
+
+export function hkdf(digest: string, ikm: any, salt: any, info: any, keylen: number, cb: any): void {
+  validateFunction(cb, "callback");
+  const r = hkdfSync(digest, ikm, salt, info, keylen);
+  later(() => cb(null, r));
+}
+
+export function timingSafeEqual(a: any, b: any): boolean {
+  if (!ArrayBuffer.isView(a) && !(a instanceof ArrayBuffer)) throw argType("buf1", "an instance of ArrayBuffer, Buffer, TypedArray, or DataView", a);
+  if (!ArrayBuffer.isView(b) && !(b instanceof ArrayBuffer)) throw argType("buf2", "an instance of ArrayBuffer, Buffer, TypedArray, or DataView", b);
+  if (a.byteLength !== b.byteLength) throw nodeError(RangeError, "ERR_CRYPTO_TIMING_SAFE_EQUAL_LENGTH", "Input buffers must have the same byte length");
+  return cn.timingSafeEqual(bytes(a), bytes(b));
+}
+
+// The ciphers: aes-BITS-MODE (and id-aesBITS-GCM, aesBITS as cbc).
+const cipherList = ["aes-128-cbc", "aes-128-cfb", "aes-128-ctr", "aes-128-ecb", "aes-128-gcm", "aes-128-ofb", "aes-192-cbc", "aes-192-cfb", "aes-192-ctr", "aes-192-ecb", "aes-192-gcm", "aes-192-ofb", "aes-256-cbc", "aes-256-cfb", "aes-256-ctr", "aes-256-ecb", "aes-256-gcm", "aes-256-ofb", "aes128", "aes192", "aes256", "id-aes128-gcm", "id-aes192-gcm", "id-aes256-gcm"];
+
+function parseCipher(name: string): { bits: number; mode: string } {
+  if (typeof name !== "string") throw argType("cipher", "of type string", name);
+  const s = name.toLowerCase();
+  let m = /^aes-(128|192|256)-(cbc|ecb|ctr|cfb|ofb|gcm)$/.exec(s);
+  if (m) return { bits: +m[1], mode: m[2] };
+  m = /^id-aes(128|192|256)-gcm$/.exec(s);
+  if (m) return { bits: +m[1], mode: "gcm" };
+  m = /^aes(128|192|256)$/.exec(s);
+  if (m) return { bits: +m[1], mode: "cbc" };
+  throw nodeError(Error, "ERR_CRYPTO_UNKNOWN_CIPHER", "Unknown cipher");
+}
+
+class CipherBase {
+  #h: number;
+  #mode: string;
+  #decrypt: boolean;
+  #pad = true;
+  #final = false;
+  #dec: any = null;
+  constructor(name: string, key: any, iv: any, options: any, decrypt: boolean) {
+    const { bits, mode } = parseCipher(name);
+    const k = bytes(key, undefined, "key");
+    if (k.length * 8 !== bits) throw nodeError(RangeError, "ERR_CRYPTO_INVALID_KEYLEN", "Invalid key length");
+    if (mode === "ecb") {
+      if (iv !== null && iv !== undefined && bytes(iv, undefined, "iv").length !== 0) {
+        throw nodeError(TypeError, "ERR_CRYPTO_INVALID_IV", "Invalid initialization vector");
+      }
+    } else if (iv === null || iv === undefined) throw argType("iv", "of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView", iv);
+    if (mode === "gcm" && options?.authTagLength !== undefined && options.authTagLength !== 16) {
+      throw nodeError(TypeError, "ERR_CRYPTO_INVALID_AUTH_TAG", "Invalid authentication tag length: " + options.authTagLength);
+    }
+    this.#mode = mode;
+    this.#decrypt = decrypt;
+    this.#h = cn.cipherNew(mode, k, mode === "ecb" ? null : bytes(iv, undefined, "iv"), decrypt);
+  }
+  update(data: any, inEnc?: any, outEnc?: any): any {
+    if (this.#final) throw nodeError(Error, "ERR_CRYPTO_INVALID_STATE", "Invalid state for operation update");
+    if (typeof data === "string") data = Buffer.from(data, inEnc ?? "utf8");
+    else if (!ArrayBuffer.isView(data)) throw argType("data", "of type string or an instance of Buffer, TypedArray, or DataView", data);
+    const r = Buffer.from(cn.cipherUpdate(this.#h, bytes(data)));
+    return this.#text(r, outEnc, false);
+  }
+  #text(r: any, enc: any, last: boolean): any {
+    if (enc === undefined || enc === "buffer") return r;
+    if (normalizeEncoding(enc) === "utf8" || normalizeEncoding(enc) === "utf16le") {
+      this.#dec ??= new StringDecoder(enc);
+      return last ? this.#dec.end(r) : this.#dec.write(r);
+    }
+    return r.toString(enc);
+  }
+  final(outEnc?: any): any {
+    if (this.#final) throw nodeError(Error, "ERR_CRYPTO_INVALID_STATE", "Unsupported state");
+    this.#final = true;
+    let r: any;
+    try {
+      r = Buffer.from(cn.cipherFinal(this.#h, this.#pad));
+    } catch (e: any) {
+      if (this.#mode === "gcm" && this.#decrypt) throw new Error("Unsupported state or unable to authenticate data");
+      throw e;
+    }
+    return this.#text(r, outEnc, true);
+  }
+  setAutoPadding(pad = true): this {
+    if (this.#final) throw nodeError(Error, "ERR_CRYPTO_INVALID_STATE", "Invalid state for operation setAutoPadding");
+    this.#pad = !!pad;
+    return this;
+  }
+  setAAD(buf: any, _options?: any): this {
+    cn.cipherSetAAD(this.#h, bytes(buf, undefined, "buffer"));
+    return this;
+  }
+  getAuthTag(): any {
+    if (!this.#final) throw nodeError(Error, "ERR_CRYPTO_INVALID_STATE", "Invalid state for operation getAuthTag");
+    return Buffer.from(cn.cipherTag(this.#h));
+  }
+  setAuthTag(tag: any): this {
+    if (this.#final) throw nodeError(Error, "ERR_CRYPTO_INVALID_STATE", "Invalid state for operation setAuthTag");
+    cn.cipherSetTag(this.#h, bytes(tag, undefined, "buffer"));
+    return this;
+  }
+}
+
+export class Cipheriv extends CipherBase {
+  constructor(name: string, key: any, iv: any, options?: any) {
+    super(name, key, iv, options, false);
+  }
+}
+export class Decipheriv extends CipherBase {
+  constructor(name: string, key: any, iv: any, options?: any) {
+    super(name, key, iv, options, true);
+  }
+}
+
+export function createCipheriv(name: string, key: any, iv: any, options?: any): Cipheriv {
+  return new Cipheriv(name, key, iv, options);
+}
+export function createDecipheriv(name: string, key: any, iv: any, options?: any): Decipheriv {
+  return new Decipheriv(name, key, iv, options);
+}
+
+export function getHashes(): string[] {
+  return ["md5", "sha1", "sha224", "sha256", "sha3-224", "sha3-256", "sha3-384", "sha3-512", "sha384", "sha512", "sha512-224", "sha512-256", "shake128", "shake256"];
+}
+export function getCiphers(): string[] {
+  return cipherList.slice();
+}
+export function getCurves(): string[] {
+  return [];
+}
+export function getFips(): number {
+  return 0;
+}
+export function setFips(_v: any): void {
+  throw nodeError(Error, "ERR_CRYPTO_FIPS_FORCED", "Cannot set FIPS mode in a non-FIPS build.");
+}
+
+export const constants = Object.freeze({
+  OPENSSL_VERSION_NUMBER: 0, SSL_OP_ALL: 2147485776, SSL_OP_NO_SSLv2: 0, SSL_OP_NO_SSLv3: 33554432,
+  SSL_OP_NO_TLSv1: 67108864, RSA_PKCS1_PADDING: 1, RSA_NO_PADDING: 3, RSA_PKCS1_OAEP_PADDING: 4,
+  RSA_PKCS1_PSS_PADDING: 6, RSA_PSS_SALTLEN_DIGEST: -1, RSA_PSS_SALTLEN_MAX_SIGN: -2, RSA_PSS_SALTLEN_AUTO: -2,
+  POINT_CONVERSION_COMPRESSED: 2, POINT_CONVERSION_UNCOMPRESSED: 4, POINT_CONVERSION_HYBRID: 6,
+});
+
+function refused(name: string, why = "not provided"): () => never {
+  return () => {
+    throw nodeError(Error, "ERR_METHOD_NOT_IMPLEMENTED", "The crypto." + name + " method is not implemented (Arbace's Bun layer: " + why + ")");
+  };
+}
+
+const notProvided = [
+  "createSign", "createVerify", "sign", "verify", "generateKeyPair", "generateKeyPairSync", "generateKey",
+  "generateKeySync", "createPrivateKey", "createPublicKey", "createSecretKey", "createDiffieHellman",
+  "createDiffieHellmanGroup", "getDiffieHellman", "createECDH", "diffieHellman", "publicEncrypt", "privateDecrypt",
+  "privateEncrypt", "publicDecrypt", "scrypt", "scryptSync", "generatePrime", "generatePrimeSync", "checkPrime",
+  "checkPrimeSync", "createCipher", "createDecipher", "secureHeapUsed", "certificate", "Certificate", "KeyObject",
+  "X509Certificate",
+];
+
+const crypto: any = {
+  Hash, Hmac, Cipheriv, Decipheriv, createHash, hash, createHmac, randomBytes, pseudoRandomBytes, prng, rng,
+  randomFillSync, randomFill, randomInt, randomUUID, getRandomValues, pbkdf2, pbkdf2Sync, hkdf, hkdfSync,
+  timingSafeEqual, createCipheriv, createDecipheriv, getHashes, getCiphers, getCurves, getFips, setFips, constants,
+};
+for (const n of notProvided) crypto[n] = refused(n);
+for (const n of ["subtle", "webcrypto"]) {
+  Object.defineProperty(crypto, n, {
+    enumerable: true,
+    get: refused(n, "the Web Crypto API is JS10.6's"),
+  });
+}
+Object.defineProperty(crypto, "fips", { enumerable: true, get: getFips, set: setFips });
+
+export const {
+  createSign, createVerify, sign, verify, generateKeyPair, generateKeyPairSync, generateKey, generateKeySync,
+  createPrivateKey, createPublicKey, createSecretKey, createDiffieHellman, createDiffieHellmanGroup, getDiffieHellman,
+  createECDH, diffieHellman, publicEncrypt, privateDecrypt, privateEncrypt, publicDecrypt, scrypt, scryptSync,
+  generatePrime, generatePrimeSync, checkPrime, checkPrimeSync, createCipher, createDecipher, secureHeapUsed,
+  Certificate, KeyObject, X509Certificate,
+} = crypto;
+export default crypto;

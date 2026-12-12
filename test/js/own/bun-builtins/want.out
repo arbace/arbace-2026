@@ -2,11 +2,11 @@ node:module: function, default is the same object: true
 require('module') === require('node:module'): true
 isBuiltin: fs true, node:fs true, node:test true, test false, left-pad false
 builtinModules has fs and path: true
-node:fs: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'node:fs' yet
-fs: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'node:fs' yet
-path: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'node:path' yet
+node:fs: imported
+fs: imported
+path: imported
 node:test: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'node:test' yet
-bun: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'bun' yet
+bun: imported
 bun:sqlite: imported
 bun:test: imported
 ws: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'ws' yet
@@ -14,6 +14,4 @@ undici: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builti
 bun:nope: ERR_UNKNOWN_BUILTIN_MODULE: No such built-in module: bun:nope
 node:nope: ERR_UNKNOWN_BUILTIN_MODULE: No such built-in module: node:nope
 nope-not-installed: ERR_MODULE_NOT_FOUND: Cannot find module 'nope-not-installed' from '/app/main.js'
-require node:path: ERR_BUILTIN_NOT_PROVIDED
-require events: ERR_BUILTIN_NOT_PROVIDED
 require.resolve fs: fs

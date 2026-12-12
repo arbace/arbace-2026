@@ -4,10 +4,10 @@
 # keyed by its forms and js's, so that jsi's own build (bin/jsi build) never compiles the Bun host; and the check of the Bun
 # samples. Sourced by bin/jsi with its root and the verb's arguments; corpora.bash and tools.bash sourced first.
 #
-#   bun run [--mount GUEST=HOST[:ro]]... [--cwd GUEST] [--conditions NAME]... FILE [ARG...]
+#   bun run [--mount GUEST=HOST[:ro]|GUEST=:tmp]... [--cwd GUEST] [--conditions NAME]... [--layer DIR] FILE [ARG...]
 #                                    one run of the driver (its usage: go/arbace/jsi/bun's header); without --mount FILE's
 #                                    directory is mounted at /app
-#   bun test [--mount GUEST=HOST[:ro]]... [--cwd GUEST] [--conditions NAME]... [--report FILE] [--timeout MS] FILE...
+#   bun test [--mount GUEST=HOST[:ro]|GUEST=:tmp]... [--cwd GUEST] [--conditions NAME]... [--layer DIR] [--report FILE] [--timeout MS] FILE...
 #                                    the test files run by bun:test (JS10.2, js/bun/test.ts), a report line a test (PATH >
 #                                    describe > name, pass|fail|skip|todo, the reason); without --mount the working directory
 #                                    is mounted at /app
@@ -18,7 +18,13 @@
 #                                    first line, else an empty standard error); the controls test/js/controls-bun.txt's; against
 #                                    test/js/bun-results.edn, classes test/js/divergences-bun.edn (arbace.js.bun)
 #                                    and bun:test's own suite test/js/bun-apps/tests (JS10.2; rows test/PATH > describe > name,
-#                                    each test against its line in want.report; its controls the file's tab-separated lines)
+#                                    each test against its line in want.report; its controls the file's tab-separated lines);
+#                                    JS10.7: also the serve samples test/js/bun-serve/NAME (rows serve/NAME), and the control
+#                                    mode fault NAME (the sample run with ARBACE_BUN_FAULT=NAME, the driver's controls' faults)
+#                                    JS10.4: also Node's modules' samples, test/js/bun-node/NAME (rows node/NAME), and the
+#                                    controls' modes replace FILE FROM TO (a copy of the sample) and layer-replace FILE FROM TO
+#                                    (a copy of js/bun, the Node layer, run by --layer); %20 a space in FROM and TO
+#   bun --go-test                    the HTTP engine's own Go tests (go/arbace/js/bun/http, JS10.7), the package printed alone
 #
 # The work (default .tmp/jsi/bun/check): runs/ID (out, err, status), rows.tsv, controls.tsv, results.edn. The build:
 # .tmp/jsi/bun/{print,print-root,bun,key}. Memory: the print about 1 GB, go build about 1 GB, one at a time; a run under
@@ -28,10 +34,10 @@ bun_dir=$root/.tmp/jsi/bun
 
 bun_exe() { echo "${JSI_BUN_EXE:-$bun_dir/bun}"; }
 
-bun_usage() { sed -n '7,22p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+bun_usage() { sed -n '7,28p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
-# bun_key: the SHA-256 of the driver's forms, js's (the Bun host among them, the page world's WebAssembly API not), bun:test's
-# TypeScript (js/bun) and Go's VERSION
+# bun_key: the SHA-256 of the driver's forms, js's (the Bun host among them, the page world's WebAssembly API not) and Go's
+# VERSION; and js/bun, the TypeScript the driver embeds: bun:test's (JS10.2) and the Node layer's (JS10.4)
 bun_key() {
   local goroot; goroot=$(jscorp_goroot)
   { (cd "$root" && find go/arbace/js.ae go/arbace/js go/arbace/jsi/bun.ae go/arbace/jsi/bun js/bun -type f \
@@ -63,11 +69,29 @@ bun_build() {
   local f; mkdir -p "$src/go/arbace/clib"
   for f in $bun_sqlite_links; do ln -s "$root/$f" "$src/$(dirname "$f")/"; done
   ARBACE_PRINT_GOMEMLIMIT=${ARBACE_PRINT_GOMEMLIMIT:-1500MiB} "$root/bin/build-go" --print-only --module arbace --work "$out" "$src" >&2
+  # the Node layer (JS10.4): js/bun embedded as the package arbace/js/bunts, made here (not forms: go:embed's files)
+  mkdir -p "$out/mod/js/bunts" && cp -r "$root/js/bun" "$out/mod/js/bunts/src"
+  printf '%s\n' "// Package bunts is the Node layer's TypeScript (js/bun), embedded: made by bin/lib/jsi/bun.bash." "package bunts" "" \
+    "import (" "  \"embed\"" "  \"io/fs\"" ")" "" "//go:embed src" "var src embed.FS" "" \
+    "// Sources is js/bun's tree." "func Sources() fs.FS { s, _ := fs.Sub(src, \"src\"); return s }" > "$out/mod/js/bunts/bunts.go"
   (cd "$out/mod" && export GOROOT="$goroot" GOTOOLCHAIN=local GOFLAGS= GOWORK=off GO111MODULE=on GOPROXY=off CGO_ENABLED=0 \
      GOCACHE="${JSI_BUN_GOCACHE:-${GOCACHE:-$bun_dir/gocache}}" GOMAXPROCS=${GOMAXPROCS:-4} &&
      "$goroot/bin/go" build -p 2 -trimpath -o "$exe.new" ./jsi/bun/)
   mv -f "$exe.new" "$exe"
   echo "$key" > "$bun_dir/key"
+}
+
+# bun_gotest: the HTTP engine's own Go tests (go/arbace/js/bun/http's _test files, JS10.7), the package printed alone with them
+bun_gotest() {
+  local goroot w=$bun_dir/gotest
+  goroot=$(jscorp_goroot)
+  rm -rf "$w"; mkdir -p "$w/src/go/arbace/js/bun"
+  ln -s "$root/go/arbace/js/bun/http.ae" "$root/go/arbace/js/bun/http" "$w/src/go/arbace/js/bun/"
+  ARBACE_PRINT_GOMEMLIMIT=${ARBACE_PRINT_GOMEMLIMIT:-1500MiB} "$root/bin/build-go" --print-only --tests --module arbace \
+    --work "$w/print" "$w/src" >&2
+  (cd "$w/print/mod" && export GOROOT="$goroot" GOTOOLCHAIN=local GOFLAGS= GOWORK=off GO111MODULE=on GOPROXY=off \
+     CGO_ENABLED=0 GOCACHE="${JSI_BUN_GOCACHE:-${GOCACHE:-$bun_dir/gocache}}" GOMAXPROCS=${GOMAXPROCS:-4} &&
+     "$goroot/bin/go" test -count=1 -p 2 -v ./js/bun/http/)
 }
 
 bun_clean() { grep -m1 . "$1" | cut -c1-160 | tr '\t"\\' '  /'; }
@@ -110,11 +134,16 @@ bun_sqlite_row() {
 }
 
 # bun_subject ID: a row's directory
+# bun_tree is Bun's tree at the pin bun-v1.4.5 (a7733435cf40), read in place: $JSI_BUN_TREE, else the store's (JS10.3's harness sample)
+bun_tree() { echo "${JSI_BUN_TREE:-$(jscorp_store)/bun/a7733435cf40429e3b35c36072769df2052b80f1}"; }
 bun_subject() {
   case $1 in
     app/*) echo "$root/test/js/bun-apps/${1#app/}" ;;
     own/*) echo "$root/test/js/own/${1#own/}" ;;
     sqlite/*) echo "$root/test/js/bun-sqlite/${1#sqlite/}" ;;
+    serve/*) echo "$root/test/js/bun-serve/${1#serve/}" ;;
+    proc/*) echo "$root/test/js/bun-proc/${1#proc/}" ;;
+    node/*) echo "$root/test/js/bun-node/${1#node/}" ;;
   esac
 }
 
@@ -214,6 +243,18 @@ bun_check() {
   for d in "$root"/test/js/bun-sqlite/*/; do
     n=$(basename "$d"); bun_sqlite_row "sqlite/$n" "${d%/}" >> "$work/rows.tsv"
   done
+  # the serve samples (JS10.7)
+  for d in "$root"/test/js/bun-serve/*/; do
+    n=$(basename "$d"); bun_row "serve/$n" "${d%/}" >> "$work/rows.tsv"
+  done
+  # JS10.3's process and Bun samples, rows proc/NAME; a sample with a bun-tree file has Bun's pinned tree mounted read-only at /bun
+  for d in "$root"/test/js/bun-proc/*/; do
+    n=$(basename "$d"); bun_row "proc/$n" "${d%/}" "${d%/}" $([ -f "$d/bun-tree" ] && echo --mount "/bun=$(bun_tree):ro") >> "$work/rows.tsv"
+  done
+  # JS10.4's Node module samples, rows node/NAME
+  for d in "$root"/test/js/bun-node/*/; do
+    n=$(basename "$d"); bun_row "node/$n" "${d%/}" >> "$work/rows.tsv"
+  done
   # the controls (each run under its own ID, judged by the rows' judge against its subject's statement): swap-condition FILE A
   # B (a copy of the sample whose FILE, a package.json, has the targets of its first conditions A and B swapped: the other
   # file loads), mount-parent (the sample with its own directory mounted at / beside its mounts: what the sandbox refuses is
@@ -234,6 +275,20 @@ bun_check() {
       self) v=$(bun_row "$cid" "$sd") ;;
       sqlite-self) v=$(bun_sqlite_row "$cid" "$sd") ;;
       sqlite-fault) v=$(JSI_BUN_SQLITE_FAULT=$a bun_sqlite_row "$cid" "$sd") ;;
+      fault) v=$(ARBACE_BUN_FAULT=$a bun_row "$cid" "$sd") ;;
+      options) v=$(bun_row "$cid" "$sd" "$sd" $a $b $c) ;;
+      delete-line)
+        cp=$work/copies/$(echo "$cid" | tr '/' '_'); rm -rf "$cp"; mkdir -p "$(dirname "$cp")"; cp -r "$sd" "$cp"
+        L=$b perl -ni -e 'print unless /\Q$ENV{L}\E/' "$cp/$a" 2>/dev/null && ! cmp -s "$cp/$a" "$sd/$a" \
+          || { printf '%s\tBROKEN\tno line with %s in %s\n' "$cid" "$b" "$a" >> "$work/controls.tsv"; continue; }
+        v=$(bun_row "$cid" "$cp" "$sd") ;;
+      replace|layer-replace)
+        cp=$work/copies/$(echo "$cid" | tr '/' '_'); rm -rf "$cp"; mkdir -p "$(dirname "$cp")"
+        if [ "$mode" = replace ]; then cp -r "$sd" "$cp"; else cp -r "$root/js/bun" "$cp"; fi
+        [ -f "$cp/$a" ] || { printf '%s\tBROKEN\tno file %s\n' "$cid" "$a" >> "$work/controls.tsv"; continue; }
+        F=${b//%20/ } T=${c//%20/ } perl -0pi -e 's/\Q$ENV{F}\E/$ENV{T}/ or die "no match\n"' "$cp/$a" \
+          || { printf '%s\tBROKEN\t%s not found in %s\n' "$cid" "$b" "$a" >> "$work/controls.tsv"; continue; }
+        if [ "$mode" = replace ]; then v=$(bun_row "$cid" "$cp" "$sd"); else v=$(bun_row "$cid" "$sd" "$sd" --layer "$cp"); fi ;;
       *) printf '%s\tBROKEN\tunknown mode %s\n' "$cid" "$mode" >> "$work/controls.tsv"; continue ;;
     esac
     bun_control "$cid" "$v" >> "$work/controls.tsv"
@@ -249,6 +304,7 @@ bun_check() {
 bun_main() {
   case ${1:-} in
     --check) shift; bun_check "$@"; return ;;
+    --go-test) shift; bun_gotest; return ;;
     run|test) ;;
     *) bun_usage ;;
   esac

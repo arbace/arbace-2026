@@ -1,0 +1,137 @@
+"str"
+42
+-0
+1.5e+300
+10n
+true
+null
+undefined
+Symbol(s)
+Symbol()
+[]
+[ 1, 2, 3 ]
+[
+  [ 1, [ 2, [Array ...] ] ]
+]
+[
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+]
+[
+  {
+    a: 1,
+  },
+  {
+    b: 2,
+  }
+]
+[ 1, 2 x empty items, 4, extra: "x" ]
+[ 5 x empty items ]
+{}
+{
+  "3": 3,
+  a: 1,
+  "b-c": 2,
+}
+{
+  nested: {
+    deeper: {
+      deepest: [Object ...],
+    },
+  },
+}
+[Object: null prototype] {}
+Foo {
+  a: 1,
+  method: [Function: method],
+}
+Bar {
+  a: 1,
+  method: [Function: method],
+}
+Tagged {
+  v: 1,
+  [Symbol(Symbol.toStringTag)]: "Tagged",
+}
+custom text
+{
+  g: [Getter],
+  s: [Setter],
+  gs: [Getter/Setter],
+}
+{
+  name: "c",
+  self: [Circular],
+}
+[Function: named]
+[Function]
+[AsyncFunction: af]
+[GeneratorFunction: gf]
+[AsyncGeneratorFunction: agf]
+[class Foo]
+[class Bar extends Foo]
+[class (anonymous)]
+Map {}
+Map(2) {
+  "k": 1,
+  {
+    o: 1,
+  }: [ 2 ],
+}
+Set {}
+Set(2) {
+  "a",
+  1,
+}
+WeakMap { <items unknown> }
+WeakSet { <items unknown> }
+Uint8Array(3) [ 1, 2, 3 ]
+Float64Array(0) []
+ArrayBuffer(2) [ 0, 0 ]
+1970-01-01T00:00:00.000Z
+Invalid Date
+/re/gi
+[String: "boxed"]
+[Number: 3]
+[Boolean: false]
+[BigInt: 5n]
+Promise { 1 }
+Promise { <rejected> Error: r }
+Promise { <pending> }
+TypeError: bad
+Error
+{
+  p: 1,
+}
+<Revoked Proxy>
+[
+  MapIterator { }, SetIterator { }
+]
+depth {
+  a: [Object ...],
+} {
+  a: {
+    b: {
+      c: {
+        d: 1,
+      },
+    },
+  },
+}
+top-level string raw 1 two
+s|42|0|1.5|{"j":[1]}|[ 1 ]|{
+  o: 1,
+}||%|%x
+1n NaN 4
+only one %s
+100% not a format
+{
+  a: [Object ...],
+}
+group
+  indented
+not indented
+default: 1
+x: 1
+default: 2
+default: 1
+written raw
