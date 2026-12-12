@@ -9,6 +9,7 @@ import bn from "arbace:native/buffer";
 import { Buffer } from "node:buffer";
 import { argType, nodeError, validateFunction, outOfRange } from "arbace:layer/internal/errors";
 import { normalizeEncoding } from "arbace:layer/internal/encoding";
+import { Glob } from "arbace:layer/bun/glob";
 
 const g: any = globalThis;
 
@@ -26,7 +27,7 @@ export const constants = Object.freeze({
 });
 export const { F_OK, R_OK, W_OK, X_OK } = constants;
 
-// pathOf is a path argument as a string: a string, a Buffer (UTF-8) or a file: URL.
+// pathOf is a path argument as a string: a string, a String object, a Buffer (UTF-8) or a file: URL.
 function pathOf(p: any, name = "path"): string {
   if (typeof p === "string") {
     if (p.includes("\u0000")) {
@@ -35,6 +36,7 @@ function pathOf(p: any, name = "path"): string {
     return p;
   }
   if (p instanceof Uint8Array) return bn.decode(p, "utf8");
+  if (p instanceof String) return pathOf(p.valueOf(), name); // a String object, as Bun takes it (JS10.13)
   if (p && typeof p === "object" && typeof p.href === "string" && p.protocol !== undefined) {
     if (p.protocol !== "file:") throw nodeError(TypeError, "ERR_INVALID_URL_SCHEME", "The URL must be of scheme file");
     return decodeURIComponent(p.pathname);
@@ -672,7 +674,108 @@ function promiseForm(sync: (...a: any[]) => any): any {
   };
 }
 
+// glob, globSync and promises.glob (JS10.13), as Node's documentation states them (fs.md): one pattern or an array of
+// them, matched by Bun.Glob's matcher (bun/glob.ts) against the paths below options.cwd (process.cwd() when absent),
+// relative and with "/"; the walk starts at a pattern's literal leading segments and descends no deeper than its segments
+// unless it holds "**" ("a/**" matching "a" too); options.exclude, a function given the path (a Dirent with withFileTypes)
+// or an array of patterns, prunes what it matches with what lies below; withFileTypes yields Dirents.
+function globArgs(pattern: any, options: any): { patterns: string[]; cwd: string; exclude: any; types: boolean; follow: boolean } {
+  const patterns = Array.isArray(pattern) ? pattern : [pattern];
+  for (const p of patterns) if (typeof p !== "string") throw argType("pattern", "of type string or an instance of Array", pattern);
+  if (options !== undefined && options !== null && typeof options !== "object") throw argType("options", "of type object", options);
+  const o = options ?? {};
+  const ex = o.exclude;
+  if (ex !== undefined && typeof ex !== "function" && !Array.isArray(ex)) throw argType("options.exclude", "of type function or an instance of Array", ex);
+  if (o.followSymlinks !== undefined && typeof o.followSymlinks !== "boolean") throw argType("options.followSymlinks", "of type boolean", o.followSymlinks);
+  const cwd = o.cwd === undefined ? (globalThis as any).process.cwd() : pathOf(o.cwd, "options.cwd");
+  return { patterns, cwd, exclude: ex, types: !!o.withFileTypes, follow: !!o.followSymlinks };
+}
+
+function globRun(a: ReturnType<typeof globArgs>): any[] {
+  const out: any[] = [];
+  const seen = new Set<string>();
+  const exGlobs = Array.isArray(a.exclude) ? a.exclude.map((p: string) => new Glob(p)) : [];
+  const abs = (rel: string) => (rel.startsWith("/") ? rel : rel === "" ? a.cwd : a.cwd + "/" + rel);
+  const direntOf = (rel: string): any => {
+    const full = abs(rel);
+    const i = full.lastIndexOf("/");
+    const st = lstatSync(full, { throwIfNoEntry: false });
+    if (!st) return undefined;
+    return new Dirent(full.slice(i + 1), st.isDirectory() ? "dir" : st.isSymbolicLink() ? "link" : "file", full.slice(0, i) || "/");
+  };
+  const excluded = (rel: string, d: any): boolean => {
+    if (typeof a.exclude === "function") return !!a.exclude(a.types ? d ?? direntOf(rel) : rel);
+    return exGlobs.some((g: any) => g.match(rel));
+  };
+  const add = (rel: string, d: any) => {
+    if (seen.has(rel)) return;
+    seen.add(rel);
+    out.push(a.types ? d ?? direntOf(rel) : rel);
+  };
+  for (const pattern of a.patterns) {
+    const segs = pattern.split("/");
+    let i = 0;
+    while (i < segs.length && !/[*?[\]{}!]/.test(segs[i])) i++;
+    const base = segs.slice(0, i).join("/");
+    if (i === segs.length) {
+      if (existsSync(abs(base)) && !excluded(base, undefined)) add(base, undefined);
+      continue;
+    }
+    const rest = segs.slice(i);
+    const limit = rest.includes("**") ? Infinity : rest.length;
+    const g = new Glob(pattern);
+    const tail = pattern.endsWith("/**") ? new Glob(pattern.slice(0, -3)) : null;
+    if (tail && base && tail.match(base) && existsSync(abs(base))) {
+      if (excluded(base, undefined)) continue;
+      add(base, undefined);
+    }
+    const walk = (dir: string, depth: number) => {
+      let ents: any[];
+      try {
+        ents = readdirSync(abs(dir), { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const d of ents) {
+        const rel = dir ? dir + "/" + d.name : d.name;
+        if (excluded(rel, d)) continue;
+        if (g.match(rel) || (tail && tail.match(rel))) add(rel, d);
+        let isDir = d.isDirectory();
+        if (!isDir && a.follow && d.isSymbolicLink()) isDir = !!statSync(abs(rel), { throwIfNoEntry: false })?.isDirectory();
+        if (isDir && depth < limit) walk(rel, depth + 1);
+      }
+    };
+    walk(base, 1);
+  }
+  return out;
+}
+
+export function globSync(pattern: any, options?: any): any[] {
+  return globRun(globArgs(pattern, options));
+}
+
+export function glob(pattern: any, options: any, callback?: any): void {
+  if (typeof options === "function") {
+    callback = options;
+    options = undefined;
+  }
+  validateFunction(callback, "callback");
+  let r: any, err: any = null;
+  try {
+    r = globRun(globArgs(pattern, options));
+  } catch (e) {
+    err = e;
+  }
+  (globalThis as any).process.nextTick(() => (err ? callback(err) : callback(null, r)));
+}
+
+async function* globPromise(pattern: any, options?: any): AsyncGenerator<any> {
+  yield* globRun(globArgs(pattern, options));
+}
+Object.defineProperty(globPromise, "name", { value: "glob" });
+
 export const promises: any = {
+  glob: globPromise,
   access: promiseForm(accessSync),
   stat: promiseForm(statSync),
   lstat: promiseForm(lstatSync),
@@ -847,6 +950,6 @@ const fs: any = {
   exists, access, stat, lstat, fstat, readFile, writeFile, appendFile, readdir, mkdir, rm, rmdir, unlink, rename,
   copyFile, cp, realpath, readlink, symlink, chmod, chown, lchown, truncate, ftruncate, utimes, lutimes, futimes,
   mkdtemp, open, close, fsync, fdatasync, opendir, read, write, readv, writev, watch, watchFile, unwatchFile,
-  createReadStream, createWriteStream, promises,
+  createReadStream, createWriteStream, promises, glob, globSync,
 };
 export default fs;

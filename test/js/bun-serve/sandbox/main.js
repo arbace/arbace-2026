@@ -1,6 +1,6 @@
 // The sandbox's network (doc/js/SPEC.md §17.4, JSS75 (a)): servers bind the loopback alone (an unspecified address taken
 // as the loopback, another address refused), and fetch, Bun.connect and WebSocket reach only 127.0.0.1, ::1 and
-// localhost; node:http stays refused by name and node:net imports with exports that refuse when called (JS10.3's; later parts); every refusal is made before any connection, and nothing here leaves the host. https: is held to the loopback as http: is (JS10.11's TLS).
+// localhost; node:net and node:http connect to loopback alone (JS10.13: a connection elsewhere errs with ERR_ACCESS_DENIED); every refusal is made before any connection, and nothing here leaves the host. https: is held to the loopback as http: is (JS10.11's TLS).
 const show = async (what, f) => {
   try { const v = await f(); console.log(what + ": ok", v === undefined ? "" : v); }
   catch (e) { console.log(what + ": refused, " + e.name + " " + e.code); }
@@ -25,8 +25,8 @@ await new Promise(resolve => {
   ws.onerror = () => console.log("WebSocket 192.0.2.1: an error event");
   ws.onclose = e => { console.log("WebSocket 192.0.2.1: closed", e.code); resolve(); };
 });
-await show("node:http", () => import("node:http"));
-await show("node:net", () => import("node:net").then(net => net.createServer()));
+await show("node:http 10.0.0.1", () => import("node:http").then(http => new Promise((res, rej) => http.get("http://10.0.0.1/", res).on("error", rej))));
+await show("node:net 10.0.0.1", () => import("node:net").then(net => new Promise((res, rej) => net.connect(80, "10.0.0.1").on("error", rej).on("connect", res))));
 const bun = await import("bun");
 console.log("the module bun:", bun.serve === Bun.serve, bun.default === Bun, typeof bun.listen, typeof bun.connect);
 await any.stop();

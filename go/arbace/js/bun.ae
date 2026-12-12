@@ -4,9 +4,9 @@
 (go/package bun
   :path "arbace/js/bun"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["aotunits.go" "builtin.go" "bun.go" "bunhash.go" "bunio.go" "bunobject.go" "bunutil.go" "ext.go" "fs.go" "jsonc.go" "load.go" "navigator.go" "net.go" "node.go" "node_buffer.go" "node_crypto.go" "node_fs.go" "node_util.go" "node_zlib.go" "pending.go" "perf.go" "pkg.go" "prelude.go" "process.go" "resolve.go" "runner.go" "serve.go" "spawn.go" "tls.go" "toml.go"]
+  :files ["aotunits.go" "builtin.go" "bun.go" "bunhash.go" "bunio.go" "bunobject.go" "bunutil.go" "ext.go" "fs.go" "jsonc.go" "load.go" "navigator.go" "net.go" "node.go" "node_buffer.go" "node_crypto.go" "node_fs.go" "node_net.go" "node_util.go" "node_vm.go" "node_zlib.go" "pending.go" "perf.go" "pkg.go" "prelude.go" "process.go" "resolve.go" "runner.go" "serve.go" "spawn.go" "tls.go" "toml.go"]
   :embed-files [["lib/test.ts" "3d7c94f54f35dab945aeefb343ace1f8fa1ddb5a5d2c8595cc0af366aa053787"]]
-  :init-order [wySecret rapidSecret xx3Secret rmdR rmdRp rmdS rmdSp rmdK rmdKp blake2Sigma blake2bIV blake2sIV bunDigests bunLayerMembers bunMembers registered required errOutside cjsMarkers scopeMarkers importMeta hashes errnos natives pendingModules jscParked exitAbort hostBuiltins extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced spawns signalNames signalAliases tlsPending]
+  :init-order [wySecret rapidSecret xx3Secret rmdR rmdRp rmdS rmdSp rmdK rmdKp blake2Sigma blake2bIV blake2sIV bunDigests bunLayerMembers bunMembers registered required errOutside cjsMarkers scopeMarkers importMeta hashes errnos natives nnStates vmRealms pendingModules jscParked exitAbort hostBuiltins extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced spawns signalNames signalAliases tlsPending]
   :positions :full)
 
 (load "bun/aotunits")
@@ -26,7 +26,9 @@
 (load "bun/node_buffer")
 (load "bun/node_crypto")
 (load "bun/node_fs")
+(load "bun/node_net")
 (load "bun/node_util")
+(load "bun/node_vm")
 (load "bun/node_zlib")
 (load "bun/pending")
 (load "bun/perf")
