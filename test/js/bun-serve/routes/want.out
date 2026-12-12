@@ -19,4 +19,4 @@ server.fetch User 7
 after reload {"status":200,"type":"text/plain;charset=utf-8","body":"v2"} {"status":200,"type":"text/plain;charset=utf-8","body":"reloaded fallback"}
 pending 0 0
 stopped
-refused after stop ConnectionRefused
+refused after stop ECONNREFUSED
