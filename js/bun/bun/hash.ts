@@ -10,6 +10,12 @@ import { isBunFile } from "arbace:layer/bun/io";
 
 const $blob = web.get("$blob");
 
+function stateError(message: string): any {
+  const e: any = new Error(message);
+  e.code = "ERR_INVALID_STATE";
+  return e;
+}
+
 function typeError(code: string, message: string): any {
   const e: any = new TypeError(message);
   e.code = code;
@@ -17,6 +23,8 @@ function typeError(code: string, message: string): any {
 }
 
 function copyView(buf: any, off: number, len: number): Uint8Array {
+  // a detached buffer (its byteLength 0) holds no bytes: the input is read as nothing
+  if (len === 0) return new Uint8Array(0);
   const out = new Uint8Array(len);
   out.set(new Uint8Array(buf, off, len));
   return out;
@@ -55,7 +63,7 @@ const wide = new Set(["wyhash", "cityHash64", "xxHash64", "xxHash3", "murmur64v2
 
 function hasher(alg: string, name: string): Function {
   const f = {
-    [name](data: any, seed?: any) {
+    [name](data: any, seed: any = undefined) { // length 1: the seed is optional
       const r = hn.hash(alg, dataBytes(data, "data"), seedOf(seed));
       return wide.has(alg) ? BigInt(r) : r;
     },
@@ -100,15 +108,21 @@ function updateBytes(v: any, enc: any): Uint8Array {
   return dataBytes(v, "input");
 }
 
+// encodingOf: an encoding given as a String object is converted (its toString runs) before any input is read
+function encodingOf(enc: any): any {
+  return enc instanceof String ? String(enc) : enc;
+}
+
 // output: a digest as bytes (a Buffer), in an encoding, or written into the TypedArray given (returned)
 function output(d: Uint8Array, enc: any): any {
+  enc = encodingOf(enc);
   if (enc === undefined) return Buffer.from(d.buffer, d.byteOffset, d.byteLength);
   const given = enc;
   if (enc instanceof ArrayBuffer) enc = new Uint8Array(enc);
   if (ArrayBuffer.isView(enc)) {
-    const t = new Uint8Array(enc.buffer, enc.byteOffset, enc.byteLength);
-    if (t.length < d.length) throw typeError("ERR_INVALID_ARG_TYPE", "TypedArray must be at least " + d.length + " bytes");
-    t.set(d);
+    // a view whose buffer was detached meanwhile has no bytes: too small
+    if (enc.byteLength < d.length) throw typeError("ERR_INVALID_ARG_TYPE", "TypedArray must be at least " + d.length + " bytes");
+    new Uint8Array(enc.buffer, enc.byteOffset, enc.byteLength).set(d);
     return given;
   }
   if (typeof enc === "string") {
@@ -169,7 +183,9 @@ export class CryptoHasher {
   }
   update(data: any, encoding?: any): this {
     this.#live();
-    this.#parts.push(updateBytes(data, encoding));
+    const b = updateBytes(data, encoding);
+    this.#live();
+    this.#parts.push(b);
     return this;
   }
   digest(encoding?: any): any {
@@ -193,6 +209,7 @@ export class CryptoHasher {
     if (typeof algorithm !== "string") throw typeError("ERR_INVALID_ARG_TYPE", "algorithm must be a string");
     const a = algName(algorithm);
     if (!algorithmSet.has(a)) throw typeError("ERR_INVALID_ARG_TYPE", 'Unsupported algorithm "' + algorithm + '"');
+    encoding = encodingOf(encoding);
     return output(compute(a, null, updateBytes(input, undefined)), encoding);
   }
   get [Symbol.toStringTag]() {
@@ -207,12 +224,15 @@ function named(cls: string, alg: string): any {
       #parts: Uint8Array[] = [];
       #done = false;
       update(data: any, encoding?: any): any {
-        if (this.#done) throw new Error(cls + " hasher already digested, create a new instance to update");
-        this.#parts.push(updateBytes(data, encoding));
+        if (this.#done) throw stateError(cls + " hasher already digested, create a new instance to update");
+        const b = updateBytes(data, encoding);
+        // the input's conversion may have run user code that digested this hasher
+        if (this.#done) throw stateError(cls + " hasher already digested, create a new instance to update");
+        this.#parts.push(b);
         return this;
       }
       digest(encoding?: any): any {
-        if (this.#done) throw new Error(cls + " hasher already digested, create a new instance to digest again");
+        if (this.#done) throw stateError(cls + " hasher already digested, create a new instance to digest again");
         const d = compute(alg, null, concat(this.#parts));
         this.#done = true;
         return output(d, encoding);
@@ -224,6 +244,7 @@ function named(cls: string, alg: string): any {
         return hn.size(alg);
       }
       static hash(input: any, encoding?: any): any {
+        encoding = encodingOf(encoding);
         return output(compute(alg, null, updateBytes(input, undefined)), encoding);
       }
     },
@@ -243,6 +264,7 @@ export const SHA512_256 = named("SHA512_256", "sha512-256");
 
 // Bun.sha: SHA-512/256 of the input, as bytes, in an encoding or into a TypedArray
 export function sha(input: any, encoding?: any): any {
+  encoding = encodingOf(encoding);
   return output(compute("sha512-256", null, updateBytes(input, undefined)), encoding);
 }
 

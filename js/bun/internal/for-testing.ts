@@ -79,12 +79,19 @@ export function decodeURIComponentSIMD(s: any): string {
   return decodeURIComponent(String(s));
 }
 
+// the limit is one value on the global object (a symbol key, not enumerable): the layer's allocating functions read it (Bun.wrapAnsi's
+// rows and output), the environment's BUN_FEATURE_FLAG_SYNTHETIC_MEMORY_LIMIT being its first value
+const SYNTH = Symbol.for("arbace.syntheticAllocationLimit");
 export function setSyntheticAllocationLimitForTesting(n: any): number {
-  const old = syntheticLimit;
-  syntheticLimit = Number(n);
+  const g: any = globalThis;
+  let old = g[SYNTH];
+  if (old === undefined) {
+    const e = Number(g.process?.env?.BUN_FEATURE_FLAG_SYNTHETIC_MEMORY_LIMIT);
+    old = e > 0 ? e : 2 ** 32 - 1;
+  }
+  Object.defineProperty(g, SYNTH, { value: Number(n), writable: true, configurable: true, enumerable: false });
   return old;
 }
-let syntheticLimit = 2 ** 32 - 1;
 
 export const stringsInternals = {
   // bun.strings.toUTF16AllocForReal(..., sentinel = true): UTF-8 read as UTF-16, each bad sequence one U+FFFD

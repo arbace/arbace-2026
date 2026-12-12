@@ -337,6 +337,15 @@ _control/json5-vtab-escape own/bun-loaders2 layer-replace internal/json5.ts out%
 _control/xml-keeps-layout-text own/bun-loaders2 layer-replace internal/xml.ts if%20(WS_ONLY.test(t)%20&&%20f.hasChild)%20return; if%20(false)%20return;
 _control/loaders2-sqlite-rows own/bun-loaders2 replace app/main.mjs (1),%20(2),%20(3) (1),%20(2)
 _check/loaders2-self own/bun-loaders2 self
+# JS11.4 util sweep (own/bun-tty-wrap: node:tty, Bun.wrapAnsi, the hashers): each family's implementation broken in the layer's
+# copy must fail the sample: ttywrap-color-depth (FORCE_COLOR=3 read as 256 colors), ttywrap-bold-close (SGR 1 given no close code at a
+# row break), ttywrap-prepend-modifier (an emoji modifier after a Prepend counted no columns), ttywrap-hash-length (Bun.hash's seed a
+# second declared parameter). A _check line passes.
+_control/ttywrap-color-depth own/bun-tty-wrap layer-replace node/tty.ts case%20"3":%20return%2024; case%20"3":%20return%208;
+_control/ttywrap-bold-close own/bun-tty-wrap layer-replace bun/ansi.ts if%20(code%20===%201%20||%20code%20===%202)%20return%2022; if%20(code%20===%202)%20return%2022;
+_control/ttywrap-prepend-modifier own/bun-tty-wrap layer-replace bun/ansi.ts cps[m]%20<=%200x1f3ff)%20w%20+=%202; cps[m]%20<=%200x1f3ff)%20w%20+=%200;
+_control/ttywrap-hash-length own/bun-tty-wrap layer-replace bun/hash.ts seed:%20any%20=%20undefined) seed?:%20any)
+_check/ttywrap-self own/bun-tty-wrap self
 # JS11.4m (Bun.FetchSession, wss:, a client's hang-up in Bun.serve, test/js/own/bun-fetch-session): fetch-session-shared, every
 # session's connections kept in plain fetch's pool (the Bun host's fault fetch-session-shared: two sessions and plain fetch share
 # one connection, close() closes none of a session's own). Must fail.
@@ -357,3 +366,8 @@ _check/pin-date-self own/bun-pin-date self
 _control/mldsa-context-dropped own/bun-mldsa-blob layer-replace node/crypto.ts ck.mldsaSign(mldsaLevel(s.kind),%20s.h.seed,%20data,%20ctx) ck.mldsaSign(mldsaLevel(s.kind),%20s.h.seed,%20data,%20new%20Uint8Array(0))
 _control/blob-stream-not-whole own/bun-mldsa-blob layer-replace bun/sink.ts typeof%20blobStreamBytes%20===%20"function"%20?%20blobStreamBytes(s)%20:%20undefined undefined
 _check/mldsa-blob-self own/bun-mldsa-blob self
+# JS11.4 (the util sweep): test-namespace-equal, the namespace's toEqual inverted. Must fail.
+_control/test-namespace-equal	replace-text	matchers.test.ts	expect(ns).toEqual({ double: ns.double });	expect(ns).not.toEqual({ double: ns.double });	matchers.test.ts > equality > a module namespace is an ordinary object to toEqual, not to toStrictEqual (JS11.4)
+# JS11.4 (the util sweep): test-runner-then, the count of then calls the test expects made 0 where the patched then is called once by
+# the test's own await. Must fail.
+_control/test-runner-then	replace-text	async.test.ts	expect(calls).toBe(0);	expect(calls).toBe(99);	async.test.ts > async > the runner does not call a patched Promise.prototype.then (JS11.4)

@@ -9,6 +9,19 @@ describe("async", () => {
   test("done", done => {
     setTimeout(() => { expect(1).toBe(1); done(); }, 10);
   });
+  test("the runner does not call a patched Promise.prototype.then (JS11.4)", async () => {
+    const originalThen = Promise.prototype.then;
+    let calls = 0;
+    // @ts-ignore
+    Promise.prototype.then = function (...args) { calls++; return originalThen.apply(this, args); };
+    try {
+      await new Promise(r => setTimeout(r, 5));
+      await Promise.resolve(1);
+      expect(calls).toBe(0);
+    } finally {
+      Promise.prototype.then = originalThen;
+    }
+  });
   test("done with an error fails", done => {
     setTimeout(() => done(new Error("reported through done")), 10);
   });

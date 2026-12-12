@@ -1,6 +1,7 @@
 async.test.ts > (load)	pass	
 async.test.ts > async > a returned promise	pass	
 async.test.ts > async > done	pass	
+async.test.ts > async > the runner does not call a patched Promise.prototype.then (JS11.4)	pass	
 async.test.ts > async > done with an error fails	fail	reported through done
 async.test.ts > async > the timeout	fail	TimeoutError: this test timed out after 100ms
 async.test.ts > async > the default timeout is 5,000 ms	pass	
@@ -50,6 +51,7 @@ matchers.test.ts > equality > toBe	pass
 matchers.test.ts > equality > toEqual	pass	
 matchers.test.ts > equality > toStrictEqual	pass	
 matchers.test.ts > equality > toStrictEqual: typed arrays	pass	
+matchers.test.ts > equality > a module namespace is an ordinary object to toEqual, not to toStrictEqual (JS11.4)	pass	
 matchers.test.ts > equality > jest-extended's argument checks and Bun's not.not (JS11.4)	pass	
 matchers.test.ts > equality > toMatchObject	pass	
 matchers.test.ts > values > truthiness and kinds	pass	
