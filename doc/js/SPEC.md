@@ -4572,3 +4572,33 @@ runs bash (JSS76), `fake-timers.test.ts` needs vitest and `glob/scan.test.ts` fa
 `estimateShallowMemoryUsageOf` are bun:jsc's (§17.3, parked). Open: jsi's TypeScript `export function` gives a `toString` that
 starts at `export` (`go/arbace/js/ts.ae`, `tsDeclaration` passes the statement's start to `tsDeclarationWorker`; an `.mjs` is
 right).
+
+**As built: JS10.16** (queue 663, 2026-12-12; js1016-1212 at b69bed7ea, from cf1f70fa2; merged d4a299f26 after JS10.14, window3,
+the JS12 splice and the row). The streams of the Bun layer. The WHATWG layer's `CompressionStream` and `DecompressionStream`
+(`go/arbace/js/whatwg/04-encoding.ts`) take Bun's `"brotli"` and `"zstd"` in their uncompressed forms: the encoders write RFC
+7932's uncompressed meta-blocks and RFC 8878's raw blocks at the flush, the decoders stream (rolled back to the last whole unit)
+and refuse a compressed meta-block or block by name with `ERR_METHOD_NOT_IMPLEMENTED`; their errors are TypeErrors with
+node:zlib's codes and the original error as `cause`. The second argument is validated as a queuing strategy plus Bun's level per
+format (gzip, deflate and deflate-raw 0-9, brotli 0-11, zstd 1-22), the level reaching Go's compress/flate, zlib and gzip through
+`zNew` (`go/arbace/js/whatwg/natives.ae`'s `newZStream` and `zLevel`, printed in the full layout, edited and read back by
+`bin/repr-go read --full`); the output comes in steps of at most the high water mark or the chunk's size, each step after the
+first waiting on the readable (whose high water mark is 1), a chunk over 128 KiB coded after two of the host's immediates, and
+gzip's reader takes concatenated members as one stream (`Multistream(true)`), junk after them an error. On the Bun host alone
+(`03-streams.ts`, `08-fetch.ts`): a body takes Bun's chunks (strings and any buffer source) and `text()` follows Bun's rule (the
+byte runs through one UTF-8 decoder, each string chunk less one leading U+FEFF; `js/bun/bun/sink.ts`'s `readableStreamToText`
+too); `ReadableStream.prototype` has `text`, `json`, `bytes`, `arrayBuffer` and `blob`, `readMany` on its default reader and
+`util.inspect.custom` (with `WritableStream`); the direct stream gives its reader the writes of one tick as one chunk, has
+`error()` and its source's `close()` hook, and a cancel drops its pending writes; an async iterable's body is bytes;
+`FormData.from` and `toJSON`; `HTMLRewriter` refused as parked (survey §10.2). The seams `$readableStreamState` and
+`$readableStreamWatch` let node:stream's `isReadable`, `isErrored`, `isDisturbed` and `finished()` see WHATWG streams
+(`js/bun/node/stream.ts`). The own case `own/bun-streams` holds it, with the faults `compress-whole` and `direct-per-write` and a
+layer-replace control (`test/js/controls-bun.txt`). Over the area's 15 files (`bin/jsi bun check --only`, against the record) the
+passes went from 64 to 217, none lost: `streams.test.js` 0/1 to 79/106 (its load had failed), `compression.test.ts` 12/69 to
+53/74, `web-stream-state.test.ts` 1/47 to 28/47 (7 HTMLRewriter rows parked by the refusal's own text), `custom-inspect.test.js`
+23/46 to 26/46. Left pending for JS11.4: real brotli and zstd compression (no encoder in Go's std: a port; about 12 rows),
+Bun.serve's native response sink fed by a CompressionStream (`pause` on the native socket; about 8), the direct stream's
+backpressure contract (write promises, `flush(true)`, desiredSize, the 64 KiB buffer; about 11), `Response.textStream`,
+`Bun.generateHeapSnapshot`, a `Request` from one object, tee() 50,000 deep and the native consumers' timeouts, the 2^31 limits
+(their children need near 2 GiB, beyond the run's cap), the GC and leak probes, the other web-stream classes' inspect output (a
+util.inspect slice) and node:stream's Uint8Array handling. The samples' `spawn/caps` failed once under load (a child's 3 s wall
+cap) and passed on the next three runs: a timing flake, not the slice's.
