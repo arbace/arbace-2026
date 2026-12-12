@@ -309,3 +309,7 @@ _check/consolereq-self own/bun-console-request self
 _control/nodefs-link-into-mount own/bun-nodefs replace app/main.ts path.join("/app",%20"main.ts") path.join("/etc",%20"main.ts")
 # nodefs-readfile-flag, readFileSync's read-write flag a+ made r (the missing file then throws ENOENT). Must fail.
 _control/nodefs-readfile-flag own/bun-nodefs replace app/main.ts "a+",%20encoding: "r",%20encoding
+# JS11.4n (bunfig.toml's [test] preload in the test verb and bun test, own/bun-preload): preload-failure-ignored, the test files
+# loaded and run after a preload that threw (the driver's fault: Bun loads no test file then, each failing with the preload's error)
+_control/preload-failure-ignored own/bun-preload fault preload-failure-ignored
+_check/preload-self own/bun-preload self
