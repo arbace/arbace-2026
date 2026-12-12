@@ -4,9 +4,9 @@
 (go/package bun
   :path "arbace/js/bun"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["builtin.go" "bun.go" "bunobject.go" "ext.go" "fs.go" "jsonc.go" "load.go" "net.go" "pending.go" "pkg.go" "prelude.go" "process.go" "resolve.go" "runner.go" "serve.go" "toml.go"]
+  :files ["builtin.go" "bun.go" "bunobject.go" "ext.go" "fs.go" "jsonc.go" "load.go" "net.go" "node.go" "node_buffer.go" "node_crypto.go" "node_fs.go" "node_util.go" "node_zlib.go" "pending.go" "pkg.go" "prelude.go" "process.go" "resolve.go" "runner.go" "serve.go" "toml.go"]
   :embed-files [["lib/test.ts" "3eabc5e0cde4c318f2ad2ab656b9ae1a4aefac25bcc0c3b9cfd5fe280b7241ea"]]
-  :init-order [bunMembers registered required errOutside cjsMarkers scopeMarkers importMeta pendingModules jscParked exitAbort hostBuiltins extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced]
+  :init-order [bunMembers registered required errOutside cjsMarkers scopeMarkers importMeta hashes errnos natives pendingModules jscParked exitAbort hostBuiltins extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced]
   :positions :full)
 
 (load "bun/builtin")
@@ -17,6 +17,12 @@
 (load "bun/jsonc")
 (load "bun/load")
 (load "bun/net")
+(load "bun/node")
+(load "bun/node_buffer")
+(load "bun/node_crypto")
+(load "bun/node_fs")
+(load "bun/node_util")
+(load "bun/node_zlib")
 (load "bun/pending")
 (load "bun/pkg")
 (load "bun/prelude")

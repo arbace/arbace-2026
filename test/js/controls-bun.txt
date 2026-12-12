@@ -7,6 +7,13 @@
 # JS10.3's modes: `options OPTION...`: the sample run with driver options more (--platform darwin: a harness that is not
 # linux): must fail; `delete-line FILE TEXT`: a copy of the sample with FILE's lines that hold TEXT deleted (the
 # process.exitCode assignment: a status ignored): must fail.
+# JS10.4: `replace FILE FROM TO`: a copy of the sample whose FILE has FROM replaced by TO; `layer-replace FILE FROM TO`: the
+# sample run on a copy of js/bun (the Node layer, --layer) whose FILE has FROM replaced by TO (%20 a space): must fail.
+_control/node-buffer-latin1-for-utf8 node/buffer layer-replace internal/encoding.ts utf8:%20"utf8" utf8:%20"latin1"
+_control/node-path-join-unnormalized node/path layer-replace node/path.ts posix.normalize(xs.join("/")) xs.join("/")
+_control/node-fs-erofs-write-succeeds node/fs replace args /app=app:ro /app=app
+_check/node-buffer-self node/buffer self
+_check/node-fs-self node/fs self
 _control/modgraph-swap-bun-import app/modgraph swap-condition app/node_modules/cond-pkg/package.json bun import
 _control/conditions-swap-dev-prod own/bun-conditions swap-condition app/node_modules/flavored/package.json production development
 _control/sandbox-outside-mounts own/bun-sandbox mount-parent

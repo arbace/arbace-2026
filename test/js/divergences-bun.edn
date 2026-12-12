@@ -1,10 +1,4 @@
 ;; The classes of the Bun samples' rows (bin/jsi bun --check; doc/js/SPEC.md §17.2's JS10.1): every row of
 ;; test/js/bun-results.edn that does not pass is in the first class that names it in :ids, else the first whose :match finds
-;; its REASON, in goi's format. Read with the Clojure reader.
-[
- {:id :harness-builtins-pending
-  :title "Bun's test/harness.ts and test/preload.ts, loaded unchanged, import builtins later slices provide"
-  :kind :pending
-  :why "harness.ts's static imports are bun, bun:jsc, child_process (JS10.3's), bun:test (JS10.2's), fs/promises, node:fs, node:os, path and node:path (JS10.4's); the row proc/harness-load passes once those slices are in; its reason names the first builtin the load stops at"
-  :ids ["proc/harness-load"]}
-]
+;; its REASON, in goi's format. None today: every row passes. Read with the Clojure reader.
+[]
