@@ -143,7 +143,10 @@
               :rules {:go-build-excludes {:keyed true :why "R2: the program's own //go:build line excludes linux/arm64 (Go's test driver's shouldTest): the driver does not run it (RVS104 (a))"}}}}
  :abs-path #"(?<![A-Za-z0-9_.@-])/(root|home|tmp|Users)/"
  ;; a test's own text that looks like one (taken out before the search): jtreg's TestUnlimited's argument
- :abs-path-allow [#"\"/tmp/unlimited\""]
+ ;; and the Bun sandbox's own /tmp (a fresh directory of the run mounted at /tmp, not the host's), as arbace.js.buncheck masks
+ ;; its paths ("/tmp/..."), and the paths Bun's tests write under it (test/js/check-bun.edn, check-bun-aot.edn)
+ :abs-path-allow [#"\"/tmp/unlimited\""
+                  #"/tmp/(\.\.\.|fs-glob|test\.txt|test/dir/?|test/file\.txt)(?![A-Za-z0-9_./-])"]
  :crops
  [{:id :clojure :name "Clojure" :steps #"^(suite-|oracle-go|diffcheck|repr-clojure)" :branches #"^mac/clojure-"
    :controls [{:source #"^Clojure's suite" :file "test/clojure/controls.edn" :match #":subject"}
@@ -318,4 +321,10 @@
               {:source #"^bin/repr-js check \(" :file "test/js/controls-read.txt" :match #"(?m)^_control/(mutated|negative|fixture-as-test) test262:"}
               {:source #"^bin/repr-js check typescript \(" :file "test/js/controls-read.txt" :match #"(?m)^_control/(ts-negative|verdict-as-read) typescript:"}
               {:source #"^bin/repr-js check's print side" :file "test/js/controls-read.txt" :match #"(?m)^_control/(ts-)?mutated "}
-              {:source #"^bin/repr-js check typescript's strip" :file "test/js/controls-print.txt" :match #"(?m)^_control/"}]}]}
+              {:source #"^bin/repr-js check typescript's strip" :file "test/js/controls-print.txt" :match #"(?m)^_control/"}
+              ;; Bun's tests at eval and at AOT, and test262 at AOT (JS11.1, JS11.2, JS9): test/js/controls-bun.txt's corpus-* lines
+              ;; (run beside each whole bin/jsi bun check, a subject's rows judged after one expect inverted, a snapshot a byte off, a
+              ;; skipIf forced, another file's report), test/js/controls-bun-aot.txt's and test/js/controls-aot.txt's
+              {:source #"^bin/jsi bun check \(" :file "test/js/controls-bun.txt" :match #"(?m)^_control/corpus-"}
+              {:source #"^bin/jsi bun check --aot \(" :file "test/js/controls-bun-aot.txt" :match #"(?m)^_control/"}
+              {:source #"^bin/jsi check --aot \(" :file "test/js/controls-aot.txt" :match #"(?m)^_control/"}]}]}

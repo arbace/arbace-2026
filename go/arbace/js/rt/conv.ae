@@ -126,7 +126,7 @@
     ^{:go/pos {:case [126 2] :colon [126 14]}} (case [^{:go/pos {:star [126 7]}} (* ^{:go/pos {:name-pos [126 8]}} String)]
       ^{:go/pos {:return [127 3]}} (return ^{:go/pos {:lparen [127 24] :rparen [127 26]}} (^{:go/pos {:name-pos [127 10]}} StringToNumber ^{:go/pos {:name-pos [127 25]}} x)))
     ^{:go/pos {:case [128 2] :colon [128 14]}} (case [^{:go/pos {:star [128 7]}} (* ^{:go/pos {:name-pos [128 8]}} Symbol)]
-      ^{:go/apos {3 [129 23]} :go/pos {:dot [129 5] :lparen [129 11] :name-pos [129 6] :rparen [129 66]}} (.Throw ^{:go/pos {:name-pos [129 3]}} ag ^{:go/pos {:name-pos [129 12]}} TypeError "Cannot convert a Symbol value to a number")
+      ^{:go/pos {:dot [129 5] :lparen [129 11] :name-pos [129 6] :rparen [129 48]}} (.Throw ^{:go/pos {:name-pos [129 3]}} ag ^{:go/pos {:name-pos [129 12]}} TypeError ^{:go/pos {:dot [129 25] :lparen [129 29] :name-pos [129 26] :rparen [129 47]}} (.Msg ^{:go/pos {:name-pos [129 23]}} ag ^{:go/pos {:name-pos [129 30]}} MsgSymbolToNumber))
       ^{:go/apos {1 [130 10]} :go/pos {:return [130 3]}} (return 0))
     ^{:go/pos {:case [131 2] :colon [131 14]}} (case [^{:go/pos {:star [131 7]}} (* ^{:go/pos {:name-pos [131 8]}} BigInt)]
       ^{:go/apos {3 [132 23]} :go/pos {:dot [132 5] :lparen [132 11] :name-pos [132 6] :rparen [132 66]}} (.Throw ^{:go/pos {:name-pos [132 3]}} ag ^{:go/pos {:name-pos [132 12]}} TypeError "Cannot convert a BigInt value to a number")
@@ -202,7 +202,7 @@
     ^{:go/pos {:case [202 2] :colon [202 14]}} (case [^{:go/pos {:star [202 7]}} (* ^{:go/pos {:name-pos [202 8]}} String)]
       ^{:go/pos {:return [203 3]}} (return ^{:go/pos {:name-pos [203 10]}} x))
     ^{:go/pos {:case [204 2] :colon [204 14]}} (case [^{:go/pos {:star [204 7]}} (* ^{:go/pos {:name-pos [204 8]}} Symbol)]
-      ^{:go/apos {3 [205 23]} :go/pos {:dot [205 5] :lparen [205 11] :name-pos [205 6] :rparen [205 66]}} (.Throw ^{:go/pos {:name-pos [205 3]}} ag ^{:go/pos {:name-pos [205 12]}} TypeError "Cannot convert a Symbol value to a string")
+      ^{:go/pos {:dot [205 5] :lparen [205 11] :name-pos [205 6] :rparen [205 48]}} (.Throw ^{:go/pos {:name-pos [205 3]}} ag ^{:go/pos {:name-pos [205 12]}} TypeError ^{:go/pos {:dot [205 25] :lparen [205 29] :name-pos [205 26] :rparen [205 47]}} (.Msg ^{:go/pos {:name-pos [205 23]}} ag ^{:go/pos {:name-pos [205 30]}} MsgSymbolToString))
       ^{:go/apos {1 [206 10]} :go/pos {:return [206 3]}} (return nil))
     ^{:go/pos {:case [207 2] :colon [207 14]}} (case [^{:go/pos {:star [207 7]}} (* ^{:go/pos {:name-pos [207 8]}} BigInt)]
       ^{:go/pos {:return [208 3]}} (return ^{:go/pos {:lparen [208 19] :rparen [208 32]}} (^{:go/pos {:name-pos [208 10]}} NewString ^{:go/pos {:dot [208 23] :lparen [208 30] :name-pos [208 24] :rparen [208 31]}} (.String ^{:go/pos {:dot [208 21] :name-pos [208 22]}} (.-v ^{:go/pos {:name-pos [208 20]}} x))))))

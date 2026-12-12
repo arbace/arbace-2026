@@ -263,3 +263,14 @@ _control/nodefs-virtual-root own/bun-nodefs replace app/main.ts fs.readdirSync("
 # nodefs-link-copy, link made a copy (the link count then 1); nodefs-double-close, fd 2's second close not failing (EBADF expected). Must fail.
 _control/nodefs-link-copy own/bun-nodefs replace app/main.ts fs.linkSync(path.join(root,%20"l1"),%20path.join(root,%20"l2")) fs.copyFileSync(path.join(root,%20"l1"),%20path.join(root,%20"l2"))
 _control/nodefs-double-close own/bun-nodefs replace app/main.ts code(()%20=>%20fs.closeSync(2)),%20code(()%20=>%20fs.closeSync(2)) code(()%20=>%20fs.closeSync(2)),%20"no%20error"
+# JS11.4h (Buffer's fill by doubling, Bun's fetch and Bun.serve odds and ends, directory routes, test/js/own/bun-fetch-misc):
+# fill-doubling-shifted, the doubling copies from a byte past the pattern's start (every filled buffer's bytes shift);
+# dir-ims-inverted, a directory route's If-Modified-Since test inverted (the 304 and the 200 change places).
+_control/fill-doubling-shifted own/bun-fetch-misc layer-replace node/buffer.ts copyWithin.call(this,%20offset%20+%20f,%20offset, copyWithin.call(this,%20offset%20+%20f,%20offset%20+%201,
+_control/dir-ims-inverted own/bun-fetch-misc layer-replace bun/io.ts mtime%20<=%20ims mtime%20>%20ims
+_check/fetch-misc-self own/bun-fetch-misc self
+# JS11.4 errstack: Bun's error printer's deliberate faults (the driver's --fault): caret-off-by-one, the source excerpt's caret
+# a column right; drop-appended, the errors a property holds (the cause) not printed. Both must fail.
+_control/errors-caret-off-by-one own/bun-errors fault caret-off-by-one
+_control/errors-drop-appended own/bun-errors fault drop-appended
+_check/errors-self own/bun-errors self

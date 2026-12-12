@@ -1,4 +1,4 @@
-0.0.0.0 served as localhost
+0.0.0.0 served as 0.0.0.0
 fetch 127.0.0.1: ok loopback
 fetch localhost: ok loopback
 Bun.serve on 192.0.2.1: refused, Error ERR_ACCESS_DENIED
