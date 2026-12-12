@@ -20,4 +20,5 @@ ok blob body type
 ok blob()
 ok bytes()
 ok invalid json
+ok a body's bytes not shared with its Blob
 ok toStringTag

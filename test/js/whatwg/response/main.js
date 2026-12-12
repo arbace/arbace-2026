@@ -46,5 +46,9 @@ const rejects = async (name, p, want) => {
   eq("blob()", [bl.size, bl.type], [2, "text/x"]);
   eq("bytes()", [...(await new Response("AB").bytes())], [65, 66]);
   await rejects("invalid json", new Response("{").json(), "SyntaxError");
+  const src = new Blob(["hello"]);
+  new Uint8Array(await new Response(src).arrayBuffer()).fill(120);
+  (await new Request("http://h/", { method: "POST", body: src }).bytes()).fill(120);
+  eq("a body's bytes not shared with its Blob", await src.text(), "hello");
   eq("toStringTag", Object.prototype.toString.call(j), "[object Response]");
 })();

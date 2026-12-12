@@ -231,7 +231,8 @@ function consumeBody(b: any, what: string): any {
   if (bodyUsed(b) && !faults.has("body-twice")) return rejectedWith(new $TypeError("Body already used"));
   if (b.stream === null) {
     if (!faults.has("body-twice")) b.used = true;
-    return resolvedWith(b.bytes);
+    // a fresh copy: what the reader gets is not shared with the body's source (a Blob, a clone)
+    return resolvedWith(b.bytes.slice());
   }
   if (isReadableStreamLocked(b.stream)) return rejectedWith(new $TypeError("ReadableStream is locked"));
   return readAllBytes(b.stream);
