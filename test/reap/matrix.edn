@@ -512,9 +512,10 @@
     :classes [[:caller-extension 23] [:quickjs-error-stack 1] [:quickjs-lastindex-trail 1] [:quickjs-line-column 1] [:quickjs-refcount 1]]}
    {:name "jsi selfcheck (rt's values, conversions, object protocol and realm, each case judged by its own EXPECTED, written from ECMA-262)" :pass 11628 :not 0
     :classes []}]}
- {:cell [:js :aot] :checked false :pass 0 :design 0 :deferred 0 :na 0 :budget 0 :pending 0
+ {:cell [:js :aot] :checked true :pass 92587 :design 0 :deferred 0 :na 27 :budget 0 :pending 0
   :sources
-  [{:name "bin/jsi check --aot (JS9: test262 at AOT, js2g's Go built by TamaGo's go, the same verdicts as eval case for case)" :absent true}]}
+  [{:name "bin/jsi check --aot (JS9: test262 at AOT, js2g's Go built by TamaGo's go, the same verdicts as eval case for case)" :pass 92587 :not 27
+    :classes [[:caller-extension 23] [:quickjs-error-stack 1] [:quickjs-lastindex-trail 1] [:quickjs-line-column 1] [:quickjs-refcount 1]]}]}
  {:cell [:js :print] :checked true :pass 116773 :design 0 :deferred 0 :na 137 :budget 0 :pending 0
   :sources
   [{:name "bin/repr-js check's print side (every case read, test262's, QuickJS's, Arbace's own and TypeScript's, printed :full byte for byte and :lines read back to the same forms), as bin/repr-js reap-rows gives it" :pass 104283 :not 0

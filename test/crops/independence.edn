@@ -1026,9 +1026,11 @@
           :evidence ["bin/lib/jsi/check.bash:187: jsi run-batch --harness over test262's harness"
                      "bin/lib/jsi/selfcheck.bash:22: jsi selfcheck"]
           :steps []}
-   :aot {:score 0 :tool "js2g (JS9), not built" :host []
-         :why "the stage does not exist yet: js2g and bin/jsi check --aot are JS9's (doc/js/JS-SURVEY.md §7, §15); the cell prints no check yet"
-         :evidence ["test/reap/cells.edn: [:js :aot]'s :until \"JS9\""]
+   :aot {:score 1 :tool "js2g (go/arbace/js/aot, run by jsi js2g) and TamaGo's go; bin/jsi check --aot" :host []
+         :why "Arbace's own compiler from the js dialect to Go, its cases rt's own (the staged definitions, JSS30 (c)), built by the seed's toolchain alone; the runs judged by test262's own metadata and asserts, as at eval; no engine, no tool"
+         :evidence ["bin/lib/jsi/aot.bash:186: jsi js2g of a shard's units"
+                    "bin/lib/jsi/aot.bash:201: TamaGo's go build of the shard's program"
+                    "bin/lib/jsi/aot.bash:347: arbace_tool -m arbace.js.check aot (each run by its own metadata, then the AOT rule)"]
          :steps []}
    :print {:score 1 :tool "arbace.repr.js.print (mode :full and :lines), the strip (arbace.repr.js.strip and jsi's Strip)" :host []
            :why "Arbace's printers and strippers; a print read back by Arbace's own reader"

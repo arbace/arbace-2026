@@ -835,9 +835,9 @@
              {:name "jsi selfcheck (rt's values, conversions, object protocol and realm, each case judged by its own EXPECTED, written from ECMA-262)" :unit "cases" :role :beside
               :reader :asm-rows :class-of :reason :file "test/js/check-selfcheck.edn" :classes "test/js/divergences-eval.edn"}]}
   [:js :aot]
-  {:classes "test/js/divergences-aot.edn"
+  {:classes "test/js/divergences-aot.edn" :kind-map {:pending :deferred}
    :sources [{:name "bin/jsi check --aot (JS9: test262 at AOT, js2g's Go built by TamaGo's go, the same verdicts as eval case for case)" :unit "runs"
-              :reader :asm-rows :class-of :reason :file "test/js/check-aot.edn" :classes "test/js/divergences-aot.edn" :until "JS9"}]}
+              :reader :asm-rows :class-of :reason :file "test/js/check-aot.edn" :classes "test/js/divergences-aot.edn"}]}
   [:js :print]
   {:classes "test/js/divergences-print.edn"
    :sources [{:name "bin/repr-js check's print side (every case read, test262's, QuickJS's, Arbace's own and TypeScript's, printed :full byte for byte and :lines read back to the same forms), as bin/repr-js reap-rows gives it" :unit "files"

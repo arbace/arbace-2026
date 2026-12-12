@@ -17,7 +17,7 @@ verdict. No engine and no tool runs at check time.
 |---|---|---|
 | read | `bin/repr-js check`: test262 in the goals its flags name with its harness, QuickJS's files, Arbace's own cases (`:asm-counts`, `:include #"^(test262\|quickjs\|arbace-own)"`); `bin/repr-js check typescript`: TypeScript's cases by unit (`:asm-counts`, `:include #"^typescript"`) | `test/js/read-reap.edn`, derived (§2) |
 | eval | `bin/jsi check` (`:asm-rows :class-of :reason`); jsi selfcheck `:role :beside` (same reader) | `test/js/check-eval.edn`, `check-selfcheck.edn` |
-| AOT | `bin/jsi check --aot`, `:until "JS9"`: "no check yet (JS9)" | `test/js/check-aot.edn` (JS9's) |
+| AOT | `bin/jsi check --aot` (`:asm-rows :class-of :reason`; JS9.3, its `:until "JS9"` removed when its record was written) | `test/js/check-aot.edn`, classes `test/js/divergences-aot.edn` |
 | print | `bin/repr-js check`'s print side, every case read (`:include #"^roundtrip/"`); the strip, TypeScript printed as JavaScript (`:include #"^strip/"`) | `test/js/print-reap.edn`, derived (§2) |
 
 - The eval cell's classes are `test/js/divergences-eval.edn`, the check's own. Its `:pending` classes (`:js5`, `:js6`: a later
@@ -193,13 +193,20 @@ own 128-bit integer; its 9,250 test262 rows in the plan from JS6T.1, `:js6t` pen
 / 0 / 0; the same 27 n/a), no `:js6t` row left (the class stays until JS6T.5, the exit, which waits for JSS63 and JSS64); the read
 and print cells unchanged (they held Temporal's files since JS1); completeness 75.0, maturity 79.2, independence 80.0.
 
+Then after JS9.1-JS9.3 (rt's staged definitions generated, js2g, and `bin/jsi check --aot`: the eval level's runs as js2g's Go
+built by TamaGo's go in 680 shards, each judged by eval's verdict and then the AOT rule): AOT 100 (92,587 / 0 / 0; the same 27
+n/a, in eval's classes written whole in `test/js/divergences-aot.edn`; no row differs from eval's, and no function of a unit known
+at build ran on the machine). Its `:until "JS9"` is removed now that its record is written (bin/reap counts an `:until` whose file
+exists as stale), and independence's AOT stage is 1 as doc/js/SPEC.md §14.4 words it, ahead of JS9.6, which adds the essential
+subset `test/js/essential-aot.txt`; completeness 100, maturity 80.6, independence 100.
+
 ## 5. Questions
 
 JSS43-JSS46 answered this file's questions of queue 663, JSS47-JSS49 the three they left, JSS50-JSS51 JS5.8's two and JSS52-JSS53
 JS5.9's two (the user, 2026-12-11): `:accept-regex` (14) n/a (JSS47 (a), the port follows typescript-go), `:manual` (6) n/a (JSS48
 (a)), `:strip-module-emit` (2) n/a (JSS49 (a)), `:quickjs-error-stack`, `:quickjs-refcount` and `:quickjs-line-column` (1 each) n/a
 (JSS50 (a), JSS51 (a), JSS53 (a)); the `using` file without its `.js` extension out of the census (JSS52 (a)). The read, eval and
-print cells are at 100; the row's remaining points are the AOT cell's (JS9); `:js5` was removed at JS5.9, `:js6` at JS6.5;
+print cells are at 100, and the AOT cell since JS9.3; `:js5` was removed at JS5.9, `:js6` at JS6.5;
 `:js6t` holds no row since JS6T.4 and goes at JS6T.5.
 
 Ruled since JS6's plan (the user, 2026-12-11, doc/js/SPEC.md §13.5): JSS54 (b), the host's zone for `jsi run` and UTC set by jsi
