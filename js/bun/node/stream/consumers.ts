@@ -8,8 +8,9 @@ async function chunks(stream: any): Promise<Uint8Array[]> {
   const enc = new TextEncoder();
   for await (const c of stream) {
     if (typeof c === "string") out.push(enc.encode(c));
-    else if (c instanceof ArrayBuffer) out.push(new Uint8Array(c));
-    else if (ArrayBuffer.isView(c)) out.push(new Uint8Array(c.buffer, c.byteOffset, c.byteLength));
+    // a detached buffer or view is no bytes (JS11.4o)
+    else if (c instanceof ArrayBuffer) out.push(c.byteLength === 0 ? new Uint8Array(0) : new Uint8Array(c));
+    else if (ArrayBuffer.isView(c)) out.push(c.byteLength === 0 ? new Uint8Array(0) : new Uint8Array(c.buffer, c.byteOffset, c.byteLength));
     else throw new TypeError("The stream yielded a chunk that is neither a string nor bytes");
   }
   return out;

@@ -705,4 +705,9 @@ exported("$cryptoKeys", {
   mlkemKeys: (bits: number, seed: Uint8Array) => nativeResult(native.mlkemKeys(bits, seed)),
   mlkemEncapsulate: (bits: number, ek: Uint8Array) => nativeResult(native.mlkemEncapsulate(bits, ek)),
   mlkemDecapsulate: (bits: number, seed: Uint8Array, ct: Uint8Array) => nativeResult(native.mlkemDecapsulate(bits, seed, ct)),
+  // JS11.4o: ML-DSA (FIPS 204) over crypto/mldsa, a key its 32-byte seed and its public key
+  mldsaKeys: (level: number, seed: Uint8Array) => nativeResult(native.mldsaKeys(level, seed)),
+  mldsaSign: (level: number, seed: Uint8Array, data: Uint8Array, ctx: Uint8Array) => nativeResult(native.mldsaSign(level, seed, data, ctx)),
+  mldsaVerify: (level: number, pub: Uint8Array, data: Uint8Array, sig: Uint8Array, ctx: Uint8Array) =>
+    nativeResult(native.mldsaVerify(level, pub, data, sig, ctx)),
 });

@@ -351,3 +351,9 @@ _check/preload-self own/bun-preload self
 _control/pin-date-unpinned own/bun-pin-date layer-replace node/fs.ts for%20(const%20b%20of%20ab)%20n0.pin(b); void%20ab;
 _control/pin-date-readsync-unchecked own/bun-pin-date layer-replace node/fs.ts if%20(buffer.buffer.detached)%20{ if%20(false)%20{
 _check/pin-date-self own/bun-pin-date self
+# JS11.4o (ML-DSA, the raw key formats, Bun's Blob and its stream read whole, test/js/own/bun-mldsa-blob): mldsa-context-dropped,
+# sign's context not passed to ML-DSA (the context's signature verifies without it and not with it); blob-stream-not-whole,
+# Bun.readableStreamToText of a Blob's stream not taken whole (its promise still pending when it returns).
+_control/mldsa-context-dropped own/bun-mldsa-blob layer-replace node/crypto.ts ck.mldsaSign(mldsaLevel(s.kind),%20s.h.seed,%20data,%20ctx) ck.mldsaSign(mldsaLevel(s.kind),%20s.h.seed,%20data,%20new%20Uint8Array(0))
+_control/blob-stream-not-whole own/bun-mldsa-blob layer-replace bun/sink.ts typeof%20blobStreamBytes%20===%20"function"%20?%20blobStreamBytes(s)%20:%20undefined undefined
+_check/mldsa-blob-self own/bun-mldsa-blob self
