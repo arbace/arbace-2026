@@ -6,7 +6,7 @@ node:fs: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the built
 fs: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'node:fs' yet
 path: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'node:path' yet
 node:test: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'node:test' yet
-bun: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'bun' yet
+bun: imported
 bun:sqlite: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'bun:sqlite' yet
 bun:test: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'bun:test' yet
 ws: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'ws' yet

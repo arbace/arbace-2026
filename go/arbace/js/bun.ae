@@ -4,7 +4,7 @@
 (go/package bun
   :path "arbace/js/bun"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["builtin.go" "bun.go" "fs.go" "jsonc.go" "load.go" "pkg.go" "resolve.go" "toml.go"]
+  :files ["builtin.go" "bun.go" "fs.go" "jsonc.go" "load.go" "net.go" "pkg.go" "resolve.go" "serve.go" "toml.go"]
   :init-order [errOutside cjsMarkers scopeMarkers importMeta extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced]
   :positions :full)
 
@@ -13,6 +13,8 @@
 (load "bun/fs")
 (load "bun/jsonc")
 (load "bun/load")
+(load "bun/net")
 (load "bun/pkg")
 (load "bun/resolve")
+(load "bun/serve")
 (load "bun/toml")
