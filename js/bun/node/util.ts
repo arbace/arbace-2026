@@ -86,8 +86,8 @@ export function debuglog(_section: string, cb?: any): any {
 }
 export const debug = debuglog;
 
-export function isDeepStrictEqual(a: any, b: any): boolean {
-  return deepEqual(a, b, true);
+export function isDeepStrictEqual(a: any, b: any, skipPrototype?: boolean): boolean {
+  return deepEqual(a, b, true, skipPrototype === true);
 }
 
 const tagOf = (v: any) => Object.prototype.toString.call(v).slice(8, -1);
@@ -100,7 +100,6 @@ const brand = (C: any, m: string) => (v: any) => {
     return false;
   }
 };
-const typedOf = (n: string) => (v: any) => ArrayBuffer.isView(v) && tagOf(v) === n;
 const boxed = (C: any) => (v: any) => {
   if (v === null || typeof v !== "object") return false;
   try {
@@ -113,6 +112,15 @@ const boxed = (C: any) => (v: any) => {
 const sabLength = Object.getOwnPropertyDescriptor(SharedArrayBuffer.prototype, "byteLength")!.get!;
 const abLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "byteLength")!.get!;
 const taTag = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag)!.get!;
+// a typed array's name by its internal slot (undefined for a DataView or a value that is none), not by the @@toStringTag it may inherit
+const typedOf = (n: string) => (v: any) => ArrayBuffer.isView(v) && taTag.call(v) === n;
+const nativeCode = (f: any) => {
+  try {
+    return /\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(f));
+  } catch {
+    return true;
+  }
+};
 const getterBrand = (g: any) => (v: any) => {
   if (v === null || typeof v !== "object") return false;
   try {
@@ -150,10 +158,13 @@ export const types: any = {
   isPromise: (v: any) => un.promiseState(v) !== undefined,
   isProxy: (v: any) => un.isProxy(v),
   isNativeError: (v: any) => v instanceof Error || tagOf(v) === "Error",
-  isAsyncFunction: (v: any) => typeof v === "function" && /^Async(Generator)?Function$/.test(tagOf(v)),
-  isGeneratorFunction: (v: any) => typeof v === "function" && /^(Async)?GeneratorFunction$/.test(tagOf(v)),
+  // by the function's kind, not by what a bound function inherits: a bound or built-in function is none of them (Node's too)
+  isAsyncFunction: (v: any) => typeof v === "function" && /^Async(Generator)?Function$/.test(tagOf(v)) && !nativeCode(v),
+  isGeneratorFunction: (v: any) => typeof v === "function" && /^(Async)?GeneratorFunction$/.test(tagOf(v)) && !nativeCode(v),
   isGeneratorObject: (v: any) => un.isGeneratorObject(v),
-  isArgumentsObject: (v: any) => un.isArgumentsObject(v),
+  isArgumentsObject: (v: any) =>
+    un.isArgumentsObject(v) || (v !== null && typeof v === "object" && tagOf(v) === "Arguments" && !(Symbol.toStringTag in v) && Object.prototype.hasOwnProperty.call(v, "length") && !Array.isArray(v)),
+  isEventTarget: (v: any) => typeof (globalThis as any).EventTarget === "function" && v instanceof (globalThis as any).EventTarget,
   isModuleNamespaceObject: (v: any) => un.isModuleNamespaceObject(v),
   isBoxedPrimitive: (v: any) => [Number, String, Boolean, BigInt, Symbol].some((C) => boxed(C)(v)),
   isNumberObject: boxed(Number), isStringObject: boxed(String), isBooleanObject: boxed(Boolean),
@@ -163,6 +174,11 @@ export const types: any = {
   isKeyObject: (_v: any) => false,
   isCryptoKey: (_v: any) => false,
 };
+
+// the checks are named functions, as Node's (util.types.isDate.name)
+for (const k of Object.keys(types)) {
+  if (typeof types[k] === "function" && types[k].name !== k) Object.defineProperty(types[k], "name", { value: k, configurable: true });
+}
 
 // TextEncoder and TextDecoder: the realm's when it has them (the WHATWG classes, JS10.6's), else UTF-8 ones of the layer's.
 class LayerTextEncoder {
@@ -249,11 +265,22 @@ export function styleText(format: string | string[], text: string): string {
   return out;
 }
 
-export function aborted(signal: any, _resource: any): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) return resolve();
-    signal.addEventListener("abort", () => resolve(), { once: true });
+// aborted(signal, resource): resolves when the signal aborts, as long as the resource is alive (it is held weakly: a collected resource
+// never resolves it); the listener resists a stopImmediatePropagation (events.addAbortListener's)
+const kResistStopPropagation = Symbol.for("nodejs.kResistStopPropagation");
+export function aborted(signal: any, resource: any): Promise<void> {
+  if (typeof (globalThis as any).AbortSignal !== "function" || !(signal instanceof (globalThis as any).AbortSignal)) throw argType("signal", "an instance of AbortSignal", signal);
+  if (resource === null || (typeof resource !== "object" && typeof resource !== "function")) throw argType("resource", "of type object", resource);
+  if (signal.aborted) return Promise.resolve();
+  let settle: any;
+  const promise = new Promise<void>((resolve) => {
+    settle = resolve;
   });
+  const weak = new WeakRef(resource);
+  signal.addEventListener("abort", () => {
+    if (weak.deref() !== undefined) settle();
+  }, { once: true, [kResistStopPropagation]: true });
+  return promise;
 }
 
 export function isArray(v: any): boolean {
@@ -261,6 +288,11 @@ export function isArray(v: any): boolean {
 }
 
 export { inspect, format, formatWithOptions, parseArgs };
+
+// Bun.inspect hands util.inspect to a custom inspect function as its third argument, as Node's does
+try {
+  Object.defineProperty((globalThis as any).Bun.inspect, Symbol.for("arbace.inspect.util"), { value: inspect, configurable: true, writable: true });
+} catch {}
 
 const util: any = {
   inspect, format, formatWithOptions, promisify, callbackify, inherits, deprecate, debuglog, debug, isDeepStrictEqual,

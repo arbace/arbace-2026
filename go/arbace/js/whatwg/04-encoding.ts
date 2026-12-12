@@ -344,6 +344,36 @@ genericTransformAccessors(TextDecoderStream, "TextDecoderStream");
 idlEnumerable(TextDecoderStream);
 setToStringTag(TextDecoderStream, "TextDecoderStream");
 
+// TextEncoderStream's and TextDecoderStream's inspection (the Bun host's alone): Node's customInspect, whose receiver brand
+// check throws ERR_INVALID_THIS
+if (host.bun) {
+  const custom = $Symbol.for("nodejs.util.inspect.custom");
+  for (const [C, name] of [[TextEncoderStream, "TextEncoderStream"], [TextDecoderStream, "TextDecoderStream"]] as any[]) {
+    $defineProperty(C.prototype, custom, {
+      value: function (this: any, depth: any, options: any, inspect: any) {
+        const slot = isObject(this) ? encodeStreamSlot.get(this) : undefined;
+        if (!slot || (name === "TextDecoderStream" && !slot.d) || (name === "TextEncoderStream" && slot.d)) {
+          const e: any = new $TypeError('Value of "this" must be of type ' + name);
+          e.code = "ERR_INVALID_THIS";
+          throw e;
+        }
+        if (depth < 0) return this;
+        const data: any = { encoding: this.encoding };
+        if (name === "TextDecoderStream") {
+          data.fatal = this.fatal;
+          data.ignoreBOM = this.ignoreBOM;
+        }
+        data.readable = this.readable;
+        data.writable = this.writable;
+        const opts: any = { ...options };
+        opts.depth = opts.depth === null || opts.depth === undefined ? null : opts.depth - 1;
+        return name + " " + inspect(data, opts);
+      },
+      writable: true, configurable: true,
+    });
+  }
+}
+
 // the natives' {value} or {error: [name, message]}, the error thrown as its DOMException (a TypeError for TypeError)
 function nativeResult(r: any): any {
   if (r.error) {

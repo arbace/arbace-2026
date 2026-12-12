@@ -45,4 +45,47 @@
               ^{:go/pos {:case [45 4] :colon [45 42]}} (case [^{:go/pos {:star [45 9]}} (* ^{:go/pos {:dot [45 12] :name-pos [45 13] :x-pos [45 10]}} rt/Generator) ^{:go/pos {:star [45 24]}} (* ^{:go/pos {:dot [45 27] :name-pos [45 28] :x-pos [45 25]}} rt/AsyncGenerator)]
                 ^{:go/apos {1 [46 12]} :go/pos {:return [46 5]}} (return true)))
 
-            false))])))
+            false))]
+
+      ;; nonIndexKeys(o): o's own string keys that are not array indices, then its own symbol keys, each in creation order, with no
+      ;; walk of the indices (inspect's getOwnNonIndexProperties: a long array or typed array is not visited); undefined for a proxy
+      ["nonIndexKeys" (fn ^{:tag rt/Value} [^{:tag (* rt/Agent)} ag ^{:tag rt/Value} this ^{:tag (slice rt/Value)} args]
+          (let [(values o ok) (assert rt/Object (rt/Arg args 0))]
+            (when (not ok)
+              (return (lit rt/Undefined)))
+
+            (let [od (rt/OrdinaryOf o)]
+              (when (== od nil)
+                (return (lit rt/Undefined)))
+
+              (let [(values strs syms) (.NamedKeys od)
+                    ^{:tag (slice rt/Value)} list (zero (slice rt/Value))]
+                (range [_ k strs]
+                  (set! list (append list (.Value k))))
+
+                (range [_ k syms]
+                  (set! list (append list (.Value k))))
+
+                (rt/CreateArrayFromList ag list)))))]
+
+      ;; proxyTarget(p): [target, handler] of a proxy (null for a revoked one's), undefined for a value that is not a proxy
+      ["proxyDetails" (fn ^{:tag rt/Value} [^{:tag (* rt/Agent)} ag ^{:tag rt/Value} this ^{:tag (slice rt/Value)} args]
+          (let [(values px ok) (assert (* rt/Proxy) (rt/Arg args 0))
+                (values cp cok) (assert (* rt/CallableProxy) (rt/Arg args 0))
+                (values kp kok) (assert (* rt/ConstructorProxy) (rt/Arg args 0))]
+            (when kok
+              (return (rt/CreateArrayFromList ag (lit (slice rt/Value) (proxyPart (.ProxyTarget kp)) (proxyPart (.ProxyHandler kp)))))
+            )
+            (when cok
+              (return (rt/CreateArrayFromList ag (lit (slice rt/Value) (proxyPart (.ProxyTarget cp)) (proxyPart (.ProxyHandler cp)))))
+            )
+            (when ok
+              (return (rt/CreateArrayFromList ag (lit (slice rt/Value) (proxyPart (.ProxyTarget px)) (proxyPart (.ProxyHandler px)))))
+            )
+            (lit rt/Undefined)))])))
+
+(go/func proxyPart ^{:tag rt/Value} [^{:tag rt/Object} x]
+  (when (== x nil)
+    (return (lit rt/Null)))
+
+  x)
