@@ -1,0 +1,267 @@
+(in-ns 'go.arbace.js.bun.http) ^{:go/comments [[10 1 "// commonNames is the table of common fields: a name whose lowercase is here is written in this one spelling, as Bun's server"] [11 1 "// writes the fields its Headers class keeps as known names; every other name is written as it was given. Arbace's own list,"] [12 1 "// from RFC 9110's, RFC 9111's, RFC 6455's and the Fetch standard's field names (the IANA registry's spellings); kept sorted."] [36 1 "// CommonName is the table's spelling of name and its rank (ok false: not a common field)."] [45 1 "// Canonicalize is a fault for the controls (doc/js/SPEC.md §17.2's JS10.7): every name written in the canonical form of"] [46 1 "// Go's net/textproto (each hyphen-separated word capitalized), as a server that does not keep names would; never set but by"] [47 1 "// a control."] [62 1 "// WireOrder is the fields in the order and spellings Bun's server writes them: Set-Cookie's lines first (named"] [63 1 "// \"set-cookie\"), then the common fields by the table's order in its spellings (a repeated one joined by \", \", as a Headers"] [64 1 "// object holds it), then the others in their order with their names as given."] [102 1 "// Reason is the status code's reason phrase (RFC 9110 §15's), \"\" for a code it does not name."] [208 1 "// IMFDate is t as RFC 9110 §5.6.7's IMF-fixdate (\"Sun, 06 Nov 1994 08:49:37 GMT\")."] [221 1 "// Now is the clock the server's Date takes (a test sets it)."] [224 1 "// NoBody: a response of the status carries no content and no framing field (RFC 9110 §6.4.1: 1xx, 204, 304)."] [229 1 "// ResponseHead is a response's head as Bun's server writes it (packages/bun-uws's order, doc/js/SPEC.md \"As built:"] [230 1 "// JS10.7\"): the status line (\"HTTP/1.1 CODE REASON\", the reason the program's or RFC 9110's), the fields in WireOrder, then"] [231 1 "// Date unless the program gave one, then the framing: Content-Length: length when length >= 0 (none for a status without"] [232 1 "// content, nor when the program gave Content-Length or Transfer-Encoding itself), else Transfer-Encoding: chunked; then the"] [233 1 "// empty line. close adds Connection: close when the program gave no Connection field."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[73 36]] :go/trails [[25 19]]} (go/file "common.go" :imports [
+
+
+    ^{:go/apos {1 [4 2]} :go/pos {:lparen [3 8] :rparen [8 1] :tok-pos [3 1]}} [sort "sort"]
+    ^{:go/apos {1 [5 2]}} [strconv "strconv"]
+    ^{:go/apos {1 [6 2]}} [strings "strings"]
+    ^{:go/apos {1 [7 2]}} [time "time"]])
+
+
+
+
+
+^{:go/pos {:doc [10 1] :tok-pos [13 1]}} (go/var ^{:doc "commonNames is the table of common fields: a name whose lowercase is here is written in this one spelling, as Bun's server\nwrites the fields its Headers class keeps as known names; every other name is written as it was given. Arbace's own list,\nfrom RFC 9110's, RFC 9111's, RFC 6455's and the Fetch standard's field names (the IANA registry's spellings); kept sorted.\n" :go/pos {:name-pos [13 5]}} commonNames ^{:go/apos {2 [14 2] 3 [14 12] 4 [14 30] 5 [14 49] 6 [14 68] 7 [15 2] 8 [15 38] 9 [15 70] 10 [16 2] 11 [16 33] 12 [16 66] 13 [17 2] 14 [17 36] 15 [17 69] 16 [17 76] 17 [17 85] 18 [17 102] 19 [18 2] 20 [18 16] 21 [18 39] 22 [18 59] 23 [18 79] 24 [18 97] 25 [19 2] 26 [19 19] 27 [19 46] 28 [19 62] 29 [19 72] 30 [19 80] 31 [19 88] 32 [19 98] 33 [19 109] 34 [20 2] 35 [20 14] 36 [20 35] 37 [20 52] 38 [20 64] 39 [20 87] 40 [20 101] 41 [21 2] 42 [21 10] 43 [21 22] 44 [21 32] 45 [21 42] 46 [21 64] 47 [21 87] 48 [21 96] 49 [22 2] 50 [22 21] 51 [22 32] 52 [22 47] 53 [22 71] 54 [22 99] 55 [23 2] 56 [23 28] 57 [23 53] 58 [23 63] 59 [23 77] 60 [23 106] 61 [23 112] 62 [24 2] 63 [24 23] 64 [24 34] 65 [24 48] 66 [24 56] 67 [24 63] 68 [24 83] 69 [25 2]} :go/pos {:lbrace [13 27] :rbrace [26 1]}} (lit ^{:go/pos {:lbrack [13 19]}} (slice ^{:go/pos {:name-pos [13 21]}} string)
+    "Accept" "Accept-Charset" "Accept-Encoding" "Accept-Language" "Accept-Ranges"
+    "Access-Control-Allow-Credentials" "Access-Control-Allow-Headers" "Access-Control-Allow-Methods"
+    "Access-Control-Allow-Origin" "Access-Control-Expose-Headers" "Access-Control-Max-Age"
+    "Access-Control-Request-Headers" "Access-Control-Request-Method" "Age" "Allow" "Authorization" "Cache-Control"
+    "Connection" "Content-Disposition" "Content-Encoding" "Content-Language" "Content-Length" "Content-Location"
+    "Content-Range" "Content-Security-Policy" "Content-Type" "Cookie" "Date" "ETag" "Expect" "Expires" "Host"
+    "If-Match" "If-Modified-Since" "If-None-Match" "If-Range" "If-Unmodified-Since" "Keep-Alive" "Last-Modified"
+    "Link" "Location" "Origin" "Pragma" "Proxy-Authenticate" "Proxy-Authorization" "Range" "Referer"
+    "Referrer-Policy" "Refresh" "Retry-After" "Sec-WebSocket-Accept" "Sec-WebSocket-Extensions" "Sec-WebSocket-Key"
+    "Sec-WebSocket-Protocol" "Sec-WebSocket-Version" "Server" "Set-Cookie" "Strict-Transport-Security" "TE" "Trailer"
+    "Transfer-Encoding" "Upgrade" "User-Agent" "Vary" "Via" "WWW-Authenticate" "X-Content-Type-Options"
+    "X-Frame-Options"))
+
+
+^{:go/pos {:tok-pos [28 1]}} (go/var ^{:go/pos {:name-pos [28 5]}} commonIndex ^{:go/pos {:lparen [34 2] :rparen [34 3]}} (^{:go/pos {:func [28 19] :lbrace [28 41] :rbrace [34 1] :return [33 2]}} (fn ^{:tag ^{:go/pos {:map [28 26]}} (map ^{:go/pos {:name-pos [28 30]}} string ^{:go/pos {:name-pos [28 37]}} int) :go/pos {:closing [28 24] :opening [28 23]}} []
+      (let [^{:go/pos {:name-pos [29 2] :tok-pos [29 4]}} m ^{:go/pos {:lbrace [29 21] :rbrace [29 22]}} (lit ^{:go/pos {:map [29 7]}} (map ^{:go/pos {:name-pos [29 11]}} string ^{:go/pos {:name-pos [29 18]}} int))]
+        ^{:go/pos {:for [30 2] :lbrace [30 32] :range [30 14] :rbrace [32 2] :tok-pos [30 11]}} (range [^{:go/pos {:name-pos [30 6]}} i ^{:go/pos {:name-pos [30 9]}} n ^{:go/pos {:name-pos [30 20]}} commonNames]
+          ^{:go/pos {:lbrack [31 4] :rbrack [31 23] :tok-pos [31 25]}} (aset ^{:go/pos {:name-pos [31 3]}} m ^{:go/pos {:lparen [31 20] :rparen [31 22]}} (^{:go/pos {:dot [31 12] :name-pos [31 13] :x-pos [31 5]}} strings/ToLower ^{:go/pos {:name-pos [31 21]}} n) ^{:go/pos {:name-pos [31 27]}} i))
+
+        ^{:go/pos {:name-pos [33 9]}} m))))
+
+
+
+^{:go/pos {:doc [36 1] :func [37 1] :lbrace [37 50] :rbrace [43 1]}} (go/func ^{:go/pos {:name-pos [37 6]}} CommonName "CommonName is the table's spelling of name and its rank (ok false: not a common field).\n" ^{:go/pos {:closing [37 28] :opening [37 16]}} [^{:tag ^{:go/pos {:name-pos [37 22]}} string :go/pos {:name-pos [37 17]}} name] :results ^{:go/pos {:closing [37 48] :opening [37 30]}} [^{:go/pos {:name-pos [37 31]}} string ^{:go/pos {:name-pos [37 39]}} int ^{:go/pos {:name-pos [37 44]}} bool]
+  (let [^{:go/pos {:tok-pos [38 8]}} (values ^{:go/pos {:name-pos [38 2]}} i ^{:go/pos {:name-pos [38 5]}} ok) ^{:go/pos {:lbrack [38 22] :rbrack [38 44]}} (aget ^{:go/pos {:name-pos [38 11]}} commonIndex ^{:go/pos {:lparen [38 38] :rparen [38 43]}} (^{:go/pos {:dot [38 30] :name-pos [38 31] :x-pos [38 23]}} strings/ToLower ^{:go/pos {:name-pos [38 39]}} name))]
+    ^{:go/pos {:if [39 2] :lbrace [39 9] :rbrace [41 2]}} (when ^{:go/pos {:op-pos [39 5]}} (not ^{:go/pos {:name-pos [39 6]}} ok)
+      ^{:go/apos {1 [40 10] 2 [40 14] 3 [40 17]} :go/pos {:return [40 3]}} (return "" 0 false))
+
+    ^{:go/apos {3 [42 28]} :go/pos {:return [42 2]}} (return ^{:go/pos {:lbrack [42 20] :rbrack [42 22]}} (aget ^{:go/pos {:name-pos [42 9]}} commonNames ^{:go/pos {:name-pos [42 21]}} i) ^{:go/pos {:name-pos [42 25]}} i true)))
+
+
+
+
+
+^{:go/pos {:doc [45 1] :tok-pos [48 1]}} (go/var ^{:tag ^{:go/pos {:name-pos [48 18]}} bool :doc "Canonicalize is a fault for the controls (doc/js/SPEC.md §17.2's JS10.7): every name written in the canonical form of\nGo's net/textproto (each hyphen-separated word capitalized), as a server that does not keep names would; never set but by\na control.\n" :go/pos {:name-pos [48 5]}} Canonicalize)
+
+^{:go/pos {:func [50 1] :lbrace [50 36] :rbrace [60 1] :return [59 2]}} (go/func ^{:go/pos {:name-pos [50 6]}} canonical ^{:tag ^{:go/pos {:name-pos [50 29]}} string :go/pos {:closing [50 27] :opening [50 15]}} [^{:tag ^{:go/pos {:name-pos [50 21]}} string :go/pos {:name-pos [50 16]}} name]
+  (let ^{:go/apos {3 [52 8]}} [^{:go/pos {:name-pos [51 2] :tok-pos [51 4]}} b ^{:go/pos {:lparen [51 13] :rparen [51 35]}} (conv ^{:go/pos {:lbrack [51 7]}} (slice ^{:go/pos {:name-pos [51 9]}} byte) ^{:go/pos {:lparen [51 29] :rparen [51 34]}} (^{:go/pos {:dot [51 21] :name-pos [51 22] :x-pos [51 14]}} strings/ToLower ^{:go/pos {:name-pos [51 30]}} name))
+      ^{:go/pos {:name-pos [52 2] :tok-pos [52 5]}} up true]
+    ^{:go/pos {:for [53 2] :lbrace [53 22] :range [53 14] :rbrace [58 2] :tok-pos [53 11]}} (range [^{:go/pos {:name-pos [53 6]}} i ^{:go/pos {:name-pos [53 9]}} c ^{:go/pos {:name-pos [53 20]}} b]
+      ^{:go/pos {:if [54 3] :lbrace [54 33] :rbrace [56 3]}} (when ^{:go/ops [[54 9] [54 21]] :go/pos {:op-pos [54 21]}} (and ^{:go/pos {:name-pos [54 6]}} up ^{:go/apos {2 [54 17]} :go/pos {:op-pos [54 14]}} (>= ^{:go/pos {:name-pos [54 12]}} c \a) ^{:go/apos {2 [54 29]} :go/pos {:op-pos [54 26]}} (<= ^{:go/pos {:name-pos [54 24]}} c \z))
+        ^{:go/pos {:lbrack [55 5] :rbrack [55 7] :tok-pos [55 9]}} (aset ^{:go/pos {:name-pos [55 4]}} b ^{:go/pos {:name-pos [55 6]}} i ^{:go/apos {2 [55 15]} :go/pos {:op-pos [55 13]}} (- ^{:go/pos {:name-pos [55 11]}} c 32)))
+
+      ^{:go/pos {:tok-pos [57 6]}} (set! ^{:go/pos {:name-pos [57 3]}} up ^{:go/apos {2 [57 13]} :go/pos {:op-pos [57 10]}} (== ^{:go/pos {:name-pos [57 8]}} c \-)))
+
+    ^{:go/pos {:lparen [59 15] :rparen [59 17]}} (conv ^{:go/pos {:name-pos [59 9]}} string ^{:go/pos {:name-pos [59 16]}} b)))
+
+
+
+
+
+^{:go/pos {:doc [62 1] :func [65 1] :lbrace [65 33] :rbrace [100 1] :return [99 2]}} (go/func ^{:go/pos {:name-pos [65 6]}} WireOrder "WireOrder is the fields in the order and spellings Bun's server writes them: Set-Cookie's lines first (named\n\"set-cookie\"), then the common fields by the table's order in its spellings (a repeated one joined by \", \", as a Headers\nobject holds it), then the others in their order with their names as given.\n" ^{:tag ^{:go/pos {:name-pos [65 26]}} Fields :go/pos {:closing [65 24] :opening [65 15]}} [^{:tag ^{:go/pos {:name-pos [65 18]}} Fields :go/pos {:name-pos [65 16]}} f]
+  (let [^{:go/pos {:tok-pos [66 2]}} (values ^{:tag ^{:go/pos {:name-pos [66 29]}} Fields :go/pos {:name-pos [66 6]}} cookies ^{:tag ^{:go/pos {:name-pos [66 29]}} Fields :go/pos {:name-pos [66 15]}} common ^{:tag ^{:go/pos {:name-pos [66 29]}} Fields :go/pos {:name-pos [66 23]}} other) (zero ^{:go/pos {:name-pos [66 29]}} Fields)
+      ^{:go/pos {:name-pos [67 2] :tok-pos [67 7]}} rank ^{:go/pos {:lbrace [67 24] :rbrace [67 25]}} (lit ^{:go/pos {:map [67 10]}} (map ^{:go/pos {:name-pos [67 14]}} string ^{:go/pos {:name-pos [67 21]}} int))]
+    ^{:go/pos {:for [68 2] :lbrace [68 22] :range [68 14] :rbrace [88 2] :tok-pos [68 11]}} (range [^{:go/pos {:name-pos [68 6]}} _ ^{:go/pos {:name-pos [68 9]}} x ^{:go/pos {:name-pos [68 20]}} f]
+      ^{:go/pos {:if [69 3] :lbrace [69 46] :rbrace [72 3]}} (when ^{:go/apos {2 [69 32]} :go/pos {:lparen [69 23] :rparen [69 44]}} (^{:go/pos {:dot [69 13] :name-pos [69 14] :x-pos [69 6]}} strings/EqualFold ^{:go/pos {:dot [69 25] :name-pos [69 26]}} (.-Name ^{:go/pos {:name-pos [69 24]}} x) "Set-Cookie")
+        ^{:go/pos {:tok-pos [70 12]}} (set! ^{:go/pos {:name-pos [70 4]}} cookies ^{:go/pos {:lparen [70 20] :rparen [70 58]}} (^{:go/pos {:name-pos [70 14]}} append ^{:go/pos {:name-pos [70 21]}} cookies ^{:go/apos {2 [70 36]} :go/pos {:lbrace [70 35] :rbrace [70 57]}} (lit ^{:go/pos {:name-pos [70 30]}} Field "set-cookie" ^{:go/pos {:dot [70 51] :name-pos [70 52]}} (.-Value ^{:go/pos {:name-pos [70 50]}} x))))
+        ^{:go/pos {:tok-pos [71 4]}} (continue))
+
+      ^{:go/pos {:if [73 3] :lbrace [73 41] :rbrace [86 3]}} (when [^{:go/pos {:tok-pos [73 15]}} (values ^{:go/pos {:name-pos [73 6]}} n ^{:go/pos {:name-pos [73 9]}} r ^{:go/pos {:name-pos [73 12]}} ok) ^{:go/pos {:lparen [73 28] :rparen [73 35]}} (^{:go/pos {:name-pos [73 18]}} CommonName ^{:go/pos {:dot [73 30] :name-pos [73 31]}} (.-Name ^{:go/pos {:name-pos [73 29]}} x))] ^{:go/pos {:name-pos [73 38]}} ok
+        (let ^{:go/apos {1 [74 13]}} [^{:go/pos {:name-pos [74 4] :tok-pos [74 10]}} found false]
+          ^{:go/pos {:for [75 4] :lbrace [75 26] :range [75 13] :rbrace [80 4] :tok-pos [75 10]}} (range [^{:go/pos {:name-pos [75 8]}} i ^{:go/pos {:name-pos [75 19]}} common]
+            ^{:go/pos {:if [76 5] :lbrace [76 28] :rbrace [79 5]}} (when ^{:go/pos {:op-pos [76 23]}} (== ^{:go/pos {:dot [76 17] :name-pos [76 18]}} (.-Name ^{:go/pos {:lbrack [76 14] :rbrack [76 16]}} (aget ^{:go/pos {:name-pos [76 8]}} common ^{:go/pos {:name-pos [76 15]}} i)) ^{:go/pos {:name-pos [76 26]}} n)
+              ^{:go/pos {:tok-pos [77 22]}} (set! ^{:go/pos {:dot [77 15] :name-pos [77 16]}} (.-Value ^{:go/pos {:lbrack [77 12] :rbrack [77 14]}} (aget ^{:go/pos {:name-pos [77 6]}} common ^{:go/pos {:name-pos [77 13]}} i)) + ^{:go/apos {1 [77 25]} :go/pos {:op-pos [77 30]}} (+ ", " ^{:go/pos {:dot [77 33] :name-pos [77 34]}} (.-Value ^{:go/pos {:name-pos [77 32]}} x)))
+              ^{:go/apos {2 [78 14]} :go/pos {:tok-pos [78 12]}} (set! ^{:go/pos {:name-pos [78 6]}} found true)))
+
+
+          ^{:go/pos {:if [81 4] :lbrace [81 14] :rbrace [84 4]}} (when ^{:go/pos {:op-pos [81 7]}} (not ^{:go/pos {:name-pos [81 8]}} found)
+            ^{:go/pos {:tok-pos [82 12]}} (set! ^{:go/pos {:name-pos [82 5]}} common ^{:go/pos {:lparen [82 20] :rparen [82 46]}} (^{:go/pos {:name-pos [82 14]}} append ^{:go/pos {:name-pos [82 21]}} common ^{:go/pos {:lbrace [82 34] :rbrace [82 45]}} (lit ^{:go/pos {:name-pos [82 29]}} Field ^{:go/pos {:name-pos [82 35]}} n ^{:go/pos {:dot [82 39] :name-pos [82 40]}} (.-Value ^{:go/pos {:name-pos [82 38]}} x))))
+            ^{:go/pos {:lbrack [83 9] :rbrack [83 11] :tok-pos [83 13]}} (aset ^{:go/pos {:name-pos [83 5]}} rank ^{:go/pos {:name-pos [83 10]}} n ^{:go/pos {:name-pos [83 15]}} r))
+
+          ^{:go/pos {:tok-pos [85 4]}} (continue)))
+
+      ^{:go/pos {:tok-pos [87 9]}} (set! ^{:go/pos {:name-pos [87 3]}} other ^{:go/pos {:lparen [87 17] :rparen [87 26]}} (^{:go/pos {:name-pos [87 11]}} append ^{:go/pos {:name-pos [87 18]}} other ^{:go/pos {:name-pos [87 25]}} x)))
+
+    ^{:go/pos {:lparen [89 18] :rparen [91 3]}} (^{:go/pos {:dot [89 6] :name-pos [89 7] :x-pos [89 2]}} sort/SliceStable ^{:go/pos {:name-pos [89 19]}} common ^{:go/pos {:func [89 27] :lbrace [89 47] :rbrace [91 2] :return [90 3]}} (fn ^{:tag ^{:go/pos {:name-pos [89 42]}} bool :go/pos {:closing [89 40] :opening [89 31]}} [^{:tag ^{:go/pos {:name-pos [89 37]}} int :go/pos {:name-pos [89 32]}} i ^{:tag ^{:go/pos {:name-pos [89 37]}} int :go/pos {:name-pos [89 35]}} j]
+        ^{:go/pos {:op-pos [90 31]}} (< ^{:go/pos {:lbrack [90 14] :rbrack [90 29]}} (aget ^{:go/pos {:name-pos [90 10]}} rank ^{:go/pos {:dot [90 24] :name-pos [90 25]}} (.-Name ^{:go/pos {:lbrack [90 21] :rbrack [90 23]}} (aget ^{:go/pos {:name-pos [90 15]}} common ^{:go/pos {:name-pos [90 22]}} i))) ^{:go/pos {:lbrack [90 37] :rbrack [90 52]}} (aget ^{:go/pos {:name-pos [90 33]}} rank ^{:go/pos {:dot [90 47] :name-pos [90 48]}} (.-Name ^{:go/pos {:lbrack [90 44] :rbrack [90 46]}} (aget ^{:go/pos {:name-pos [90 38]}} common ^{:go/pos {:name-pos [90 45]}} j))))))
+
+    (let [^{:go/pos {:name-pos [92 2] :tok-pos [92 6]}} out ^{:go/pos {:ellipsis [92 31] :lparen [92 15] :rparen [92 34]}} (^{:go/pos {:name-pos [92 9]}} append ^{:go/pos {:name-pos [92 16]}} cookies (spread ^{:go/pos {:name-pos [92 25]}} common))]
+      ^{:go/pos {:tok-pos [93 6]}} (set! ^{:go/pos {:name-pos [93 2]}} out ^{:go/pos {:ellipsis [93 25] :lparen [93 14] :rparen [93 28]}} (^{:go/pos {:name-pos [93 8]}} append ^{:go/pos {:name-pos [93 15]}} out (spread ^{:go/pos {:name-pos [93 20]}} other)))
+      ^{:go/pos {:if [94 2] :lbrace [94 18] :rbrace [98 2]}} (when ^{:go/pos {:name-pos [94 5]}} Canonicalize
+        ^{:go/pos {:for [95 3] :lbrace [95 22] :range [95 12] :rbrace [97 3] :tok-pos [95 9]}} (range [^{:go/pos {:name-pos [95 7]}} i ^{:go/pos {:name-pos [95 18]}} out]
+          ^{:go/pos {:tok-pos [96 16]}} (set! ^{:go/pos {:dot [96 10] :name-pos [96 11]}} (.-Name ^{:go/pos {:lbrack [96 7] :rbrack [96 9]}} (aget ^{:go/pos {:name-pos [96 4]}} out ^{:go/pos {:name-pos [96 8]}} i)) ^{:go/pos {:lparen [96 27] :rparen [96 39]}} (^{:go/pos {:name-pos [96 18]}} canonical ^{:go/pos {:dot [96 34] :name-pos [96 35]}} (.-Name ^{:go/pos {:lbrack [96 31] :rbrack [96 33]}} (aget ^{:go/pos {:name-pos [96 28]}} out ^{:go/pos {:name-pos [96 32]}} i))))))
+
+
+      ^{:go/pos {:name-pos [99 9]}} out)))
+
+
+
+^{:go/apos {5 [202 9]} :go/pos {:doc [102 1] :func [103 1] :lbrace [103 30] :rbrace [203 1] :return [202 2]}} (go/func ^{:go/pos {:name-pos [103 6]}} Reason "Reason is the status code's reason phrase (RFC 9110 §15's), \"\" for a code it does not name.\n" ^{:tag ^{:go/pos {:name-pos [103 23]}} string :go/pos {:closing [103 21] :opening [103 12]}} [^{:tag ^{:go/pos {:name-pos [103 18]}} int :go/pos {:name-pos [103 13]}} code]
+  ^{:go/pos {:lbrace [104 14] :rbrace [201 2] :switch [104 2]}} (switch ^{:go/pos {:name-pos [104 9]}} code
+    ^{:go/pos {:case [105 2] :colon [105 10]}} (case ^{:go/apos {0 [105 7]}} [100]
+      ^{:go/apos {1 [106 10]} :go/pos {:return [106 3]}} (return "Continue"))
+    ^{:go/pos {:case [107 2] :colon [107 10]}} (case ^{:go/apos {0 [107 7]}} [101]
+      ^{:go/apos {1 [108 10]} :go/pos {:return [108 3]}} (return "Switching Protocols"))
+    ^{:go/pos {:case [109 2] :colon [109 10]}} (case ^{:go/apos {0 [109 7]}} [200]
+      ^{:go/apos {1 [110 10]} :go/pos {:return [110 3]}} (return "OK"))
+    ^{:go/pos {:case [111 2] :colon [111 10]}} (case ^{:go/apos {0 [111 7]}} [201]
+      ^{:go/apos {1 [112 10]} :go/pos {:return [112 3]}} (return "Created"))
+    ^{:go/pos {:case [113 2] :colon [113 10]}} (case ^{:go/apos {0 [113 7]}} [202]
+      ^{:go/apos {1 [114 10]} :go/pos {:return [114 3]}} (return "Accepted"))
+    ^{:go/pos {:case [115 2] :colon [115 10]}} (case ^{:go/apos {0 [115 7]}} [203]
+      ^{:go/apos {1 [116 10]} :go/pos {:return [116 3]}} (return "Non-Authoritative Information"))
+    ^{:go/pos {:case [117 2] :colon [117 10]}} (case ^{:go/apos {0 [117 7]}} [204]
+      ^{:go/apos {1 [118 10]} :go/pos {:return [118 3]}} (return "No Content"))
+    ^{:go/pos {:case [119 2] :colon [119 10]}} (case ^{:go/apos {0 [119 7]}} [205]
+      ^{:go/apos {1 [120 10]} :go/pos {:return [120 3]}} (return "Reset Content"))
+    ^{:go/pos {:case [121 2] :colon [121 10]}} (case ^{:go/apos {0 [121 7]}} [206]
+      ^{:go/apos {1 [122 10]} :go/pos {:return [122 3]}} (return "Partial Content"))
+    ^{:go/pos {:case [123 2] :colon [123 10]}} (case ^{:go/apos {0 [123 7]}} [300]
+      ^{:go/apos {1 [124 10]} :go/pos {:return [124 3]}} (return "Multiple Choices"))
+    ^{:go/pos {:case [125 2] :colon [125 10]}} (case ^{:go/apos {0 [125 7]}} [301]
+      ^{:go/apos {1 [126 10]} :go/pos {:return [126 3]}} (return "Moved Permanently"))
+    ^{:go/pos {:case [127 2] :colon [127 10]}} (case ^{:go/apos {0 [127 7]}} [302]
+      ^{:go/apos {1 [128 10]} :go/pos {:return [128 3]}} (return "Found"))
+    ^{:go/pos {:case [129 2] :colon [129 10]}} (case ^{:go/apos {0 [129 7]}} [303]
+      ^{:go/apos {1 [130 10]} :go/pos {:return [130 3]}} (return "See Other"))
+    ^{:go/pos {:case [131 2] :colon [131 10]}} (case ^{:go/apos {0 [131 7]}} [304]
+      ^{:go/apos {1 [132 10]} :go/pos {:return [132 3]}} (return "Not Modified"))
+    ^{:go/pos {:case [133 2] :colon [133 10]}} (case ^{:go/apos {0 [133 7]}} [305]
+      ^{:go/apos {1 [134 10]} :go/pos {:return [134 3]}} (return "Use Proxy"))
+    ^{:go/pos {:case [135 2] :colon [135 10]}} (case ^{:go/apos {0 [135 7]}} [307]
+      ^{:go/apos {1 [136 10]} :go/pos {:return [136 3]}} (return "Temporary Redirect"))
+    ^{:go/pos {:case [137 2] :colon [137 10]}} (case ^{:go/apos {0 [137 7]}} [308]
+      ^{:go/apos {1 [138 10]} :go/pos {:return [138 3]}} (return "Permanent Redirect"))
+    ^{:go/pos {:case [139 2] :colon [139 10]}} (case ^{:go/apos {0 [139 7]}} [400]
+      ^{:go/apos {1 [140 10]} :go/pos {:return [140 3]}} (return "Bad Request"))
+    ^{:go/pos {:case [141 2] :colon [141 10]}} (case ^{:go/apos {0 [141 7]}} [401]
+      ^{:go/apos {1 [142 10]} :go/pos {:return [142 3]}} (return "Unauthorized"))
+    ^{:go/pos {:case [143 2] :colon [143 10]}} (case ^{:go/apos {0 [143 7]}} [402]
+      ^{:go/apos {1 [144 10]} :go/pos {:return [144 3]}} (return "Payment Required"))
+    ^{:go/pos {:case [145 2] :colon [145 10]}} (case ^{:go/apos {0 [145 7]}} [403]
+      ^{:go/apos {1 [146 10]} :go/pos {:return [146 3]}} (return "Forbidden"))
+    ^{:go/pos {:case [147 2] :colon [147 10]}} (case ^{:go/apos {0 [147 7]}} [404]
+      ^{:go/apos {1 [148 10]} :go/pos {:return [148 3]}} (return "Not Found"))
+    ^{:go/pos {:case [149 2] :colon [149 10]}} (case ^{:go/apos {0 [149 7]}} [405]
+      ^{:go/apos {1 [150 10]} :go/pos {:return [150 3]}} (return "Method Not Allowed"))
+    ^{:go/pos {:case [151 2] :colon [151 10]}} (case ^{:go/apos {0 [151 7]}} [406]
+      ^{:go/apos {1 [152 10]} :go/pos {:return [152 3]}} (return "Not Acceptable"))
+    ^{:go/pos {:case [153 2] :colon [153 10]}} (case ^{:go/apos {0 [153 7]}} [407]
+      ^{:go/apos {1 [154 10]} :go/pos {:return [154 3]}} (return "Proxy Authentication Required"))
+    ^{:go/pos {:case [155 2] :colon [155 10]}} (case ^{:go/apos {0 [155 7]}} [408]
+      ^{:go/apos {1 [156 10]} :go/pos {:return [156 3]}} (return "Request Timeout"))
+    ^{:go/pos {:case [157 2] :colon [157 10]}} (case ^{:go/apos {0 [157 7]}} [409]
+      ^{:go/apos {1 [158 10]} :go/pos {:return [158 3]}} (return "Conflict"))
+    ^{:go/pos {:case [159 2] :colon [159 10]}} (case ^{:go/apos {0 [159 7]}} [410]
+      ^{:go/apos {1 [160 10]} :go/pos {:return [160 3]}} (return "Gone"))
+    ^{:go/pos {:case [161 2] :colon [161 10]}} (case ^{:go/apos {0 [161 7]}} [411]
+      ^{:go/apos {1 [162 10]} :go/pos {:return [162 3]}} (return "Length Required"))
+    ^{:go/pos {:case [163 2] :colon [163 10]}} (case ^{:go/apos {0 [163 7]}} [412]
+      ^{:go/apos {1 [164 10]} :go/pos {:return [164 3]}} (return "Precondition Failed"))
+    ^{:go/pos {:case [165 2] :colon [165 10]}} (case ^{:go/apos {0 [165 7]}} [413]
+      ^{:go/apos {1 [166 10]} :go/pos {:return [166 3]}} (return "Content Too Large"))
+    ^{:go/pos {:case [167 2] :colon [167 10]}} (case ^{:go/apos {0 [167 7]}} [414]
+      ^{:go/apos {1 [168 10]} :go/pos {:return [168 3]}} (return "URI Too Long"))
+    ^{:go/pos {:case [169 2] :colon [169 10]}} (case ^{:go/apos {0 [169 7]}} [415]
+      ^{:go/apos {1 [170 10]} :go/pos {:return [170 3]}} (return "Unsupported Media Type"))
+    ^{:go/pos {:case [171 2] :colon [171 10]}} (case ^{:go/apos {0 [171 7]}} [416]
+      ^{:go/apos {1 [172 10]} :go/pos {:return [172 3]}} (return "Range Not Satisfiable"))
+    ^{:go/pos {:case [173 2] :colon [173 10]}} (case ^{:go/apos {0 [173 7]}} [417]
+      ^{:go/apos {1 [174 10]} :go/pos {:return [174 3]}} (return "Expectation Failed"))
+    ^{:go/pos {:case [175 2] :colon [175 10]}} (case ^{:go/apos {0 [175 7]}} [418]
+      ^{:go/apos {1 [176 10]} :go/pos {:return [176 3]}} (return "I'm a Teapot"))
+    ^{:go/pos {:case [177 2] :colon [177 10]}} (case ^{:go/apos {0 [177 7]}} [421]
+      ^{:go/apos {1 [178 10]} :go/pos {:return [178 3]}} (return "Misdirected Request"))
+    ^{:go/pos {:case [179 2] :colon [179 10]}} (case ^{:go/apos {0 [179 7]}} [422]
+      ^{:go/apos {1 [180 10]} :go/pos {:return [180 3]}} (return "Unprocessable Content"))
+    ^{:go/pos {:case [181 2] :colon [181 10]}} (case ^{:go/apos {0 [181 7]}} [426]
+      ^{:go/apos {1 [182 10]} :go/pos {:return [182 3]}} (return "Upgrade Required"))
+    ^{:go/pos {:case [183 2] :colon [183 10]}} (case ^{:go/apos {0 [183 7]}} [428]
+      ^{:go/apos {1 [184 10]} :go/pos {:return [184 3]}} (return "Precondition Required"))
+    ^{:go/pos {:case [185 2] :colon [185 10]}} (case ^{:go/apos {0 [185 7]}} [429]
+      ^{:go/apos {1 [186 10]} :go/pos {:return [186 3]}} (return "Too Many Requests"))
+    ^{:go/pos {:case [187 2] :colon [187 10]}} (case ^{:go/apos {0 [187 7]}} [431]
+      ^{:go/apos {1 [188 10]} :go/pos {:return [188 3]}} (return "Request Header Fields Too Large"))
+    ^{:go/pos {:case [189 2] :colon [189 10]}} (case ^{:go/apos {0 [189 7]}} [500]
+      ^{:go/apos {1 [190 10]} :go/pos {:return [190 3]}} (return "Internal Server Error"))
+    ^{:go/pos {:case [191 2] :colon [191 10]}} (case ^{:go/apos {0 [191 7]}} [501]
+      ^{:go/apos {1 [192 10]} :go/pos {:return [192 3]}} (return "Not Implemented"))
+    ^{:go/pos {:case [193 2] :colon [193 10]}} (case ^{:go/apos {0 [193 7]}} [502]
+      ^{:go/apos {1 [194 10]} :go/pos {:return [194 3]}} (return "Bad Gateway"))
+    ^{:go/pos {:case [195 2] :colon [195 10]}} (case ^{:go/apos {0 [195 7]}} [503]
+      ^{:go/apos {1 [196 10]} :go/pos {:return [196 3]}} (return "Service Unavailable"))
+    ^{:go/pos {:case [197 2] :colon [197 10]}} (case ^{:go/apos {0 [197 7]}} [504]
+      ^{:go/apos {1 [198 10]} :go/pos {:return [198 3]}} (return "Gateway Timeout"))
+    ^{:go/pos {:case [199 2] :colon [199 10]}} (case ^{:go/apos {0 [199 7]}} [505]
+      ^{:go/apos {1 [200 10]} :go/pos {:return [200 3]}} (return "HTTP Version Not Supported")))
+
+  "")
+
+
+^{:go/pos {:tok-pos [205 1]}} (go/var ^{:go/pos {:name-pos [205 5]}} days ^{:go/apos {2 [205 24] 3 [205 31] 4 [205 38] 5 [205 45] 6 [205 52] 7 [205 59] 8 [205 66]} :go/pos {:lbrace [205 23] :rbrace [205 71]}} (lit ^{:go/pos {:lbrack [205 12]}} (array ^{:go/pos {:ellipsis [205 13]}} ... ^{:go/pos {:name-pos [205 17]}} string) "Sun" "Mon" "Tue" "Wed" "Thu" "Fri" "Sat"))
+^{:go/pos {:tok-pos [206 1]}} (go/var ^{:go/pos {:name-pos [206 5]}} months ^{:go/apos {2 [206 26] 3 [206 33] 4 [206 40] 5 [206 47] 6 [206 54] 7 [206 61] 8 [206 68] 9 [206 75] 10 [206 82] 11 [206 89] 12 [206 96] 13 [206 103]} :go/pos {:lbrace [206 25] :rbrace [206 108]}} (lit ^{:go/pos {:lbrack [206 14]}} (array ^{:go/pos {:ellipsis [206 15]}} ... ^{:go/pos {:name-pos [206 19]}} string) "Jan" "Feb" "Mar" "Apr" "May" "Jun" "Jul" "Aug" "Sep" "Oct" "Nov" "Dec"))
+
+
+^{:go/pos {:doc [208 1] :func [209 1] :lbrace [209 34] :rbrace [219 1] :return [217 2]}} (go/func ^{:go/pos {:name-pos [209 6]}} IMFDate "IMFDate is t as RFC 9110 §5.6.7's IMF-fixdate (\"Sun, 06 Nov 1994 08:49:37 GMT\").\n" ^{:tag ^{:go/pos {:name-pos [209 27]}} string :go/pos {:closing [209 25] :opening [209 13]}} [^{:tag ^{:go/pos {:dot [209 20] :name-pos [209 21] :x-pos [209 16]}} time/Time :go/pos {:name-pos [209 14]}} t]
+  ^{:go/pos {:tok-pos [210 4]}} (set! ^{:go/pos {:name-pos [210 2]}} t ^{:go/pos {:dot [210 7] :lparen [210 11] :name-pos [210 8] :rparen [210 12]}} (.UTC ^{:go/pos {:name-pos [210 6]}} t))
+  (let [^{:go/pos {:name-pos [211 2] :tok-pos [211 6]}} two ^{:go/pos {:func [211 9] :lbrace [211 28] :rbrace [216 2] :return [215 3]}} (fn ^{:tag ^{:go/pos {:name-pos [211 21]}} string :go/pos {:closing [211 19] :opening [211 13]}} [^{:tag ^{:go/pos {:name-pos [211 16]}} int :go/pos {:name-pos [211 14]}} n]
+        ^{:go/pos {:if [212 3] :lbrace [212 13] :rbrace [214 3]}} (when ^{:go/apos {2 [212 10]} :go/pos {:op-pos [212 8]}} (< ^{:go/pos {:name-pos [212 6]}} n 10)
+          ^{:go/pos {:return [213 4]}} (return ^{:go/apos {1 [213 11]} :go/pos {:op-pos [213 15]}} (+ "0" ^{:go/pos {:lparen [213 29] :rparen [213 31]}} (^{:go/pos {:dot [213 24] :name-pos [213 25] :x-pos [213 17]}} strconv/Itoa ^{:go/pos {:name-pos [213 30]}} n))))
+
+        ^{:go/pos {:lparen [215 22] :rparen [215 24]}} (^{:go/pos {:dot [215 17] :name-pos [215 18] :x-pos [215 10]}} strconv/Itoa ^{:go/pos {:name-pos [215 23]}} n))]
+
+    ^{:go/apos {2 [217 29] 4 [217 51] 6 [217 79] 8 [217 110] 10 [218 19] 12 [218 43] 14 [218 67]} :go/ops [[217 27] [217 34] [217 49] [217 55] [217 77] [217 83] [217 108] [217 114] [218 17] [218 23] [218 41] [218 47] [218 65]] :go/pos {:op-pos [218 65]}} (+ ^{:go/pos {:lbrack [217 13] :rbrack [217 25]}} (aget ^{:go/pos {:name-pos [217 9]}} days ^{:go/pos {:dot [217 15] :lparen [217 23] :name-pos [217 16] :rparen [217 24]}} (.Weekday ^{:go/pos {:name-pos [217 14]}} t)) ", " ^{:go/pos {:lparen [217 39] :rparen [217 47]}} (^{:go/pos {:name-pos [217 36]}} two ^{:go/pos {:dot [217 41] :lparen [217 45] :name-pos [217 42] :rparen [217 46]}} (.Day ^{:go/pos {:name-pos [217 40]}} t)) " " ^{:go/pos {:lbrack [217 63] :rbrack [217 75]}} (aget ^{:go/pos {:name-pos [217 57]}} months ^{:go/apos {2 [217 74]} :go/pos {:op-pos [217 73]}} (- ^{:go/pos {:dot [217 65] :lparen [217 71] :name-pos [217 66] :rparen [217 72]}} (.Month ^{:go/pos {:name-pos [217 64]}} t) 1)) " " ^{:go/pos {:lparen [217 97] :rparen [217 106]}} (^{:go/pos {:dot [217 92] :name-pos [217 93] :x-pos [217 85]}} strconv/Itoa ^{:go/pos {:dot [217 99] :lparen [217 104] :name-pos [217 100] :rparen [217 105]}} (.Year ^{:go/pos {:name-pos [217 98]}} t)) " "
+      ^{:go/pos {:lparen [218 6] :rparen [218 15]}} (^{:go/pos {:name-pos [218 3]}} two ^{:go/pos {:dot [218 8] :lparen [218 13] :name-pos [218 9] :rparen [218 14]}} (.Hour ^{:go/pos {:name-pos [218 7]}} t)) ":" ^{:go/pos {:lparen [218 28] :rparen [218 39]}} (^{:go/pos {:name-pos [218 25]}} two ^{:go/pos {:dot [218 30] :lparen [218 37] :name-pos [218 31] :rparen [218 38]}} (.Minute ^{:go/pos {:name-pos [218 29]}} t)) ":" ^{:go/pos {:lparen [218 52] :rparen [218 63]}} (^{:go/pos {:name-pos [218 49]}} two ^{:go/pos {:dot [218 54] :lparen [218 61] :name-pos [218 55] :rparen [218 62]}} (.Second ^{:go/pos {:name-pos [218 53]}} t)) " GMT")))
+
+
+
+^{:go/pos {:doc [221 1] :tok-pos [222 1]}} (go/var ^{:doc "Now is the clock the server's Date takes (a test sets it).\n" :go/pos {:name-pos [222 5]}} Now ^{:go/pos {:dot [222 15] :name-pos [222 16] :x-pos [222 11]}} time/Now)
+
+
+^{:go/pos {:doc [224 1] :func [225 1] :lbrace [225 30] :rbrace [227 1] :return [226 2]}} (go/func ^{:go/pos {:name-pos [225 6]}} NoBody "NoBody: a response of the status carries no content and no framing field (RFC 9110 §6.4.1: 1xx, 204, 304).\n" ^{:tag ^{:go/pos {:name-pos [225 25]}} bool :go/pos {:closing [225 23] :opening [225 12]}} [^{:tag ^{:go/pos {:name-pos [225 20]}} int :go/pos {:name-pos [225 13]}} status]
+  ^{:go/ops [[226 39] [226 56]] :go/pos {:op-pos [226 56]}} (or ^{:go/pos {:op-pos [226 23]}} (and ^{:go/apos {2 [226 19]} :go/pos {:op-pos [226 16]}} (>= ^{:go/pos {:name-pos [226 9]}} status 100) ^{:go/apos {2 [226 35]} :go/pos {:op-pos [226 33]}} (< ^{:go/pos {:name-pos [226 26]}} status 200)) ^{:go/apos {2 [226 52]} :go/pos {:op-pos [226 49]}} (== ^{:go/pos {:name-pos [226 42]}} status 204) ^{:go/apos {2 [226 69]} :go/pos {:op-pos [226 66]}} (== ^{:go/pos {:name-pos [226 59]}} status 304)))
+
+
+
+
+
+
+
+^{:go/pos {:doc [229 1] :func [234 1] :lbrace [234 89] :rbrace [268 1] :return [267 2]}} (go/func ^{:go/pos {:name-pos [234 6]}} ResponseHead "ResponseHead is a response's head as Bun's server writes it (packages/bun-uws's order, doc/js/SPEC.md \"As built:\nJS10.7\"): the status line (\"HTTP/1.1 CODE REASON\", the reason the program's or RFC 9110's), the fields in WireOrder, then\nDate unless the program gave one, then the framing: Content-Length: length when length >= 0 (none for a status without\ncontent, nor when the program gave Content-Length or Transfer-Encoding itself), else Transfer-Encoding: chunked; then the\nempty line. close adds Connection: close when the program gave no Connection field.\n" ^{:tag ^{:go/pos {:lbrack [234 82]}} (slice ^{:go/pos {:name-pos [234 84]}} byte) :go/pos {:closing [234 80] :opening [234 18]}} [^{:tag ^{:go/pos {:name-pos [234 26]}} int :go/pos {:name-pos [234 19]}} status ^{:tag ^{:go/pos {:name-pos [234 38]}} string :go/pos {:name-pos [234 31]}} reason ^{:tag ^{:go/pos {:name-pos [234 48]}} Fields :go/pos {:name-pos [234 46]}} f ^{:tag ^{:go/pos {:name-pos [234 63]}} int64 :go/pos {:name-pos [234 56]}} length ^{:tag ^{:go/pos {:name-pos [234 76]}} bool :go/pos {:name-pos [234 70]}} close]
+  ^{:go/pos {:if [235 2] :lbrace [235 18] :rbrace [237 2]}} (when ^{:go/apos {2 [235 15]} :go/pos {:op-pos [235 12]}} (== ^{:go/pos {:name-pos [235 5]}} reason "")
+    ^{:go/pos {:tok-pos [236 10]}} (set! ^{:go/pos {:name-pos [236 3]}} reason ^{:go/pos {:lparen [236 18] :rparen [236 25]}} (^{:go/pos {:name-pos [236 12]}} Reason ^{:go/pos {:name-pos [236 19]}} status)))
+
+  (let [^{:go/pos {:name-pos [238 2] :tok-pos [238 4]}} b ^{:go/pos {:lparen [238 13] :rparen [238 72]}} (conv ^{:go/pos {:lbrack [238 7]}} (slice ^{:go/pos {:name-pos [238 9]}} byte) ^{:go/apos {1 [238 14] 3 [238 51] 5 [238 66]} :go/ops [[238 26] [238 49] [238 55] [238 64]] :go/pos {:op-pos [238 64]}} (+ "HTTP/1.1 " ^{:go/pos {:lparen [238 40] :rparen [238 47]}} (^{:go/pos {:dot [238 35] :name-pos [238 36] :x-pos [238 28]}} strconv/Itoa ^{:go/pos {:name-pos [238 41]}} status) " " ^{:go/pos {:name-pos [238 57]}} reason "\r\n"))
+      ^{:go/pos {:name-pos [239 2] :tok-pos [239 10]}} userLen ^{:go/apos {2 [239 19]} :go/pos {:dot [239 14] :lparen [239 18] :name-pos [239 15] :rparen [239 35]}} (.Has ^{:go/pos {:name-pos [239 13]}} f "Content-Length")
+      ^{:go/pos {:name-pos [240 2] :tok-pos [240 9]}} userTE ^{:go/apos {2 [240 18]} :go/pos {:dot [240 13] :lparen [240 17] :name-pos [240 14] :rparen [240 37]}} (.Has ^{:go/pos {:name-pos [240 12]}} f "Transfer-Encoding")]
+    ^{:go/pos {:if [241 2] :lbrace [241 20] :rbrace [243 2]}} (when ^{:go/pos {:lparen [241 11] :rparen [241 18]}} (^{:go/pos {:name-pos [241 5]}} NoBody ^{:go/pos {:name-pos [241 12]}} status)
+      ^{:go/pos {:tok-pos [242 5]}} (set! ^{:go/pos {:name-pos [242 3]}} f ^{:go/apos {2 [242 43]} :go/pos {:dot [242 34] :lparen [242 42] :name-pos [242 35] :rparen [242 62]}} (.Without ^{:go/apos {2 [242 17]} :go/pos {:dot [242 8] :lparen [242 16] :name-pos [242 9] :rparen [242 33]}} (.Without ^{:go/pos {:name-pos [242 7]}} f "Content-Length") "Transfer-Encoding")))
+
+    ^{:go/pos {:for [244 2] :lbrace [244 33] :range [244 14] :rbrace [249 2] :tok-pos [244 11]}} (range [^{:go/pos {:name-pos [244 6]}} _ ^{:go/pos {:name-pos [244 9]}} x ^{:go/pos {:lparen [244 29] :rparen [244 31]}} (^{:go/pos {:name-pos [244 20]}} WireOrder ^{:go/pos {:name-pos [244 30]}} f)]
+      ^{:go/pos {:tok-pos [245 5]}} (set! ^{:go/pos {:name-pos [245 3]}} b ^{:go/pos {:ellipsis [245 23] :lparen [245 13] :rparen [245 26]}} (^{:go/pos {:name-pos [245 7]}} append ^{:go/pos {:name-pos [245 14]}} b (spread ^{:go/pos {:dot [245 18] :name-pos [245 19]}} (.-Name ^{:go/pos {:name-pos [245 17]}} x))))
+      ^{:go/pos {:tok-pos [246 5]}} (set! ^{:go/pos {:name-pos [246 3]}} b ^{:go/pos {:ellipsis [246 21] :lparen [246 13] :rparen [246 24]}} (^{:go/pos {:name-pos [246 7]}} append ^{:go/pos {:name-pos [246 14]}} b ^{:go/apos {1 [246 17]}} (spread ": ")))
+      ^{:go/pos {:tok-pos [247 5]}} (set! ^{:go/pos {:name-pos [247 3]}} b ^{:go/pos {:ellipsis [247 24] :lparen [247 13] :rparen [247 27]}} (^{:go/pos {:name-pos [247 7]}} append ^{:go/pos {:name-pos [247 14]}} b (spread ^{:go/pos {:dot [247 18] :name-pos [247 19]}} (.-Value ^{:go/pos {:name-pos [247 17]}} x))))
+      ^{:go/pos {:tok-pos [248 5]}} (set! ^{:go/pos {:name-pos [248 3]}} b ^{:go/pos {:ellipsis [248 23] :lparen [248 13] :rparen [248 26]}} (^{:go/pos {:name-pos [248 7]}} append ^{:go/pos {:name-pos [248 14]}} b ^{:go/apos {1 [248 17]}} (spread "\r\n"))))
+
+    ^{:go/pos {:if [250 2] :lbrace [250 35] :rbrace [252 2]}} (when ^{:go/pos {:op-pos [250 11]}} (and ^{:go/pos {:name-pos [250 5]}} close ^{:go/pos {:op-pos [250 14]}} (not ^{:go/apos {2 [250 21]} :go/pos {:dot [250 16] :lparen [250 20] :name-pos [250 17] :rparen [250 33]}} (.Has ^{:go/pos {:name-pos [250 15]}} f "Connection")))
+      ^{:go/pos {:tok-pos [251 5]}} (set! ^{:go/pos {:name-pos [251 3]}} b ^{:go/pos {:ellipsis [251 40] :lparen [251 13] :rparen [251 43]}} (^{:go/pos {:name-pos [251 7]}} append ^{:go/pos {:name-pos [251 14]}} b ^{:go/apos {1 [251 17]}} (spread "Connection: close\r\n"))))
+
+    ^{:go/pos {:if [253 2] :lbrace [253 20] :rbrace [259 2]}} (when ^{:go/pos {:op-pos [253 5]}} (not ^{:go/apos {2 [253 12]} :go/pos {:dot [253 7] :lparen [253 11] :name-pos [253 8] :rparen [253 18]}} (.Has ^{:go/pos {:name-pos [253 6]}} f "Date"))
+      (let ^{:go/apos {1 [254 11]}} [^{:go/pos {:name-pos [254 3] :tok-pos [254 8]}} name "Date"]
+        ^{:go/pos {:if [255 3] :lbrace [255 19] :rbrace [257 3]}} (when ^{:go/pos {:name-pos [255 6]}} Canonicalize
+          ^{:go/pos {:tok-pos [256 9]}} (set! ^{:go/pos {:name-pos [256 4]}} name ^{:go/pos {:lparen [256 20] :rparen [256 25]}} (^{:go/pos {:name-pos [256 11]}} canonical ^{:go/pos {:name-pos [256 21]}} name)))
+
+        ^{:go/pos {:tok-pos [258 5]}} (set! ^{:go/pos {:name-pos [258 3]}} b ^{:go/pos {:ellipsis [258 48] :lparen [258 13] :rparen [258 51]}} (^{:go/pos {:name-pos [258 7]}} append ^{:go/pos {:name-pos [258 14]}} b (spread ^{:go/apos {2 [258 22] 4 [258 42]} :go/ops [[258 21] [258 26] [258 41]] :go/pos {:op-pos [258 41]}} (+ ^{:go/pos {:name-pos [258 17]}} name ": " ^{:go/pos {:lparen [258 34] :rparen [258 40]}} (^{:go/pos {:name-pos [258 27]}} IMFDate ^{:go/pos {:lparen [258 38] :rparen [258 39]}} (^{:go/pos {:name-pos [258 35]}} Now)) "\r\n"))))))
+
+    ^{:go/pos {:if [260 2] :lbrace [260 44] :rbrace [266 2]}} (when ^{:go/ops [[260 21] [260 33]] :go/pos {:op-pos [260 33]}} (and ^{:go/pos {:op-pos [260 5]}} (not ^{:go/pos {:lparen [260 12] :rparen [260 19]}} (^{:go/pos {:name-pos [260 6]}} NoBody ^{:go/pos {:name-pos [260 13]}} status)) ^{:go/pos {:op-pos [260 24]}} (not ^{:go/pos {:name-pos [260 25]}} userLen) ^{:go/pos {:op-pos [260 36]}} (not ^{:go/pos {:name-pos [260 37]}} userTE))
+      ^{:go/pos {:else-lbrace [263 10] :else-rbrace [265 3] :if [261 3] :lbrace [261 18] :rbrace [263 3]}} (if ^{:go/apos {2 [261 16]} :go/pos {:op-pos [261 13]}} (>= ^{:go/pos {:name-pos [261 6]}} length 0)
+        ^{:go/pos {:tok-pos [262 6]}} (set! ^{:go/pos {:name-pos [262 4]}} b ^{:go/pos {:ellipsis [262 73] :lparen [262 14] :rparen [262 76]}} (^{:go/pos {:name-pos [262 8]}} append ^{:go/pos {:name-pos [262 15]}} b (spread ^{:go/apos {1 [262 18] 3 [262 67]} :go/ops [[262 36] [262 66]] :go/pos {:op-pos [262 66]}} (+ "Content-Length: " ^{:go/apos {2 [262 63]} :go/pos {:lparen [262 54] :rparen [262 65]}} (^{:go/pos {:dot [262 44] :name-pos [262 45] :x-pos [262 37]}} strconv/FormatInt ^{:go/pos {:name-pos [262 55]}} length 10) "\r\n"))))
+
+        ^{:go/pos {:tok-pos [264 6]}} (set! ^{:go/pos {:name-pos [264 4]}} b ^{:go/pos {:ellipsis [264 50] :lparen [264 14] :rparen [264 53]}} (^{:go/pos {:name-pos [264 8]}} append ^{:go/pos {:name-pos [264 15]}} b ^{:go/apos {1 [264 18]}} (spread "Transfer-Encoding: chunked\r\n")))))
+
+
+    ^{:go/pos {:ellipsis [267 25] :lparen [267 15] :rparen [267 28]}} (^{:go/pos {:name-pos [267 9]}} append ^{:go/pos {:name-pos [267 16]}} b ^{:go/apos {1 [267 19]}} (spread "\r\n"))))
