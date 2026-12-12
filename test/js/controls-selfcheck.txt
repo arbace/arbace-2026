@@ -346,6 +346,11 @@ _control/weak-ref-collected-in-script weak:kept-same-script expect false
 _control/weak-map-keeps-value weak:eph-dead-key-frees-value expect false
 _control/weak-cleanup-during-script weak:fr-cleanup-after-script expect "a"
 _control/weak-cleanup-twice weak:fr-cleanup-once expect "a,a"
+# CollectionIterator.Remaining (JS11.4): a preview that takes a step, or one that misses the entries added after the
+# iterator's position (a snapshot): each must fail
+_control/coll-remaining-took-step collections:remaining-set-no-step expect "3,4"
+_control/coll-remaining-snapshot collections:remaining-set-live expect "2;3;4"
+_check/coll-remaining collections:remaining-set-no-step self
 _check/coll-iteration-live collections:iter-added-visited self
 _check/coll-neg-zero-canonical collections:szv-neg-zero-set-key self
 _check/coll-compaction-cursor collections:compact-iterator-continues self
