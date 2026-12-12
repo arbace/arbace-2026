@@ -133,3 +133,4 @@ concurrent.test.ts > two concurrent tests that wait a second each > the faster, 
 concurrent.test.ts > two concurrent tests that wait a second each > take about a second together, not two	pass	
 concurrent.test.ts > a concurrent test that fails > fails after a wait	fail	late
 concurrent.test.ts > a concurrent test that fails > passes beside it	pass	
+modifiers.test.ts > it.failing is test.failing, and needs a function (JS11.4: Bun's, test-failing.test.ts)	pass	

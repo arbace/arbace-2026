@@ -37,3 +37,7 @@ test(".only refused in CI (JS11.4: Bun's, ci-restrictions.test.ts)", () => {
     delete process.env.CI;
   }
 });
+test("it.failing is test.failing, and needs a function (JS11.4: Bun's, test-failing.test.ts)", () => {
+  expect(it.failing).toBe(test.failing);
+  expect(() => (test.failing as any)("no function")).toThrow("test.failing expects a function as the second argument");
+});

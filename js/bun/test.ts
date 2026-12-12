@@ -1891,6 +1891,8 @@ function inCI() {
 const ONLY_IN_CI = ".only is disabled in CI environments to prevent accidentally skipping tests. To override, set the environment variable CI=false.";
 
 function addTest(mods, label, a, b) {
+  // test.failing needs a test function, unlike test.todo (test-failing.test.ts): checked before where it is called
+  if (mods.failing && typeof a !== "function" && typeof b !== "function") throw new TypeError("test.failing expects a function as the second argument");
   if (mods.only && inCI()) throw new Error(ONLY_IN_CI);
   if (current && !collecting) throw new Error("Cannot call test() inside a test. Call it outside the test instead.");
   if (!file) throw new Error("bun:test: test() called outside a test file's run");
@@ -2032,7 +2034,11 @@ function makeDescribeFn(mods) {
 }
 
 function defineModifiers(f, mods, make, isTest) {
-  const lazy = (name, m) => Object.defineProperty(f, name, { get: () => make({ ...mods, ...m }), configurable: true });
+  // a modifier is made once and kept (it.failing is test.failing: test-failing.test.ts)
+  const lazy = (name, m) => {
+    let made;
+    Object.defineProperty(f, name, { get: () => made || (made = make({ ...mods, ...m })), configurable: true });
+  };
   const cond = (name, fn) => Object.defineProperty(f, name, { value: c => make({ ...mods, ...fn(c) }), configurable: true });
   lazy("only", { only: true });
   lazy("skip", { mode: "skip" });
