@@ -8044,7 +8044,7 @@ made (`bin/rv64i-torture make`, by hand; doc/asm/RISCV64-SURVEY.md, "As built: R
 and `PRODUCER-rtlib.tar.xz` that of llvm-project 23.1.5's `compiler-rt/lib/builtins` for riscv64, under the Apache License 2.0 with LLVM
 Exceptions (the section "LLVM (clang)" above; each builtin's source names it in its header). Each pack's manifest names its source pins.
 
-## WebGPU's IDL: the W3C Software and Document License (2023)
+## WebGPU's IDL and WGSL's word lists: the W3C Software and Document License (2023)
 
 The WebGPU specification's source, https://github.com/gpuweb/gpuweb, path `spec/index.bs` (its `<script type=idl>` blocks, with
 the file it includes, `spec/sections/copies.bs`, read in its place), at commit `e868a14cc11c83fed872cbae9fefbe1b0a13560a`, tree
@@ -8061,6 +8061,17 @@ World Wide Web Consortium.
 
 The reader of the IDL (`go/arbace/js/page/idl/`'s other files), the conversions (`go/arbace/js/page/conv.ae`) and the world's
 own IDL (`go/arbace/js/page/table.ae`, written from the DOM and HTML standards) are Arbace's own.
+
+WGSL's keyword and reserved-word lists: the WebGPU Shading Language specification's source, the same repository at the same
+commit and tree, path `wgsl/index.bs` (its keyword summary and its reserved words), taken as data into
+`go/arbace/js/wgsl/lex.ae` (the lexer's `keywords` and `reserved`; its header names their origin). The specification states
+no year of its own either (an Editor's Draft, `Status: w3c/ED`); by the same rule as the IDL's, the year is its commit's.
+
+Notice of derivation: This software or document includes material copied from or derived from WebGPU Shading Language,
+https://www.w3.org/TR/WGSL/. Copyright © 2026 World Wide Web Consortium.
+
+The rest of WGSL's front end (`go/arbace/js/wgsl/`, written from the specification) and its forms and printer
+(`arbace/repr/js/wgsl.ae`) are Arbace's own.
 
 The license, as the repository's `LICENSE.md` gives it:
 
