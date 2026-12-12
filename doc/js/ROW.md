@@ -188,13 +188,19 @@ four pinned UCD 17.0.0 files; Intl absent, ECMA-402 parked by JSS8 (a); `:js6` r
 `:caller-extension` 23 and QuickJS's four, `test_regexp` among them by JSS57 (a)); the read, eval and print cells at 100, the AOT
 cell (JS9) the row's remaining points; completeness 75.0, maturity 79.2, independence 80.0.
 
+Then after JS6T.1-JS6T.4 (Temporal without ECMA-402: the ISO 8601 calendar, UTC and offset time zones, epoch nanoseconds as rt's
+own 128-bit integer; its 9,250 test262 rows in the plan from JS6T.1, `:js6t` pending until each slice ran them): eval 100 (92,587
+/ 0 / 0; the same 27 n/a), no `:js6t` row left (the class stays until JS6T.5, the exit, which waits for JSS63 and JSS64); the read
+and print cells unchanged (they held Temporal's files since JS1); completeness 75.0, maturity 79.2, independence 80.0.
+
 ## 5. Questions
 
 JSS43-JSS46 answered this file's questions of queue 663, JSS47-JSS49 the three they left, JSS50-JSS51 JS5.8's two and JSS52-JSS53
 JS5.9's two (the user, 2026-12-11): `:accept-regex` (14) n/a (JSS47 (a), the port follows typescript-go), `:manual` (6) n/a (JSS48
 (a)), `:strip-module-emit` (2) n/a (JSS49 (a)), `:quickjs-error-stack`, `:quickjs-refcount` and `:quickjs-line-column` (1 each) n/a
 (JSS50 (a), JSS51 (a), JSS53 (a)); the `using` file without its `.js` extension out of the census (JSS52 (a)). The read, eval and
-print cells are at 100; the row's remaining points are the AOT cell's (JS9); `:js5` was removed at JS5.9, `:js6` at JS6.5.
+print cells are at 100; the row's remaining points are the AOT cell's (JS9); `:js5` was removed at JS5.9, `:js6` at JS6.5;
+`:js6t` holds no row since JS6T.4 and goes at JS6T.5.
 
 Ruled since JS6's plan (the user, 2026-12-11, doc/js/SPEC.md §13.5): JSS54 (b), the host's zone for `jsi run` and UTC set by jsi
 for every check; JSS55 (b), Date.parse's month-name form; JSS56 (a), `test/staging` out until JS6T's exit; JSS24's UCD part, the
