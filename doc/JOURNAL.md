@@ -1737,3 +1737,35 @@ Docs only, on window3-1211 (nothing decided in any of them):
 - `8365ec79a` "The memory worlds: managed, flat and a third": the dividing question (one world or two), lifetime and capabilities as further axes, what it suggests; input to CRS3 (a pointer from it); CRS3 stays open with (b) recommended.
 - `2a8eae093` "Where MLIR stands" in that section: MLIR's dialects on the two axes, facts checked at llvm-project 23.1.5, mliri as CRS3 (a) in miniature, the managed dialect Arbace's own; Mojo marked to verify.
 - `27abf93d8` doc/AGENDA.md: the user's long-long-term crop ideas, Swift (desktop UI), Lean 4 (its proofs) and Mojo (heterogeneous AI infrastructure), ideas and not plans.
+
+## 2026-12-12 (evening): the user's rulings on Bun's tests, the JS integration and the open questions
+
+Asked by the coordinator, each answered as recommended:
+
+- **Bun's tests in JavaScript's cells.** test/js/check-bun.edn and check-bun-aot.edn are sources of `[:js :eval]` and `[:js :aot]`
+  (js5-1211 `d7d40d535`), as the goal's scope of 2026-12-11 says. Their catch-all pending class held 13,374 rows at eval and 13,342 at
+  AOT before tonight's re-record (body-stream.test.ts alone 8,986: Bun.serve over TLS and streamed body sizes), so JavaScript enters at
+  about 87.9% and the tag waits for JS11.4: the pending rows triaged into classes (n/a or by design only under a ruling) and the
+  gaps filled. The alternative, Bun's tests beside the cells until JS11.4, would have let the tag come earlier with a narrower 100.
+- **The JS integration now, with two essential gates:** one tonight on the integration's head (JS below 100; it also covers window3's
+  golden files and the root guards), one at the tag's head; JS11.4's changes are under crop paths, out of every key, so the second
+  reruns JS's steps and the cheap ones. The alternative, one gate at the end, would surface an integration fault only then.
+- **JS8.4's browser probe on this host, once:** the pinned chromium-headless-shell 159.0.8154.58 (js5-1211's
+  `tools/js/chromium-apks.sha256`) fetched by SHA-256 into the main checkout's `.tmp` and asked once, headless, for a WebGPU adapter on
+  a local page; the Mac's session had refused the run.
+- **World code reflecting on a program's private member** (unchecked at interp and compiled since compiled-caller-1212; the JDK checks
+  the world class's own access and refuses): recorded as a known divergence (doc/classes/JAVA-CONFORMANCE-SURVEY.md), the JDK's rule
+  (verifyMemberAccess with the world's class as the caller) implemented after the milestone with a jls program that exercises it.
+- **j2g's refusal of a class absent from the world** (open since 2026-12-01, test/programs/refusals): after the milestone, only the
+  method that names it is refused, translated to throw NoClassDefFoundError when called (the JVM's lazy linking), the rest of the
+  class translated.
+- **The kernel-demo's K2:** KDS20-KDS24 adopted for after the milestone (the 2026-12-08 proposals in the 2026-12-09 entry).
+- **doc/CORE-SURVEY.md:** "Ownership is not garbage collection at compile time", input to CRS3 (undecidable in general; rejection,
+  regions or run-time counting; the observable moment of freeing; escape analysis, Perceus and Proust's ASAP where the two meet;
+  ownership as a fact a front end proves).
+
+Also on 2026-12-12: the six pin libraries of 2026-12-10 took queue 638's root guard (window3 `3e9a63ca3`, the Mac's finding:
+test/gate/root-guard-test.bash runs only in the full gate's gate-tests, so the essential gate on `4ea03871c` did not see it); the
+guard on bin/lib/repr-c/gcc-pin.bash moves both javac keys (`arbace_javac_key` 5980e824 to 2531ad46; javac-key.bash's set leaves
+out repr-{java,go,clojure,haskell,rust} but not repr-c, unlike `gate_key`), at no cost: no tool was built at 5980e824. The
+inconsistency is noted for the next review of the keys.
