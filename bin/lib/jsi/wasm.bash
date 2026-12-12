@@ -190,6 +190,73 @@ jsi_wasm_depth_control() {
   else printf '%s\tpass\tsilent: status %s, %s\n' "$id" "$st" "${e:-nothing on standard error}"; fi
 }
 
+# JS8.3: the engine switch (doc/js/SPEC.md §16.2). A page build whose page.edn says `:engine true` (test/js/web/scene) holds
+# engine/: the switch (boot.js), jsi's loader, wasm_exec.js, engine.json, and jsi.wasm with engine.edn naming jsi's key; its
+# index.html's script is the switch, which runs the app on the browser's engine, or with ?engine=arbace on jsi.wasm through
+# the loader and the bridge. jsi_wasm_engine runs the page as the browser opens it (the shim's driver, --entry engine/boot.js
+# --search ?engine=arbace, the app's own statements' frames) and judges it by arbace.js.page's engine verb: jsi.wasm must
+# have run it (the shim's --wasm-log holds the page's jsi.wasm: its bytes and SHA-256, engine.edn's), then the app's
+# statements as page/scene's; rows engine/APP in test/js/page-results.edn, controls test/js/controls-engine.txt (MODE self,
+# shift K, drop-bytes: the page's loader dropping a buffer's bytes, switch-ignored: a page whose switch runs the browser's
+# engine on ?engine=arbace). Work in WORK/engine.
+
+# jsi_wasm_engine_run RUNDIR PAGE ARGS...: the page opened at index.html?engine=arbace: RUNDIR/{status,out,err,frames.edn,
+# wasm.log,time}
+jsi_wasm_engine_run() {
+  local o=$1 pg=$2 st=0; shift 2
+  rm -rf "$o"; mkdir -p "$o"
+  (ulimit -v 4194304; command time -v -o "$o/time" timeout "${JSI_WASM_TIMEOUT:-1200}" "$(shim_exe)" page --entry engine/boot.js \
+     --search '?engine=arbace' --wasm-log "$o/wasm.log" --console-out --record "$o/frames.edn" "$@" "$pg") \
+    > "$o/out" 2> "$o/err" < /dev/null || st=$?
+  echo "$st" > "$o/status"
+}
+
+# jsi_wasm_engine_copy DIR BUILD: DIR, BUILD's files linked but engine/, whose files are linked one by one (the caller edits one)
+jsi_wasm_engine_copy() {
+  local d=$1 build=$2 f
+  rm -rf "$d"; mkdir -p "$d/engine"
+  for f in "$build"/*; do [ "$(basename "$f")" = engine ] || ln -s "$(realpath "$f")" "$d/$(basename "$f")"; done
+  for f in "$build"/engine/*; do ln -s "$(realpath "$f")" "$d/engine/$(basename "$f")"; done
+}
+
+# jsi_wasm_engine WORK MODE APP: the engine's rows and controls for APP's page build (WORK/scene/build), judged in WORK/engine
+jsi_wasm_engine() {
+  local work=$1 record=$2 app=${3:-scene} w=$1/engine build=$1/scene/build id subj mode arg args=() f
+  rm -rf "$w"; mkdir -p "$w/runs"
+  [ -f "$build/engine/engine.edn" ] || { echo "jsi wasm: $app's page build has no engine (page.edn's :engine true)" >&2; return 1; }
+  sed -n 's/^ *:bytes \([0-9]*\).*/\1/p; s/^ *:sha256 "\([0-9a-f]*\)".*/\1/p' "$build/engine/engine.edn" | paste -s > "$w/engine.want"
+  mapfile -t args < <(jsi_page_args "$app")
+  jsi_wasm_engine_run "$w/runs/$app" "$build" "${args[@]}"
+  printf 'engine/%s\t%s\truns/%s\tself\t\n' "$app" "$app" "$app" > "$w/plan.tsv"
+  while read -r id subj mode arg; do
+    case $id in ''|'#'*) continue ;; esac
+    case $mode in
+      self|shift) printf '%s\t%s\truns/%s\t%s\t%s\n' "$id" "$subj" "$subj" "$mode" "${arg:-}" >> "$w/plan.tsv" ;;
+      drop-bytes)
+        jsi_wasm_engine_copy "$w/ctl-${id##*/}" "$build"
+        rm "$w/ctl-${id##*/}/engine/engine.json"
+        sed 's/}$/,"control":"drop-bytes"}/' "$build/engine/engine.json" > "$w/ctl-${id##*/}/engine/engine.json"
+        jsi_wasm_engine_run "$w/runs/ctl-${id##*/}" "$w/ctl-${id##*/}" "${args[@]}"
+        printf '%s\t%s\truns/ctl-%s\tself\t\n' "$id" "$subj" "${id##*/}" >> "$w/plan.tsv" ;;
+      switch-ignored)
+        # the switch's choice made blind: ?engine=arbace still runs the browser's engine (the app on the shim's own jsi)
+        jsi_wasm_engine_copy "$w/ctl-${id##*/}" "$build"
+        f=$w/ctl-${id##*/}/engine/boot.js; rm "$f"
+        sed 's/params.get("engine") === "arbace"/params.get("engine") === "never"/' "$build/engine/boot.js" > "$f"
+        if cmp -s "$f" "$build/engine/boot.js"; then
+          printf '%s\t%s\truns/ctl-%s\tBROKEN\tthe switch not found in boot.js\n' "$id" "$subj" "${id##*/}" >> "$w/plan.tsv"
+          continue
+        fi
+        jsi_wasm_engine_run "$w/runs/ctl-${id##*/}" "$w/ctl-${id##*/}" "${args[@]}"
+        printf '%s\t%s\truns/ctl-%s\tself\t\n' "$id" "$subj" "${id##*/}" >> "$w/plan.tsv" ;;
+      *) printf '%s\t%s\truns/%s\tBROKEN\tunknown mode %s\n' "$id" "$subj" "$subj" "$mode" >> "$w/plan.tsv" ;;
+    esac
+  done < "$root/test/js/controls-engine.txt"
+  echo "jsi wasm: the engine switch: $app's page at ?engine=arbace: status $(cat "$w/runs/$app/status"), wall $(sed -n 's/.*Elapsed (wall clock) time (h:mm:ss or m:ss): //p' "$w/runs/$app/time"), peak RSS $(sed -n 's/.*Maximum resident set size (kbytes): //p' "$w/runs/$app/time") KiB"
+  (cd "$root" && arbace_tool -m arbace.js.page engine "$w" test/js/page-results.edn test/js/divergences-page.edn \
+     test/js/controls-engine.txt "$record")
+}
+
 # jsi_wasm_app_main APP|PAGE ARGS...: `wasm page`
 jsi_wasm_app_main() {
   local target=${1:-} build st
@@ -248,6 +315,8 @@ jsi_wasm_check() {
   mapfile -t args < <(jsi_page_args scene)
   jsi_wasm_app_run "$work/scene/runs/scene" "$work/scene/page" "${args[@]}"
   printf 'wasm/scene\tscene\tscene/runs/scene\tself\t\n' > "$work/plan.tsv"
+  # JS8.3: the engine switch's rows engine/ and controls, the scene's page build opened at ?engine=arbace (jsi_wasm_engine)
+  local engine_st=0; jsi_wasm_engine "$work" "$record" scene || engine_st=1
   # the controls: vs OTHER (the subject's run judged by OTHER's native run), key (a page whose jsi.wasm is linked at another
   # key: refused, so the subject's row fails), self (a _check/: the subject's own row)
   : > "$work/controls.tsv"
@@ -291,7 +360,7 @@ jsi_wasm_check() {
   } > "$work/summary.txt"
   cat "$work/summary.txt"
   cd "$root"
-  arbace_tool -m arbace.js.page wasm "$work" test/js/page-results.edn test/js/divergences-page.edn "$record"
+  arbace_tool -m arbace.js.page wasm "$work" test/js/page-results.edn test/js/divergences-page.edn "$record" && return "$engine_st"
 }
 
 # jsi_wasm_run_files [--strict|--module] FILE...: `jsi run --zone utc`'s run of the files by jsi.wasm in a page
