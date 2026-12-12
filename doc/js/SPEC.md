@@ -4991,3 +4991,33 @@ url-fileurltopathbuffer.test.ts's 5 harness-matcher rows) and none from pass to 
 performance when nested" rows, which fail as often without the change (a stack overflow in the nested-setImmediate child).
 Pending: `Listener.getsockname`, whose listener is made in serve.ae's JS (the address it needs is the third value `N.listen`
 returns already); builtin-esm-lazy-exports.test.ts's getBuiltinModule row, which fails earlier on bun:jsc's `describe`.
+
+**As built: JS11.4o** (queue 663, 2026-12-12; js114o-1212 at aacd86f6b, from js5-1211's 4fbfb7642). node:crypto's, Blob's and the
+web streams' remaining rows. ML-DSA (FIPS 204) is Go 1.27.1's crypto/mldsa (`kdf.go`'s mldsaKeys, mldsaSign, mldsaVerify, natives
+through `$cryptoKeys`): ml-dsa-44, -65 and -87 join ML-KEM as one family of AKP keys in `js/bun/node/crypto.ts` (a key its seed,
+32 bytes for ML-DSA and 64 for ML-KEM, and its public key; SPKI and seed PKCS#8 under RFC 9881's OIDs 2.16.840.1.101.3.4.3.17-.19,
+encrypted PKCS#8 too, JWK kty AKP), signed and verified with no digest (a digest named is BoringSSL's COMMAND_NOT_SUPPORTED, as
+Bun's) and with sign's and verify's `context` (FIPS 204's ctx; for any other key "Context parameter is unsupported"); ML-KEM-512,
+which BoringSSL lacks, is ERR_OSSL_EVP_UNSUPPORTED_ALGORITHM. The raw key formats: raw-public (ed25519's and x25519's 32 bytes, an
+EC point uncompressed or compressed, the AKP public key), raw-private (ed25519's seed, x25519's scalar, EC's d) and raw-seed (the
+AKP seed), each refused where Node refuses it. Node's argument checks: pbkdf2's in Node's order before the callback (keylen 0 a
+failed derivation, String objects taken before any buffer), padding and saltLength 32-bit integers, verify's signature a view,
+oaepHash and oaepLabel typed, ECB's undefined IV, an odd-length hex string, scrypt's options read once; PKCS#1 v1.5 decryption
+refused (Node's CVE-2023-46809 change, Bun's too); a PKCS#1 key private or public by its DER. randomFill counts the view's
+elements and fills when its callback runs, an error for a view resized below its offset or detached. A Hash whose stream end took
+the digest is not finalized (digest() gives it once more, a non-empty update fails), SHAKE's outputLength 0 an empty digest, a
+detached view empty input. getCipherInfo (OpenSSL's NIDs), Certificate (SPKAC), crypto.Hash, crypto.Hmac and ecdh.setPublicKey
+deprecated (DEP0179, DEP0181, DEP0031), Hmac's kHandle and Diffie-Hellman's own verifyError checking their receiver
+(ERR_INVALID_THIS), CryptoHasher's shake-128 and shake-256. Bun's Blob (`05-blob.ts`, the Bun host's alone): a lone buffer source
+its one part, an undefined part skipped, slice's string argument the type and any non-number no bound, `name` taking strings, a
+Blob of bytes refusing write, unlink, delete and writer (stat undefined), a file-backed Blob cloned as its bytes; a Blob's stream
+not yet read taken whole at once by Bun.readableStreamTo* (the seam `$blobStreamBytes`, Bun's ByteBlobLoader); detached chunks no
+bytes in readAllBytes, the readableStreamTo* and node:stream/consumers. A Bun body's async iterator is closed by return() with no
+argument, and the Bun host's tee shares chunk objects (`03-streams.ts`). Readable.fromWeb. Bun.write writes bytes at hand at once
+and refuses a Blob of bytes as its destination first; BunFile.write's options.type and slice's type are lowercased (`io.ts`). Own
+case `own/bun-mldsa-blob` (ML-DSA-44's public key from the zero seed against draft-ietf-cose-dilithium's example), controls
+`mldsa-context-dropped`, `blob-stream-not-whole` and `mldsa-blob-self`. Over its 18 files: node-crypto 189 to 218 of 218,
+crypto-pqc 6 to 17, pbkdf2 16 to 54 of 54, crypto-rsa 20 to 23 of 23, crypto-invalid-this 1 to 4 of 4, blob-write 6 to 16 of 16,
+stream-fast-path 56 to 76 of 76, body-async-iterator 28 to 49, blob 124 to 129, body-clone 75 to 79, none lost. Left: Node's
+upstream PQC scripts (`--no-addons`, node:cluster), fetch's streaming uploads and aborts (web-stream-state, body-clone), Bun's
+MIME table, the deep chains' speed, and the 2^31 rows.
