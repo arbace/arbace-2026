@@ -213,7 +213,9 @@ function equals(a, b, strict = false, testers = customTesters, aStack = [], bSta
   if (Object.is(a, b)) return true;
   if (!isObj(a) || !isObj(b)) return false;
   if (typeof a === "function" || typeof b === "function") return false;
-  const ta = tagOf(a), tb = tagOf(b);
+  // a module namespace object (toStringTag "Module", a null prototype) is compared as an ordinary object by toEqual, by its own
+  // enumerable string keys, as Bun does (an empty module equals {}); toStrictEqual keeps the tag and the prototype apart
+  const ta = !strict && tagOf(a) === "Module" ? "Object" : tagOf(a), tb = !strict && tagOf(b) === "Module" ? "Object" : tagOf(b);
   if (ta !== tb) return false;
   if (strict && Object.getPrototypeOf(a) !== Object.getPrototypeOf(b) && !bufferAndBytes(a, b)) return false;
   switch (ta) {

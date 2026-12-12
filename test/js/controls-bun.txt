@@ -339,3 +339,5 @@ _check/fetch-session-self own/bun-fetch-session self
 # loaded and run after a preload that threw (the driver's fault: Bun loads no test file then, each failing with the preload's error)
 _control/preload-failure-ignored own/bun-preload fault preload-failure-ignored
 _check/preload-self own/bun-preload self
+# JS11.4 (the util sweep): test-namespace-equal, the namespace's toEqual inverted. Must fail.
+_control/test-namespace-equal	replace-text	matchers.test.ts	expect(ns).toEqual({ double: ns.double });	expect(ns).not.toEqual({ double: ns.double });	matchers.test.ts > equality > a module namespace is an ordinary object to toEqual, not to toStrictEqual (JS11.4)

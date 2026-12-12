@@ -49,6 +49,16 @@ describe("equality", () => {
     expect(new Uint8Array([1, 2])).not.toStrictEqual(new Int8Array([1, 2]));
     expect(Buffer.from([1, 2])).not.toStrictEqual(new Uint8ClampedArray([1, 2]));
   });
+  test("a module namespace is an ordinary object to toEqual, not to toStrictEqual (JS11.4)", async () => {
+    const ns = await import("./lib/math");
+    expect(Object.prototype.toString.call(ns)).toBe("[object Module]");
+    expect(ns).toEqual({ double: ns.double });
+    expect({ double: ns.double }).toEqual(ns);
+    expect(ns).not.toEqual({});
+    expect(ns).not.toEqual({ double: () => 0 });
+    expect(ns).not.toStrictEqual({ double: ns.double });
+    expect(ns).toStrictEqual(await import("./lib/math"));
+  });
   test("jest-extended's argument checks and Bun's not.not (JS11.4)", () => {
     expect(() => expect().pass(1 as any)).toThrow("Expected message to be a string for 'pass'.");
     expect(() => expect(1).toBeWithin(0)).toThrow("toBeWithin() requires 2 arguments");

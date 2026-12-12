@@ -585,15 +585,25 @@ function emit(s: string, toks: Tok[], cls: Cluster[], c0: number, c1: number, en
   }
   const st = st0.clone();
   let out = st.opens() + startE + st.linkOpen();
+  // the escapes after a visible cluster wait for the next one (a list the allocation limit bounds, 24 bytes an entry; a
+  // visible cluster empties it); those before the range only set the state and never wait
+  const maxWait = Math.max(Math.floor(allocLimit() / 24), 1);
+  let run = 0;
   for (let k = a; k <= b; k++) {
     const t = toks[k];
-    if (t.esc) st.apply(t.esc);
+    if (t.esc) {
+      st.apply(t.esc);
+      if (++run > maxWait) outOfMemory();
+    } else if (cls[t.cl].w > 0) run = 0;
     out += s.slice(t.i, t.j);
   }
   if (endless) {
     for (let k = b + 1; k < toks.length; k++) {
       const t = toks[k];
-      if (t.esc) st.apply(t.esc);
+      if (t.esc) {
+        st.apply(t.esc);
+        if (++run > maxWait) outOfMemory();
+      } else if (cls[t.cl].w > 0) run = 0;
       out += s.slice(t.i, t.j);
     }
   } else {
@@ -604,6 +614,7 @@ function emit(s: string, toks: Tok[], cls: Cluster[], c0: number, c1: number, en
     for (let k = b + 1; k < toks.length; k++) {
       const t = toks[k];
       if (t.esc) {
+        if (++run > maxWait) outOfMemory();
         if (inZone && k < next) {
           st.apply(t.esc);
           out += t.esc.raw;
@@ -619,7 +630,10 @@ function emit(s: string, toks: Tok[], cls: Cluster[], c0: number, c1: number, en
       if (cls[t.cl].w > 0) break;
     }
   }
-  return out + st.linkClose() + endE + st.closesSgr();
+  out += st.linkClose() + endE + st.closesSgr();
+  // the result as a string: past the limit it cannot be made
+  if (out.length > allocLimit()) outOfMemory();
+  return out;
 }
 
 let memo: { s: string; narrow: boolean; toks: Tok[]; cls: Cluster[] } | null = null;
