@@ -4745,3 +4745,43 @@ regressed. Own case `own/bun-wasm` with the control `wasm-status-unchecked` and 
 held. The page world unchanged: shim 45 rows and 12 controls, page 5 and 18, wasm 112 and 8. Out of the slice: crypto-random's
 grown-memory randomFill (node:crypto), fuzzy-wuzzy's `node:tty`, fs-stats' `Stats.prototype` accessors, zlib's resizable-buffer
 messages, `.wasm` module loading.
+
+**As built: JS11.4c** (queue 663, 2026-12-12; js114c-1212 at 8cbb8434a, merged with JS11.4f). HTTP/2 refused by name (the user
+parked HTTP/2, HTTP/3 and QUIC, JSS81 (a)). The serve glue's `parkedError` refuses as node:http2 does: an Error with code
+ERR_BUILTIN_NOT_PROVIDED whose message reads "Arbace's Bun layer does not provide X (parked: §17.4, HTTP/2)". Bun.serve's `http2:
+true` throws at once, before the listener, and fetch's `protocol: "http2"` or `"h2"` rejects at once. With
+BUN_FEATURE_FLAG_EXPERIMENTAL_HTTP2_CLIENT set to 1 or true, fetch over https offers h2 beside http/1.1 by ALPN, unless `protocol`
+pins HTTP/1.1. A server that takes h2 meets the refusal in net.go's tlsDial; one that takes http/1.1 or no protocol is spoken to
+over HTTP/1.1, as Bun falls back, and plain http: is unaffected. The driver takes bun's `--no-warnings`, and process.emitWarning
+is silent under NODE_NO_WARNINGS=1. The own case own/bun-http2-parked holds this, with the negative control h2-never-offered (the
+host's fault fetch-h2-never-offered) and its `_check` self. Still pending: fetch's proxy; serve-http2-protocol's fixture, which
+meets the refusal only after bun:test's 5 s hook timeout; and the HTTP/3 refusal's wording, which still reads "out of reach".
+
+**As built: JS11.4f** (queue 663, 2026-12-12; js114f-1212 at 17f0aaf8a, on JS11.4c's 8cbb8434a). fetch's `proxy` (Bun's fetch.mdx,
+"Proxying requests"; RFC 9110 §9.3.6, RFC 9112 §3.2.2-3.2.3) lives in the serve glue (`go/arbace/js/bun/serve.ae`) over the
+fetch natives (`net.ae`). The option is read once per fetch (`proxySpec`): `false` none; `undefined`, `null` or `""` the
+environment's; a URL string or a URL; or `{url, headers, respectNoProxy}`. `true` throws, and another value is ignored. A URL that
+does not parse rejects with "fetch() proxy URL is invalid", a scheme other than http: and https: with code
+`UnsupportedProxyProtocol`, and a proxy beside `unix` with "fetch() cannot use a proxy with a unix socket". Each hop judges its
+own proxy (`proxyFor`). The environment's comes per scheme (`http_proxy`/`HTTP_PROXY`, `https_proxy`/`HTTPS_PROXY`, then
+`all_proxy`/`ALL_PROXY`; a quoted empty value is empty). `no_proxy` (`NO_PROXY` when unset or empty) matches `*`, names and their
+subdomains, addresses and `[::1]`, IPv4 blocks and `host:port`; an explicit proxy honours it unless `respectNoProxy: false`.
+Proxy-Authorization comes from the URL's userinfo (percent-decoded, Basic) unless the headers give one, then the headers follow.
+An http origin's request goes to the proxy in absolute form with the proxy's fields and `Proxy-Connection: Keep-Alive`. An https
+origin's goes through a CONNECT tunnel (`fetchProxy.connect`: authority form, `Host`, the proxy's fields). Its reply is read in
+whatever pieces it comes, its Content-Length and Transfer-Encoding are ignored on a 2xx, and the bytes past its head are the
+tunnel's first; then TLS to the origin offers http/1.1 alone. An https proxy is spoken to over TLS first (`fetchProxy.dial`) with
+the fetch's `tls` less `checkServerIdentity` and `serverName`, which are the origin's. A status that is not 2xx rejects with Bun's
+`ERR_PROXY_TUNNEL` ("Proxy refused to open a tunnel: STATUS REASON", with `status`, `statusText` and `headers`) and is never
+followed. Pooled connections are keyed by the proxy (its URL and fields) beside the origin, so a redirect to another https origin
+opens a new CONNECT. A fetch aborted before its goroutine dials makes no connection, and a connection made after the abort is
+closed at once. The WebSocket client takes Bun's options object (`protocols`, `headers`, `proxy`, `tls`) and reaches a ws: origin
+through the proxy by a CONNECT tunnel; wss: is still not provided. fetch's arguments (fetch-args.test.ts): the input is converted
+once (a throwing `toString` rejects, and it is called once); an object with a `url` is the request's init, the second argument's
+members over it; `host:port/path` without a scheme is http; `timeout`, `verbose` and `unix` are read up front (a throwing getter
+rejects); and GET and HEAD (and TRACE) with a non-empty body are rejected ("fetch() request with GET/HEAD method cannot have
+body.", ERR_INVALID_ARG_VALUE) unless the request upgrades. On the Bun host the WHATWG Request constructor takes a body on GET and
+HEAD (Bun's rule; `08-fetch.ts`, which test/js/whatwg/request states), and Blob has Bun's `json()` and `formData()`. Own case
+`own/bun-fetch-proxy`; its control is `_control/proxy-bypassed` (the fault `fetch-proxy-bypassed`). Still out: brotli and zstd
+content codings (`http.Decode` leaves them), wss: with or without a proxy, an async generator function as a body, and `--smol` and
+an unhandled early rejection's report in the driver.
