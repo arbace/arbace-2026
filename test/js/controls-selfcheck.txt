@@ -611,3 +611,18 @@ _check/tp-offset-sign temporal-zoned:zdt-offset-wall self
 _check/tp-ns temporal-zoned:in-epoch-ns self
 _check/tp-zone-equals temporal-zoned:zdt-equals-zone self
 _check/tp-day-half temporal-zoned:zdt-round-day self
+# Temporal's named zones (JSS63 (b), doc/js/SPEC.md §15; test/js/jsi/temporal-now.txt): a gap's earlier instant taken as the
+# later one, a repeated time's later instant as the earlier one, the previous transition as the next, a day of 23 hours as 24,
+# the wall clocks' difference without the day correction, a sub-minute offset truncated in place of rounded
+_control/tpnow-gap-earlier-as-later temporal-now:tpnow-gap-earlier expect "2026-03-29T03:30:00+02:00[Arbace/Rule]"
+_control/tpnow-overlap-later-as-earlier temporal-now:tpnow-overlap-later expect "2026-10-25T02:30:00+02:00[Arbace/Rule]"
+_control/tpnow-previous-as-next temporal-now:tpnow-previous-at expect "2026-10-25T02:00:00+01:00[Arbace/Rule]"
+_control/tpnow-day-of-24-hours temporal-now:tpnow-hours-gap expect 24
+_control/tpnow-no-day-correction temporal-now:tpnow-until-correction expect "P1DT1H"
+_control/tpnow-offset-truncated temporal-now:tpnow-tzif-lmt-string expect "1899-06-01T12:00:00+00:12[Arbace/Tzif]"
+_check/tpnow-gap-earlier temporal-now:tpnow-gap-earlier self
+_check/tpnow-overlap-later temporal-now:tpnow-overlap-later self
+_check/tpnow-previous-at temporal-now:tpnow-previous-at self
+_check/tpnow-hours-gap temporal-now:tpnow-hours-gap self
+_check/tpnow-until-correction temporal-now:tpnow-until-correction self
+_check/tpnow-offset-rounded temporal-now:tpnow-tzif-lmt-string self
