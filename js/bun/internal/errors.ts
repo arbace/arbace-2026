@@ -97,7 +97,10 @@ export class AbortError extends Error {
 const kSyntheticLimit = Symbol.for("arbace.syntheticAllocationLimit");
 export function getSyntheticLimit(): number {
   const v = (globalThis as any)[kSyntheticLimit];
-  return typeof v === "number" ? v : 2 ** 32 - 1;
+  if (typeof v === "number") return v;
+  // BUN_FEATURE_FLAG_SYNTHETIC_MEMORY_LIMIT, Bun's test flag, sets it from the environment
+  const e = Number((globalThis as any).process?.env?.BUN_FEATURE_FLAG_SYNTHETIC_MEMORY_LIMIT);
+  return e > 0 ? e : 2 ** 32 - 1;
 }
 export function setSyntheticLimit(n: number): void {
   Object.defineProperty(globalThis, kSyntheticLimit, { value: n, writable: true, configurable: true, enumerable: false });

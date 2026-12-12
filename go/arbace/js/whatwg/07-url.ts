@@ -355,8 +355,16 @@ function validAceLabel(label: string): boolean {
   return true;
 }
 
+// the conversion's buffer is half of Bun's synthetic allocation limit in code units (bun:internal-for-testing's
+// setSyntheticAllocationLimitForTesting; none set: no host is too long)
+function idnaBufferTooSmall(d: string): boolean {
+  const v = (host.global as any)[$Symbol.for("arbace.syntheticAllocationLimit")];
+  return typeof v === "number" && d.length > v / 2 && (/[^\x00-\x7f]/.test(d) || /(^|\.)xn--/i.test(d));
+}
+
 function domainToASCII(domain: string): string | null {
   let d = domain;
+  if (idnaBufferTooSmall(d)) return null;
   if (/[^\x00-\x7f]/.test(d)) {
     d = d.normalize("NFKC").toLowerCase().replace(idnaIgnored, "").replace(/[\u3002\uff0e\uff61]/g, ".");
     if (idnaDisallowed.test(d)) return null;

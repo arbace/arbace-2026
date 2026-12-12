@@ -166,7 +166,7 @@ export const types: any = {
   isSetIterator: (v: any) => tagOf(v) === "Set Iterator",
   isPromise: (v: any) => un.promiseState(v) !== undefined,
   isProxy: (v: any) => un.isProxy(v),
-  isNativeError: (v: any) => v instanceof Error || tagOf(v) === "Error",
+  isNativeError: (v: any) => v instanceof Error || (Error as any).isError(v),
   // by the function's kind, not by what a bound function inherits: a bound or built-in function is none of them (Node's too)
   isAsyncFunction: (v: any) => typeof v === "function" && fnIsAsync(fnSource(v)),
   isGeneratorFunction: (v: any) => typeof v === "function" && fnIsGenerator(fnSource(v)),

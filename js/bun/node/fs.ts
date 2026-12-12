@@ -382,6 +382,15 @@ function readdirOf(dir: string, o: any): any[] {
       if (o.withFileTypes) out.push(new Dirent(nameAs(name, enc), kind, d));
       else out.push(nameAs(r, enc));
       if (o.recursive && kind === "dir") walk(d + "/" + name, r);
+      else if (o.recursive && kind === "link") {
+        // Bun's walker opens a symbolic link as a directory: a loop is an error (ELOOP, the kernel's limit of 40 links), a broken
+        // link or one to a file is skipped
+        try {
+          walk(d + "/" + name, r);
+        } catch (e: any) {
+          if (e?.code !== "ENOENT" && e?.code !== "ENOTDIR" && e?.code !== "EACCES" && e?.code !== "EPERM") throw e;
+        }
+      }
     }
   };
   walk(dir.replace(/\/+$/, "") || "/", "");

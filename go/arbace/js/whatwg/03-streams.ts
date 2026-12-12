@@ -2779,7 +2779,21 @@ function readAllBytes(s: any, asText = false): any {
     }
     return out + dec.decode(new $Uint8Array(0), true);
   };
+  // a read the queue answers at once calls step again at once: the calls are a loop, not a recursion as deep as the queue
+  let running = false, again = false;
   const step = () => {
+    if (running) {
+      again = true;
+      return;
+    }
+    running = true;
+    do {
+      again = false;
+      stepRead();
+    } while (again);
+    running = false;
+  };
+  const stepRead = () => {
     readableStreamDefaultReaderRead(reader, {
       chunk: (chunk: any) => {
         if (host.bun && !(chunk instanceof $Uint8Array)) {
