@@ -580,6 +580,7 @@ function matcherContext(isNot, promise) {
     expand: false,
     customTesters,
     currentTestName: current ? current.fullName : undefined,
+    owner: current,
   };
 }
 
@@ -1136,13 +1137,15 @@ matchers.toMatchSnapshot = function (received, a, b) {
     props = a;
     hint = b;
   }
+  sameTest(this);
   if (this.isNot) throw new AssertionError("Snapshot matchers cannot be used with not");
   const r = snapshotCheck(received, props, hint, "toMatchSnapshot");
   return r;
 };
 matchers.toMatchInlineSnapshot = function (received, a, b) {
   let props, snap;
-  if (typeof a === "string") snap = a;
+  // (properties, snapshot) when a second argument is given (snapshot.test.ts: toMatchInlineSnapshot("1", {}) a matcher error)
+  if (typeof a === "string" && b === undefined) snap = a;
   else {
     props = a;
     snap = b;
@@ -1151,6 +1154,7 @@ matchers.toMatchInlineSnapshot = function (received, a, b) {
   return inlineCheck(received, props, snap, "toMatchInlineSnapshot");
 };
 matchers.toThrowErrorMatchingSnapshot = function (received, hint) {
+  sameTest(this);
   const t = thrown(this, received, "toThrowErrorMatchingSnapshot");
   if (!t.threw) return { pass: false, message: () => msg(hdr("toThrowErrorMatchingSnapshot", false, this.promise, ""), "Received function did not throw") };
   return snapshotCheck(thrownMessage(t.value), undefined, hint, "toThrowErrorMatchingSnapshot");
@@ -1187,6 +1191,14 @@ function mergeProps(v, props) {
     out[k] = isAsym(props[k]) ? props[k] : mergeProps(v[k], props[k]);
   }
   return out;
+}
+
+// sameTest: a snapshot matcher of an expect() made in a test that ended (another file's, cross-file-safety) or outside any
+// test, called in a test, is refused as Bun refuses it (a concurrent test's, still running, is not)
+function sameTest(ctx) {
+  if (current && ctx.owner !== current && (ctx.owner === null || !running.includes(ctx.owner))) {
+    throw new Error("Snapshot matchers cannot be used outside of a test");
+  }
 }
 
 function snapshotCheck(received, props, hint, name) {
@@ -1265,17 +1277,253 @@ function stripIndent(s) {
 function inlineCheck(received, props, snap, name) {
   // an inline snapshot takes its number in the test's count too (snapshot.test.ts's "snapshot numbering")
   if (current) current.snapCounts.set(current.snapName, (current.snapCounts.get(current.snapName) || 0) + 1);
+  // the file's inline snapshot calls in the order they ran: the kth is taken for the kth call site of its text (inlineSites)
+  const k = file ? file.inlineCalls++ : -1;
   const s = serialize(received, props, name).replace(/\r\n?/g, "\n");
+  // writing (JS11.4j): only on a `bun test` command line, whose files are the user's (the check's are Bun's tree, read-only)
+  const writes = file && runOpts.files !== undefined;
   if (snap === undefined) {
-    if (inCI()) {
+    if (inCI() && !runOpts.update) {
       return { pass: false, message: () => hdr(name, false, "", "") + "\n\nInline snapshot creation is disabled in CI environments. To override, set the environment variable CI=false.\n\nReceived: " + s + "\n" };
     }
-    return { pass: false, message: () => hdr(name, false, "", "") + "\n\nThe inline snapshot is missing: Arbace's bun:test does not write inline snapshots (the call's position in the file is not known)\n" };
+    if (!writes) {
+      return { pass: false, message: () => hdr(name, false, "", "") + "\n\nThe inline snapshot is missing: Arbace's bun:test writes inline snapshots on a bun test command line alone\n" };
+    }
+    return inlineWrite(k, s, props, name, "added");
   }
   const want = stripIndent(String(snap));
   const pass = want === s || want === "\n" + s + "\n";
   if (pass && file) file.snapStats.matched++;
+  if (!pass && runOpts.update && writes) return inlineWrite(k, s, props, name, "updated");
   return { pass, message: () => hdr(name, false, "", props ? "properties" : "") + "\n\n" + linesDiff(want, s) + "\n" };
+}
+
+// inlineWrite records an inline snapshot to write into the test file when it ends (the kth call's value): the call passes;
+// a file with no call site in its text fails it (the call is in another file)
+function inlineWrite(k, s, props, name, kind) {
+  if (!file.inline) file.inline = { sites: inlineSites(host.readFile(file.guest) || ""), edits: [] };
+  const sites = file.inline.sites;
+  if (sites.length === 0) {
+    return { pass: false, message: () => hdr(name, false, "", "") + "\n\nInline snapshot matchers must be called from the test file\n" };
+  }
+  file.inline.edits.push({ site: Math.min(k, sites.length - 1), value: s, props: props !== undefined, name });
+  file.snapStats[kind]++;
+  return { pass: true, message: () => "" };
+}
+
+const INLINE_NAMES = ["toMatchInlineSnapshot", "toThrowErrorMatchingInlineSnapshot"];
+
+// inlineSites are the inline snapshot matchers' call sites in a test file's text, in its order (the position of the
+// matcher's name; ok false when it is not the name itself: an escape in it, or a computed member's string), found by a
+// scan of the text that skips comments, strings, templates (their substitutions scanned) and regular expressions. An
+// approximation of Bun's, which knows each call's position: Arbace's engine gives a call no position, so the kth call that
+// runs is taken for the kth site (a site run more than once, the last site for the calls past it).
+function inlineSites(text) {
+  const sites = [];
+  const n = text.length;
+  const idStart = c => /[A-Za-z_$\\]/.test(c) || c > "\x7f";
+  const idPart = c => /[\w$\\]/.test(c) || c > "\x7f";
+  const skipQuoted = (i, q) => {
+    for (i++; i < n && text[i] !== q; i++) if (text[i] === "\\") i++;
+    return i + 1;
+  };
+  // scan from i to the end, or to the } closing a substitution (depth counting), its end returned
+  const scan = (i, inSub) => {
+    let prev = "", depth = 0;
+    while (i < n) {
+      const c = text[i];
+      if (c === "/" && text[i + 1] === "/") {
+        const e = text.indexOf("\n", i);
+        i = e < 0 ? n : e;
+        continue;
+      }
+      if (c === "/" && text[i + 1] === "*") {
+        const e = text.indexOf("*/", i + 2);
+        i = e < 0 ? n : e + 2;
+        continue;
+      }
+      if (/\s/.test(c)) {
+        i++;
+        continue;
+      }
+      if (c === '"' || c === "'") {
+        const e = skipQuoted(i, c);
+        // obj["toMatchInlineSnapshot"]: a site whose name is not the name itself
+        if (prev === "[" && INLINE_NAMES.includes(text.slice(i + 1, e - 1))) sites.push({ pos: i, end: e, ok: false });
+        i = e;
+        prev = "s";
+        continue;
+      }
+      if (c === "`") {
+        for (i++; i < n && text[i] !== "`"; i++) {
+          if (text[i] === "\\") i++;
+          else if (text[i] === "$" && text[i + 1] === "{") i = scan(i + 2, true) - 1;
+        }
+        i++;
+        prev = "s";
+        continue;
+      }
+      if (c === "/" && !["id", "n", ")", "]", "s"].includes(prev)) {
+        let cls = false;
+        for (i++; i < n && text[i] !== "\n"; i++) {
+          if (text[i] === "\\") i++;
+          else if (text[i] === "[") cls = true;
+          else if (text[i] === "]") cls = false;
+          else if (text[i] === "/" && !cls) break;
+        }
+        for (i++; i < n && /\w/.test(text[i]); i++);
+        prev = "s";
+        continue;
+      }
+      if (idStart(c)) {
+        const st = i;
+        for (i++; i < n && idPart(text[i]); i++) if (text[i] === "\\" && text[i + 1] === "u" && text[i + 2] === "{") i = text.indexOf("}", i);
+        const raw = text.slice(st, i);
+        const name = raw.includes("\\") ? raw.replace(/\\u\{([0-9a-fA-F]+)\}|\\u([0-9a-fA-F]{4})/g, (_, a, b) => String.fromCodePoint(parseInt(a || b, 16))) : raw;
+        if (INLINE_NAMES.includes(name)) sites.push({ pos: st, end: i, ok: raw === name });
+        prev = "id";
+        continue;
+      }
+      if (/[0-9]/.test(c)) {
+        for (i++; i < n && /[\w.]/.test(text[i]); i++);
+        prev = "n";
+        continue;
+      }
+      if (inSub && c === "{") depth++;
+      if (inSub && c === "}" && depth-- === 0) return i + 1;
+      prev = c;
+      i++;
+    }
+    return i;
+  };
+  scan(0, false);
+  return sites;
+}
+
+// inlineArgs are a call's arguments from the ( after pos: each one's range (trimmed), the ( and ) positions, whether a
+// trailing comma ends them; null when no ( follows
+function inlineArgs(text, pos) {
+  let i = pos;
+  while (i < text.length && /\s/.test(text[i])) i++;
+  if (text[i] !== "(") return null;
+  const open = i;
+  const args = [];
+  let start = i + 1, depth = 0;
+  for (i++; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"' || c === "'") {
+      for (i++; i < text.length && text[i] !== c; i++) if (text[i] === "\\") i++;
+    } else if (c === "`") {
+      let d = 0;
+      for (i++; i < text.length; i++) {
+        if (text[i] === "\\") i++;
+        else if (text[i] === "$" && text[i + 1] === "{") d++;
+        else if (text[i] === "}" && d > 0) d--;
+        else if (text[i] === "`" && d === 0) break;
+      }
+    } else if (c === "/" && text[i + 1] === "/") i = text.indexOf("\n", i);
+    else if (c === "/" && text[i + 1] === "*") i = text.indexOf("*/", i) + 1;
+    else if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c) && depth > 0) depth--;
+    else if ((c === "," || c === ")") && depth === 0) {
+      args.push([start, i]);
+      start = i + 1;
+      if (c === ")") break;
+    }
+    if (i < 0) return null;
+  }
+  const close = i;
+  const trimmed = args.map(([a, b]) => {
+    while (a < b && /\s/.test(text[a])) a++;
+    while (b > a && /\s/.test(text[b - 1])) b--;
+    return [a, b];
+  });
+  let trailing = false;
+  if (trimmed.length && trimmed[trimmed.length - 1][0] === trimmed[trimmed.length - 1][1]) {
+    trimmed.pop();
+    trailing = trimmed.length > 0;
+  }
+  return { open, close, args: trimmed, trailing };
+}
+
+// lineIndent is the whitespace that starts the line holding pos
+function lineIndent(text, pos) {
+  const ls = text.lastIndexOf("\n", pos - 1) + 1;
+  return text.slice(ls).match(/^[ \t]*/)[0];
+}
+
+// inlineText is an inline snapshot's literal as Bun writes it: one line in backquotes, else its lines between a backquote
+// line and a closing one, indented two more than the call's line (or as the template it replaces is indented)
+function inlineText(text, value, at, old) {
+  const v = snapEscape(value);
+  if (!value.includes("\n")) return "`" + v + "`";
+  let inner = lineIndent(text, at) + "  ", close = lineIndent(text, at);
+  if (old && old.startsWith("`") && old.includes("\n")) {
+    const lines = old.slice(1, -1).split("\n");
+    const first = lines.slice(1).find(l => l.trim() !== "");
+    if (first !== undefined) inner = first.match(/^[ \t]*/)[0];
+    const last = lines[lines.length - 1];
+    if (last.trim() === "") close = last;
+  }
+  return "`\n" + v.split("\n").map(l => (l === "" ? "" : inner + l)).join("\n") + "\n" + close + "`";
+}
+
+// writeInline writes the file's inline snapshots into its text: one edit a site (a site's calls all of one value), each
+// site's call's arguments read (no spread, at most two, the snapshot a string literal), no edit inside another's call;
+// an error reported between tests, the file left as it was
+async function writeInline(f) {
+  const fail = m => {
+    throw new Error("Failed to update inline snapshot: " + m);
+  };
+  try {
+    const text = host.readFile(f.guest) || "";
+    const { sites, edits } = f.inline;
+    const bySite = new Map();
+    for (const e of edits) {
+      const prev = bySite.get(e.site);
+      if (prev && prev.value !== e.value) fail("Multiple inline snapshots on the same line must all have the same value");
+      bySite.set(e.site, e);
+    }
+    const order = [...bySite.keys()].sort((a, b) => sites[a].pos - sites[b].pos);
+    const calls = order.map(si => {
+      const site = sites[si];
+      const e = bySite.get(si);
+      if (!site.ok) fail("Could not find '" + e.name + "' here");
+      const call = inlineArgs(text, site.end + (text[site.end] === "]" ? 1 : 0));
+      if (!call) fail("Could not find '" + e.name + "' here");
+      return { site, e, call };
+    });
+    for (const a of calls) {
+      for (const b of calls) if (a !== b && b.site.pos > a.call.open && b.site.pos < a.call.close) fail("Did not advance.");
+    }
+    const out = [];
+    for (const { e, call } of calls) {
+      const { args, close, trailing } = call;
+      if (args.some(([a, b]) => text.startsWith("...", a))) fail("Spread is not allowed");
+      if (args.length > 2) fail("Snapshot expects at most two arguments");
+      const idx = e.props ? 1 : 0;
+      if (args.length > idx) {
+        const [a, b] = args[idx];
+        const lit = text.slice(a, b);
+        if (!/^(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\$]|\\.|\$(?!\{))*`)$/s.test(lit)) fail("Argument must be a string literal");
+        out.push({ start: a, end: b, text: inlineText(text, e.value, a, lit) });
+      } else if (idx === 0) {
+        out.push({ start: close, end: close, text: inlineText(text, e.value, close) });
+      } else {
+        out.push({ start: close, end: close, text: (trailing ? " " : ", ") + inlineText(text, e.value, close) });
+      }
+    }
+    out.sort((a, b) => a.start - b.start);
+    let res = text;
+    for (let i = out.length - 1; i >= 0; i--) res = res.slice(0, out[i].start) + out[i].text + res.slice(out[i].end);
+    if (res !== text) {
+      const fs = await import("node:fs");
+      fs.writeFileSync(f.guest, res);
+    }
+  } catch (e) {
+    f.snapStats.added = 0;
+    report(["(unhandled error between tests)"], "fail", reasonOf(e));
+  }
 }
 
 // SNAP_HEADER is a snapshot file's first line, as Bun writes it
@@ -1912,7 +2160,15 @@ function labelOf(l) {
 // modifiers: { mode: "run"|"skip"|"todo", only, failing }
 // inCI: Bun's CI environment (docs/test/runtime-behavior.mdx's detection; ci-restrictions.test.ts): CI or GITHUB_ACTIONS set to
 // a value other than "false" or "0", and CI not set to "false" (the override)
+// (on a `bun test` command line the environment as the run began, before a --preload file changed it: Bun reads it at its
+// start, and Bun's own repository's preload, test/preload.ts, sets CI; elsewhere process.env when asked)
+let ciAtStart;
 function inCI() {
+  if (runOpts.files !== undefined && ciAtStart !== undefined) return ciAtStart;
+  return inCINow();
+}
+
+function inCINow() {
   const env = (globalThis.process && globalThis.process.env) || {};
   const on = v => typeof v === "string" && v !== "" && v !== "false" && v !== "0";
   if (env.CI === "false" || env.CI === "0") return false;
@@ -2564,6 +2820,7 @@ host.register({
   beginFile(display, guest, timeout) {
     installGlobals();
     runOpts = globalThis[Symbol.for("arbace.bun.test")] || {};
+    if (ciAtStart === undefined && runOpts.files !== undefined) ciAtStart = inCINow();
     host.mockWaits(); // a previous file's tests' pending mock.module calls hold up no later file
     if (typeof timeout === "number" && timeout > 0) defaultTimeout = timeout;
     const dir = guest.slice(0, guest.lastIndexOf("/"));
@@ -2573,7 +2830,7 @@ host.register({
       preload: (runOpts.preload || []).includes(guest),
       display, guest, root: newScope("", null, "run"), hasOnly: false, pending: [], ids: new Map(),
       counts: { pass: 0, fail: 0, skip: 0, todo: 0 }, snapPath: dir + "/__snapshots__/" + base + ".snap", added: new Map(),
-      used: new Map(), snapStats: { added: 0, updated: 0, matched: 0 },
+      used: new Map(), snapStats: { added: 0, updated: 0, matched: 0 }, inlineCalls: 0, inline: null,
       snapshots: () => {
         if (!snaps) {
           const t = host.readFile(dir + "/__snapshots__/" + base + ".snap");
@@ -2613,6 +2870,7 @@ host.register({
         }
       }
       await runScope(file.root, undefined);
+      if (file.inline && file.inline.edits.length) await writeInline(file);
       // -u after --bail stopped the run: the old file kept
       if ((file.added.size || (runOpts.update && file.used.size)) && !(runOpts.update && bailed)) await writeSnapshots(file);
       // a `bun test` command line's reporter: the file's snapshots, added, updated and matched
