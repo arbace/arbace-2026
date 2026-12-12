@@ -1,8 +1,9 @@
 ;; Command jsi is the JavaScript crop's driver (doc/js/SPEC.md §7): for now the front end's dump.
 ;;
 ;;	jsi dump [--module] [--strict] [--lines] FILE      FILE's forms on stdout (mode :full unless --lines), or (js/error ...)
+;;	jsi dump --wgsl [--lines] FILE                     the WGSL FILE's forms (wgsl.go; JS7.6), or (wgsl/error ...)
 ;;	jsi dump --batch LIST                              LIST's lines GOAL<TAB>INPUT<TAB>OUTPUT[<TAB>lines], GOAL script, strict,
-;;	                                                   module, ts or dts (ts and dts with a case's options:
+;;	                                                   module, ts, dts or wgsl (ts and dts with a case's options:
 ;;	                                                   goalOpts): each INPUT's forms written to OUTPUT, in mode
 ;;	                                                   :full (lines: :lines)
 ;;	jsi strip FILE                                     the TypeScript FILE's forms stripped to JavaScript's (§9.5), mode :lines,
@@ -11,68 +12,67 @@
 ;;	                                                   options (goalOpts): each stripped into OUTPUT
 ;;	jsi parse --batch LIST                             each line GOAL<TAB>INPUT: INPUT<TAB>GOAL<TAB>ok, or error<TAB>CTOR<TAB>MSG
 ;;	jsi page [OPTION...] PAGE                           a page build's app run on the page world (page.go; JS7.1)
-(in-ns 'go.arbace.jsi) ^{:go/comments [[1 1 "// Command jsi is the JavaScript crop's driver (doc/js/SPEC.md §7): for now the front end's dump."] [2 1 "//"] [3 1 "//\tjsi dump [--module] [--strict] [--lines] FILE      FILE's forms on stdout (mode :full unless --lines), or (js/error ...)"] [4 1 "//\tjsi dump --batch LIST                              LIST's lines GOAL<TAB>INPUT<TAB>OUTPUT[<TAB>lines], GOAL script, strict,"] [5 1 "//\t                                                   module, ts or dts (ts and dts with a case's options:"] [6 1 "//\t                                                   goalOpts): each INPUT's forms written to OUTPUT, in mode"] [7 1 "//\t                                                   :full (lines: :lines)"] [8 1 "//\tjsi strip FILE                                     the TypeScript FILE's forms stripped to JavaScript's (§9.5), mode :lines,"] [9 1 "//\t                                                   or (js/error ...)"] [10 1 "//\tjsi strip --batch LIST                             LIST's lines GOAL<TAB>INPUT<TAB>OUTPUT, GOAL ts with its"] [11 1 "//\t                                                   options (goalOpts): each stripped into OUTPUT"] [12 1 "//\tjsi parse --batch LIST                             each line GOAL<TAB>INPUT: INPUT<TAB>GOAL<TAB>ok, or error<TAB>CTOR<TAB>MSG"] [13 1 "//\tjsi page [OPTION...] PAGE                           a page build's app run on the page world (page.go; JS7.1)"] [30 1 "// goalOpts: a batch line's GOAL, script, sloppy, strict, module, ts or dts; ts and dts may carry a TypeScript case's options"] [31 1 "// after commas (doc/js/SPEC.md §9.1): `strict` (tsc reads the unit as strict, alwaysStrict) and `target=NAME` (its @target,"] [32 1 "// typescript-go's ScriptTarget by name: es5, es6 or es2015 ... es2025, esnext)"] [73 1 "// scriptTargets: typescript-go's core.ScriptTarget values by @target's names (internal/core/compileroptions.go at the pin)"] [190 6 "// a fault of the strip's own: an error of its own kind, the batch going on"]] :go/pos {:name [14 9] :package [14 1]} :go/semis [[116 12] [116 27] [163 104] [192 24] [208 65]]} (go/file "main.go" :doc "Command jsi is the JavaScript crop's driver (doc/js/SPEC.md §7): for now the front end's dump.\n\n\tjsi dump [--module] [--strict] [--lines] FILE      FILE's forms on stdout (mode :full unless --lines), or (js/error ...)\n\tjsi dump --batch LIST                              LIST's lines GOAL<TAB>INPUT<TAB>OUTPUT[<TAB>lines], GOAL script, strict,\n\t                                                   module, ts or dts (ts and dts with a case's options:\n\t                                                   goalOpts): each INPUT's forms written to OUTPUT, in mode\n\t                                                   :full (lines: :lines)\n\tjsi strip FILE                                     the TypeScript FILE's forms stripped to JavaScript's (§9.5), mode :lines,\n\t                                                   or (js/error ...)\n\tjsi strip --batch LIST                             LIST's lines GOAL<TAB>INPUT<TAB>OUTPUT, GOAL ts with its\n\t                                                   options (goalOpts): each stripped into OUTPUT\n\tjsi parse --batch LIST                             each line GOAL<TAB>INPUT: INPUT<TAB>GOAL<TAB>ok, or error<TAB>CTOR<TAB>MSG\n\tjsi page [OPTION...] PAGE                           a page build's app run on the page world (page.go; JS7.1)\n" :imports [
+(in-ns 'go.arbace.jsi) ^{:go/comments [[1 1 "// Command jsi is the JavaScript crop's driver (doc/js/SPEC.md §7): for now the front end's dump."] [2 1 "//"] [3 1 "//\tjsi dump [--module] [--strict] [--lines] FILE      FILE's forms on stdout (mode :full unless --lines), or (js/error ...)"] [4 1 "//\tjsi dump --wgsl [--lines] FILE                     the WGSL FILE's forms (wgsl.go; JS7.6), or (wgsl/error ...)"] [5 1 "//\tjsi dump --batch LIST                              LIST's lines GOAL<TAB>INPUT<TAB>OUTPUT[<TAB>lines], GOAL script, strict,"] [6 1 "//\t                                                   module, ts, dts or wgsl (ts and dts with a case's options:"] [7 1 "//\t                                                   goalOpts): each INPUT's forms written to OUTPUT, in mode"] [8 1 "//\t                                                   :full (lines: :lines)"] [9 1 "//\tjsi strip FILE                                     the TypeScript FILE's forms stripped to JavaScript's (§9.5), mode :lines,"] [10 1 "//\t                                                   or (js/error ...)"] [11 1 "//\tjsi strip --batch LIST                             LIST's lines GOAL<TAB>INPUT<TAB>OUTPUT, GOAL ts with its"] [12 1 "//\t                                                   options (goalOpts): each stripped into OUTPUT"] [13 1 "//\tjsi parse --batch LIST                             each line GOAL<TAB>INPUT: INPUT<TAB>GOAL<TAB>ok, or error<TAB>CTOR<TAB>MSG"] [14 1 "//\tjsi page [OPTION...] PAGE                           a page build's app run on the page world (page.go; JS7.1)"] [31 1 "// goalOpts: a batch line's GOAL, script, sloppy, strict, module, ts or dts; ts and dts may carry a TypeScript case's options"] [32 1 "// after commas (doc/js/SPEC.md §9.1): `strict` (tsc reads the unit as strict, alwaysStrict) and `target=NAME` (its @target,"] [33 1 "// typescript-go's ScriptTarget by name: es5, es6 or es2015 ... es2025, esnext)"] [74 1 "// scriptTargets: typescript-go's core.ScriptTarget values by @target's names (internal/core/compileroptions.go at the pin)"]] :go/pos {:name [15 9] :package [15 1]} :go/semis [[117 12] [117 27] [177 102] [209 24] [225 63]]} (go/file "main.go" :doc "Command jsi is the JavaScript crop's driver (doc/js/SPEC.md §7): for now the front end's dump.\n\n\tjsi dump [--module] [--strict] [--lines] FILE      FILE's forms on stdout (mode :full unless --lines), or (js/error ...)\n\tjsi dump --wgsl [--lines] FILE                     the WGSL FILE's forms (wgsl.go; JS7.6), or (wgsl/error ...)\n\tjsi dump --batch LIST                              LIST's lines GOAL<TAB>INPUT<TAB>OUTPUT[<TAB>lines], GOAL script, strict,\n\t                                                   module, ts, dts or wgsl (ts and dts with a case's options:\n\t                                                   goalOpts): each INPUT's forms written to OUTPUT, in mode\n\t                                                   :full (lines: :lines)\n\tjsi strip FILE                                     the TypeScript FILE's forms stripped to JavaScript's (§9.5), mode :lines,\n\t                                                   or (js/error ...)\n\tjsi strip --batch LIST                             LIST's lines GOAL<TAB>INPUT<TAB>OUTPUT, GOAL ts with its\n\t                                                   options (goalOpts): each stripped into OUTPUT\n\tjsi parse --batch LIST                             each line GOAL<TAB>INPUT: INPUT<TAB>GOAL<TAB>ok, or error<TAB>CTOR<TAB>MSG\n\tjsi page [OPTION...] PAGE                           a page build's app run on the page world (page.go; JS7.1)\n" :imports [
 
 
-    ^{:go/apos {1 [17 2]} :go/pos {:lparen [16 8] :rparen [23 1] :tok-pos [16 1]}} [bufio "bufio"]
-    ^{:go/apos {1 [18 2]}} [fmt "fmt"]
-    ^{:go/apos {1 [19 2]}} [os "os"]
-    ^{:go/apos {1 [20 2]}} [strings "strings"]
+    ^{:go/apos {1 [18 2]} :go/pos {:lparen [17 8] :rparen [24 1] :tok-pos [17 1]}} [bufio "bufio"]
+    ^{:go/apos {1 [19 2]}} [fmt "fmt"]
+    ^{:go/apos {1 [20 2]}} [os "os"]
+    ^{:go/apos {1 [21 2]}} [strings "strings"]
 
-    ^{:go/apos {1 [22 2]}} [js "arbace/js"]])
-
-
-^{:go/pos {:func [25 1] :lbrace [25 14] :rbrace [28 1]}} (go/func ^{:go/pos {:name-pos [25 6]}} usage ^{:go/pos {:closing [25 12] :opening [25 11]}} []
-  ^{:go/apos {2 [26 26]} :go/pos {:lparen [26 14] :rparen [26 235]}} (^{:go/pos {:dot [26 5] :name-pos [26 6] :x-pos [26 2]}} fmt/Fprintln ^{:go/pos {:dot [26 17] :name-pos [26 18] :x-pos [26 15]}} os/Stderr "usage: jsi dump [--module] [--strict] [--ts] [--dts] [--lines] FILE | jsi dump --batch LIST | jsi strip FILE | jsi strip --batch LIST | jsi parse --batch LIST | jsi ts-units ROOT LIST OUT | jsi ts-codes TSGO")
-  ^{:go/apos {1 [27 10]} :go/pos {:lparen [27 9] :rparen [27 11]}} (^{:go/pos {:dot [27 4] :name-pos [27 5] :x-pos [27 2]}} os/Exit 2))
+    ^{:go/apos {1 [23 2]}} [js "arbace/js"]])
 
 
-
-
-
-^{:go/pos {:doc [30 1] :func [33 1] :lbrace [33 47] :rbrace [71 1]}} (go/func ^{:go/pos {:name-pos [33 6]}} goalOpts "goalOpts: a batch line's GOAL, script, sloppy, strict, module, ts or dts; ts and dts may carry a TypeScript case's options\nafter commas (doc/js/SPEC.md §9.1): `strict` (tsc reads the unit as strict, alwaysStrict) and `target=NAME` (its @target,\ntypescript-go's ScriptTarget by name: es5, es6 or es2015 ... es2025, esnext)\n" ^{:go/pos {:closing [33 26] :opening [33 14]}} [^{:tag ^{:go/pos {:name-pos [33 20]}} string :go/pos {:name-pos [33 15]}} goal] :results ^{:go/pos {:closing [33 45] :opening [33 28]}} [^{:go/pos {:dot [33 31] :name-pos [33 32] :x-pos [33 29]}} js/Options ^{:go/pos {:name-pos [33 41]}} bool]
-  (let [^{:go/pos {:tok-pos [34 16]}} (values ^{:go/pos {:name-pos [34 2]}} base ^{:go/pos {:name-pos [34 8]}} rest ^{:go/pos {:name-pos [34 14]}} _) ^{:go/apos {2 [34 37]} :go/pos {:lparen [34 30] :rparen [34 40]}} (^{:go/pos {:dot [34 26] :name-pos [34 27] :x-pos [34 19]}} strings/Cut ^{:go/pos {:name-pos [34 31]}} goal ",")
-      ^{:tag ^{:go/pos {:dot [35 10] :name-pos [35 11] :x-pos [35 8]}} js/Options :go/pos {:name-pos [35 6] :tok-pos [35 2]}} o (zero ^{:go/pos {:dot [35 10] :name-pos [35 11] :x-pos [35 8]}} js/Options)]
-    ^{:go/pos {:lbrace [36 14] :rbrace [48 2] :switch [36 2]}} (switch ^{:go/pos {:name-pos [36 9]}} base
-      ^{:go/pos {:case [37 2] :colon [37 25]}} (case ^{:go/apos {0 [37 7] 1 [37 17]}} ["script" "sloppy"])
-      ^{:go/pos {:case [38 2] :colon [38 15]}} (case ^{:go/apos {0 [38 7]}} ["strict"]
-        ^{:go/apos {2 [39 14]} :go/pos {:tok-pos [39 12]}} (set! ^{:go/pos {:dot [39 4] :name-pos [39 5]}} (.-Strict ^{:go/pos {:name-pos [39 3]}} o) true))
-      ^{:go/pos {:case [40 2] :colon [40 15]}} (case ^{:go/apos {0 [40 7]}} ["module"]
-        ^{:go/apos {2 [41 14]} :go/pos {:tok-pos [41 12]}} (set! ^{:go/pos {:dot [41 4] :name-pos [41 5]}} (.-Module ^{:go/pos {:name-pos [41 3]}} o) true))
-      ^{:go/pos {:case [42 2] :colon [42 11]}} (case ^{:go/apos {0 [42 7]}} ["ts"]
-        ^{:go/pos {:tok-pos [43 18]}} (set! (values ^{:go/pos {:dot [43 4] :name-pos [43 5]}} (.-Module ^{:go/pos {:name-pos [43 3]}} o) ^{:go/pos {:dot [43 14] :name-pos [43 15]}} (.-TS ^{:go/pos {:name-pos [43 13]}} o)) ^{:go/apos {1 [43 20] 2 [43 26]}} (values true true)))
-      ^{:go/pos {:case [44 2] :colon [44 12]}} (case ^{:go/apos {0 [44 7]}} ["dts"]
-        ^{:go/pos {:tok-pos [45 25]}} (set! (values ^{:go/pos {:dot [45 4] :name-pos [45 5]}} (.-Module ^{:go/pos {:name-pos [45 3]}} o) ^{:go/pos {:dot [45 14] :name-pos [45 15]}} (.-TS ^{:go/pos {:name-pos [45 13]}} o) ^{:go/pos {:dot [45 20] :name-pos [45 21]}} (.-DTS ^{:go/pos {:name-pos [45 19]}} o)) ^{:go/apos {1 [45 27] 2 [45 33] 3 [45 39]}} (values true true true)))
-      ^{:go/pos {:case [46 2] :colon [46 9]}} (default
-        ^{:go/apos {2 [47 13]} :go/pos {:return [47 3]}} (return ^{:go/pos {:name-pos [47 10]}} o false)))
-
-    ^{:go/pos {:if [49 2] :lbrace [49 16] :rbrace [51 2]}} (when ^{:go/apos {2 [49 13]} :go/pos {:op-pos [49 10]}} (== ^{:go/pos {:name-pos [49 5]}} rest "")
-      ^{:go/apos {2 [50 13]} :go/pos {:return [50 3]}} (return ^{:go/pos {:name-pos [50 10]}} o true))
-
-    ^{:go/pos {:if [52 2] :lbrace [52 11] :rbrace [54 2]}} (when ^{:go/pos {:op-pos [52 5]}} (not ^{:go/pos {:dot [52 7] :name-pos [52 8]}} (.-TS ^{:go/pos {:name-pos [52 6]}} o))
-      ^{:go/apos {2 [53 13]} :go/pos {:return [53 3]}} (return ^{:go/pos {:name-pos [53 10]}} o false))
-
-    ^{:go/pos {:for [55 2] :lbrace [55 47] :range [55 16] :rbrace [69 2] :tok-pos [55 13]}} (range [^{:go/pos {:name-pos [55 6]}} _ ^{:go/pos {:name-pos [55 9]}} opt ^{:go/apos {2 [55 42]} :go/pos {:lparen [55 35] :rparen [55 45]}} (^{:go/pos {:dot [55 29] :name-pos [55 30] :x-pos [55 22]}} strings/Split ^{:go/pos {:name-pos [55 36]}} rest ",")]
-      (let [^{:go/pos {:tok-pos [56 11]}} (values ^{:go/pos {:name-pos [56 3]}} k ^{:go/pos {:name-pos [56 6]}} v ^{:go/pos {:name-pos [56 9]}} _) ^{:go/apos {2 [56 31]} :go/pos {:lparen [56 25] :rparen [56 34]}} (^{:go/pos {:dot [56 21] :name-pos [56 22] :x-pos [56 14]}} strings/Cut ^{:go/pos {:name-pos [56 26]}} opt "=")]
-        ^{:go/pos {:lbrace [57 12] :rbrace [68 3] :switch [57 3]}} (switch ^{:go/pos {:name-pos [57 10]}} k
-          ^{:go/pos {:case [58 3] :colon [58 16]}} (case ^{:go/apos {0 [58 8]}} ["strict"]
-            ^{:go/apos {2 [59 15]} :go/pos {:tok-pos [59 13]}} (set! ^{:go/pos {:dot [59 5] :name-pos [59 6]}} (.-Strict ^{:go/pos {:name-pos [59 4]}} o) true))
-          ^{:go/pos {:case [60 3] :colon [60 16]}} (case ^{:go/apos {0 [60 8]}} ["target"]
-            (let [^{:go/pos {:tok-pos [61 10]}} (values ^{:go/pos {:name-pos [61 4]}} t ^{:go/pos {:name-pos [61 7]}} ok) ^{:go/pos {:lbrack [61 26] :rbrack [61 28]}} (aget ^{:go/pos {:name-pos [61 13]}} scriptTargets ^{:go/pos {:name-pos [61 27]}} v)]
-              ^{:go/pos {:if [62 4] :lbrace [62 11] :rbrace [64 4]}} (when ^{:go/pos {:op-pos [62 7]}} (not ^{:go/pos {:name-pos [62 8]}} ok)
-                ^{:go/apos {2 [63 15]} :go/pos {:return [63 5]}} (return ^{:go/pos {:name-pos [63 12]}} o false))
-
-              ^{:go/pos {:tok-pos [65 13]}} (set! ^{:go/pos {:dot [65 5] :name-pos [65 6]}} (.-Target ^{:go/pos {:name-pos [65 4]}} o) ^{:go/pos {:name-pos [65 15]}} t)))
-          ^{:go/pos {:case [66 3] :colon [66 10]}} (default
-            ^{:go/apos {2 [67 14]} :go/pos {:return [67 4]}} (return ^{:go/pos {:name-pos [67 11]}} o false)))))
-
-
-    ^{:go/apos {2 [70 12]} :go/pos {:return [70 2]}} (return ^{:go/pos {:name-pos [70 9]}} o true)))
+^{:go/pos {:func [26 1] :lbrace [26 14] :rbrace [29 1]}} (go/func ^{:go/pos {:name-pos [26 6]}} usage ^{:go/pos {:closing [26 12] :opening [26 11]}} []
+  ^{:go/apos {2 [27 26]} :go/pos {:lparen [27 14] :rparen [27 244]}} (^{:go/pos {:dot [27 5] :name-pos [27 6] :x-pos [27 2]}} fmt/Fprintln ^{:go/pos {:dot [27 17] :name-pos [27 18] :x-pos [27 15]}} os/Stderr "usage: jsi dump [--module] [--strict] [--ts] [--dts] [--wgsl] [--lines] FILE | jsi dump --batch LIST | jsi strip FILE | jsi strip --batch LIST | jsi parse --batch LIST | jsi ts-units ROOT LIST OUT | jsi ts-codes TSGO")
+  ^{:go/apos {1 [28 10]} :go/pos {:lparen [28 9] :rparen [28 11]}} (^{:go/pos {:dot [28 4] :name-pos [28 5] :x-pos [28 2]}} os/Exit 2))
 
 
 
-^{:go/pos {:doc [73 1] :tok-pos [74 1]}} (go/var ^{:doc "scriptTargets: typescript-go's core.ScriptTarget values by @target's names (internal/core/compileroptions.go at the pin)\n" :go/pos {:name-pos [74 5]}} scriptTargets ^{:go/pos {:lbrace [74 35] :rbrace [75 82]}} (lit ^{:go/pos {:map [74 21]}} (map ^{:go/pos {:name-pos [74 25]}} string ^{:go/pos {:name-pos [74 32]}} int) ^{:go/apos {0 [74 36] 1 [74 43]} :go/pos {:colon [74 41]}} ["es5" 1] ^{:go/apos {0 [74 46] 1 [74 53]} :go/pos {:colon [74 51]}} ["es6" 2] ^{:go/apos {0 [74 56] 1 [74 66]} :go/pos {:colon [74 64]}} ["es2015" 2] ^{:go/apos {0 [74 69] 1 [74 79]} :go/pos {:colon [74 77]}} ["es2016" 3] ^{:go/apos {0 [74 82] 1 [74 92]} :go/pos {:colon [74 90]}} ["es2017" 4] ^{:go/apos {0 [74 95] 1 [74 105]} :go/pos {:colon [74 103]}} ["es2018" 5] ^{:go/apos {0 [74 108] 1 [74 118]} :go/pos {:colon [74 116]}} ["es2019" 6] ^{:go/apos {0 [74 121] 1 [74 131]} :go/pos {:colon [74 129]}} ["es2020" 7]
-    ^{:go/apos {0 [75 2] 1 [75 12]} :go/pos {:colon [75 10]}} ["es2021" 8] ^{:go/apos {0 [75 15] 1 [75 25]} :go/pos {:colon [75 23]}} ["es2022" 9] ^{:go/apos {0 [75 28] 1 [75 38]} :go/pos {:colon [75 36]}} ["es2023" 10] ^{:go/apos {0 [75 42] 1 [75 52]} :go/pos {:colon [75 50]}} ["es2024" 11] ^{:go/apos {0 [75 56] 1 [75 66]} :go/pos {:colon [75 64]}} ["es2025" 12] ^{:go/apos {0 [75 70] 1 [75 80]} :go/pos {:colon [75 78]}} ["esnext" 99]))
+
+
+^{:go/pos {:doc [31 1] :func [34 1] :lbrace [34 47] :rbrace [72 1]}} (go/func ^{:go/pos {:name-pos [34 6]}} goalOpts "goalOpts: a batch line's GOAL, script, sloppy, strict, module, ts or dts; ts and dts may carry a TypeScript case's options\nafter commas (doc/js/SPEC.md §9.1): `strict` (tsc reads the unit as strict, alwaysStrict) and `target=NAME` (its @target,\ntypescript-go's ScriptTarget by name: es5, es6 or es2015 ... es2025, esnext)\n" ^{:go/pos {:closing [34 26] :opening [34 14]}} [^{:tag ^{:go/pos {:name-pos [34 20]}} string :go/pos {:name-pos [34 15]}} goal] :results ^{:go/pos {:closing [34 45] :opening [34 28]}} [^{:go/pos {:dot [34 31] :name-pos [34 32] :x-pos [34 29]}} js/Options ^{:go/pos {:name-pos [34 41]}} bool]
+  (let [^{:go/pos {:tok-pos [35 16]}} (values ^{:go/pos {:name-pos [35 2]}} base ^{:go/pos {:name-pos [35 8]}} rest ^{:go/pos {:name-pos [35 14]}} _) ^{:go/apos {2 [35 37]} :go/pos {:lparen [35 30] :rparen [35 40]}} (^{:go/pos {:dot [35 26] :name-pos [35 27] :x-pos [35 19]}} strings/Cut ^{:go/pos {:name-pos [35 31]}} goal ",")
+      ^{:tag ^{:go/pos {:dot [36 10] :name-pos [36 11] :x-pos [36 8]}} js/Options :go/pos {:name-pos [36 6] :tok-pos [36 2]}} o (zero ^{:go/pos {:dot [36 10] :name-pos [36 11] :x-pos [36 8]}} js/Options)]
+    ^{:go/pos {:lbrace [37 14] :rbrace [49 2] :switch [37 2]}} (switch ^{:go/pos {:name-pos [37 9]}} base
+      ^{:go/pos {:case [38 2] :colon [38 25]}} (case ^{:go/apos {0 [38 7] 1 [38 17]}} ["script" "sloppy"])
+      ^{:go/pos {:case [39 2] :colon [39 15]}} (case ^{:go/apos {0 [39 7]}} ["strict"]
+        ^{:go/apos {2 [40 14]} :go/pos {:tok-pos [40 12]}} (set! ^{:go/pos {:dot [40 4] :name-pos [40 5]}} (.-Strict ^{:go/pos {:name-pos [40 3]}} o) true))
+      ^{:go/pos {:case [41 2] :colon [41 15]}} (case ^{:go/apos {0 [41 7]}} ["module"]
+        ^{:go/apos {2 [42 14]} :go/pos {:tok-pos [42 12]}} (set! ^{:go/pos {:dot [42 4] :name-pos [42 5]}} (.-Module ^{:go/pos {:name-pos [42 3]}} o) true))
+      ^{:go/pos {:case [43 2] :colon [43 11]}} (case ^{:go/apos {0 [43 7]}} ["ts"]
+        ^{:go/pos {:tok-pos [44 18]}} (set! (values ^{:go/pos {:dot [44 4] :name-pos [44 5]}} (.-Module ^{:go/pos {:name-pos [44 3]}} o) ^{:go/pos {:dot [44 14] :name-pos [44 15]}} (.-TS ^{:go/pos {:name-pos [44 13]}} o)) ^{:go/apos {1 [44 20] 2 [44 26]}} (values true true)))
+      ^{:go/pos {:case [45 2] :colon [45 12]}} (case ^{:go/apos {0 [45 7]}} ["dts"]
+        ^{:go/pos {:tok-pos [46 25]}} (set! (values ^{:go/pos {:dot [46 4] :name-pos [46 5]}} (.-Module ^{:go/pos {:name-pos [46 3]}} o) ^{:go/pos {:dot [46 14] :name-pos [46 15]}} (.-TS ^{:go/pos {:name-pos [46 13]}} o) ^{:go/pos {:dot [46 20] :name-pos [46 21]}} (.-DTS ^{:go/pos {:name-pos [46 19]}} o)) ^{:go/apos {1 [46 27] 2 [46 33] 3 [46 39]}} (values true true true)))
+      ^{:go/pos {:case [47 2] :colon [47 9]}} (default
+        ^{:go/apos {2 [48 13]} :go/pos {:return [48 3]}} (return ^{:go/pos {:name-pos [48 10]}} o false)))
+
+    ^{:go/pos {:if [50 2] :lbrace [50 16] :rbrace [52 2]}} (when ^{:go/apos {2 [50 13]} :go/pos {:op-pos [50 10]}} (== ^{:go/pos {:name-pos [50 5]}} rest "")
+      ^{:go/apos {2 [51 13]} :go/pos {:return [51 3]}} (return ^{:go/pos {:name-pos [51 10]}} o true))
+
+    ^{:go/pos {:if [53 2] :lbrace [53 11] :rbrace [55 2]}} (when ^{:go/pos {:op-pos [53 5]}} (not ^{:go/pos {:dot [53 7] :name-pos [53 8]}} (.-TS ^{:go/pos {:name-pos [53 6]}} o))
+      ^{:go/apos {2 [54 13]} :go/pos {:return [54 3]}} (return ^{:go/pos {:name-pos [54 10]}} o false))
+
+    ^{:go/pos {:for [56 2] :lbrace [56 47] :range [56 16] :rbrace [70 2] :tok-pos [56 13]}} (range [^{:go/pos {:name-pos [56 6]}} _ ^{:go/pos {:name-pos [56 9]}} opt ^{:go/apos {2 [56 42]} :go/pos {:lparen [56 35] :rparen [56 45]}} (^{:go/pos {:dot [56 29] :name-pos [56 30] :x-pos [56 22]}} strings/Split ^{:go/pos {:name-pos [56 36]}} rest ",")]
+      (let [^{:go/pos {:tok-pos [57 11]}} (values ^{:go/pos {:name-pos [57 3]}} k ^{:go/pos {:name-pos [57 6]}} v ^{:go/pos {:name-pos [57 9]}} _) ^{:go/apos {2 [57 31]} :go/pos {:lparen [57 25] :rparen [57 34]}} (^{:go/pos {:dot [57 21] :name-pos [57 22] :x-pos [57 14]}} strings/Cut ^{:go/pos {:name-pos [57 26]}} opt "=")]
+        ^{:go/pos {:lbrace [58 12] :rbrace [69 3] :switch [58 3]}} (switch ^{:go/pos {:name-pos [58 10]}} k
+          ^{:go/pos {:case [59 3] :colon [59 16]}} (case ^{:go/apos {0 [59 8]}} ["strict"]
+            ^{:go/apos {2 [60 15]} :go/pos {:tok-pos [60 13]}} (set! ^{:go/pos {:dot [60 5] :name-pos [60 6]}} (.-Strict ^{:go/pos {:name-pos [60 4]}} o) true))
+          ^{:go/pos {:case [61 3] :colon [61 16]}} (case ^{:go/apos {0 [61 8]}} ["target"]
+            (let [^{:go/pos {:tok-pos [62 10]}} (values ^{:go/pos {:name-pos [62 4]}} t ^{:go/pos {:name-pos [62 7]}} ok) ^{:go/pos {:lbrack [62 26] :rbrack [62 28]}} (aget ^{:go/pos {:name-pos [62 13]}} scriptTargets ^{:go/pos {:name-pos [62 27]}} v)]
+              ^{:go/pos {:if [63 4] :lbrace [63 11] :rbrace [65 4]}} (when ^{:go/pos {:op-pos [63 7]}} (not ^{:go/pos {:name-pos [63 8]}} ok)
+                ^{:go/apos {2 [64 15]} :go/pos {:return [64 5]}} (return ^{:go/pos {:name-pos [64 12]}} o false))
+
+              ^{:go/pos {:tok-pos [66 13]}} (set! ^{:go/pos {:dot [66 5] :name-pos [66 6]}} (.-Target ^{:go/pos {:name-pos [66 4]}} o) ^{:go/pos {:name-pos [66 15]}} t)))
+          ^{:go/pos {:case [67 3] :colon [67 10]}} (default
+            ^{:go/apos {2 [68 14]} :go/pos {:return [68 4]}} (return ^{:go/pos {:name-pos [68 11]}} o false)))))
+
+
+    ^{:go/apos {2 [71 12]} :go/pos {:return [71 2]}} (return ^{:go/pos {:name-pos [71 9]}} o true)))
+
+
+
+^{:go/pos {:doc [74 1] :tok-pos [75 1]}} (go/var ^{:doc "scriptTargets: typescript-go's core.ScriptTarget values by @target's names (internal/core/compileroptions.go at the pin)\n" :go/pos {:name-pos [75 5]}} scriptTargets ^{:go/pos {:lbrace [75 35] :rbrace [75 214]}} (lit ^{:go/pos {:map [75 21]}} (map ^{:go/pos {:name-pos [75 25]}} string ^{:go/pos {:name-pos [75 32]}} int) ^{:go/apos {0 [75 36] 1 [75 43]} :go/pos {:colon [75 41]}} ["es5" 1] ^{:go/apos {0 [75 46] 1 [75 53]} :go/pos {:colon [75 51]}} ["es6" 2] ^{:go/apos {0 [75 56] 1 [75 66]} :go/pos {:colon [75 64]}} ["es2015" 2] ^{:go/apos {0 [75 69] 1 [75 79]} :go/pos {:colon [75 77]}} ["es2016" 3] ^{:go/apos {0 [75 82] 1 [75 92]} :go/pos {:colon [75 90]}} ["es2017" 4] ^{:go/apos {0 [75 95] 1 [75 105]} :go/pos {:colon [75 103]}} ["es2018" 5] ^{:go/apos {0 [75 108] 1 [75 118]} :go/pos {:colon [75 116]}} ["es2019" 6] ^{:go/apos {0 [75 121] 1 [75 131]} :go/pos {:colon [75 129]}} ["es2020" 7] ^{:go/apos {0 [75 134] 1 [75 144]} :go/pos {:colon [75 142]}} ["es2021" 8] ^{:go/apos {0 [75 147] 1 [75 157]} :go/pos {:colon [75 155]}} ["es2022" 9] ^{:go/apos {0 [75 160] 1 [75 170]} :go/pos {:colon [75 168]}} ["es2023" 10] ^{:go/apos {0 [75 174] 1 [75 184]} :go/pos {:colon [75 182]}} ["es2024" 11] ^{:go/apos {0 [75 188] 1 [75 198]} :go/pos {:colon [75 196]}} ["es2025" 12] ^{:go/apos {0 [75 202] 1 [75 212]} :go/pos {:colon [75 210]}} ["esnext" 99]))
 
 ^{:go/pos {:func [77 1] :lbrace [77 64] :rbrace [105 1]}} (go/func ^{:go/pos {:name-pos [77 6]}} batch ^{:go/pos {:closing [77 62] :opening [77 11]}} [^{:tag ^{:go/pos {:name-pos [77 17]}} string :go/pos {:name-pos [77 12]}} list ^{:tag ^{:go/pos {:func [77 30]}} (func ^{:go/pos {:closing [77 61] :opening [77 34]}} [^{:tag ^{:go/pos {:name-pos [77 55]}} string :go/pos {:name-pos [77 35]}} goal ^{:tag ^{:go/pos {:name-pos [77 55]}} string :go/pos {:name-pos [77 41]}} in ^{:tag ^{:go/pos {:name-pos [77 55]}} string :go/pos {:name-pos [77 45]}} out ^{:tag ^{:go/pos {:name-pos [77 55]}} string :go/pos {:name-pos [77 50]}} mode]) :go/pos {:name-pos [77 25]}} each]
   (let [^{:go/pos {:tok-pos [78 9]}} (values ^{:go/pos {:name-pos [78 2]}} f ^{:go/pos {:name-pos [78 5]}} err) ^{:go/pos {:lparen [78 19] :rparen [78 24]}} (^{:go/pos {:dot [78 14] :name-pos [78 15] :x-pos [78 12]}} os/Open ^{:go/pos {:name-pos [78 20]}} list)]
@@ -104,159 +104,182 @@
 
 
 
-^{:go/pos {:func [107 1] :lbrace [107 13] :rbrace [264 1]}} (go/func ^{:go/pos {:name-pos [107 6]}} main ^{:go/pos {:closing [107 11] :opening [107 10]}} []
+^{:go/pos {:func [107 1] :lbrace [107 13] :rbrace [287 1]}} (go/func ^{:go/pos {:name-pos [107 6]}} main ^{:go/pos {:closing [107 11] :opening [107 10]}} []
   ^{:go/pos {:if [108 2] :lbrace [108 22] :rbrace [110 2]}} (when ^{:go/apos {2 [108 20]} :go/pos {:op-pos [108 18]}} (< ^{:go/pos {:lparen [108 8] :rparen [108 16]}} (^{:go/pos {:name-pos [108 5]}} len ^{:go/pos {:dot [108 11] :name-pos [108 12] :x-pos [108 9]}} os/Args) 2)
     ^{:go/pos {:lparen [109 8] :rparen [109 9]}} (^{:go/pos {:name-pos [109 3]}} usage))
 
-  (let ^{:go/apos {5 [113 10] 7 [114 10]}} [^{:go/pos {:tok-pos [111 13]}} (values ^{:go/pos {:name-pos [111 2]}} verb ^{:go/pos {:name-pos [111 8]}} args) (values ^{:go/apos {2 [111 24]} :go/pos {:lbrack [111 23] :rbrack [111 25]}} (aget ^{:go/pos {:dot [111 18] :name-pos [111 19] :x-pos [111 16]}} os/Args 1) ^{:go/apos {2 [111 36]} :go/pos {:lbrack [111 35] :rbrack [111 38]}} (subslice ^{:go/pos {:dot [111 30] :name-pos [111 31] :x-pos [111 28]}} os/Args 2))
+  (let ^{:go/apos {5 [113 10] 7 [114 14] 9 [115 10]}} [^{:go/pos {:tok-pos [111 13]}} (values ^{:go/pos {:name-pos [111 2]}} verb ^{:go/pos {:name-pos [111 8]}} args) (values ^{:go/apos {2 [111 24]} :go/pos {:lbrack [111 23] :rbrack [111 25]}} (aget ^{:go/pos {:dot [111 18] :name-pos [111 19] :x-pos [111 16]}} os/Args 1) ^{:go/apos {2 [111 36]} :go/pos {:lbrack [111 35] :rbrack [111 38]}} (subslice ^{:go/pos {:dot [111 30] :name-pos [111 31] :x-pos [111 28]}} os/Args 2))
       ^{:go/pos {:name-pos [112 2] :tok-pos [112 4]}} o ^{:go/pos {:lbrace [112 17] :rbrace [112 18]}} (lit ^{:go/pos {:dot [112 9] :name-pos [112 10] :x-pos [112 7]}} js/Options)
       ^{:go/pos {:name-pos [113 2] :tok-pos [113 7]}} full true
-      ^{:go/pos {:name-pos [114 2] :tok-pos [114 7]}} list ""
-      ^{:tag ^{:go/pos {:lbrack [115 12]}} (slice ^{:go/pos {:name-pos [115 14]}} string) :go/pos {:name-pos [115 6] :tok-pos [115 2]}} files (zero ^{:go/pos {:lbrack [115 12]}} (slice ^{:go/pos {:name-pos [115 14]}} string))]
-    ^{:go/pos {:for [116 2] :lbrace [116 33] :rbrace [137 2]}} (for ^{:go/apos {1 [116 11]}} [^{:go/pos {:name-pos [116 6] :tok-pos [116 8]}} i 0] ^{:go/pos {:op-pos [116 16]}} (< ^{:go/pos {:name-pos [116 14]}} i ^{:go/pos {:lparen [116 21] :rparen [116 26]}} (^{:go/pos {:name-pos [116 18]}} len ^{:go/pos {:name-pos [116 22]}} args)) ^{:go/pos {:tok-pos [116 30]}} (inc! ^{:go/pos {:name-pos [116 29]}} i)
-      ^{:go/pos {:lbrace [117 18] :rbrace [136 3] :switch [117 3]}} (switch ^{:go/pos {:lbrack [117 14] :rbrack [117 16]}} (aget ^{:go/pos {:name-pos [117 10]}} args ^{:go/pos {:name-pos [117 15]}} i)
-        ^{:go/pos {:case [118 3] :colon [118 18]}} (case ^{:go/apos {0 [118 8]}} ["--module"]
-          ^{:go/apos {2 [119 15]} :go/pos {:tok-pos [119 13]}} (set! ^{:go/pos {:dot [119 5] :name-pos [119 6]}} (.-Module ^{:go/pos {:name-pos [119 4]}} o) true))
-        ^{:go/pos {:case [120 3] :colon [120 18]}} (case ^{:go/apos {0 [120 8]}} ["--strict"]
-          ^{:go/apos {2 [121 15]} :go/pos {:tok-pos [121 13]}} (set! ^{:go/pos {:dot [121 5] :name-pos [121 6]}} (.-Strict ^{:go/pos {:name-pos [121 4]}} o) true))
-        ^{:go/pos {:case [122 3] :colon [122 14]}} (case ^{:go/apos {0 [122 8]}} ["--ts"]
-          ^{:go/pos {:tok-pos [123 19]}} (set! (values ^{:go/pos {:dot [123 5] :name-pos [123 6]}} (.-TS ^{:go/pos {:name-pos [123 4]}} o) ^{:go/pos {:dot [123 11] :name-pos [123 12]}} (.-Module ^{:go/pos {:name-pos [123 10]}} o)) ^{:go/apos {1 [123 21] 2 [123 27]}} (values true true)))
-        ^{:go/pos {:case [124 3] :colon [124 15]}} (case ^{:go/apos {0 [124 8]}} ["--dts"]
-          ^{:go/pos {:tok-pos [125 26]}} (set! (values ^{:go/pos {:dot [125 5] :name-pos [125 6]}} (.-TS ^{:go/pos {:name-pos [125 4]}} o) ^{:go/pos {:dot [125 11] :name-pos [125 12]}} (.-DTS ^{:go/pos {:name-pos [125 10]}} o) ^{:go/pos {:dot [125 18] :name-pos [125 19]}} (.-Module ^{:go/pos {:name-pos [125 17]}} o)) ^{:go/apos {1 [125 28] 2 [125 34] 3 [125 40]}} (values true true true)))
-        ^{:go/pos {:case [126 3] :colon [126 17]}} (case ^{:go/apos {0 [126 8]}} ["--lines"]
-          ^{:go/apos {2 [127 11]} :go/pos {:tok-pos [127 9]}} (set! ^{:go/pos {:name-pos [127 4]}} full false))
-        ^{:go/pos {:case [128 3] :colon [128 17]}} (case ^{:go/apos {0 [128 8]}} ["--batch"]
-          ^{:go/pos {:tok-pos [129 5]}} (inc! ^{:go/pos {:name-pos [129 4]}} i)
-          ^{:go/pos {:if [130 4] :lbrace [130 22] :rbrace [132 4]}} (when ^{:go/pos {:op-pos [130 9]}} (>= ^{:go/pos {:name-pos [130 7]}} i ^{:go/pos {:lparen [130 15] :rparen [130 20]}} (^{:go/pos {:name-pos [130 12]}} len ^{:go/pos {:name-pos [130 16]}} args))
-            ^{:go/pos {:lparen [131 10] :rparen [131 11]}} (^{:go/pos {:name-pos [131 5]}} usage))
+      ^{:go/pos {:name-pos [114 2] :tok-pos [114 11]}} wgslGoal false
+      ^{:go/pos {:name-pos [115 2] :tok-pos [115 7]}} list ""
+      ^{:tag ^{:go/pos {:lbrack [116 12]}} (slice ^{:go/pos {:name-pos [116 14]}} string) :go/pos {:name-pos [116 6] :tok-pos [116 2]}} files (zero ^{:go/pos {:lbrack [116 12]}} (slice ^{:go/pos {:name-pos [116 14]}} string))]
+    ^{:go/pos {:for [117 2] :lbrace [117 33] :rbrace [140 2]}} (for ^{:go/apos {1 [117 11]}} [^{:go/pos {:name-pos [117 6] :tok-pos [117 8]}} i 0] ^{:go/pos {:op-pos [117 16]}} (< ^{:go/pos {:name-pos [117 14]}} i ^{:go/pos {:lparen [117 21] :rparen [117 26]}} (^{:go/pos {:name-pos [117 18]}} len ^{:go/pos {:name-pos [117 22]}} args)) ^{:go/pos {:tok-pos [117 30]}} (inc! ^{:go/pos {:name-pos [117 29]}} i)
+      ^{:go/pos {:lbrace [118 18] :rbrace [139 3] :switch [118 3]}} (switch ^{:go/pos {:lbrack [118 14] :rbrack [118 16]}} (aget ^{:go/pos {:name-pos [118 10]}} args ^{:go/pos {:name-pos [118 15]}} i)
+        ^{:go/pos {:case [119 3] :colon [119 18]}} (case ^{:go/apos {0 [119 8]}} ["--module"]
+          ^{:go/apos {2 [120 15]} :go/pos {:tok-pos [120 13]}} (set! ^{:go/pos {:dot [120 5] :name-pos [120 6]}} (.-Module ^{:go/pos {:name-pos [120 4]}} o) true))
+        ^{:go/pos {:case [121 3] :colon [121 18]}} (case ^{:go/apos {0 [121 8]}} ["--strict"]
+          ^{:go/apos {2 [122 15]} :go/pos {:tok-pos [122 13]}} (set! ^{:go/pos {:dot [122 5] :name-pos [122 6]}} (.-Strict ^{:go/pos {:name-pos [122 4]}} o) true))
+        ^{:go/pos {:case [123 3] :colon [123 14]}} (case ^{:go/apos {0 [123 8]}} ["--ts"]
+          ^{:go/pos {:tok-pos [124 19]}} (set! (values ^{:go/pos {:dot [124 5] :name-pos [124 6]}} (.-TS ^{:go/pos {:name-pos [124 4]}} o) ^{:go/pos {:dot [124 11] :name-pos [124 12]}} (.-Module ^{:go/pos {:name-pos [124 10]}} o)) ^{:go/apos {1 [124 21] 2 [124 27]}} (values true true)))
+        ^{:go/pos {:case [125 3] :colon [125 15]}} (case ^{:go/apos {0 [125 8]}} ["--dts"]
+          ^{:go/pos {:tok-pos [126 26]}} (set! (values ^{:go/pos {:dot [126 5] :name-pos [126 6]}} (.-TS ^{:go/pos {:name-pos [126 4]}} o) ^{:go/pos {:dot [126 11] :name-pos [126 12]}} (.-DTS ^{:go/pos {:name-pos [126 10]}} o) ^{:go/pos {:dot [126 18] :name-pos [126 19]}} (.-Module ^{:go/pos {:name-pos [126 17]}} o)) ^{:go/apos {1 [126 28] 2 [126 34] 3 [126 40]}} (values true true true)))
+        ^{:go/pos {:case [127 3] :colon [127 16]}} (case ^{:go/apos {0 [127 8]}} ["--wgsl"]
+          ^{:go/apos {2 [128 15]} :go/pos {:tok-pos [128 13]}} (set! ^{:go/pos {:name-pos [128 4]}} wgslGoal true))
+        ^{:go/pos {:case [129 3] :colon [129 17]}} (case ^{:go/apos {0 [129 8]}} ["--lines"]
+          ^{:go/apos {2 [130 11]} :go/pos {:tok-pos [130 9]}} (set! ^{:go/pos {:name-pos [130 4]}} full false))
+        ^{:go/pos {:case [131 3] :colon [131 17]}} (case ^{:go/apos {0 [131 8]}} ["--batch"]
+          ^{:go/pos {:tok-pos [132 5]}} (inc! ^{:go/pos {:name-pos [132 4]}} i)
+          ^{:go/pos {:if [133 4] :lbrace [133 22] :rbrace [135 4]}} (when ^{:go/pos {:op-pos [133 9]}} (>= ^{:go/pos {:name-pos [133 7]}} i ^{:go/pos {:lparen [133 15] :rparen [133 20]}} (^{:go/pos {:name-pos [133 12]}} len ^{:go/pos {:name-pos [133 16]}} args))
+            ^{:go/pos {:lparen [134 10] :rparen [134 11]}} (^{:go/pos {:name-pos [134 5]}} usage))
 
-          ^{:go/pos {:tok-pos [133 9]}} (set! ^{:go/pos {:name-pos [133 4]}} list ^{:go/pos {:lbrack [133 15] :rbrack [133 17]}} (aget ^{:go/pos {:name-pos [133 11]}} args ^{:go/pos {:name-pos [133 16]}} i)))
-        ^{:go/pos {:case [134 3] :colon [134 10]}} (default
-          ^{:go/pos {:tok-pos [135 10]}} (set! ^{:go/pos {:name-pos [135 4]}} files ^{:go/pos {:lparen [135 18] :rparen [135 33]}} (^{:go/pos {:name-pos [135 12]}} append ^{:go/pos {:name-pos [135 19]}} files ^{:go/pos {:lbrack [135 30] :rbrack [135 32]}} (aget ^{:go/pos {:name-pos [135 26]}} args ^{:go/pos {:name-pos [135 31]}} i))))))
-
-
-    ^{:go/pos {:lbrace [138 14] :rbrace [263 2] :switch [138 2]}} (switch ^{:go/pos {:name-pos [138 9]}} verb
-      ^{:go/pos {:case [139 2] :colon [139 17]}} (case ^{:go/apos {0 [139 7]}} ["ts-codes"]
-        ^{:go/pos {:if [140 3] :lbrace [140 22] :rbrace [142 3]}} (when ^{:go/apos {2 [140 20]} :go/pos {:op-pos [140 17]}} (!= ^{:go/pos {:lparen [140 9] :rparen [140 15]}} (^{:go/pos {:name-pos [140 6]}} len ^{:go/pos {:name-pos [140 10]}} files) 1)
-          ^{:go/pos {:lparen [141 9] :rparen [141 10]}} (^{:go/pos {:name-pos [141 4]}} usage))
-
-        ^{:go/pos {:lparen [143 10] :rparen [143 19]}} (^{:go/pos {:name-pos [143 3]}} tsCodes ^{:go/apos {2 [143 17]} :go/pos {:lbrack [143 16] :rbrack [143 18]}} (aget ^{:go/pos {:name-pos [143 11]}} files 0)))
-      ^{:go/pos {:case [144 2] :colon [144 17]}} (case ^{:go/apos {0 [144 7]}} ["ts-units"]
-        ^{:go/pos {:if [145 3] :lbrace [145 22] :rbrace [147 3]}} (when ^{:go/apos {2 [145 20]} :go/pos {:op-pos [145 17]}} (!= ^{:go/pos {:lparen [145 9] :rparen [145 15]}} (^{:go/pos {:name-pos [145 6]}} len ^{:go/pos {:name-pos [145 10]}} files) 3)
-          ^{:go/pos {:lparen [146 9] :rparen [146 10]}} (^{:go/pos {:name-pos [146 4]}} usage))
-
-        ^{:go/pos {:lparen [148 10] :rparen [148 39]}} (^{:go/pos {:name-pos [148 3]}} tsUnits ^{:go/apos {2 [148 17]} :go/pos {:lbrack [148 16] :rbrack [148 18]}} (aget ^{:go/pos {:name-pos [148 11]}} files 0) ^{:go/apos {2 [148 27]} :go/pos {:lbrack [148 26] :rbrack [148 28]}} (aget ^{:go/pos {:name-pos [148 21]}} files 1) ^{:go/apos {2 [148 37]} :go/pos {:lbrack [148 36] :rbrack [148 38]}} (aget ^{:go/pos {:name-pos [148 31]}} files 2)))
-      ^{:go/pos {:case [149 2] :colon [149 13]}} (case ^{:go/apos {0 [149 7]}} ["dump"]
-        ^{:go/pos {:if [150 3] :lbrace [150 17] :rbrace [169 3]}} (when ^{:go/apos {2 [150 14]} :go/pos {:op-pos [150 11]}} (!= ^{:go/pos {:name-pos [150 6]}} list "")
-          ^{:go/pos {:lparen [151 9] :rparen [167 5]}} (^{:go/pos {:name-pos [151 4]}} batch ^{:go/pos {:name-pos [151 10]}} list ^{:go/pos {:func [151 16] :lbrace [151 49] :rbrace [167 4]}} (fn ^{:go/pos {:closing [151 47] :opening [151 20]}} [^{:tag ^{:go/pos {:name-pos [151 41]}} string :go/pos {:name-pos [151 21]}} goal ^{:tag ^{:go/pos {:name-pos [151 41]}} string :go/pos {:name-pos [151 27]}} in ^{:tag ^{:go/pos {:name-pos [151 41]}} string :go/pos {:name-pos [151 31]}} out ^{:tag ^{:go/pos {:name-pos [151 41]}} string :go/pos {:name-pos [151 36]}} mode]
-              (let [^{:go/pos {:tok-pos [152 14]}} (values ^{:go/pos {:name-pos [152 5]}} opts ^{:go/pos {:name-pos [152 11]}} ok) ^{:go/pos {:lparen [152 25] :rparen [152 30]}} (^{:go/pos {:name-pos [152 17]}} goalOpts ^{:go/pos {:name-pos [152 26]}} goal)]
-                ^{:go/pos {:if [153 5] :lbrace [153 25] :rbrace [156 5]}} (when ^{:go/pos {:op-pos [153 12]}} (or ^{:go/pos {:op-pos [153 8]}} (not ^{:go/pos {:name-pos [153 9]}} ok) ^{:go/apos {2 [153 22]} :go/pos {:op-pos [153 19]}} (== ^{:go/pos {:name-pos [153 15]}} out ""))
-                  ^{:go/apos {2 [154 30]} :go/pos {:lparen [154 18] :rparen [154 59]}} (^{:go/pos {:dot [154 9] :name-pos [154 10] :x-pos [154 6]}} fmt/Fprintln ^{:go/pos {:dot [154 21] :name-pos [154 22] :x-pos [154 19]}} os/Stderr "jsi: bad batch line for" ^{:go/pos {:name-pos [154 57]}} in)
-                  ^{:go/apos {1 [155 14]} :go/pos {:lparen [155 13] :rparen [155 15]}} (^{:go/pos {:dot [155 8] :name-pos [155 9] :x-pos [155 6]}} os/Exit 2))
-
-                (let [^{:go/pos {:tok-pos [157 14]}} (values ^{:go/pos {:name-pos [157 5]}} src ^{:go/pos {:name-pos [157 10]}} err) ^{:go/pos {:lparen [157 28] :rparen [157 31]}} (^{:go/pos {:dot [157 19] :name-pos [157 20] :x-pos [157 17]}} os/ReadFile ^{:go/pos {:name-pos [157 29]}} in)]
-                  ^{:go/pos {:if [158 5] :lbrace [158 19] :rbrace [161 5]}} (when ^{:go/apos {2 [158 15]} :go/pos {:op-pos [158 12]}} (!= ^{:go/pos {:name-pos [158 8]}} err nil)
-                    ^{:go/apos {2 [159 30]} :go/pos {:lparen [159 18] :rparen [159 41]}} (^{:go/pos {:dot [159 9] :name-pos [159 10] :x-pos [159 6]}} fmt/Fprintln ^{:go/pos {:dot [159 21] :name-pos [159 22] :x-pos [159 19]}} os/Stderr "jsi:" ^{:go/pos {:name-pos [159 38]}} err)
-                    ^{:go/apos {1 [160 14]} :go/pos {:lparen [160 13] :rparen [160 15]}} (^{:go/pos {:dot [160 8] :name-pos [160 9] :x-pos [160 6]}} os/Exit 1))
-
-                  (let [^{:go/pos {:tok-pos [162 22]}} (values ^{:go/pos {:name-pos [162 5]}} prog ^{:go/pos {:name-pos [162 11]}} toks ^{:go/pos {:name-pos [162 17]}} perr) ^{:go/pos {:lparen [162 33] :rparen [162 51]}} (^{:go/pos {:dot [162 27] :name-pos [162 28] :x-pos [162 25]}} js/Parse ^{:go/pos {:lparen [162 40] :rparen [162 44]}} (conv ^{:go/pos {:name-pos [162 34]}} string ^{:go/pos {:name-pos [162 41]}} src) ^{:go/pos {:name-pos [162 47]}} opts)]
-                    ^{:go/pos {:if [163 5] :lbrace [163 117] :rbrace [166 5]}} (when [^{:go/pos {:name-pos [163 8] :tok-pos [163 12]}} err ^{:go/apos {3 [163 98]} :go/atext {3 "0o644"} :go/pos {:lparen [163 27] :rparen [163 103]}} (^{:go/pos {:dot [163 17] :name-pos [163 18] :x-pos [163 15]}} os/WriteFile ^{:go/pos {:name-pos [163 28]}} out ^{:go/pos {:lparen [163 39] :rparen [163 95]}} (conv ^{:go/pos {:lbrack [163 33]}} (slice ^{:go/pos {:name-pos [163 35]}} byte) ^{:go/pos {:lparen [163 47] :rparen [163 94]}} (^{:go/pos {:dot [163 42] :name-pos [163 43] :x-pos [163 40]}} js/Dump ^{:go/pos {:lparen [163 54] :rparen [163 58]}} (conv ^{:go/pos {:name-pos [163 48]}} string ^{:go/pos {:name-pos [163 55]}} src) ^{:go/pos {:name-pos [163 61]}} prog ^{:go/pos {:name-pos [163 67]}} toks ^{:go/pos {:name-pos [163 73]}} perr ^{:go/apos {2 [163 87]} :go/pos {:op-pos [163 84]}} (!= ^{:go/pos {:name-pos [163 79]}} mode "lines"))) 0644)] ^{:go/apos {2 [163 113]} :go/pos {:op-pos [163 110]}} (!= ^{:go/pos {:name-pos [163 106]}} err nil)
-                      ^{:go/apos {2 [164 30]} :go/pos {:lparen [164 18] :rparen [164 41]}} (^{:go/pos {:dot [164 9] :name-pos [164 10] :x-pos [164 6]}} fmt/Fprintln ^{:go/pos {:dot [164 21] :name-pos [164 22] :x-pos [164 19]}} os/Stderr "jsi:" ^{:go/pos {:name-pos [164 38]}} err)
-                      ^{:go/apos {1 [165 14]} :go/pos {:lparen [165 13] :rparen [165 15]}} (^{:go/pos {:dot [165 8] :name-pos [165 9] :x-pos [165 6]}} os/Exit 1)))))))
+          ^{:go/pos {:tok-pos [136 9]}} (set! ^{:go/pos {:name-pos [136 4]}} list ^{:go/pos {:lbrack [136 15] :rbrack [136 17]}} (aget ^{:go/pos {:name-pos [136 11]}} args ^{:go/pos {:name-pos [136 16]}} i)))
+        ^{:go/pos {:case [137 3] :colon [137 10]}} (default
+          ^{:go/pos {:tok-pos [138 10]}} (set! ^{:go/pos {:name-pos [138 4]}} files ^{:go/pos {:lparen [138 18] :rparen [138 33]}} (^{:go/pos {:name-pos [138 12]}} append ^{:go/pos {:name-pos [138 19]}} files ^{:go/pos {:lbrack [138 30] :rbrack [138 32]}} (aget ^{:go/pos {:name-pos [138 26]}} args ^{:go/pos {:name-pos [138 31]}} i))))))
 
 
-          ^{:go/pos {:return [168 4]}} (return))
+    ^{:go/pos {:lbrace [141 14] :rbrace [286 2] :switch [141 2]}} (switch ^{:go/pos {:name-pos [141 9]}} verb
+      ^{:go/pos {:case [142 2] :colon [142 17]}} (case ^{:go/apos {0 [142 7]}} ["ts-codes"]
+        ^{:go/pos {:if [143 3] :lbrace [143 22] :rbrace [145 3]}} (when ^{:go/apos {2 [143 20]} :go/pos {:op-pos [143 17]}} (!= ^{:go/pos {:lparen [143 9] :rparen [143 15]}} (^{:go/pos {:name-pos [143 6]}} len ^{:go/pos {:name-pos [143 10]}} files) 1)
+          ^{:go/pos {:lparen [144 9] :rparen [144 10]}} (^{:go/pos {:name-pos [144 4]}} usage))
 
-        ^{:go/pos {:if [170 3] :lbrace [170 22] :rbrace [172 3]}} (when ^{:go/apos {2 [170 20]} :go/pos {:op-pos [170 17]}} (!= ^{:go/pos {:lparen [170 9] :rparen [170 15]}} (^{:go/pos {:name-pos [170 6]}} len ^{:go/pos {:name-pos [170 10]}} files) 1)
-          ^{:go/pos {:lparen [171 9] :rparen [171 10]}} (^{:go/pos {:name-pos [171 4]}} usage))
+        ^{:go/pos {:lparen [146 10] :rparen [146 19]}} (^{:go/pos {:name-pos [146 3]}} tsCodes ^{:go/apos {2 [146 17]} :go/pos {:lbrack [146 16] :rbrack [146 18]}} (aget ^{:go/pos {:name-pos [146 11]}} files 0)))
+      ^{:go/pos {:case [147 2] :colon [147 17]}} (case ^{:go/apos {0 [147 7]}} ["ts-units"]
+        ^{:go/pos {:if [148 3] :lbrace [148 22] :rbrace [150 3]}} (when ^{:go/apos {2 [148 20]} :go/pos {:op-pos [148 17]}} (!= ^{:go/pos {:lparen [148 9] :rparen [148 15]}} (^{:go/pos {:name-pos [148 6]}} len ^{:go/pos {:name-pos [148 10]}} files) 3)
+          ^{:go/pos {:lparen [149 9] :rparen [149 10]}} (^{:go/pos {:name-pos [149 4]}} usage))
 
-        (let [^{:go/pos {:tok-pos [173 12]}} (values ^{:go/pos {:name-pos [173 3]}} src ^{:go/pos {:name-pos [173 8]}} err) ^{:go/pos {:lparen [173 26] :rparen [173 35]}} (^{:go/pos {:dot [173 17] :name-pos [173 18] :x-pos [173 15]}} os/ReadFile ^{:go/apos {2 [173 33]} :go/pos {:lbrack [173 32] :rbrack [173 34]}} (aget ^{:go/pos {:name-pos [173 27]}} files 0))]
-          ^{:go/pos {:if [174 3] :lbrace [174 17] :rbrace [177 3]}} (when ^{:go/apos {2 [174 13]} :go/pos {:op-pos [174 10]}} (!= ^{:go/pos {:name-pos [174 6]}} err nil)
-            ^{:go/apos {2 [175 28]} :go/pos {:lparen [175 16] :rparen [175 39]}} (^{:go/pos {:dot [175 7] :name-pos [175 8] :x-pos [175 4]}} fmt/Fprintln ^{:go/pos {:dot [175 19] :name-pos [175 20] :x-pos [175 17]}} os/Stderr "jsi:" ^{:go/pos {:name-pos [175 36]}} err)
-            ^{:go/apos {1 [176 12]} :go/pos {:lparen [176 11] :rparen [176 13]}} (^{:go/pos {:dot [176 6] :name-pos [176 7] :x-pos [176 4]}} os/Exit 1))
+        ^{:go/pos {:lparen [151 10] :rparen [151 39]}} (^{:go/pos {:name-pos [151 3]}} tsUnits ^{:go/apos {2 [151 17]} :go/pos {:lbrack [151 16] :rbrack [151 18]}} (aget ^{:go/pos {:name-pos [151 11]}} files 0) ^{:go/apos {2 [151 27]} :go/pos {:lbrack [151 26] :rbrack [151 28]}} (aget ^{:go/pos {:name-pos [151 21]}} files 1) ^{:go/apos {2 [151 37]} :go/pos {:lbrack [151 36] :rbrack [151 38]}} (aget ^{:go/pos {:name-pos [151 31]}} files 2)))
+      ^{:go/pos {:case [152 2] :colon [152 13]}} (case ^{:go/apos {0 [152 7]}} ["dump"]
+        ^{:go/pos {:if [153 3] :lbrace [153 17] :rbrace [183 3]}} (when ^{:go/apos {2 [153 14]} :go/pos {:op-pos [153 11]}} (!= ^{:go/pos {:name-pos [153 6]}} list "")
+          ^{:go/pos {:lparen [154 9] :rparen [181 5]}} (^{:go/pos {:name-pos [154 4]}} batch ^{:go/pos {:name-pos [154 10]}} list ^{:go/pos {:func [154 16] :lbrace [154 49] :rbrace [181 4]}} (fn ^{:go/pos {:closing [154 47] :opening [154 20]}} [^{:tag ^{:go/pos {:name-pos [154 41]}} string :go/pos {:name-pos [154 21]}} goal ^{:tag ^{:go/pos {:name-pos [154 41]}} string :go/pos {:name-pos [154 27]}} in ^{:tag ^{:go/pos {:name-pos [154 41]}} string :go/pos {:name-pos [154 31]}} out ^{:tag ^{:go/pos {:name-pos [154 41]}} string :go/pos {:name-pos [154 36]}} mode]
+              ^{:go/pos {:if [155 5] :lbrace [155 36] :rbrace [165 5]}} (when ^{:go/pos {:op-pos [155 23]}} (and ^{:go/apos {2 [155 16]} :go/pos {:op-pos [155 13]}} (== ^{:go/pos {:name-pos [155 8]}} goal "wgsl") ^{:go/apos {2 [155 33]} :go/pos {:op-pos [155 30]}} (!= ^{:go/pos {:name-pos [155 26]}} out ""))
+                (let [^{:go/pos {:tok-pos [156 15]}} (values ^{:go/pos {:name-pos [156 6]}} src ^{:go/pos {:name-pos [156 11]}} err) ^{:go/pos {:lparen [156 29] :rparen [156 32]}} (^{:go/pos {:dot [156 20] :name-pos [156 21] :x-pos [156 18]}} os/ReadFile ^{:go/pos {:name-pos [156 30]}} in)]
+                  ^{:go/pos {:if [157 6] :lbrace [157 20] :rbrace [159 6]}} (when ^{:go/apos {2 [157 16]} :go/pos {:op-pos [157 13]}} (== ^{:go/pos {:name-pos [157 9]}} err nil)
+                    ^{:go/pos {:tok-pos [158 11]}} (set! ^{:go/pos {:name-pos [158 7]}} err ^{:go/apos {3 [158 79]} :go/pos {:lparen [158 25] :rparen [158 82]}} (^{:go/pos {:dot [158 15] :name-pos [158 16] :x-pos [158 13]}} os/WriteFile ^{:go/pos {:name-pos [158 26]}} out ^{:go/pos {:lparen [158 37] :rparen [158 76]}} (conv ^{:go/pos {:lbrack [158 31]}} (slice ^{:go/pos {:name-pos [158 33]}} byte) ^{:go/pos {:lparen [158 46] :rparen [158 75]}} (^{:go/pos {:name-pos [158 38]}} wgslDump ^{:go/pos {:lparen [158 53] :rparen [158 57]}} (conv ^{:go/pos {:name-pos [158 47]}} string ^{:go/pos {:name-pos [158 54]}} src) ^{:go/apos {2 [158 68]} :go/pos {:op-pos [158 65]}} (!= ^{:go/pos {:name-pos [158 60]}} mode "lines"))) 420)))
 
-          (let [^{:go/pos {:tok-pos [178 20]}} (values ^{:go/pos {:name-pos [178 3]}} prog ^{:go/pos {:name-pos [178 9]}} toks ^{:go/pos {:name-pos [178 15]}} perr) ^{:go/pos {:lparen [178 31] :rparen [178 46]}} (^{:go/pos {:dot [178 25] :name-pos [178 26] :x-pos [178 23]}} js/Parse ^{:go/pos {:lparen [178 38] :rparen [178 42]}} (conv ^{:go/pos {:name-pos [178 32]}} string ^{:go/pos {:name-pos [178 39]}} src) ^{:go/pos {:name-pos [178 45]}} o)]
-            ^{:go/pos {:dot [179 12] :lparen [179 24] :name-pos [179 13] :rparen [179 69]}} (.WriteString ^{:go/pos {:dot [179 5] :name-pos [179 6] :x-pos [179 3]}} os/Stdout ^{:go/pos {:lparen [179 32] :rparen [179 68]}} (^{:go/pos {:dot [179 27] :name-pos [179 28] :x-pos [179 25]}} js/Dump ^{:go/pos {:lparen [179 39] :rparen [179 43]}} (conv ^{:go/pos {:name-pos [179 33]}} string ^{:go/pos {:name-pos [179 40]}} src) ^{:go/pos {:name-pos [179 46]}} prog ^{:go/pos {:name-pos [179 52]}} toks ^{:go/pos {:name-pos [179 58]}} perr ^{:go/pos {:name-pos [179 64]}} full)))))
-      ^{:go/pos {:case [180 2] :colon [180 14]}} (case ^{:go/apos {0 [180 7]}} ["strip"]
-        (let [^{:go/pos {:name-pos [181 3] :tok-pos [181 10]}} strip1 ^{:go/pos {:func [181 13] :lbrace [181 53] :rbrace [200 3] :return [199 4]}} (fn ^{:tag ^{:go/pos {:name-pos [181 46]}} string :go/pos {:closing [181 44] :opening [181 17]}} [^{:tag ^{:go/pos {:name-pos [181 21]}} string :go/pos {:name-pos [181 18]}} in ^{:tag ^{:go/pos {:dot [181 36] :name-pos [181 37] :x-pos [181 34]}} js/Options :go/pos {:name-pos [181 29]}} opts]
-              (let [^{:go/pos {:tok-pos [182 13]}} (values ^{:go/pos {:name-pos [182 4]}} src ^{:go/pos {:name-pos [182 9]}} err) ^{:go/pos {:lparen [182 27] :rparen [182 30]}} (^{:go/pos {:dot [182 18] :name-pos [182 19] :x-pos [182 16]}} os/ReadFile ^{:go/pos {:name-pos [182 28]}} in)]
-                ^{:go/pos {:if [183 4] :lbrace [183 18] :rbrace [186 4]}} (when ^{:go/apos {2 [183 14]} :go/pos {:op-pos [183 11]}} (!= ^{:go/pos {:name-pos [183 7]}} err nil)
-                  ^{:go/apos {2 [184 29]} :go/pos {:lparen [184 17] :rparen [184 40]}} (^{:go/pos {:dot [184 8] :name-pos [184 9] :x-pos [184 5]}} fmt/Fprintln ^{:go/pos {:dot [184 20] :name-pos [184 21] :x-pos [184 18]}} os/Stderr "jsi:" ^{:go/pos {:name-pos [184 37]}} err)
-                  ^{:go/apos {1 [185 13]} :go/pos {:lparen [185 12] :rparen [185 14]}} (^{:go/pos {:dot [185 7] :name-pos [185 8] :x-pos [185 5]}} os/Exit 1))
+                  ^{:go/pos {:if [160 6] :lbrace [160 20] :rbrace [163 6]}} (when ^{:go/apos {2 [160 16]} :go/pos {:op-pos [160 13]}} (!= ^{:go/pos {:name-pos [160 9]}} err nil)
+                    ^{:go/apos {2 [161 31]} :go/pos {:lparen [161 19] :rparen [161 42]}} (^{:go/pos {:dot [161 10] :name-pos [161 11] :x-pos [161 7]}} fmt/Fprintln ^{:go/pos {:dot [161 22] :name-pos [161 23] :x-pos [161 20]}} os/Stderr "jsi:" ^{:go/pos {:name-pos [161 39]}} err)
+                    ^{:go/apos {1 [162 15]} :go/pos {:lparen [162 14] :rparen [162 16]}} (^{:go/pos {:dot [162 9] :name-pos [162 10] :x-pos [162 7]}} os/Exit 1))
 
-                (let [^{:go/pos {:tok-pos [187 21]}} (values ^{:go/pos {:name-pos [187 4]}} prog ^{:go/pos {:name-pos [187 10]}} toks ^{:go/pos {:name-pos [187 16]}} perr) ^{:go/pos {:lparen [187 32] :rparen [187 50]}} (^{:go/pos {:dot [187 26] :name-pos [187 27] :x-pos [187 24]}} js/Parse ^{:go/pos {:lparen [187 39] :rparen [187 43]}} (conv ^{:go/pos {:name-pos [187 33]}} string ^{:go/pos {:name-pos [187 40]}} src) ^{:go/pos {:name-pos [187 46]}} opts)]
-                  ^{:go/pos {:if [188 4] :lbrace [188 19] :rbrace [198 4]}} (when ^{:go/apos {2 [188 15]} :go/pos {:op-pos [188 12]}} (== ^{:go/pos {:name-pos [188 7]}} perr nil)
-                    ^{:go/pos {:lparen [197 6] :rparen [197 7]}} (^{:go/pos {:func [189 5] :lbrace [189 12] :rbrace [197 5]}} (fn ^{:go/pos {:closing [189 10] :opening [189 9]}} []
-                        ;; a fault of the strip's own: an error of its own kind, the batch going on
-                        ^{:go/pos {:defer [191 6]}} (defer ^{:go/pos {:lparen [195 7] :rparen [195 8]}} (^{:go/pos {:func [191 12] :lbrace [191 19] :rbrace [195 6]}} (fn ^{:go/pos {:closing [191 17] :opening [191 16]}} []
-                              ^{:go/pos {:if [192 7] :lbrace [192 35] :rbrace [194 7]}} (when [^{:go/pos {:name-pos [192 10] :tok-pos [192 12]}} r ^{:go/pos {:lparen [192 22] :rparen [192 23]}} (^{:go/pos {:name-pos [192 15]}} recover)] ^{:go/apos {2 [192 31]} :go/pos {:op-pos [192 28]}} (!= ^{:go/pos {:name-pos [192 26]}} r nil)
-                                ^{:go/pos {:tok-pos [193 19]}} (set! (values ^{:go/pos {:name-pos [193 8]}} prog ^{:go/pos {:name-pos [193 14]}} perr) ^{:go/apos {1 [193 21]}} (values nil ^{:go/pos {:op-pos [193 26]}} (addr ^{:go/acolon {2 [193 40] 4 [193 59]} :go/apos {2 [193 36] 3 [193 42] 4 [193 56]} :go/pos {:lbrace [193 35] :rbrace [193 74]}} (lit ^{:go/pos {:dot [193 29] :name-pos [193 30] :x-pos [193 27]}} js/Error :Ctor "StripCrash" :Msg ^{:go/pos {:lparen [193 71] :rparen [193 73]}} (^{:go/pos {:dot [193 64] :name-pos [193 65] :x-pos [193 61]}} fmt/Sprint ^{:go/pos {:name-pos [193 72]}} r)))))))))
+                  ^{:go/pos {:return [164 6]}} (return)))
 
+              (let [^{:go/pos {:tok-pos [166 14]}} (values ^{:go/pos {:name-pos [166 5]}} opts ^{:go/pos {:name-pos [166 11]}} ok) ^{:go/pos {:lparen [166 25] :rparen [166 30]}} (^{:go/pos {:name-pos [166 17]}} goalOpts ^{:go/pos {:name-pos [166 26]}} goal)]
+                ^{:go/pos {:if [167 5] :lbrace [167 25] :rbrace [170 5]}} (when ^{:go/pos {:op-pos [167 12]}} (or ^{:go/pos {:op-pos [167 8]}} (not ^{:go/pos {:name-pos [167 9]}} ok) ^{:go/apos {2 [167 22]} :go/pos {:op-pos [167 19]}} (== ^{:go/pos {:name-pos [167 15]}} out ""))
+                  ^{:go/apos {2 [168 30]} :go/pos {:lparen [168 18] :rparen [168 59]}} (^{:go/pos {:dot [168 9] :name-pos [168 10] :x-pos [168 6]}} fmt/Fprintln ^{:go/pos {:dot [168 21] :name-pos [168 22] :x-pos [168 19]}} os/Stderr "jsi: bad batch line for" ^{:go/pos {:name-pos [168 57]}} in)
+                  ^{:go/apos {1 [169 14]} :go/pos {:lparen [169 13] :rparen [169 15]}} (^{:go/pos {:dot [169 8] :name-pos [169 9] :x-pos [169 6]}} os/Exit 2))
 
-                        ^{:go/pos {:tok-pos [196 17]}} (set! (values ^{:go/pos {:name-pos [196 6]}} prog ^{:go/pos {:name-pos [196 12]}} perr) ^{:go/pos {:lparen [196 27] :rparen [196 32]}} (^{:go/pos {:dot [196 21] :name-pos [196 22] :x-pos [196 19]}} js/Strip ^{:go/pos {:name-pos [196 28]}} prog)))))
+                (let [^{:go/pos {:tok-pos [171 14]}} (values ^{:go/pos {:name-pos [171 5]}} src ^{:go/pos {:name-pos [171 10]}} err) ^{:go/pos {:lparen [171 28] :rparen [171 31]}} (^{:go/pos {:dot [171 19] :name-pos [171 20] :x-pos [171 17]}} os/ReadFile ^{:go/pos {:name-pos [171 29]}} in)]
+                  ^{:go/pos {:if [172 5] :lbrace [172 19] :rbrace [175 5]}} (when ^{:go/apos {2 [172 15]} :go/pos {:op-pos [172 12]}} (!= ^{:go/pos {:name-pos [172 8]}} err nil)
+                    ^{:go/apos {2 [173 30]} :go/pos {:lparen [173 18] :rparen [173 41]}} (^{:go/pos {:dot [173 9] :name-pos [173 10] :x-pos [173 6]}} fmt/Fprintln ^{:go/pos {:dot [173 21] :name-pos [173 22] :x-pos [173 19]}} os/Stderr "jsi:" ^{:go/pos {:name-pos [173 38]}} err)
+                    ^{:go/apos {1 [174 14]} :go/pos {:lparen [174 13] :rparen [174 15]}} (^{:go/pos {:dot [174 8] :name-pos [174 9] :x-pos [174 6]}} os/Exit 1))
 
-
-                  ^{:go/apos {5 [199 50]} :go/pos {:lparen [199 18] :rparen [199 55]}} (^{:go/pos {:dot [199 13] :name-pos [199 14] :x-pos [199 11]}} js/Dump ^{:go/pos {:lparen [199 25] :rparen [199 29]}} (conv ^{:go/pos {:name-pos [199 19]}} string ^{:go/pos {:name-pos [199 26]}} src) ^{:go/pos {:name-pos [199 32]}} prog ^{:go/pos {:name-pos [199 38]}} toks ^{:go/pos {:name-pos [199 44]}} perr false))))]
-
-          ^{:go/pos {:if [201 3] :lbrace [201 17] :rbrace [214 3]}} (when ^{:go/apos {2 [201 14]} :go/pos {:op-pos [201 11]}} (!= ^{:go/pos {:name-pos [201 6]}} list "")
-            ^{:go/pos {:lparen [202 9] :rparen [212 5]}} (^{:go/pos {:name-pos [202 4]}} batch ^{:go/pos {:name-pos [202 10]}} list ^{:go/pos {:func [202 16] :lbrace [202 46] :rbrace [212 4]}} (fn ^{:go/pos {:closing [202 44] :opening [202 20]}} [^{:tag ^{:go/pos {:name-pos [202 38]}} string :go/pos {:name-pos [202 21]}} goal ^{:tag ^{:go/pos {:name-pos [202 38]}} string :go/pos {:name-pos [202 27]}} in ^{:tag ^{:go/pos {:name-pos [202 38]}} string :go/pos {:name-pos [202 31]}} out ^{:tag ^{:go/pos {:name-pos [202 38]}} string :go/pos {:name-pos [202 36]}} _]
-                (let [^{:go/pos {:tok-pos [203 14]}} (values ^{:go/pos {:name-pos [203 5]}} opts ^{:go/pos {:name-pos [203 11]}} ok) ^{:go/pos {:lparen [203 25] :rparen [203 30]}} (^{:go/pos {:name-pos [203 17]}} goalOpts ^{:go/pos {:name-pos [203 26]}} goal)]
-                  ^{:go/pos {:if [204 5] :lbrace [204 49] :rbrace [207 5]}} (when ^{:go/ops [[204 12] [204 24] [204 36]] :go/pos {:op-pos [204 36]}} (or ^{:go/pos {:op-pos [204 8]}} (not ^{:go/pos {:name-pos [204 9]}} ok) ^{:go/pos {:op-pos [204 15]}} (not ^{:go/pos {:dot [204 20] :name-pos [204 21]}} (.-TS ^{:go/pos {:name-pos [204 16]}} opts)) ^{:go/pos {:dot [204 31] :name-pos [204 32]}} (.-DTS ^{:go/pos {:name-pos [204 27]}} opts) ^{:go/apos {2 [204 46]} :go/pos {:op-pos [204 43]}} (== ^{:go/pos {:name-pos [204 39]}} out ""))
-                    ^{:go/apos {2 [205 30]} :go/pos {:lparen [205 18] :rparen [205 65]}} (^{:go/pos {:dot [205 9] :name-pos [205 10] :x-pos [205 6]}} fmt/Fprintln ^{:go/pos {:dot [205 21] :name-pos [205 22] :x-pos [205 19]}} os/Stderr "jsi: bad strip batch line for" ^{:go/pos {:name-pos [205 63]}} in)
-                    ^{:go/apos {1 [206 14]} :go/pos {:lparen [206 13] :rparen [206 15]}} (^{:go/pos {:dot [206 8] :name-pos [206 9] :x-pos [206 6]}} os/Exit 2))
-
-                  ^{:go/pos {:if [208 5] :lbrace [208 78] :rbrace [211 5]}} (when [^{:go/pos {:name-pos [208 8] :tok-pos [208 12]}} err ^{:go/apos {3 [208 59]} :go/atext {3 "0o644"} :go/pos {:lparen [208 27] :rparen [208 64]}} (^{:go/pos {:dot [208 17] :name-pos [208 18] :x-pos [208 15]}} os/WriteFile ^{:go/pos {:name-pos [208 28]}} out ^{:go/pos {:lparen [208 39] :rparen [208 56]}} (conv ^{:go/pos {:lbrack [208 33]}} (slice ^{:go/pos {:name-pos [208 35]}} byte) ^{:go/pos {:lparen [208 46] :rparen [208 55]}} (^{:go/pos {:name-pos [208 40]}} strip1 ^{:go/pos {:name-pos [208 47]}} in ^{:go/pos {:name-pos [208 51]}} opts)) 0644)] ^{:go/apos {2 [208 74]} :go/pos {:op-pos [208 71]}} (!= ^{:go/pos {:name-pos [208 67]}} err nil)
-                    ^{:go/apos {2 [209 30]} :go/pos {:lparen [209 18] :rparen [209 41]}} (^{:go/pos {:dot [209 9] :name-pos [209 10] :x-pos [209 6]}} fmt/Fprintln ^{:go/pos {:dot [209 21] :name-pos [209 22] :x-pos [209 19]}} os/Stderr "jsi:" ^{:go/pos {:name-pos [209 38]}} err)
-                    ^{:go/apos {1 [210 14]} :go/pos {:lparen [210 13] :rparen [210 15]}} (^{:go/pos {:dot [210 8] :name-pos [210 9] :x-pos [210 6]}} os/Exit 1)))))
+                  (let [^{:go/pos {:tok-pos [176 22]}} (values ^{:go/pos {:name-pos [176 5]}} prog ^{:go/pos {:name-pos [176 11]}} toks ^{:go/pos {:name-pos [176 17]}} perr) ^{:go/pos {:lparen [176 33] :rparen [176 51]}} (^{:go/pos {:dot [176 27] :name-pos [176 28] :x-pos [176 25]}} js/Parse ^{:go/pos {:lparen [176 40] :rparen [176 44]}} (conv ^{:go/pos {:name-pos [176 34]}} string ^{:go/pos {:name-pos [176 41]}} src) ^{:go/pos {:name-pos [176 47]}} opts)]
+                    ^{:go/pos {:if [177 5] :lbrace [177 115] :rbrace [180 5]}} (when [^{:go/pos {:name-pos [177 8] :tok-pos [177 12]}} err ^{:go/apos {3 [177 98]} :go/pos {:lparen [177 27] :rparen [177 101]}} (^{:go/pos {:dot [177 17] :name-pos [177 18] :x-pos [177 15]}} os/WriteFile ^{:go/pos {:name-pos [177 28]}} out ^{:go/pos {:lparen [177 39] :rparen [177 95]}} (conv ^{:go/pos {:lbrack [177 33]}} (slice ^{:go/pos {:name-pos [177 35]}} byte) ^{:go/pos {:lparen [177 47] :rparen [177 94]}} (^{:go/pos {:dot [177 42] :name-pos [177 43] :x-pos [177 40]}} js/Dump ^{:go/pos {:lparen [177 54] :rparen [177 58]}} (conv ^{:go/pos {:name-pos [177 48]}} string ^{:go/pos {:name-pos [177 55]}} src) ^{:go/pos {:name-pos [177 61]}} prog ^{:go/pos {:name-pos [177 67]}} toks ^{:go/pos {:name-pos [177 73]}} perr ^{:go/apos {2 [177 87]} :go/pos {:op-pos [177 84]}} (!= ^{:go/pos {:name-pos [177 79]}} mode "lines"))) 420)] ^{:go/apos {2 [177 111]} :go/pos {:op-pos [177 108]}} (!= ^{:go/pos {:name-pos [177 104]}} err nil)
+                      ^{:go/apos {2 [178 30]} :go/pos {:lparen [178 18] :rparen [178 41]}} (^{:go/pos {:dot [178 9] :name-pos [178 10] :x-pos [178 6]}} fmt/Fprintln ^{:go/pos {:dot [178 21] :name-pos [178 22] :x-pos [178 19]}} os/Stderr "jsi:" ^{:go/pos {:name-pos [178 38]}} err)
+                      ^{:go/apos {1 [179 14]} :go/pos {:lparen [179 13] :rparen [179 15]}} (^{:go/pos {:dot [179 8] :name-pos [179 9] :x-pos [179 6]}} os/Exit 1)))))))
 
 
-            ^{:go/pos {:return [213 4]}} (return))
+          ^{:go/pos {:return [182 4]}} (return))
 
-          ^{:go/pos {:if [215 3] :lbrace [215 22] :rbrace [217 3]}} (when ^{:go/apos {2 [215 20]} :go/pos {:op-pos [215 17]}} (!= ^{:go/pos {:lparen [215 9] :rparen [215 15]}} (^{:go/pos {:name-pos [215 6]}} len ^{:go/pos {:name-pos [215 10]}} files) 1)
-            ^{:go/pos {:lparen [216 9] :rparen [216 10]}} (^{:go/pos {:name-pos [216 4]}} usage))
+        ^{:go/pos {:if [184 3] :lbrace [184 22] :rbrace [186 3]}} (when ^{:go/apos {2 [184 20]} :go/pos {:op-pos [184 17]}} (!= ^{:go/pos {:lparen [184 9] :rparen [184 15]}} (^{:go/pos {:name-pos [184 6]}} len ^{:go/pos {:name-pos [184 10]}} files) 1)
+          ^{:go/pos {:lparen [185 9] :rparen [185 10]}} (^{:go/pos {:name-pos [185 4]}} usage))
 
-          ^{:go/pos {:dot [218 12] :lparen [218 24] :name-pos [218 13] :rparen [218 77]}} (.WriteString ^{:go/pos {:dot [218 5] :name-pos [218 6] :x-pos [218 3]}} os/Stdout ^{:go/pos {:lparen [218 31] :rparen [218 76]}} (^{:go/pos {:name-pos [218 25]}} strip1 ^{:go/apos {2 [218 38]} :go/pos {:lbrack [218 37] :rbrack [218 39]}} (aget ^{:go/pos {:name-pos [218 32]}} files 0) ^{:go/acolon {2 [218 59] 4 [218 69]} :go/apos {2 [218 53] 3 [218 61] 4 [218 67] 5 [218 71]} :go/pos {:lbrace [218 52] :rbrace [218 75]}} (lit ^{:go/pos {:dot [218 44] :name-pos [218 45] :x-pos [218 42]}} js/Options :Module true :TS true)))))
-      ^{:go/pos {:case [219 2] :colon [219 25]}} (case ^{:go/apos {0 [219 7] 1 [219 16]}} ["lower" "dialect"]
-        ^{:go/pos {:lparen [220 12] :rparen [220 23]}} (^{:go/pos {:name-pos [220 3]}} lowerMain ^{:go/pos {:name-pos [220 13]}} verb ^{:go/pos {:name-pos [220 19]}} args))
-      ^{:go/pos {:case [221 2] :colon [221 25]}} (case ^{:go/apos {0 [221 7] 1 [221 14]}} ["run" "run-batch"]
-        ^{:go/pos {:lparen [222 10] :rparen [222 21]}} (^{:go/pos {:name-pos [222 3]}} runMain ^{:go/pos {:name-pos [222 11]}} verb ^{:go/pos {:name-pos [222 17]}} args))
-      ^{:go/pos {:case [223 2] :colon [223 13]}} (case ^{:go/apos {0 [223 7]}} ["js2g"]
-        ^{:go/pos {:lparen [224 11] :rparen [224 16]}} (^{:go/pos {:name-pos [224 3]}} js2gMain ^{:go/pos {:name-pos [224 12]}} args))
-      ^{:go/pos {:case [225 2] :colon [225 14]}} (case ^{:go/apos {0 [225 7]}} ["parse"]
-        ^{:go/pos {:if [226 3] :lbrace [226 17] :rbrace [228 3]}} (when ^{:go/apos {2 [226 14]} :go/pos {:op-pos [226 11]}} (== ^{:go/pos {:name-pos [226 6]}} list "")
-          ^{:go/pos {:lparen [227 9] :rparen [227 10]}} (^{:go/pos {:name-pos [227 4]}} usage))
+        (let [^{:go/pos {:tok-pos [187 12]}} (values ^{:go/pos {:name-pos [187 3]}} src ^{:go/pos {:name-pos [187 8]}} err) ^{:go/pos {:lparen [187 26] :rparen [187 35]}} (^{:go/pos {:dot [187 17] :name-pos [187 18] :x-pos [187 15]}} os/ReadFile ^{:go/apos {2 [187 33]} :go/pos {:lbrack [187 32] :rbrack [187 34]}} (aget ^{:go/pos {:name-pos [187 27]}} files 0))]
+          ^{:go/pos {:if [188 3] :lbrace [188 17] :rbrace [191 3]}} (when ^{:go/apos {2 [188 13]} :go/pos {:op-pos [188 10]}} (!= ^{:go/pos {:name-pos [188 6]}} err nil)
+            ^{:go/apos {2 [189 28]} :go/pos {:lparen [189 16] :rparen [189 39]}} (^{:go/pos {:dot [189 7] :name-pos [189 8] :x-pos [189 4]}} fmt/Fprintln ^{:go/pos {:dot [189 19] :name-pos [189 20] :x-pos [189 17]}} os/Stderr "jsi:" ^{:go/pos {:name-pos [189 36]}} err)
+            ^{:go/apos {1 [190 12]} :go/pos {:lparen [190 11] :rparen [190 13]}} (^{:go/pos {:dot [190 6] :name-pos [190 7] :x-pos [190 4]}} os/Exit 1))
 
-        (let [^{:go/pos {:name-pos [229 3] :tok-pos [229 5]}} w ^{:go/pos {:lparen [229 23] :rparen [229 33]}} (^{:go/pos {:dot [229 13] :name-pos [229 14] :x-pos [229 8]}} bufio/NewWriter ^{:go/pos {:dot [229 26] :name-pos [229 27] :x-pos [229 24]}} os/Stdout)]
-          ^{:go/pos {:defer [230 3]}} (defer ^{:go/pos {:dot [230 10] :lparen [230 16] :name-pos [230 11] :rparen [230 17]}} (.Flush ^{:go/pos {:name-pos [230 9]}} w))
-          ^{:go/pos {:lparen [231 8] :rparen [256 4]}} (^{:go/pos {:name-pos [231 3]}} batch ^{:go/pos {:name-pos [231 9]}} list ^{:go/pos {:func [231 15] :lbrace [231 43] :rbrace [256 3]}} (fn ^{:go/pos {:closing [231 41] :opening [231 19]}} [^{:tag ^{:go/pos {:name-pos [231 35]}} string :go/pos {:name-pos [231 20]}} goal ^{:tag ^{:go/pos {:name-pos [231 35]}} string :go/pos {:name-pos [231 26]}} in ^{:tag ^{:go/pos {:name-pos [231 35]}} string :go/pos {:name-pos [231 30]}} _ ^{:tag ^{:go/pos {:name-pos [231 35]}} string :go/pos {:name-pos [231 33]}} _]
-              (let [^{:go/pos {:tok-pos [232 13]}} (values ^{:go/pos {:name-pos [232 4]}} opts ^{:go/pos {:name-pos [232 10]}} ok) ^{:go/pos {:lparen [232 24] :rparen [232 29]}} (^{:go/pos {:name-pos [232 16]}} goalOpts ^{:go/pos {:name-pos [232 25]}} goal)]
-                ^{:go/pos {:if [233 4] :lbrace [233 11] :rbrace [236 4]}} (when ^{:go/pos {:op-pos [233 7]}} (not ^{:go/pos {:name-pos [233 8]}} ok)
-                  ^{:go/apos {2 [234 29]} :go/pos {:lparen [234 17] :rparen [234 50]}} (^{:go/pos {:dot [234 8] :name-pos [234 9] :x-pos [234 5]}} fmt/Fprintln ^{:go/pos {:dot [234 20] :name-pos [234 21] :x-pos [234 18]}} os/Stderr "jsi: bad goal" ^{:go/pos {:name-pos [234 46]}} goal)
-                  ^{:go/apos {1 [235 13]} :go/pos {:lparen [235 12] :rparen [235 14]}} (^{:go/pos {:dot [235 7] :name-pos [235 8] :x-pos [235 5]}} os/Exit 2))
+          ^{:go/pos {:if [192 3] :lbrace [192 15] :rbrace [195 3]}} (when ^{:go/pos {:name-pos [192 6]}} wgslGoal
+            ^{:go/pos {:dot [193 13] :lparen [193 25] :name-pos [193 14] :rparen [193 53]}} (.WriteString ^{:go/pos {:dot [193 6] :name-pos [193 7] :x-pos [193 4]}} os/Stdout ^{:go/pos {:lparen [193 34] :rparen [193 52]}} (^{:go/pos {:name-pos [193 26]}} wgslDump ^{:go/pos {:lparen [193 41] :rparen [193 45]}} (conv ^{:go/pos {:name-pos [193 35]}} string ^{:go/pos {:name-pos [193 42]}} src) ^{:go/pos {:name-pos [193 48]}} full))
+            ^{:go/pos {:return [194 4]}} (return))
 
-                (let [^{:go/pos {:tok-pos [237 13]}} (values ^{:go/pos {:name-pos [237 4]}} src ^{:go/pos {:name-pos [237 9]}} err) ^{:go/pos {:lparen [237 27] :rparen [237 30]}} (^{:go/pos {:dot [237 18] :name-pos [237 19] :x-pos [237 16]}} os/ReadFile ^{:go/pos {:name-pos [237 28]}} in)]
-                  ^{:go/pos {:if [238 4] :lbrace [238 18] :rbrace [241 4]}} (when ^{:go/apos {2 [238 14]} :go/pos {:op-pos [238 11]}} (!= ^{:go/pos {:name-pos [238 7]}} err nil)
-                    ^{:go/apos {2 [239 29]} :go/pos {:lparen [239 17] :rparen [239 40]}} (^{:go/pos {:dot [239 8] :name-pos [239 9] :x-pos [239 5]}} fmt/Fprintln ^{:go/pos {:dot [239 20] :name-pos [239 21] :x-pos [239 18]}} os/Stderr "jsi:" ^{:go/pos {:name-pos [239 37]}} err)
-                    ^{:go/apos {1 [240 13]} :go/pos {:lparen [240 12] :rparen [240 14]}} (^{:go/pos {:dot [240 7] :name-pos [240 8] :x-pos [240 5]}} os/Exit 1))
+          (let [^{:go/pos {:tok-pos [196 20]}} (values ^{:go/pos {:name-pos [196 3]}} prog ^{:go/pos {:name-pos [196 9]}} toks ^{:go/pos {:name-pos [196 15]}} perr) ^{:go/pos {:lparen [196 31] :rparen [196 46]}} (^{:go/pos {:dot [196 25] :name-pos [196 26] :x-pos [196 23]}} js/Parse ^{:go/pos {:lparen [196 38] :rparen [196 42]}} (conv ^{:go/pos {:name-pos [196 32]}} string ^{:go/pos {:name-pos [196 39]}} src) ^{:go/pos {:name-pos [196 45]}} o)]
+            ^{:go/pos {:dot [197 12] :lparen [197 24] :name-pos [197 13] :rparen [197 69]}} (.WriteString ^{:go/pos {:dot [197 5] :name-pos [197 6] :x-pos [197 3]}} os/Stdout ^{:go/pos {:lparen [197 32] :rparen [197 68]}} (^{:go/pos {:dot [197 27] :name-pos [197 28] :x-pos [197 25]}} js/Dump ^{:go/pos {:lparen [197 39] :rparen [197 43]}} (conv ^{:go/pos {:name-pos [197 33]}} string ^{:go/pos {:name-pos [197 40]}} src) ^{:go/pos {:name-pos [197 46]}} prog ^{:go/pos {:name-pos [197 52]}} toks ^{:go/pos {:name-pos [197 58]}} perr ^{:go/pos {:name-pos [197 64]}} full)))))
+      ^{:go/pos {:case [198 2] :colon [198 14]}} (case ^{:go/apos {0 [198 7]}} ["strip"]
+        (let [^{:go/pos {:name-pos [199 3] :tok-pos [199 10]}} strip1 ^{:go/pos {:func [199 13] :lbrace [199 53] :rbrace [217 3] :return [216 4]}} (fn ^{:tag ^{:go/pos {:name-pos [199 46]}} string :go/pos {:closing [199 44] :opening [199 17]}} [^{:tag ^{:go/pos {:name-pos [199 21]}} string :go/pos {:name-pos [199 18]}} in ^{:tag ^{:go/pos {:dot [199 36] :name-pos [199 37] :x-pos [199 34]}} js/Options :go/pos {:name-pos [199 29]}} opts]
+              (let [^{:go/pos {:tok-pos [200 13]}} (values ^{:go/pos {:name-pos [200 4]}} src ^{:go/pos {:name-pos [200 9]}} err) ^{:go/pos {:lparen [200 27] :rparen [200 30]}} (^{:go/pos {:dot [200 18] :name-pos [200 19] :x-pos [200 16]}} os/ReadFile ^{:go/pos {:name-pos [200 28]}} in)]
+                ^{:go/pos {:if [201 4] :lbrace [201 18] :rbrace [204 4]}} (when ^{:go/apos {2 [201 14]} :go/pos {:op-pos [201 11]}} (!= ^{:go/pos {:name-pos [201 7]}} err nil)
+                  ^{:go/apos {2 [202 29]} :go/pos {:lparen [202 17] :rparen [202 40]}} (^{:go/pos {:dot [202 8] :name-pos [202 9] :x-pos [202 5]}} fmt/Fprintln ^{:go/pos {:dot [202 20] :name-pos [202 21] :x-pos [202 18]}} os/Stderr "jsi:" ^{:go/pos {:name-pos [202 37]}} err)
+                  ^{:go/apos {1 [203 13]} :go/pos {:lparen [203 12] :rparen [203 14]}} (^{:go/pos {:dot [203 7] :name-pos [203 8] :x-pos [203 5]}} os/Exit 1))
 
-                  (let [^{:go/pos {:tok-pos [242 21]}} (values ^{:go/pos {:name-pos [242 4]}} prog ^{:go/pos {:name-pos [242 10]}} toks ^{:go/pos {:name-pos [242 16]}} perr) ^{:go/pos {:lparen [242 32] :rparen [242 50]}} (^{:go/pos {:dot [242 26] :name-pos [242 27] :x-pos [242 24]}} js/Parse ^{:go/pos {:lparen [242 39] :rparen [242 43]}} (conv ^{:go/pos {:name-pos [242 33]}} string ^{:go/pos {:name-pos [242 40]}} src) ^{:go/pos {:name-pos [242 46]}} opts)]
-                    ^{:go/pos {:if [243 4] :lbrace [243 19] :rbrace [250 4]}} (when ^{:go/apos {2 [243 15]} :go/pos {:op-pos [243 12]}} (== ^{:go/pos {:name-pos [243 7]}} perr nil)
-                      (let [^{:tag ^{:go/pos {:dot [244 19] :name-pos [244 20] :x-pos [244 12]}} strings/Builder :go/pos {:name-pos [244 9] :tok-pos [244 5]}} sb (zero ^{:go/pos {:dot [244 19] :name-pos [244 20] :x-pos [244 12]}} strings/Builder)]
-                        ^{:go/pos {:lparen [245 13] :rparen [245 84]}} (^{:go/pos {:dot [245 7] :name-pos [245 8] :x-pos [245 5]}} js/Layer ^{:go/pos {:lparen [245 20] :rparen [245 24]}} (conv ^{:go/pos {:name-pos [245 14]}} string ^{:go/pos {:name-pos [245 21]}} src) ^{:go/pos {:name-pos [245 27]}} prog ^{:go/pos {:name-pos [245 33]}} toks ^{:go/pos {:func [245 39] :lbrace [245 60] :rbrace [245 83]}} (fn ^{:go/pos {:closing [245 58] :opening [245 43]}} [^{:tag ^{:go/pos {:name-pos [245 52]}} string :go/pos {:name-pos [245 44]}} _ ^{:tag ^{:go/pos {:name-pos [245 52]}} string :go/pos {:name-pos [245 47]}} text] ^{:go/pos {:dot [245 64] :lparen [245 76] :name-pos [245 65] :rparen [245 81]}} (.WriteString ^{:go/pos {:name-pos [245 62]}} sb ^{:go/pos {:name-pos [245 77]}} text)))
-                        ^{:go/pos {:if [246 5] :lbrace [246 35] :rbrace [249 5]}} (when ^{:go/pos {:op-pos [246 20]}} (!= ^{:go/pos {:dot [246 10] :lparen [246 17] :name-pos [246 11] :rparen [246 18]}} (.String ^{:go/pos {:name-pos [246 8]}} sb) ^{:go/pos {:lparen [246 29] :rparen [246 33]}} (conv ^{:go/pos {:name-pos [246 23]}} string ^{:go/pos {:name-pos [246 30]}} src))
-                          ^{:go/apos {2 [247 21]} :go/pos {:lparen [247 17] :rparen [247 48]}} (^{:go/pos {:dot [247 9] :name-pos [247 10] :x-pos [247 6]}} fmt/Fprintf ^{:go/pos {:name-pos [247 18]}} w "%s\t%s\tlayer\n" ^{:go/pos {:name-pos [247 40]}} in ^{:go/pos {:name-pos [247 44]}} goal)
-                          ^{:go/pos {:return [248 6]}} (return))))
+                (let [^{:go/pos {:tok-pos [205 21]}} (values ^{:go/pos {:name-pos [205 4]}} prog ^{:go/pos {:name-pos [205 10]}} toks ^{:go/pos {:name-pos [205 16]}} perr) ^{:go/pos {:lparen [205 32] :rparen [205 50]}} (^{:go/pos {:dot [205 26] :name-pos [205 27] :x-pos [205 24]}} js/Parse ^{:go/pos {:lparen [205 39] :rparen [205 43]}} (conv ^{:go/pos {:name-pos [205 33]}} string ^{:go/pos {:name-pos [205 40]}} src) ^{:go/pos {:name-pos [205 46]}} opts)]
+                  ^{:go/pos {:if [206 4] :lbrace [206 19] :rbrace [215 4]}} (when ^{:go/apos {2 [206 15]} :go/pos {:op-pos [206 12]}} (== ^{:go/pos {:name-pos [206 7]}} perr nil)
+                    ^{:go/pos {:lparen [214 6] :rparen [214 7]}} (^{:go/pos {:func [207 5] :lbrace [207 12] :rbrace [214 5]}} (fn ^{:go/pos {:closing [207 10] :opening [207 9]}} []
+                        ^{:go/pos {:defer [208 6]}} (defer ^{:go/pos {:lparen [212 7] :rparen [212 8]}} (^{:go/pos {:func [208 12] :lbrace [208 19] :rbrace [212 6]}} (fn ^{:go/pos {:closing [208 17] :opening [208 16]}} []
+                              ^{:go/pos {:if [209 7] :lbrace [209 35] :rbrace [211 7]}} (when [^{:go/pos {:name-pos [209 10] :tok-pos [209 12]}} r ^{:go/pos {:lparen [209 22] :rparen [209 23]}} (^{:go/pos {:name-pos [209 15]}} recover)] ^{:go/apos {2 [209 31]} :go/pos {:op-pos [209 28]}} (!= ^{:go/pos {:name-pos [209 26]}} r nil)
+                                ^{:go/pos {:tok-pos [210 19]}} (set! (values ^{:go/pos {:name-pos [210 8]}} prog ^{:go/pos {:name-pos [210 14]}} perr) ^{:go/apos {1 [210 21]}} (values nil ^{:go/pos {:op-pos [210 26]}} (addr ^{:go/acolon {2 [210 40] 4 [210 59]} :go/apos {2 [210 36] 3 [210 42] 4 [210 56]} :go/pos {:lbrace [210 35] :rbrace [210 74]}} (lit ^{:go/pos {:dot [210 29] :name-pos [210 30] :x-pos [210 27]}} js/Error :Ctor "StripCrash" :Msg ^{:go/pos {:lparen [210 71] :rparen [210 73]}} (^{:go/pos {:dot [210 64] :name-pos [210 65] :x-pos [210 61]}} fmt/Sprint ^{:go/pos {:name-pos [210 72]}} r)))))))))
 
 
-                    ^{:go/pos {:else-lbrace [253 11] :else-rbrace [255 4] :if [251 4] :lbrace [251 19] :rbrace [253 4]}} (if ^{:go/apos {2 [251 15]} :go/pos {:op-pos [251 12]}} (!= ^{:go/pos {:name-pos [251 7]}} perr nil)
-                      ^{:go/apos {2 [252 20]} :go/pos {:lparen [252 16] :rparen [252 107]}} (^{:go/pos {:dot [252 8] :name-pos [252 9] :x-pos [252 5]}} fmt/Fprintf ^{:go/pos {:name-pos [252 17]}} w "%s\t%s\terror\t%s\t%s\n" ^{:go/pos {:name-pos [252 47]}} in ^{:go/pos {:name-pos [252 51]}} goal ^{:go/pos {:dot [252 61] :name-pos [252 62]}} (.-Ctor ^{:go/pos {:name-pos [252 57]}} perr) ^{:go/apos {2 [252 97] 3 [252 103]} :go/pos {:lparen [252 86] :rparen [252 106]}} (^{:go/pos {:dot [252 75] :name-pos [252 76] :x-pos [252 68]}} strings/ReplaceAll ^{:go/pos {:dot [252 91] :name-pos [252 92]}} (.-Msg ^{:go/pos {:name-pos [252 87]}} perr) "\n" " "))
-
-                      ^{:go/apos {2 [254 20]} :go/pos {:lparen [254 16] :rparen [254 44]}} (^{:go/pos {:dot [254 8] :name-pos [254 9] :x-pos [254 5]}} fmt/Fprintf ^{:go/pos {:name-pos [254 17]}} w "%s\t%s\tok\n" ^{:go/pos {:name-pos [254 36]}} in ^{:go/pos {:name-pos [254 40]}} goal)))))))))
+                        ^{:go/pos {:tok-pos [213 17]}} (set! (values ^{:go/pos {:name-pos [213 6]}} prog ^{:go/pos {:name-pos [213 12]}} perr) ^{:go/pos {:lparen [213 27] :rparen [213 32]}} (^{:go/pos {:dot [213 21] :name-pos [213 22] :x-pos [213 19]}} js/Strip ^{:go/pos {:name-pos [213 28]}} prog)))))
 
 
-      ^{:go/pos {:case [257 2] :colon [257 13]}} (case ^{:go/apos {0 [257 7]}} ["page"]
-        ^{:go/pos {:lparen [258 11] :rparen [258 16]}} (^{:go/pos {:name-pos [258 3]}} pageMain ^{:go/pos {:name-pos [258 12]}} args))
-      ^{:go/pos {:case [259 2] :colon [259 18]}} (case ^{:go/apos {0 [259 7]}} ["selfcheck"]
-        ^{:go/pos {:lparen [260 12] :rparen [260 18]}} (^{:go/pos {:name-pos [260 3]}} selfcheck ^{:go/pos {:name-pos [260 13]}} files))
-      ^{:go/pos {:case [261 2] :colon [261 9]}} (default
-        ^{:go/pos {:lparen [262 8] :rparen [262 9]}} (^{:go/pos {:name-pos [262 3]}} usage)))))
+                  ^{:go/apos {5 [216 50]} :go/pos {:lparen [216 18] :rparen [216 55]}} (^{:go/pos {:dot [216 13] :name-pos [216 14] :x-pos [216 11]}} js/Dump ^{:go/pos {:lparen [216 25] :rparen [216 29]}} (conv ^{:go/pos {:name-pos [216 19]}} string ^{:go/pos {:name-pos [216 26]}} src) ^{:go/pos {:name-pos [216 32]}} prog ^{:go/pos {:name-pos [216 38]}} toks ^{:go/pos {:name-pos [216 44]}} perr false))))]
+
+          ^{:go/pos {:if [218 3] :lbrace [218 17] :rbrace [231 3]}} (when ^{:go/apos {2 [218 14]} :go/pos {:op-pos [218 11]}} (!= ^{:go/pos {:name-pos [218 6]}} list "")
+            ^{:go/pos {:lparen [219 9] :rparen [229 5]}} (^{:go/pos {:name-pos [219 4]}} batch ^{:go/pos {:name-pos [219 10]}} list ^{:go/pos {:func [219 16] :lbrace [219 46] :rbrace [229 4]}} (fn ^{:go/pos {:closing [219 44] :opening [219 20]}} [^{:tag ^{:go/pos {:name-pos [219 38]}} string :go/pos {:name-pos [219 21]}} goal ^{:tag ^{:go/pos {:name-pos [219 38]}} string :go/pos {:name-pos [219 27]}} in ^{:tag ^{:go/pos {:name-pos [219 38]}} string :go/pos {:name-pos [219 31]}} out ^{:tag ^{:go/pos {:name-pos [219 38]}} string :go/pos {:name-pos [219 36]}} _]
+                (let [^{:go/pos {:tok-pos [220 14]}} (values ^{:go/pos {:name-pos [220 5]}} opts ^{:go/pos {:name-pos [220 11]}} ok) ^{:go/pos {:lparen [220 25] :rparen [220 30]}} (^{:go/pos {:name-pos [220 17]}} goalOpts ^{:go/pos {:name-pos [220 26]}} goal)]
+                  ^{:go/pos {:if [221 5] :lbrace [221 49] :rbrace [224 5]}} (when ^{:go/ops [[221 12] [221 24] [221 36]] :go/pos {:op-pos [221 36]}} (or ^{:go/pos {:op-pos [221 8]}} (not ^{:go/pos {:name-pos [221 9]}} ok) ^{:go/pos {:op-pos [221 15]}} (not ^{:go/pos {:dot [221 20] :name-pos [221 21]}} (.-TS ^{:go/pos {:name-pos [221 16]}} opts)) ^{:go/pos {:dot [221 31] :name-pos [221 32]}} (.-DTS ^{:go/pos {:name-pos [221 27]}} opts) ^{:go/apos {2 [221 46]} :go/pos {:op-pos [221 43]}} (== ^{:go/pos {:name-pos [221 39]}} out ""))
+                    ^{:go/apos {2 [222 30]} :go/pos {:lparen [222 18] :rparen [222 65]}} (^{:go/pos {:dot [222 9] :name-pos [222 10] :x-pos [222 6]}} fmt/Fprintln ^{:go/pos {:dot [222 21] :name-pos [222 22] :x-pos [222 19]}} os/Stderr "jsi: bad strip batch line for" ^{:go/pos {:name-pos [222 63]}} in)
+                    ^{:go/apos {1 [223 14]} :go/pos {:lparen [223 13] :rparen [223 15]}} (^{:go/pos {:dot [223 8] :name-pos [223 9] :x-pos [223 6]}} os/Exit 2))
+
+                  ^{:go/pos {:if [225 5] :lbrace [225 76] :rbrace [228 5]}} (when [^{:go/pos {:name-pos [225 8] :tok-pos [225 12]}} err ^{:go/apos {3 [225 59]} :go/pos {:lparen [225 27] :rparen [225 62]}} (^{:go/pos {:dot [225 17] :name-pos [225 18] :x-pos [225 15]}} os/WriteFile ^{:go/pos {:name-pos [225 28]}} out ^{:go/pos {:lparen [225 39] :rparen [225 56]}} (conv ^{:go/pos {:lbrack [225 33]}} (slice ^{:go/pos {:name-pos [225 35]}} byte) ^{:go/pos {:lparen [225 46] :rparen [225 55]}} (^{:go/pos {:name-pos [225 40]}} strip1 ^{:go/pos {:name-pos [225 47]}} in ^{:go/pos {:name-pos [225 51]}} opts)) 420)] ^{:go/apos {2 [225 72]} :go/pos {:op-pos [225 69]}} (!= ^{:go/pos {:name-pos [225 65]}} err nil)
+                    ^{:go/apos {2 [226 30]} :go/pos {:lparen [226 18] :rparen [226 41]}} (^{:go/pos {:dot [226 9] :name-pos [226 10] :x-pos [226 6]}} fmt/Fprintln ^{:go/pos {:dot [226 21] :name-pos [226 22] :x-pos [226 19]}} os/Stderr "jsi:" ^{:go/pos {:name-pos [226 38]}} err)
+                    ^{:go/apos {1 [227 14]} :go/pos {:lparen [227 13] :rparen [227 15]}} (^{:go/pos {:dot [227 8] :name-pos [227 9] :x-pos [227 6]}} os/Exit 1)))))
+
+
+            ^{:go/pos {:return [230 4]}} (return))
+
+          ^{:go/pos {:if [232 3] :lbrace [232 22] :rbrace [234 3]}} (when ^{:go/apos {2 [232 20]} :go/pos {:op-pos [232 17]}} (!= ^{:go/pos {:lparen [232 9] :rparen [232 15]}} (^{:go/pos {:name-pos [232 6]}} len ^{:go/pos {:name-pos [232 10]}} files) 1)
+            ^{:go/pos {:lparen [233 9] :rparen [233 10]}} (^{:go/pos {:name-pos [233 4]}} usage))
+
+          ^{:go/pos {:dot [235 12] :lparen [235 24] :name-pos [235 13] :rparen [235 77]}} (.WriteString ^{:go/pos {:dot [235 5] :name-pos [235 6] :x-pos [235 3]}} os/Stdout ^{:go/pos {:lparen [235 31] :rparen [235 76]}} (^{:go/pos {:name-pos [235 25]}} strip1 ^{:go/apos {2 [235 38]} :go/pos {:lbrack [235 37] :rbrack [235 39]}} (aget ^{:go/pos {:name-pos [235 32]}} files 0) ^{:go/acolon {2 [235 59] 4 [235 69]} :go/apos {2 [235 53] 3 [235 61] 4 [235 67] 5 [235 71]} :go/pos {:lbrace [235 52] :rbrace [235 75]}} (lit ^{:go/pos {:dot [235 44] :name-pos [235 45] :x-pos [235 42]}} js/Options :Module true :TS true)))))
+      ^{:go/pos {:case [236 2] :colon [236 25]}} (case ^{:go/apos {0 [236 7] 1 [236 16]}} ["lower" "dialect"]
+        ^{:go/pos {:lparen [237 12] :rparen [237 23]}} (^{:go/pos {:name-pos [237 3]}} lowerMain ^{:go/pos {:name-pos [237 13]}} verb ^{:go/pos {:name-pos [237 19]}} args))
+      ^{:go/pos {:case [238 2] :colon [238 25]}} (case ^{:go/apos {0 [238 7] 1 [238 14]}} ["run" "run-batch"]
+        ^{:go/pos {:lparen [239 10] :rparen [239 21]}} (^{:go/pos {:name-pos [239 3]}} runMain ^{:go/pos {:name-pos [239 11]}} verb ^{:go/pos {:name-pos [239 17]}} args))
+      ^{:go/pos {:case [240 2] :colon [240 13]}} (case ^{:go/apos {0 [240 7]}} ["js2g"]
+        ^{:go/pos {:lparen [241 11] :rparen [241 16]}} (^{:go/pos {:name-pos [241 3]}} js2gMain ^{:go/pos {:name-pos [241 12]}} args))
+      ^{:go/pos {:case [242 2] :colon [242 14]}} (case ^{:go/apos {0 [242 7]}} ["parse"]
+        ^{:go/pos {:if [243 3] :lbrace [243 17] :rbrace [245 3]}} (when ^{:go/apos {2 [243 14]} :go/pos {:op-pos [243 11]}} (== ^{:go/pos {:name-pos [243 6]}} list "")
+          ^{:go/pos {:lparen [244 9] :rparen [244 10]}} (^{:go/pos {:name-pos [244 4]}} usage))
+
+        (let [^{:go/pos {:name-pos [246 3] :tok-pos [246 5]}} w ^{:go/pos {:lparen [246 23] :rparen [246 33]}} (^{:go/pos {:dot [246 13] :name-pos [246 14] :x-pos [246 8]}} bufio/NewWriter ^{:go/pos {:dot [246 26] :name-pos [246 27] :x-pos [246 24]}} os/Stdout)]
+          ^{:go/pos {:defer [247 3]}} (defer ^{:go/pos {:dot [247 10] :lparen [247 16] :name-pos [247 11] :rparen [247 17]}} (.Flush ^{:go/pos {:name-pos [247 9]}} w))
+          ^{:go/pos {:lparen [248 8] :rparen [279 4]}} (^{:go/pos {:name-pos [248 3]}} batch ^{:go/pos {:name-pos [248 9]}} list ^{:go/pos {:func [248 15] :lbrace [248 43] :rbrace [279 3]}} (fn ^{:go/pos {:closing [248 41] :opening [248 19]}} [^{:tag ^{:go/pos {:name-pos [248 35]}} string :go/pos {:name-pos [248 20]}} goal ^{:tag ^{:go/pos {:name-pos [248 35]}} string :go/pos {:name-pos [248 26]}} in ^{:tag ^{:go/pos {:name-pos [248 35]}} string :go/pos {:name-pos [248 30]}} _ ^{:tag ^{:go/pos {:name-pos [248 35]}} string :go/pos {:name-pos [248 33]}} _]
+              (let [^{:go/pos {:tok-pos [249 13]}} (values ^{:go/pos {:name-pos [249 4]}} opts ^{:go/pos {:name-pos [249 10]}} ok) ^{:go/pos {:lparen [249 24] :rparen [249 29]}} (^{:go/pos {:name-pos [249 16]}} goalOpts ^{:go/pos {:name-pos [249 25]}} goal)]
+                ^{:go/pos {:if [250 4] :lbrace [250 11] :rbrace [253 4]}} (when ^{:go/pos {:op-pos [250 7]}} (not ^{:go/pos {:name-pos [250 8]}} ok)
+                  ^{:go/apos {2 [251 29]} :go/pos {:lparen [251 17] :rparen [251 50]}} (^{:go/pos {:dot [251 8] :name-pos [251 9] :x-pos [251 5]}} fmt/Fprintln ^{:go/pos {:dot [251 20] :name-pos [251 21] :x-pos [251 18]}} os/Stderr "jsi: bad goal" ^{:go/pos {:name-pos [251 46]}} goal)
+                  ^{:go/apos {1 [252 13]} :go/pos {:lparen [252 12] :rparen [252 14]}} (^{:go/pos {:dot [252 7] :name-pos [252 8] :x-pos [252 5]}} os/Exit 2))
+
+                (let [^{:go/pos {:tok-pos [254 13]}} (values ^{:go/pos {:name-pos [254 4]}} src ^{:go/pos {:name-pos [254 9]}} err) ^{:go/pos {:lparen [254 27] :rparen [254 30]}} (^{:go/pos {:dot [254 18] :name-pos [254 19] :x-pos [254 16]}} os/ReadFile ^{:go/pos {:name-pos [254 28]}} in)]
+                  ^{:go/pos {:if [255 4] :lbrace [255 18] :rbrace [258 4]}} (when ^{:go/apos {2 [255 14]} :go/pos {:op-pos [255 11]}} (!= ^{:go/pos {:name-pos [255 7]}} err nil)
+                    ^{:go/apos {2 [256 29]} :go/pos {:lparen [256 17] :rparen [256 40]}} (^{:go/pos {:dot [256 8] :name-pos [256 9] :x-pos [256 5]}} fmt/Fprintln ^{:go/pos {:dot [256 20] :name-pos [256 21] :x-pos [256 18]}} os/Stderr "jsi:" ^{:go/pos {:name-pos [256 37]}} err)
+                    ^{:go/apos {1 [257 13]} :go/pos {:lparen [257 12] :rparen [257 14]}} (^{:go/pos {:dot [257 7] :name-pos [257 8] :x-pos [257 5]}} os/Exit 1))
+
+                  (let [^{:go/pos {:tok-pos [259 21]}} (values ^{:go/pos {:name-pos [259 4]}} prog ^{:go/pos {:name-pos [259 10]}} toks ^{:go/pos {:name-pos [259 16]}} perr) ^{:go/pos {:lparen [259 32] :rparen [259 50]}} (^{:go/pos {:dot [259 26] :name-pos [259 27] :x-pos [259 24]}} js/Parse ^{:go/pos {:lparen [259 39] :rparen [259 43]}} (conv ^{:go/pos {:name-pos [259 33]}} string ^{:go/pos {:name-pos [259 40]}} src) ^{:go/pos {:name-pos [259 46]}} opts)]
+                    ^{:go/pos {:if [260 4] :lbrace [260 19] :rbrace [270 4]}} (when ^{:go/apos {2 [260 15]} :go/pos {:op-pos [260 12]}} (== ^{:go/pos {:name-pos [260 7]}} perr nil)
+                      (let [^{:tag ^{:go/pos {:dot [261 19] :name-pos [261 20] :x-pos [261 12]}} strings/Builder :go/pos {:name-pos [261 9] :tok-pos [261 5]}} sb (zero ^{:go/pos {:dot [261 19] :name-pos [261 20] :x-pos [261 12]}} strings/Builder)]
+                        ^{:go/pos {:lparen [262 13] :rparen [264 6]}} (^{:go/pos {:dot [262 7] :name-pos [262 8] :x-pos [262 5]}} js/Layer ^{:go/pos {:lparen [262 20] :rparen [262 24]}} (conv ^{:go/pos {:name-pos [262 14]}} string ^{:go/pos {:name-pos [262 21]}} src) ^{:go/pos {:name-pos [262 27]}} prog ^{:go/pos {:name-pos [262 33]}} toks ^{:go/pos {:func [262 39] :lbrace [262 60] :rbrace [264 5]}} (fn ^{:go/pos {:closing [262 58] :opening [262 43]}} [^{:tag ^{:go/pos {:name-pos [262 52]}} string :go/pos {:name-pos [262 44]}} _ ^{:tag ^{:go/pos {:name-pos [262 52]}} string :go/pos {:name-pos [262 47]}} text]
+                            ^{:go/pos {:dot [263 8] :lparen [263 20] :name-pos [263 9] :rparen [263 25]}} (.WriteString ^{:go/pos {:name-pos [263 6]}} sb ^{:go/pos {:name-pos [263 21]}} text)))
+
+                        ^{:go/pos {:if [265 5] :lbrace [265 35] :rbrace [269 5]}} (when ^{:go/pos {:op-pos [265 20]}} (!= ^{:go/pos {:dot [265 10] :lparen [265 17] :name-pos [265 11] :rparen [265 18]}} (.String ^{:go/pos {:name-pos [265 8]}} sb) ^{:go/pos {:lparen [265 29] :rparen [265 33]}} (conv ^{:go/pos {:name-pos [265 23]}} string ^{:go/pos {:name-pos [265 30]}} src))
+                          ^{:go/apos {2 [266 21]} :go/atext {2 "`%s\t%s\tlayer\n`"} :go/pos {:lparen [266 17] :rparen [267 12]}} (^{:go/pos {:dot [266 9] :name-pos [266 10] :x-pos [266 6]}} fmt/Fprintf ^{:go/pos {:name-pos [266 18]}} w "%s\t%s\tlayer\n"
+                            ^{:go/pos {:name-pos [267 4]}} in ^{:go/pos {:name-pos [267 8]}} goal)
+                          ^{:go/pos {:return [268 6]}} (return))))
+
+
+                    ^{:go/pos {:else-lbrace [275 11] :else-rbrace [278 4] :if [271 4] :lbrace [271 19] :rbrace [275 4]}} (if ^{:go/apos {2 [271 15]} :go/pos {:op-pos [271 12]}} (!= ^{:go/pos {:name-pos [271 7]}} perr nil)
+                      ^{:go/apos {2 [272 20]} :go/atext {2 "`%s\t%s\terror\t%s\t%s\n`"} :go/pos {:lparen [272 16] :rparen [274 8]}} (^{:go/pos {:dot [272 8] :name-pos [272 9] :x-pos [272 5]}} fmt/Fprintf ^{:go/pos {:name-pos [272 17]}} w "%s\t%s\terror\t%s\t%s\n"
+                        ^{:go/pos {:name-pos [273 4]}} in ^{:go/pos {:name-pos [273 8]}} goal ^{:go/pos {:dot [273 18] :name-pos [273 19]}} (.-Ctor ^{:go/pos {:name-pos [273 14]}} perr) ^{:go/apos {2 [273 54] 3 [274 4]} :go/atext {2 "`\n`"} :go/pos {:lparen [273 43] :rparen [274 7]}} (^{:go/pos {:dot [273 32] :name-pos [273 33] :x-pos [273 25]}} strings/ReplaceAll ^{:go/pos {:dot [273 48] :name-pos [273 49]}} (.-Msg ^{:go/pos {:name-pos [273 44]}} perr) "\n"
+                          " "))
+
+                      ^{:go/apos {2 [276 20]} :go/atext {2 "`%s\t%s\tok\n`"} :go/pos {:lparen [276 16] :rparen [277 12]}} (^{:go/pos {:dot [276 8] :name-pos [276 9] :x-pos [276 5]}} fmt/Fprintf ^{:go/pos {:name-pos [276 17]}} w "%s\t%s\tok\n"
+                        ^{:go/pos {:name-pos [277 4]}} in ^{:go/pos {:name-pos [277 8]}} goal)))))))))
+
+
+      ^{:go/pos {:case [280 2] :colon [280 13]}} (case ^{:go/apos {0 [280 7]}} ["page"]
+        ^{:go/pos {:lparen [281 11] :rparen [281 16]}} (^{:go/pos {:name-pos [281 3]}} pageMain ^{:go/pos {:name-pos [281 12]}} args))
+      ^{:go/pos {:case [282 2] :colon [282 18]}} (case ^{:go/apos {0 [282 7]}} ["selfcheck"]
+        ^{:go/pos {:lparen [283 12] :rparen [283 18]}} (^{:go/pos {:name-pos [283 3]}} selfcheck ^{:go/pos {:name-pos [283 13]}} files))
+      ^{:go/pos {:case [284 2] :colon [284 9]}} (default
+        ^{:go/pos {:lparen [285 8] :rparen [285 9]}} (^{:go/pos {:name-pos [285 3]}} usage)))))
