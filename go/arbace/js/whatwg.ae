@@ -4,11 +4,12 @@
 (go/package whatwg
   :path "arbace/js/whatwg"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["kdf.go" "natives.go" "whatwg.go"]
-  :embed-files [["00-base.ts" "59292b716beb4b1a32f611d3cda4cae84afe9afe95d3b5ba822bf80d4cbf1f5f"] ["01-dom.ts" "667999fbd1c28bad7c77a6153e8ad032ac3fa7bad5f933878a31e21ebcc4d36a"] ["03-streams.ts" "fb3fc1f317c8c484d77df6d0f2f286725147576869eae11bd0ceece6abdd3e5b"] ["04-encoding.ts" "fd0aa8cadb90b1c4d8fe978b68afc7ccf4893ab0986dcc5d34992fa576bdcb13"] ["05-blob.ts" "0c301d4659c83069070552582cee7e34c332f9a0cc4b1e7d33f42ecf27f8c755"] ["06-clone.ts" "c45ab061e95603acbd2d37c92c7e84a11f1e50c1d7ba7d2b530230ff9e1e3eb9"] ["07-url.ts" "88369236dc5a2aa4353b52d9317007e8569ee644b83782f3adddea9ef289e33c"] ["08-fetch.ts" "7ed00a96512f325e57ebb1201e831d347a0f8ff28ec01a8b6dbc2dde574b0469"] ["09-urlpattern.ts" "7504f08d45b55d2e3adebe393795bb8595c8e0581e6fc66f376ff363d47e2658"] ["10-crypto.ts" "329645d273e4d86078e57fb96832de00c61eaf03446382323612f617107144d3"] ["11-broadcast.ts" "648dcf011c09f44618a754ea4cf09275a3f393f487921e924985e7b8e87a0a9a"] ["99-install.ts" "d50a4e1170c7816846b485ff9407c157c2d9f6703bdd2ba4752255b24e2d02ce"]]
+  :files ["encoding.go" "kdf.go" "natives.go" "whatwg.go"]
+  :embed-files [["00-base.ts" "890285c6d40b9f897538cfd2246ab0ddff8daf8d4a870ba418edee9515a2ddb5"] ["01-dom.ts" "667999fbd1c28bad7c77a6153e8ad032ac3fa7bad5f933878a31e21ebcc4d36a"] ["03-streams.ts" "fb3fc1f317c8c484d77df6d0f2f286725147576869eae11bd0ceece6abdd3e5b"] ["04-encoding.ts" "d1912dca921677b291091897b4b1e4cd2af7f72e024adaf19210861337967674"] ["05-blob.ts" "0c301d4659c83069070552582cee7e34c332f9a0cc4b1e7d33f42ecf27f8c755"] ["06-clone.ts" "c45ab061e95603acbd2d37c92c7e84a11f1e50c1d7ba7d2b530230ff9e1e3eb9"] ["07-url.ts" "88369236dc5a2aa4353b52d9317007e8569ee644b83782f3adddea9ef289e33c"] ["08-fetch.ts" "7ed00a96512f325e57ebb1201e831d347a0f8ff28ec01a8b6dbc2dde574b0469"] ["09-urlpattern.ts" "7504f08d45b55d2e3adebe393795bb8595c8e0581e6fc66f376ff363d47e2658"] ["10-crypto.ts" "329645d273e4d86078e57fb96832de00c61eaf03446382323612f617107144d3"] ["11-broadcast.ts" "8a6c3efcc07bc2bdbaa06df065447da578a23033a638fcbe9c8cd0cab908ca3e"] ["99-install.ts" "d50a4e1170c7816846b485ff9407c157c2d9f6703bdd2ba4752255b24e2d02ce"] ["encoding-indexes.txt" "1e737f5be86c8a3e43c9313562187d65d82decf2def282bd12005560026c4574"]]
   :init-order [blake2bIV blake2bSigma kwIV errTrailing]
   :positions :full)
 
+(load "whatwg/encoding")
 (load "whatwg/kdf")
 (load "whatwg/natives")
 (load "whatwg/whatwg")

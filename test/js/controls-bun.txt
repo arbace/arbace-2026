@@ -214,3 +214,10 @@ _control/other-glob-dots-unchecked own/bun-other layer-replace bun/glob.ts dotBy
 _control/other-path-parse-dotdot own/bun-other layer-replace node/path.ts if%20(startDot%20===%20-1%20|| if%20(true%20||%20startDot%20===%20-1%20||
 _control/other-process-proto own/bun-other layer-replace node/events.ts Object.setPrototypeOf(proc,%20own); void%200;
 _check/other-self own/bun-other self
+# JS11.4 (the encodings, test/js/own/bun-encoding): encoding-no-restore, the Encoding standard's decoders with the bytes a handler
+# restores dropped (the WHATWG classes' deliberate fault decoder-no-restore: an ASCII byte after a lead byte lost);
+# string-decoder-three-byte-short, node:string_decoder counting a three-byte UTF-8 lead as two (a cut character decoded early):
+# must fail
+_control/encoding-no-restore own/bun-encoding fault decoder-no-restore
+_control/string-decoder-three-byte-short own/bun-encoding layer-replace node/string_decoder.ts else%20if%20((data[i]%20&%200xf0)%20===%200xe0)%20st.missing%20=%203; else%20if%20((data[i]%20&%200xf0)%20===%200xe0)%20st.missing%20=%202;
+_check/encoding-self own/bun-encoding self

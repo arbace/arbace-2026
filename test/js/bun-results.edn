@@ -42,6 +42,7 @@
 ["own/bun-conditions" :pass ""]
 ["own/bun-crypto-kdf" :pass ""]
 ["own/bun-crypto-keys" :pass ""]
+["own/bun-encoding" :pass ""]
 ["own/bun-ext-order" :pass ""]
 ["own/bun-gc" :pass ""]
 ["own/bun-import-meta" :pass ""]

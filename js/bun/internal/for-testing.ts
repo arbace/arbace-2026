@@ -4,6 +4,7 @@
 // (no ASAN build, a release build). The hooks that read a native allocator's or a socket library's counters have no
 // counterpart here and refuse by name when called. Arbace's own, from the tests' statements.
 import { highlightJavaScript, highlightJavaScriptRedacted } from "arbace:layer/bun/highlight";
+import un from "arbace:native/util";
 
 function notProvided(name: string): any {
   const f = function (..._args: any[]): never {
@@ -22,6 +23,14 @@ export function isASANEnabled(): boolean {
 export const crash_handler = {
   getFeatureData() {
     return { is_canary: false };
+  },
+};
+
+// jscInternals.isUTF16String(s): whether the string is held in two bytes a code unit (harness.ts's String.prototype.isUTF16;
+// JS11.4's encoding: node_util.go's isOneByte, false for a non-string)
+export const jscInternals = {
+  isUTF16String(s: any): boolean {
+    return typeof s === "string" && !un.isOneByte(s);
   },
 };
 
@@ -231,6 +240,7 @@ export { highlightJavaScript, highlightJavaScriptRedacted };
 export default {
   isASANEnabled,
   crash_handler,
+  jscInternals,
   escapeRegExp,
   escapeRegExpForPackageNameMatching,
   xxHash3ForTesting,
