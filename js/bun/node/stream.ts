@@ -974,11 +974,12 @@ function nop(): void {}
 
 WP.write = function (chunk: any, encoding?: any, cb?: any) {
   const state = this._writableState;
+  // an object-mode write given no encoding passes none on (JS11.4d: Node 26 and Bun, a Uint8Array in object mode)
   if (typeof encoding === "function") {
     cb = encoding;
-    encoding = state.defaultEncoding;
+    encoding = state.objectMode ? undefined : state.defaultEncoding;
   } else {
-    if (!encoding) encoding = state.defaultEncoding;
+    if (!encoding) encoding = state.objectMode ? undefined : state.defaultEncoding;
     else if (encoding !== "buffer" && !Buffer.isEncoding(encoding)) {
       throw nodeError(TypeError, "ERR_UNKNOWN_ENCODING", "Unknown encoding: " + encoding);
     }

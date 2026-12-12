@@ -145,7 +145,12 @@
 
 (defn- class-of [classes [id result reason]]
   (or (some (fn [c] (when (some #{id} (:ids c)) (:id c))) classes)
-      (some (fn [c] (when (some #(re-find (re-pattern %) (str reason)) (:match c)) (:id c))) classes)))
+      ;; (JSS80 (a), the user 2026-12-12: a class's :programs, when it has them, restrict its :match to those rows, as bin/reap's
+      ;; classify does; a listed row that fails for another reason is not the class's)
+      (some (fn [c] (when (and (or (nil? (:programs c)) (some #{id} (:programs c)))
+                               (some #(re-find (re-pattern %) (str reason)) (:match c)))
+                      (:id c)))
+            classes)))
 
 (defn- record-text [rows]
   (str ";; Bun's own tests at eval (doc/js/SPEC.md §17.2's JS11.1, §17.3; queue 663): JSS71 (a)'s selection of oven-sh/bun's test/ at\n"

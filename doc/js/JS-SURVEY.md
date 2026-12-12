@@ -573,6 +573,16 @@ The Bun layer is jsi plus host objects in Go forms; most of its surface is someo
 `Bun.Transpiler` (beyond exposing the stripper), `HTMLRewriter`, `Bun.WebView`, `Bun.SQL`, `Bun.redis`, S3, `Worker` (until agents
 are solid), `bun install` and every package manager behaviour, JSX, `bun:jsc`, `Bun.plugin`.
 
+Parked too, for the tag (the user, 2026-12-12, JSS81 (a); revisited after the milestone): HTTP/2, HTTP/3 and QUIC, `node:http2`,
+`node:cluster`, `node:inspector`, `node:vm`, `Bun.password` and `worker_threads`, which doc/js/SPEC.md §17.4's "What stays out"
+had kept out as a design choice. Their rows are n/a as Bun's parked APIs (`test/js/divergences-bun.edn`'s `:parked`), only a row
+whose sole reason is one of them; a row that also fails for an in-scope reason stays pending.
+
+Not counted either (the user, 2026-12-12): a row whose expectation is Bun's own bug or JavaScriptCore's internal representation is
+n/a, each row listed with its evidence (Node's or the specification's behaviour), as JSS80's are (JSS84 (a)); a row that allocates
+2 GiB or more, beyond the sandbox's 4 GiB cap and jsi's 2^28-byte ArrayBuffer bound, is in a budget class outside the denominator,
+each row listed (JSS85 (a)).
+
 ### 10.3 The sandbox (JSS19 (a))
 
 The user called the server side "a dangerous scaffolding". A Bun app on Arbace runs with the page world's discipline: the file
@@ -580,6 +590,12 @@ system only through declared mounts (WAS45 (a)'s lexical sandbox, read-only moun
 opens it, no child processes but declared ones, no environment but declared variables. Checks always run so; a person running an
 app opens what it needs (`--allow-net`, `--mount`), as Deno's flags do. This costs little (the hosts are Arbace's code) and is a
 selling point Bun itself does not have.
+
+Outside its mounts the sandbox is absent (the user, 2026-12-12, JSS82 (a)): a path outside every mount does not exist (ENOENT, as
+a container's view has it), `/` is a virtual directory listing the mount points, a symbolic link whose target is absolute is
+allowed when it resolves inside a mount, and nothing of the host leaks; this replaces EACCES outside the mounts, `process.chdir`'s
+included. Rows that need what the sandbox lacks by design (`/proc`, spawning `/bin/sh` or another host program, a writable
+`/bun/test`, `os.userInfo`'s USER and SHELL) are n/a in a sandbox-by-design class, each row listed with its reason (JSS83 (a)).
 
 ### 10.4 `bun:test`
 

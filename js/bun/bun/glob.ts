@@ -1,6 +1,6 @@
 // Bun.Glob (doc/js/SPEC.md §17.2's JS10.5), as Bun's documentation states it (docs/runtime/glob.mdx): match(path) and scan /
 // scanSync over a directory of the mounts (node:fs's, JS10.4) with cwd, dot, absolute, followSymlinks,
-// throwErrorOnBrokenSymlink and onlyFiles. The patterns: ? * ** [ab] [a-z] [!a] [^a] [[:alpha:]] {a,b} (nested) {1..3}
+// throwErrorOnBrokenSymlink and onlyFiles. The patterns: ? * ** [ab] [a-z] [!a] [^a] {a,b} (nested) {1..3}
 // {01..10} {a..e} {1..9..2}, the extended globs ?(a|b) *(a|b) +(a|b) @(a|b) !(a|b), a leading ! negating, \ escaping.
 // A pattern is compiled to a nondeterministic automaton (Thompson's construction) and run over the path's code points as a
 // set of states, so that a match takes time polynomial in the pattern and the path whatever their shape; !(...) is matched by
@@ -78,35 +78,35 @@ const notSlash = (c: number) => c !== SLASH;
 const anyChar = (_: number) => true;
 const isSlash = (c: number) => c === SLASH;
 
-const posixClasses: Record<string, (c: number) => boolean> = {
-  alpha: c => (c >= 65 && c <= 90) || (c >= 97 && c <= 122),
-  digit: c => c >= 48 && c <= 57,
-  alnum: c => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57),
-  upper: c => c >= 65 && c <= 90,
-  lower: c => c >= 97 && c <= 122,
-  space: c => c === 32 || (c >= 9 && c <= 13),
-  blank: c => c === 32 || c === 9,
-  xdigit: c => (c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102),
-  punct: c => (c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126),
-  word: c => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 95,
-  cntrl: c => c < 32 || c === 127,
-  graph: c => c > 32 && c < 127,
-  print: c => c >= 32 && c < 127,
-};
 
 // a pattern's code points with its brackets' partners: braces' and extended groups' closing indices (a group never closed is
 // text) and classes' ends
-type Pat = { cs: number[]; close: Int32Array; classEnd: Int32Array };
+// str: the pattern's text when no code point is a surrogate pair (its indexes are the code points'), for the natively scanned parts
+type Pat = { cs: number[]; close: Int32Array; classEnd: Int32Array; str?: string };
 
 const isExtPrefix = (c: number) => c === 0x3f || c === 0x2a || c === 0x2b || c === 0x40 || c === 0x21;
 
 function scanPattern(s: string): Pat {
-  const cs = Array.from(s, ch => ch.codePointAt(0)!);
+  // a pattern of code units alone (no surrogates) is read as its UTF-16 words natively, and only its special characters are visited
+  const wide = !/[\ud800-\udfff]/.test(s);
+  let cs: number[];
+  if (wide) {
+    const buf = Buffer.alloc(s.length * 2);
+    buf.write(s, "utf16le");
+    cs = new Uint16Array(buf.buffer, buf.byteOffset, s.length) as any;
+  } else cs = Array.from(s, ch => ch.codePointAt(0)!);
+  const specials = /[\\\[{}()]/g;
   const n = cs.length;
   const close = new Int32Array(n).fill(-1);
   const classEnd = new Int32Array(n).fill(-1);
   const stack: number[] = [];
   for (let i = 0; i < n; i++) {
+    if (wide) {
+      specials.lastIndex = i;
+      const hit = specials.exec(s);
+      if (hit === null) break;
+      i = hit.index;
+    }
     const c = cs[i];
     if (c === 0x5c) {
       i++;
@@ -133,7 +133,13 @@ function scanPattern(s: string): Pat {
       }
     }
   }
-  return { cs, close, classEnd };
+  return wide ? { cs, close, classEnd, str: s } : { cs, close, classEnd };
+}
+
+// a backslash and the code point it escapes: n, r, t and b name their control characters (LF, CR, TAB, BS), as Bun's matcher
+// reads them; any other escapes itself
+function escaped(c: number): number {
+  return c === 0x6e ? 10 : c === 0x72 ? 13 : c === 0x74 ? 9 : c === 0x62 ? 8 : c;
 }
 
 function findClassEnd(cs: number[], i: number): number {
@@ -144,13 +150,6 @@ function findClassEnd(cs: number[], i: number): number {
     if (cs[j] === 0x5c) {
       j++;
       continue;
-    }
-    if (cs[j] === 0x5b && cs[j + 1] === 0x3a) {
-      const k = cs.indexOf(0x5d, j + 2);
-      if (k > 0 && cs[k - 1] === 0x3a) {
-        j = k;
-        continue;
-      }
     }
     if (cs[j] === 0x5d) return j;
   }
@@ -165,25 +164,15 @@ function classPredicate(cs: number[], i: number, j: number): (c: number) => bool
     k++;
   }
   const ranges: number[] = [];
-  const named: ((c: number) => boolean)[] = [];
   while (k < j) {
-    if (cs[k] === 0x5b && cs[k + 1] === 0x3a) {
-      const e = cs.indexOf(0x5d, k + 2);
-      if (e > 0 && e <= j && cs[e - 1] === 0x3a) {
-        const name = String.fromCodePoint(...cs.slice(k + 2, e - 1));
-        if (posixClasses[name]) named.push(posixClasses[name]);
-        k = e + 1;
-        continue;
-      }
-    }
     let a = cs[k];
-    if (a === 0x5c && k + 1 < j) a = cs[++k];
+    if (a === 0x5c && k + 1 < j) a = escaped(cs[++k]);
     k++;
     if (cs[k] === 0x2d && k + 1 < j) {
       let b = cs[k + 1];
       let step = 2;
       if (b === 0x5c && k + 2 < j) {
-        b = cs[k + 2];
+        b = escaped(cs[k + 2]);
         step = 3;
       }
       ranges.push(Math.min(a, b), Math.max(a, b));
@@ -193,7 +182,6 @@ function classPredicate(cs: number[], i: number, j: number): (c: number) => bool
   return (c: number) => {
     let hit = false;
     for (let r = 0; r < ranges.length && !hit; r += 2) hit = c >= ranges[r] && c <= ranges[r + 1];
-    for (let r = 0; r < named.length && !hit; r++) hit = named[r](c);
     return hit !== neg;
   };
 }
@@ -252,14 +240,35 @@ function literal(b: Builder, d: number): Frag {
   return b.char(x => x === d);
 }
 
+// uniqueAlts: the comma separated alternatives of body, each once, in order of first appearance. The first few are taken off
+// natively with every repeat of them (a group of ten thousand equal alternatives costs a few passes over its text), the rest
+// by a set.
+function uniqueAlts(body: string): string[] {
+  const out: string[] = [];
+  let rest = "," + body + ",";
+  for (let n = 0; n < 32 && rest.length > 1; n++) {
+    const u = rest.slice(1, rest.indexOf(",", 1));
+    out.push(u);
+    // runs of the alternative taken off in halving sizes, then one by one while any is left
+    let copies = 1;
+    while (copies * 2 * (u.length + 1) < rest.length / 2) copies *= 2;
+    for (; copies >= 1; copies = Math.floor(copies / 2)) rest = rest.replaceAll("," + (u + ",").repeat(copies), ",");
+    const sep = "," + u + ",";
+    for (let r = rest.replaceAll(sep, ","); r !== rest; r = rest.replaceAll(sep, ",")) rest = r;
+  }
+  if (rest.length > 1) for (const alt of new Set(rest.slice(1, -1).split(","))) out.push(alt);
+  return out;
+}
+
 // compileSeq: the fragment of p's span [i, j)
-function compileSeq(b: Builder, p: Pat, i: number, j: number): Frag {
+// follow: more of the pattern comes after the span (a group's alternative, whose group has a tail)
+function compileSeq(b: Builder, p: Pat, i: number, j: number, follow = false): Frag {
   const cs = p.cs;
   const frags: Frag[] = [];
   for (let k = i; k < j; k++) {
     const c = cs[k];
     if (c === 0x5c && k + 1 < j) {
-      frags.push(literal(b, cs[++k]));
+      frags.push(literal(b, escaped(cs[++k])));
       continue;
     }
     if (isExtPrefix(c) && cs[k + 1] === 0x28 && p.close[k + 1] > 0 && p.close[k + 1] < j) {
@@ -267,7 +276,7 @@ function compileSeq(b: Builder, p: Pat, i: number, j: number): Frag {
       const alts = splitTop(p, k + 2, e, 0x7c);
       if (c === 0x21) {
         const sb = new Builder();
-        const f = sb.alt(alts.map(([x, y]) => compileSeq(sb, p, x, y)));
+        const f = sb.alt(alts.map(([x, y]) => compileSeq(sb, p, x, y, true)));
         const m = sb.state(MATCH);
         sb.patch(f.outs, m);
         const s = b.state(NEG);
@@ -277,7 +286,7 @@ function compileSeq(b: Builder, p: Pat, i: number, j: number): Frag {
         s.o2 = tail.start;
         frags.push({ start: s, outs: [[s, "o"] as Out].concat(tail.outs) });
       } else {
-        const f = b.alt(alts.map(([x, y]) => compileSeq(b, p, x, y)));
+        const f = b.alt(alts.map(([x, y]) => compileSeq(b, p, x, y, true)));
         frags.push(c === 0x3f ? b.opt(f) : c === 0x2a ? b.star(f) : c === 0x2b ? b.plus(f) : f);
       }
       k = e;
@@ -286,10 +295,17 @@ function compileSeq(b: Builder, p: Pat, i: number, j: number): Frag {
     if (c === 0x2a) {
       let e = k;
       while (e < j && cs[e] === 0x2a) e++;
-      const segStart = k === i || cs[k - 1] === SLASH;
-      if (e - k >= 2 && segStart && (e === j || cs[e] === SLASH)) {
+      // `**(a)`: the last star of a run is the prefix of an extended group that follows it
+      if (e - k >= 2 && e < j && cs[e] === 0x28 && p.close[e] > 0 && p.close[e] < j) e--;
+      const prev = k === i ? -1 : cs[k - 1];
+      // a segment's start: the pattern's or a group's, after a slash, or after a group that closed
+      const segStart = k === i || prev === SLASH || prev === 0x7d || prev === 0x29;
+      // a run of two stars, or of four or more (the pairs of `**/**/`), alone in its segment is a globstar; three are a star
+      const globRun = e - k === 2 || e - k >= 4;
+      if (globRun && segStart && (e === j ? !follow : cs[e] === SLASH)) {
         if (e === j) {
-          // a trailing globstar: anything, slashes too
+          // a trailing globstar: anything, slashes too; before the slash that follows its group: the group's alternative
+          // takes the slash with it (see the group's case)
           frags.push(b.star(b.char(anyChar)));
           k = e - 1;
         } else {
@@ -299,8 +315,8 @@ function compileSeq(b: Builder, p: Pat, i: number, j: number): Frag {
         }
         continue;
       }
-      // a star that is a whole segment after a slash names one: it is not empty
-      const whole = k > 0 && cs[k - 1] === SLASH && (e === cs.length || cs[e] === SLASH);
+      // a star that is the last segment after a globstar segment is not empty (`a/**/*` does not match `a/`)
+      const whole = e === j && j === cs.length && k >= 3 && cs[k - 1] === SLASH && cs[k - 2] === 0x2a && cs[k - 3] === 0x2a && (k === 3 || cs[k - 4] === SLASH);
       frags.push(whole ? b.plus(b.char(notSlash)) : b.star(b.char(notSlash)));
       k = e - 1;
       continue;
@@ -316,20 +332,52 @@ function compileSeq(b: Builder, p: Pat, i: number, j: number): Frag {
     }
     if (c === 0x7b && p.close[k] > 0 && p.close[k] < j) {
       const e = p.close[k];
-      const range = braceRange(String.fromCodePoint(...cs.slice(k + 1, e)));
+      const body = p.str === undefined ? null : p.str.slice(k + 1, e);
+      const range = braceRange(body ?? String.fromCodePoint(...cs.slice(k + 1, e)));
       if (range) {
         frags.push(b.alt(range.map(s => b.seq(Array.from(s, ch => literal(b, ch.codePointAt(0)!))))));
       } else {
-        const seen = new Set<string>();
         const uniq: [number, number][] = [];
-        for (const [x, y] of splitTop(p, k + 1, e, 0x2c)) {
-          const key = String.fromCodePoint(...cs.slice(x, y));
-          if (!seen.has(key)) {
-            seen.add(key);
-            uniq.push([x, y]);
+        if (body !== null && !/[\\\[({]/.test(body)) {
+          // no escape, class or group inside: the alternatives are the text between commas, told apart natively
+          const padded = "," + body + ",";
+          for (const alt of uniqueAlts(body)) {
+            const x = k + 1 + padded.indexOf("," + alt + ",");
+            uniq.push([x, x + alt.length]);
+          }
+        } else {
+          const seen = new Set<string>();
+          for (const [x, y] of splitTop(p, k + 1, e, 0x2c)) {
+            const key = String.fromCodePoint(...cs.slice(x, y));
+            if (!seen.has(key)) {
+              seen.add(key);
+              uniq.push([x, y]);
+            }
           }
         }
-        frags.push(b.alt(uniq.map(([x, y]) => compileSeq(b, p, x, y))));
+        // an alternative that ends in a globstar segment, with a slash after the group: `{a/**,b}/c` is `a/**/c` or `b/c`, so the
+        // alternatives take the rest of the pattern with them (the globstar's slash is the group's)
+        const globEnd = (x: number, y: number): number => {
+          let r = 0;
+          while (y - r > x && cs[y - r - 1] === 0x2a) r++;
+          const start = y - r;
+          return (r === 2 || r >= 4) && (start === x || cs[start - 1] === SLASH) ? r : 0;
+        };
+        if (e + 1 < j && cs[e + 1] === SLASH && uniq.some(([x, y]) => globEnd(x, y) > 0)) {
+          const alts = uniq.map(([x, y]) => {
+            const r = globEnd(x, y);
+            if (r === 0) return b.seq([compileSeq(b, p, x, y, true), compileSeq(b, p, e + 1, j, follow)]);
+            return b.seq([
+              compileSeq(b, p, x, y - r, true),
+              b.star(b.seq([b.star(b.char(notSlash)), b.char(isSlash)])),
+              compileSeq(b, p, e + 2, j, follow),
+            ]);
+          });
+          frags.push(b.alt(alts));
+          k = j;
+          continue;
+        }
+        frags.push(b.alt(uniq.map(([x, y]) => compileSeq(b, p, x, y, follow || e + 1 < j))));
       }
       k = e;
       continue;
@@ -339,7 +387,35 @@ function compileSeq(b: Builder, p: Pat, i: number, j: number): Frag {
   return b.seq(frags);
 }
 
-type Compiled = { m: Machine; neg: boolean };
+// whole and prefix: the answers kept by input (a scan asks the same names again and again), emptied when they grow past a bound
+type Compiled = { m: Machine; neg: boolean; whole: Map<string, boolean>; prefix: Map<string, boolean> };
+
+const CACHE_MAX = 4096;
+
+// matches: whether the machine of c accepts text (whole), or still has a state alive at its end (a prefix, for a directory)
+function matches(c: Compiled, text: string, whole: boolean): boolean {
+  const cache = whole ? c.whole : c.prefix;
+  let r = cache.get(text);
+  if (r === undefined) {
+    const input = codePoints(text);
+    r = run(c.m, input, 0, input.length, whole);
+    if (cache.size >= CACHE_MAX) cache.clear();
+    cache.set(text, r);
+  }
+  return r;
+}
+
+// compiledOf: compile's result kept by pattern, for the scans of a pattern repeated
+const compiledByPattern = new Map<string, Compiled>();
+function compiledOf(pattern: string): Compiled {
+  let c = compiledByPattern.get(pattern);
+  if (c === undefined) {
+    c = compile(pattern);
+    if (compiledByPattern.size >= 256) compiledByPattern.clear();
+    compiledByPattern.set(pattern, c);
+  }
+  return c;
+}
 
 function compile(pattern: string): Compiled {
   let neg = false;
@@ -353,7 +429,7 @@ function compile(pattern: string): Compiled {
   const f = compileSeq(b, p, 0, p.cs.length);
   const m = b.state(MATCH);
   b.patch(f.outs, m);
-  return { m: { start: f.start, size: b.n }, neg };
+  return { m: { start: f.start, size: b.n }, neg, whole: new Map(), prefix: new Map() };
 }
 
 // simulate: the machine m run over input from i towards j as a set of states, step(pos, states) told before each code point
@@ -448,13 +524,14 @@ export class Glob {
   }
   match(path: any): boolean {
     const r = globOf(this);
-    if (typeof path !== "string") throw invalidArg("Glob.matchString: first argument must be a string");
-    const input = codePoints(path);
-    return run(r.compiled!.m, input, 0, input.length) !== r.compiled!.neg;
+    if (typeof path !== "string") throw invalidArg("str must be a string");
+    return matches(r.compiled!, path, true) !== r.compiled!.neg;
   }
   scanSync(opts?: any): IterableIterator<string> {
     const r = globOf(this);
-    return scan(r.pattern, checkOptions(opts))[Symbol.iterator]();
+    const o = checkOptions(opts);
+    checkCwd(o, "scanSync");
+    return scan(r.pattern, o)[Symbol.iterator]();
   }
   scan(opts?: any): AsyncIterableIterator<string> {
     const r = globOf(this);
@@ -462,6 +539,7 @@ export class Glob {
     let items: string[] = [];
     let err: any = null;
     try {
+      checkCwd(o, "scan");
       items = scan(r.pattern, o);
     } catch (e) {
       err = e;
@@ -492,12 +570,40 @@ export class Glob {
   }
 }
 
+// the longest path Linux takes (PATH_MAX): a cwd over it, or a pattern's leading dot components that make the path longer, is ENAMETOOLONG
+const MAX_PATH_BYTES = 4096;
+
+function nameTooLong(message: string): any {
+  const e: any = new Error(message);
+  e.code = "ENAMETOOLONG";
+  e.errno = -36;
+  e.syscall = "scan";
+  return e;
+}
+
+// checkOptions: the options as scan reads them, every one before the cwd's length is judged (String objects are strings, an array is
+// an object, an option's ToBoolean; null reads as absent for onlyFiles)
 function checkOptions(opts: any): any {
   if (opts === undefined || opts === null) return {};
-  if (typeof opts === "string") return { cwd: opts };
+  if (typeof opts === "string" || opts instanceof String) return { cwd: String(opts) };
   if (typeof opts !== "object") throw invalidArg("GlobScanOptions must be an object");
-  if (opts.cwd !== undefined && typeof opts.cwd !== "string") throw invalidArg("GlobScanOptions.cwd must be a string");
-  return opts;
+  const cwdRaw = opts.cwd;
+  if (cwdRaw !== undefined && typeof cwdRaw !== "string" && !(cwdRaw instanceof String)) throw invalidArg("GlobScanOptions.cwd must be a string");
+  const o: any = {
+    cwd: cwdRaw === undefined ? undefined : String(cwdRaw),
+    dot: !!opts.dot,
+    absolute: !!opts.absolute,
+    followSymlinks: !!opts.followSymlinks,
+    throwErrorOnBrokenSymlink: !!opts.throwErrorOnBrokenSymlink,
+    onlyFiles: opts.onlyFiles === undefined || opts.onlyFiles === null ? true : !!opts.onlyFiles,
+  };
+  return o;
+}
+
+function checkCwd(o: any, method: string): void {
+  if (o.cwd !== undefined && Buffer.byteLength(o.cwd) >= MAX_PATH_BYTES) {
+    throw new Error(method + ": invalid `cwd`, longer than " + MAX_PATH_BYTES + " bytes");
+  }
 }
 
 // scan: the paths under cwd the pattern matches, walked from its literal leading segments, a directory entered only while the
@@ -505,7 +611,7 @@ function checkOptions(opts: any): any {
 function scan(pattern: string, o: any): string[] {
   const cwd = pathMod.resolve(o.cwd === undefined ? process.cwd() : o.cwd);
   const dot = !!o.dot;
-  const onlyFiles = o.onlyFiles === undefined ? true : !!o.onlyFiles;
+  const onlyFiles = o.onlyFiles !== false;
   const follow = !!o.followSymlinks;
   const throwBroken = !!o.throwErrorOnBrokenSymlink;
   let p = pattern;
@@ -523,22 +629,32 @@ function scan(pattern: string, o: any): string[] {
     p = p.replace(/^\/+/, "");
     abs = false;
   }
-  while (p.startsWith("./")) p = p.slice(2);
-  while (p.startsWith("../")) {
-    prefix += "../";
-    root = pathMod.dirname(root);
-    p = p.slice(3);
+  // the leading dot components make the path longer as text (collapseDots appends "/." or "/.." for each): past PATH_MAX it is
+  // ENAMETOOLONG
+  let dotBytes = Buffer.byteLength(root);
+  for (;;) {
+    if (p.startsWith("./")) {
+      p = p.slice(2);
+      dotBytes += 2;
+    } else if (p.startsWith("../")) {
+      prefix += "../";
+      root = pathMod.dirname(root);
+      p = p.slice(3);
+      dotBytes += 3;
+    } else break;
+    if (dotBytes >= MAX_PATH_BYTES) throw nameTooLong("ENAMETOOLONG: name too long, scan '" + o.cwd + "'");
   }
   const segs = p.split("/");
   let base = "";
   while (segs.length > 1 && !/[*?[\]{}()!\\]/.test(segs[0])) base += segs.shift() + "/";
   const rest = segs.join("/");
-  const c = compile(rest);
+  const c = compiledOf(rest);
   // a name that begins with a period is walked only with dot, or when the pattern names one
   const dotNamed = /(^|\/)\./.test(rest);
   const deep = /\*\*|\{|\(/.test(rest);
   const maxDepth = deep ? Infinity : segs.length;
   const out: string[] = [];
+  const viaLinks = new Set<string>();
   if (o.cwd !== undefined) {
     try {
       fs.statSync(cwd);
@@ -559,9 +675,10 @@ function scan(pattern: string, o: any): string[] {
       const name = e.name;
       if (!dot && !dotNamed && name[0] === ".") continue;
       const r = rel === "" ? name : rel + "/" + name;
-      const full = pathMod.join(dir, name);
+      const full = dir === "/" ? "/" + name : dir + "/" + name;
       let isDir = e.isDirectory();
       let isFile = e.isFile();
+      let linked: string | null = null; // a followed directory symlink's real path
       if (e.isSymbolicLink()) {
         try {
           const st = fs.statSync(full);
@@ -570,20 +687,24 @@ function scan(pattern: string, o: any): string[] {
           if (isDir && !follow) {
             isDir = false;
             isFile = !onlyFiles;
-          }
+          } else if (isDir) linked = fs.realpathSync(full);
         } catch (err) {
           if (throwBroken) throw err;
           isFile = !onlyFiles;
           isDir = false;
         }
       }
-      const input = codePoints(r);
-      if ((run(c.m, input, 0, input.length) !== neg) && (isFile || (!onlyFiles && isDir))) {
+      if ((matches(c, r, true) !== neg) && (isFile || (!onlyFiles && isDir))) {
         out.push(abs ? pathMod.join(cwd, base + r) : prefix + base + r);
       }
-      if (isDir && depth + 1 < maxDepth) {
-        const dirIn = codePoints(r + "/");
-        if (neg || run(c.m, dirIn, 0, dirIn.length, false)) visit(full, r, depth + 1);
+      // a directory symlink is entered once along a path: one that resolves to a directory entered through a symlink above (or to
+      // the one it is in) ends the walk there, so a symlink to "." gives its own entry and one nested visit
+      if (isDir && depth + 1 < maxDepth && (linked === null || !viaLinks.has(linked))) {
+        if (neg || matches(c, r + "/", false)) {
+          if (linked !== null) viaLinks.add(linked);
+          visit(full, r, depth + 1);
+          if (linked !== null) viaLinks.delete(linked);
+        }
       }
     }
   };

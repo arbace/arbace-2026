@@ -1,0 +1,9 @@
+# Bun's test files run under a wall and CPU cap above the driver's 120 s (bin/lib/jsi/bun-check.bash's bunc_one; the main
+# session's decision of 2026-12-12, per-file caps rather than a compiled SQLite before the tag): PATH under test/, its cap in
+# seconds, what it measured alone. Every other file keeps 120 s (bunc_caps_check holds each run to its file's cap). Kept short:
+# a whole run's wall grows by these files' extra time alone.
+js/bun/sqlite/sqlite.test.js	240	126-136 s alone (JS11.4g, SQLite interpreted by ci)
+js/web/streams/streams.test.js	240	stopped at 120 s alone with 116 rows reported (the unbuffered --report, a3318124a)
+js/web/streams/compression.test.ts	180	112-114 s alone
+js/web/encoding/text-encoder.test.js	180	112 s alone (main's JS11.4 encoding)
+js/bun/util/zstd.test.ts	180	109 s alone

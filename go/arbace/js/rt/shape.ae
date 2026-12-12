@@ -303,3 +303,8 @@
 
 
     ^{:go/pos {:return [305 2]}} (return ^{:go/pos {:name-pos [305 9]}} strs ^{:go/pos {:name-pos [305 15]}} syms)))
+
+;; NamedKeys is namedKeys for a caller outside the package: the own string keys and the own symbol keys, each in creation order
+;; (no array index among them, and none made for a long array or typed array: node:util's inspect asks it).
+(go/method NamedKeys "NamedKeys is the own string keys and the own symbol keys, each in creation order.\n" [^{:tag (* Ordinary)} o] :results [^{:tag (slice Key)} strs ^{:tag (slice Key)} syms]
+  (return (.namedKeys o)))

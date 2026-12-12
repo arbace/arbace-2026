@@ -7,5 +7,5 @@ export const {
   isBigInt64Array, isBigUint64Array, isDataView, isDate, isRegExp, isMap, isSet, isWeakMap, isWeakSet, isMapIterator,
   isSetIterator, isPromise, isProxy, isNativeError, isAsyncFunction, isGeneratorFunction, isGeneratorObject,
   isArgumentsObject, isModuleNamespaceObject, isBoxedPrimitive, isNumberObject, isStringObject, isBooleanObject,
-  isBigIntObject, isSymbolObject, isWeakRef, isExternal, isKeyObject, isCryptoKey,
+  isBigIntObject, isSymbolObject, isWeakRef, isExternal, isEventTarget, isKeyObject, isCryptoKey,
 } = types;

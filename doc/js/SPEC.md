@@ -4602,3 +4602,186 @@ backpressure contract (write promises, `flush(true)`, desiredSize, the 64 KiB bu
 (their children need near 2 GiB, beyond the run's cap), the GC and leak probes, the other web-stream classes' inspect output (a
 util.inspect slice) and node:stream's Uint8Array handling. The samples' `spawn/caps` failed once under load (a child's 3 s wall
 cap) and passed on the next three runs: a timing flake, not the slice's.
+
+**Ruled** (the user, 2026-12-12 evening, through main): **JSS80 (a)**: Bun's `test.failing` tests whose body passes on Arbace are
+n/a, each listed by row in a class of their own (`test/js/divergences-bun.edn`'s `:failing-passes`, 33 rows at the record of
+2026-12-12: 32 of `js/node/assert/deep-equal.test.ts`, 1 of `js/bun/resolve/require.test.ts`): the mark records a bug in Bun, not
+the specification. The class's `:programs` restrict its `:match`, the mark's own text, to the listed rows, so that a listed row
+failing for another reason stays pending (`arbace.js.buncheck`'s `class-of` takes `:programs` as `bin/reap`'s classify does); the
+samples keep the negative control, `modifiers.test.ts > failing that fails passes` (a throwing body passes) and
+`_control/test-failing-that-passes` (a passing body must not count as a pass). **JSS81 (a)**: §17.4's extras parked for the tag,
+revisited after the milestone: HTTP/2, HTTP/3 and QUIC, `node:http2`, `node:cluster`, `node:inspector`, `node:vm`, `Bun.password`
+and `worker_threads`, added to the survey's §10.2. Only a row whose sole reason is one of them is n/a (`:parked`'s matches:
+HTTP/3's refusal at the reason's start or a child server that refused it, a builtin module of theirs the registry refuses, the
+module `bun` without `password`): 4,233 rows at eval, 4,203 of `body-stream.test.ts`'s HTTP/3 variants; `bun-serve-args.test.ts`'s
+argument check, which Bun makes before any refusal, stays pending, and so do the rows of HTTP/2's files that time out rather than
+meet a refusal (`serve-http2-protocol.test.ts`'s 201, `fetch-http2-client.test.ts`'s 41): JS11.4 makes the layer refuse HTTP/2 by
+name first.
+
+**Ruled** (the user, 2026-12-12 evening, through main): **JSS82 (a)**: the sandbox outside its mounts is absent: ENOENT for a path
+outside every mount, as a container's view has it; `/` a virtual directory listing the mount points; a symbolic link with an
+absolute target allowed when it resolves inside a mount; nothing of the host leaks. It replaces EACCES outside the mounts,
+`process.chdir`'s included (the host's path mapping, `go/arbace/js/bun/fs.ae`'s `hostPath` and `node_fs.ae`'s `readPath`). **JSS83
+(a)**: rows that need what the sandbox lacks by design are n/a in a sandbox-by-design class, each row listed with its reason:
+`/proc`, spawning `/bin/sh` or another host program, a writable `/bun/test`, `os.userInfo`'s USER and SHELL. **JSS84 (a)**: rows
+whose expectation is Bun's own bug or JavaScriptCore's internal representation are n/a, each listed with its evidence (Node's or
+the specification's behaviour), as JSS80's are: util-inspect's "no assertion failures 2" (a Float32Array's zeros as `0n`),
+text-encoder's two string-width rows (`isStringOneByteRepresentation` after `.replace`), setInterval.test.js's fixture named in
+another case than the file at the pin when expectations.txt does not take it out. **JSS85 (a)**: rows that allocate 2 GiB or more,
+beyond the sandbox's 4 GiB cap and jsi's 2^28-byte ArrayBuffer bound, are in a budget class outside the denominator, each row
+listed: string-decoder's 2, streams-string-limit's 9 and those the re-record finds. The classes are added at the re-record
+(`test/js/divergences-bun.edn`).
+
+**As built: JS11.4a** (queue 663, 2026-12-12; js114a-1212 at 68222b18f, merged with JS11.4e 785d46fa4). node:crypto's keys and
+signatures (`js/bun/node/crypto.ts`). KeyObject's constructor takes only the layer's token. A secret KeyObject (createSecretKey,
+generateKey(Sync) for hmac and aes) keeps its bytes in a WeakMap, so every key argument accepts it; it exports to a buffer or to
+JWK. The asymmetric keys (rsa, ec on P-256, P-384 and P-521, ed25519, x25519) are handles of the WHATWG layer's Web Crypto
+natives, reached through the seam `$cryptoKeys` that `10-crypto.ts` exports (`web.get`), not a global; Go's crypto/rsa, ecdsa,
+ed25519, ecdh and x509 do the work. createPublicKey and createPrivateKey take PEM, DER and JWK; pkcs1 and sec1 are read by
+wrapping them as spki or pkcs8 in DER, and pkcs1 is written by unwrapping; a certificate gives its public key through
+X509Certificate; a key's kind is found by trying each kind in turn. generateKeyPair(Sync) applies its encodings through export.
+Sign, Verify, sign and verify cover RSASSA-PKCS1-v1_5, RSA-PSS (Node's salt-length constants), ECDSA in DER (converted from r||s)
+or ieee-p1363, and Ed25519. publicEncrypt and privateDecrypt are OAEP with oaepHash and oaepLabel. MD4 is RFC 1320's, in
+TypeScript; hkdf's zero length fails the derivation as Node's does. Own case `own/bun-crypto-keys` (RFC 8032's Ed25519 test 1, RFC
+1320's MD4, RFC 5869's HKDF test 1, SHA-512/256), controls `crypto-keys-ecdsa-raw` and `crypto-keys-md4-as-md5` (each must fail)
+and `crypto-keys-self`. Over node:crypto's and Web Crypto's 27 files, 812 passing rows of the record became 941, none lost.
+
+**As built: JS11.4e** (queue 663, 2026-12-12; js114e-1212 at 56835fa93 on JS11.4a, merged 785d46fa4). node:crypto's leftovers over
+the WHATWG layer's natives and Go's std alone, each algorithm written from its specification and checked against its vectors:
+`go/arbace/js/whatwg/kdf.ae` holds BLAKE2b (RFC 7693), Argon2d, Argon2i and Argon2id v0x13 with H' (RFC 9106), scrypt (RFC 7914)
+over std's PBKDF2, ECDH's key pairs, secrets and SEC 1 point forms, a modular exponentiation and ML-KEM (FIPS 203, crypto/mlkem),
+exposed through `$cryptoKeys`; `natives.ae`'s digests gain SHA-224, MD5 and SHA3-256/384/512, and Web Crypto SHA3-256/384/512 as
+the Modern Algorithms draft names them. node:crypto gains scrypt(Sync), argon2(Sync), ECDH and createECDH, finite-field
+Diffie-Hellman with RFC 2409's and 3526's MODP groups computed from their formula, generatePrime and checkPrime by Miller-Rabin,
+PKCS#1 v1.5 and raw RSA (privateEncrypt, publicDecrypt, the paddings of publicEncrypt and privateDecrypt), encrypted private keys
+(PBES2 PKCS#8 by RFC 8018 and RFC 1421's Proc-Type PEM; ERR_MISSING_PASSPHRASE), sec1 export, HMAC by RFC 2104 over the digests
+std lacks (ripemd160, BLAKE2, MD4), blake2b256, Cipheriv and Decipheriv as Transforms and Sign and Verify as Writables, and
+ML-KEM-768 and -1024 keys in SPKI, seed PKCS#8 and AKP JWK with encapsulate and decapsulate. The Bun driver's main package carries
+`//go:debug rsa1024min=0` (`go/arbace/jsi/bun/godebug.ae`), so Go's crypto/rsa accepts the 512-bit keys Node generates and uses.
+Own case `own/bun-crypto-kdf` (RFC 7914's and RFC 9106's vectors, SHA-3, ECDH and DH agreements, the MODP tails, primes, encrypted
+keys, ML-KEM round trips), controls `crypto-kdf-argon2-swapped` and `crypto-kdf-modp-k` (each must fail) and `crypto-kdf-self`.
+The 27 files: 941 passing rows became 1,074, none lost. Left: ML-DSA (FIPS 204, not in Go's std) and crypto-extra-memory's 8 rows
+(the collector's external-memory accounting), for a ruling; the raw key formats, Certificate, CryptoHasher's SHAKE aliases and
+smaller validation rows pending.
+
+**As built: JS11.4d** (queue 663, 2026-12-12; js114d-1212 at 687bd267c, from c0955e21a, merged 964495a28). The web streams'
+leftovers. The Bun host's direct stream (`03-streams.ts`'s `setUpDirectStream`) keeps Bun's backpressure contract with a reader:
+written bytes are held until a read takes them, up to the strategy's high water mark in bytes (64 KiB by default); at that mark
+`write()` returns one parked promise, shared by every later write and by `flush(true)`, resolved with the bytes written since it
+armed when a read drains them, or `false` on cancel. A read takes everything held as one chunk, and the end queues what is held.
+The source's pull runs at the read, and again only once it has settled and a delivery has answered its read; its methods are read
+once, at construction, and a cancel after `end()` does not reach the source's cancel. `write()` refuses null
+(ERR_STREAM_NULL_VALUES) and anything neither a string nor a buffer source (ERR_INVALID_ARG_TYPE); destinations that take the
+whole body never park (fault `direct-no-park`). A tee's reads, close steps and source cancels past a depth of 128 links run a
+microtask later (`teeStep`, fault `tee-recursive`), so a chain 50,000 deep no longer overflows the stack; on this engine it still
+takes about 9 s against the tests' 5 s. Response and Request have Bun's `textStream()` (`08-fetch.ts`'s `bodyTextStream`): UTF-8
+with the BOM dropped and split sequences joined, the body used and its stream locked at once and released at the end, a non-buffer
+chunk erroring it and cancelling the source. A Request built from one object takes its body whatever the method. `Bun.write` takes
+a ReadableStream, whose error becomes the write's. A compression flush parked on backpressure wakes when its readable goes away.
+An object-mode write given no encoding passes `undefined` (`js/bun/node/stream.ts`). bun:test kills the `Bun.spawn` children of a
+test that times out, Bun's documented zombie process killer (`js/bun/test.ts`). Own case `own/bun-streams-direct`, controls
+`streams-direct-no-park`, `streams-tee-recursive` (faults), `streams-object-mode-encoding` (layer-replace) and
+`streams-direct-self`. Over its 18 files: body.test.ts 596 to 689, textstream-wpt 5 to 15, compression 53 to 56 (run alone),
+pipeTo-shutdown-gc 1 to 2, web-stream-state 28 to 29, node-stream-uint8array 4 to 5; streams.test.js 80 to 88 with six rows the
+record passes cut by the sandbox's 120 s wall cap, which the deep textStream tests' 5 s timeouts now reach (the file never
+finishes inside the cap, at the record's base either; bun:test's `test.concurrent` run concurrently, as Bun does, is main's
+buntest slice). Still pending: Bun.serve's native response sink (`pause`, a sink fed by a CompressionStream), real brotli and
+zstd, the deep chains' speed, web-stream-state's native consumers, and the 2^31 limits (children near 2 GiB, beyond the 4 GiB
+cap).
+
+**As built: JS11.4b** (queue 663, 2026-12-12; js114b-1212 at c2e87e4a1). bun:sqlite's user-defined functions:
+`Database.prototype.function(name, [options], fn)` and `aggregate(name, {start, step, inverse, result, ...})`, with the options
+`varargs`, `deterministic`, `directOnly` and `safeIntegers` (the function's overriding the database's) and Bun's argument errors.
+An aggregate with `inverse` is a window function: `result` is called for each row through xValue, and its xFinal then calls
+nothing. Without rows an aggregate gives its start value; a step returning `undefined` keeps the accumulator. Arguments are what a
+column of the same value reads, and results are stored as the same value is when bound. A result SQLite cannot hold is a TypeError
+"User-defined function NAME() returned an invalid value". What a callback throws comes out of the call unchanged: it is kept,
+SQLite gets `sqlite3_result_error`, `dbError` throws it in place of SQLite's error, and no callback runs after it. While a
+function runs, every native call on its connection throws TypeError "This database connection is busy executing a query". SQLite's
+own refusals are `SQLiteError`s (SQLITE_MISUSE for a name over 255 bytes or too many arguments, SQLITE_BUSY for replacing a
+function under a running statement). No C changed: the glue registers clib's node program's
+`pysqlite_func/step/final/value/inverse/destroy` as its own `ci.Natives` before the library opens, and calls
+`pysqlite_create_function` and `pysqlite_create_window_function`. Own case `test/js/own/bun-sqlite-functions`; control
+`sqlite-udf-throw-lost` (the glue's fault: the thrown value lost, SQLite's error in its place) must fail. The update hooks need an
+update-hook helper in the C glue (`pysqlite.c`) and are left to the C crop. The "Refused: ... `function` and `aggregate`" sentence
+of As built: JS10.8 no longer holds.
+
+**As built: JS11.4g** (queue 663, 2026-12-12; js114g-1212 at 1f944dbdf, from JS11.4b's c2e87e4a1). bun:sqlite's update hooks and
+the file's time. `Database`'s `onInsert`, `onUpdate` and `onDelete` (`go/arbace/js/bun/sqlite`) are accessors on the prototype. A
+value that is not callable gives "Expected a function or null"; null and undefined remove a hook. On a closed Database the hooks
+read null and setting one throws "Database has closed". The hooks are SQLite's `sqlite3_update_hook`, whose C callback is a
+function of the library's program made by the glue through ci's API (`Prog.Fn` with a native body, its `Addr()` the pointer), so
+neither pysqlite.c nor the node program changes. A hook is called with the Database as `this` and as the first argument, then the
+table, the rowid (a BigInt in safeIntegers mode) and the schema, and the connection is busy meanwhile. What it throws goes at once
+to `process`'s "uncaughtException" listeners and the statement goes on; with none, it is rethrown from a microtask and the process
+ends with status 1. The busy rule now reaches `Statement.as()`, `safeIntegers()` and `Database.loadExtension()`, which also
+refuses null bytes in its arguments with ERR_INVALID_ARG_VALUE. aggregate() reads its options once, in Bun's order. A database
+file whose directory does not exist is refused with SQLite's own SQLITE_CANTOPEN before a connection is made: interpreted, such an
+open was a connection's setup and teardown, and sqlite.test.js's 40,000 failed opens burned their child's CPU cap. Records:
+own/bun-sqlite-hooks (row `own/bun-sqlite-hooks`), with the controls `_control/sqlite-hook-update-as-insert` (the glue's fault
+`hook-update-as-insert`) and `_check/sqlite-hooks-self`. sqlite.test.js passes 555 of 674 uncapped (499 at JS11.4b). It takes
+126-136 s alone on a loaded host and still meets the check's 120 s cap. About 70 s of its process's CPU is SQLite interpreted by
+ci (`sqlite3_step` 47 s, `sqlite3_prepare_v2` 12 s), and ci's loaded program makes each forced GC four times dearer. The remedy is
+SQLite compiled by cf2g (`clib.RegisterCompiled`, `bin/pyi-clib aot-forms sqlite`, linked by the driver through
+`bun_sqlite_links`), not built here.
+
+**As built: JS11.4i** (queue 663, 2026-12-12; js114i-1212 at f6584aa61 on 964495a28). WebAssembly on the Bun host, over the page
+world's API and wai, as one implementation. `go/arbace/js/page/wasm` takes its world as a `Host` interface (the page world's
+fifteen methods; `*page.World` satisfies it) and `Options`, whose zero value is the page world's behaviour (`Install` is
+`InstallWith(w, Options{})`). `Source` reads the Streaming entries' source. `Catchable` throws a machine's trap to the export's
+caller as a RuntimeError, not the page's uncaught error, and refuses a missing import object in Bun's words. `GCObjects` exports a
+struct or array reference as an exported GC object (the JS API's internal methods: null prototype, not extensible, no properties),
+which goes back to Wasm as that reference. `Globals` defines `WebAssembly.Global` (i32, i64, f32, f64; `value`, `valueOf`),
+exports globals as Global objects and links a Global object of the same type and mutability as an import. The Bun host
+(`go/arbace/js/bun/wasm.ae`, `Host.Install`'s `installWasm`) installs it through a `wasmHost` whose classes define no global of
+their own, with every option set. compileStreaming's and instantiateStreaming's source is read by the layer's
+`js/bun/internal/wasm.ts` over the WHATWG Response, as the Web API's "compile a potential WebAssembly response" reads it: a
+Response or a promise of one, the Content-Type trimmed and byte-case-insensitively `application/wasm` with no parameters, an ok
+status, an unused body, read chunk by chunk (each an ArrayBuffer or a view, neither detached nor out of bounds). The Bun driver's
+key and print take `go/arbace/wai` (`bin/lib/jsi/bun.bash`), and its AOT programs link it with the print; jsi's own build still
+never compiles wai or the Bun host. Rows: wasm-streaming 8 → 34, all its rows passing, its seven unhandled-error rows gone;
+test-timers 7 → 8; jest-extended's toBeEven and toBeOdd held with WebAssembly defined; eval and AOT verdicts equal, no row
+regressed. Own case `own/bun-wasm` with the control `wasm-status-unchecked` and `_check/wasm-self`; samples 205 rows, 85 controls
+held. The page world unchanged: shim 45 rows and 12 controls, page 5 and 18, wasm 112 and 8. Out of the slice: crypto-random's
+grown-memory randomFill (node:crypto), fuzzy-wuzzy's `node:tty`, fs-stats' `Stats.prototype` accessors, zlib's resizable-buffer
+messages, `.wasm` module loading.
+
+**As built: JS11.4c** (queue 663, 2026-12-12; js114c-1212 at 8cbb8434a, merged with JS11.4f). HTTP/2 refused by name (the user
+parked HTTP/2, HTTP/3 and QUIC, JSS81 (a)). The serve glue's `parkedError` refuses as node:http2 does: an Error with code
+ERR_BUILTIN_NOT_PROVIDED whose message reads "Arbace's Bun layer does not provide X (parked: §17.4, HTTP/2)". Bun.serve's `http2:
+true` throws at once, before the listener, and fetch's `protocol: "http2"` or `"h2"` rejects at once. With
+BUN_FEATURE_FLAG_EXPERIMENTAL_HTTP2_CLIENT set to 1 or true, fetch over https offers h2 beside http/1.1 by ALPN, unless `protocol`
+pins HTTP/1.1. A server that takes h2 meets the refusal in net.go's tlsDial; one that takes http/1.1 or no protocol is spoken to
+over HTTP/1.1, as Bun falls back, and plain http: is unaffected. The driver takes bun's `--no-warnings`, and process.emitWarning
+is silent under NODE_NO_WARNINGS=1. The own case own/bun-http2-parked holds this, with the negative control h2-never-offered (the
+host's fault fetch-h2-never-offered) and its `_check` self. Still pending: fetch's proxy; serve-http2-protocol's fixture, which
+meets the refusal only after bun:test's 5 s hook timeout; and the HTTP/3 refusal's wording, which still reads "out of reach".
+
+**As built: JS11.4f** (queue 663, 2026-12-12; js114f-1212 at 17f0aaf8a, on JS11.4c's 8cbb8434a). fetch's `proxy` (Bun's fetch.mdx,
+"Proxying requests"; RFC 9110 §9.3.6, RFC 9112 §3.2.2-3.2.3) lives in the serve glue (`go/arbace/js/bun/serve.ae`) over the
+fetch natives (`net.ae`). The option is read once per fetch (`proxySpec`): `false` none; `undefined`, `null` or `""` the
+environment's; a URL string or a URL; or `{url, headers, respectNoProxy}`. `true` throws, and another value is ignored. A URL that
+does not parse rejects with "fetch() proxy URL is invalid", a scheme other than http: and https: with code
+`UnsupportedProxyProtocol`, and a proxy beside `unix` with "fetch() cannot use a proxy with a unix socket". Each hop judges its
+own proxy (`proxyFor`). The environment's comes per scheme (`http_proxy`/`HTTP_PROXY`, `https_proxy`/`HTTPS_PROXY`, then
+`all_proxy`/`ALL_PROXY`; a quoted empty value is empty). `no_proxy` (`NO_PROXY` when unset or empty) matches `*`, names and their
+subdomains, addresses and `[::1]`, IPv4 blocks and `host:port`; an explicit proxy honours it unless `respectNoProxy: false`.
+Proxy-Authorization comes from the URL's userinfo (percent-decoded, Basic) unless the headers give one, then the headers follow.
+An http origin's request goes to the proxy in absolute form with the proxy's fields and `Proxy-Connection: Keep-Alive`. An https
+origin's goes through a CONNECT tunnel (`fetchProxy.connect`: authority form, `Host`, the proxy's fields). Its reply is read in
+whatever pieces it comes, its Content-Length and Transfer-Encoding are ignored on a 2xx, and the bytes past its head are the
+tunnel's first; then TLS to the origin offers http/1.1 alone. An https proxy is spoken to over TLS first (`fetchProxy.dial`) with
+the fetch's `tls` less `checkServerIdentity` and `serverName`, which are the origin's. A status that is not 2xx rejects with Bun's
+`ERR_PROXY_TUNNEL` ("Proxy refused to open a tunnel: STATUS REASON", with `status`, `statusText` and `headers`) and is never
+followed. Pooled connections are keyed by the proxy (its URL and fields) beside the origin, so a redirect to another https origin
+opens a new CONNECT. A fetch aborted before its goroutine dials makes no connection, and a connection made after the abort is
+closed at once. The WebSocket client takes Bun's options object (`protocols`, `headers`, `proxy`, `tls`) and reaches a ws: origin
+through the proxy by a CONNECT tunnel; wss: is still not provided. fetch's arguments (fetch-args.test.ts): the input is converted
+once (a throwing `toString` rejects, and it is called once); an object with a `url` is the request's init, the second argument's
+members over it; `host:port/path` without a scheme is http; `timeout`, `verbose` and `unix` are read up front (a throwing getter
+rejects); and GET and HEAD (and TRACE) with a non-empty body are rejected ("fetch() request with GET/HEAD method cannot have
+body.", ERR_INVALID_ARG_VALUE) unless the request upgrades. On the Bun host the WHATWG Request constructor takes a body on GET and
+HEAD (Bun's rule; `08-fetch.ts`, which test/js/whatwg/request states), and Blob has Bun's `json()` and `formData()`. Own case
+`own/bun-fetch-proxy`; its control is `_control/proxy-bypassed` (the fault `fetch-proxy-bypassed`). Still out: brotli and zstd
+content codings (`http.Decode` leaves them), wss: with or without a proxy, an async generator function as a body, and `--smol` and
+an unhandled early rejection's report in the driver.

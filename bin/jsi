@@ -100,6 +100,11 @@
 #   bin/jsi ucd gen|check [--work DIR]         String's Unicode data and RegExp's property tables from jdk26u's UCD 17.0.0 and the
 #                                              four files test/js/ucd.edn pins, made or checked (bin/lib/jsi/ucd.bash)
 #   bin/jsi ucd fetch|pins                     the four files fetched by their pins (the network), or checked against them
+#   bin/jsi encoding gen|check [--work DIR]    JS11.4: the WHATWG Encoding Standard's labels and decoders' indexes,
+#                                              go/arbace/js/whatwg/encoding-indexes.txt, made by tools/whatwgenc from
+#                                              github.com/whatwg/encoding at tools/js/whatwg-encoding.sha256's pin, or checked byte
+#                                              for byte with a negative control (bin/lib/jsi/encoding.bash)
+#   bin/jsi encoding fetch|pins                the pinned files fetched (the network) or checked against the pin
 #   bin/jsi chromium fetch|take|which          JSS34 (a): Chromium 159.0.8154.58's headless shell with SwiftShader's Vulkan, the host
 #                                              :browser of JS8.4's stream, at its pin tools/js/chromium-apks.sha256 (116 apks a
 #                                              machine, never installed): fetched into the main checkout's store (the network, once),
@@ -143,6 +148,7 @@ case $verb in
              . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/aot.bash"; . "$root/bin/lib/jsi/program.bash"; . "$root/bin/lib/jsi/bun.bash"
              . "$root/bin/lib/jsi/program-bun.bash"; jsi_program_main "$@" ;;
   ucd) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/ucd.bash" "$@" ;;
+  encoding) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/jsi/encoding.bash" "$@" ;;
   chromium) . "$root/bin/lib/jsi/chromium-pin.bash"
             case ${1:-} in
               fetch) chromium_pin_fetch ;;

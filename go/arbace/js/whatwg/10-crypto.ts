@@ -4,9 +4,10 @@
 // spki, pkcs8 and jwk; wrapKey and unwrapKey. Every operation runs synchronously in a promise's job; its errors are the
 // standard's DOMExceptions (NotSupportedError, SyntaxError, InvalidAccessError, DataError, OperationError).
 
-const algNames = ["SHA-1", "SHA-256", "SHA-384", "SHA-512", "HMAC", "AES-GCM", "AES-CBC", "AES-CTR", "AES-KW", "ECDSA", "ECDH", "Ed25519", "X25519",
+const algNames = ["SHA-1", "SHA-256", "SHA-384", "SHA-512", "SHA3-256", "SHA3-384", "SHA3-512", "HMAC", "AES-GCM", "AES-CBC", "AES-CTR", "AES-KW", "ECDSA", "ECDH", "Ed25519", "X25519",
   "RSASSA-PKCS1-v1_5", "RSA-PSS", "RSA-OAEP", "PBKDF2", "HKDF"];
-const hashNames = ["SHA-1", "SHA-256", "SHA-384", "SHA-512"];
+// SHA-3 (FIPS 202) as the Modern Algorithms draft names it (JS11.4e): its keys' JWKs carry no alg.
+const hashNames = ["SHA-1", "SHA-256", "SHA-384", "SHA-512", "SHA3-256", "SHA3-384", "SHA3-512"];
 const rsaNames = ["RSASSA-PKCS1-v1_5", "RSA-PSS", "RSA-OAEP"];
 const aesNames = ["AES-GCM", "AES-CBC", "AES-CTR", "AES-KW"];
 const curveNames = ["P-256", "P-384", "P-521"];
@@ -256,6 +257,7 @@ function b64uDecode(s: any): Uint8Array {
 const jwkAlgSuffix: Record<string, string> = { "SHA-1": "1", "SHA-256": "256", "SHA-384": "384", "SHA-512": "512" };
 
 function jwkAlgOf(name: string, a: any): string | undefined {
+  if (a.hash !== undefined && jwkAlgSuffix[a.hash] === undefined) return undefined;
   const bits = a.length;
   switch (name) {
     case "HMAC": return "HS" + jwkAlgSuffix[a.hash];
@@ -681,3 +683,26 @@ exported("Crypto", Crypto);
 exported("crypto", crypto);
 // node:crypto's webcrypto and subtle (JS10.4 re-exports them): the same objects
 exported("$subtle", subtle);
+// node:crypto's KeyObjects on the Bun host (JS11.4a): the asymmetric keys' natives, each call's value or its DOMException.
+exported("$cryptoKeys", {
+  generate: (kind: string, curve: string, bits: number, exp: Uint8Array) => nativeResult(native.generate(kind, curve, bits, exp)),
+  importKey: (kind: string, curve: string, format: string, data: any) => nativeResult(native.importKey(kind, curve, format, data)),
+  exportKey: (h: any, format: string) => nativeResult(native.exportKey(h, format)),
+  keyInfo: (h: any) => native.keyInfo(h),
+  sign: (name: string, h: any, hash: string, salt: number, data: Uint8Array) => nativeResult(native.sign(name, h, hash, salt, data)),
+  verify: (name: string, h: any, hash: string, salt: number, sig: Uint8Array, data: Uint8Array) => nativeResult(native.verify(name, h, hash, salt, sig, data)),
+  rsaOaep: (enc: boolean, h: any, hash: string, label: Uint8Array, data: Uint8Array) => nativeResult(native.rsaOaep(enc, h, hash, label, data)),
+  derive: (priv: any, pub: any) => nativeResult(native.derive(priv, pub)),
+  // JS11.4e: the derivations and Diffie-Hellman node:crypto asks beyond Web Cryptography (kdf.go)
+  blake2b: (data: Uint8Array, len: number, key: Uint8Array) => native.blake2b(data, len, key),
+  argon2: (type: number, pw: Uint8Array, salt: Uint8Array, secret: Uint8Array, ad: Uint8Array, p: number, m: number, t: number, len: number) =>
+    native.argon2(type, pw, salt, secret, ad, p, m, t, len),
+  scrypt: (pw: Uint8Array, salt: Uint8Array, n: number, r: number, p: number, len: number) => nativeResult(native.scrypt(pw, salt, n, r, p, len)),
+  ecdhKeys: (curve: string, priv: Uint8Array) => nativeResult(native.ecdhKeys(curve, priv)),
+  ecdhSecret: (curve: string, priv: Uint8Array, pub: Uint8Array) => nativeResult(native.ecdhSecret(curve, priv, pub)),
+  ecPoint: (curve: string, pt: Uint8Array, form: string) => nativeResult(native.ecPoint(curve, pt, form)),
+  modExp: (b: Uint8Array, e: Uint8Array, m: Uint8Array) => native.modExp(b, e, m),
+  mlkemKeys: (bits: number, seed: Uint8Array) => nativeResult(native.mlkemKeys(bits, seed)),
+  mlkemEncapsulate: (bits: number, ek: Uint8Array) => nativeResult(native.mlkemEncapsulate(bits, ek)),
+  mlkemDecapsulate: (bits: number, seed: Uint8Array, ct: Uint8Array) => nativeResult(native.mlkemDecapsulate(bits, seed, ct)),
+});

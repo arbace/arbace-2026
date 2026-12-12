@@ -55,7 +55,16 @@ function fileError(code: string, syscall: string, path: string): any {
 
 // toPath is a path given as a string, a file: URL or the bytes of a path (copied), resolved against the working directory
 function toPath(p: any): string {
-  if (typeof p === "string") return pathMod.resolve(p);
+  if (typeof p === "string") {
+    if (p.includes("\0")) {
+      const e: any = new TypeError(
+        "The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received " + JSON.stringify(p),
+      );
+      e.code = "ERR_INVALID_ARG_VALUE";
+      throw e;
+    }
+    return pathMod.resolve(p);
+  }
   if (p instanceof URL || (p !== null && typeof p === "object" && typeof p.href === "string" && p.protocol === "file:")) {
     return decodeURIComponent(new URL(p.href).pathname);
   }
@@ -371,6 +380,8 @@ async function bytesOfInput(data: any): Promise<Uint8Array> {
     if (r) return readWhole(r);
     if ($blob.record(data)) return $blob.bytes(data).slice();
     if (data instanceof ResponseC || data instanceof RequestC) return new Uint8Array(await data.arrayBuffer());
+    // a ReadableStream (JS11.4d): its bytes as a body'"'"'s, its error (a Bun.file stream'"'"'s ENOENT) the write'"'"'s
+    if (data instanceof ReadableStreamC) return new Uint8Array(await new ResponseC(data).arrayBuffer());
     if (Array.isArray(data)) return $blob.bytes(new BlobC(data)).slice();
   }
   if (data === undefined || data === null) throw new TypeError("Bun.write(pathOrFdOrBlob, blob) expects a Blob-y thing to write");

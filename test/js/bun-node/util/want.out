@@ -8,7 +8,7 @@
   h: null,
   i: undefined,
   self: [Circular *1],
-  [Symbol(s)]: 2n
+  Symbol(s): 2n
 }
 { a: [Object] } 'str' [ 1, <1 empty item>, 3 ] -0 [ <3 empty items> ]
 {

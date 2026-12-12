@@ -6337,6 +6337,9 @@ until a build proves this branch.
 - **Open point** (the coordinator, 2026-12-12: left as it is for now): world code that reflects on a program's private member
   without setAccessible is not checked at the compiled level, as at interp; the JDK checks the world class's own access and would
   refuse. Checking a world caller by its own access (verifyMemberAccess with the world's class) is the JDK's rule, a later decision.
+  **Decided (the user, 2026-12-12 evening): recorded now as a known divergence, the JDK's rule implemented after the milestone**
+  (jrt is in `gate_key`: a gate build and the Java and .class re-proofs; no test exercises it today, so no class of
+  test/java/divergences.edn holds it: the fix brings a jls program that does, with its golden file).
 - **The proof** (2026-12-12): `go test arbace/jrt` passes (TestReflectCaller with the four tests before it); the compiled level of
   the six tests t04863, t08196, t08197, t10323, t10706 and t11089 (`bin/java-check --levels compiled --list`, j2g on 090f94c1's
   compiled namespaces, this branch's jrt) passes all six: t04863 as recorded, t08196, t08197, t10706 and t10323 (its whole stdout,

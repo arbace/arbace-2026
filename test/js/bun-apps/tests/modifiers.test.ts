@@ -28,3 +28,16 @@ describe("nested", () => {
 });
 test("with options", () => {}, { timeout: 100 });
 test("with a retry", (() => { let n = 0; return () => { n++; if (n < 3) throw new Error("not yet"); }; })(), { retry: 3 });
+test(".only refused in CI (JS11.4: Bun's, ci-restrictions.test.ts)", () => {
+  process.env.CI = "true";
+  try {
+    expect(() => test.only("x", () => {})).toThrow(".only is disabled in CI environments");
+    expect(() => describe.only("y", () => {})).toThrow(".only is disabled in CI environments");
+  } finally {
+    delete process.env.CI;
+  }
+});
+test("it.failing is test.failing, and needs a function (JS11.4: Bun's, test-failing.test.ts)", () => {
+  expect(it.failing).toBe(test.failing);
+  expect(() => (test.failing as any)("no function")).toThrow("test.failing expects a function as the second argument");
+});

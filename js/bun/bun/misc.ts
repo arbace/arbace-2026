@@ -20,7 +20,11 @@ peek.status = function status(p: any): string {
 // pathToFileURL: the argument converted to a string first (BunObject.cpp's functionPathToFileURL: toWTFString, then
 // resolved), so an object with a toString (harness's tempDir) or a number names a path; a Symbol throws as String() does
 export function pathToFileURL(p: any): any {
-  return url.pathToFileURL(`${p}`);
+  const u = url.pathToFileURL(`${p}`);
+  // Bun's own escaping goes beyond the URL standard's path set: [ ] ^ | ~ are escaped too
+  const q = u.pathname.replace(/[\[\]^|~]/g, (c: string) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+  if (q !== u.pathname) u.pathname = q;
+  return u;
 }
 
 export function fileURLToPath(u: any): string {

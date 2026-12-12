@@ -1,0 +1,259 @@
+// bun:internal-for-testing (doc/js/SPEC.md §17.2, JS11.4): the hooks Bun's own tests reach its internals by, as far as a
+// runtime of Arbace's kind has them: the string and byte-search kernels (highway_strings.cpp's, in script), escapeRegExp, the
+// syntax highlighter the error printer colors source with, xxHash3's hook, hasNonReifiedStatic, and the harness's two facts
+// (no ASAN build, a release build). The hooks that read a native allocator's or a socket library's counters have no
+// counterpart here and refuse by name when called. Arbace's own, from the tests' statements.
+import { highlightJavaScript, highlightJavaScriptRedacted } from "arbace:layer/bun/highlight";
+import un from "arbace:native/util";
+
+function notProvided(name: string): any {
+  const f = function (..._args: any[]): never {
+    const e: any = new Error("Arbace's Bun layer does not provide bun:internal-for-testing's " + name);
+    e.code = "ERR_BUILTIN_NOT_PROVIDED";
+    throw e;
+  };
+  Object.defineProperty(f, "name", { value: name });
+  return f;
+}
+
+export function isASANEnabled(): boolean {
+  return false;
+}
+
+export const crash_handler = {
+  getFeatureData() {
+    return { is_canary: false };
+  },
+};
+
+// jscInternals.isUTF16String(s): whether the string is held in two bytes a code unit (harness.ts's String.prototype.isUTF16;
+// JS11.4's encoding: node_util.go's isOneByte, false for a non-string)
+export const jscInternals = {
+  isUTF16String(s: any): boolean {
+    return typeof s === "string" && !un.isOneByte(s);
+  },
+};
+
+// escapeRegExp: the pattern metacharacters backslashed and "-" as \x2d (so a class may hold the result)
+export function escapeRegExp(s: any): string {
+  return String(s).replace(/[\\^$*+?.()|{}\[\]]/g, "\\$&").replace(/-/g, "\\x2d");
+}
+
+// the package-name patterns' form: "*" matches any run of characters
+export function escapeRegExpForPackageNameMatching(s: any): string {
+  return String(s)
+    .replace(/[\\^$+?.()|{}\[\]]/g, "\\$&")
+    .replace(/-/g, "\\x2d")
+    .replace(/\*/g, ".*");
+}
+
+// xxHash3ForTesting(input, seed?): the dispatched kernel's answer, the one Bun.hash.xxHash3 gives (the seed a number or a
+// bigint, none meaning 0)
+export function xxHash3ForTesting(input: any, seed?: any): any {
+  if (seed !== undefined && typeof seed !== "number" && typeof seed !== "bigint") {
+    throw new TypeError("seed must be a number or bigint");
+  }
+  return (Bun as any).hash.xxHash3(input, seed === undefined ? 0 : seed);
+}
+
+// hasNonReifiedStatic(object): whether the object still holds a lazily made member (an accessor not yet read)
+export function hasNonReifiedStatic(o: any): boolean {
+  for (const k of Reflect.ownKeys(o)) {
+    const d = Object.getOwnPropertyDescriptor(o, k)!;
+    if (d.get && !d.set) return true;
+  }
+  return false;
+}
+
+// the refcount probes: a managed string has no reference count to leak
+export function BunString_threadIsolatedCopyRefCountDelta(): number {
+  return 0;
+}
+export function BunString_makeThreadShareableRefCountDelta(): number {
+  return 0;
+}
+
+export function decodeURIComponentSIMD(s: any): string {
+  return decodeURIComponent(String(s));
+}
+
+export function setSyntheticAllocationLimitForTesting(n: any): number {
+  const old = syntheticLimit;
+  syntheticLimit = Number(n);
+  return old;
+}
+let syntheticLimit = 2 ** 32 - 1;
+
+export const stringsInternals = {
+  // bun.strings.toUTF16AllocForReal(..., sentinel = true): UTF-8 read as UTF-16, each bad sequence one U+FFFD
+  toUTF16AllocSentinel(bytes: any): string {
+    return new TextDecoder().decode(bytes);
+  },
+};
+
+// socketFaultInjection: the build without the fault hooks answers available() false and nothing else
+export const socketFaultInjection = {
+  available(): boolean {
+    return false;
+  },
+  set(_rule: any): never {
+    throw new Error("socketFaultInjection is not compiled into this build");
+  },
+  clear(): never {
+    throw new Error("socketFaultInjection is not compiled into this build");
+  },
+};
+
+export const fileSinkInternals = { liveCount: notProvided("fileSinkInternals.liveCount") };
+export const createSocketPair = notProvided("createSocketPair");
+
+// highwayStringsForTesting(name, haystack, ...): the byte-search kernels of the string library, by name. Positions are in
+// bytes (code units for the 16-bit ones); an absent byte is the haystack's length, an absent needle -1.
+const hwKernels: Record<string, (h: Uint8Array, a: any, b?: any) => number> = {
+  indexOfChar(h, c) {
+    const i = h.indexOf(c);
+    return i < 0 ? h.length : i;
+  },
+  lastIndexOfChar(h, c) {
+    const i = h.lastIndexOf(c);
+    return i < 0 ? h.length : i;
+  },
+  countChar(h, c) {
+    let n = 0;
+    for (let i = h.indexOf(c); i >= 0; i = h.indexOf(c, i + 1)) n++;
+    return n;
+  },
+  indexOfNotChar(h, c) {
+    for (let i = 0; i < h.length; i++) if (h[i] !== c) return i;
+    return h.length;
+  },
+  indexOfAny(h, set) {
+    const t = new Uint8Array(256);
+    for (let i = 0; i < set.length; i++) t[set[i]] = 1;
+    for (let i = 0; i < h.length; i++) if (t[h[i]]) return i;
+    return h.length;
+  },
+  lastIndexOfAny(h, set) {
+    const t = new Uint8Array(256);
+    for (let i = 0; i < set.length; i++) t[set[i]] = 1;
+    for (let i = h.length - 1; i >= 0; i--) if (t[h[i]]) return i;
+    return h.length;
+  },
+  memmem(h, n) {
+    if (n.length === 0) return 0;
+    return Buffer.prototype.indexOf.call(h, n);
+  },
+  memrmem(h, n) {
+    if (n.length === 0) return h.length;
+    return Buffer.prototype.lastIndexOf.call(h, n);
+  },
+  memmem16(h, n) {
+    return find16(h, n, false);
+  },
+  memrmem16(h, n) {
+    return find16(h, n, true);
+  },
+  // scannerRunStops(text, out): three bitmaps (a name's run, a blank's run, a string's run), a bit a byte of the text
+  // padded to 64, set where the run stops; the end of the text stops every run
+  scannerRunStops(text, out) {
+    const planeLen = Math.ceil(text.length / 64) * 8;
+    if (out.length < planeLen * 3) throw new RangeError("output buffer too small");
+    out.fill(0, 0, planeLen * 3);
+    const bits = planeLen * 8;
+    for (let i = 0; i < bits; i++) {
+      const b = i < text.length ? text[i] : -1;
+      const name = (b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x5a) || (b >= 0x61 && b <= 0x7a) || b === 0x5f || b === 0x24;
+      const m = 1 << (i & 7);
+      const at = i >> 3;
+      if (!name) out[at] |= m;
+      if (b !== 0x20 && b !== 0x09) out[planeLen + at] |= m;
+      if (b === -1 || b === 0x22 || b === 0x27 || b === 0x60 || b === 0x24 || b === 0x5c || b < 0x20 || b >= 0x80) {
+        out[2 * planeLen + at] |= m;
+      }
+    }
+    return 0;
+  },
+  // lineStarts(text, out): the offset after each line feed, as 32-bit words; the count
+  lineStarts(text, out) {
+    const dv = new DataView(out.buffer, out.byteOffset, out.byteLength);
+    const cap = out.byteLength >> 2;
+    let n = 0;
+    for (let i = text.indexOf(0x0a); i >= 0; i = text.indexOf(0x0a, i + 1)) {
+      if (n >= cap) throw new RangeError("output buffer too small");
+      dv.setUint32(n * 4, i + 1, true);
+      n++;
+    }
+    return n;
+  },
+  // oddBlocks(text, out): a 64-bit word per 4096 bytes, a bit per block of 64 holding a byte that is not plain text
+  oddBlocks(text, out) {
+    const words = Math.ceil(text.length / 4096);
+    if (out.byteLength < words * 8) throw new RangeError("output buffer too small");
+    const lo = new Uint32Array(words * 2);
+    for (let i = 0; i < text.length; i++) {
+      const b = text[i];
+      if ((b >= 0x20 && b <= 0x7e && b !== 0x5c) || b === 0x09 || b === 0x0a || b === 0x0d) continue;
+      const bit = (i >> 6) & 63;
+      lo[(i >> 12) * 2 + (bit >> 5)] |= 1 << (bit & 31);
+      i = ((i >> 6) + 1) * 64 - 1;
+    }
+    const dv = new DataView(out.buffer, out.byteOffset, out.byteLength);
+    for (let w = 0; w < words * 2; w++) dv.setUint32(w * 4, lo[w] >>> 0, true);
+    return 0;
+  },
+};
+
+// find16: the first (last) place the little-endian 16-bit units of n are in those of h, in units, -1 for none; the bytes may
+// start at an odd address (copied out)
+function find16(h: Uint8Array, n: Uint8Array, last: boolean): number {
+  const hu = units16(h);
+  const nu = units16(n);
+  const m = nu.length;
+  if (m === 0) return last ? hu.length : 0;
+  const c = last ? -1 : 1;
+  const from = last ? hu.length - m : 0;
+  const first = nu[0];
+  for (let i = from; i >= 0 && i + m <= hu.length; i += c) {
+    if (hu[i] !== first) continue;
+    let j = 1;
+    while (j < m && hu[i + j] === nu[j]) j++;
+    if (j === m) return i;
+  }
+  return -1;
+}
+
+function units16(b: Uint8Array): Uint16Array {
+  const n = b.length >> 1;
+  const out = new Uint16Array(n);
+  for (let i = 0; i < n; i++) out[i] = b[2 * i] | (b[2 * i + 1] << 8);
+  return out;
+}
+
+export function highwayStringsForTesting(name: string, a: any, b?: any, c?: any): number {
+  const k = hwKernels[name];
+  if (!k) throw new TypeError("unknown kernel: " + String(name));
+  return k(a, b, c);
+}
+
+export { highlightJavaScript, highlightJavaScriptRedacted };
+
+export default {
+  isASANEnabled,
+  crash_handler,
+  jscInternals,
+  escapeRegExp,
+  escapeRegExpForPackageNameMatching,
+  xxHash3ForTesting,
+  hasNonReifiedStatic,
+  BunString_threadIsolatedCopyRefCountDelta,
+  BunString_makeThreadShareableRefCountDelta,
+  decodeURIComponentSIMD,
+  setSyntheticAllocationLimitForTesting,
+  stringsInternals,
+  socketFaultInjection,
+  fileSinkInternals,
+  createSocketPair,
+  highwayStringsForTesting,
+  highlightJavaScript,
+  highlightJavaScriptRedacted,
+};
