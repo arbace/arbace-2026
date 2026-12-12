@@ -5,7 +5,7 @@
 # arguments; corpora.bash, build.bash and tools.bash sourced first.
 #
 #   shim node|page [OPTION...] ...   one run of the shim's driver (its usage: go/arbace/jsi/shim's header)
-#   shim --check [--record] [--work DIR]
+#   shim --check [--record | --essential LIST] [--work DIR]
 #                                    wai's js corpus (test/wasm/js-run.txt; its runs here alone since JS7.4): syscall/js's tests
 #                                    and Go's own programs (test/wasm/js/NAME) built for js/wasm by TamaGo's go and run through
 #                                    Go's wasm_exec_node.js and wasm_exec.js, the scene (wasm/demo) through wasm/web/arbace.js
@@ -14,6 +14,9 @@
 #                                    test/wasm/frames.ae), the same IDs (js/...); the controls test/wasm/controls-js.txt's
 #                                    program lines (vs, self, shift, input, scene-self) and test/js/controls-shim.txt's;
 #                                    against test/js/shim-results.edn, classes test/js/divergences-shim.edn (arbace.js.shim)
+#                                    --essential LIST (JS7.8): LIST's js/NAME rows alone (test/js/essential-page.txt, by bin/jsi
+#                                    page --check --essential) with the controls whose subject is one of them, each held to its
+#                                    record's rows
 #
 # The work (default .tmp/jsi/shim/check): runs/ID (out, err, status, frames.edn), rows.tsv, controls.tsv, results.edn. The
 # builds: .tmp/jsi/shim/{print,print-root,shim,key} (the driver), .tmp/jsi/shim/go (the programs, cached by their sources' and
@@ -23,7 +26,7 @@ shim_dir=$root/.tmp/jsi/shim
 
 shim_exe() { echo "${JSI_SHIM_EXE:-$shim_dir/shim}"; }
 
-shim_usage() { sed -n '7,17p' "$root/bin/lib/jsi/shim.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+shim_usage() { sed -n '7,20p' "$root/bin/lib/jsi/shim.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # shim_key: the SHA-256 of the driver's forms, js's (the page world and WebAssembly's API among them), wai's and Go's VERSION
 # (the Bun host, go/arbace/js/bun, left out: JS10.1, bin/lib/jsi/bun.bash)
@@ -197,21 +200,29 @@ shim_control() {
 }
 
 shim_check() {
-  local record=check work=$shim_dir/check n cid subj mode other v goroot
+  local record=check work=$shim_dir/check n cid subj mode other v goroot only=
   goroot=$(jscorp_goroot)
   while [ $# -gt 0 ]; do
     case $1 in
       --record) record=record ;;
+      --essential) only=" $(awk '$1 ~ /^js\// { sub(/^js\//, "", $1); printf "%s ", $1 }' "$2")"; shift ;;
       --work) work=$(realpath -m "$2"); shift ;;
       *) shim_usage ;;
     esac
     shift
   done
+  if [ -n "$only" ]; then
+    # JS7.8: the essential list's js/NAME rows alone (test/js/essential-page.txt), with the controls whose subject is one of them
+    [ "$record" = check ] || { echo "jsi shim: --essential does not record" >&2; return 2; }
+    [ "$work" != "$shim_dir/check" ] || work=$shim_dir/essential
+    [ -n "${only// /}" ] || { echo "jsi shim: the essential list names no js/ row" >&2; return 1; }
+  fi
   shim_build
   rm -rf "$work"; mkdir -p "$work/runs"
   : > "$work/rows.tsv"; : > "$work/controls.tsv"
   while read -r n _; do
     case $n in ''|'#'*|shim) continue ;; esac
+    [ -z "$only" ] || [[ $only == *" $n "* ]] || continue
     case $n in
       syscall_js) shim_test >> "$work/rows.tsv" ;;
       scene) shim_scene_record=${record#check} shim_scene >> "$work/rows.tsv" ;;
@@ -221,6 +232,7 @@ shim_check() {
   # wai's controls' program lines (its static lines, shim-drop and ops-change, are the shim's static rows', not run here)
   while read -r cid subj mode other; do
     case $cid in ''|'#'*) continue ;; esac
+    [ -z "$only" ] || [[ $only == *" $subj "* ]] || continue
     case $mode in
       vs) v=$(shim_own "$subj" "$other") ;;
       self) v=$(shim_own "$subj") ;;
@@ -236,6 +248,7 @@ shim_check() {
   # grow), keep-glue-lines (the glue's own lines left in the scene's recording)
   while read -r cid subj mode other; do
     case $cid in ''|'#'*) continue ;; esac
+    [ -z "$only" ] || [[ $only == *" $subj "* ]] || continue
     case $mode:$subj in
       glue-drop:scene)
         sed "s#\"$other\": #\"$other-dropped\": #" "$root/wasm/web/arbace.js" > "$work/arbace-drop.js"
@@ -248,6 +261,12 @@ shim_check() {
     esac
     shim_control "$cid" "$v" >> "$work/controls.tsv"
   done < "$root/test/js/controls-shim.txt"
+  if [ -n "$only" ]; then
+    for n in $only; do
+      grep -q "^js/$n	" "$work/rows.tsv" || { echo "jsi shim: the essential row js/$n is not a run of test/wasm/js-run.txt" >&2; return 1; }
+    done
+    record=essential
+  fi
   cd "$root"
   arbace_tool -m arbace.js.shim check "$work" test/js/shim-results.edn test/js/divergences-shim.edn "$record"
 }

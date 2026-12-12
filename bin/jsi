@@ -49,9 +49,11 @@
 #                                              --input FILE, --record FILE, --search S, --entry PATH, --drop KIND.MEMBER; JS7.2:
 #                                              --dir GUEST=HOST, --dpr N, --storage FILE, --swap-channels, --found-missing;
 #                                              JS7.5: --census FILE, --bad-call KIND.METHOD=member|enum|arg)
-#   bin/jsi page --check [--record] [--work DIR]
+#   bin/jsi page --check [--record | --essential] [--work DIR]
 #                                              JS7.1: test/js/web's apps run and judged by their statements (expected/), with
 #                                              test/js/controls-page.txt, against test/js/page-results.edn (bin/lib/jsi/page.bash)
+#                                              JS7.8: --essential, test/js/essential-page.txt's rows (the scene, the shim's hello)
+#                                              alone with their controls
 #   bin/jsi idl gen|check                      JS7.5: WebGPU's IDL from the pinned gpuweb tree into go/arbace/js/page/idl/webgpu.ae
 #                                              (gen), or checked: the IDL jsi holds the tree's, read, printed and read again,
 #                                              merged (bin/lib/jsi/idl.bash); with arguments jsi idl's verbs (check FILE..., print,
