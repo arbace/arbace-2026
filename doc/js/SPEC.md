@@ -4545,3 +4545,30 @@ rows gained, none lost (the five `proxy-stress-*` files 25 → 359 passes, `fetc
 the cookie files about 200). Pending: fetch's `proxy` option (proxies and CONNECT tunnels: most of `proxy-stress-*`' rest),
 `Bun.connect`, `Bun.listen` and `upgradeTLS` with `tls`, `Bun.serve`'s per-name TLS, `Bun.FetchSession`, session resumption,
 `wss:`, and `fetch.test.ts`' 2 MB `crypto.getRandomValues` (the WHATWG layer's 65,536-byte quota).
+
+**As built: JS10.14** (queue 663, 2026-12-12; js1014-1212 at d56a8f895, which carries js5-1211 at 965c7ccb8 by its own merge
+c33366264; merged 9702fc73d with JS10.15 and window3). Bun's runtime leftovers. `Bun.sliceAnsi` and `Bun.wrapAnsi` are one ECMA-48
+recognizer (`js/bun/bun/ansi.ts`, registered by `go/arbace/js/bun/bunansi.ae`: CSI, OSC with OSC 8 links, DCS, nF and C1) over UAX
+#29 clusters and their widths, with a style model of SGR that closes and reopens the styles at a cut or a newline;
+`Bun.stringWidth` and `Bun.stripANSI` run on it. Node's `Timeout` and `Immediate` handles run over the host's virtual clock
+(`go/arbace/js/bun/timers.ae`: `ref`, `unref`, `hasRef`, `refresh`, `close`, `_destroyed`, `_idleStart`, `Symbol.toPrimitive` and
+`Symbol.dispose`; the clears take a handle, a number or the id's decimal string), each handle's state its object's data and only
+the live timers indexed (a map of every handle kept them for ever: `async-iterator-stream.test.ts`, one `setImmediate` a chunk,
+reached 2.9 GB); an unreferenced timer keeps the loop alive only while I/O does, and node:net's socket timeouts are unreferenced,
+as in Node. `performance` stays JS10.11's `perf.go` and `global` JS10.13's; bun:test's fake timers (`jest` and `vi`:
+`useFakeTimers({now})`, `advanceTimersByTime`, `advanceTimersToNextTimer`, `runAllTimers`, `runOnlyPendingTimers`,
+`getTimerCount`, `clearAllTimers`, `isFakeTimers`, `useRealTimers`) run a clock of the test's own that `Date`, `process.hrtime`
+and `performance.now` follow. `node:buffer`'s `resolveObjectURL` reads a record the host keeps beside the WHATWG blob store
+(`bunurl.ae`); `node:path` takes Bun's spellings, and String objects through one conversion that runs `Symbol.toPrimitive` once,
+in reading order (`pstr`, which replaces JS10.13's per-function wrapper); node:os's priorities and `tmpdir`, an async
+`events.once` with `kFirstEventParam`, `CryptoHasher`'s `"buffer"` encoding and the SHA-512/224 and SHA-512/256 aliases; the
+corpus runs mount a scratch `/home/bun` (`bin/lib/jsi/bun-check.bash`). The own case `bun-runtime-leftovers`, with the controls
+`leftovers-ellipsis-ignored` and `leftovers-basename-whole-suffix` and its `self` check. Against `check-bun.edn` (scoped runs, not
+recorded): about 374 rows gained over its base, none lost; on the merged state 5,670 rows gained over 357 files, none lost. Two
+files reach the wall cap since JS10.13 and JS10.11, not by this merge: `async-iterator-stream.test.ts`, whose "closed with
+return()" tests hang since `net.connect` exists (10 rows), and `serve-pending-promise-abort-leak.test.ts`, where fetch's direct
+stream lets three tests run on to their 5 s timeouts (2 rows). Out of scope: `os.loadavg` runs `uptime` and `glob/path-length`
+runs bash (JSS76), `fake-timers.test.ts` needs vitest and `glob/scan.test.ts` fast-glob (JSS77 (a)), the timers' `jscDescribe` and
+`estimateShallowMemoryUsageOf` are bun:jsc's (§17.3, parked). Open: jsi's TypeScript `export function` gives a `toString` that
+starts at `export` (`go/arbace/js/ts.ae`, `tsDeclaration` passes the statement's start to `tsDeclarationWorker`; an `.mjs` is
+right).
