@@ -1,24 +1,16 @@
-// The Encoding standard's TextEncoder, TextDecoder (UTF-8, UTF-16LE, UTF-16BE and windows-1252 with their labels),
+// The Encoding standard's TextEncoder, TextDecoder (UTF-8 and UTF-16 here, every other encoding of the standard by encoding.go's
+// decoders, JS11.4),
 // TextEncoderStream and TextDecoderStream; HTML's atob and btoa (forgiving-base64); the Compression standard's
 // CompressionStream and DecompressionStream (deflate, deflate-raw, gzip: natives.go's zNew and zPush over Go's compress; brotli and zstd
 // in their uncompressed forms, below; JS10.16: the options' highWaterMark and level, the output in bounded steps).
 
-const encodingLabels: Record<string, string> = {};
-for (const [name, labels] of [
-  ["utf-8", "unicode-1-1-utf-8 unicode11utf8 unicode20utf8 utf-8 utf8 x-unicode20utf8"],
-  ["utf-16le", "csunicode iso-10646-ucs-2 ucs-2 unicode unicodefeff utf-16 utf-16le"],
-  ["utf-16be", "unicodefffe utf-16be"],
-  ["windows-1252", "ansi_x3.4-1968 ascii cp1252 cp819 csisolatin1 ibm819 iso-8859-1 iso-ir-100 iso8859-1 iso88591 iso_8859-1 iso_8859-1:1987 l1 latin1 us-ascii windows-1252 x-cp1252"],
-] as [string, string][]) {
-  for (const l of labels.split(" ")) encodingLabels[l] = name;
-}
-
-const cp1252High = [0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021, 0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0x8d,
-  0x17d, 0x8f, 0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178];
-
+// get an encoding: the label stripped of ASCII whitespace alone (TAB, LF, FF, CR, SPACE; not String.prototype.trim's set) and
+// ASCII-lowercased, then the standard's labels (host.encoding: encoding.go, its tables from the standard's encodings.json); the
+// encoding's name in lowercase, undefined for none and for replacement (TextDecoder's RangeError)
 function encodingOf(label: any): string | undefined {
-  // the Encoding standard strips ASCII whitespace alone (TAB, LF, FF, CR, SPACE), not String.prototype.trim's set
-  return encodingLabels[toDOMString(label).replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "").toLowerCase()];
+  const l = toDOMString(label).replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "").replace(/[A-Z]+/g, (c) => c.toLowerCase());
+  const name = host.encoding.lookup(l);
+  return name === "replacement" ? undefined : name;
 }
 
 // WebIDL's dictionary conversion of TextDecoder's options: undefined and null are {}, an object (a function, an array) as
@@ -133,12 +125,21 @@ class Utf16State {
   }
 }
 
-class SingleByteState {
-  decode(b: Uint8Array): string {
-    let s = "";
-    for (let i = 0; i < b.length; i += 4096) {
-      const part = Array.from(b.subarray(i, i + 4096), (x) => (x >= 0x80 && x <= 0x9f ? cp1252High[x - 0x80] : x));
-      s += $String.fromCharCode.apply(null, part);
+// a legacy encoding's state (the single-byte encodings, x-user-defined, gb18030, GBK, Big5, EUC-JP, ISO-2022-JP, Shift_JIS,
+// EUC-KR): encoding.go's decoder, a function (bytes, flush) whose null is an error under fatal
+class LegacyState {
+  decoder: any;
+  encoding: string;
+  constructor(encoding: string, fatal: boolean) {
+    this.encoding = encoding;
+    this.decoder = host.encoding.decoder(encoding, fatal);
+  }
+  decode(b: Uint8Array, flush: boolean): string {
+    const s = this.decoder(b, flush);
+    if (s === null) {
+      const e: any = new $TypeError("The encoded data was not valid for encoding " + this.encoding);
+      e.code = "ERR_ENCODING_INVALID_ENCODED_DATA";
+      throw e;
     }
     return s;
   }
@@ -154,8 +155,8 @@ function decoderOf(o: any): any {
 
 function newDecoderState(d: any): any {
   if (d.encoding === "utf-8") return new Utf8State(d.fatal);
-  if (d.encoding === "windows-1252") return new SingleByteState();
-  return new Utf16State(d.encoding === "utf-16be", d.fatal);
+  if (d.encoding === "utf-16le" || d.encoding === "utf-16be") return new Utf16State(d.encoding === "utf-16be", d.fatal);
+  return new LegacyState(d.encoding, d.fatal);
 }
 
 function decoderDecode(d: any, bytes: Uint8Array, stream: boolean): string {
@@ -165,7 +166,7 @@ function decoderDecode(d: any, bytes: Uint8Array, stream: boolean): string {
   }
   d.doNotFlush = stream;
   let s = d.state.decode(bytes, !stream);
-  if (!d.ignoreBOM && !d.bomSeen && d.encoding !== "windows-1252") {
+  if (!d.ignoreBOM && !d.bomSeen && (d.encoding === "utf-8" || d.encoding === "utf-16le" || d.encoding === "utf-16be")) {
     if (s.length > 0) {
       d.bomSeen = true;
       if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
