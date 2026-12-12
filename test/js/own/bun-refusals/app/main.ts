@@ -9,8 +9,8 @@ for (const spec of ["./decorated.ts", "./view.tsx", "./style.css", "./missing.ts
   }
 }
 try {
-  await import("./data.json", { with: { type: "yaml" } });
+  await import("./data.json", { with: { type: "css" } });
 } catch (e) {
-  console.log("type yaml: " + (e as Error).name + " " + ((e as any).code ?? "") + ": " + (e as Error).message);
+  console.log("type css: " + (e as Error).name + " " + ((e as any).code ?? "") + ": " + (e as Error).message);
 }
 await import("./decorated.ts");

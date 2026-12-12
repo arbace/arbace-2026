@@ -286,3 +286,12 @@ _check/fetch-misc-self own/bun-fetch-misc self
 _control/errors-caret-off-by-one own/bun-errors fault caret-off-by-one
 _control/errors-drop-appended own/bun-errors fault drop-appended
 _check/errors-self own/bun-errors self
+# JS11.4 loaders (own/bun-loaders2: the YAML, JSON5 and XML loaders, the file-like and sqlite loaders, Bun.ModuleGraph): each
+# parser broken in the layer's copy must fail the sample: yaml-strip-keeps-newline (a block scalar's strip indicator ignored),
+# json5-vtab-escape (the \v escape read as v), xml-keeps-layout-text (the whitespace runs between child elements kept as text),
+# loaders2-sqlite-rows (the sqlite sample's table given other rows). A _check line passes.
+_control/yaml-strip-keeps-newline own/bun-loaders2 layer-replace internal/yaml.ts if%20(chomp%20===%20"strip")%20return%20text; if%20(chomp%20===%20"strip")%20return%20text%20+%20"\n";
+_control/json5-vtab-escape own/bun-loaders2 layer-replace internal/json5.ts out%20+=%20"\v"; out%20+=%20"v";
+_control/xml-keeps-layout-text own/bun-loaders2 layer-replace internal/xml.ts if%20(WS_ONLY.test(t)%20&&%20f.hasChild)%20return; if%20(false)%20return;
+_control/loaders2-sqlite-rows own/bun-loaders2 replace app/main.mjs (1),%20(2),%20(3) (1),%20(2)
+_check/loaders2-self own/bun-loaders2 self
