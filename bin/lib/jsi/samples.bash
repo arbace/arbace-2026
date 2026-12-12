@@ -59,6 +59,7 @@ jsi_samples_check() {
       frames=$(arbace_tool -m arbace.js.samples in "$list" | awk -F'\t' -v n="$subj" '$1 == n { print $2 }')
       case $mode in
         vs) printf '%s\t%s\truns/%s\tvs\t%s\t%s\n' "$id" "$subj" "$subj" "$frames" "$arg" >> "$work/plan.tsv" ;;
+        classed) printf '%s\t%s\truns/%s\tclassed\t%s\t\n' "$id" "$subj" "$subj" "$frames" >> "$work/plan.tsv" ;;
         drop|nobody)
           jsi_samples_one "$work" "$tree" "$subj" "runs/ctl-${id##*/}" "$frames" "$mode" "$arg"
           printf '%s\t%s\truns/ctl-%s\t%s\t%s\t%s\n' "$id" "$subj" "${id##*/}" "$mode" "$frames" "$arg" >> "$work/plan.tsv" ;;

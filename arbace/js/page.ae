@@ -19,7 +19,11 @@
             from expected/FILE, judged likewise); RUN the run's directory under WORK (status, out, err, frames.edn). A
             _control/ line must judge :fail, a _check/ line :pass. The rows [page/APP RESULT REASON] sorted into
             WORK/results.edn, every one not :pass in a class of CLASSES; MODE record: RESULTS and each app's digests.edn written
-            from a run whose every statement holds, check: held to RESULTS and the digests.
+            from a run whose every statement holds, check: held to RESULTS and the digests. JS7.8: classed (the subject's row
+            judged self with a class of its own ID added to CLASSES, which the rule below must catch), and MODE essential
+            (test/js/essential-page.txt's rows alone, each held to the record's row of its ID). In every verb a class names its
+            rows by :ids (goi's format; :match its REASON else), and a row that passes or is :recorded named by a class's :ids
+            fails the check: nothing passing is classed.
     wasm WORK RESULTS CLASSES MODE
             JS8.1 (bin/jsi wasm --check, bin/lib/jsi/wasm.bash): jsi.wasm in a page judged run by run against native jsi's
             run of the same files there: WORK/rows.tsv (ID<TAB>pass|fail<TAB>REASON, the IDs wasm/...) and WORK/controls.tsv
@@ -160,9 +164,28 @@
 (defn- classes-of [path]
   (vec (for [c (read-string (slurp-text path))] (assoc c :match (let [m (:match c)] (if (sequential? m) (vec m) [m]))))))
 
-(defn- class-of [classes [_ result reason]]
-  (when (not= result :pass)
-    (some (fn [c] (when (some #(re-find % (str reason)) (:match c)) (:id c))) classes)))
+(defn- class-of
+  "a row's class (JS7.8: goi's format, the first class whose :ids names the row, else the first whose :match finds its
+  REASON), nil for a row that passes or is :recorded"
+  [classes [id result reason]]
+  (when-not (#{:pass :recorded} result)
+    (or (some (fn [c] (when (some #{id} (:ids c)) (:id c))) classes)
+        (some (fn [c] (when (some #(re-find % (str reason)) (:match c)) (:id c))) classes))))
+
+(defn- classed-passing
+  "JS7.8: nothing passing is classed: a problem for each row of rows that passes or is :recorded and that a class's :ids names
+  (a class left behind by a fix)"
+  [classes rows]
+  (vec (for [[id result] rows :when (#{:pass :recorded} result) c classes :when (some #{id} (:ids c))]
+         (str "class " (:id c) " names " id ", which is " (name result)))))
+
+(defn- classed-verdict
+  "the control `classed` (JS7.8): the subject's row (its verdict [RESULT REASON], id its ID) with a class naming it added to
+  classes; :fail when the rule that nothing passing is classed finds it (the subject passes, so the class is caught), else
+  :pass (the subject does not pass, or the rule missed it)"
+  [classes id [v reason]]
+  (let [ps (classed-passing (conj classes {:id :control-classed :ids [id]}) [[id v reason]])]
+    (if (seq ps) [:fail (first ps)] [:pass (str id " " (name v) (when (seq reason) (str ": " reason)) ": not caught")])))
 
 (defn- results-text [rows]
   (str ";; The page world's record (doc/js/SPEC.md §16.3; JS7.1, queue 663): one row a page build's app run by `jsi page` on jsi's\n"
@@ -247,8 +270,10 @@
                                          (when (seq reason) (str ": " reason)) ", must " (name want))])))
         classes (classes-of classes-path)
         unclassed (vec (for [r rows :when (and (not= :pass (second r)) (nil? (class-of classes r)))] r))
+        stale (classed-passing classes rows)
+        _ (doseq [s stale] (println (str "jsi engine: CLASSED PASSING: " s)))
         planned-ctl (count (lines-of controls-path))
-        ok (and (seq rows) (empty? unclassed) (every? second ctl) (some #(.startsWith ^String (first %) "_control/") ctl)
+        ok (and (seq rows) (empty? unclassed) (empty? stale) (every? second ctl) (some #(.startsWith ^String (first %) "_control/") ctl)
                 (= planned-ctl (count ctl)))
         summary {:rows (count rows) :pass (count (filter #(= :pass (second %)) rows))
                  :fail (count (filter #(= :fail (second %)) rows)) :controls (count ctl) :controls-held (count (filter second ctl))}]
@@ -274,9 +299,13 @@
     (System/exit 0)))
 
 (defn- control-of
-  "a control's plan line judged: [ID HELD REASON] (a _check/ must pass, a _control/ fail)"
-  [work record p]
-  (let [id (first p) want (if (.startsWith ^String id "_check/") :pass :fail) [v reason] (plan-verdict work record p)]
+  "a control's plan line judged: [ID HELD REASON] (a _check/ must pass, a _control/ fail); MODE classed (JS7.8): the
+  subject's row page/APP judged self, then classed-verdict over classes"
+  [work record classes p]
+  (let [id (first p) want (if (.startsWith ^String id "_check/") :pass :fail)
+        [v reason] (if (= "classed" (nth p 3))
+                     (classed-verdict classes (str "page/" (nth p 1)) (plan-verdict work record (assoc p 3 "self")))
+                     (plan-verdict work record p))]
     [id (= v want) (str (nth p 1) " " (nth p 3) (when (seq (nth p 4)) (str " " (nth p 4))) " judged " (name v)
                         (when (seq reason) (str ": " reason)) ", must " (name want))]))
 
@@ -285,19 +314,21 @@
         plan (read-plan (str work "/plan.tsv"))
         verdict (fn [p] (plan-verdict work record p))
         rows (vec (sort-by first (for [p plan :when (.startsWith ^String (first p) "page/")] (into [(first p)] (verdict p)))))
-        ctl (vec (for [p plan :when (not (.startsWith ^String (first p) "page/"))] (control-of work record p)))
         classes (classes-of classes-path)
+        ctl (vec (for [p plan :when (not (.startsWith ^String (first p) "page/"))] (control-of work record classes p)))
         unclassed (vec (for [r rows :when (and (not= :pass (second r)) (nil? (class-of classes r)))] r))
+        stale (classed-passing classes rows)
         ctl-bad (remove second ctl)
         nctl (count (filter #(.startsWith ^String (first %) "_control/") ctl))
         planned-ctl (count (lines-of controls-path))
-        ok (and (empty? unclassed) (empty? ctl-bad) (pos? nctl) (= planned-ctl (count ctl)))
+        ok (and (empty? unclassed) (empty? stale) (empty? ctl-bad) (pos? nctl) (= planned-ctl (count ctl)))
         summary {:rows (count rows) :pass (count (filter #(= :pass (second %)) rows))
                  :fail (count (filter #(= :fail (second %)) rows)) :controls (count ctl) :controls-held (count (filter second ctl))}
         text (results-text rows)]
     (spit-text (str work "/results.edn") text)
     (doseq [r rows :when (not= :pass (second r))] (println (str "jsi page: " (first r) " " (name (second r)) ": " (nth r 2))))
     (doseq [r unclassed] (println (str "jsi page: UNCLASSED " (first r))))
+    (doseq [s stale] (println (str "jsi page: CLASSED PASSING: " s)))
     (doseq [[id held reason] ctl] (println (str "jsi page: " (if held "held" "BROKEN") " " id ": " reason)))
     (when (not= planned-ctl (count ctl)) (println (str "jsi page: " planned-ctl " controls listed, " (count ctl) " judged")))
     (println (str "jsi page: " (pr-str summary)))
@@ -314,7 +345,9 @@
       (not ok) (System/exit 1)
       (not (exists? results-path)) (do (println (str "jsi page: no record " results-path " (--record writes it)")) (System/exit 1))
       :else
-      (let [want (vec (filter page-row? (record-rows results-path)))]
+      ;; MODE essential (JS7.8, test/js/essential-page.txt): the record's rows of the IDs run, each listed ID run
+      (let [ids (set (map first rows))
+            want (vec (filter #(and (page-row? %) (or (not= mode "essential") (ids (first %)))) (record-rows results-path)))]
         (when (not= want rows)
           (let [w (into {} (map (juxt first identity) want)) g (into {} (map (juxt first identity) rows))]
             (doseq [id (sort (distinct (concat (keys w) (keys g)))) :when (not= (w id) (g id))]
@@ -333,11 +366,13 @@
                                          (for [p plan :when (.startsWith ^String (first p) "wasm/")] (into [(first p)] (plan-verdict work false p))))))
         ctl (vec (concat (tsv (str work "/controls.tsv"))
                          (for [p plan :when (not (.startsWith ^String (first p) "wasm/"))]
-                           (let [[id held reason] (control-of work false p)] [id (if held "held" "BROKEN") reason]))))
+                           (let [[id held reason] (control-of work false (classes-of classes-path) p)] [id (if held "held" "BROKEN") reason]))))
         classes (classes-of classes-path)
         unclassed (vec (for [r rows :when (and (not= :pass (second r)) (nil? (class-of classes r)))] r))
+        stale (classed-passing classes rows)
+        _ (doseq [s stale] (println (str "jsi wasm: CLASSED PASSING: " s)))
         broken (remove #(= "held" (second %)) ctl)
-        ok (and (empty? unclassed) (empty? broken) (some #(.startsWith ^String (first %) "_control/") ctl)
+        ok (and (empty? unclassed) (empty? stale) (empty? broken) (some #(.startsWith ^String (first %) "_control/") ctl)
                 (every? #(.startsWith ^String (first %) "wasm/") rows))
         summary {:rows (count rows) :pass (count (filter #(= :pass (second %)) rows))
                  :fail (count (filter #(= :fail (second %)) rows)) :controls (count ctl)
@@ -429,6 +464,7 @@
   with the sample flipped in: 0 judged :recorded). A _control/ line must judge :fail."
   [work results-path classes-path controls-path mode]
   (let [record (= mode "record") only (= mode "only")
+        classes (classes-of classes-path)
         plan (vec (for [^String l (str/split-lines (slurp-text (str work "/plan.tsv"))) :when (not= "" l)] (vec (.split l "\t" -1))))
         verdict (fn [[id nm run m frames arg]]
                   (let [rd (str work "/" run) n (Long/parseLong frames)]
@@ -439,17 +475,21 @@
                       "list" (if (= "0" (str/trim (slurp-text (str rd "/status"))))
                                [:recorded ""]
                                [:fail (str/trim (slurp-text (str rd "/out")))])
+                      ;; JS7.8: the subject's own row sample/NAME judged self, then a class naming it added
+                      "classed" (classed-verdict classes (str "sample/" nm)
+                                                 (judge-sample rd n (when-not record (or (sample-digests nm) {}))))
                       [:none (str "unknown mode " m)])))
         rows (vec (sort-by first (for [p plan :when (.startsWith ^String (first p) "sample/")] (into [(first p)] (verdict p)))))
         ctl (vec (for [p plan :when (not (.startsWith ^String (first p) "sample/"))]
                    (let [id (first p) [v reason] (verdict p)]
                      [id (= v :fail) (str (nth p 1) " " (nth p 3) (when (seq (get p 5)) (str " " (get p 5))) " judged " (name v)
                                           (when (seq reason) (str ": " reason)) ", must fail")])))
-        classes (classes-of classes-path)
         unclassed (vec (for [r rows :when (and (not (#{:pass :recorded} (second r))) (nil? (class-of classes r)))] r))
+        stale (classed-passing classes rows)
+        _ (doseq [s stale] (println (str "jsi page: CLASSED PASSING: " s)))
         ctl-bad (remove second ctl)
         planned-ctl (count (lines-of controls-path))
-        ok (and (empty? unclassed) (or only (and (empty? ctl-bad) (pos? (count ctl)) (= planned-ctl (count ctl)))))
+        ok (and (empty? unclassed) (empty? stale) (or only (and (empty? ctl-bad) (pos? (count ctl)) (= planned-ctl (count ctl)))))
         summary {:rows (count rows) :recorded (count (filter #(= :recorded (second %)) rows))
                  :fail (count (filter #(= :fail (second %)) rows)) :controls (count ctl) :controls-held (count (filter second ctl))}]
     (spit-text (str work "/results.edn") (results-text rows))

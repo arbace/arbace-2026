@@ -8,7 +8,7 @@
 #                                   APP an app of test/js/web/ (a directory with page.edn), built by bin/js page into
 #                                   .tmp/jsi/page/build/NAME first, or PAGE a page build's directory: its app/main.js run by
 #                                   `jsi page` (the console on stdout, errors on stderr; --record the recording by frame)
-#   page --check [--record] [--work DIR]
+#   page --check [--record | --essential] [--work DIR]
 #                                   each app of test/js/web/ with expected/want.out built and run (frames.edn's :frames and
 #                                   :input when it states frames, expected/args's options), judged by arbace.js.page by its
 #                                   own statements, with the negative controls of test/js/controls-page.txt, every row not
@@ -16,6 +16,9 @@
 #                                   JS7.5: the census of WebGPU's IDL members the apps reached held to
 #                                   test/js/page-idl-census.edn (--record: these, and each app's expected/digests.edn,
 #                                   written, from a run that holds)
+#                                   --essential (JS7.8): test/js/essential-page.txt's rows alone with the controls whose
+#                                   subject is one of them, each held to its record's row: its page/APP lines here (no census),
+#                                   its js/NAME lines by bin/jsi shim --check --essential (bin/lib/jsi/shim.bash)
 #   page --samples [--record] [--work DIR] [--only NAME,...]
 #                                   JS7.7: the samples of webgpu-samples test/js/web/samples.edn lists in, run and their
 #                                   streams recorded (bin/lib/jsi/samples.bash)
@@ -24,7 +27,7 @@
 # results.edn, census.edn.
 # Memory: bin/js page under 1 GB a build; jsi page tens of MB, under ulimit -v 4 GiB; the judge one stage-0 process.
 
-jsi_page_usage() { sed -n '6,22p' "$root/bin/lib/jsi/page.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+jsi_page_usage() { sed -n '6,25p' "$root/bin/lib/jsi/page.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # jsi_page_build APP-DIR OUT: the app's page (bin/js page), quietly
 jsi_page_build() {
@@ -55,22 +58,39 @@ jsi_page_args() {
 }
 
 jsi_page_check() {
-  local record=check work=$root/.tmp/jsi/page/check app apps=() id subj mode arg args extra
-  local controls=$root/test/js/controls-page.txt
+  local record=check work=$root/.tmp/jsi/page/check app apps=() id subj mode arg args extra essential=
+  local controls=$root/test/js/controls-page.txt list=$root/test/js/essential-page.txt
   while [ $# -gt 0 ]; do
     case $1 in
       --record) record=record ;;
+      --essential) essential=1 ;;
       --work) work=$2; shift ;;
       *) jsi_page_usage ;;
     esac
     shift
   done
+  if [ -n "$essential" ]; then
+    [ "$record" = check ] || { echo "jsi page: --essential does not record" >&2; return 2; }
+    [ "$work" != "$root/.tmp/jsi/page/check" ] || work=$root/.tmp/jsi/page/essential
+  fi
   jsi_build
   rm -rf "$work"; mkdir -p "$work/build" "$work/runs"
-  for app in "$root"/test/js/web/*/; do
-    app=$(basename "$app")
-    [ -f "$root/test/js/web/$app/expected/want.out" ] && apps+=("$app")
-  done
+  if [ -n "$essential" ]; then
+    # JS7.8: test/js/essential-page.txt's page/APP lines, and the controls of test/js/controls-page.txt whose subject is one
+    # of them (its js/NAME lines are the shim's, run after)
+    mapfile -t apps < <(awk '$1 ~ /^page\// { sub(/^page\//, "", $1); print $1 }' "$list")
+    [ ${#apps[@]} -gt 0 ] || { echo "jsi page: $list names no page/ row" >&2; return 1; }
+    for app in "${apps[@]}"; do
+      [ -f "$root/test/js/web/$app/expected/want.out" ] || { echo "jsi page: $list: no app $app" >&2; return 1; }
+    done
+    awk -v apps=" ${apps[*]} " '/^#/ || NF == 0 { next } index(apps, " " $2 " ")' "$controls" > "$work/controls.txt"
+    controls=$work/controls.txt
+  else
+    for app in "$root"/test/js/web/*/; do
+      app=$(basename "$app")
+      [ -f "$root/test/js/web/$app/expected/want.out" ] && apps+=("$app")
+    done
+  fi
   : > "$work/plan.tsv"
   for app in "${apps[@]}"; do
     jsi_page_build "$root/test/js/web/$app" "$work/build/$app" || return 1
@@ -104,6 +124,13 @@ jsi_page_check() {
     esac
   done < "$controls"
   cd "$root"
+  if [ -n "$essential" ]; then
+    arbace_tool -m arbace.js.page check "$work" test/js/page-results.edn test/js/divergences-page.edn "$controls" essential || return 1
+    # the essential list's shim rows (js/NAME) with their controls (bin/lib/jsi/shim.bash)
+    . "$root/bin/lib/jsi/shim.bash"
+    shim_check --essential "$list"
+    return
+  fi
   arbace_tool -m arbace.js.page check "$work" test/js/page-results.edn test/js/divergences-page.edn test/js/controls-page.txt "$record" || return 1
   jsi_page_census "$work" "$record" "$root/test/js/page-idl-census.edn" "the apps of test/js/web" --check "${apps[@]}"
 }

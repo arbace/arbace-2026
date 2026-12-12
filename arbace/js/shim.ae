@@ -9,8 +9,9 @@
             WORK/rows.tsv (ID<TAB>pass|skip|fail<TAB>REASON, one a row) and WORK/controls.tsv (ID<TAB>held|BROKEN<TAB>REASON, one a
             control: test/wasm/controls-js.txt's program lines and test/js/controls-shim.txt's, each judged by the rows' own
             judge); the rows sorted into WORK/results.edn, every one not :pass in a class of CLASSES (goi's format: :ids,
-            else :match); MODE record: RESULTS written from a run whose controls hold and whose rows are classed, check: held
-            to RESULTS.
+            else :match; a passing row a class's :ids names fails the check, JS7.8); MODE record: RESULTS written from a run whose
+            controls hold and whose rows are classed, check: held to RESULTS, essential (JS7.8, bin/jsi page --check
+            --essential): the record's rows of the IDs run.
 
   No engine: the statements are wai's corpus's own, the shim's runs the only runs."
   (:require [arbace.string :as str]))
@@ -49,8 +50,11 @@
         ctl (tsv (str work "/controls.tsv"))
         classes (if (exists? classes-path) (read-string (slurp-text classes-path)) [])
         unclassed (vec (for [r rows :when (and (not= :pass (second r)) (nil? (class-of classes r)))] r))
+        ;; JS7.8: nothing passing is classed (a passing row a class's :ids names)
+        stale (vec (for [[id res] rows :when (= :pass res) c classes :when (some #{id} (:ids c))]
+                     (str "class " (:id c) " names " id ", which passes")))
         broken (remove #(= "held" (second %)) ctl)
-        ok (and (empty? unclassed) (empty? broken) (seq ctl))
+        ok (and (empty? unclassed) (empty? stale) (empty? broken) (seq ctl))
         summary {:rows (count rows) :pass (count (filter #(= :pass (second %)) rows))
                  :fail (count (filter #(= :fail (second %)) rows)) :skip (count (filter #(= :skip (second %)) rows))
                  :controls (count ctl) :controls-held (count (filter #(= "held" (second %)) ctl))}
@@ -58,6 +62,7 @@
     (spit-text (str work "/results.edn") text)
     (doseq [r rows :when (not= :pass (second r))] (println (str "jsi shim: " (first r) " " (name (second r)) ": " (nth r 2))))
     (doseq [r unclassed] (println (str "jsi shim: UNCLASSED " (first r))))
+    (doseq [s stale] (println (str "jsi shim: CLASSED PASSING: " s)))
     (doseq [[id held reason] ctl] (println (str "jsi shim: " held " " id ": " reason)))
     (println (str "jsi shim: " (pr-str summary)))
     (cond
@@ -67,7 +72,9 @@
       (not ok) (System/exit 1)
       (not (exists? results-path)) (do (println (str "jsi shim: no record " results-path " (--record writes it)")) (System/exit 1))
       :else
-      (let [want (read-string (slurp-text results-path))]
+      ;; MODE essential (JS7.8, test/js/essential-page.txt's js/ rows): the record's rows of the IDs run
+      (let [ids (set (map first rows))
+            want (vec (filter #(or (not= mode "essential") (ids (first %))) (read-string (slurp-text results-path))))]
         (when (not= want rows)
           (let [w (into {} (map (juxt first identity) want)) g (into {} (map (juxt first identity) rows))]
             (doseq [id (sort (distinct (concat (keys w) (keys g)))) :when (not= (w id) (g id))]
