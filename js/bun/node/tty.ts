@@ -1,3 +1,26 @@
+// the color depth rules below (getColorDepth, hasColors) follow Node's lib/internal/tty.js (nodejs/node), whose notice follows (LICENSE.md, "Node.js").
+/*
+ * Copyright Joyent, Inc. and other Node contributors.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sublicense, and/or sell copies of the Software, and to permit
+ * persons to whom the Software is furnished to do so, subject to the
+ * following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included
+ * in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+ * NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+ * USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
 // node:tty (doc/js/SPEC.md §17.2's JS10.4; JS11.4) as Node's documentation states it (tty.md) and as Bun gives it: isatty(fd),
 // and the streams ReadStream and WriteStream over a descriptor (Bun's shape: the file streams' constructors, callable with or
 // without new, an invalid descriptor ERR_INVALID_FD), the write stream's columns, rows, getWindowSize, getColorDepth,
@@ -5,7 +28,7 @@
 // terminal of its own: a descriptor is a terminal only when its fstat says a terminal device (a character device of the
 // kernel's tty, pts or console majors), so a pipe, a file and /dev/null answer false and a stream over them is not isTTY, its
 // size undefined. getColorDepth reads the environment as Node's lib/internal/tty.js does (its documented variables, the
-// terminal names' table of colour depths). Arbace's own, from the documentation and Node's observable behaviour.
+// terminal names' table of colour depths: derived from Node's file); the rest is Arbace's own, from the documentation and Node's observable behaviour.
 import * as fs from "node:fs";
 import { argType, argValue, nodeError, validateInteger } from "arbace:layer/internal/errors";
 

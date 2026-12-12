@@ -1901,6 +1901,10 @@ const realTimers = {
   setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval,
 };
 const runnerSetTimeout = realTimers.setTimeout, runnerClearTimeout = realTimers.clearTimeout;
+// the runner's own promise plumbing keeps the original Promise.resolve and then (taken before any test runs): a test that patches
+// Promise.prototype.then does not see the runner wait on it (Bun's runner is native and calls no JavaScript then)
+const runnerPromiseResolve = Promise.resolve.bind(Promise), runnerThen = Promise.prototype.then;
+const runnerWait = (r, ok, bad) => runnerThen.call(runnerPromiseResolve(r), ok, bad);
 let fake = null;
 
 class FakeTimeout {
@@ -2485,11 +2489,11 @@ function call(fn, args, ms, what, park) {
         };
         const r = fn(...args, done);
         if (park && !settled) park();
-        if (isPromiseLike(r)) Promise.resolve(r).then(undefined, e => finish(e, true));
+        if (isPromiseLike(r)) runnerWait(r, undefined, e => finish(e, true));
       } else {
         const r = fn(...args);
         if (park && isPromiseLike(r) && !(r instanceof Promise && host.promiseState(r) !== "pending")) park();
-        if (isPromiseLike(r)) Promise.resolve(r).then(() => finish(undefined, false), e => finish(e === undefined ? new Error("Promise rejected with undefined") : e, true));
+        if (isPromiseLike(r)) runnerWait(r, () => finish(undefined, false), e => finish(e === undefined ? new Error("Promise rejected with undefined") : e, true));
         else finish(undefined, false);
       }
     } catch (e) {
