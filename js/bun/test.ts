@@ -732,6 +732,9 @@ matchers.toBeCloseTo = function (received, expected, digits = 2) {
 };
 
 matchers.toBeWithin = function (received, start, end) {
+  if (arguments.length < 3) throw new TypeError("toBeWithin() requires 2 arguments");
+  if (typeof start !== "number") throw new TypeError("toBeWithin() requires the first argument to be a number");
+  if (typeof end !== "number") throw new TypeError("toBeWithin() requires the second argument to be a number");
   if (typeof received !== "number") throw new AssertionError(msg(hdr("toBeWithin", this.isNot, this.promise, "start, end"), "Matcher error: received value must be a number", "", "Received: " + pr(received)));
   const pass = received >= start && received < end;
   return { pass, message: () => msg(hdr("toBeWithin", this.isNot, this.promise, "start, end"), "Expected: " + (this.isNot ? "not " : "") + "between " + pr(start) + " and " + pr(end), "Received: " + pr(received)) };
@@ -1302,23 +1305,17 @@ function settle(received, promise, name) {
   );
 }
 
+// withNot is the matchers with a `not` that toggles them, as many times as it is read (Bun's expect().not.not)
+function withNot(received, isNot, promise, customMessage) {
+  const m = makeMatchers(received, isNot, promise, customMessage);
+  Object.defineProperty(m, "not", { get: () => withNot(received, !isNot, promise, customMessage), enumerable: false });
+  return m;
+}
+
 function expect(received, customMessage) {
-  const m = makeMatchers(received, false, "", customMessage);
-  Object.defineProperty(m, "not", { get: () => makeMatchers(received, true, "", customMessage), enumerable: false });
-  Object.defineProperty(m, "resolves", {
-    get: () => {
-      const r = makeMatchers(received, false, "resolves", customMessage);
-      Object.defineProperty(r, "not", { get: () => makeMatchers(received, true, "resolves", customMessage) });
-      return r;
-    },
-  });
-  Object.defineProperty(m, "rejects", {
-    get: () => {
-      const r = makeMatchers(received, false, "rejects", customMessage);
-      Object.defineProperty(r, "not", { get: () => makeMatchers(received, true, "rejects", customMessage) });
-      return r;
-    },
-  });
+  const m = withNot(received, false, "", customMessage);
+  Object.defineProperty(m, "resolves", { get: () => withNot(received, false, "resolves", customMessage) });
+  Object.defineProperty(m, "rejects", { get: () => withNot(received, false, "rejects", customMessage) });
   return m;
 }
 
@@ -1358,9 +1355,16 @@ expect.hasAssertions = () => {
   if (!current) throw new Error("expect.hasAssertions() must be called inside a test");
   current.hasAssertions = true;
 };
+// UnreachableError is expect.unreachable's error (Bun's name for it)
+class UnreachableError extends Error {
+  constructor(m) {
+    super(m);
+    this.name = "UnreachableError";
+  }
+}
 expect.unreachable = m => {
   if (isError(m)) throw m;
-  throw new AssertionError(m === undefined ? "reached unreachable code" : String(m));
+  throw new UnreachableError(m === undefined ? "reached unreachable code" : String(m));
 };
 expect.getState = () => ({ assertionCalls: assertionCount, currentTestName: current ? current.fullName : undefined, expand: false, testPath: file ? file.guest : undefined });
 expect.setState = () => {};
@@ -2266,6 +2270,10 @@ function installGlobals() {
 }
 
 host.register({
+  // deepMatch(subset, value): Bun.deepMatch, toMatchObject's rule (the value holds every key of the subset, equal by it)
+  deepMatch(subset, value) {
+    return subsetEquals(value, subset);
+  },
   // beginFile(display, guest, timeout): a new file's collection begins (the report's PATH display; guest its path)
   beginFile(display, guest, timeout) {
     installGlobals();
