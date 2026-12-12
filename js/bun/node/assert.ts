@@ -15,25 +15,112 @@ function show(v: any): string {
   return inspect(v, opts);
 }
 
-function lineDiff(a: string[], b: string[]): string[] {
-  const n = a.length, m = b.length;
-  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-  const out: string[] = [];
-  let i = 0, j = 0;
+// colors as Node's assertion error takes them: on when stderr is a terminal or FORCE_COLOR asks, never under NO_COLOR
+function hasColors(): boolean {
+  const env: any = (globalThis as any).process?.env ?? {};
+  if (env.FORCE_COLOR !== undefined && env.FORCE_COLOR !== "" && env.FORCE_COLOR !== "0" && env.FORCE_COLOR !== "false") return true;
+  if (env.NO_COLOR !== undefined && env.NO_COLOR !== "") return false;
+  if (env.FORCE_COLOR === "0" || env.FORCE_COLOR === "false") return false;
+  return !!(globalThis as any).process?.stderr?.isTTY;
+}
+const GREEN = "\x1b[32m", RED = "\x1b[31m", WHITE = "\x1b[39m";
+
+// the edit script between two line lists: [op, line] forward, op 0 kept, 1 only in `a` (actual: "+"), 2 only in `b` (expected:
+// "-"); null when the lists are too long to diff. A kept line is one that is equal or differs by a trailing comma only
+// (commaDisparity), the way Node compares the lines of inspected objects. Each changed run lists its "+" lines before its "-".
+function lineDiff(a: string[], b: string[], commaDisparity = false): [number, string][] | null {
+  const same = (x: string, y: string) => x === y || (commaDisparity && (x + "," === y || x === y + ","));
+  let lo = 0;
+  while (lo < a.length && lo < b.length && same(a[lo], b[lo])) lo++;
+  let ha = a.length, hb = b.length;
+  while (ha > lo && hb > lo && same(a[ha - 1], b[hb - 1])) {
+    ha--;
+    hb--;
+  }
+  const n = ha - lo, m = hb - lo;
+  if (n * m > 4_000_000 || n + m > 20000) return null;
+  const w = m + 1;
+  const dp = new Uint32Array((n + 1) * w);
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i * w + j] = same(a[lo + i], b[lo + j]) ? dp[(i + 1) * w + j + 1] + 1 : Math.max(dp[(i + 1) * w + j], dp[i * w + j + 1]);
+    }
+  }
+  const out: [number, string][] = [];
+  for (let i = 0; i < lo; i++) out.push([0, a[i]]);
+  let i = 0, j = 0, ins: string[] = [], del: string[] = [];
+  const flush = () => {
+    for (const x of ins) out.push([1, x]);
+    for (const x of del) out.push([2, x]);
+    ins = [];
+    del = [];
+  };
   while (i < n || j < m) {
-    if (i < n && j < m && a[i] === b[j]) {
-      out.push("  " + a[i]);
+    if (i < n && j < m && same(a[lo + i], b[lo + j])) {
+      flush();
+      out.push([0, a[lo + i]]);
       i++;
       j++;
-    } else if (i < n && (j === m || dp[i + 1][j] >= dp[i][j + 1])) {
-      out.push("+ " + a[i]);
+    } else if (i < n && (j === m || dp[(i + 1) * w + j] >= dp[i * w + j + 1])) {
+      ins.push(a[lo + i]);
       i++;
     } else {
-      out.push("- " + b[j]);
+      del.push(b[lo + j]);
       j++;
     }
   }
+  flush();
+  for (let k = ha; k < a.length; k++) out.push([0, a[k]]);
+  return out;
+}
+
+// the diff as Node prints it: a kept run longer than Node's window (five lines kept, then "...", then the line before the next
+// change) collapsed; `skipped` says one was
+function printDiff(ops: [number, string][], colors: boolean): { message: string; skipped: boolean } {
+  const lines: string[] = [];
+  let skipped = false;
+  let i = 0;
+  const put = (op: number, v: string) => {
+    if (op === 0) lines.push("  " + v);
+    else if (op === 1) lines.push(colors ? GREEN + "+ " + v + WHITE : "+ " + v);
+    else lines.push(colors ? RED + "- " + v + WHITE : "- " + v);
+  };
+  while (i < ops.length) {
+    if (ops[i][0] !== 0) {
+      put(ops[i][0], ops[i][1]);
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < ops.length && ops[j][0] === 0) j++;
+    const run = j - i;
+    if (run >= 8) {
+      for (let k = i; k < i + 5; k++) put(0, ops[k][1]);
+      lines.push(colors ? "\x1b[34m...\x1b[39m" : "...");
+      put(0, ops[j - 1][1]);
+      skipped = true;
+    } else for (let k = i; k < j; k++) put(0, ops[k][1]);
+    i = j;
+  }
+  return { message: lines.join("\n"), skipped };
+}
+
+// the bounded preview of two values too long to diff: the first lines of each, the rest left out
+function preview(a: string[], b: string[], colors: boolean): string {
+  const lines: string[] = [];
+  for (const l of a.slice(0, 20)) lines.push(colors ? GREEN + "+ " + l + WHITE : "+ " + l);
+  if (a.length > 20) lines.push("...");
+  for (const l of b.slice(0, 20)) lines.push(colors ? RED + "- " + l + WHITE : "- " + l);
+  if (b.length > 20) lines.push("...");
+  return lines.join("\n");
+}
+
+// the character diff of two single-line strings, every UTF-16 code unit in the color of its change
+function charDiff(a: string, b: string): string {
+  const ops = lineDiff(a.split(""), b.split(""));
+  if (ops === null) return GREEN + a + WHITE + "\n" + RED + b + WHITE;
+  let out = "";
+  for (const [op, c] of ops) out += (op === 1 ? GREEN : op === 2 ? RED : WHITE) + c + WHITE;
   return out;
 }
 
@@ -51,13 +138,23 @@ function generated(actual: any, expected: any, operator: string): string {
   const a = show(actual), e = show(expected);
   const head = heads[operator];
   if (operator === "strictEqual" || operator === "deepStrictEqual" || operator === "partialDeepStrictEqual") {
+    const colors = hasColors();
     const prim = (v: any) => typeof v !== "object" || v === null;
     if (!a.includes("\n") && !e.includes("\n") && prim(actual) && prim(expected)) {
       if (operator === "strictEqual" && a === e) return "Values have same structure but are not reference-equal:\n\n" + a + "\n";
+      const len = a.length + e.length - (typeof actual === "string" ? 2 : 0) - (typeof expected === "string" ? 2 : 0);
+      if (colors && typeof actual === "string" && typeof expected === "string" && len > 12) {
+        return head + "\n" + GREEN + "actual" + WHITE + " " + RED + "expected" + WHITE + "\n\n" + charDiff(a, e) + "\n";
+      }
       return head + "\n\n" + a + " !== " + e + "\n";
     }
     if (a === e) return "Values have same structure but are not reference-equal:\n\n" + a + "\n";
-    return head + "\n+ actual - expected\n\n" + lineDiff(a.split("\n"), e.split("\n")).join("\n") + "\n";
+    const as = a.split("\n"), es = e.split("\n");
+    const ops = lineDiff(as, es, actual !== null && typeof actual === "object");
+    const header = colors ? GREEN + "+ actual" + WHITE + " " + RED + "- expected" + WHITE : "+ actual - expected";
+    if (ops === null) return head + "\n" + header + "\n\n" + preview(as, es, colors) + "\n";
+    const { message, skipped } = printDiff(ops, colors);
+    return head + "\n" + header + (skipped ? "\n... Skipped lines" : "") + "\n\n" + message + "\n";
   }
   if (operator === "deepEqual") return head + "\n\n" + a + "\n\nshould loosely deep-equal\n\n" + e;
   if (head) {
@@ -147,32 +244,50 @@ function deepEq(a: any, b: any, strict: boolean): boolean {
   return compareDeep(a, b, strict);
 }
 
-// partialDeepStrictEqual: every property of expected in actual, strictly deep-equal; arrays and sets as subsets in order
-function partial(a: any, e: any): boolean {
+// partialDeepStrictEqual: every property of expected in actual, strictly deep-equal; arrays and sets as subsets in order.
+// `open` holds the (actual, expected) pairs being compared: reaching one again is a cycle that agrees so far.
+function partial(a: any, e: any, open: Map<any, Set<any>> = new Map()): boolean {
   if (e === null || typeof e !== "object") return Object.is(a, e);
   if (a === null || typeof a !== "object") return false;
+  if (a === e) return true;
+  const seen = open.get(a);
+  if (seen !== undefined && seen.has(e)) return true;
+  if (seen === undefined) open.set(a, new Set([e]));
+  else seen.add(e);
+  try {
+    return partialIn(a, e, open);
+  } finally {
+    const s = open.get(a)!;
+    s.delete(e);
+    if (s.size === 0) open.delete(a);
+  }
+}
+function partialIn(a: any, e: any, open: Map<any, Set<any>>): boolean {
   if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(e)) return false;
   if (Array.isArray(e)) {
     let i = 0;
     for (const x of e) {
-      while (i < a.length && !partial(a[i], x)) i++;
+      while (i < a.length && !partial(a[i], x, open)) i++;
       if (i >= a.length) return false;
       i++;
     }
     return true;
   }
   if (e instanceof Map) {
-    for (const [k, v] of e) if (!a.has(k) || !partial(a.get(k), v)) return false;
+    for (const [k, v] of e) if (!a.has(k) || !partial(a.get(k), v, open)) return false;
     return true;
   }
   if (e instanceof Set) {
-    for (const v of e) if (!a.has(v) && ![...a].some((x: any) => partial(x, v))) return false;
+    for (const v of e) if (!a.has(v) && ![...a].some((x: any) => partial(x, v, open))) return false;
     return true;
   }
-  if (e instanceof Date || e instanceof RegExp || ArrayBuffer.isView(e)) return compareDeep(a, e, true);
+  if (e instanceof Date || e instanceof RegExp || ArrayBuffer.isView(e) || e instanceof ArrayBuffer || e instanceof SharedArrayBuffer || e instanceof Error) {
+    if (!compareDeep(a, e, true)) return false;
+    if (!(e instanceof Error)) return true;
+  }
   for (const k of Reflect.ownKeys(e)) {
     if (!Object.prototype.propertyIsEnumerable.call(e, k)) continue;
-    if (!(k in a) || !partial(a[k], e[k])) return false;
+    if (!(k in a) || !partial(a[k], e[k], open)) return false;
   }
   return true;
 }
@@ -250,7 +365,7 @@ async function waitActual(p: any): Promise<any> {
     if (!promise || typeof promise.then !== "function") {
       throw argType("promiseFn", "", promise);
     }
-  } else if (p && typeof p.then === "function") promise = p;
+  } else if (p && typeof p.then === "function" && typeof p.catch === "function") promise = p;
   else throw argType("promiseFn", "of type function or an instance of Promise", p);
   try {
     await promise;

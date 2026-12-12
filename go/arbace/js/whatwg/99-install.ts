@@ -1,5 +1,24 @@
 // The install: each class a global of the realm (writable, configurable, not enumerable, as Web IDL's interface objects),
 // but those the host keeps its own (host.skip); the classes returned, for the host.
+// URLSearchParams' inspection (the Bun host's alone), Node's: its pairs as "key => value"
+if (host.bun) {
+  $defineProperty(URLSearchParams.prototype, $Symbol.for("nodejs.util.inspect.custom"), {
+    value: function (this: any, depth: any, options: any, inspect: any) {
+      const p = isObject(this) ? paramsSlot.get(this) : undefined;
+      if (!p) throw new $TypeError("Value of \"this\" must be of type URLSearchParams");
+      if (typeof inspect !== "function") return this;
+      if (typeof depth === "number" && depth < 0) return options && options.stylize ? options.stylize("[Object]", "special") : "[Object]";
+      const inner: any = { ...options };
+      if (depth !== null) inner.depth = depth - 1;
+      const output = p.list.map(([k, v]: [string, string]) => inspect(k, inner) + " => " + inspect(v, inner));
+      const length = output.reduce((n: number, s: string) => n + s.length + 2, -2);
+      const name = this.constructor.name;
+      if (length > ((options && options.breakLength) || 80)) return name + " {\n  " + output.join(",\n  ") + " }";
+      return output.length > 0 ? name + " { " + output.join(", ") + " }" : name + " {}";
+    },
+    writable: true, configurable: true,
+  });
+}
 {
   const skip = new Set(host.skip);
   for (const name of Object.keys(exportsObject)) {

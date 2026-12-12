@@ -2857,6 +2857,63 @@ if (host.bun) {
     writable: true, configurable: true,
   });
 }
+// the rest of the streams' inspection (Node's customInspect: the name and the data as util.inspect shows an object one level
+// less deep); a receiver that is not the class's instance gets itself back, as Node's does for these
+function inspectData(self: any, name: string, depth: any, options: any, inspect: any, build: () => any): any {
+  if (depth < 0) return self;
+  let data: any;
+  try {
+    data = build();
+  } catch (_e) {
+    return self;
+  }
+  if (data === undefined || typeof inspect !== "function") return self;
+  const opts: any = { ...options };
+  opts.depth = opts.depth === null || opts.depth === undefined ? null : opts.depth - 1;
+  return name + " " + inspect(data, opts);
+}
+if (host.bun) {
+  const custom = $Symbol.for("nodejs.util.inspect.custom");
+  const define = (C: any, name: string, build: (self: any) => any) => {
+    $defineProperty(C.prototype, custom, {
+      value: function (this: any, depth: any, options: any, inspect: any) {
+        return inspectData(this, name, depth, options, inspect, () => build(this));
+      },
+      writable: true, configurable: true,
+    });
+  };
+  define(ReadableStreamDefaultReader, "ReadableStreamDefaultReader", (o) => {
+    const r = readerSlot.get(o);
+    return r && r.kind === "default" ? { stream: r.stream === undefined ? undefined : r.stream.obj, readRequests: r.readRequests.length, close: r.closed.promise } : undefined;
+  });
+  define(ReadableStreamBYOBReader, "ReadableStreamBYOBReader", (o) => {
+    const r = readerSlot.get(o);
+    return r && r.kind === "byob" ? { stream: r.stream === undefined ? undefined : r.stream.obj, readIntoRequests: r.readIntoRequests.length, close: r.closed.promise } : undefined;
+  });
+  define(ReadableStreamBYOBRequest, "ReadableStreamBYOBRequest", (o) => {
+    const q = controllerSlot.get(o);
+    return q && q.kind === "byobRequest" ? { view: q.view, controller: q.controller === undefined ? undefined : q.controller.obj } : undefined;
+  });
+  define(WritableStreamDefaultWriter, "WritableStreamDefaultWriter", (o) => {
+    const w = writerSlot.get(o);
+    return w ? { stream: w.stream === undefined ? undefined : w.stream.obj, close: w.closed.promise, ready: w.ready.promise, desiredSize: w.stream === undefined ? null : writableStreamDefaultWriterGetDesiredSize(w) } : undefined;
+  });
+  define(WritableStreamDefaultController, "WritableStreamDefaultController", (o) => {
+    const c = controllerSlot.get(o);
+    return c && c.kind === "ws" ? { stream: c.stream.obj } : undefined;
+  });
+  define(TransformStream, "TransformStream", (o) => {
+    const t = tsSlot.get(o);
+    return t && t.readable ? { readable: t.readable.obj, writable: t.writable.obj, backpressure: t.backpressure } : undefined;
+  });
+  define(TransformStreamDefaultController, "TransformStreamDefaultController", (o) => {
+    const c = controllerSlot.get(o);
+    return c && c.kind === "ts" ? { stream: c.stream.obj } : undefined;
+  });
+  for (const [C, n] of [[ByteLengthQueuingStrategy, "ByteLengthQueuingStrategy"], [CountQueuingStrategy, "CountQueuingStrategy"]] as any[]) {
+    define(C, n, (o) => ({ highWaterMark: o.highWaterMark }));
+  }
+}
 // Bun's consumers on ReadableStream itself (the Bun host's alone, JS10.16; Bun's docs/runtime/streams.mdx): text, json,
 // bytes, arrayBuffer and blob read the stream to its end; a stream already locked or disturbed is a rejection,
 // ERR_INVALID_STATE

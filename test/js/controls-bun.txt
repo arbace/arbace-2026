@@ -171,3 +171,10 @@ _control/streams-direct-no-park own/bun-streams-direct fault direct-no-park
 _control/streams-tee-recursive own/bun-streams-direct fault tee-recursive
 _control/streams-object-mode-encoding own/bun-streams-direct layer-replace node/stream.ts if%20(!encoding)%20encoding%20=%20state.objectMode%20?%20undefined%20:%20state.defaultEncoding; if%20(!encoding)%20encoding%20=%20state.defaultEncoding;
 _check/streams-direct-self own/bun-streams-direct self
+
+# JS11.4 (assert and util, test/js/own/bun-assert-util): assert's strict regexps compare lastIndex, the diff names its skipped lines, inspect
+# groups digits with numericSeparator: each swapped back must fail the sample's statement.
+_control/assertutil-regexp-lastindex own/bun-assert-util layer-replace internal/compare.ts a.lastIndex%20!==%20b.lastIndex a.lastIndex%20===%200
+_control/assertutil-skipped-lines own/bun-assert-util layer-replace node/assert.ts \n...%20Skipped%20lines \n...%20Skipped
+_control/assertutil-numeric-separator own/bun-assert-util layer-replace internal/inspect.ts ctx.numericSeparator%20?%20sep(v) false%20?%20sep(v)
+_control/assertutil-proxy-traps own/bun-assert-util layer-replace internal/inspect.ts if%20(ctx.showProxy)%20{ if%20(false)%20{
