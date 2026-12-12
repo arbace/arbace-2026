@@ -95,10 +95,37 @@ Invalid Date
 [Boolean: false]
 [BigInt: 5n]
 Promise { 1 }
-Promise { <rejected> Error: r }
+Promise { <rejected> 4 | const holes = [1, , , 4];
+5 | holes.extra = "x";
+6 | const tagged = { [Symbol.toStringTag]: "Tagged", v: 1 };
+7 | const custom = { [Bun.inspect.custom]: () => "custom text" };
+8 | const getters = { get g() { return 1; }, set s(v) {}, get gs() { return 1; }, set gs(v) {} };
+9 | const rejected = Promise.reject(new Error("r"));
+                                        ^
+error: r
+      at /app/main.js:9:37
+ }
 Promise { <pending> }
+17 |   tagged, custom, getters, circular,
+18 |   function named() {}, () => {}, async function af() {}, function* gf() {}, async function* agf() {}, Foo, Bar, class {},
+19 |   new Map(), new Map([["k", 1], [{ o: 1 }, [2]]]), new Set(), new Set(["a", 1]), new WeakMap(), new WeakSet(),
+20 |   new Uint8Array([1, 2, 3]), new Float64Array(0), new ArrayBuffer(2), new Date(0), new Date(NaN), /re/gi,
+21 |   new String("boxed"), new Number(3), new Boolean(false), Object(5n),
+22 |   Promise.resolve(1), rejected, new Promise(() => {}), new TypeError("bad"), new Error(""),
+                                                                ^
 TypeError: bad
-Error
+      at /app/main.js:22:60
+
+17 |   tagged, custom, getters, circular,
+18 |   function named() {}, () => {}, async function af() {}, function* gf() {}, async function* agf() {}, Foo, Bar, class {},
+19 |   new Map(), new Map([["k", 1], [{ o: 1 }, [2]]]), new Set(), new Set(["a", 1]), new WeakMap(), new WeakSet(),
+20 |   new Uint8Array([1, 2, 3]), new Float64Array(0), new ArrayBuffer(2), new Date(0), new Date(NaN), /re/gi,
+21 |   new String("boxed"), new Number(3), new Boolean(false), Object(5n),
+22 |   Promise.resolve(1), rejected, new Promise(() => {}), new TypeError("bad"), new Error(""),
+                                                                                      ^
+Error: 
+      at /app/main.js:22:82
+
 {
   p: 1,
 }

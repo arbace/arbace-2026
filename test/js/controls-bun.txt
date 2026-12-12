@@ -270,3 +270,8 @@ _check/nodeurl-self own/bun-nodeurl self
 _control/nodefs-position-nan own/bun-nodefs layer-replace node/fs.ts typeof%20pos%20===%20"number"%20&&%20Number.isSafeInteger(pos) typeof%20pos%20===%20"number"
 _control/nodefs-readv-cap own/bun-nodefs layer-replace node/fs.ts i%20<%20IOV_MAX i%20<%209999
 _control/nodefs-mkdtemp-len own/bun-nodefs layer-replace node/fs.ts i%20<%206;%20i++)%20name i%20<%2010;%20i++)%20name
+# JS11.4 errstack: Bun's error printer's deliberate faults (the driver's --fault): caret-off-by-one, the source excerpt's caret
+# a column right; drop-appended, the errors a property holds (the cause) not printed. Both must fail.
+_control/errors-caret-off-by-one own/bun-errors fault caret-off-by-one
+_control/errors-drop-appended own/bun-errors fault drop-appended
+_check/errors-self own/bun-errors self
