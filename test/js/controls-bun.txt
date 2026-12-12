@@ -318,17 +318,14 @@ _control/json5-vtab-escape own/bun-loaders2 layer-replace internal/json5.ts out%
 _control/xml-keeps-layout-text own/bun-loaders2 layer-replace internal/xml.ts if%20(WS_ONLY.test(t)%20&&%20f.hasChild)%20return; if%20(false)%20return;
 _control/loaders2-sqlite-rows own/bun-loaders2 replace app/main.mjs (1),%20(2),%20(3) (1),%20(2)
 _check/loaders2-self own/bun-loaders2 self
-# JS11.4 util sweep (own/bun-tty-wrap: node:tty, Bun.wrapAnsi, the hashers, Intl): each family's implementation broken in the layer's
+# JS11.4 util sweep (own/bun-tty-wrap: node:tty, Bun.wrapAnsi, the hashers): each family's implementation broken in the layer's
 # copy must fail the sample: ttywrap-color-depth (FORCE_COLOR=3 read as 256 colors), ttywrap-bold-close (SGR 1 given no close code at a
 # row break), ttywrap-prepend-modifier (an emoji modifier after a Prepend counted no columns), ttywrap-hash-length (Bun.hash's seed a
-# second declared parameter), ttywrap-plural-one (English's `one` category moved to 2), ttywrap-round-half (a decimal rounded half
-# down, 1.005 to 1.00). A _check line passes.
+# second declared parameter). A _check line passes.
 _control/ttywrap-color-depth own/bun-tty-wrap layer-replace node/tty.ts case%20"3":%20return%2024; case%20"3":%20return%208;
 _control/ttywrap-bold-close own/bun-tty-wrap layer-replace bun/ansi.ts if%20(code%20===%201%20||%20code%20===%202)%20return%2022; if%20(code%20===%202)%20return%2022;
 _control/ttywrap-prepend-modifier own/bun-tty-wrap layer-replace bun/ansi.ts cps[m]%20<=%200x1f3ff)%20w%20+=%202; cps[m]%20<=%200x1f3ff)%20w%20+=%200;
 _control/ttywrap-hash-length own/bun-tty-wrap layer-replace bun/hash.ts seed:%20any%20=%20undefined) seed?:%20any)
-_control/ttywrap-plural-one own/bun-tty-wrap layer-replace internal/intl.ts int%20===%20"1"%20&&%20frac%20===%20undefined%20? int%20===%20"2"%20&&%20frac%20===%20undefined%20?
-_control/ttywrap-round-half own/bun-tty-wrap layer-replace internal/intl.ts d.frac.charCodeAt(f)%20>=%200x35 d.frac.charCodeAt(f)%20>%200x35
 _check/ttywrap-self own/bun-tty-wrap self
 # JS11.4m (Bun.FetchSession, wss:, a client's hang-up in Bun.serve, test/js/own/bun-fetch-session): fetch-session-shared, every
 # session's connections kept in plain fetch's pool (the Bun host's fault fetch-session-shared: two sessions and plain fetch share

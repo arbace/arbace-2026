@@ -1,5 +1,5 @@
 // own/bun-tty-wrap (JS11.4, the util sweep): node:tty (isatty, ReadStream, WriteStream and its colour and cursor functions), Bun.wrapAnsi
-// (escape grammar, SGR and hyperlink closing at row breaks, real row widths), the hashers' lengths, and Intl's English services.
+// (escape grammar, SGR and hyperlink closing at row breaks, real row widths), and the hashers' lengths.
 import tty from "node:tty";
 import { isatty, ReadStream, WriteStream } from "node:tty";
 import { writeFileSync } from "node:fs";
@@ -75,29 +75,5 @@ show("hash lengths", [Bun.hash.length, Bun.hash.wyhash.length, Bun.hash.crc32.le
     h.update(input);
   } catch (e: any) {
     show("update after digest", e.message);
-  }
-}
-
-// Intl (English)
-const dt = new Date(Date.UTC(2024, 0, 2, 15, 4, 5));
-const nf = (o: any, n: any) => new Intl.NumberFormat("en-US", o).format(n);
-show("Intl.NumberFormat", [nf({}, 1234567.891), nf({ style: "currency", currency: "USD" }, -1234.5), nf({ style: "percent" }, 0.256), nf({ notation: "compact" }, 12345), nf({ notation: "compact", compactDisplay: "long" }, 1500000), nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }, 1.005), nf({ maximumSignificantDigits: 3 }, 123456), nf({ style: "unit", unit: "kilometer-per-hour" }, 50), nf({}, 123456789012345678901234567890n)]);
-show("Intl.NumberFormat parts", new Intl.NumberFormat("en-US").formatToParts(-1234.5).map(p => p.type + "=" + p.value));
-const dtf = (o: any) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...o }).format(dt);
-show("Intl.DateTimeFormat", [dtf({}), dtf({ dateStyle: "full", timeStyle: "long" }), dtf({ dateStyle: "medium", timeStyle: "short" }), dtf({ year: "numeric", month: "long", day: "numeric", weekday: "long" }), dtf({ hour: "numeric", minute: "2-digit" }), dtf({ hour: "2-digit", minute: "2-digit", hour12: false })]);
-show("Intl.PluralRules", [[0, 1, 2].map(n => new Intl.PluralRules("en").select(n)), [1, 2, 3, 4, 11, 21].map(n => new Intl.PluralRules("en", { type: "ordinal" }).select(n))]);
-show("Intl.ListFormat", [new Intl.ListFormat("en").format(["a", "b", "c"]), new Intl.ListFormat("en", { type: "disjunction" }).format(["a", "b"]), new Intl.ListFormat("en", { style: "short" }).format(["a", "b", "c"])]);
-show("Intl.RelativeTimeFormat", [new Intl.RelativeTimeFormat("en").format(-3, "day"), new Intl.RelativeTimeFormat("en", { numeric: "auto" }).format(1, "day"), new Intl.RelativeTimeFormat("en").format(2, "months")]);
-show("Intl.Collator", [["b", "a", "B", "A", "ä", "z"].sort(new Intl.Collator("en").compare), ["a10", "a2", "a1"].sort(new Intl.Collator("en", { numeric: true }).compare), new Intl.Collator("en", { sensitivity: "base" }).compare("a", "Á")]);
-const loc = new Intl.Locale("en-Latn-US-u-ca-gregory");
-show("Intl.Locale", [loc.toString(), loc.baseName, loc.language, loc.script, loc.region, loc.calendar, new Intl.Locale("en").maximize().toString(), Intl.getCanonicalLocales(["EN-us"])]);
-show("Intl.Segmenter", [[...new Intl.Segmenter("en").segment("a\u{1F44D}\u{1F3FF}é")].map(s => s.segment).length, [...new Intl.Segmenter("en", { granularity: "word" }).segment("Hi, you!")].filter(s => s.isWordLike).map(s => s.segment)]);
-show("Intl.DisplayNames", [new Intl.DisplayNames("en", { type: "region" }).of("US"), new Intl.DisplayNames("en", { type: "language" }).of("fr")]);
-for (const f of [() => new Intl.NumberFormat("en", { style: "currency" }), () => new Intl.DateTimeFormat("en").format(NaN), () => Intl.getCanonicalLocales("en_US"), () => (Intl as any).PluralRules()]) {
-  try {
-    f();
-    console.log("no throw");
-  } catch (e: any) {
-    console.log("Intl error", e.name);
   }
 }

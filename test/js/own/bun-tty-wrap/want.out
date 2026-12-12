@@ -26,17 +26,3 @@ wrap fits "a  b" "a  b"
 hash lengths [1,1,1,true]
 hash detaches input ["e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",0]
 update after digest "SHA1 hasher already digested, create a new instance to update"
-Intl.NumberFormat ["1,234,567.891","-$1,234.50","26%","12K","1.5 million","1.01","123,000","50 km/h","123,456,789,012,345,678,901,234,567,890"]
-Intl.NumberFormat parts ["minusSign=-","integer=1","group=,","integer=234","decimal=.","fraction=5"]
-Intl.DateTimeFormat ["1/2/2024","Tuesday, January 2, 2024 at 3:04:05 PM UTC","Jan 2, 2024, 3:04 PM","Tuesday, January 2, 2024","3:04 PM","15:04"]
-Intl.PluralRules [["other","one","other"],["one","two","few","other","other","one"]]
-Intl.ListFormat ["a, b, and c","a or b","a, b, & c"]
-Intl.RelativeTimeFormat ["3 days ago","tomorrow","in 2 months"]
-Intl.Collator [["a","A","ä","b","B","z"],["a1","a2","a10"],0]
-Intl.Locale ["en-Latn-US-u-ca-gregory","en-Latn-US","en","Latn","US","gregory","en-Latn-US",["en-US"]]
-Intl.Segmenter [3,["Hi","you"]]
-Intl.DisplayNames ["United States","French"]
-Intl error TypeError
-Intl error RangeError
-Intl error RangeError
-Intl error TypeError

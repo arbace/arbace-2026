@@ -445,14 +445,6 @@ export function stringWidth(input: any, options?: any): number {
   return w;
 }
 
-// graphemes: the extended grapheme clusters of a string (every code point text: no escape sequence recognized), Intl.Segmenter's
-export function graphemes(s: string): string[] {
-  const toks = tokenize(s, true);
-  const out: string[] = [];
-  for (const c of segment(toks, true)) out.push(s.slice(toks[c.t0].i, toks[c.t1].j));
-  return out;
-}
-
 export function stripANSI(input: any): string {
   const s = typeof input === "string" ? input : String(input);
   for (let k = 0; k < s.length; k++) if (isIntroducer(s.charCodeAt(k))) return stripped(s);
