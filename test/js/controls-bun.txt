@@ -95,3 +95,12 @@ _control/proc-exit-classed proc/exit classed
 _check/server-self app/server self
 _check/ledger-self app/ledger self
 _check/cli-self app/cli self
+# JS10.13 (Node's modules beyond JS10.4: node:net, node:vm, node:async_hooks, node:test): node-net-end-destroys, the layer's
+# socket destroyed at the peer's end in place of ending its readable side (the half-close lost: no echo after the client's
+# end); node-vm-caller-realm, a context's run in the caller's realm (its intrinsics the caller's); node-als-timer-unwrapped,
+# setTimeout's callback not carrying the store (TypeError); test-nodetest-skip-ignored, node:test's skip option ignored (the
+# test runs and throws). Must fail.
+_control/node-net-end-destroys node/net layer-replace node/net.ts sock.push(null); sock.destroy();
+_control/node-vm-caller-realm node/vm layer-replace node/vm.ts vmn.run(r.global, vmn.run(undefined,
+_control/node-als-timer-unwrapped node/async-hooks layer-replace node/async_hooks.ts return%20orig.call(this,%20wrap(fn),%20...rest); return%20orig.call(this,%20fn,%20...rest);
+_control/test-nodetest-skip-ignored	replace-text	nodetest.test.ts	{ skip: true }	{ skip: false }	nodetest.test.ts > node:test > skipped by option

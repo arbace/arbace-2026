@@ -12,6 +12,6 @@ a redirect off the loopback: refused, TypeError ERR_ACCESS_DENIED
 WebSocket 192.0.2.1: an error event
 WebSocket 192.0.2.1: closed 1006
 node:http: refused, Error ERR_BUILTIN_NOT_PROVIDED
-node:net: refused, Error ERR_BUILTIN_NOT_PROVIDED
+node:net 10.0.0.1: refused, Error ERR_ACCESS_DENIED
 the module bun: true true function function
 done

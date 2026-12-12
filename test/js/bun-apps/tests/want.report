@@ -90,6 +90,13 @@ modifiers.test.ts > a describe if false > inside	skip
 modifiers.test.ts > nested > deeper > leaf	pass	
 modifiers.test.ts > with options	pass	
 modifiers.test.ts > with a retry	pass	
+nodetest.test.ts > (load)	pass	
+nodetest.test.ts > node:test > a passing test	pass	
+nodetest.test.ts > node:test > its context	pass	
+nodetest.test.ts > node:test > a done callback	pass	
+nodetest.test.ts > node:test > a failing assertion	fail	AssertionError: one is not two (ERR_ASSERTION)
+nodetest.test.ts > node:test > skipped by option	skip	
+nodetest.test.ts > node:test > todo by option	todo	
 only.test.ts > (load)	pass	
 only.test.ts > not only	skip	
 only.test.ts > only	pass	

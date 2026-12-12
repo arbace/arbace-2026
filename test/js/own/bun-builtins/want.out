@@ -5,7 +5,7 @@ builtinModules has fs and path: true
 node:fs: imported
 fs: imported
 path: imported
-node:test: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'node:test' yet
+node:test: imported
 bun: imported
 bun:sqlite: imported
 bun:test: imported
