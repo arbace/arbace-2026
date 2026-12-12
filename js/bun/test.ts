@@ -8,7 +8,8 @@
 //
 // The host gives one object, import.meta.values[0]: report(line) writes a line of the report, readFile(path) a guest file's
 // text (undefined when it cannot be read), register(api) takes the runner's entry points (beginFile, runFile, uncaught,
-// stall), mockModule(spec, from, factory) overrides a module for later imports and requires, promiseState(p) a promise's state
+// stall), mockModule(spec, from, factory) overrides a module (mock.module: its value), mockWaits() takes the pending factories'
+// waits, setExport(ns, name, v) sets a module namespace's export binding, promiseState(p) a promise's state
 // ("pending", "fulfilled", "rejected"), setSystemTime(ms) moves Date's clock (undefined: back to the run's clock).
 //
 // The report: a line a test, `PATH > describe > name<TAB>pass|fail|skip|todo<TAB>REASON`, a repeated name numbered in its
@@ -203,7 +204,7 @@ function equals(a, b, strict = false, testers = customTesters, aStack = [], bSta
   if (typeof a === "function" || typeof b === "function") return false;
   const ta = tagOf(a), tb = tagOf(b);
   if (ta !== tb) return false;
-  if (strict && Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
+  if (strict && Object.getPrototypeOf(a) !== Object.getPrototypeOf(b) && !bufferAndBytes(a, b)) return false;
   switch (ta) {
     case "Number": case "String": case "Boolean": case "BigInt": case "Symbol":
       if (!Object.is(a.valueOf(), b.valueOf())) return false;
@@ -232,6 +233,15 @@ function equals(a, b, strict = false, testers = customTesters, aStack = [], bSta
     aStack.pop();
     bStack.pop();
   }
+}
+
+// bufferAndBytes: a Buffer and a Uint8Array, whose prototypes alone differ (in Bun both are JSUint8Array, and toStrictEqual
+// takes them as one type: zstd.test.ts's Buffer against a Uint8Array); any other two typed arrays still differ by type
+function bufferAndBytes(a, b) {
+  const B = globalThis.Buffer;
+  if (typeof B !== "function" || !(a instanceof Uint8Array) || !(b instanceof Uint8Array)) return false;
+  const ok = p => p === Uint8Array.prototype || p === B.prototype;
+  return ok(Object.getPrototypeOf(a)) && ok(Object.getPrototypeOf(b));
 }
 
 function equalsObjects(a, b, tag, strict, testers, aStack, bStack) {
@@ -1500,6 +1510,11 @@ function spyOn(obj, key) {
   } : () => original);
   if (typeof original === "function" && original.name) Object.defineProperty(f, "name", { value: original.name, configurable: true });
   const ownDesc = Object.getOwnPropertyDescriptor(obj, key);
+  // a module namespace's export: its live binding set, as Bun's spyOn does (the module's importers see the spy)
+  if (tagOf(obj) === "Module" && ownDesc && host.setExport(obj, key, f)) {
+    f.__arbaceState.restore = () => host.setExport(obj, key, original);
+    return f;
+  }
   Object.defineProperty(obj, key, { value: f, writable: true, configurable: true, enumerable: ownDesc ? ownDesc.enumerable : true });
   f.__arbaceState.restore = () => {
     if (ownDesc) Object.defineProperty(obj, key, ownDesc);
@@ -1508,10 +1523,12 @@ function spyOn(obj, key) {
   return f;
 }
 
+// mock.module(spec, factory): undefined, or a promise when the factory's promise is still pending and the module is loaded
+// (docs/test/mocks.mdx); the arguments checked before anything is resolved
 mock.module = (spec, factory) => {
-  if (typeof spec !== "string") throw new TypeError("mock.module(path, factory): path must be a string");
-  if (typeof factory !== "function") throw new TypeError("mock.module(path, factory): factory must be a function");
-  host.mockModule(spec, file ? file.guest : "/", factory);
+  if (typeof spec !== "string") throw new TypeError("mock(module, fn) requires a module name string");
+  if (typeof factory !== "function") throw new TypeError("mock(module, fn) requires a function");
+  return host.mockModule(spec, file ? file.guest : "/", factory);
 };
 mock.restore = () => {
   for (const f of allMocks) {
@@ -2277,6 +2294,7 @@ host.register({
   // beginFile(display, guest, timeout): a new file's collection begins (the report's PATH display; guest its path)
   beginFile(display, guest, timeout) {
     installGlobals();
+    host.mockWaits(); // a previous file's tests' pending mock.module calls hold up no later file
     if (typeof timeout === "number" && timeout > 0) defaultTimeout = timeout;
     const dir = guest.slice(0, guest.lastIndexOf("/"));
     const base = guest.slice(guest.lastIndexOf("/") + 1);
@@ -2304,6 +2322,9 @@ host.register({
     }
     report(["(load)"], "pass", "");
     for (const p of file.pending) await p;
+    // the file's top-level mock.module calls whose factories are pending: its tests start once each has patched, failed or
+    // been replaced (docs/test/mocks.mdx)
+    for (const p of host.mockWaits()) await p;
     await runScope(file.root, undefined);
     return file.counts;
   },

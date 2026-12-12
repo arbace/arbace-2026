@@ -49,6 +49,7 @@ matchers.test.ts > (load)	pass
 matchers.test.ts > equality > toBe	pass	
 matchers.test.ts > equality > toEqual	pass	
 matchers.test.ts > equality > toStrictEqual	pass	
+matchers.test.ts > equality > toStrictEqual: typed arrays	pass	
 matchers.test.ts > equality > toMatchObject	pass	
 matchers.test.ts > values > truthiness and kinds	pass	
 matchers.test.ts > values > comparisons	pass	
@@ -71,7 +72,7 @@ mocks.test.ts > mock > spyOn	pass
 mocks.test.ts > mock > the not-called message	pass	
 mocks.test.ts > mock.module > a module replaced before its import	pass	
 mocks.test.ts > mock.module > a module that does not exist	pass	
-mocks.test.ts > mock.module > the static import still the real one	pass	
+mocks.test.ts > mock.module > the static import updated too (live bindings, docs/test/mocks.mdx)	pass	
 modifiers.test.ts > (load)	pass	
 modifiers.test.ts > plain	pass	
 modifiers.test.ts > it is test	pass	
@@ -111,3 +112,10 @@ snapshots.test.ts > snapshots > thrown errors	pass
 snapshots.test.ts > snapshots > inline	pass	
 toplevel.test.ts > (load)	fail	top level broke
 toplevel.test.ts > declared before the throw	fail	the file did not load: top level broke
+modmock.test.ts > (load)	pass	
+modmock.test.ts > mock.module > an imported binding is updated in place	pass	
+modmock.test.ts > mock.module > a pending factory updates the module once it settles	pass	
+modmock.test.ts > mock.module > a factory whose value is not an object	pass	
+modmock.test.ts > mock.module > the arguments	pass	
+modmock.test.ts > mock.module > a module not loaded yet is mocked when imported	pass	
+modmock.test.ts > spyOn a namespace > the module's importers see the spy, restored by mock.restore	pass	

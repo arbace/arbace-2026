@@ -41,6 +41,14 @@ describe("equality", () => {
     expect([, 1]).not.toStrictEqual([undefined, 1]);
     expect(msg(() => expect([1]).toStrictEqual([2]))).toContain("expect(received).toStrictEqual(expected)");
   });
+  test("toStrictEqual: typed arrays", () => {
+    // JS11.4: a Buffer and a Uint8Array of the same bytes are strictly equal, as in Bun (both JSUint8Array there)
+    expect(Buffer.from([1, 2, 255])).toStrictEqual(new Uint8Array([1, 2, 255]));
+    expect(new Uint8Array([1, 2])).toStrictEqual(Buffer.from([1, 2]));
+    // another element type is another type
+    expect(new Uint8Array([1, 2])).not.toStrictEqual(new Int8Array([1, 2]));
+    expect(Buffer.from([1, 2])).not.toStrictEqual(new Uint8ClampedArray([1, 2]));
+  });
   test("toMatchObject", () => {
     expect({ a: 1, b: { c: 2, d: 3 } }).toMatchObject({ b: { c: 2 } });
     expect([{ a: 1, b: 2 }]).toMatchObject([{ a: 1 }]);
