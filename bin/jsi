@@ -17,7 +17,10 @@
 #                                              the lower level: every unit of JS4's directories lowered, verified and printed
 #                                              again equal by arbace.js.dialect on stage 0, the table and the inventory, the
 #                                              negative controls of test/js/controls-lower.txt, rt's cases' shape
-#                                              (arbace.js.cases, test/js/controls-cases.txt), against test/js/check-lower.edn
+#                                              (arbace.js.cases, test/js/controls-cases.txt; JS9.1: the generated halves and
+#                                              test/js/controls-gen.txt), against test/js/check-lower.edn
+#   bin/jsi cases gen|check                    JS9.1: rt's staged definitions (go/arbace/js/rt/nodes.ae, aot_cases.ae) generated
+#                                              by arbace.js.cases gen from the table and the cases and installed, or checked
 #   bin/jsi run [--strict] [--module] [--zone host|utc] FILE...
 #                                              JS4.2b: the files run as scripts of one realm on test262's host (`print`, `$262`), then
 #                                              the outcome (completed, threw CTOR: MSG, rejected CTOR: MSG, aborted: REASON); Date's
@@ -47,7 +50,7 @@ case $verb in
   build) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; jsi_build; jsi_exe ;;
   selfcheck) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
              . "$root/bin/lib/jsi/selfcheck.bash" "$@" ;;
-  lower|dialect|lower-check) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
+  lower|dialect|lower-check|cases) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
              . "$root/bin/lib/jsi/lower.bash"; jsi_lower_main "$verb" "$@" ;;
   run|check) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
              . "$root/bin/lib/jsi/check.bash"; jsi_check_main "$verb" "$@" ;;
