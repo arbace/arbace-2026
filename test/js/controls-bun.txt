@@ -150,3 +150,8 @@ _control/streams-compress-whole own/bun-streams fault compress-whole
 _control/streams-direct-per-write own/bun-streams fault direct-per-write
 _control/streams-web-never-disturbed own/bun-streams layer-replace node/stream.ts if%20(w)%20return%20w.disturbed; if%20(w)%20return%20false;
 _check/streams-self own/bun-streams self
+# JS11.4b (bun:sqlite's user-defined functions, test/js/own/bun-sqlite-functions): sqlite-udf-throw-lost, what a function
+# throws lost and SQLite's error thrown in its place (the glue's fault udf-throw-lost: "comes out unchanged" turns false).
+# Must fail.
+_control/sqlite-udf-throw-lost own/bun-sqlite-functions sqlite-fault udf-throw-lost
+_check/sqlite-functions-self own/bun-sqlite-functions self
