@@ -157,6 +157,22 @@ _control/streams-compress-whole own/bun-streams fault compress-whole
 _control/streams-direct-per-write own/bun-streams fault direct-per-write
 _control/streams-web-never-disturbed own/bun-streams layer-replace node/stream.ts if%20(w)%20return%20w.disturbed; if%20(w)%20return%20false;
 _check/streams-self own/bun-streams self
+# JS11.4's resolve bucket (own/bun-resolve): resolve-cache-kept, the sample with require.cache's delete of a query's key made a
+# read: the import after it is the cached module (evicted: true 1), not a fresh evaluation: must fail.
+_control/resolve-cache-kept own/bun-resolve replace app/main.mjs delete%20require.cache void%20require.cache
+_check/resolve-self own/bun-resolve self
+# own/bun-unhandled: unhandled-caught, the sample's unhandled Bun.resolve given a catch: the run ends at status 0 with the
+# timer's line: must fail.
+_control/unhandled-caught own/bun-unhandled replace app/main.js Bun.resolve("./nope.js",%20import.meta.dir); Bun.resolve("./nope.js",%20import.meta.dir).catch(()%20=>%20{});
+_check/unhandled-self own/bun-unhandled self
+# own/bun-loaders: loaders-deep-toml-shallow, the sample's 20,001-segment TOML header made 21 segments: the import loads
+# instead of the RangeError: must fail.
+_control/loaders-deep-toml-shallow own/bun-loaders replace app/main.mjs "a.".repeat(20000) "a.".repeat(20)
+_check/loaders-self own/bun-loaders self
+# own/bun-uncaught: uncaught-none, the sample's timer made not to throw: the run ends at status 0 with no report and the
+# "beforeExit" line: must fail.
+_control/uncaught-none own/bun-uncaught replace app/main.js throw%20new%20Error("from%20a%20timer"); void%200;
+_check/uncaught-self own/bun-uncaught self
 # JS11.4a (node:crypto's keys and signatures, test/js/own/bun-crypto-keys): crypto-keys-ecdsa-raw, ECDSA's signature left in
 # IEEE P1363's r||s where Node's default is DER (the first byte not 48); crypto-keys-md4-as-md5, MD4's digest by MD5's (RFC
 # 1320's vector changes).

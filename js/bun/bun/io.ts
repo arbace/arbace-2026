@@ -490,7 +490,15 @@ async function bytesOfInput(data: any): Promise<Uint8Array> {
 }
 
 export function write(dest: any, data: any, options?: any): Promise<number> {
-  if (arguments.length < 2) return Promise.reject(new TypeError("Bun.write(pathOrFdOrBlob, blob) expects a Blob-y thing to write"));
+  // the arguments' count is checked before any promise (Blob.rs's write_file: the destination, then the data, each a
+  // TypeError thrown, ERR_INVALID_ARG_TYPE)
+  if (arguments.length < 2) {
+    const e: any = new TypeError(arguments.length === 0
+      ? 'The "destination" argument must be of type path, file descriptor, or Blob. Received undefined'
+      : "Bun.write(pathOrFdOrBlob, blob) expects a Blob-y thing to write");
+    e.code = "ERR_INVALID_ARG_TYPE";
+    throw e;
+  }
   let rec: Rec;
   try {
     const r = dest !== null && typeof dest === "object" ? recs.get(dest) : undefined;

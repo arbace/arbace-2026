@@ -11,7 +11,7 @@ blob: blob
 peek: 42 fulfilled pending 7
 pathToFileURL: file:///tmp/a%20b%23c
 fileURLToPath: /tmp/a b
-pathToFileURL(1): TypeError: The "path" argument must be of type string
+pathToFileURL(1): no error
 stripANSI: "red link plain"
 $: Error: Arbace's Bun layer does not provide Bun's shell, $ (parked: survey §10.2)
 cookie: sid=a%20b%3Bc; Domain=example.com; Path=/app; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=60; Secure; HttpOnly; SameSite=Strict
