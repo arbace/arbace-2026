@@ -4,7 +4,8 @@
 ;; class of test/js/divergences-page.edn; the negative controls are test/js/controls-page.txt's. Written by
 ;; `bin/jsi page --check --record`. JS8.1: the rows [wasm/ID RESULT REASON], jsi.wasm in a page (bin/jsi wasm --check) judged
 ;; run by run against native jsi's run of the same files, written by `bin/jsi wasm --check --record`; each verb keeps
-;; the other's rows. Read with the Clojure reader.
+;; the other's rows. JS8.2: [wasm/scene], the scene run by jsi.wasm on the page's objects,
+;; judged by its own statements as page/scene is. Read with the Clojure reader.
 ;; (verdict own)
 [
 ["page/clock" :pass ""]
@@ -22,6 +23,7 @@
 ["wasm/own:missing" :pass ""]
 ["wasm/own:tail-calls" :pass ""]
 ["wasm/own:templates" :pass ""]
+["wasm/scene" :pass ""]
 ["wasm/test262-strict:test/annexB/built-ins/Array/from/iterator-method-emulates-undefined.js" :pass ""]
 ["wasm/test262-strict:test/annexB/language/eval-code/direct/script-decl-lex-no-collision.js" :pass ""]
 ["wasm/test262-strict:test/built-ins/Array/isArray/15.4.3.2-0-1.js" :pass ""]
