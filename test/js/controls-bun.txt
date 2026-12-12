@@ -268,12 +268,12 @@ _control/proxy-bypassed own/bun-fetch-proxy fault fetch-proxy-bypassed
 _check/fetch-proxy-self own/bun-fetch-proxy self
 # JS11.4 (nodefs-url): own/bun-nodefs, node:fs's path limits (ENAMETOOLONG), numeric open flags, the Dir class, fs.cp's errors and
 # process.chdir; own/bun-nodeurl, the legacy url API and the WHATWG URL. nodefs-chdir-outside-a-mount, the sample asked to change to
-# a directory outside every mount (it must refuse, EACCES: the statement); nodefs-name-limit, a name of 255 bytes where 256 are
+# a directory outside every mount (it must refuse, ENOENT, JSS82 (a): the statement); nodefs-name-limit, a name of 255 bytes where 256 are
 # the limit; nodefs-open-flag-string, writeFileSync's numeric flag taken as a string (the file truncated); nodefs-dir-reopen,
 # a Dir closed twice not failing; nodefs-cp-into-itself, fs.cp's copy into a subdirectory of itself not refused; nodeurl-parse-escape,
 # url.parse's escaped single quote left raw; nodeurl-file-host, fileURLToPath accepting a host; nodeurl-bun-pathtofileurl, Bun's
 # own escaping of [ ] ^ | ~ left out. Must fail.
-_control/nodefs-chdir-outside-a-mount own/bun-nodefs replace app/main.ts process.chdir("/etc") process.chdir("/tmp")
+_control/nodefs-chdir-outside-a-mount own/bun-nodefs replace app/main.ts chdir%20outside%20every%20mount:",%20code(()%20=>%20process.chdir("/etc") chdir%20outside%20every%20mount:",%20code(()%20=>%20process.chdir("/tmp"
 _control/nodefs-name-limit own/bun-nodefs replace app/main.ts "a".repeat(256) "a".repeat(255)
 _control/nodefs-open-flag-string own/bun-nodefs layer-replace node/fs.ts if%20(fl%20===%20"w"%20|| if%20(true%20||
 _control/nodefs-dir-reopen own/bun-nodefs layer-replace node/fs.ts if%20(this.#closed)%20throw%20nodeError(Error,%20"ERR_DIR_CLOSED" if%20(false)%20throw%20nodeError(Error,%20"ERR_DIR_CLOSED"
@@ -288,6 +288,15 @@ _check/nodeurl-self own/bun-nodeurl self
 _control/nodefs-position-nan own/bun-nodefs layer-replace node/fs.ts typeof%20pos%20===%20"number"%20&&%20Number.isSafeInteger(pos) typeof%20pos%20===%20"number"
 _control/nodefs-readv-cap own/bun-nodefs layer-replace node/fs.ts i%20<%20IOV_MAX i%20<%209999
 _control/nodefs-mkdtemp-len own/bun-nodefs layer-replace node/fs.ts i%20<%206;%20i++)%20name i%20<%2010;%20i++)%20name
+# JSS82 (a), the sandbox absent outside its mounts: nodefs-outside-enoent, a stat of a path outside every mount replaced by one of a
+# mount (it must not be ENOENT then); nodefs-outside-eacces, the check of "not EACCES" turned round (it must be false); nodefs-virtual-root,
+# the root's listing replaced by a mount's. Must fail.
+_control/nodefs-outside-enoent own/bun-nodefs replace app/main.ts fs.statSync("/etc/hostname") fs.statSync("/app")
+_control/nodefs-outside-eacces own/bun-nodefs replace app/main.ts code(()%20=>%20fs.readFileSync("/etc/passwd"))%20!==%20"EACCES" code(()%20=>%20fs.readFileSync("/etc/passwd"))%20===%20"EACCES"
+_control/nodefs-virtual-root own/bun-nodefs replace app/main.ts fs.readdirSync("/").join(",") fs.readdirSync("/app").join(",")
+# nodefs-link-copy, link made a copy (the link count then 1); nodefs-double-close, fd 2's second close not failing (EBADF expected). Must fail.
+_control/nodefs-link-copy own/bun-nodefs replace app/main.ts fs.linkSync(path.join(root,%20"l1"),%20path.join(root,%20"l2")) fs.copyFileSync(path.join(root,%20"l1"),%20path.join(root,%20"l2"))
+_control/nodefs-double-close own/bun-nodefs replace app/main.ts code(()%20=>%20fs.closeSync(2)),%20code(()%20=>%20fs.closeSync(2)) code(()%20=>%20fs.closeSync(2)),%20"no%20error"
 # JS11.4h (Buffer's fill by doubling, Bun's fetch and Bun.serve odds and ends, directory routes, test/js/own/bun-fetch-misc):
 # fill-doubling-shifted, the doubling copies from a byte past the pattern's start (every filled buffer's bytes shift);
 # dir-ims-inverted, a directory route's If-Modified-Since test inverted (the 304 and the 200 change places).
@@ -305,3 +314,7 @@ _check/errors-self own/bun-errors self
 _control/consolereq-signal-null own/bun-console-request replace app/main.ts new%20Request(orig,%20{%20signal:%20null%20}) new%20Request(orig,%20{})
 _control/consolereq-dir-depth own/bun-console-request statement want.out n:%20[Object%20...], n:%20{},
 _check/consolereq-self own/bun-console-request self
+# nodefs-link-into-mount, the link into another mount made to name a path outside every mount (it must not be read then)
+_control/nodefs-link-into-mount own/bun-nodefs replace app/main.ts path.join("/app",%20"main.ts") path.join("/etc",%20"main.ts")
+# nodefs-readfile-flag, readFileSync's read-write flag a+ made r (the missing file then throws ENOENT). Must fail.
+_control/nodefs-readfile-flag own/bun-nodefs replace app/main.ts "a+",%20encoding: "r",%20encoding
