@@ -4365,4 +4365,644 @@
    [143 "buffer of a non-array: IllegalArgumentException" "API java.lang.invoke.MethodHandles.byteBufferViewVarHandle" #{:api}
     "String is not an array class: IllegalArgumentException (its @throws)"]
   ]
+ ;; JB5ForkJoin (t09936, doc/go/JAVA-BASE-SURVEY.md, "As built: JB5"): its @summary cites java.base's fork-join members,
+ ;; no section of the JLS; each line's sections are the JLS's it rests on (when any), then the API members whose
+ ;; specification (jdk26u's javadoc) fixes it. The text is the JDK's run (the program as package t09936): 624 bytes, the
+ ;; digest t09936's recorded :out d5d243094627c863.
+ "JB5ForkJoin"
+  [
+   [1 "parallelism 2 async false handler null terminating false" "15.18.1, API java.util.concurrent.ForkJoinPool.ForkJoinPool(int), getParallelism, getAsyncMode, getUncaughtExceptionHandler, isTerminating" #{:jls :api}
+    "ForkJoinPool(int)'s parallelism 2 (getParallelism), the documented defaults of a pool made with it (async mode false, no uncaught exception handler: null), not terminating before shutdown; string concatenation"]
+   [2 "invoke: 42" "API java.util.concurrent.ForkJoinPool.invoke" #{:api}
+    "invoke performs the task and returns its result: Twice(21).exec sets 42"]
+   [3 "lazySubmit: 10" "15.27.3, 15.12.2, API java.util.concurrent.ForkJoinTask.adapt, ForkJoinPool.lazySubmit, invoke" #{:jls :api}
+    "the lambda is a Callable (value-compatible body); invoked in the pool, lazySubmit returns its task and join gives 5 * 2 = 10"]
+   [4 "externalSubmit: 12" "API java.util.concurrent.ForkJoinPool.externalSubmit" #{:api}
+    "externalSubmit returns the task, which join waits for: 6 * 2 = 12"]
+   [5 "quiescent: true" "API java.util.concurrent.ForkJoinPool.awaitQuiescence" #{:api}
+    "awaitQuiescence returns true when the pool became quiescent within the timeout"]
+   [6 "queued 0 0 false drained 0 poll null" "15.7.1, API java.util.concurrent.ForkJoinPool.getQueuedTaskCount, getQueuedSubmissionCount, hasQueuedSubmissions, drainTasksTo, pollSubmission" #{:api}
+    "after quiescence nothing is queued: the counts (estimates, exact when nothing is queued) 0 and 0, no queued submission, drainTasksTo moves 0 tasks, pollSubmission null; the operands of the concatenation evaluated left to right"]
+   [7 "invokeAll(Collection): true [2, 4, 6]" "API java.util.concurrent.ForkJoinTask.invokeAll(Collection), join, java.util.List.toString" #{:api}
+    "invokeAll(Collection) returns its argument (true for ==), the tasks done: 1 * 2, 2 * 2, 3 * 2 joined in list order, AbstractCollection's format"]
+   [8 "invokeAll(ForkJoinTask...): 20 22 24" "API java.util.concurrent.ForkJoinTask.invokeAll(ForkJoinTask...), join" #{:api}
+    "invokeAll(a, b, c) forks and joins all three: 10 * 2, 11 * 2, 12 * 2"]
+   [9 "quietlyJoin: true true" "API java.util.concurrent.ForkJoinTask.quietlyJoin(long, TimeUnit), quietlyJoinUninterruptibly(long, TimeUnit)" #{:api}
+    "both timed quiet joins on a completed task return true (the task is done within the timeout)"]
+   [10 "reinitialized: false false 20" "API java.util.concurrent.ForkJoinTask.reinitialize, isDone, isCompletedNormally" #{:api}
+    "reinitialize resets the task's completion state (not done, not completed normally); the result 20 is the program's own field r, which reinitialize does not touch"]
+   [11 "invoked again: 20 true" "API java.util.concurrent.ForkJoinTask.reinitialize, ForkJoinPool.invoke" #{:api}
+    "a reinitialized task is reused: invoke runs exec again, r = 10 * 2 = 20, done again"]
+   [12 "adaptInterruptible(Callable): callable" "API java.util.concurrent.ForkJoinTask.adaptInterruptible(Callable)" #{:api}
+    "the adapted Callable's result is the task's result"]
+   [13 "adaptInterruptible(Runnable): null true" "15.27.3, 15.12.2.5, API java.util.concurrent.ForkJoinTask.adaptInterruptible(Runnable)" #{:jls :api}
+    "the block lambda () -> {} is void-compatible, so only the Runnable overload applies; the adapted Runnable's task has the result null and completed normally"]
+   [14 "adaptInterruptible(Runnable, T): value" "API java.util.concurrent.ForkJoinTask.adaptInterruptible(Runnable, T)" #{:api}
+    "the adapted Runnable's task has the given result, value"]
+   [15 "its exception: IllegalStateException" "11.2, 14.20, API java.util.concurrent.ForkJoinTask.invoke" #{:jls :api}
+    "the task's IllegalStateException surfaces from invoke as a RuntimeException of the same class (the API allows a new instance of the same type with the original as cause: the program prints the class only), caught by the catch clause"]
+   [16 "outside a pool: 0 null null null null" "API java.util.concurrent.ForkJoinTask.helpQuiesce, getQueuedTaskCount, peekNextLocalTask, pollNextLocalTask, pollTask, pollSubmission" #{:api}
+    "the static methods called by a thread that is no worker of a pool: no tasks queued (count 0) and nothing to peek or poll (null); helpQuiesce called outside a pool returns without effect"]
+   [17 "setParallelism: 2 3" "API java.util.concurrent.ForkJoinPool.setParallelism" #{:api}
+    "setParallelism(3) returns the prior parallelism 2, getParallelism then 3"]
+   [18 "setParallelism(0): IllegalArgumentException" "API java.util.concurrent.ForkJoinPool.setParallelism" #{:api}
+    "a parallelism below 1: IllegalArgumentException (its @throws)"]
+   [19 "terminating or terminated: true" "API java.util.concurrent.ForkJoinPool.shutdown, isTerminating, isTerminated" #{:api}
+    "after shutdown the pool is terminating or already terminated"]
+   [20 "awaitTermination: true false" "API java.util.concurrent.ForkJoinPool.awaitTermination, isTerminating" #{:api}
+    "awaitTermination returns true once the pool terminated; a terminated pool is no longer terminating"]
+  ]
+ ;; JB5Lang (t09937): java.lang's and java.util's members, no JLS section cited; sections as for JB5ForkJoin. The text
+ ;; is the JDK's run (package t09937): 2,231 bytes, the digest t09937's recorded :out 229cb57d06f0eca8. The program sets
+ ;; the default time zone to UTC and the default locale to en-US first; compareToIgnoreCase's magnitudes, the messages
+ ;; of the library errors, the zone abbreviation and CLDR's date text are the JDK's.
+ "JB5Lang"
+  [
+   [1 "fold [Fuß, FUSS]: 0 true 108" "API java.lang.String.compareToFoldCase, equalsFoldCase, compareToIgnoreCase, java.util.Arrays.toString" #{:api :jdk}
+    "Fuß folds to fuss (full case folding of ß): equal, 0 true; the sign of compareToFoldCase and equalsFoldCase are fixed by the API (Unicode full case folding), the third number is compareToIgnoreCase's value, whose magnitude (the difference of the first differing case-normalized characters, or of the lengths) the API leaves to the JDK"]
+   [2 "fold [FUSS, Fuß]: 0 true -108" "API java.lang.String.compareToFoldCase, equalsFoldCase, compareToIgnoreCase, java.util.Arrays.toString" #{:api :jdk}
+    "FUSS against Fuß: equal when folded; compareToIgnoreCase compares s (115) with ß (223): -108; the sign of compareToFoldCase and equalsFoldCase are fixed by the API (Unicode full case folding), the third number is compareToIgnoreCase's value, whose magnitude (the difference of the first differing case-normalized characters, or of the lengths) the API leaves to the JDK"]
+   [3 "fold [Straße, STRASSE]: 0 true 108" "API java.lang.String.compareToFoldCase, equalsFoldCase, compareToIgnoreCase, java.util.Arrays.toString" #{:api :jdk}
+    "Straße and STRASSE fold equal; compareToIgnoreCase of ß (223) with s (115): 108; the sign of compareToFoldCase and equalsFoldCase are fixed by the API (Unicode full case folding), the third number is compareToIgnoreCase's value, whose magnitude (the difference of the first differing case-normalized characters, or of the lengths) the API leaves to the JDK"]
+   [4 "fold [a, B]: -1 false -1" "API java.lang.String.compareToFoldCase, equalsFoldCase, compareToIgnoreCase, java.util.Arrays.toString" #{:api :jdk}
+    "a before B folded: -1 false; compareToIgnoreCase -1; the sign of compareToFoldCase and equalsFoldCase are fixed by the API (Unicode full case folding), the third number is compareToIgnoreCase's value, whose magnitude (the difference of the first differing case-normalized characters, or of the lengths) the API leaves to the JDK"]
+   [5 "fold [B, a]: 1 false 1" "API java.lang.String.compareToFoldCase, equalsFoldCase, compareToIgnoreCase, java.util.Arrays.toString" #{:api :jdk}
+    "B after a: 1 false 1; the sign of compareToFoldCase and equalsFoldCase are fixed by the API (Unicode full case folding), the third number is compareToIgnoreCase's value, whose magnitude (the difference of the first differing case-normalized characters, or of the lengths) the API leaves to the JDK"]
+   [6 "fold [abc, ab]: 1 false 1" "API java.lang.String.compareToFoldCase, equalsFoldCase, compareToIgnoreCase, java.util.Arrays.toString" #{:api :jdk}
+    "abc longer than its prefix ab: 1 false 1; the sign of compareToFoldCase and equalsFoldCase are fixed by the API (Unicode full case folding), the third number is compareToIgnoreCase's value, whose magnitude (the difference of the first differing case-normalized characters, or of the lengths) the API leaves to the JDK"]
+   [7 "fold [µ, Μ]: 0 true 0" "API java.lang.String.compareToFoldCase, equalsFoldCase, compareToIgnoreCase, java.util.Arrays.toString" #{:api :jdk}
+    "micro sign and capital Greek mu fold to the same character: 0 true 0; the sign of compareToFoldCase and equalsFoldCase are fixed by the API (Unicode full case folding), the third number is compareToIgnoreCase's value, whose magnitude (the difference of the first differing case-normalized characters, or of the lengths) the API leaves to the JDK"]
+   [8 "fold [ΣΑΣ, σας]: 0 true 0" "API java.lang.String.compareToFoldCase, equalsFoldCase, compareToIgnoreCase, java.util.Arrays.toString" #{:api :jdk}
+    "ΣΑΣ and σας (final sigma) fold equal: 0 true 0; the sign of compareToFoldCase and equalsFoldCase are fixed by the API (Unicode full case folding), the third number is compareToIgnoreCase's value, whose magnitude (the difference of the first differing case-normalized characters, or of the lengths) the API leaves to the JDK"]
+   [9 "fold [ǅ, ǆ]: 0 true 0" "API java.lang.String.compareToFoldCase, equalsFoldCase, compareToIgnoreCase, java.util.Arrays.toString" #{:api :jdk}
+    "the titlecase letter dz and the lower case dz fold equal: 0 true 0; the sign of compareToFoldCase and equalsFoldCase are fixed by the API (Unicode full case folding), the third number is compareToIgnoreCase's value, whose magnitude (the difference of the first differing case-normalized characters, or of the lengths) the API leaves to the JDK"]
+   [10 "fold [İ, i̇]: 0 true -1" "API java.lang.String.compareToFoldCase, equalsFoldCase, compareToIgnoreCase, java.util.Arrays.toString" #{:api :jdk}
+    "İ (U+0130) and i followed by U+0307 fold equal (full case folding): 0 true; compareToIgnoreCase maps İ to i only, so the shorter string is less by length: -1; the sign of compareToFoldCase and equalsFoldCase are fixed by the API (Unicode full case folding), the third number is compareToIgnoreCase's value, whose magnitude (the difference of the first differing case-normalized characters, or of the lengths) the API leaves to the JDK"]
+   [11 "fold [ﬃ, FFI]: 0 true 64157" "API java.lang.String.compareToFoldCase, equalsFoldCase, compareToIgnoreCase, java.util.Arrays.toString" #{:api :jdk}
+    "ﬃ (U+FB03) folds to ffi: equal (0 true); compareToIgnoreCase keeps U+FB03 against f: 64259 - 102 = 64157; the sign of compareToFoldCase and equalsFoldCase are fixed by the API (Unicode full case folding), the third number is compareToIgnoreCase's value, whose magnitude (the difference of the first differing case-normalized characters, or of the lengths) the API leaves to the JDK"]
+   [12 "fold [Ā, a]: 1 false 160" "API java.lang.String.compareToFoldCase, equalsFoldCase, compareToIgnoreCase, java.util.Arrays.toString" #{:api :jdk}
+    "Ā (U+0100) against a: 1 false; compareToIgnoreCase compares ā (257) with a (97): 160; the sign of compareToFoldCase and equalsFoldCase are fixed by the API (Unicode full case folding), the third number is compareToIgnoreCase's value, whose magnitude (the difference of the first differing case-normalized characters, or of the lengths) the API leaves to the JDK"]
+   [13 "fold [, ]: 0 true 0" "API java.lang.String.compareToFoldCase, equalsFoldCase, compareToIgnoreCase, java.util.Arrays.toString" #{:api :jdk}
+    "two empty strings: 0 true 0; the sign of compareToFoldCase and equalsFoldCase are fixed by the API (Unicode full case folding), the third number is compareToIgnoreCase's value, whose magnitude (the difference of the first differing case-normalized characters, or of the lengths) the API leaves to the JDK"]
+   [14 "fold [𐐀, 𐐨]: 0 true 0" "API java.lang.String.compareToFoldCase, equalsFoldCase, compareToIgnoreCase, java.util.Arrays.toString" #{:api :jdk}
+    "the Deseret capital and small letters (supplementary code points) fold equal: 0 true 0; the sign of compareToFoldCase and equalsFoldCase are fixed by the API (Unicode full case folding), the third number is compareToIgnoreCase's value, whose magnitude (the difference of the first differing case-normalized characters, or of the lengths) the API leaves to the JDK"]
+   [15 "compareToFoldCase(null): java.lang.NullPointerException" "15.18.1, API java.lang.String.compareToFoldCase, java.lang.String (class description)" #{:api}
+    "a null argument: NullPointerException (String's class description: a null argument to a constructor or method causes it); the program prints the class only"]
+   [16 "equalsFoldCase(null): false" "API java.lang.String.equalsFoldCase" #{:api}
+    "equalsFoldCase(null) is false (as equalsIgnoreCase's, it returns false for null)"]
+   [17 "UNICODE_CASEFOLD_ORDER: [a, A, b, ﬃ, FFI, ffi, STRASSE, Straße, µ, Μ] java.lang.String$FoldCaseComparator false 0 -1" "15.18.1, API java.lang.String.UNICODE_CASEFOLD_ORDER, java.util.List.sort, java.util.List.toString, java.util.Comparator" #{:api :jdk}
+    "a stable sort by full case folding: a, A (input order), b, the three spellings of ffi in input order, then STRASSE, Straße, then µ and Μ; the comparator compares Fuß and FUSS equal (0) and a before B (-1); its class java.lang.String$FoldCaseComparator and that it is not Serializable (false) are the JDK's (the field's specification names neither)"]
+   [18 "UNICODE_CASEFOLD_ORDER by reflection: true" "API java.lang.Class.getField, java.lang.reflect.Field.get, java.lang.String.UNICODE_CASEFOLD_ORDER" #{:api}
+    "UNICODE_CASEFOLD_ORDER is a public static field: getField finds it and get(null) returns the same object"]
+   [19 "splitWithDelimiters(\\d+, 0): [a, 1, b, 22, c, 333]" "API java.lang.String.splitWithDelimiters" #{:api}
+    "limit 0: the substrings and the matched delimiters alternately, trailing empty strings removed"]
+   [20 "splitWithDelimiters(\\d+, 1): [a1b22c333]" "API java.lang.String.splitWithDelimiters" #{:api}
+    "limit 1: no splitting, the whole string"]
+   [21 "splitWithDelimiters(\\d+, 2): [a, 1, b22c333]" "API java.lang.String.splitWithDelimiters" #{:api}
+    "limit 2: at most 2 * 2 - 1 = 3 elements: a, its delimiter 1, the rest"]
+   [22 "splitWithDelimiters(\\d+, 3): [a, 1, b, 22, c333]" "API java.lang.String.splitWithDelimiters" #{:api}
+    "limit 3: at most 5 elements, the last the rest"]
+   [23 "splitWithDelimiters(\\d+, -1): [a, 1, b, 22, c, 333, ]" "API java.lang.String.splitWithDelimiters" #{:api}
+    "a negative limit: all matches and the trailing empty string kept (printed as an empty last element)"]
+   [24 "splitWithDelimiters(empty): [a, , b] [] [, ,, a, ,]" "API java.lang.String.splitWithDelimiters, java.util.regex.Pattern.split, java.util.Arrays.toString" #{:api}
+    "an empty pattern between the characters: ab gives a, the empty delimiter, b (no leading empty string for a zero-width match at the start; trailing empty strings removed); no match in the empty string gives it whole (one empty element, printed []); ,a, gives its leading empty string, the delimiters and a, trailing empty strings removed"]
+   [25 "mapLibraryName: libjb5.so" "API java.lang.System.mapLibraryName" #{:api :jdk}
+    "mapLibraryName is platform-specific; on Linux the JDK's name is lib + name + .so"]
+   [26 "mapLibraryName(null): java.lang.NullPointerException: null" "API java.lang.System.mapLibraryName" #{:api :jdk}
+    "a null name: NullPointerException by the API (@throws); its null message is the JDK's (the program prints getMessage())"]
+   [27 "mapLibraryName of 241 characters: java.lang.IllegalArgumentException: name too long" "API java.lang.System.mapLibraryName" #{:jdk}
+    "a name of 241 characters: IllegalArgumentException \"name too long\": the limit of 240 characters and the message are the JDK's (the platform's native check), not in the specification"]
+   [28 "mapLibraryName of 240: 246" "API java.lang.System.mapLibraryName" #{:jdk}
+    "the longest name accepted, 240 characters: 3 + 240 + 3 = 246 characters (Linux's lib prefix and .so suffix, the JDK's limit)"]
+   [29 "load(relative): java.lang.UnsatisfiedLinkError: Expecting an absolute path of the library: libjb5.so" "API java.lang.System.load" #{:api :jdk}
+    "a path that is not absolute: UnsatisfiedLinkError (System.load's @throws); the message \"Expecting an absolute path of the library: ...\" is the JDK's"]
+   [30 "load(absolute): java.lang.UnsatisfiedLinkError: Can't load library: /nonexistent/jb5/libjb5.so" "API java.lang.System.load" #{:api :jdk}
+    "an absolute path of a library that does not exist: UnsatisfiedLinkError (its @throws); the message \"Can't load library: ...\" and the path with the doubled slash collapsed are the JDK's"]
+   [31 "load(null): java.lang.NullPointerException" "API java.lang.System.load" #{:api}
+    "a null file name: NullPointerException (its @throws); the program prints the class only"]
+   [32 "Runtime.load: java.lang.UnsatisfiedLinkError: Can't load library: /nonexistent/libjb5.so" "API java.lang.Runtime.load" #{:api :jdk}
+    "Runtime.load of a missing absolute library: UnsatisfiedLinkError; the message is the JDK's, as System.load's"]
+   [33 "Runtime.load(relative): java.lang.UnsatisfiedLinkError: Expecting an absolute path of the library: jb5" "API java.lang.Runtime.load" #{:api :jdk}
+    "Runtime.load of a relative name: UnsatisfiedLinkError; the message is the JDK's, as System.load's"]
+   [34 "loadLibrary: java.lang.UnsatisfiedLinkError" "API java.lang.System.loadLibrary" #{:api}
+    "a library that cannot be found: UnsatisfiedLinkError (its @throws); the program prints the class only"]
+   [35 "runFinalization: nothing thrown" "API java.lang.Runtime.runFinalization" #{:api}
+    "runFinalization (deprecated for removal) runs the pending finalizers and throws nothing"]
+   [36 "setYear(100): 946684801234" "15.18.1, API java.util.Date.setYear, getTime" #{:api}
+    "Date(1234) in UTC: setYear(100) sets the year 1900 + 100 = 2000, the other fields kept: 2000-01-01T00:00:01.234Z, 946684801234 ms"]
+   [37 "setMonth(13), setDate(31): 101 2 3" "API java.util.Date.setMonth, setDate, getYear, getMonth, getDate" #{:api}
+    "setMonth(13) normalizes to February 2001, setDate(31) of that month to March 3: year 101, month 2, date 3"]
+   [38 "setHours(25), setMinutes(-1), setSeconds(61): Sun Mar 04 01:00:01 UTC 2001 983667601234" "API java.util.Date.setHours, setMinutes, setSeconds, toString, getTime" #{:api :jdk}
+    "the out-of-range fields normalize: 25 h, -1 min, 61 s on March 3, 2001 00:00:01.234 give Sunday March 4 01:00:01 (the time 983667601234); Date.toString's format \"dow mon dd hh:mm:ss zzz yyyy\" is the API's, the zone's abbreviation UTC the JDK's time zone names"]
+   [39 "setMonth(-1): Mon Dec 04 01:00:01 UTC 2000" "API java.util.Date.setMonth, toString" #{:api :jdk}
+    "setMonth(-1) normalizes to December of the year before: Monday December 4, 2000, in toString's format (UTC the JDK's zone abbreviation)"]
+   [40 "February 29th in 2001: Thu Mar 01 00:00:00 UTC 2001" "API java.util.Date.Date(int, int, int), setYear, toString" #{:api :jdk}
+    "February 29, 2000 moved to the year 2001 normalizes to Thursday March 1, 2001 00:00:00, in toString's format (UTC the JDK's zone abbreviation)"]
+   [41 "toLocaleString: Dec 4, 2000, 1:00:01\u202FAM" "API java.util.Date.toLocaleString, java.text.DateFormat.getDateTimeInstance" #{:api :jdk}
+    "toLocaleString formats with the default date-time style (medium) for the default locale; the text \"Dec 4, 2000, 1:00:01 AM\" with U+202F (narrow no-break space) before AM is the JDK's CLDR locale data for en-US"]
+   [42 "a subclass's toLocaleString: its own" "8.4.8.1, 15.12.4.4, 15.9.5" #{:jls}
+    "an anonymous subclass overrides toLocaleString: the call is dispatched to the override"]
+   [43 "ClassLoader(String, ClassLoader): jb5 null lock true findClass null null findLibrary null findResource null null findResources false resources 0" "15.18.1, API java.lang.ClassLoader.ClassLoader(String, ClassLoader), getName, getParent, getClassLoadingLock, findClass(String, String), findLibrary, findResource(String, String), findResources, resources" #{:api}
+    "a named loader with no parent: name jb5, parent null; not parallel capable, so getClassLoadingLock returns the loader itself (true); the defaults (their @implSpec): findClass with a module name or null name finds nothing (null), findLibrary null, findResource null for either, findResources an empty enumeration (false), resources of a missing name an empty stream (0)"]
+   [44 "an unnamed one: null" "API java.lang.ClassLoader.ClassLoader(String, ClassLoader), getName" #{:api}
+    "a null name is allowed: getName returns null for an unnamed loader"]
+   [45 "an empty name: java.lang.IllegalArgumentException: name must be non-empty or null" "API java.lang.ClassLoader.ClassLoader(String, ClassLoader)" #{:api :jdk}
+    "an empty name: IllegalArgumentException (the constructor's @throws); the message \"name must be non-empty or null\" is the JDK's"]
+   [46 "system resources: null false null" "15.18.1, API java.lang.ClassLoader.getSystemResource, getSystemResources, getSystemResourceAsStream" #{:api}
+    "a resource that does not exist: getSystemResource null, getSystemResources an empty enumeration (false), getSystemResourceAsStream null"]
+  ]
+ ;; JB5Locks (t09938): the monitoring members of java.util.concurrent's locks and semaphores; sections as for
+ ;; JB5ForkJoin. The text is the JDK's run (package t09938): 799 bytes, the digest t09938's recorded :out
+ ;; 389807a88ce2ad9a. Each state the program prints is reached after it waited for the thread to queue or wait, so the
+ ;; output is deterministic.
+ "JB5Locks"
+  [
+   [1 "owner before: null" "API java.util.concurrent.locks.ReentrantLock.getOwner" #{:api}
+    "getOwner of a lock nobody holds: null"]
+   [2 "owner is the holder: true" "API java.util.concurrent.locks.ReentrantLock.getOwner" #{:api}
+    "the thread that holds the lock is its owner"]
+   [3 "queued: true 1 1 true" "15.18.1, API java.util.concurrent.locks.ReentrantLock.getQueuedThreads, getQueueLength, hasQueuedThreads, hasQueuedThread" #{:api}
+    "the thread that blocked in lock() is in the queue, which has one element (the program waited for hasQueuedThread first, so the estimate getQueueLength is exact)"]
+   [4 "after: false true null" "API java.util.concurrent.locks.ReentrantLock.hasQueuedThreads, getQueuedThreads, getOwner" #{:api}
+    "after the holder unlocked and the queued thread finished: no queued threads, an empty collection, no owner"]
+   [5 "waiting: true 1 1" "15.18.1, API java.util.concurrent.locks.ReentrantLock.getWaitingThreads, getWaitQueueLength, hasWaiters" #{:api}
+    "the thread waiting on the condition is in getWaitingThreads (the lock held, as it requires), one waiter"]
+   [6 "awaitUntil a past date: false" "API java.util.concurrent.locks.Condition.awaitUntil" #{:api}
+    "awaitUntil with a deadline already past returns false (the deadline elapsed)"]
+   [7 "awaitUntil(null): NullPointerException" "API java.util.concurrent.locks.Condition.awaitUntil" #{:jdk}
+    "awaitUntil(null): NullPointerException, from the JDK's AbstractQueuedSynchronizer.ConditionObject, which reads the date's time; the Condition specification names no exception for a null deadline"]
+   [8 "waiting, not held: IllegalMonitorStateException" "API java.util.concurrent.locks.ReentrantLock.getWaitingThreads" #{:api}
+    "getWaitingThreads without holding the lock: IllegalMonitorStateException (its @throws)"]
+   [9 "awaitUntil, not held: IllegalMonitorStateException" "API java.util.concurrent.locks.ReentrantLock.newCondition" #{:api}
+    "a condition's awaiting method called without the lock held: IllegalMonitorStateException (newCondition's specification)"]
+   [10 "hasQueuedThread(null): NullPointerException" "API java.util.concurrent.locks.ReentrantLock.hasQueuedThread" #{:api}
+    "a null thread: NullPointerException (its @throws)"]
+   [11 "another lock's condition: Not owner" "API java.util.concurrent.locks.ReentrantLock.getWaitingThreads" #{:api :jdk}
+    "a condition of another lock: IllegalArgumentException (its @throws, \"not associated with this lock\"); the message \"Not owner\" is the JDK's"]
+   [12 "fair: false true" "API java.util.concurrent.locks.ReentrantReadWriteLock.isFair, ReentrantReadWriteLock(boolean)" #{:api}
+    "isFair is false for the default and true when constructed fair"]
+   [13 "owner before: null" "API java.util.concurrent.locks.ReentrantReadWriteLock.getOwner" #{:api}
+    "getOwner of a read-write lock with no write lock held: null"]
+   [14 "owner is the writer: true" "API java.util.concurrent.locks.ReentrantReadWriteLock.getOwner" #{:api}
+    "the thread holding the write lock is the owner"]
+   [15 "readers 1 writers 0 all 1 length 1 true" "15.18.1, API java.util.concurrent.locks.ReentrantReadWriteLock.getQueuedReaderThreads, getQueuedWriterThreads, getQueuedThreads, getQueueLength, hasQueuedThreads" #{:api}
+    "a reader blocked behind the writer: one queued reader, no writer, one in all, length 1"]
+   [16 "readers 1 writers true all 2 length 2" "15.18.1, API java.util.concurrent.locks.ReentrantReadWriteLock.getQueuedReaderThreads, getQueuedWriterThreads, getQueuedThreads, getQueueLength" #{:api}
+    "a writer queued behind it too: still one reader, the writer queued, two in all, length 2"]
+   [17 "waiting: true 1 true" "15.18.1, API java.util.concurrent.locks.ReentrantReadWriteLock.getWaitingThreads, getWaitQueueLength, hasWaiters" #{:api}
+    "the thread waiting on the write lock's condition: in getWaitingThreads, one waiter, hasWaiters true (the write lock held)"]
+   [18 "awaitUntil a past date: false" "API java.util.concurrent.locks.Condition.awaitUntil" #{:api}
+    "a deadline already past (the epoch): awaitUntil returns false"]
+   [19 "hasWaiters, not held: IllegalMonitorStateException" "API java.util.concurrent.locks.ReentrantReadWriteLock.hasWaiters" #{:api}
+    "hasWaiters without the write lock held: IllegalMonitorStateException (its @throws)"]
+   [20 "a ReadLock subclass locks the lock's read lock: 1" "8.8.7, 15.18.1, API java.util.concurrent.locks.ReentrantReadWriteLock.ReadLock.ReadLock(ReentrantReadWriteLock), getReadLockCount" #{:jls :api}
+    "the subclass's constructor calls the protected constructor with the lock; its lock() takes that lock's read lock: one reader"]
+   [21 "a WriteLock subclass its write lock: true true true 1" "8.8.7, 15.18.1, API java.util.concurrent.locks.ReentrantReadWriteLock.WriteLock.WriteLock(ReentrantReadWriteLock), isWriteLocked, isWriteLockedByCurrentThread, isHeldByCurrentThread, getHoldCount" #{:jls :api}
+    "the WriteLock subclass locks the lock's write lock: write locked, by this thread, held by it, hold count 1"]
+   [22 "released: false 0" "15.18.1, API java.util.concurrent.locks.ReentrantReadWriteLock.isWriteLocked, getReadLockCount" #{:api}
+    "after the unlocks: no write lock, no read locks"]
+   [23 "semaphore queued before: true" "API java.util.concurrent.Semaphore.getQueuedThreads" #{:api}
+    "a semaphore with nobody waiting: getQueuedThreads is empty"]
+   [24 "semaphore queued: true 1" "15.18.1, API java.util.concurrent.Semaphore.getQueuedThreads, getQueueLength" #{:api}
+    "the thread blocked in acquire() of a semaphore with no permits is queued: one thread"]
+   [25 "semaphore after: true 0" "15.18.1, API java.util.concurrent.Semaphore.release, getQueuedThreads, availablePermits" #{:api}
+    "release gives the one permit to the queued thread: nobody queued, no permits left"]
+  ]
+ ;; JB5Reflection (t09939): reflection's members and sealed classes (JBS54 (a)); the sections are the JLS's it rests on,
+ ;; then the API members. The text is the JDK's run (package t09939, whose name the program replaces by JB5Reflection or
+ ;; H in the lines): 2,436 bytes, the digest t09939's recorded :out c3bc02d28e9d94d2. Orders javac records
+ ;; (PermittedSubclasses, Op$1's numbering) and the messages of AccessibleObject's base methods are the JDK's.
+ "JB5Reflection"
+  [
+   [1 "Executable: annotated 1 2 2 2 0 1 T" "9.6.3, 9.7.5, 8.4.4, 15.18.1, API java.lang.reflect.Executable.getName, getAnnotation, getAnnotationsByType, getDeclaredAnnotations, getParameterAnnotations, getTypeParameters" #{:jls :api}
+    "annotated's name; @Ann(1) present, 1; the repeated @Tag(a) @Tag(b) found through their container @Tags by getAnnotationsByType: 2; the declared annotations @Ann and @Tags: 2; the first parameter's @Ann(2): 2; the second parameter has none: 0; one type parameter T"]
+   [2 "toGenericString: public static <T extends java.lang.Comparable<T>> T JB5Reflection.annotated(int,T)" "8.4.3, 8.4.4, API java.lang.reflect.Method.toGenericString" #{:api}
+    "toGenericString's documented format: modifiers, the type parameters with their bounds, the generic return type, the declaring class, the name and the generic parameter types separated by commas without a space (the program shortens the package-qualified class name)"]
+   [3 "AccessibleObject: 1 2 2 1 2 2 true" "9.6.3, 9.7.5, 15.18.1, API java.lang.reflect.AccessibleObject.getAnnotation, getAnnotations, getAnnotationsByType, getDeclaredAnnotation, getDeclaredAnnotations, getDeclaredAnnotationsByType, isAnnotationPresent" #{:jls :api}
+    "the same method as an AccessibleObject: @Ann(1) 1; the annotations @Ann and @Tags 2; by type Tag 2 (the container); the declared @Ann 1; declared annotations 2; declared by type Tag 2; @Tags is present (true)"]
+   [4 "a plain AccessibleObject: false" "8.1.1.1, 15.9.5, 6.6.2.2, API java.lang.reflect.AccessibleObject.isAccessible" #{:jls :api}
+    "an anonymous subclass of AccessibleObject (its constructor is protected: accessible to the subclass); a new object's accessible flag is false"]
+   [5 "  getAnnotation: java.lang.UnsupportedOperationException: All subclasses should override this method" "API java.lang.reflect.AccessibleObject.getAnnotation" #{:jdk}
+    "AccessibleObject's own getAnnotation throws UnsupportedOperationException with the message \"All subclasses should override this method\": the specification only asks subclasses to override; the exception class and message are the JDK's"]
+   [6 "  getAnnotations: java.lang.UnsupportedOperationException: All subclasses should override this method" "API java.lang.reflect.AccessibleObject.getAnnotations" #{:jdk}
+    "AccessibleObject's own implementation: UnsupportedOperationException, the JDK's message (as getAnnotation's)"]
+   [7 "  getAnnotationsByType: java.lang.UnsupportedOperationException: All subclasses should override this method" "API java.lang.reflect.AccessibleObject.getAnnotationsByType" #{:jdk}
+    "AccessibleObject's own implementation: UnsupportedOperationException, the JDK's message (as getAnnotation's)"]
+   [8 "  getDeclaredAnnotation: java.lang.UnsupportedOperationException: All subclasses should override this method" "API java.lang.reflect.AccessibleObject.getDeclaredAnnotation" #{:jdk}
+    "AccessibleObject's own implementation: UnsupportedOperationException, the JDK's message (as getAnnotation's)"]
+   [9 "  getDeclaredAnnotations: java.lang.UnsupportedOperationException: All subclasses should override this method" "API java.lang.reflect.AccessibleObject.getDeclaredAnnotations" #{:jdk}
+    "AccessibleObject's own implementation: UnsupportedOperationException, the JDK's message (as getAnnotation's)"]
+   [10 "  getDeclaredAnnotationsByType: java.lang.UnsupportedOperationException: All subclasses should override this method" "API java.lang.reflect.AccessibleObject.getDeclaredAnnotationsByType" #{:jdk}
+    "AccessibleObject's own implementation: UnsupportedOperationException, the JDK's message (as getAnnotation's)"]
+   [11 "  isAnnotationPresent: java.lang.UnsupportedOperationException: All subclasses should override this method" "API java.lang.reflect.AccessibleObject.isAnnotationPresent" #{:jdk}
+    "AccessibleObject's own implementation: UnsupportedOperationException, the JDK's message (as getAnnotation's)"]
+   [12 "Member: 0 1 [PUBLIC, STATIC] []" "8.3.1, 8.4.3, 15.18.1, API java.lang.reflect.Member.PUBLIC, DECLARED, accessFlags, java.lang.reflect.AccessFlag" #{:jls :api :jdk}
+    "Member.PUBLIC is 0 and DECLARED 1 (the constant values); a public static method has the access flags PUBLIC and STATIC, a package-private field none (the sets' printing order [PUBLIC, STATIC] is the JDK's AccessFlag order, which the API does not fix)"]
+   [13 "  a Member without accessFlags: java.lang.UnsupportedOperationException: null" "API java.lang.reflect.Member.accessFlags" #{:api :jdk}
+    "Member.accessFlags' default throws UnsupportedOperationException (its @implSpec); its null message (the program prints getMessage()) is the JDK's"]
+   [14 "Annotation: true false true 1335633678 1335633677 @JB5Reflection.Ann(1)" "9.6, 15.18.1, API java.lang.annotation.Annotation.equals, hashCode, toString" #{:api :jdk}
+    "equals is true for two @Ann(1) of two methods and false against @Ann(2); equal hash codes; the hash codes fixed by Annotation.hashCode: 127 * \"value\".hashCode() xor the member value's hash: 1335633679 ^ 1 = 1335633678 and 1335633679 ^ 2 = 1335633677; toString's \"@JB5Reflection.Ann(1)\" (canonical name, no \"value=\" for a single element) is the JDK's, the API calling the representation implementation-dependent"]
+   [15 "nestmates: true true true true false false" "8.1.3, 8.5, API java.lang.Class.isNestmateOf" #{:api}
+    "classes of one nest (the nested classes of JB5Reflection, however deep) are nestmates; String is no nestmate of it; a primitive or array class is a nestmate of itself only: true true true true false false"]
+   [16 "isNestmateOf(null): NullPointerException" "API java.lang.Class.isNestmateOf" #{:api :jdk}
+    "isNestmateOf(null): NullPointerException, by the java.lang convention that a null argument causes it unless noted (the specification names no exception); the JDK's implementation dereferences the argument"]
+   [17 "nest members: host first true, of Nests: [A, B, C, I], int: [int]" "8.1.3, 15.18.1, API java.lang.Class.getNestMembers, getEnclosingClass, java.util.TreeSet, java.util.Arrays.toString" #{:api}
+    "the nest host is the first element; the nest members enclosed by Nests or Nests.B (A, B, C, I) in the TreeSet's order; a primitive type's nest is itself"]
+   [18 "signers: null" "API java.lang.Class.getSigners" #{:api}
+    "a class without signers: null"]
+   [19 "signed: [s1, s2] a copy true" "API java.lang.ClassLoader.setSigners, java.lang.Class.getSigners" #{:api :jdk}
+    "setSigners (callable by a loader subclass) sets the signers, getSigners returns them; that it returns a copy (a different array, true) is the JDK's, not in the specification"]
+   [20 "a primitive class's: null" "API java.lang.Class.getSigners" #{:api}
+    "a primitive type has no signers: getSigners returns null (its specification)"]
+   [21 "describeConstable: GREEN JB5Reflection$Color" "15.18.1, API java.lang.Enum.describeConstable, java.lang.Enum.EnumDesc.constantName, constantType, java.lang.constant.ClassDesc.displayName" #{:api}
+    "the constant's description: its name GREEN and the type's displayName, the simple name after the last dot of the binary name: JB5Reflection$Color (ClassDesc.displayName's @implSpec)"]
+   [22 "Record: Point[x=1, name=p] true true" "8.10.3, 15.18.1, API java.lang.Record.toString, equals, hashCode" #{:jls :jdk}
+    "equals and hashCode derived from the components (true true); the format Point[x=1, name=p] is the JDK's (Record.toString: the precise format is unspecified)"]
+   [23 "Reference.clone: java.lang.RuntimeException: java.lang.CloneNotSupportedException" "11.1, 15.18.1, API java.lang.ref.Reference.clone, java.lang.Throwable.Throwable(Throwable)" #{:api :jdk}
+    "Reference.clone always throws CloneNotSupportedException (its specification); the program wraps it in a RuntimeException whose message is the cause's toString (Throwable(Throwable)); the cause's own null message (a bare CloneNotSupportedException) is the JDK's"]
+   [24 "package: true" "API java.lang.Class.getPackage" #{:api}
+    "a class always has a package (a non-null Package for a class that is not an array or primitive)"]
+   [25 "  isCompatibleWith: java.lang.NumberFormatException: Empty version string" "API java.lang.Package.isCompatibleWith" #{:api :jdk}
+    "the package has no specification version: isCompatibleWith throws NumberFormatException (its @throws for a version not in dotted form); that a missing version counts as empty and the message \"Empty version string\" are the JDK's"]
+   [26 "  isSealed(URL): false false" "15.18.1, API java.lang.Package.isSealed(URL), isSealed" #{:api}
+    "a package that is not sealed: isSealed(URL) false, isSealed false"]
+   [27 "sealed H$Shape: true [H$Square H$Circle]" "8.1.6, 9.1.4, API java.lang.Class.isSealed, getPermittedSubclasses" #{:jls :api :jdk}
+    "Shape is sealed with permits Square, Circle: isSealed true; the permitted classes (Class.getPermittedSubclasses leaves their order unspecified; the order Square, Circle, the permits clause's, is the one javac records)"]
+   [28 "sealed H$Node: true [H$Leaf H$Branch]" "8.1.6, 9.1.4, API java.lang.Class.isSealed, getPermittedSubclasses" #{:jls :api :jdk}
+    "Node is sealed with no permits clause: its permitted direct subclasses are those in the compilation unit that extend it, Leaf and Branch (Twig extends Branch, not Node); their order is the one javac records"]
+   [29 "sealed H$Op: true [H$Op$1]" "8.9, 8.9.1, 13.1, API java.lang.Class.isSealed, getPermittedSubclasses" #{:jls :api :jdk}
+    "an enum with a constant that has a class body is implicitly sealed, permitting that body's class; its name Op$1 (the numbering of anonymous classes is javac's, 13.1 fixing only the form)"]
+   [30 "sealed H$Circle: false null" "8.10, API java.lang.Class.isSealed, getPermittedSubclasses" #{:jls :api}
+    "a record is implicitly final, not sealed: false, null"]
+   [31 "sealed H$Square: false null" "8.1.1.2, API java.lang.Class.isSealed, getPermittedSubclasses" #{:jls :api}
+    "a final class is not sealed: false, null"]
+   [32 "sealed H$Branch: false null" "8.1.1.2, API java.lang.Class.isSealed, getPermittedSubclasses" #{:jls :api}
+    "a non-sealed class is not sealed: false, null"]
+   [33 "sealed H$Twig: false null" "8.1.1.2, 8.1.4, API java.lang.Class.isSealed, getPermittedSubclasses" #{:jls :api}
+    "a final class that extends a non-sealed class is not sealed: false, null"]
+   [34 "sealed H$Color: false null" "8.9, API java.lang.Class.isSealed, getPermittedSubclasses" #{:jls :api}
+    "an enum with no constant bodies is implicitly final, not sealed: false, null"]
+   [35 "sealed H$Point: false null" "8.10, API java.lang.Class.isSealed, getPermittedSubclasses" #{:jls :api}
+    "a record is not sealed: false, null"]
+   [36 "sealed java.lang.reflect.Executable: true [java.lang.reflect.Constructor java.lang.reflect.Method]" "API java.lang.reflect.Executable (class description), java.lang.Class.isSealed, getPermittedSubclasses" #{:api :jdk}
+    "java.base's Executable is declared sealed (permits Constructor, Method) in the API's class signature: true; the order of the two permitted subclasses is the JDK's (unspecified by getPermittedSubclasses)"]
+   [37 "sealed java.lang.Thread$Builder: true [java.lang.Thread$Builder$OfPlatform java.lang.Thread$Builder$OfVirtual]" "API java.lang.Thread.Builder (class description), java.lang.Class.isSealed, getPermittedSubclasses" #{:api :jdk}
+    "Thread.Builder is a sealed interface permitting OfPlatform and OfVirtual (its signature); the order is the JDK's"]
+   [38 "sealed java.lang.Thread$Builder$OfVirtual: true [java.lang.ThreadBuilders$VirtualThreadBuilder]" "API java.lang.Thread.Builder.OfVirtual (class description), java.lang.Class.isSealed, getPermittedSubclasses" #{:api :jdk}
+    "OfVirtual is sealed; its only permitted subclass, java.lang.ThreadBuilders$VirtualThreadBuilder, is the JDK's internal class"]
+   [39 "sealed java.lang.Object: false null" "API java.lang.Class.isSealed, getPermittedSubclasses" #{:api}
+    "Object is not sealed: false, null"]
+   [40 "sealed java.lang.String: false null" "API java.lang.Class.isSealed, getPermittedSubclasses" #{:api}
+    "String (a final class) is not sealed: false, null"]
+   [41 "sealed int: false null" "API java.lang.Class.isSealed, getPermittedSubclasses" #{:api}
+    "a primitive type is not sealed: isSealed false (its specification), getPermittedSubclasses null"]
+   [42 "sealed [LH$Shape;: false null" "API java.lang.Class.isSealed, getPermittedSubclasses, getName" #{:api}
+    "an array type is not sealed: false, null; its name in Class.getName's array form [L...;"]
+   [43 "sealed H$Op$1: false null" "15.9.5, 8.9.1, 13.1, API java.lang.Class.isSealed, getPermittedSubclasses" #{:jls :api :jdk}
+    "the class of an enum constant's body is not sealed: false, null; its name Op$1 is javac's numbering of anonymous classes (13.1 fixes only the form)"]
+   [44 "getPermittedSubclasses copied: [H$Square H$Circle]" "API java.lang.Class.getPermittedSubclasses" #{:api :jdk}
+    "setting an element of the returned array does not change the next call's result: the JDK returns a fresh array each call (the specification does not say so), in the order javac recorded"]
+   [45 "Op.PLUS.apply: 2 -2" "8.4.8.1, 8.9.1, 15.12.4.4, 15.18.1" #{:jls}
+    "PLUS's constant body overrides apply(int) to return the argument: 2; NEG, with no body, uses Op's: -2"]
+  ]
+ ;; JB5Threads (t09940): Thread's members, the thread builders and ThreadGroup.list; sections as for JB5ForkJoin. The
+ ;; text is the JDK's run (package t09940): 870 bytes, the digest t09940's recorded :out 13648f16c0a191bb.
+ ;; ThreadGroup.list's output is the JDK's (its format is unspecified).
+ "JB5Threads"
+  [
+   [1 "join(Duration), not started: Thread not started" "API java.lang.Thread.join(Duration)" #{:api :jdk}
+    "join of a thread not started: IllegalThreadStateException (its @throws); the message \"Thread not started\" is the JDK's"]
+   [2 "join(null): NullPointerException" "API java.lang.Thread.join(Duration)" #{:api :jdk}
+    "a null duration: NullPointerException, by the java.lang convention that a null argument causes it unless noted (the specification of join(Duration) names no exception); thrown by the JDK's requireNonNull"]
+   [3 "join(1 ms), alive: false" "15.18.1, API java.lang.Thread.join(Duration)" #{:api}
+    "a thread blocked on a latch is still alive after 1 ms: join returns false"]
+   [4 "join(ZERO), alive: false" "15.18.1, API java.lang.Thread.join(Duration)" #{:api}
+    "a zero duration does not wait: the live thread, false"]
+   [5 "join(-1 s), alive: false" "15.18.1, API java.lang.Thread.join(Duration)" #{:api}
+    "a negative duration does not wait: the live thread, false"]
+   [6 "join(1 min): true" "15.18.1, API java.lang.Thread.join(Duration)" #{:api}
+    "after the latch is released the thread terminates within a minute: true"]
+   [7 "join(-1 s), ended: true" "15.18.1, API java.lang.Thread.join(Duration)" #{:api}
+    "a terminated thread with a negative duration: true"]
+   [8 "join(the longest), ended: true" "15.18.1, API java.lang.Thread.join(Duration)" #{:api}
+    "a terminated thread with the longest duration: true (the duration, too long for nanoseconds, saturates as TimeUnit.convert(Duration) does)"]
+   [9 "slept" "API java.lang.Thread.sleep(Duration)" #{:api}
+    "sleep(Duration) of positive, tiny, negative and zero durations returns normally (a non-positive duration does not sleep)"]
+   [10 "sleep(null): NullPointerException" "API java.lang.Thread.sleep(Duration)" #{:api :jdk}
+    "a null duration: NullPointerException, by the java.lang convention that a null argument causes it unless noted (the specification of sleep(Duration) names no exception); thrown by the JDK's requireNonNull"]
+   [11 "checkAccess: nothing thrown" "API java.lang.Thread.checkAccess" #{:api}
+    "checkAccess (deprecated for removal) throws only when a security manager denies it; none is installed, nothing thrown"]
+   [12 "virtual, counter: v-3 inherited" "15.18.1, API java.lang.Thread.Builder.OfVirtual.name(String, long), inheritInheritableThreadLocals, java.lang.InheritableThreadLocal" #{:api}
+    "name(\"v-\", 3): the first thread built is named v-3 (the counter starts at 3); the default is to inherit the creator's inheritable thread-locals: inherited"]
+   [13 "virtual, counter again: v-4 inherited" "15.18.1, API java.lang.Thread.Builder.name(String, long)" #{:api}
+    "the counter was incremented after the first thread: v-4, still inheriting"]
+   [14 "virtual, no inheritance: vn null" "15.18.1, API java.lang.Thread.Builder.name(String), inheritInheritableThreadLocals" #{:api}
+    "name(\"vn\") replaces the counting name; with inheritance off the thread-local's initial value is null"]
+   [15 "platform: p-0 inherited" "15.18.1, API java.lang.Thread.Builder.OfPlatform.name(String, long), inheritInheritableThreadLocals" #{:api}
+    "a platform thread builder: name(\"p-\", 0) names the first thread p-0, inheriting"]
+   [16 "platform, no inheritance: p-1 null" "15.18.1, API java.lang.Thread.Builder.OfPlatform.name(String, long), inheritInheritableThreadLocals" #{:api}
+    "the second thread p-1 (the counter incremented), with inheritance off: null"]
+   [17 "handler: thrower from the virtual thread" "11.3, 15.18.1, API java.lang.Thread.Builder.uncaughtExceptionHandler, Thread.UncaughtExceptionHandler" #{:jls :api}
+    "an exception that leaves a virtual thread's run is uncaught (11.3): the builder's handler is called with the thread (its name thrower) and the exception (its message)"]
+   [18 "its handler: true" "API java.lang.Thread.Builder.uncaughtExceptionHandler, Thread.getUncaughtExceptionHandler" #{:api}
+    "the handler set by the builder is the thread's uncaught exception handler, before it starts"]
+   [19 "handler: pthrower from the platform thread" "11.3, 15.18.1, API java.lang.Thread.Builder.uncaughtExceptionHandler, Thread.UncaughtExceptionHandler" #{:jls :api}
+    "the same for a platform thread: the handler called with pthrower and the message"]
+   [20 "uncaughtExceptionHandler(null): NullPointerException" "API java.lang.Thread.Builder.uncaughtExceptionHandler" #{:api :jdk}
+    "a null handler: NullPointerException, by the java.lang convention that a null argument causes it unless noted (the builder's specification names no exception); thrown by the JDK's requireNonNull"]
+   [21 "name(x, -1): IllegalArgumentException" "API java.lang.Thread.Builder.name(String, long)" #{:api}
+    "a negative start counter: IllegalArgumentException (its @throws)"]
+   [22 "java.lang.ThreadGroup[name=jb5,maxpri=10]" "API java.lang.ThreadGroup.list, toString" #{:jdk}
+    "list prints the group to standard output; its format (\"java.lang.ThreadGroup[name=...,maxpri=...]\" from toString, the indentation of four spaces a level) and its order of the subgroups are the JDK's, unspecified (\"useful only for debugging\"); the group jb5 with the maximum priority 10 it inherits from its parent"]
+   [23 "    java.lang.ThreadGroup[name=jb5-a,maxpri=10]" "API java.lang.ThreadGroup.list, toString" #{:jdk}
+    "jb5-a, a subgroup of jb5, indented one level, maximum priority 10 inherited (the JDK's list format)"]
+   [24 "        java.lang.ThreadGroup[name=jb5-a-1,maxpri=10]" "API java.lang.ThreadGroup.list, toString" #{:jdk}
+    "jb5-a-1, a subgroup of jb5-a, indented two levels, listed before jb5-a's sibling (the JDK's order and format)"]
+   [25 "    java.lang.ThreadGroup[name=jb5-b,maxpri=7]" "API java.lang.ThreadGroup.list, setMaxPriority, toString" #{:api :jdk}
+    "jb5-b, indented one level, after jb5-a and its subgroup (the JDK's order and format); its maximum priority 7 as set by setMaxPriority"]
+   [26 "listed jb5-a jb5-b jb5-a-1" "15.18.1, API java.lang.ThreadGroup.getName" #{:api}
+    "the groups' names as constructed"]
+  ]
+ ;; NativeProviders (t10323, jdk-providers-1211, t04608): its @summary cites java.security's providers 9, 11 and 12
+ ;; (SunPCSC, JdkSASL, SunPKCS11) as the JDK has them on a host without libpcsclite, a PKCS#11 library or NSS. Every
+ ;; line is the JDK's implementation (provider names, versions, info strings, service classes, error messages, the
+ ;; libc's dlopen text); a line is also :api where the API's declared exception or contract fixes part of it. The text
+ ;; is the JDK's run (package t10323, the temporary directory's name replaced by DIR by the program): 2,435 bytes, the
+ ;; digest t10323's recorded :out d06563a6da377355.
+ "NativeProviders"
+  [
+   [1 "order [SunPCSC, JdkLDAP, JdkSASL, SunPKCS11]" "API java.security.Security.getProviders, java.security.Provider.getName" #{:api :jdk}
+    "Security.getProviders lists the installed providers in preference order; which providers the JDK installs and their order (SunPCSC 9, JdkLDAP 10, JdkSASL 11, SunPKCS11 12 of java.security's security.provider list) are the JDK image's"]
+   [2 "SunPCSC: sun.security.smartcardio.SunPCSC 26 \"Sun PC/SC provider\" configured true" "API java.security.Provider.getName, getVersionStr, getInfo, isConfigured" #{:jdk}
+    "SunPCSC's class name sun.security.smartcardio.SunPCSC, version string 26 (this JDK's feature release), info string \"Sun PC/SC provider\" and that it is configured: all the JDK's (java.smartcardio)"]
+   [3 "  service TerminalFactory PC/SC sun.security.smartcardio.SunPCSC$Factory" "API java.security.Provider.getServices, Provider.Service.getType, getAlgorithm, getClassName" #{:jdk}
+    "the one service SunPCSC registers: TerminalFactory, algorithm PC/SC, class sun.security.smartcardio.SunPCSC$Factory (the JDK's)"]
+   [4 "PC/SC:" "API javax.smartcardio.TerminalFactory.getInstance" #{:jdk}
+    "printed because TerminalFactory.getInstance(\"PC/SC\", null) threw: the JDK's SunPCSC factory cannot be constructed on a host without libpcsclite"]
+   [5 "  java.security.NoSuchAlgorithmException: Error constructing TerminalFactory for PC/SC using SunPCSC" "API javax.smartcardio.TerminalFactory.getInstance, java.security.NoSuchAlgorithmException" #{:api :jdk}
+    "NoSuchAlgorithmException is the declared exception of getInstance; its message \"Error constructing TerminalFactory for PC/SC using SunPCSC\" is the JDK's"]
+   [6 "  java.lang.UnsupportedOperationException: PC/SC not available on this platform" "API java.lang.UnsupportedOperationException" #{:jdk}
+    "the cause: the JDK's PC/SC wrapper says \"PC/SC not available on this platform\" when its library cannot be loaded"]
+   [7 "  java.io.IOException: No PC/SC library found on this system" "API java.io.IOException" #{:jdk}
+    "the cause: \"No PC/SC library found on this system\", the JDK's message for a host without libpcsclite"]
+   [8 "PC/SC SunPCSC:" "API javax.smartcardio.TerminalFactory.getInstance" #{:jdk}
+    "printed because the call naming the provider SunPCSC threw: the same failure of the JDK's factory"]
+   [9 "  java.security.NoSuchAlgorithmException: Error constructing TerminalFactory for PC/SC using SunPCSC" "API javax.smartcardio.TerminalFactory.getInstance, java.security.NoSuchAlgorithmException" #{:api :jdk}
+    "NoSuchAlgorithmException as declared; the JDK's message, as for the call without a provider"]
+   [10 "  java.lang.UnsupportedOperationException: PC/SC not available on this platform" "API java.lang.UnsupportedOperationException" #{:jdk}
+    "the same cause: the JDK's \"PC/SC not available on this platform\""]
+   [11 "  java.io.IOException: No PC/SC library found on this system" "API java.io.IOException" #{:jdk}
+    "the same cause: the JDK's \"No PC/SC library found on this system\""]
+   [12 "PC/SC with a parameter (control):" "API javax.smartcardio.TerminalFactory.getInstance" #{:jdk}
+    "printed because getInstance(\"PC/SC\", new Object()) threw: the control that reaches SunPCSC's own factory code"]
+   [13 "  java.security.NoSuchAlgorithmException: Error constructing TerminalFactory for PC/SC using SunPCSC" "API javax.smartcardio.TerminalFactory.getInstance, java.security.NoSuchAlgorithmException" #{:api :jdk}
+    "NoSuchAlgorithmException as declared; the JDK's message for a factory that could not be constructed"]
+   [14 "  java.lang.IllegalArgumentException: SunPCSC factory does not use parameters" "API java.lang.IllegalArgumentException" #{:jdk}
+    "the control's cause, from SunPCSC's own factory before it asks for the library: IllegalArgumentException \"SunPCSC factory does not use parameters\", the JDK's class and message"]
+   [15 "default TerminalFactory for type None from provider None, type None, provider None, default type None" "API javax.smartcardio.TerminalFactory.getDefault, getType, getProvider, getDefaultType, toString" #{:api :jdk}
+    "with no PC/SC the default factory is the one named None (type None, provider None) and the default type is None (the JDK's behaviour when the default PC/SC factory cannot be made); TerminalFactory.toString's \"TerminalFactory for type X from provider Y\" is the JDK's format"]
+   [16 "  terminals []" "API javax.smartcardio.TerminalFactory.terminals, javax.smartcardio.CardTerminals.list" #{:api :jdk}
+    "the None factory has no terminals: list() is the empty list [] (the JDK's None factory)"]
+   [17 "JdkSASL: com.sun.security.sasl.gsskerb.JdkSASL 26 \"JDK SASL provider(implements client and server mechanisms for GSSAPI)\" configured true" "API java.security.Provider.getName, getVersionStr, getInfo, isConfigured" #{:jdk}
+    "JdkSASL's class com.sun.security.sasl.gsskerb.JdkSASL, version 26, its info string \"JDK SASL provider(implements client and server mechanisms for GSSAPI)\" and configured true: the JDK's (jdk.security.jgss)"]
+   [18 "  service SaslClientFactory GSSAPI com.sun.security.sasl.gsskerb.FactoryImpl" "API java.security.Provider.getServices, Provider.Service.getType, getAlgorithm, getClassName" #{:jdk}
+    "JdkSASL's SaslClientFactory service: algorithm GSSAPI, class com.sun.security.sasl.gsskerb.FactoryImpl (the JDK's)"]
+   [19 "  service SaslServerFactory GSSAPI com.sun.security.sasl.gsskerb.FactoryImpl" "API java.security.Provider.getServices, Provider.Service.getType, getAlgorithm, getClassName" #{:jdk}
+    "JdkSASL's SaslServerFactory service: GSSAPI, the same class (the JDK's)"]
+   [20 "  client GSSAPI com.sun.security.sasl.gsskerb.FactoryImpl" "API javax.security.sasl.Sasl.getSaslClientFactories, javax.security.sasl.SaslClientFactory.getMechanismNames" #{:jdk}
+    "the client factories Sasl lists that offer GSSAPI: the JDK's FactoryImpl (printed with the mechanism name by the program)"]
+   [21 "  server GSSAPI com.sun.security.sasl.gsskerb.FactoryImpl" "API javax.security.sasl.Sasl.getSaslServerFactories, javax.security.sasl.SaslServerFactory.getMechanismNames" #{:jdk}
+    "the server factories that offer GSSAPI: the JDK's FactoryImpl"]
+   [22 "GSSAPI client (control): com.sun.security.sasl.gsskerb.GssKrb5Client GSSAPI initial response true" "API javax.security.sasl.Sasl.createSaslClient, javax.security.sasl.SaslClient.getMechanismName, hasInitialResponse" #{:api :jdk}
+    "the control: createSaslClient(GSSAPI) gives a client whose mechanism name is GSSAPI (the API) and which has an initial response; its class com.sun.security.sasl.gsskerb.GssKrb5Client and hasInitialResponse true are the JDK's"]
+   [23 "SunPKCS11: sun.security.pkcs11.SunPKCS11 26 \"Unconfigured and unusable PKCS11 provider\" configured false" "API java.security.Provider.getName, getVersionStr, getInfo, isConfigured" #{:jdk}
+    "SunPKCS11's class sun.security.pkcs11.SunPKCS11, version 26, info \"Unconfigured and unusable PKCS11 provider\" and configured false (an unconfigured provider; the JDK's SunPKCS11 overrides isConfigured)"]
+   [24 "KeyStore PKCS11 service null" "API java.security.Provider.getService" #{:jdk}
+    "an unconfigured SunPKCS11 registers no KeyStore service for PKCS11: null (the JDK's provider registers its services only when configured)"]
+   [25 "KeyStore PKCS11:" "API java.security.KeyStore.getInstance" #{:api :jdk}
+    "printed because KeyStore.getInstance(\"PKCS11\") threw: no provider supplies a PKCS11 KeyStore, the case of its @throws KeyStoreException (the unconfigured SunPKCS11 supplies none)"]
+   [26 "  java.security.KeyStoreException: PKCS11 not found" "API java.security.KeyStore.getInstance, java.security.KeyStoreException" #{:api :jdk}
+    "KeyStoreException as declared; its message \"PKCS11 not found\" is the JDK's"]
+   [27 "  java.security.NoSuchAlgorithmException: PKCS11 KeyStore not available" "API java.security.NoSuchAlgorithmException" #{:jdk}
+    "the cause of the KeyStoreException, the JDK's provider lookup (java.security.Security's getImpl): NoSuchAlgorithmException \"PKCS11 KeyStore not available\""]
+   [28 "configure nonexistent.cfg:" "API java.security.Provider.configure" #{:api :jdk}
+    "printed because configure of a file that does not exist threw: Provider.configure's @throws InvalidParameterException for an invalid configuration argument; SunPKCS11 (the JDK) reads the argument as a file name"]
+   [29 "  java.security.InvalidParameterException: Error configuring SunPKCS11 provider" "API java.security.Provider.configure, java.security.InvalidParameterException" #{:api :jdk}
+    "InvalidParameterException as declared; its message \"Error configuring SunPKCS11 provider\" is the JDK's"]
+   [30 "  java.io.FileNotFoundException: NativeProviders-nonexistent.cfg (No such file or directory)" "API java.io.FileNotFoundException, java.io.FileInputStream" #{:jdk}
+    "the cause: the JDK's configuration reader opening the file: FileNotFoundException with FileInputStream's message, the file name and the operating system's text \"(No such file or directory)\" (Linux's)"]
+   [31 "configure absent library:" "API java.security.Provider.configure" #{:api :jdk}
+    "printed because configure of a configuration string naming a library that does not exist threw (an argument that begins with \"--\" is the configuration text, the JDK's SunPKCS11 convention)"]
+   [32 "  java.security.ProviderException: Library /nonexistent/libpkcs11.so does not exist" "API java.security.ProviderException" #{:jdk}
+    "the JDK's SunPKCS11 configuration check: ProviderException \"Library /nonexistent/libpkcs11.so does not exist\""]
+   [33 "configure null:" "API java.security.Provider.configure" #{:jdk}
+    "printed because configure(null) threw; the Provider.configure specification names no exception for a null argument"]
+   [34 "  java.lang.NullPointerException: null" "API java.lang.NullPointerException" #{:jdk}
+    "NullPointerException with a null message (the program prints getMessage()): the JDK's SunPKCS11 rejects a null argument with a bare requireNonNull"]
+   [35 "configure a file that is no library (control):" "API java.security.Provider.configure" #{:jdk}
+    "the control: printed because configure of a configuration naming an existing file that is no library threw (the JDK's Config accepts the file, the wrapper's dlopen refuses it); the temporary directory's name is replaced by DIR"]
+   [36 "  java.security.ProviderException: Initialization failed" "API java.security.ProviderException" #{:jdk}
+    "ProviderException \"Initialization failed\": the JDK's SunPKCS11 failing to initialize the wrapper"]
+   [37 "  java.io.IOException: Error loading shared library DIR/libnotpkcs11.so: Exec format errorDIR/libnotpkcs11.so" "API java.io.IOException" #{:jdk}
+    "the cause: the JDK's PKCS#11 wrapper's message \"Error loading shared library <file>: \" followed by the host libc's dlopen error text for a file that is no library (\"Exec format error\") and, after it, the file name again (the JDK wrapper appends it); with DIR for the temporary directory"]
+   [38 "SunPKCS11 configured false, services 0" "15.18.1, API java.security.Provider.isConfigured, getServices" #{:api :jdk}
+    "after the failed configurations SunPKCS11 is still unconfigured with no services (an unconfigured provider has none: the JDK's SunPKCS11)"]
+  ]
+ ;; ReflectedOwnFields (t10706, providers-fix-1212): the declared fields of three JDK classes, an initiator GSS context
+ ;; after the copy, and a GC notification, each the JDK's implementation (the fields are jdk26u's declarations, listed
+ ;; by Class.getDeclaredFields, Modifier.toString and Class.getName and ordered by the program's TreeSet). The text is
+ ;; the JDK's run (package t10706): 3,887 bytes, the digest t10706's recorded :out 92d83a7bd0ac674e.
+ "ReflectedOwnFields"
+  [
+   [1 "sun.security.jgss.GSSContextImpl: 19 instance fields" "API java.lang.Class.getDeclaredFields" #{:jdk}
+    "the count of GSSContextImpl's instance fields in jdk26u: 19 (the JDK's implementation)"]
+   [2 "  channelBindings private org.ietf.jgss.ChannelBinding" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private channelBindings of type org.ietf.jgss.ChannelBinding (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [3 "  currentState private int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private currentState of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [4 "  gssManager private sun.security.jgss.GSSManagerImpl" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private gssManager of type sun.security.jgss.GSSManagerImpl (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [5 "  initiator private boolean" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private initiator of type boolean (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [6 "  mechCtxt private sun.security.jgss.spi.GSSContextSpi" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private mechCtxt of type sun.security.jgss.spi.GSSContextSpi (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [7 "  mechOid private org.ietf.jgss.Oid" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private mechOid of type org.ietf.jgss.Oid (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [8 "  myCred private sun.security.jgss.GSSCredentialImpl" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private myCred of type sun.security.jgss.GSSCredentialImpl (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [9 "  objId private sun.security.util.ObjectIdentifier" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private objId of type sun.security.util.ObjectIdentifier (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [10 "  reqAnonState private boolean" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private reqAnonState of type boolean (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [11 "  reqConfState private boolean" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private reqConfState of type boolean (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [12 "  reqCredDelegState private boolean" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private reqCredDelegState of type boolean (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [13 "  reqDelegPolicyState private boolean" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private reqDelegPolicyState of type boolean (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [14 "  reqIntegState private boolean" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private reqIntegState of type boolean (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [15 "  reqLifetime private int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private reqLifetime of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [16 "  reqMutualAuthState private boolean" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private reqMutualAuthState of type boolean (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [17 "  reqReplayDetState private boolean" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private reqReplayDetState of type boolean (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [18 "  reqSequenceDetState private boolean" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private reqSequenceDetState of type boolean (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [19 "  srcName private sun.security.jgss.GSSNameImpl" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private srcName of type sun.security.jgss.GSSNameImpl (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [20 "  targName private sun.security.jgss.GSSNameImpl" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's sun.security.jgss.GSSContextImpl declares private targName of type sun.security.jgss.GSSNameImpl (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [21 "com.sun.management.GcInfo.builder: private final com.sun.management.internal.GcInfoBuilder" "8.3.1, API java.lang.Class.getDeclaredField, java.lang.reflect.Modifier.toString" #{:api :jdk}
+    "jdk26u's com.sun.management.GcInfo declares private final builder of type com.sun.management.internal.GcInfoBuilder (the JDK's implementation, read by reflection by GcInfoCompositeData)"]
+   [22 "com.sun.management.GcInfo.extAttributes: private final [Ljava.lang.Object;" "8.3.1, API java.lang.Class.getDeclaredField, java.lang.reflect.Modifier.toString, java.lang.Class.getName" #{:api :jdk}
+    "jdk26u's com.sun.management.GcInfo declares private final extAttributes, an Object[] (Class.getName's array form [Ljava.lang.Object;; the JDK's implementation)"]
+   [23 "jdk.internal.classfile.impl.verifier.VerificationType: 50 fields" "API java.lang.Class.getDeclaredFields" #{:jdk}
+    "the count of VerificationType's declared fields in jdk26u: 50 (the JDK's implementation)"]
+   [24 "  BciForThis private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final BciForThis of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [25 "  BciMask private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final BciMask of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [26 "  BitsPerByte private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final BitsPerByte of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [27 "  Bogus private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Bogus of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [28 "  Boolean private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Boolean of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [29 "  Byte private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Byte of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [30 "  Category1 private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Category1 of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [31 "  Category1Flag private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Category1Flag of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [32 "  Category1Query private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Category1Query of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [33 "  Category2 private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Category2 of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [34 "  Category2Flag private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Category2Flag of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [35 "  Category2Query private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Category2Query of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [36 "  Category2_2nd private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Category2_2nd of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [37 "  Category2_2ndFlag private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Category2_2ndFlag of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [38 "  Category2_2ndQuery private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Category2_2ndQuery of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [39 "  Char private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Char of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [40 "  Double private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Double of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [41 "  Double_2nd private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Double_2nd of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [42 "  Float private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Float of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [43 "  Integer private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Integer of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [44 "  Long private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Long of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [45 "  Long_2nd private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Long_2nd of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [46 "  Null private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Null of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [47 "  Primitive private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Primitive of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [48 "  Reference private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Reference of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [49 "  ReferenceFlag private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final ReferenceFlag of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [50 "  ReferenceQuery private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final ReferenceQuery of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [51 "  Short private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Short of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [52 "  TypeMask private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final TypeMask of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [53 "  TypeQuery private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final TypeQuery of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [54 "  Uninitialized private static final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final Uninitialized of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [55 "  _constantsMap private static final java.util.Map" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private static final _constantsMap of type java.util.Map (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [56 "  _data private final int" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private final _data of type int (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [57 "  _sym private final java.lang.String" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares private final _sym of type java.lang.String (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [58 "  bogus_type static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final bogus_type of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [59 "  boolean_type static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final boolean_type of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [60 "  byte_type static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final byte_type of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [61 "  category1_check static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final category1_check of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [62 "  category2_check static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final category2_check of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [63 "  char_type static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final char_type of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [64 "  double2_type static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final double2_type of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [65 "  double_type static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final double_type of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [66 "  float_type static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final float_type of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [67 "  integer_type static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final integer_type of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [68 "  long2_type static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final long2_type of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [69 "  long_type static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final long_type of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [70 "  null_type static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final null_type of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [71 "  reference_check static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final reference_check of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [72 "  short_type static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final short_type of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [73 "  uninitialized_this_type static final jdk.internal.classfile.impl.verifier.VerificationType" "8.3, API java.lang.Class.getDeclaredFields, java.lang.reflect.Modifier.toString, java.util.TreeSet" #{:api :jdk}
+    "jdk26u's jdk.internal.classfile.impl.verifier.VerificationType declares static final uninitialized_this_type of type jdk.internal.classfile.impl.verifier.VerificationType (the JDK's implementation); Class.getDeclaredFields lists it, Modifier.toString and Class.getName spell it, the TreeSet orders the lines"]
+   [74 "context: com.sun.security.jgss.ExtendedGSSContextImpl" "API org.ietf.jgss.GSSManager.createContext" #{:jdk}
+    "the class of the context GSSManager creates: the JDK's com.sun.security.jgss.ExtendedGSSContextImpl (the API returns a GSSContext)"]
+   [75 "isInitiator: true" "API org.ietf.jgss.GSSContext.isInitiator, GSSManager.createContext(GSSName, Oid, GSSCredential, int)" #{:api}
+    "a context created for a peer is the initiator's"]
+   [76 "lifetime: 1234" "API org.ietf.jgss.GSSContext.getLifetime, GSSManager.createContext" #{:api :jdk}
+    "the requested lifetime 1234 s is reported before the context is initiated (the JDK's behaviour; getLifetime's API speaks of the remaining lifetime)"]
+   [77 "mech: 1.2.840.113554.1.2.2" "API org.ietf.jgss.GSSContext.getMech, org.ietf.jgss.Oid.toString" #{:api}
+    "the mechanism asked for, Kerberos v5's OID, in Oid.toString's dotted form"]
+   [78 "peer: host@server.example" "API org.ietf.jgss.GSSContext.getTargName, org.ietf.jgss.GSSName.toString, GSSManager.createName" #{:api :jdk}
+    "the peer's name as created (a host-based service name); GSSName.toString's text is the printable form, the JDK's (host@server.example, no canonicalization before initiation)"]
+   [79 "established: false" "API org.ietf.jgss.GSSContext.isEstablished" #{:api}
+    "a context that was not initiated is not established"]
+   [80 "mutual: false" "API org.ietf.jgss.GSSContext.requestMutualAuth, getMutualAuthState" #{:api}
+    "before establishment getMutualAuthState returns the requested state: false after requestMutualAuth(false)"]
+   [81 "gc emitters>0: true" "API java.lang.management.ManagementFactory.getGarbageCollectorMXBeans, javax.management.NotificationEmitter" #{:jdk}
+    "the JDK's collector beans (com.sun.management.GarbageCollectorMXBean) are NotificationEmitters; java.lang.management's specification does not say so"]
+   [82 "gc notification: id>0 true, duration>=0 true, has gc name true" "API com.sun.management.GarbageCollectionNotificationInfo.from, getGcInfo, GcInfo.getId, getDuration, getGcName" #{:jdk}
+    "a collection's notification data (jdk.management's API: a positive id, a non-negative duration, the collector's name); that System.gc() makes the collectors send a notification, and the data of the GcInfo from the notification's composite data (its reflected builder), are HotSpot's"]
+  ]
+ ;; WorldReflectionCaller (t11089, compiled-caller-1212): the program's own reflective access against the access rules
+ ;; of JLS 6.6, with the world's own reflection (the context's class and values) the JDK's. The text is the JDK's run
+ ;; (package t11089): 580 bytes, the digest t11089's recorded :out 999ec97f32bee757.
+ "WorldReflectionCaller"
+  [
+   [1 "context: com.sun.security.jgss.ExtendedGSSContextImpl" "API org.ietf.jgss.GSSManager.createContext, java.lang.Class.getName" #{:jdk}
+    "the class of the context GSSManager creates: the JDK's com.sun.security.jgss.ExtendedGSSContextImpl"]
+   [2 "isInitiator: true, lifetime: 1234, mech: 1.2.840.113554.1.2.2, peer: host@server.example" "15.18.1, API org.ietf.jgss.GSSContext.isInitiator, getLifetime, getMech, getTargName, org.ietf.jgss.Oid.toString" #{:api :jdk}
+    "an initiator context, its mechanism's OID in dotted form, the peer's name as created, the requested lifetime 1234 reported before initiation (the JDK's behaviour: getLifetime's API speaks of the remaining lifetime; the name text is GSSName.toString's, the JDK's)"]
+   [3 "world private field: java.lang.IllegalAccessException" "6.6.1, API java.lang.reflect.Field.get, java.lang.IllegalAccessException" #{:jls :api}
+    "the program reading a private field of another class (the world's GSSContextImpl) by reflection: Field.get enforces Java language access control: IllegalAccessException (a private member is accessible only within the top-level class that declares it, and the package is not exported to the program besides)"]
+   [4 "other class's private field: java.lang.IllegalAccessException" "6.6.1, API java.lang.reflect.Field.get, java.lang.IllegalAccessException" #{:jls :api}
+    "the private field x of another top-level class, Secret, which is no nestmate of the program's class: IllegalAccessException"]
+   [5 "Field.get by Method.invoke: InvocationTargetException caused by java.lang.IllegalAccessException" "6.6.1, API java.lang.reflect.Method.invoke, java.lang.reflect.Field.get, java.lang.reflect.InvocationTargetException" #{:jls :api :jdk}
+    "Method.invoke of Field.get: the call's own IllegalAccessException (the access check is still the program's, as for the direct call) comes wrapped in InvocationTargetException (Method.invoke's @throws); that the caller of the invoked Field.get is the code that called Method.invoke is the JDK's caller-sensitive mechanism"]
+   [6 "private constructor by Class.newInstance: java.lang.IllegalAccessException" "6.6.1, 8.8.9, API java.lang.Class.newInstance, java.lang.IllegalAccessException" #{:jls :api}
+    "Class.newInstance (deprecated) of a class whose nullary constructor is private: IllegalAccessException (its @throws, the constructor being inaccessible)"]
+   [7 "private method: java.lang.IllegalAccessException" "6.6.1, API java.lang.reflect.Method.invoke, java.lang.IllegalAccessException" #{:jls :api}
+    "invoking another class's private method: IllegalAccessException (Method.invoke's @throws for an inaccessible method)"]
+   [8 "nestmate's private field: 7" "6.6.1, 8.5, 15.18.1, API java.lang.reflect.Field.get, java.lang.Class.getDeclaredField" #{:jls :api}
+    "a private field of a nested class of the program's top-level class: accessible (private access within the top-level class's body, nestmates), 7"]
+   [9 "own private static field: 3" "6.6.1, 15.18.1, API java.lang.reflect.Field.get, java.lang.Class.getDeclaredField" #{:jls :api}
+    "the program's own private static field: accessible, 3"]
+   [10 "other class's private field, accessible: 42" "6.6.1, 15.18.1, API java.lang.reflect.AccessibleObject.setAccessible, java.lang.reflect.Field.get" #{:api}
+    "after setAccessible(true) the other class's private field is read: 42 (the class is in the caller's own, unnamed, module, so setAccessible succeeds)"]
+  ]
 }
