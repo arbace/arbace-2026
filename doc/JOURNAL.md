@@ -1892,3 +1892,69 @@ paragraph there. Tightening them needs a refined checker.
 
 **The alternative**, one canonical text with references only, was not taken: it would drop the copyright line each
 licence requires to be kept with its text.
+
+## 2026-12-12 (evening and night): the integration's gate passed; JS11.4 in slices; the user's rulings JSS82-JSS86
+
+**The integration's essential gate passed** on window4-1212 at `2e9583def` (18:51-23:17, 265m44s; 55 steps run, 4 skipped, 12 crop
+subsets deferred; log `.tmp/runs/gate-essential-window4-2e9583def.log`).
+- Most of the time was the C++ runtime's build (`cpp-runtime`, 19:04 to about 21:15), because the fresh worktree had no
+  `.tmp/cppi/runtime`. The gate's executables were cached at `gate_key` `c5de779db0ea`.
+- Main fast-forwarded to `2e9583def` and was pushed (origin main; mac main and next).
+- This window's later commits come after it: LICENSE.md's entries and the core survey's update, below.
+
+**The user's rulings tonight,** each as recommended (doc/js/JS-SURVEY.md §10.2-§10.3 and SPEC's "Ruled", recorded on js5-1211):
+- **JSS82 (a): the sandbox is absent outside its mounts.**
+  - ENOENT, not EACCES; '/' is a read-only virtual directory of the mount points; a symlink with an absolute target is allowed
+    when it resolves inside a mount.
+  - Built by the nodefs-url slice (`fa5e67201`). It also closed a host escape: a symlink out of a mount followed by a path not
+    yet existing could let a recursive mkdir create directories on the host. hostPath now checks the longest existing prefix.
+- **JSS83 (a):** rows needing what the sandbox deliberately lacks are n/a, each listed: /proc, spawning sh or host programs, a
+  writable /bun/test, os.userInfo's USER and SHELL.
+- **JSS84 (a):** rows whose expectation is Bun's own bug or JSC's internal representation are n/a, listed with the evidence.
+- **JSS85 (a):** rows allocating 2 GiB or more, beyond the sandbox's caps, are a budget class.
+- **JSS86 (a):** leak rows that build objects by the million and bound RSS are a budget class, listed with the iteration count
+  and the measured time per iteration (revisited with the own native back end). Rows reading JSC's heap API are JSS84.
+- **The user approved fetching google/brotli v1.1.0 by pin** (MIT; SHA-256 `e720a6ca...13ff`, first fetch, no second source on
+  the host to check it against).
+- **The core survey's page** was republished as a new artifact on the rhz account, at the user's choice (the old one belongs
+  to the other account and stays at 2026-12-08).
+
+**The main session's decisions:**
+- **Per-file wall caps (test/js/bun-caps.tsv, with a control), not compiled SQLite.**
+  - go/arbace/clib is in gate_key, so compiling SQLite there would have rebuilt both executables at gate #2 and moved pyi's
+    _sqlite3.
+  - sqlite.test.js and streams.test.js get 240 s; compression, text-encoder, zstd and error-gc-test get 180 s.
+  - Making `Bun.gc()` without `true` an async request is a post-milestone item.
+- **Brotli and zstd for Bun's host compiled by cf2g into go/arbace/js/bun/** (24.2 MB of forms), so keyless: gate_key stays
+  `c5de779db0ea`, checked with ARBACE_HOST_EXE unset.
+- **Bun-only behaviour goes behind Machine options the Bun host sets,** so plain jsi, test262 and the selfcheck keep their
+  records. The options so far: TLAReentry, NamespaceESModule, DateSpaceForm, FinalizationRegistryStrong, ErrorStack (JSC), the
+  Messages table. jsi's selfcheck joined every engine proof (brief addendum 7) after one regression slipped in: other's
+  FinalizationRegistry keep-alive, fixed by FinalizationRegistryStrong.
+
+**JS11.4 so far.** Bun's pending rows are taken in slices, the Mac merging them into js5-1211.
+- **This host's slices** (branches js114-*-1212 on mac), with their gains at eval against the record:
+  - assertutil +100; bunutil (unmeasured; zstd, CSRF, FileSystemRouter, Bun's sys members); buntest +84, +304 in files that load;
+  - other +31; encoding +350 (every Encoding Standard decoder, the tables by pin); nodefs-url +178 (JSS82);
+  - errstack +25 (Error.stack: frames, captureStackTrace, Bun's printer); resolve +98; loaders +33 (YAML, JSON5, XML);
+  - zlib (a zlib 1.3 engine in Go, real brotli and zstd); modules (two rt crashes, Bun's module deviations as options, buffer
+    pinning, Date's space form).
+- **The Mac's slices:** crypto, sqlite, HTTP, streams, WebAssembly on the Bun host, the driver's command line and reporter,
+  WHATWG and console, fetch and serve, the repository preload.
+- **The Mac's exploratory run at `5cfdb39f5`** left 2,069 rows pending (805 here, 1,264 the Mac's) before the later merges.
+  Sweep-U and sweep-W take the rest of this host's.
+- **No slice edits a Mac file, and no slice records Bun's corpus records.** The samples' record is written only by
+  `bin/jsi bun --check --record`.
+
+**LICENSE.md** (license-1212, merged here):
+- the WHATWG Encoding Standard's data (CC BY 4.0; BSD 3-Clause for portions in source code);
+- Node.js's MIT notice for js/bun/node/url.ts (derived from lib/url.js) and fs.ts's streams. The notice is now also kept in
+  both files;
+- Brotli (MIT), with zstd's coverage extended to its compiled copy. Each license text was taken whole from the pinned
+  source, its hash checked, and lic-check passed each time.
+
+**Open for the user** (asked in the morning, the rows kept in one pending class each so that a ruling only changes a class):
+- JSS8 (Intl/ECMA-402 parked): it was never ruled; JS-SURVEY §20.5 records "all stay open", 2026-12-10;
+- unix sockets in the sandbox (about 34 rows);
+- a speed budget class (rows beyond Bun's 5 s test limit though compiled);
+- :bun-flaky's reading of JSS72 (c).

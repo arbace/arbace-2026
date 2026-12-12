@@ -11,23 +11,23 @@ The user's /goal (2026-12-11, widening that of 2026-12-09): the great-great mile
 `arbace-reaps-18-crops-v1`: sixteen crops, the class files' row (JV9) and JavaScript's (JS12). **Stop before GG3** (the freeze)
 for the user's evaluation; every GitHub tag, upload or release asked first. GG1 and GG2 are built and on main.
 
-- **Main** is at `4ea03871c` (window3-1211's commit, 2026-12-12). Its essential gate failed at `java-check-judge` alone: the eight
-  jls programs' golden files. They were fixed in window3 (`9ee693a5a`), with the root guards (`3e9a63ca3`) and the rulings' docs
-  (`ce4704a9e`).
-- **window4-1212**, the JavaScript integration (2026-12-12 evening):
-  - window3's head fast-forwarded to the Mac's js5-1211 `258d6bc9c`, which carries JS0-JS12, Bun's eval and AOT records,
-    JSS80 (a) and JSS81 (a), and reap and crops-score over eighteen crops;
-  - license-1212 merged: LICENSE.md deduplicated and simplified;
-  - CLAUDE.md's lines for the eighteenth row, the steps and the browser's pin.
-  Its one essential gate is next.
-- **JS11.4**, the gaps of Bun's pending rows. At `258d6bc9c` there are 3,614 at eval and 3,571 at AOT. Work is split in slices
-  of js114-*-1212:
-  - the Mac: crypto, sqlite, HTTP (HTTP/2 refused, fetch's proxy) and streams;
-  - this host: encoding (the WHATWG index tables by pin, the user's go-ahead), resolve, bun:test, Bun's utilities, node:fs
-    and URL, node:assert and util, node:zlib, the rest, and errstack (Error.stack, an engine slice).
-  - The engine is edited by one slice at a time: buntest's `0afbe9ead`, then other's `e68189ea0` (a FinalizationRegistry is
-    kept while it has cells), then errstack.
-  - The Mac merges the slices into js5-1211 and records once. The second essential gate runs at the tag's head.
+- **Main** is at `2e9583def` (window4-1212, the JavaScript integration, 2026-12-12). Its essential gate passed
+  (18:51-23:17, 265m44s); main pushed (origin; mac main and next).
+- **window4-1212** carries after it:
+  - LICENSE.md's new entries: the WHATWG encoding data, Node.js, Brotli;
+  - the core survey's 18-crop update;
+  - the evening's journal entry.
+  These land with the tag head.
+- **JS11.4**, Bun's pending rows, in slices merged by the Mac into js5-1211 (the JS line).
+  - Merged so far:
+    - from this host: assertutil, bunutil, buntest, other, encoding, nodefs-url (JSS82's sandbox), errstack (Error.stack and
+      Bun's printer), resolve, loaders;
+    - the Mac's: crypto, sqlite, HTTP, streams, WebAssembly, CLI and reporter, WHATWG and console, fetch and serve, the
+      repository preload.
+  - In progress: modules (engine: the selfcheck flake, builtin ESM lazy exports), zlib (compiled brotli/zstd, ready),
+    sweep-U, sweep-W.
+  - Then the Mac's quiet re-record of Bun's eval and AOT, the classes by the rulings, reap and crops-score over eighteen
+    crops, and the second essential gate at the tag head.
 
 ## The crops' scores
 
@@ -45,11 +45,13 @@ until JS11.4), 89.0% maturity and 100% independence. 72 of 72 cells are checked,
 
 ## Next, in rough order
 
-1. The integration's essential gate (window4-1212), then main fast-forwarded and pushed. The gate never holds main.
-2. JS11.4's slices merged by the Mac, and Bun's eval and AOT re-recorded once, quietly, to take back the 265 rows the
-   load capped. JavaScript at 100/100/100; `bin/reap` and `bin/crops-score` over eighteen crops; the second essential gate at
-   the tag's head. Questions for the user as they come: the sandbox's errno outside the mounts (node:fs), and :bun-flaky's
-   n/a reading of JSS72 (c).
+1. JS11.4's last slices merged, then the quiet re-record. JavaScript at 100/100/100; `bin/reap` and `bin/crops-score` over
+   eighteen crops; the second essential gate at the tag's head, in window4-1212's worktree (it has the C++ runtime now).
+2. **The user's rulings asked in the morning,** the rows kept in one pending class each:
+   - JSS8 (Intl/ECMA-402 parked, never ruled);
+   - unix sockets in the sandbox;
+   - a speed budget class;
+   - :bun-flaky's reading of JSS72 (c).
 3. **Stop before GG3**: the state brought to the user; the tag `arbace-reaps-18-crops-v1` and any GitHub step only on the user's
    word. Then GG3-GG5 (the freeze, the cut and the trim, the clean run cloned from GitHub), GG6 after the cut.
 4. After the milestone (with the decisions above: the world caller's access rule, j2g's per-method refusal, K2's KDS20-KDS24):
