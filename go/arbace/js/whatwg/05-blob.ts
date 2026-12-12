@@ -161,3 +161,11 @@ const blobURLStore = new Map<string, any>();
 
 exported("Blob", Blob);
 exported("File", File);
+// The Blob seam a host binds (exports.$blob, JS10.5's Bun.file): define(O, RECORD) makes O a Blob whose record is RECORD
+// ({bytes, type}, read through its properties each time: a file's bytes when they are asked), bytes(B) a Blob's bytes,
+// record(B) its record (undefined for any other value).
+exported("$blob", {
+  define(o: any, rec: any) { blobSlot.set(o, rec); },
+  bytes(b: any) { return blobBytes(b); },
+  record(b: any) { return isObject(b) ? blobSlot.get(b) : undefined; },
+});
