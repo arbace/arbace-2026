@@ -19,7 +19,7 @@
 #   jscorp_quickjs_root            QuickJS's directory in Go's module cache ($GOMODCACHE, else TamaGo's `go env GOMODCACHE`)
 #   jscorp_check_quickjs           the module's ziphash (when the cache has it) and the selected files' digest as pinned
 #   jscorp_check_own               Arbace's own files' digests as pinned
-#   jscorp_gpuweb_idl [DIR]        JS7.5: WebGPU's IDL (spec/index.bs's <script type=idl> blocks, in order) on stdout
+#   jscorp_gpuweb_idl [DIR]        JS7.5: WebGPU's IDL (the <script type=idl> blocks of spec/index.bs, its includes in place)
 #   jscorp_check_gpuweb            gpuweb's tree at the pin (jscorp_check) and the IDL extracted from it at its digest
 #
 # Out of every key: bin/lib/repr-js/ is the crop's script library (bin/lib/version.bash's arbace_crop_paths).
@@ -51,9 +51,9 @@ JSC_QJS_PATH="modernc.org/ccorpus2@v1.6.0/assets/github.com/bellard/quickjs"
 JSC_QJS_FILES_SHA256=fbff7caace2f88fb752f1a061a7fc8d472c39377fcc1fc1e2751a20928eb5ccd
 JSC_ARBACE_JS_SHA256=d9452add2634c312a08b1d4d3dbfb4fb4709d4db91bc7da85af5b241f87fb9ed
 JSC_WASM_EXEC_SHA256=0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14
-# gpuweb (JS7.5): WebGPU's IDL, the <script type=idl> blocks of spec/index.bs, extracted by jscorp_gpuweb_idl
-JSC_GPUWEB_IDL_SHA256=5152e21ac3d41f70016f889835b92f416379dad622393ddc984b99fe5eac0035
-JSC_GPUWEB_IDL_BLOCKS=125
+# gpuweb (JS7.5): WebGPU's IDL, the <script type=idl> blocks of spec/index.bs with its includes, extracted by jscorp_gpuweb_idl
+JSC_GPUWEB_IDL_SHA256=4633dd1c848ebb7688e2a0b64969c08267a556fe8efca4f4f22316f4022e971c
+JSC_GPUWEB_IDL_BLOCKS=130
 
 jscorp_lib_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 jscorp_corpora_edn=${JSC_CORPORA_EDN:-$jscorp_lib_root/test/js/corpora.edn}
@@ -202,21 +202,40 @@ jscorp_check_own() {
 
 # ---- gpuweb (JS7.5, doc/js/SPEC.md §16.2): WebGPU's IDL, "webgpu.idl"
 
-# jscorp_gpuweb_idl_awk: the lines between each `<script type=idl>` line and the `</script>` that ends it, in order: WebGPU's IDL
-# as the specification's source holds it (Bikeshed's IDL blocks), each block's lines as they are, nothing between the blocks
+# jscorp_gpuweb_idl_awk: WebGPU's IDL as Bikeshed assembles the specification: spec/index.bs read with each `<pre class=include>`
+# block's `path: FILE` read in its place (its own includes too), and of that text the lines between each `<script type=idl>`
+# line and the `</script>` that ends it, in order, each block's lines as they are, nothing between the blocks. Run with
+# -v dir=SPEC -v blocks=FILE (the blocks' count written there) on no input.
 jscorp_gpuweb_idl_awk='
-/^<script type=idl>[ \t]*$/ { if (inb) { print "jscorp: a block opened inside a block at line " NR > "/dev/stderr"; exit 1 } inb = 1; n++; next }
-inb && /^<\/script>[ \t]*$/ { inb = 0; next }
-inb { print }
-END { if (inb) { print "jscorp: the last block is not closed" > "/dev/stderr"; exit 1 } if (blocks != "") printf "%d\n", n > blocks }'
+function scan(f,   l, p, r) {
+  while ((r = (getline l < f)) > 0) {
+    if (l ~ /^<pre class=include>[ \t]*$/) {
+      if ((getline p < f) <= 0 || p !~ /^path: /) { print "jscorp: " f ": an include without its path" > "/dev/stderr"; bad = 1; return }
+      sub(/^path: /, "", p); sub(/[ \t]+$/, "", p)
+      scan(dir "/" p)
+      continue
+    }
+    if (l ~ /^<script type=idl>[ \t]*$/) { if (inb) { print "jscorp: " f ": a block opened inside a block" > "/dev/stderr"; bad = 1 } inb = 1; n++; continue }
+    if (inb && l ~ /^<\/script>[ \t]*$/) { inb = 0; continue }
+    if (inb) print l
+  }
+  if (r < 0) { print "jscorp: cannot read " f > "/dev/stderr"; bad = 1 }
+  close(f)
+}
+BEGIN {
+  scan(dir "/index.bs")
+  if (inb) { print "jscorp: the last block is not closed" > "/dev/stderr"; bad = 1 }
+  if (blocks != "") printf "%d\n", n > blocks
+  exit bad
+}'
 
-# jscorp_gpuweb_idl [DIR]: the IDL on stdout from DIR/spec/index.bs (default the verified tree); the blocks' count checked
+# jscorp_gpuweb_idl [DIR]: the IDL on stdout from DIR/spec (default the verified tree); the blocks' count checked
 jscorp_gpuweb_idl() {
   local d=${1:-} n
   [ -n "$d" ] || d=$(jscorp_root gpuweb) || return 1
   n=$(mktemp "${TMPDIR:-/tmp}/jscorp-idl.XXXXXX")
-  awk -v blocks="$n" "$jscorp_gpuweb_idl_awk" "$d/spec/index.bs" || { rm -f "$n"; return 1; }
-  [ "$(cat "$n")" = "$JSC_GPUWEB_IDL_BLOCKS" ] || { jscorp_die "gpuweb: $(cat "$n") IDL blocks in $d/spec/index.bs, the pin's $JSC_GPUWEB_IDL_BLOCKS"; rm -f "$n"; return 1; }
+  awk -v dir="$d/spec" -v blocks="$n" "$jscorp_gpuweb_idl_awk" < /dev/null || { rm -f "$n"; return 1; }
+  [ "$(cat "$n")" = "$JSC_GPUWEB_IDL_BLOCKS" ] || { jscorp_die "gpuweb: $(cat "$n") IDL blocks in $d/spec/index.bs and its includes, the pin's $JSC_GPUWEB_IDL_BLOCKS"; rm -f "$n"; return 1; }
   rm -f "$n"
 }
 
@@ -233,5 +252,5 @@ jscorp_check_gpuweb() {
       || { jscorp_die "$jscorp_corpora_edn does not name the IDL's digest $JSC_GPUWEB_IDL_SHA256: sync bin/lib/repr-js/corpora.bash and the file"; return 1; }
   fi
   jscorp_check gpuweb || return 1
-  echo "js corpora: gpuweb: the IDL, $JSC_GPUWEB_IDL_BLOCKS blocks of spec/index.bs, $(jscorp_gpuweb_idl "$d" | wc -l) lines, at $JSC_GPUWEB_IDL_SHA256"
+  echo "js corpora: gpuweb: the IDL, $JSC_GPUWEB_IDL_BLOCKS blocks of spec/index.bs and its includes, $(jscorp_gpuweb_idl "$d" | wc -l) lines, at $JSC_GPUWEB_IDL_SHA256"
 }

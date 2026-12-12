@@ -7,7 +7,7 @@ corpus_usage() {
 bin/repr-js corpus list [ID]    the corpus's files as a TSV, .tmp/repr-js/lists/ID.tsv (sorted by path, C locale; a first line
                                 starting #), with a summary of counts on stdout. IDs: test262, typescript-cases,
                                 typescript-baselines (JSS33 (a): the parser's expected diagnostics), typescript-go,
-                                quickjs, arbace-own, gpuweb (JS7.5: spec/index.bs, its IDL's lines counted) (default:
+                                quickjs, arbace-own, gpuweb (JS7.5: spec/index.bs and its sections, the IDL's lines counted) (default:
                                 every one that is there). test262's rows: path, kind (test,
                                 fixture, harness), goals (sloppy,strict by default; strict: onlyStrict; sloppy: noStrict;
                                 module; raw), negative phase and type, async, features, flags; a file whose front matter could
@@ -16,7 +16,7 @@ bin/repr-js corpus list [ID]    the corpus's files as a TSV, .tmp/repr-js/lists/
                                 front matter read by the check's plan.
 bin/repr-js corpus check [ID]   the pins verified: a fetched tree's commit and tree id and its tracked files, and the stamp
                                 STORE/NAME/COMMIT.verified written; QuickJS's module and files' digest; Arbace's own files'
-                                digests; gpuweb's tree and its IDL (the <script type=idl> blocks of spec/index.bs) at
+                                digests; gpuweb's tree and its IDL (spec/index.bs's <script type=idl> blocks, includes in place) at
                                 their digests (default: all seven)
 bin/repr-js corpus fetch [ID]   test262, typescript-cases, typescript-baselines, typescript-go or gpuweb fetched shallow (sparse where pinned) into
                                 $ARBACE_JS_CORPORA (default MAIN/.tmp/js-corpora)/NAME/COMMIT, checked, stamped; nothing when
@@ -112,7 +112,7 @@ find_ts() { find tests/cases -type f; }
 find_tsb() { find tests/baselines/reference -type f; }
 find_tsgo() { find internal -type f; }
 find_qjs() { ls tests/*.js repl.js examples/*.js; }
-find_gpuweb() { ls spec/index.bs; }
+find_gpuweb() { ls spec/index.bs spec/sections/*.bs; }
 
 corpus_list_one() {
   local id=$1 d st
@@ -121,7 +121,7 @@ corpus_list_one() {
       st=$(corpus_store_name "$id"); d=$(jscorp_root "$st") || return 1
       case $id in
         gpuweb) corpus_list_generic "$id" "$d" find_gpuweb
-                echo "  the IDL: $(jscorp_gpuweb_idl "$d" | wc -l) lines of $JSC_GPUWEB_IDL_BLOCKS <script type=idl> blocks" ;;
+                echo "  the IDL: $(jscorp_gpuweb_idl "$d" | wc -l) lines of $JSC_GPUWEB_IDL_BLOCKS <script type=idl> blocks (index.bs, its includes in place)" ;;
         test262) corpus_list_test262 "$d" ;;
         typescript-cases) corpus_list_generic "$id" "$d" find_ts ;;
         typescript-baselines) corpus_list_generic "$id" "$d" find_tsb ;;
@@ -224,12 +224,13 @@ JS
   [ "$(grep '^b.js' "$t/rows" | cut -f3-8)" = "$(printf 'module\truntime\tTest262Error\t-\tx\tmodule')" ] && ok "front matter: block lists, a flow map" || bad "b.js: $(grep '^b.js' "$t/rows")"
   [ "$(grep '^f.js' "$t/rows" | cut -f3,8)" = "$(printf 'raw\traw,generated')" ] && ok "front matter: a flow list over lines" || bad "f.js: $(grep '^f.js' "$t/rows")"
   [ "$(LC_ALL=C sort "$t/bad" | cut -f1 | tr '\n' ' ')" = "c.js d.js e.js " ] && ok "unparsed: an unknown flag, no front matter, a conflict named" || bad "bad list: $(cat "$t/bad")"
-  # gpuweb's IDL extractor (JS7.5) on a fabricated spec/index.bs: two blocks in order, the text between them left out; a block
-  # left open, and a count not the pin's, refused
-  mkdir -p "$t/g/spec" && printf 'text\n<script type=idl>\ninterface A {};\n</script>\n<pre>x</pre>\n<script type=idl>\nenum E { "e" };\n  // c\n</script>\n' > "$t/g/spec/index.bs"
-  [ "$(JSC_GPUWEB_IDL_BLOCKS=2 jscorp_gpuweb_idl "$t/g" 2>&1)" = "$(printf 'interface A {};\nenum E { "e" };\n  // c')" ] \
-    && ok "the IDL: the blocks' lines in order" || bad "the IDL: $(JSC_GPUWEB_IDL_BLOCKS=2 jscorp_gpuweb_idl "$t/g" 2>&1 | tr '\n' '|')"
-  (JSC_GPUWEB_IDL_BLOCKS=3 jscorp_gpuweb_idl "$t/g" > "$t/o" 2>&1) && bad "the IDL: a count not the pin's passed" || ok "the IDL: a count not the pin's refused"
+  # gpuweb's IDL extractor (JS7.5) on a fabricated spec/index.bs: three blocks in order, the second in an included file read
+  # in its place, the text between them left out; a block left open, and a count not the pin's, refused
+  mkdir -p "$t/g/spec/sections" && printf 'text\n<script type=idl>\ninterface A {};\n</script>\n<pre class=include>\npath: sections/s.bs\n</pre>\n<pre>x</pre>\n<script type=idl>\nenum E { "e" };\n  // c\n</script>\n' > "$t/g/spec/index.bs"
+  printf 's\n<script type=idl>\ntypedef long L;\n</script>\n' > "$t/g/spec/sections/s.bs"
+  [ "$(JSC_GPUWEB_IDL_BLOCKS=3 jscorp_gpuweb_idl "$t/g" 2>&1)" = "$(printf 'interface A {};\ntypedef long L;\nenum E { "e" };\n  // c')" ] \
+    && ok "the IDL: the blocks' lines in order, an include in its place" || bad "the IDL: $(JSC_GPUWEB_IDL_BLOCKS=3 jscorp_gpuweb_idl "$t/g" 2>&1 | tr '\n' '|')"
+  (JSC_GPUWEB_IDL_BLOCKS=2 jscorp_gpuweb_idl "$t/g" > "$t/o" 2>&1) && bad "the IDL: a count not the pin's passed" || ok "the IDL: a count not the pin's refused"
   printf '<script type=idl>\ninterface A {};\n' > "$t/g/spec/index.bs"
   (JSC_GPUWEB_IDL_BLOCKS=1 jscorp_gpuweb_idl "$t/g" > "$t/o" 2>&1) && bad "the IDL: an open block passed" || ok "the IDL: an open block refused"
   rm -rf "$t"
