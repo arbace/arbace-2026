@@ -41,6 +41,7 @@
 ["own/bun-conditions" :pass ""]
 ["own/bun-ext-order" :pass ""]
 ["own/bun-import-meta" :pass ""]
+["own/bun-js114-util" :pass ""]
 ["own/bun-refusals" :pass ""]
 ["own/bun-runtime-leftovers" :pass ""]
 ["own/bun-sandbox" :pass ""]

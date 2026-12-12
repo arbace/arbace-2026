@@ -356,7 +356,7 @@ function nativeResult(r: any): any {
 
 // Brotli (RFC 7932) and Zstandard (RFC 8878) for CompressionStream and DecompressionStream (JS10.16), in their uncompressed
 // forms as the Bun layer's node:zlib writes them (JS10.13): the encoders hold the input back and write it at the flush,
-// brotli as uncompressed meta-blocks after a 16-bit window and an empty last meta-block, zstd as one single-segment frame of
+// brotli as uncompressed meta-blocks after a 16-bit window and an empty last meta-block, zstd as one frame, without a content size, of
 // raw blocks (any decoder reads both; not the reference encoders' bytes, whatever the level); the decoders read such streams
 // as they arrive (brotli's uncompressed and metadata meta-blocks; zstd's concatenated and skippable frames, raw and RLE
 // blocks) and refuse a compressed meta-block or block by name. A decoder's error is a TypeError whose own code is the
@@ -421,10 +421,9 @@ function brotliEncode(src: Uint8Array): Uint8Array {
 
 function zstdEncode(src: Uint8Array): Uint8Array {
   const n = src.length;
-  const head: number[] = [0x28, 0xb5, 0x2f, 0xfd];
-  if (n < 256) head.push(0x20, n);
-  else if (n < 65536 + 256) head.push(0x60, (n - 256) & 255, (n - 256) >>> 8);
-  else head.push(0xa0, n & 255, (n >>> 8) & 255, (n >>> 16) & 255, n >>> 24);
+  // the header of a stream encoder, which does not know the whole size when it begins in the reference encoder: no content
+  // size and not single-segment (descriptor 0), a window of 128 KiB, the size of a block
+  const head: number[] = [0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x38];
   const maxBlock = 128 * 1024;
   const blocks = Math.max(1, Math.ceil(n / maxBlock));
   const out = new $Uint8Array(head.length + blocks * 3 + n);
