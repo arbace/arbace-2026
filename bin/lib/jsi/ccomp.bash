@@ -12,6 +12,11 @@
 #                                         initializers made data (ccomp-nodes.py data: 140 MB of stores to 8 MB), written as Go and read into
 #                                         the forms go/arbace/js/bun/brotli.ae and brotli/nodes.ae (repr/go's native reader)
 #   bin/lib/jsi/ccomp.bash verify brotli built afresh into .tmp/jsi-ccomp/brotli/verify and compared with the committed forms
+#   bin/lib/jsi/ccomp.bash aot NAME       the compiled world (JS11.4 round 3): the node program (brotli's, go/arbace/js/bun/brotli; zstdc's, pyi's
+#                                         go/arbace/clib/zstd, the same build) translated by cf2g (ccomp-aot.ae, tools/pyi/clib/aot_forms.ae
+#                                         for this package) into the Go forms go/arbace/js/bun/NAME/aot.ae and aot/prog.ae (package
+#                                         arbace/js/bun/NAME/aot, whose init registers its setup with arbace/clib under NAME); kept by the node
+#                                         program's SHA-256 (the forms' first line); about 1 minute, 12 and 13 MB of forms. NAME is brotli or zstdc
 # Out of every key: bin/lib/jsi/ is the crop's script library.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -20,12 +25,30 @@ root=$(cd "$(dirname "$0")/../../.." && pwd)
 die() { echo "ccomp: $*" >&2; exit 1; }
 cmd=${1:-}; lib=${2:-}
 [ -n "$cmd" ] && [ -n "$lib" ] || { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
+here=$root/bin/lib/jsi
+if [ "$cmd" = aot ]; then
+  case $lib in
+    brotli) manifest=$root/go/arbace/js/bun/brotli.ae; nodes=$root/go/arbace/js/bun/brotli/nodes.ae ;;
+    zstdc) manifest=$root/go/arbace/clib/zstd.ae; nodes=$root/go/arbace/clib/zstd/nodes.ae ;;
+    *) die "aot: brotli or zstdc" ;;
+  esac
+  out=$root/go/arbace/js/bun/$lib
+  sha=$(sha256sum < "$nodes" | cut -c1-64)
+  if [ -f "$out/aot.ae" ] && grep -q "SHA-256 $sha)" "$out/aot.ae"; then echo "go/arbace/js/bun/$lib/aot is the compiled world of $sha: kept"; exit 0; fi
+  t=$root/.tmp/jsi-ccomp/$lib-aot
+  rm -rf "${t:?}" "${out:?}/aot" "${out:?}/aot.ae"; mkdir -p "$t"
+  ARBACE_PATH="$root" "$root/bin/repr-go" print "$manifest" "$t/go" > "$t/print.log" 2>&1 || { cat "$t/print.log" >&2; die "the node program of $lib does not print"; }
+  arbace_tool "$root/tools/pyi/clib/aot_text.ae" nodes "$t/go/nodes.go" "$t/aot.nodes" || die "the node program's text of $lib"
+  (cd "$root" && arbace_tool "$here/ccomp-aot.ae" "$t/aot.nodes" "$out" "$lib" "$sha") > "$t/forms.log" 2>&1 || { cat "$t/forms.log" >&2; die "cf2g refused $lib"; }
+  rm -rf "${t:?}"
+  echo "go/arbace/js/bun/$lib/aot built (node program $sha)"
+  exit 0
+fi
 dir=$root/tools/pyi/clib/$lib
 [ -f "$dir/lib.conf" ] || die "no library $lib (tools/pyi/clib/$lib/lib.conf)"
 url= sha256= top= cflags= sources= glue= includes=
 . "$dir/lib.conf"
 work=$root/.tmp/jsi-ccomp/$lib
-here=$root/bin/lib/jsi
 
 key() {
   { "$root/bin/pyi-clib" key "$lib"; sha256sum "$here/ccomp.bash" "$here/ccomp-nodes.py" | cut -c1-64; } | sha256sum | cut -c1-64
