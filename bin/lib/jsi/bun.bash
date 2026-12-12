@@ -18,7 +18,10 @@
 #                                    first line, else an empty standard error); the controls test/js/controls-bun.txt's; against
 #                                    test/js/bun-results.edn, classes test/js/divergences-bun.edn (arbace.js.bun)
 #                                    and bun:test's own suite test/js/bun-apps/tests (JS10.2; rows test/PATH > describe > name,
-#                                    each test against its line in want.report; its controls the file's tab-separated lines)
+#                                    each test against its line in want.report; its controls the file's tab-separated lines);
+#                                    JS10.7: also the serve samples test/js/bun-serve/NAME (rows serve/NAME), and the control
+#                                    mode fault NAME (the sample run with ARBACE_BUN_FAULT=NAME, the driver's controls' faults)
+#   bun --go-test                    the HTTP engine's own Go tests (go/arbace/js/bun/http, JS10.7), the package printed alone
 #
 # The work (default .tmp/jsi/bun/check): runs/ID (out, err, status), rows.tsv, controls.tsv, results.edn. The build:
 # .tmp/jsi/bun/{print,print-root,bun,key}. Memory: the print about 1 GB, go build about 1 GB, one at a time; a run under
@@ -28,7 +31,7 @@ bun_dir=$root/.tmp/jsi/bun
 
 bun_exe() { echo "${JSI_BUN_EXE:-$bun_dir/bun}"; }
 
-bun_usage() { sed -n '7,22p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+bun_usage() { sed -n '7,24p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # bun_key: the SHA-256 of the driver's forms, js's (the Bun host among them, the page world's WebAssembly API not), bun:test's
 # TypeScript (js/bun) and Go's VERSION
@@ -68,6 +71,19 @@ bun_build() {
      "$goroot/bin/go" build -p 2 -trimpath -o "$exe.new" ./jsi/bun/)
   mv -f "$exe.new" "$exe"
   echo "$key" > "$bun_dir/key"
+}
+
+# bun_gotest: the HTTP engine's own Go tests (go/arbace/js/bun/http's _test files, JS10.7), the package printed alone with them
+bun_gotest() {
+  local goroot w=$bun_dir/gotest
+  goroot=$(jscorp_goroot)
+  rm -rf "$w"; mkdir -p "$w/src/go/arbace/js/bun"
+  ln -s "$root/go/arbace/js/bun/http.ae" "$root/go/arbace/js/bun/http" "$w/src/go/arbace/js/bun/"
+  ARBACE_PRINT_GOMEMLIMIT=${ARBACE_PRINT_GOMEMLIMIT:-1500MiB} "$root/bin/build-go" --print-only --tests --module arbace \
+    --work "$w/print" "$w/src" >&2
+  (cd "$w/print/mod" && export GOROOT="$goroot" GOTOOLCHAIN=local GOFLAGS= GOWORK=off GO111MODULE=on GOPROXY=off \
+     CGO_ENABLED=0 GOCACHE="${JSI_BUN_GOCACHE:-${GOCACHE:-$bun_dir/gocache}}" GOMAXPROCS=${GOMAXPROCS:-4} &&
+     "$goroot/bin/go" test -count=1 -p 2 -v ./js/bun/http/)
 }
 
 bun_clean() { grep -m1 . "$1" | cut -c1-160 | tr '\t"\\' '  /'; }
@@ -115,6 +131,7 @@ bun_subject() {
     app/*) echo "$root/test/js/bun-apps/${1#app/}" ;;
     own/*) echo "$root/test/js/own/${1#own/}" ;;
     sqlite/*) echo "$root/test/js/bun-sqlite/${1#sqlite/}" ;;
+    serve/*) echo "$root/test/js/bun-serve/${1#serve/}" ;;
   esac
 }
 
@@ -214,6 +231,10 @@ bun_check() {
   for d in "$root"/test/js/bun-sqlite/*/; do
     n=$(basename "$d"); bun_sqlite_row "sqlite/$n" "${d%/}" >> "$work/rows.tsv"
   done
+  # the serve samples (JS10.7)
+  for d in "$root"/test/js/bun-serve/*/; do
+    n=$(basename "$d"); bun_row "serve/$n" "${d%/}" >> "$work/rows.tsv"
+  done
   # the controls (each run under its own ID, judged by the rows' judge against its subject's statement): swap-condition FILE A
   # B (a copy of the sample whose FILE, a package.json, has the targets of its first conditions A and B swapped: the other
   # file loads), mount-parent (the sample with its own directory mounted at / beside its mounts: what the sandbox refuses is
@@ -234,6 +255,7 @@ bun_check() {
       self) v=$(bun_row "$cid" "$sd") ;;
       sqlite-self) v=$(bun_sqlite_row "$cid" "$sd") ;;
       sqlite-fault) v=$(JSI_BUN_SQLITE_FAULT=$a bun_sqlite_row "$cid" "$sd") ;;
+      fault) v=$(ARBACE_BUN_FAULT=$a bun_row "$cid" "$sd") ;;
       *) printf '%s\tBROKEN\tunknown mode %s\n' "$cid" "$mode" >> "$work/controls.tsv"; continue ;;
     esac
     bun_control "$cid" "$v" >> "$work/controls.tsv"
@@ -249,6 +271,7 @@ bun_check() {
 bun_main() {
   case ${1:-} in
     --check) shift; bun_check "$@"; return ;;
+    --go-test) shift; bun_gotest; return ;;
     run|test) ;;
     *) bun_usage ;;
   esac

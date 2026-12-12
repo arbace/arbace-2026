@@ -24,3 +24,11 @@ _control/sqlite-get-last sqlite/basics sqlite-fault get-last
 _control/sqlite-safe-ignored sqlite/bigint sqlite-fault safe-ignored
 _check/sqlite-basics-self sqlite/basics sqlite-self
 _check/sqlite-files-self sqlite/files sqlite-self
+# JS10.7's (the serve samples): `fault NAME`: the sample run with ARBACE_BUN_FAULT=NAME, a fault of the driver's own for the
+# controls alone: canonicalize-headers (the server writes every field name in Go's canonical form, as a server that does
+# not keep names would: the raw-socket sample's bytes differ), drop-chunk-boundary (fetch's chunked decoder keeps each
+# chunk's CRLF in the data: the chunked bodies differ). Must fail.
+_control/wire-canonicalized-names serve/wire fault canonicalize-headers
+_control/fetch-chunk-boundary-dropped serve/fetch fault drop-chunk-boundary
+_check/wire-self serve/wire self
+_check/fetch-self serve/fetch self
