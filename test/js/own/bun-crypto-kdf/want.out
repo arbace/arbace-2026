@@ -17,7 +17,7 @@ ecdh convert true
 ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY Public key is not valid for specified curve
 ERR_CRYPTO_INVALID_CURVE Invalid EC curve name
 pkcs1 sign-like true
-pkcs1 enc 128 true
+pkcs1 enc 128 ERR_INVALID_ARG_VALUE
 raw true
 ERR_OSSL_EVP_INVALID_DIGEST error:0300009B:digital envelope routines::invalid digest
 sha224 sig true true

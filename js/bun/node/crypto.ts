@@ -14,6 +14,7 @@ import { Transform, Writable } from "node:stream";
 import { argType, argValue, nodeError, outOfRange, validateFunction, validateInteger } from "arbace:layer/internal/errors";
 import { normalizeEncoding } from "arbace:layer/internal/encoding";
 import { X509Certificate as X509 } from "arbace:layer/internal/x509";
+import { deprecate } from "node:util";
 
 const g: any = globalThis;
 
@@ -21,9 +22,12 @@ const g: any = globalThis;
 const secretOf = new WeakMap<object, Uint8Array>();
 
 function bytes(data: any, enc?: any, name = "data"): Uint8Array {
+  // JS11.4o: an odd-length hex string is refused, as Node's getArrayBufferOrView refuses it
+  if (typeof data === "string" && enc === "hex" && data.length % 2 !== 0) throw argValue("encoding", enc, "is invalid for data of length " + data.length);
   if (typeof data === "string") return Buffer.from(data, enc === "buffer" ? "utf8" : enc ?? "utf8");
   if (data instanceof ArrayBuffer) return new Uint8Array(data);
-  if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  // a view over a detached buffer is empty input (JS11.4o)
+  if (ArrayBuffer.isView(data)) return data.byteLength === 0 ? new Uint8Array(0) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
   const secret = data !== null && typeof data === "object" ? secretOf.get(data) : undefined;
   if (secret !== undefined) return secret;
   throw argType(name, "of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView", data);
@@ -114,7 +118,9 @@ function digestOf(name: string, data: Uint8Array, outLen: number): ArrayBuffer |
   if (name === "blake2b256") return ck.blake2b(data, 32, new Uint8Array(0));
   if (name === "md5-sha1") return concat([new Uint8Array(cn.hash("md5", data, 0)), new Uint8Array(cn.hash("sha1", data, 0))]);
   if (bunOnly.has(name)) return hn.digest(name, data);
-  return cn.hash(name, data, outLen);
+  // JS11.4o: an outputLength of 0 is an empty SHAKE digest (outLen -1: none given, the default length)
+  if (outLen === 0 && /^shake/.test(name)) return new Uint8Array(0);
+  return cn.hash(name, data, outLen < 0 ? 0 : outLen);
 }
 
 // hmacOf is RFC 2104's HMAC over a digest Go's std lacks (JS11.4e: ripemd160, BLAKE2, MD4), its block 64 bytes (128 for
@@ -131,10 +137,11 @@ function hmacOf(name: string, key: Uint8Array, data: Uint8Array): Uint8Array {
 // digestCache: each Hash's digest once taken, which its stream side pushes at the end (JS11.4e)
 const digestCache = new WeakMap<object, Buffer>();
 
-export class Hash extends (Transform as any) {
+class Hash extends (Transform as any) {
   #alg: string;
   #parts: Uint8Array[] = [];
   #done = false;
+  #flushed = false;
   #outLen: number;
   constructor(alg: string, options?: any) {
     super(options);
@@ -142,26 +149,42 @@ export class Hash extends (Transform as any) {
     const name = digestName(alg);
     if (name === undefined) throw new Error("Digest method not supported");
     this.#alg = name;
-    this.#outLen = options?.outputLength ?? 0;
+    this.#outLen = options?.outputLength ?? -1;
   }
   update(data: any, enc?: any): this {
     if (this.#done) throw nodeError(Error, "ERR_CRYPTO_HASH_FINALIZED", "Digest already called");
     if (typeof data !== "string" && !ArrayBuffer.isView(data)) throw argType("data", "of type string or an instance of Buffer, TypedArray, or DataView", data);
+    // JS11.4o: after the stream's end took the digest, an empty update still succeeds and any other fails, as Node's
+    if (this.#flushed) {
+      if (bytes(data, enc).length === 0) return this;
+      throw nodeError(Error, "ERR_CRYPTO_HASH_UPDATE_FAILED", "Hash update failed");
+    }
     this.#parts.push(Uint8Array.from(bytes(data, enc)));
     return this;
   }
   digest(enc?: any): any {
     if (this.#done) throw nodeError(Error, "ERR_CRYPTO_HASH_FINALIZED", "Digest already called");
     this.#done = true;
+    if (this.#flushed) return out(digestCache.get(this)!, enc);
     const d = digestOf(this.#alg, concat(this.#parts), this.#outLen);
     digestCache.set(this, Buffer.from(out(d) as Buffer));
     return out(d, enc);
   }
   copy(options?: any): Hash {
-    if (this.#done) throw nodeError(Error, "ERR_CRYPTO_HASH_FINALIZED", "Digest already called");
+    if (this.#done || this.#flushed) throw nodeError(Error, "ERR_CRYPTO_HASH_FINALIZED", "Digest already called");
     const h = new Hash(this.#alg, { outputLength: options?.outputLength ?? this.#outLen });
     for (const p of this.#parts) h.update(p);
     return h;
+  }
+  // the stream's end takes the digest without finalizing the hash (JS11.4o): digest() gives it once more, then finalized
+  _flush(cb: any) {
+    if (!this.#done && !this.#flushed) {
+      const d = digestOf(this.#alg, concat(this.#parts), this.#outLen);
+      digestCache.set(this, Buffer.from(out(d) as Buffer));
+      this.#flushed = true;
+    }
+    this.push(digestCache.get(this));
+    cb();
   }
 }
 
@@ -175,6 +198,28 @@ export function hash(alg: string, data: any, outputEncoding: any = "hex"): any {
   if (outputEncoding !== "buffer" && normalizeEncoding(outputEncoding) === undefined) throw argValue("outputEncoding", outputEncoding);
   if (typeof data !== "string" && !ArrayBuffer.isView(data)) throw argType("input", "of type string or an instance of Buffer, TypedArray, or DataView", data);
   return new Hash(alg).update(data).digest(outputEncoding);
+}
+
+// Hmac's handle (JS11.4o): Node keeps a native handle under the symbol kHandle whose methods check their receiver (ERR_INVALID_THIS)
+const kHandle = Symbol("kHandle");
+const hmacOfHandle = new WeakMap<object, any>();
+class HmacHandle {
+  constructor(h: any) {
+    hmacOfHandle.set(this, h);
+  }
+  update(data: any, enc?: any): any {
+    const h = handleHmac(this);
+    h.update(data, enc);
+    return true;
+  }
+  digest(enc?: any): any {
+    return handleHmac(this).digest(enc);
+  }
+}
+function handleHmac(t: any): any {
+  const h = t !== null && typeof t === "object" ? hmacOfHandle.get(t) : undefined;
+  if (h === undefined) throw nodeError(TypeError, "ERR_INVALID_THIS", 'Value of "this" must be of type Hmac');
+  return h;
 }
 
 class HmacClass extends (Transform as any) {
@@ -194,6 +239,7 @@ class HmacClass extends (Transform as any) {
     }
     this.#alg = alg;
     this.#key = Uint8Array.from(bytes(key, options?.encoding, "key"));
+    Object.defineProperty(this, kHandle, { value: new HmacHandle(this), configurable: true });
   }
   update(data: any, enc?: any): this {
     if (this.#done) throw nodeError(Error, "ERR_CRYPTO_HASH_FINALIZED", "Digest already called");
@@ -220,6 +266,7 @@ for (const C of [Hash, HmacClass] as any[]) {
     }
     cb();
   };
+  if (Object.hasOwn(C.prototype, "_flush")) continue;
   C.prototype._flush = function _flush(cb: any) {
     const done = digestCache.get(this);
     this.push(done ?? this.digest());
@@ -228,7 +275,7 @@ for (const C of [Hash, HmacClass] as any[]) {
 }
 
 // Hmac is callable without new, as Node's function constructor is (JS11.4a): the call constructs.
-export const Hmac: any = new Proxy(HmacClass, { apply: (C: any, _this: any, args: any[]) => new C(...args) });
+const HmacCtor: any = new Proxy(HmacClass, { apply: (C: any, _this: any, args: any[]) => new C(...args) });
 
 export function createHmac(alg: string, key: any, options?: any): HmacClass {
   return new HmacClass(alg, key, options);
@@ -256,13 +303,20 @@ export const pseudoRandomBytes = randomBytes;
 export const prng = randomBytes;
 export const rng = randomBytes;
 
-export function randomFillSync(buf: any, offset = 0, size?: number): any {
+// randomFill's offset and size count the view's elements (JS11.4o: Node multiplies them by its element size)
+function fillRange(buf: any, offset: any, size: any): [number, number] {
   if (!ArrayBuffer.isView(buf) && !(buf instanceof ArrayBuffer)) throw argType("buf", "an instance of ArrayBuffer or ArrayBufferView", buf);
-  const v = buf instanceof ArrayBuffer ? new Uint8Array(buf) : new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
-  const end = size === undefined ? v.length : offset + size;
-  if (offset < 0 || offset > v.length) throw outOfRange("offset", ">= 0 && <= " + v.length, offset);
-  if (end > v.length) throw outOfRange("size + offset", "<= " + v.length, end);
-  cn.randomFill(v.subarray(offset, end));
+  const es = (buf as any).BYTES_PER_ELEMENT ?? 1, len = buf.byteLength;
+  const off = (offset ?? 0) * es;
+  if (!(off >= 0 && off <= len)) throw outOfRange("offset", ">= 0 && <= " + len, off);
+  const end = size === undefined ? len : off + size * es;
+  if (size !== undefined && !(size * es >= 0 && end <= len)) throw outOfRange("size + offset", "<= " + len, end);
+  return [off, end];
+}
+const bytesNow = (buf: any) => (buf instanceof ArrayBuffer ? new Uint8Array(buf) : new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
+export function randomFillSync(buf: any, offset = 0, size?: number): any {
+  const [off, end] = fillRange(buf, offset, size);
+  cn.randomFill(bytesNow(buf).subarray(off, end));
   return buf;
 }
 
@@ -275,8 +329,21 @@ export function randomFill(buf: any, offset?: any, size?: any, cb?: any): void {
     size = undefined;
   }
   validateFunction(cb, "callback");
-  randomFillSync(buf, offset, size);
-  later(() => cb(null, buf));
+  const [off, end] = fillRange(buf, offset, size);
+  // the fill runs later, over the view as it is then: a view resized below its offset, out of bounds or detached is an error,
+  // never a success for bytes not written (JS11.4o)
+  later(() => {
+    let v: Uint8Array;
+    try {
+      v = bytesNow(buf);
+    } catch {
+      v = new Uint8Array(0);
+    }
+    const e = Math.min(end, v.length);
+    if (end > off && e <= off) return cb(nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "The buffer was resized or detached before it was filled"));
+    cn.randomFill(v.subarray(off, e));
+    cb(null, buf);
+  });
 }
 
 export function randomInt(min: number, max?: any, cb?: any): any {
@@ -302,7 +369,7 @@ export function randomInt(min: number, max?: any, cb?: any): any {
   const r = min + (x % range);
   if (cb !== undefined) {
     validateFunction(cb, "callback");
-    later(() => cb(null, r));
+    later(() => cb(undefined, r));
     return;
   }
   return r;
@@ -334,17 +401,45 @@ export function getRandomValues(view: any): any {
   return view;
 }
 
-export function pbkdf2Sync(password: any, salt: any, iterations: number, keylen: number, digest: string): any {
+// pbkdf2's arguments as Node checks them (JS11.4o): the password and the salt, then iterations and keylen as 32-bit integers
+// (Bun's range message: ">= N and <= M"), then the digest, all before the callback
+function pbkdf2Check(password: any, salt: any, iterations: any, keylen: any, digest: any): [Uint8Array, Uint8Array] {
+  // a String object is its string, taken before any buffer is read (its toString may change one)
+  if (password instanceof String) password = String(password);
+  if (salt instanceof String) salt = String(salt);
+  const p = bytes(password, undefined, "password"), s = bytes(salt, undefined, "salt");
+  for (const [name, v, min] of [["iterations", iterations, 1], ["keylen", keylen, 0]] as [string, any, number][]) {
+    if (typeof v !== "number") throw argType(name, "of type number", v);
+    if (!Number.isInteger(v)) throw outOfRange(name, "an integer", v);
+    if (v < min || v > 2147483647) {
+      throw nodeError(RangeError, "ERR_OUT_OF_RANGE", 'The value of "' + name + '" is out of range. It must be >= ' + min + " and <= 2147483647. Received " + v);
+    }
+  }
   if (typeof digest !== "string") throw argType("digest", "of type string", digest);
-  if (!Number.isInteger(iterations) || iterations < 1) throw outOfRange("iterations", ">= 1 && <= 2147483647", iterations);
-  if (!Number.isInteger(keylen) || keylen < 0) throw outOfRange("keylen", ">= 0 && <= 2147483647", keylen);
   if (!cn.hasHash(digest)) throw nodeError(TypeError, "ERR_CRYPTO_INVALID_DIGEST", "Invalid digest: " + digest);
-  return out(cn.pbkdf2(bytes(password, undefined, "password"), bytes(salt, undefined, "salt"), iterations, keylen, digest));
+  return [p, s];
+}
+export function pbkdf2Sync(password: any, salt: any, iterations: number, keylen: number, digest: string): any {
+  const [p, s] = pbkdf2Check(password, salt, iterations, keylen, digest);
+  // a zero length fails the derivation, as Bun's does
+  if (keylen === 0) throw new Error("PBKDF2 derivation failed");
+  return out(cn.pbkdf2(p, s, iterations, keylen, digest));
 }
 
 export function pbkdf2(password: any, salt: any, iterations: number, keylen: number, digest: string, cb: any): void {
+  if (typeof digest === "function") {
+    cb = digest;
+    digest = undefined as any;
+  }
+  pbkdf2Check(password, salt, iterations, keylen, digest);
   validateFunction(cb, "callback");
-  const r = pbkdf2Sync(password, salt, iterations, keylen, digest);
+  let r: any;
+  try {
+    r = pbkdf2Sync(password, salt, iterations, keylen, digest);
+  } catch (e) {
+    later(() => cb(e));
+    return;
+  }
   later(() => cb(null, r));
 }
 
@@ -407,7 +502,9 @@ class CipherBase extends (Transform as any) {
     const k = bytes(key, undefined, "key");
     if (k.length * 8 !== bits) throw nodeError(RangeError, "ERR_CRYPTO_INVALID_KEYLEN", "Invalid key length");
     if (mode === "ecb") {
-      if (iv !== null && iv !== undefined && bytes(iv, undefined, "iv").length !== 0) {
+      // JS11.4o: ECB takes null (or an empty IV); undefined is refused as Node refuses it
+      if (iv === undefined) throw argType("iv", "of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView", iv);
+      if (iv !== null && bytes(iv, undefined, "iv").length !== 0) {
         throw nodeError(TypeError, "ERR_CRYPTO_INVALID_IV", "Invalid initialization vector");
       }
     } else if (iv === null || iv === undefined) throw argType("iv", "of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView", iv);
@@ -608,6 +705,16 @@ const ecOid = Uint8Array.from([0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0
 function cat(...parts: Uint8Array[]): Uint8Array {
   return concat(parts);
 }
+function pkcs1IsPrivate(der: Uint8Array): boolean {
+  try {
+    const seq = derAt(der, 0);
+    let n = 0;
+    for (let i = seq.start; i < seq.end; i = derAt(der, i).end) n++;
+    return n > 2;
+  } catch {
+    return false;
+  }
+}
 function pkcs1ToPkcs8(der: Uint8Array): Uint8Array {
   return derTLV(0x30, cat(Uint8Array.from([0x02, 0x01, 0x00]), rsaAlgId, derTLV(0x04, der)));
 }
@@ -678,7 +785,8 @@ class AsymmetricKeyObject extends KeyObject {
   export(options?: any): any {
     if (options === undefined || options === null || typeof options !== "object") throw argType("options", "of type object", options);
     const k = handleOf.get(this)!;
-    if (k.kind.startsWith("ML-KEM")) return mlkemExport(k, options);
+    if (rawFormats.has(options.format)) return rawExport(k, options.format, options);
+    if (isPqc(k.kind)) return pqcExport(k, options);
     const format = options.format ?? "pem";
     if (format === "jwk") {
       if (options.passphrase !== undefined || options.cipher !== undefined) {
@@ -743,30 +851,46 @@ function wrapKey(h: any, kind: string, curve: string, priv: boolean): Asymmetric
   return k;
 }
 
-// ML-KEM (FIPS 203; JS11.4e): ml-kem-768 and ml-kem-1024 over the natives' crypto/mlkem. A key is its seed (private) and its
-// encapsulation key; SPKI and PKCS#8 as draft-ietf-lamps-kyber-certificates write them (the OIDs 2.16.840.1.101.3.4.4.2
-// and .3; the private key the 64-byte seed, [0], or the seed with its expanded key), JWK as kty AKP (pub, priv).
-const mlkemOids: Record<string, number> = { "0609608648016503040402": 768, "0609608648016503040403": 1024 };
-const mlkemOid = (bits: number) => Uint8Array.from(Buffer.from(bits === 768 ? "0609608648016503040402" : "0609608648016503040403", "hex"));
+// The AKP keys (kty AKP): ML-KEM (FIPS 203; JS11.4e), ml-kem-768 and ml-kem-1024 over the natives' crypto/mlkem, and ML-DSA
+// (FIPS 204; JS11.4o), ml-dsa-44, -65 and -87 over crypto/mldsa. A key is its seed (private: 64 bytes for ML-KEM, 32 for
+// ML-DSA) and its public key; SPKI and PKCS#8 as draft-ietf-lamps-kyber-certificates and RFC 9881 write them (the OIDs
+// 2.16.840.1.101.3.4.4.2 and .3, 2.16.840.1.101.3.4.3.17 to .19; the private key the seed, [0], or the seed with its
+// expanded key), JWK as kty AKP (pub, priv: the seed), and the raw formats raw-public and raw-seed.
+const pqcOids: Record<string, string> = {
+  "0609608648016503040402": "ML-KEM-768", "0609608648016503040403": "ML-KEM-1024",
+  "0609608648016503040311": "ML-DSA-44", "0609608648016503040312": "ML-DSA-65", "0609608648016503040313": "ML-DSA-87",
+};
+const pqcKinds = new Set(Object.values(pqcOids));
+const isPqc = (kind: string) => pqcKinds.has(kind);
+const isMldsa = (kind: string) => kind.startsWith("ML-DSA");
+const pqcOid = (kind: string) => Uint8Array.from(Buffer.from(Object.keys(pqcOids).find(o => pqcOids[o] === kind)!, "hex"));
+const pqcSeedLen = (kind: string) => (isMldsa(kind) ? 32 : 64);
 function mlkemBits(kind: string): number {
   return kind === "ML-KEM-768" ? 768 : 1024;
 }
-function mlkemWrap(bits: number, seed: Uint8Array | undefined, pub: Uint8Array): AsymmetricKeyObject {
-  return wrapKey({ seed, pub }, "ML-KEM-" + bits, "", seed !== undefined);
+const mldsaLevel = (kind: string) => Number(kind.slice(7));
+function pqcWrap(kind: string, seed: Uint8Array | undefined, pub: Uint8Array): AsymmetricKeyObject {
+  return wrapKey({ seed, pub }, kind, "", seed !== undefined);
 }
-function mlkemFromSeed(bits: number, seed: Uint8Array): AsymmetricKeyObject {
-  const [s, pub] = native(() => ck.mlkemKeys(bits, seed));
-  return mlkemWrap(bits, s, pub);
+function pqcFromSeed(kind: string, seed: Uint8Array): AsymmetricKeyObject {
+  const [s, pub] = native(() => (isMldsa(kind) ? ck.mldsaKeys(mldsaLevel(kind), seed) : ck.mlkemKeys(mlkemBits(kind), seed)));
+  return pqcWrap(kind, s, pub);
 }
-function mlkemExport(k: { h: any; kind: string; priv: boolean }, options: any): any {
-  const bits = mlkemBits(k.kind);
+// pqcFromPublic: a public key decoded by its parameter set first (an encapsulation or a verification key), as the native reads it
+function pqcFromPublic(kind: string, pub: Uint8Array): AsymmetricKeyObject {
+  const none = new Uint8Array(0);
+  if (isMldsa(kind)) native(() => ck.mldsaVerify(mldsaLevel(kind), pub, none, none, none));
+  else native(() => ck.mlkemEncapsulate(mlkemBits(kind), pub));
+  return pqcWrap(kind, undefined, pub);
+}
+function pqcExport(k: { h: any; kind: string; priv: boolean }, options: any): any {
   const format = options.format ?? "pem";
   if (format === "jwk") {
     const jwk: any = { kty: "AKP", alg: k.kind, pub: Buffer.from(k.h.pub).toString("base64url") };
     if (k.priv) jwk.priv = Buffer.from(k.h.seed).toString("base64url");
     return jwk;
   }
-  const algId = derTLV(0x30, mlkemOid(bits));
+  const algId = derTLV(0x30, pqcOid(k.kind));
   let der: Uint8Array;
   if (k.priv) {
     if (options.type !== "pkcs8") throw argValue("options.type", options.type);
@@ -785,47 +909,161 @@ function mlkemExport(k: { h: any; kind: string; priv: boolean }, options: any): 
   const b64 = Buffer.from(der).toString("base64").replace(/.{64}/g, "$&\n").replace(/\n$/, "");
   return "-----BEGIN " + label + "-----\n" + b64 + "\n-----END " + label + "-----\n";
 }
-// mlkemImport: an spki or pkcs8 DER of ML-KEM, else undefined (another algorithm's).
-function mlkemImport(format: string, der: Uint8Array): AsymmetricKeyObject | undefined {
+// pqcImport: an spki or pkcs8 DER of ML-KEM or ML-DSA, else undefined (another algorithm's).
+function pqcImport(format: string, der: Uint8Array): AsymmetricKeyObject | undefined {
   try {
     const seq = derAt(der, 0);
     let e = derAt(der, seq.start);
     if (format === "pkcs8") e = derAt(der, e.end);
     const oid = derAt(der, e.start);
-    const bits = mlkemOids[Buffer.from(der.subarray(oid.start - 2, oid.end)).toString("hex")];
-    if (bits === undefined) return undefined;
+    const oidHex = Buffer.from(der.subarray(oid.start - 2, oid.end)).toString("hex");
+    // ML-KEM-512 (2.16.840.1.101.3.4.4.1), which BoringSSL does not provide: its algorithm unsupported, as Bun's
+    if (oidHex === "0609608648016503040401") throw nodeError(Error, "ERR_OSSL_EVP_UNSUPPORTED_ALGORITHM", "public key routines:OPENSSL_internal:UNSUPPORTED_ALGORITHM");
+    const kind = pqcOids[oidHex];
+    if (kind === undefined) return undefined;
     const body = derAt(der, e.end);
-    if (format === "spki") return mlkemWrap(bits, undefined, der.slice(body.start + 1, body.end));
+    if (format === "spki") return pqcFromPublic(kind, der.slice(body.start + 1, body.end));
     const inner = der.subarray(body.start, body.end), c = derAt(inner, 0);
     let seed: Uint8Array | undefined;
     if (c.tag === 0x80) seed = inner.slice(c.start, c.end);
     else if (c.tag === 0x30) seed = inner.slice(derAt(inner, c.start).start, derAt(inner, c.start).end);
-    if (seed === undefined || seed.length !== 64) notProvidedKey("An ML-KEM private key without its seed");
-    return mlkemFromSeed(bits, seed!);
+    if (seed === undefined || seed.length !== pqcSeedLen(kind)) notProvidedKey("An " + kind + " private key without its seed");
+    return pqcFromSeed(kind, seed!);
   } catch (e: any) {
-    if (e?.code === "ERR_FEATURE_UNAVAILABLE_ON_PLATFORM") throw e;
+    if (e?.code === "ERR_FEATURE_UNAVAILABLE_ON_PLATFORM" || e?.code === "ERR_OSSL_EVP_UNSUPPORTED_ALGORITHM") throw e;
     return undefined;
   }
 }
-function mlkemJwk(data: any): AsymmetricKeyObject {
-  const bits = data.alg === "ML-KEM-768" ? 768 : data.alg === "ML-KEM-1024" ? 1024 : 0;
-  if (bits === 0 || typeof data.pub !== "string") throw nodeError(TypeError, "ERR_CRYPTO_INVALID_JWK", "Invalid JWK data");
+const invalidJwk = (msg = "Invalid JWK data") => nodeError(TypeError, "ERR_CRYPTO_INVALID_JWK", msg);
+function pqcJwk(data: any, wantPrivate: boolean | undefined): AsymmetricKeyObject {
+  const kind = typeof data.alg === "string" && isPqc(data.alg) ? data.alg : undefined;
+  if (kind === undefined || typeof data.pub !== "string") throw invalidJwk();
   const pub = Uint8Array.from(Buffer.from(data.pub, "base64url"));
   if (typeof data.priv === "string") {
-    const k = mlkemFromSeed(bits, Uint8Array.from(Buffer.from(data.priv, "base64url")));
-    if (!Buffer.from(handleOf.get(k)!.h.pub).equals(Buffer.from(pub))) throw nodeError(TypeError, "ERR_CRYPTO_INVALID_JWK", "Invalid JWK data");
-    return k;
+    const seed = Uint8Array.from(Buffer.from(data.priv, "base64url"));
+    if (seed.length !== pqcSeedLen(kind)) throw invalidJwk();
+    let k: AsymmetricKeyObject;
+    try {
+      k = pqcFromSeed(kind, seed);
+    } catch {
+      throw invalidJwk();
+    }
+    if (!Buffer.from(handleOf.get(k)!.h.pub).equals(Buffer.from(pub))) throw invalidJwk();
+    return wantPrivate === false ? toPublic(k) : k;
   }
-  native(() => ck.mlkemEncapsulate(bits, pub));
-  return mlkemWrap(bits, undefined, pub);
+  if (wantPrivate) throw invalidJwk("Invalid JWK data: JWK does not contain private key material");
+  try {
+    return pqcFromPublic(kind, pub);
+  } catch {
+    throw invalidJwk();
+  }
+}
+
+// The raw formats (JS11.4o; crypto.md's key.export and createPrivateKey): raw-public, the public key's own bytes (ed25519's
+// and x25519's 32, an EC point in SEC 1's uncompressed form, or compressed by options.type, ML-KEM's and ML-DSA's public key),
+// raw-private (ed25519's seed, x25519's scalar, EC's d) and raw-seed (ML-KEM's and ML-DSA's seed). Not encryptable.
+const incompatible = (msg: string) => nodeError(TypeError, "ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS", msg);
+const rawFormats = new Set(["raw-public", "raw-private", "raw-seed"]);
+const okpOids: Record<string, number[]> = { Ed25519: [0x2b, 0x65, 0x70], X25519: [0x2b, 0x65, 0x6e] };
+function rawExport(k: { h: any; kind: string; curve: string; priv: boolean }, format: string, options: any): Buffer {
+  if (options.passphrase !== undefined || options.cipher !== undefined) throw incompatible("The selected key encoding raw format does not support encryption.");
+  const type = k.kind === "RSA" ? "rsa" : k.kind === "ECDSA" ? "ec" : k.kind.toLowerCase();
+  const unsupported = () => incompatible("The selected key encoding " + format + " is not supported for " + type + " keys.");
+  if (format !== "raw-public" && !k.priv) throw unsupported();
+  if (isPqc(k.kind)) {
+    if (format === "raw-public") return Buffer.from(k.h.pub);
+    if (format === "raw-seed") return Buffer.from(k.h.seed);
+    throw unsupported();
+  }
+  if (format === "raw-seed" || (k.kind !== "ECDSA" && k.kind !== "Ed25519" && k.kind !== "X25519")) throw unsupported();
+  const jwk: any = native(() => ck.exportKey(k.h, "jwk"));
+  if (format === "raw-private") {
+    const d = Uint8Array.from(Buffer.from(jwk.d, "base64url"));
+    if (k.kind !== "ECDSA" || d.length === curveBytes[k.curve]) return Buffer.from(d);
+    const p = new Uint8Array(curveBytes[k.curve]);
+    p.set(d, p.length - d.length);
+    return Buffer.from(p);
+  }
+  if (k.kind !== "ECDSA") return Buffer.from(jwk.x, "base64url");
+  const form = options.type ?? "uncompressed";
+  if (form !== "uncompressed" && form !== "compressed" && form !== "hybrid") throw argValue("options.type", form);
+  const pt = concat([Uint8Array.of(4), Uint8Array.from(Buffer.from(jwk.x, "base64url")), Uint8Array.from(Buffer.from(jwk.y, "base64url"))]);
+  return Buffer.from(form === "uncompressed" ? pt : (native(() => ck.ecPoint(k.curve, pt, form)) as Uint8Array));
+}
+function rawImport(format: string, key: any, wantPrivate: boolean): AsymmetricKeyObject {
+  if (wantPrivate && format === "raw-public") throw argValue("key.format", format);
+  const data = key.key;
+  if (!ArrayBuffer.isView(data) && !(data instanceof ArrayBuffer)) {
+    throw argType("key.key", "an instance of ArrayBuffer, Buffer, TypedArray, or DataView", data);
+  }
+  const b = Uint8Array.from(bytes(data));
+  const t = key.asymmetricKeyType;
+  const kind = t === "ec" ? "ECDSA" : t === "ed25519" ? "Ed25519" : t === "x25519" ? "X25519" : typeof t === "string" && isPqc(t.toUpperCase()) ? t.toUpperCase() : undefined;
+  if (kind === undefined) {
+    if (t === "rsa" || t === "rsa-pss" || t === "dsa" || t === "dh") throw incompatible("The selected key encoding " + format + " is not supported for " + t + " keys.");
+    if (t === "ed448" || t === "x448" || t === "ml-kem-512" || (typeof t === "string" && t.startsWith("slh-dsa-"))) notProvidedKey("The key type " + t);
+    throw argValue("key.asymmetricKeyType", t);
+  }
+  const bad = () => argValue("key.key", data, "is invalid");
+  if (isPqc(kind)) {
+    if (format === "raw-private") throw incompatible("The selected key encoding raw-private is not supported for " + t + " keys.");
+    if (format === "raw-seed") {
+      if (b.length !== pqcSeedLen(kind)) throw bad();
+      const k = pqcFromSeed(kind, b);
+      return wantPrivate ? k : toPublic(k);
+    }
+    try {
+      return pqcFromPublic(kind, b);
+    } catch {
+      throw bad();
+    }
+  }
+  if (format === "raw-seed") throw incompatible("The selected key encoding raw-seed is not supported for " + t + " keys.");
+  if (kind === "ECDSA") {
+    if (typeof key.namedCurve !== "string") throw argType("key.namedCurve", "of type string", key.namedCurve);
+    const curve = curveOf(key.namedCurve), n = curveBytes[curve];
+    let d: Uint8Array | undefined, pt: Uint8Array;
+    if (format === "raw-private") {
+      if (b.length !== n) throw bad();
+      let r: any;
+      try {
+        r = ck.ecdhKeys(curve, b);
+      } catch {
+        throw bad();
+      }
+      [d, pt] = r;
+    } else {
+      try {
+        pt = ck.ecPoint(curve, b, "uncompressed");
+      } catch {
+        throw bad();
+      }
+    }
+    const b64 = (x: Uint8Array) => Buffer.from(x).toString("base64url");
+    const jwk: any = { kty: "EC", crv: curve, x: b64(pt.subarray(1, 1 + n)), y: b64(pt.subarray(1 + n)) };
+    if (d !== undefined && wantPrivate) jwk.d = b64(d);
+    const [h, priv] = native(() => ck.importKey("ECDSA", curve, "jwk", jwk));
+    return wrapKey(h, "ECDSA", curve, priv);
+  }
+  if (b.length !== 32) throw bad();
+  const oid = derTLV(0x30, derTLV(0x06, Uint8Array.from(okpOids[kind])));
+  if (format === "raw-public") {
+    const spki = derTLV(0x30, cat(oid, derTLV(0x03, cat(Uint8Array.of(0), b))));
+    const [h] = native(() => ck.importKey(kind, "", "spki", spki));
+    return wrapKey(h, kind, "", false);
+  }
+  const pkcs8 = derTLV(0x30, cat(Uint8Array.from([0x02, 0x01, 0x00]), oid, derTLV(0x04, derTLV(0x04, b))));
+  const [h] = native(() => ck.importKey(kind, "", "pkcs8", pkcs8));
+  const k = wrapKey(h, kind, "", true);
+  return wantPrivate ? k : toPublic(k);
 }
 
 // importAny: a key of unknown kind in the format (spki, pkcs8, jwk), each kind tried in turn.
 function importAny(format: string, data: any, wantPrivate: boolean | undefined): AsymmetricKeyObject {
-  // JS11.4e: ML-KEM's keys first
-  if (format === "jwk" && data !== null && typeof data === "object" && data.kty === "AKP") return mlkemJwk(data);
+  // JS11.4e, JS11.4o: the AKP keys (ML-KEM, ML-DSA) first
+  if (format === "jwk" && data !== null && typeof data === "object" && data.kty === "AKP") return pqcJwk(data, wantPrivate);
   if (format !== "jwk") {
-    const m = mlkemImport(format, data);
+    const m = pqcImport(format, data);
     if (m !== undefined) return m;
   }
   let tries: [string, string][];
@@ -874,7 +1112,7 @@ function pemBlock(text: string): { label: string; der: Uint8Array } {
 function toPublic(k: AsymmetricKeyObject): AsymmetricKeyObject {
   const s = handleOf.get(k)!;
   if (!s.priv) return k;
-  if (s.kind.startsWith("ML-KEM")) return mlkemWrap(mlkemBits(s.kind), undefined, s.h.pub);
+  if (isPqc(s.kind)) return pqcWrap(s.kind, undefined, s.h.pub);
   const jwk: any = native(() => ck.exportKey(s.h, "jwk"));
   for (const f of ["d", "p", "q", "dp", "dq", "qi"]) delete jwk[f];
   const [h] = native(() => ck.importKey(s.kind, s.curve, "jwk", jwk));
@@ -895,6 +1133,7 @@ function prepareKey(key: any, wantPrivate: boolean): AsymmetricKeyObject {
     const pp = key.passphrase;
     if (pp !== undefined) passphrase = passphraseOf(pp);
   }
+  if (rawFormats.has(format)) return rawImport(format, key, wantPrivate);
   if (format === "jwk") return importAny("jwk", data, data && data.d !== undefined ? true : wantPrivate ? true : undefined);
   if (typeof data !== "string" && !ArrayBuffer.isView(data) && !(data instanceof ArrayBuffer)) {
     throw argType("key", "of type string or an instance of ArrayBuffer, Buffer, TypedArray, DataView, KeyObject, or CryptoKey", data);
@@ -902,7 +1141,13 @@ function prepareKey(key: any, wantPrivate: boolean): AsymmetricKeyObject {
   if (format === "der") {
     const der = Uint8Array.from(bytes(data, encoding));
     if (type === "pkcs8" && isEncryptedPkcs8(der)) return importDecrypted(() => pkcs8Decrypt(der, passphrase));
-    if (type === "pkcs1") return wantPrivate ? importAny("pkcs8", pkcs1ToPkcs8(der), true) : importAny("spki", pkcs1ToSpki(der), false);
+    // JS11.4o: a PKCS#1 key is private or public by its DER alone (RSAPrivateKey's nine INTEGERs, RSAPublicKey's two); a
+    // public one where a private key is wanted fails to decode, as BoringSSL's does
+    if (type === "pkcs1") {
+      if (pkcs1IsPrivate(der)) return importAny("pkcs8", pkcs1ToPkcs8(der), true);
+      if (wantPrivate) throw nodeError(Error, "ERR_OSSL_EVP_DECODE_ERROR", "error:06000066:public key routines:OPENSSL_internal:DECODE_ERROR");
+      return importAny("spki", pkcs1ToSpki(der), false);
+    }
     if (type === "sec1") return importAny("pkcs8", sec1ToPkcs8(der), true);
     if (type !== "spki" && type !== "pkcs8") throw argValue("key.type", type);
     return importAny(type, der, type === "pkcs8");
@@ -1094,12 +1339,24 @@ export function createPublicKey(key: any): PublicKeyObject {
 function encodeKey(k: AsymmetricKeyObject, enc: any): any {
   return enc === undefined ? k : k.export(enc);
 }
+// rawEncodings (JS11.4o): a raw format only on its side (raw-public for the public key, raw-private and raw-seed for the private)
+function rawEncodings(options: any): void {
+  const pf = options?.publicKeyEncoding?.format, sf = options?.privateKeyEncoding?.format;
+  if (pf === "raw-private" || pf === "raw-seed") throw argValue("options.publicKeyEncoding.format", pf);
+  if (sf === "raw-public") throw argValue("options.privateKeyEncoding.format", sf);
+  const se = options?.privateKeyEncoding;
+  if (rawFormats.has(sf) && (se.cipher !== undefined || se.passphrase !== undefined)) {
+    throw incompatible("The selected key encoding raw format does not support encryption.");
+  }
+}
 export function generateKeyPairSync(type: any, options?: any): any {
   if (typeof type !== "string") throw argType("type", "of type string", type);
-  if (type === "ml-kem-768" || type === "ml-kem-1024") {
-    const [seed, pub] = native(() => ck.mlkemKeys(type === "ml-kem-768" ? 768 : 1024, new Uint8Array(0)));
-    const b = type === "ml-kem-768" ? 768 : 1024;
-    return { publicKey: encodeKey(mlkemWrap(b, undefined, pub), options?.publicKeyEncoding), privateKey: encodeKey(mlkemWrap(b, seed, pub), options?.privateKeyEncoding) };
+  rawEncodings(options);
+  const pqc = type.toUpperCase();
+  if (type === type.toLowerCase() && isPqc(pqc)) {
+    const none = new Uint8Array(0);
+    const [seed, pub] = native(() => (isMldsa(pqc) ? ck.mldsaKeys(mldsaLevel(pqc), none) : ck.mlkemKeys(mlkemBits(pqc), none)));
+    return { publicKey: encodeKey(pqcWrap(pqc, undefined, pub), options?.publicKeyEncoding), privateKey: encodeKey(pqcWrap(pqc, seed, pub), options?.privateKeyEncoding) };
   }
   let kind: string, curve = "", bits = 0, exp = new Uint8Array(0);
   if (type === "rsa") {
@@ -1147,7 +1404,9 @@ export function generateKeySync(type: any, options: any): SecretKeyObject {
     if (!Number.isInteger(length)) throw argType("options.length", "of type number", length);
     if (length < 8 || length > 2 ** 31 - 1) throw outOfRange("options.length", ">= 8 && <= 2147483647", length);
   } else if (type === "aes") {
-    if (length !== 128 && length !== 192 && length !== 256) throw argValue("options.length", length, "must be one of: 128, 192, 256");
+    if (length !== 128 && length !== 192 && length !== 256) {
+      throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "The property 'options.length' must be one of: 128, 192, 256. Received " + (typeof length === "string" ? "'" + length + "'" : String(length)));
+    }
   } else throw argValue("type", type, "must be a supported key type");
   const b = Buffer.alloc(Math.floor(length / 8));
   cn.randomFill(b);
@@ -1212,13 +1471,42 @@ function keyOptions(key: any): any {
   if (de !== undefined && de !== "der" && de !== "ieee-p1363") {
     throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "The property 'options.dsaEncoding' is invalid. Received " + (typeof de === "string" ? "'" + de + "'" : String(de)));
   }
+  // JS11.4o: padding and saltLength are 32-bit integers (Node's check: value === value >> 0; -0 is 0)
+  for (const f of ["padding", "saltLength"]) {
+    const v = o[f];
+    if (v !== undefined && (typeof v !== "number" || v !== v >> 0)) {
+      throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "The property 'options." + f + "' is invalid. Received " + (typeof v === "string" ? "'" + v + "'" : String(v)));
+    }
+  }
   return o;
 }
-function signWith(alg: any, data: Uint8Array, key: any): Buffer {
+// JS11.4o: ML-DSA signs the message itself under an optional context (FIPS 204's ctx, at most 255 bytes); a digest named for
+// it is refused as BoringSSL refuses it, and a context for any other key fails as Node's "Context parameter is unsupported".
+const commandNotSupported = () => nodeError(Error, "ERR_OSSL_EVP_COMMAND_NOT_SUPPORTED", "public key routines:OPENSSL_internal:COMMAND_NOT_SUPPORTED");
+function sigContext(o: any, kind: string): Uint8Array {
+  const c = o.context;
+  if (!isMldsa(kind)) {
+    if (c !== undefined) throw nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Context parameter is unsupported");
+    return new Uint8Array(0);
+  }
+  if (c === undefined) return new Uint8Array(0);
+  if (!ArrayBuffer.isView(c) && !(c instanceof ArrayBuffer)) throw argType("options.context", "an instance of ArrayBuffer, Buffer, TypedArray, or DataView", c);
+  const b = Uint8Array.from(bytes(c));
+  if (b.length > 255) throw outOfRange("options.context.byteLength", "<= 255", b.length);
+  return b;
+}
+function signWith(
+alg: any, data: Uint8Array, key: any): Buffer {
   const o = keyOptions(key);
   const k = prepareKey(key, true);
   const s = handleOf.get(k)!;
   if (!s.priv) throw nodeError(TypeError, "ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE", "Invalid key object type public, expected private.");
+  const ctx = sigContext(o, s.kind);
+  if (isMldsa(s.kind)) {
+    if (alg !== undefined && alg !== null) throw commandNotSupported();
+    return Buffer.from(native(() => ck.mldsaSign(mldsaLevel(s.kind), s.h.seed, data, ctx)) as Uint8Array);
+  }
+  if (isPqc(s.kind)) throw nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Operation not supported for this key type");
   if (s.kind === "Ed25519") return Buffer.from(native(() => ck.sign("Ed25519", s.h, "", 0, data)) as Uint8Array);
   if (s.kind === "X25519") throw nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Operation not supported for this key type");
   const hash = sigHash(alg ?? "sha256");
@@ -1239,6 +1527,12 @@ function verifyWith(alg: any, data: Uint8Array, key: any, sig: Uint8Array): bool
   const o = keyOptions(key);
   const k = toPublic(prepareKey(key, false));
   const s = handleOf.get(k)!;
+  const ctx = sigContext(o, s.kind);
+  if (isMldsa(s.kind)) {
+    if (alg !== undefined && alg !== null) throw commandNotSupported();
+    return native(() => ck.mldsaVerify(mldsaLevel(s.kind), s.h.pub, data, sig, ctx));
+  }
+  if (isPqc(s.kind)) throw nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Operation not supported for this key type");
   if (s.kind === "Ed25519") return native(() => ck.verify("Ed25519", s.h, "", 0, sig, data));
   if (s.kind === "X25519") throw nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Operation not supported for this key type");
   const hash = sigHash(alg ?? "sha256");
@@ -1293,6 +1587,9 @@ class VerifyClass extends SignBase {
     return verifyWith(this.alg(), this.data(), key, Uint8Array.from(bytes(sig, enc, "signature")));
   }
 }
+// JS11.4o: named Sign and Verify, as Node's constructors are
+Object.defineProperty(SignClass, "name", { value: "Sign" });
+Object.defineProperty(VerifyClass, "name", { value: "Verify" });
 export const Sign: any = new Proxy(SignClass, { apply: (C: any, _this: any, args: any[]) => new C(...args) });
 export const Verify: any = new Proxy(VerifyClass, { apply: (C: any, _this: any, args: any[]) => new C(...args) });
 export function createSign(alg: any, options?: any): SignClass {
@@ -1321,6 +1618,7 @@ export function sign(alg: any, data: any, key: any, cb?: any): any {
 export function verify(alg: any, data: any, key: any, signature: any, cb?: any): any {
   if (alg !== null && alg !== undefined && typeof alg !== "string") throw argType("algorithm", "of type string", alg);
   const d = Uint8Array.from(bytes(data, undefined, "data"));
+  if (!ArrayBuffer.isView(signature)) throw argType("signature", "an instance of Buffer, TypedArray, or DataView", signature);
   const sg = Uint8Array.from(bytes(signature, undefined, "signature"));
   if (cb !== undefined) {
     validateFunction(cb, "callback");
@@ -1345,6 +1643,14 @@ function oaep(enc: boolean, key: any, buffer: any, wantPrivate: boolean): Buffer
   const s = handleOf.get(k)!;
   if (s.kind !== "RSA") throw nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Operation not supported for this key type");
   const padding = o.padding ?? constants.RSA_PKCS1_OAEP_PADDING;
+  // JS11.4o: PKCS#1 v1.5 decryption is refused (Node's CVE-2023-46809 change; Bun refuses it too), and oaepHash and oaepLabel are typed
+  if (!enc && padding === constants.RSA_PKCS1_PADDING) {
+    throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "RSA_PKCS1_PADDING is no longer supported for private decryption");
+  }
+  if (o.oaepHash !== undefined && typeof o.oaepHash !== "string") throw argType("options.oaepHash", "of type string", o.oaepHash);
+  if (o.oaepLabel !== undefined && !ArrayBuffer.isView(o.oaepLabel) && !(o.oaepLabel instanceof ArrayBuffer)) {
+    throw argType("options.oaepLabel", "an instance of ArrayBuffer, Buffer, TypedArray, or DataView", o.oaepLabel);
+  }
   if (padding === constants.RSA_PKCS1_PADDING || padding === constants.RSA_NO_PADDING) return rsaPadded(enc, !enc, key, buffer, wantPrivate);
   if (padding !== constants.RSA_PKCS1_OAEP_PADDING) notProvidedKey("RSA's padding " + padding);
   let hash: string;
@@ -1425,8 +1731,10 @@ function scryptArgs(password: any, salt: any, keylen: any, options: any): [Uint8
   validateInteger(keylen, "keylen", 0, 2147483647);
   const o = options ?? {};
   const pick = (a: string, b: string, d: number) => {
-    if (o[a] !== undefined && o[b] !== undefined) throw nodeError(TypeError, "ERR_INCOMPATIBLE_OPTION_PAIR", 'Option "' + a + '" cannot be used in combination with option "' + b + '"');
-    const v = o[a] ?? o[b] ?? d;
+    // each option read once (JS11.4o: a getter runs once, as Node reads it)
+    const va = o[a], vb = o[b];
+    if (va !== undefined && vb !== undefined) throw nodeError(TypeError, "ERR_INCOMPATIBLE_OPTION_PAIR", 'Option "' + a + '" cannot be used in combination with option "' + b + '"');
+    const v = va ?? vb ?? d;
     validateInteger(v, b, 0, 2147483647);
     return v;
   };
@@ -1436,7 +1744,9 @@ function scryptArgs(password: any, salt: any, keylen: any, options: any): [Uint8
   if (N < 2 || (N & (N - 1)) !== 0 || r < 1 || p < 1 || 128 * N * r > maxmem) {
     throw nodeError(RangeError, "ERR_CRYPTO_INVALID_SCRYPT_PARAMS", "Invalid scrypt params: error:030000E8:digital envelope routines::memory limit exceeded");
   }
-  return [Uint8Array.from(pwv), Uint8Array.from(slv), N, r, p, keylen];
+  // a view detached meanwhile holds nothing (JS11.4o)
+  const copy = (v: Uint8Array) => (v.byteLength === 0 ? new Uint8Array(0) : Uint8Array.from(v));
+  return [copy(pwv), copy(slv), N, r, p, keylen];
 }
 export function scryptSync(password: any, salt: any, keylen: any, options?: any): Buffer {
   const [pw, sl, N, r, p, len] = scryptArgs(password, salt, keylen, options);
@@ -1682,6 +1992,13 @@ function randomPrime(bits: number, safe = false): bigint {
   }
 }
 
+// verifyError is each instance's own getter (not the prototype's, as Node's), which checks its receiver (JS11.4o: ERR_INVALID_THIS, as Node's handle does)
+const verifyErrorOf = new WeakMap<object, number>();
+function verifyErrorGetter(this: any): number {
+  if (this === null || typeof this !== "object" || !verifyErrorOf.has(this)) throw nodeError(TypeError, "ERR_INVALID_THIS", 'Value of "this" must be of type DiffieHellman');
+  return verifyErrorOf.get(this)!;
+}
+
 class DiffieHellmanBase {
   #p: bigint;
   #g: bigint;
@@ -1690,7 +2007,8 @@ class DiffieHellmanBase {
   constructor(p: bigint, g: bigint, verifyError: number) {
     this.#p = p;
     this.#g = g;
-    Object.defineProperty(this, "verifyError", { value: verifyError, enumerable: true });
+    verifyErrorOf.set(this, verifyError);
+    Object.defineProperty(this, "verifyError", { enumerable: true, configurable: true, get: verifyErrorGetter });
   }
   generateKeys(enc?: any): any {
     if (this.#priv === undefined) {
@@ -1815,7 +2133,7 @@ export function generatePrime(size: any, options: any, cb?: any): void {
   if (typeof options === "function") { cb = options; options = undefined; }
   validateFunction(cb, "callback");
   const p = generatePrimeSync(size, options);
-  later(() => cb(null, p));
+  later(() => cb(undefined, p));
 }
 export function checkPrimeSync(candidate: any, options?: any): boolean {
   let n: bigint;
@@ -1857,18 +2175,126 @@ export function decapsulate(key: any, ciphertext: any, cb?: any): any {
   later(() => cb(null, r));
 }
 
-function refused(name: string, why = "not provided"): () => never {
+// Certificate (JS11.4o; crypto.md's "Class: Certificate"): SPKAC, Netscape's SignedPublicKeyAndChallenge (a DER
+// SEQUENCE of the PublicKeyAndChallenge, the signature's AlgorithmIdentifier and the signature) in base64, as HTML's keygen
+// sent it. exportPublicKey gives the SPKI as PEM, exportChallenge the challenge, verifySpkac checks the signature with
+// the key it carries; an input that is not an SPKAC gives "" (false for verifySpkac). Callable without new, and static too.
+const spkacSigHash: Record<string, string> = {
+  "2a864886f70d010104": "md5", "2a864886f70d010105": "sha1", "2a864886f70d01010b": "sha256", "2a864886f70d01010c": "sha384",
+  "2a864886f70d01010d": "sha512", "2a864886f70d01010e": "sha224",
+};
+function spkacBytes(spkac: any, encoding: any): Uint8Array {
+  if (typeof spkac !== "string" && !ArrayBuffer.isView(spkac) && !(spkac instanceof ArrayBuffer)) {
+    throw argType("spkac", "of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView", spkac);
+  }
+  const b = bytes(spkac, encoding, "spkac");
+  if (b.length > 2 ** 31 - 1) throw outOfRange("spkac.byteLength", "<= 2147483647", b.length);
+  return b;
+}
+function spkacParse(b: Uint8Array): { pkac: Uint8Array; spki: Uint8Array; challenge: Uint8Array; hash?: string; sig: Uint8Array } | undefined {
+  const text = Buffer.from(b).toString("latin1").replace(/[\s\0]/g, "");
+  if (text === "" || !/^[A-Za-z0-9+/]+={0,2}$/.test(text)) return undefined;
+  const der = Uint8Array.from(Buffer.from(text, "base64"));
+  try {
+    const top = derAt(der, 0), pkac = derAt(der, top.start);
+    const spki = derAt(der, pkac.start), challenge = derAt(der, spki.end);
+    if (top.tag !== 0x30 || pkac.tag !== 0x30 || spki.tag !== 0x30 || challenge.tag !== 0x16) return undefined;
+    const alg = derAt(der, pkac.end), oid = derAt(der, alg.start), sig = derAt(der, alg.end);
+    if (alg.tag !== 0x30 || oid.tag !== 0x06 || sig.tag !== 0x03) return undefined;
+    return {
+      pkac: der.slice(top.start, pkac.end),
+      spki: der.slice(pkac.start, spki.end),
+      challenge: der.slice(challenge.start, challenge.end),
+      hash: spkacSigHash[Buffer.from(der.subarray(oid.start, oid.end)).toString("hex")],
+      sig: der.slice(sig.start + 1, sig.end),
+    };
+  } catch {
+    return undefined;
+  }
+}
+function verifySpkac(spkac: any, encoding?: any): boolean {
+  const s = spkacParse(spkacBytes(spkac, encoding));
+  if (s === undefined || s.hash === undefined) return false;
+  try {
+    return verify(s.hash, s.pkac, { key: Buffer.from(s.spki), format: "der", type: "spki" }, s.sig);
+  } catch {
+    return false;
+  }
+}
+function exportPublicKey(spkac: any, encoding?: any): any {
+  const s = spkacParse(spkacBytes(spkac, encoding));
+  if (s === undefined) return "";
+  const b64 = Buffer.from(s.spki).toString("base64").replace(/.{64}/g, "$&\n").replace(/\n$/, "");
+  return Buffer.from("-----BEGIN PUBLIC KEY-----\n" + b64 + "\n-----END PUBLIC KEY-----\n");
+}
+function exportChallenge(spkac: any, encoding?: any): any {
+  const s = spkacParse(spkacBytes(spkac, encoding));
+  return s === undefined ? "" : Buffer.from(s.challenge);
+}
+export const Certificate: any = function Certificate(this: any) {
+  if (!new.target) return new (Certificate as any)();
+};
+Object.assign(Certificate, { verifySpkac, exportPublicKey, exportChallenge });
+Object.assign(Certificate.prototype, { verifySpkac, exportPublicKey, exportChallenge });
+
+// getCipherInfo (JS11.4o; crypto.md): the ciphers createCipheriv takes, each with OpenSSL's NID (obj_mac.h's numbers, which
+// Node reports), its block size (1 for the stream modes), IV length (none for ECB) and key length in bytes; keyLength and
+// ivLength options name a variant, which these ciphers have only at their own lengths (GCM's IV any length from 1).
+const cipherNids: Record<string, number> = {
+  "aes-128-ecb": 418, "aes-128-cbc": 419, "aes-128-ofb": 420, "aes-128-cfb": 421,
+  "aes-192-ecb": 422, "aes-192-cbc": 423, "aes-192-ofb": 424, "aes-192-cfb": 425,
+  "aes-256-ecb": 426, "aes-256-cbc": 427, "aes-256-ofb": 428, "aes-256-cfb": 429,
+  "aes-128-gcm": 895, "aes-192-gcm": 898, "aes-256-gcm": 901, "aes-128-ctr": 904, "aes-192-ctr": 905, "aes-256-ctr": 906,
+};
+export function getCipherInfo(nameOrNid: any, options?: any): any {
+  if (typeof nameOrNid !== "string" && typeof nameOrNid !== "number") throw argType("nameOrNid", "of type string or number", nameOrNid);
+  if (options !== undefined && (options === null || typeof options !== "object")) throw argType("options", "of type object", options);
+  const keyLength = options?.keyLength, ivLength = options?.ivLength;
+  if (keyLength !== undefined && typeof keyLength !== "number") throw argType("options.keyLength", "of type number", keyLength);
+  if (ivLength !== undefined && typeof ivLength !== "number") throw argType("options.ivLength", "of type number", ivLength);
+  let name: string | undefined;
+  if (typeof nameOrNid === "number") name = Object.keys(cipherNids).find(n => cipherNids[n] === nameOrNid);
+  else {
+    try {
+      const { bits, mode } = parseCipher(nameOrNid);
+      name = "aes-" + bits + "-" + mode;
+    } catch {
+      return undefined;
+    }
+  }
+  if (name === undefined) return undefined;
+  const [, bits, mode] = /^aes-(\d+)-(\w+)$/.exec(name)!;
+  const info: any = { name, nid: cipherNids[name], blockSize: mode === "cbc" || mode === "ecb" ? 16 : 1 };
+  const iv = mode === "ecb" ? 0 : mode === "gcm" ? 12 : 16;
+  if (iv !== 0) info.ivLength = iv;
+  info.keyLength = +bits / 8;
+  info.mode = mode;
+  if (keyLength !== undefined && keyLength !== info.keyLength) return undefined;
+  if (ivLength !== undefined && (mode === "gcm" ? ivLength < 1 : ivLength !== iv)) return undefined;
+  if (mode === "gcm" && ivLength !== undefined) info.ivLength = ivLength;
+  return info;
+}
+
+function refused(
+name: string, why = "not provided"): () => never {
   return () => {
     throw nodeError(Error, "ERR_METHOD_NOT_IMPLEMENTED", "The crypto." + name + " method is not implemented (Arbace's Bun layer: " + why + ")");
   };
 }
 
 const notProvided = [
-  "createCipher", "createDecipher", "secureHeapUsed", "certificate", "Certificate",
+  "createCipher", "createDecipher", "secureHeapUsed", "certificate",
 ];
 
+// JS11.4o: the Hash and Hmac constructors and ECDH's setPublicKey are deprecated as Node's are (DEP0179, DEP0181, DEP0031):
+// util.deprecate's wrappers, named "deprecated"
+const HashExport: any = deprecate(new Proxy(Hash, { apply: (C: any, _this: any, args: any[]) => new C(...args) }), "crypto.Hash constructor is deprecated.", "DEP0179");
+const HmacExport: any = deprecate(HmacCtor, "crypto.Hmac constructor is deprecated.", "DEP0181");
+export { HashExport as Hash, HmacExport as Hmac };
+ECDH.prototype.setPublicKey = deprecate(ECDH.prototype.setPublicKey, "ecdh.setPublicKey() is deprecated.", "DEP0031");
+
 const crypto: any = {
-  Hash, Hmac, Cipheriv, Decipheriv, createHash, hash, createHmac, randomBytes, pseudoRandomBytes, prng, rng,
+  Hash: HashExport, Hmac: HmacExport, Cipheriv, Decipheriv, createHash, hash, createHmac, randomBytes, pseudoRandomBytes, prng, rng,
   randomFillSync, randomFill, randomInt, randomUUID, getRandomValues, pbkdf2, pbkdf2Sync, hkdf, hkdfSync,
   timingSafeEqual, createCipheriv, createDecipheriv, getHashes, getCiphers, getCurves, getFips, setFips, constants,
   KeyObject, createSecretKey, createPublicKey, createPrivateKey, generateKeyPair, generateKeyPairSync, generateKey,
@@ -1876,6 +2302,7 @@ const crypto: any = {
   privateEncrypt, publicDecrypt, scrypt, scryptSync, argon2, argon2Sync, ECDH, createECDH,
   DiffieHellman, DiffieHellmanGroup, createDiffieHellman, createDiffieHellmanGroup, getDiffieHellman, diffieHellman,
   generatePrime, generatePrimeSync, checkPrime, checkPrimeSync, encapsulate, decapsulate,
+  getCipherInfo, Certificate,
 };
 for (const n of notProvided) crypto[n] = refused(n);
 // X509Certificate (JS10.15): js/bun/internal/x509.ts over Go's crypto/x509
@@ -1893,6 +2320,6 @@ Object.defineProperty(crypto, "fips", { enumerable: true, get: getFips, set: set
 
 export const {
   createCipher, createDecipher, secureHeapUsed,
-  Certificate, X509Certificate,
+  X509Certificate,
 } = crypto;
 export default crypto;
