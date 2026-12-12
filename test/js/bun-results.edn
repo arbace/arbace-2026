@@ -40,6 +40,7 @@
 ["own/bun-cjs" :pass ""]
 ["own/bun-conditions" :pass ""]
 ["own/bun-ext-order" :pass ""]
+["own/bun-http2-parked" :pass ""]
 ["own/bun-import-meta" :pass ""]
 ["own/bun-refusals" :pass ""]
 ["own/bun-runtime-leftovers" :pass ""]

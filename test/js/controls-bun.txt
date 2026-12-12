@@ -150,3 +150,8 @@ _control/streams-compress-whole own/bun-streams fault compress-whole
 _control/streams-direct-per-write own/bun-streams fault direct-per-write
 _control/streams-web-never-disturbed own/bun-streams layer-replace node/stream.ts if%20(w)%20return%20w.disturbed; if%20(w)%20return%20false;
 _check/streams-self own/bun-streams self
+# JS11.4c (HTTP/2 refused by name, test/js/own/bun-http2-parked): h2-never-offered, fetch never offering h2 by ALPN under
+# BUN_FEATURE_FLAG_EXPERIMENTAL_HTTP2_CLIENT (the Bun host's fault fetch-h2-never-offered: the server that takes only h2 fails
+# the handshake in place of meeting the refusal). Must fail.
+_control/h2-never-offered own/bun-http2-parked fault fetch-h2-never-offered
+_check/h2-parked-self own/bun-http2-parked self
