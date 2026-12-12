@@ -260,3 +260,11 @@ _control/nodefs-mkdtemp-len own/bun-nodefs layer-replace node/fs.ts i%20<%206;%2
 _control/fill-doubling-shifted own/bun-fetch-misc layer-replace node/buffer.ts copyWithin.call(this,%20offset%20+%20f,%20offset, copyWithin.call(this,%20offset%20+%20f,%20offset%20+%201,
 _control/dir-ims-inverted own/bun-fetch-misc layer-replace bun/io.ts mtime%20<=%20ims mtime%20>%20ims
 _check/fetch-misc-self own/bun-fetch-misc self
+# JS11.4 (other, own/bun-gc): Bun.gc not run, so no cleanup ever happens: the sample's loop ends "stuck" (exit 1). Must fail.
+_control/gc-never-collected own/bun-gc replace app/main.cjs Bun.gc(true); void%200;
+_check/gc-self own/bun-gc self
+# JS11.4 errstack: Bun's error printer's deliberate faults (the driver's --fault): caret-off-by-one, the source excerpt's caret
+# a column right; drop-appended, the errors a property holds (the cause) not printed. Both must fail.
+_control/errors-caret-off-by-one own/bun-errors fault caret-off-by-one
+_control/errors-drop-appended own/bun-errors fault drop-appended
+_check/errors-self own/bun-errors self
