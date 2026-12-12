@@ -3309,3 +3309,386 @@ comments that name the deleted world (lines 5 and 466; the file is pinned by sha
 that pin); LICENSE.md's credit of wasm_exec_node.js in arbace.js's derivation, to be checked; the comments of
 go/arbace/js/page/*.ae, js/rt/numconv.ae and jsi/page.ae that cite the deleted files as the origin of what they port stay
 (history, and jsi_key).
+
+## 17. JS10 and JS11: the Bun layer and Bun's tests (write-ahead)
+
+**Write-ahead** (queue 663, 2026-12-12, before any of JS10's or JS11's code): the survey's JS10 (the Bun layer: §10.1-§10.5) and
+JS11 (Bun's tests at eval and AOT, and one Bun app as one static executable: §11's third pitch) as slices, each with what it
+adds, what it brings into a record, its controls, its estimate and what it waits for; the facts they rest on, measured on this
+host at the pinned tag (§17.1); what the records cover (§17.3); the design decisions (§17.4); the cells (§17.5); the
+re-estimate (§17.6); the questions, JSS71-JSS79 (§17.7), which restate JSS19, JSS20, JSS21 (a)'s app and JSS27 with today's
+facts. The design around them is §11's (rt, the protocol, the host, the records and the judge), §14's single executable (JS9.5,
+`bin/jsi program`) and §16's page world (JS7.1-JS7.4: its URL, fetch, Response, Blob, timers and clock are what the Bun layer
+starts from, and the guestbook serves JS3's page). Each slice lands as JS4's to JS9's did: its check green against its record,
+every row passing or in a class, its controls failing as they must, this section brought in step with an "As built" paragraph, the
+seven keys unchanged (every new path under `arbace_crop_paths`' JavaScript lines or outside every key's roots, §11.9). The order:
+the layer's host and resolution first (every Bun file needs them before its first line runs: §17.1, 8), then `bun:test` and the
+harness (the judge), then the pieces by how many of the selection's files reach them (Node's modules, the WHATWG classes, the
+files), then the three that need a ruling (the HTTP server, SQLite, the child `bun`), then JS11: the selection whole at eval, at
+AOT, and the guestbook.
+
+### 17.1 The facts, measured (2026-12-12, 09:58-10:08 UTC)
+
+On this host (aarch64, 8 CPUs), at 8d0cdef3b, jsi built at its key (`bin/jsi build`, key `f1b09bda1325`), TamaGo's go1.27.1; every
+probe in a scratch directory under the worktree's `.tmp`, nothing committed; Bun's tree read in place from the crop's corpora
+store (`.tmp/js-corpora/bun/COMMIT`), never written. The counts are `find`, `grep`, `awk` and `wc` over the tree; the commands are
+given with each fact.
+
+**1. The tree.** oven-sh/bun at the tag `bun-v1.4.5`: commit a7733435cf40429e3b35c36072769df2052b80f1, tree
+07b8065b8d89d64ac30b2bb326b3a18b43450efc, 2026-11-19T07:40:45Z (`git log -1 --format='%H %T %cI'`); 439 MB, `test/` 178 MB and
+16,895 files (`du -sh`, `find test -type f | wc -l`). **Bun is Rust now, not Zig**: `src/` holds 3,238 `.rs` files and no `.zig`
+(`find src -name '*.rs' | wc -l`, likewise `*.zig`), a Cargo workspace (`Cargo.toml`), beside JavaScriptCore's bindings
+(`src/jsc/bindings`); the survey (§2.5, §10.4: "Zig and C++") is out of date on this, which changes nothing here (no line of
+Bun's engine side is read). Its node and bun modules are TypeScript, `src/js/` (197 files, 103,149 lines), written against
+JavaScriptCore's intrinsics: 150 distinct `$name(` calls (`grep -roh '\$[a-zA-Z]\+(' --include=*.ts src/js | sort -u | wc -l`),
+the most frequent `$call` (493), `$debug` (168), `$bindgen` (153), `$apply` (108), and native bindings `$newRustFunction` (85),
+`$newCppFunction` (70), `$cpp` (`node:path` is `$cpp("Path.cpp", "createNodePathBinding")` and its methods bound). So JSS19 (c)'s
+"Bun's own TypeScript builtins vendored where they sit on few internals" holds for almost none: `node:path` is C++, `node:events`
+calls 55 intrinsics.
+
+**2. `test/` by directory** (`find D -type f`; tests: `*.test.*`; lines: the test files' lines, `wc -l`):
+
+| directory | files | `*.test.*` | test lines |
+|---|---:|---:|---:|
+| `js/` | 8,432 | 1,354 | 661,660 |
+| `cli/` | 2,956 | 259 | 374,012 |
+| `bundler/` | 3,791 | 108 | 105,533 |
+| `regression/` | 516 | 433 | 36,814 |
+| `internal/` | 71 | 67 | 11,084 |
+| `packages/` | 56 | 15 | 11,402 |
+| `bake/` | 45 | 26 | 10,276 |
+| `napi/` | 408 | 60 | 4,585 |
+| `integration/` | 293 | 23 | 4,306 |
+| `v8/`, `config/`, `snippets/` | 126 | 4 | 1,751 |
+| the rest (`snapshots/`, `fixtures/`, `docker/`, `scripts/`, `exports/`, `runners/`, `_util/` and the files at the top) | 201 | 0 | 0 |
+| **`test/`** | **16,895** | **2,350** | **1,221,471** |
+
+Of the 2,350 test files 2,152 are `.test.ts`, 185 `.test.js`, 6 `.mjs`, 3 `.cjs`, 2 `.tsx`, 2 `.mts` (by suffix); `*.test.*` also
+matches 51 `.ts.snap`, 4 `.js.snap` and four other files, left out of every count above that says "test files". Under `js/`:
+`bun/` 1,177 files (580 tests), `node/` 6,381 (339; of its files 5,614 are `node/test/`, Node's own test scripts, none named
+`*.test.*`), `web/` 298 (190), `third_party/` 367 (121), `sql/` 125 (90), `first_party/` 26 (24), `deno/` 23 (16), `valkey/` 30
+(15), `workerd/` 3 (3). The largest test directories under `js/bun/`: `http/` 74 tests (45,571 lines), `test/` 88 (26,794:
+`bun:test`'s own), `util/` 64, `spawn/` 47, `shell/` 44, `resolve/` 41, `sqlite/` 3 (7,145: `sqlite.test.js` alone is 6,799 lines
+and 222 tests); under `js/web/`: `fetch/` 75 (39,025), `websocket/` 33, `workers/` 15, `streams/` 11, `timers/` 10, `encoding/` 8.
+**Bun's runner's own set** (its rule, `scripts/runner.node.ts`'s `isTest`: a JavaScript file named `*.test*`/`*spec.*`, or any
+JavaScript file under `js/node/test/{parallel,sequential}/` or `js/bun/test/parallel/`, or a `js/node/cluster/test-*.ts`, none
+under `node_modules`): **6,188 files**, 2,356 test files, 3,830 Node-style scripts (3,662 in `js/node/test/parallel`, 85 in
+`sequential`, 83 in `js/bun/test/parallel`) and 2 cluster tests.
+
+**3. What the tests import** (each test file's `from "X"`, `import "X"`, `import("X")`, `require("X")`, the files counted once a
+specifier; a specifier inside a fixture string counts too, so these are upper bounds):
+
+| specifier | test files |
+|---|---:|
+| `bun:test` | 2,107 of 2,350 (243 import none: the bundler's and cli's generated or fixture-run files) |
+| `harness` (`test/harness.ts`, 2,632 lines, by `test/tsconfig.json`'s `paths`) | 1,519 |
+| a relative file (fixtures beside the test) | 748 |
+| `node:*` or a bare Node builtin | 1,519 (the most: `node:path` 585, `node:fs` 371, `node:net` 244, `node:events` 155, `node:tls` 109, `node:assert` 98, `node:http` 92, `node:crypto` 91) |
+| `bun` | 493 |
+| `bun:internal-for-testing` | 141 |
+| `bun:jsc` | 113 |
+| `bun:ffi` | 46 |
+| `bun:sqlite` | 23 |
+| an npm package of `test/package.json`'s 105 dependencies | 217 (103 in `js/third_party`, 20 in `js/bun`, 13 in `js/first_party`; `@grpc/grpc-js`, `react`, `jsonwebtoken`, `socket.io`, `express`...) |
+
+The npm packages are **not in the tree**: `test/package.json` names 105 (`bun install` fetches them into `test/node_modules`,
+absent); the only `node_modules` directories committed are 38 fixtures' (315 files), 34 of them under `js/node/test/fixtures`
+(Node's resolution tests) and 2 under `cli/install`. `harness.ts` itself imports `bun` (`spawnSync`, `which`, `gc`), `bun:jsc`
+(`heapStats`), `bun:test`, `child_process`, `fs`, `os` and `path`, and at its top level reads `process.platform`, `process.env`,
+`process.report.getReport()` (musl or glibc), `Bun.version`, `require("bun:internal-for-testing")` (in a `try`) and calls
+`failTestsOnBlockingWriteCall()`. The helpers the tests take from it (`import { ... } from "harness"`, files): `bunExe` 1,168,
+`bunEnv` 1,138, `tempDir` 761, `isWindows` 375, `isASAN` 178, `isLinux` 131, `isDebug` 126, `tls` 122, `normalizeBunSnapshot` 96,
+`tmpdirSync` 59, `describeWithContainer` 56, `isMacOS` 54, `tempDirWithFiles` 50, `bunRun` 45. `test/tsconfig.json` maps
+`harness`, `deno:harness`, `node-harness`, `mkfifo`, `registry`, `s3-server`, `bun:internal-for-testing` (Bun's
+`src/js/internal-for-testing.ts`) and a few test-only aliases by `paths`, and sets `experimentalDecorators` and
+`emitDecoratorMetadata`; `test/bunfig.toml` preloads `preload.ts` (17 lines: `process.env` reset to `harness.bunEnv`).
+
+**4. Bun's own judge.** `scripts/runner.node.ts` (3,508 lines) runs each file of §2's set by `bun test FILE` (a Node-style script
+by `bun FILE`), its verdict the exit status, a failing file retried (`--retries`); there is no per-test expectation file.
+`test/expectations.txt` holds **4 entries** (`grep -v '^#' | grep -v '^$'`): `[ WINDOWS ]` `bundler/native-plugin.test.ts` and
+`js/node/test/parallel/test-net-pingpong.js`, `[ LINUX ]` `js/node/test/sequential/test-net-listen-shared-ports.js`, `[ STABLE ]`
+`cli/lint/`; its header says an entry removes the whole file from the run (the runner parses FAIL, SKIP, CRASH, FLAKY, LEAK and
+TIMEOUT but never reads them) and that a broken case is to be skipped in its file instead (`test.skip`, `test.skipIf(isASAN)`,
+`test.todo`). So **Bun's verdicts are in the files**: each test passes by its `expect` calls, or is skipped or `todo` by its own
+condition. `test/flaky-tests.txt`: 104 paths (`js/bun` 30, `js/node` 19, `cli/install` 15, `js/web` 11, `js/third_party` 8), each
+a file that failed and then passed on a retry in 80 CI builds; it changes only how a retry's pass is reported.
+`no-validate-exceptions.txt` (50 lines) and `no-validate-leaksan.txt` (404) are the ASAN lane's; `parallel-allowlist.json` (635
+lines) and `parallel-denylist.txt` (236) say which files share a process in a batch; `expected-durations.json` (41,347 lines) the
+lanes' times. None of them is a verdict.
+
+**5. What the tests need** (over the 2,350 test files, `xargs grep -lE PATTERN`):
+
+| need | files | pattern |
+|---|---:|---|
+| a child `bun` (the binary itself) | 1,235 | `bunExe()` |
+| `Bun.spawn`/`spawnSync` | 1,125 | `Bun\.spawn(Sync)?\(` |
+| a child process of any kind | 1,314 | `bunExe()`, `Bun.spawn`, `child_process`, `` $` `` |
+| a temporary directory | 831 | `tempDir(WithFiles)?\(` |
+| a server or a listening socket (loopback) | 536 (`Bun.serve` 333) | `Bun.serve(`, `.listen(`, `Bun.listen(`, `createServer(` |
+| `fetch(` | 436 | |
+| a host outside the machine | 11 | `fetch(` of an `http(s)://` host on `.com`, `.org`, ... on the same line |
+| a container (Docker: postgres, mysql, valkey, ...) | 88 | `describeWithContainer`, `isDockerEnabled`, `docker` |
+| `Bun.SQL`, postgres, mysql | 125 | |
+| valkey or redis | 37 | |
+| napi or `process.dlopen` | 38 | |
+| `bun:ffi` | 53 | |
+| `bun:sqlite` | 28 (18 of them also spawn `bunExe()`) | |
+| `bun install` or npm | 225 | |
+
+So half of the test files start Bun itself (its CLI, `bun -e`, `bun test` on a fixture, `bun build`), and half of `bun:test`'s own
+tests too (39 of `js/bun/test`'s 80 `.test.*` files). In the HTTP directories (`js/bun/http`, `js/web/fetch`: 147 test files) 96
+use `Bun.serve`, **55 speak raw sockets** (`Bun.connect`, `net.connect`, `createConnection`, `Bun.listen`, `net.createServer`: the
+wire's bytes are judged), 56 use `ReadableStream`, 13 WebSocket, 78 TLS or an `https://` URL. A test file is not all of one kind:
+`sqlite.test.js` (222 tests) spawns `bunExe()` once, uses `Bun.SQL` once, a `Worker` once, `bun:jsc` and
+`bun:internal-for-testing` at its top; **a whole-file filter is too coarse**, a per-test one is what the selection needs (§17.4).
+
+**6. The licences a selection would take** (`find test -iname 'LICENSE*'`, the files' own headers): Bun's tests MIT (LICENSE.md);
+inside `test/`: `js/node/test/` Node's own tests (MIT, "Copyright Joyent, Inc. and other Node contributors" in 593 of
+`parallel/`'s files), `js/node/test/fixtures/wpt/` (BSD-3, web-platform-tests contributors), `js/node/test/fixtures/test426/`
+(Ecma International's BSD licence), `js/deno/` (16 tests "GENERATED - DO NOT EDIT", "Copyright 2018+ the Deno authors. All rights
+reserved. MIT license.", from denoland/deno at a68eb3fc, `resources.json`), `js/bun/jsc-stress/` (BSD-2, **derived from WebKit's
+JSTests**, `stress/` and `wasm/stress/`), `cli/format/*/` (prettier, oxfmt, sort-imports, tailwind: MIT each),
+`cli/check/typescript-go/` (Apache-2.0), `cli/install/migration/contoso-test/`; single test files with a header of their own:
+`js/bun/test/spyMatchers.test.ts` (Meta's MIT, from Jest), `js/bun/glob/{match,scan}.test.ts` and
+`js/bun/util/wrapAnsi.npm.test.ts` (MIT), `js/node/util/*` and `js/node/crypto/crypto-rsa.test.js` (Joyent's MIT). Bun links
+JavaScriptCore and WebCore (LGPL-2) and its own `src/jsc/bindings/sqlite/sqlite3.c` (SQLite 3.54.1, public domain:
+`#define SQLITE_VERSION "3.54.1"`); none of that is read by a selection of tests.
+
+**7. Read: jsi's front end over Bun's test files.** `jsi parse --batch` over the 2,154 `.ts`/`.mts` test files (goal `ts`) and the
+194 `.js`/`.mjs`/`.cjs` (goal `module`): **2,347 of 2,348 parse**, in 5.4 s and 0.30 s (139 MB and 71 MB peak); the one that does
+not is `js/bun/util/inspect.test.js` (JSX in a `.js` file, Bun's transpiler accepting it: "Unexpected token" at 8970); the two
+`.tsx` files hold JSX (`regression/issue/14515.test.tsx`: `bin/repr-js strip` refuses it, "Identifier expected"). JSX is parked
+(survey §10.2); the three are its class.
+
+**8. Run: a sample on jsi today.** A throwaway shim of `bun:test` (84 lines of JavaScript under the worktree's `.tmp`: `describe`,
+`test`/`it` with `skip`, `todo`, `only`, `if`, `skipIf`, `failing`, `each`, the four hooks, `expect` with 24 matchers, `not`,
+`resolves`, `rejects`, `jest.fn`; a `print` line a test) and a driver module
+(`import "./t.js"; import { run } from "./buntest.js"; await run();`), each test file stripped by `bin/repr-js strip` when
+TypeScript, its `"bun:test"` pointed at the shim, run by `jsi run --module` under `ulimit -v 4194304`. **(a) Every 40th test
+file** (59 files; 21 s): 55 stop at their first import, which jsi's module host refuses (only relative paths inside the run's
+directory, §11.7.1): `harness` 29, `bun` 10, `fs` 4, `node:path` 3, `bun:sqlite` 2, `bun:internal-for-testing` 2, and `path`,
+`node:url`, `node:net`, `crypto`, `bun:jsc` once each; one at a missing relative fixture (`expect.test.js`'s `./test-interop.js`,
+made by the test's own build step), one at `require` (CommonJS, `express/app.router.test.ts`); two run (3 tests pass; 3 fail on
+the shim's missing `expect.any`, 1 on an async function under `toThrow`, which the shim does not await). **(b) The 40 smallest
+files that import `bun:test` alone and name neither `Bun.`, `process.`, `require(` nor `bunExe`** (13 s): 9 run with every test
+passing (16 tests pass, 3 skipped); of the other 31, 12 stop at a global the Bun layer provides (`Response` 4, `Request` 2,
+`Buffer` 2, `URL`, `crypto`, `__dirname`, `HTMLRewriter` once each), 15 at the throwaway shim's gaps (an async function under
+`toThrow`, `expect.any`, `expect.extend`, `expectTypeOf`, `spyOn`, `toHaveBeenCalledTimes`, `toIncludeRepeated`,
+`test.concurrent`, `jest.mock`, `each`'s `%f` names, Jest's array equality ignoring an exec result's `index`), one at JSX (the
+strip), and three at the engine or its host: `ShadowRealm` (stage 3, outside test262's record, JSS7 (a)),
+`Error.prepareStackTrace` (V8's stack API, which JavaScriptCore and so Bun implement) and `import.meta.path` (Bun's own
+`import.meta` property, the host hook JS7.1 added: `07263.test.ts` imports itself by it). **jsi lacks nothing of the language the
+sample reaches but those two extensions**: what fails first is resolution, then the layer's globals, then `bun:test`'s breadth.
+
+**9. What backs each piece, on this host.** TamaGo's go1.27.1 tree (the crop's `GOROOT`) holds `net/http` (81 files, 18,605 lines
+outside its tests), `net`, `crypto/tls`, `crypto/*` (aes, ecdsa, ed25519, hmac, pbkdf2, rsa, sha*, mlkem...), `compress/*`,
+`database/sql` (the driver interface only, no engine), `encoding/*`, `time` with tzdata; no bcrypt and no argon2
+(`Bun.password`'s, in `golang.org/x/crypto`, not in std nor in the module cache). SQLite 3.50.4 is in the tree as ci's node
+program, `go/arbace/clib/sqlite/nodes.ae` (8.3 MB of forms, pyi's `_sqlite3` engine since queue 215: committed as forms,
+PYTHON-SURVEY's DECISION 1 (a)), run through `arbace/clib` (ci's interpreter, linked) or compiled by cf2g into
+`arbace/clib/sqlite/aot` (`bin/pyi-clib aot-forms sqlite`; not committed: only `ctypestest`'s `aot` is); pyi's glue over it is
+`go/arbace/pysqlite3` (about 4,800 lines of Go forms, CPython's `Modules/_sqlite` ported: the model for `bun:sqlite`'s glue, whose
+callbacks the same `ci.Natives` mechanism would carry). Bun's own SQLite is 3.54.1 (§6), four minors later; the tests compare
+`sqlite_version()` only with `expect.any(String)` (`sqlite.test.js` line 3213). The page world (`go/arbace/js/page`, JS7.1-JS7.3)
+already has `URL`, `URLSearchParams`, `fetch` over mounts with `Response` (`ok`, `status`, `headers.get`, `text`, `arrayBuffer`,
+`json`, `blob`), `Blob`, `TextEncoder`, `TextDecoder`, `crypto.getRandomValues`, timers on a virtual clock, and Node's `require`,
+`process`, `fs`, `path` over mounts as gojsnode had them (synchronous callbacks): a start, not Bun's surface.
+
+### 17.2 The slices
+
+| slice | adds | brings into a record | controls | estimate | waits for |
+|---|---|---|---|---:|---|
+| **JS10.1** the Bun host and resolution | `go/arbace/js/bun` (package `bun`): jsi's host for a Bun process as rt protocol objects (JSS32 (a)), beside the page world; its driver `go/arbace/jsi/bun` (package main, `bin/jsi bun run FILE`, `bin/lib/jsi/bun.bash`), built apart with a key of its own as the shim's is (§17.4); Bun's resolution (its docs': relative and absolute paths, the extension order `.tsx .jsx .ts .mjs .js .cjs .json`, `index` files, `package.json`'s `exports`, `imports`, `main` and `module` with Bun's conditions, `node_modules` upward, `tsconfig.json`'s `paths` and `baseUrl`, the builtins `bun`, `bun:*`, `node:*` and Node's bare names); TypeScript stripped in process by jsi's strip as the file loads (no stage 0), `tsconfig`'s `experimentalDecorators`; CommonJS (`require`, `module`, `exports`, `__dirname`, `__filename`, `require.resolve`, ESM and CJS interop both ways, `import` of a CJS module's `default`); `import.meta`'s `dir`, `dirname`, `file`, `filename`, `path`, `url`, `main`, `require`, `resolve` (JS7.1's hook); JSON, TOML and text imports; the file system only through mounts (§17.4's sandbox) | `test/js/bun-apps/` begun: Arbace's own samples (a module graph over `node_modules` and `exports`, a CJS and ESM mix, a TypeScript app with `paths`), `test/js/bun-results.edn`'s `app/` rows; jsi's own run cases for resolution (`test/js/own/bun-*`) | a sample whose `exports` condition is swapped (the wrong file loads: its output fails); a specifier outside the mounts (must be refused) | 3-4 | **nothing** |
+| **JS10.2** `bun:test` | `js/bun/test.ts` (Arbace's own TypeScript, §17.4): `describe`/`test`/`it` with `.skip`, `.only`, `.todo`, `.if`, `.skipIf`, `.todoIf`, `.failing`, `.each` (Jest's `%s %d %i %f %j %o %p %#` names), `.concurrent` and `.serial` (run in order: one agent), the four hooks and Bun's `aroundEach`; `expect` with the matchers among the 110 distinct `.toX(` names the selection calls (`toBe` 11,123 calls, `toEqual` 4,262, `toThrow` 1,818, `toBeTrue` 896, `toContain` 794...; `toString` is among the 110), Bun's `deepEquals` for `toEqual`/`toStrictEqual`, the asymmetric matchers (`expect.any`, `anything`, `objectContaining`, `arrayContaining`, `stringContaining`, `stringMatching`, `not.*`), `expect.extend`, `assertions`, `unreachable`, `resolves`/`rejects`, `mock`/`jest.fn`/`spyOn`/`jest.mock`, `expectTypeOf` (a no-op at run time, as Bun's), `toMatchSnapshot` and `toMatchInlineSnapshot` against the committed snapshots, never written (`--ci`'s rule: a missing snapshot fails); the timeout (5,000 ms) on the layer's clock; the report, one line a test `PATH > describe > name<TAB>pass|fail|skip|todo<TAB>REASON` | `bin/jsi bun test FILE`; `test/js/bun-apps/tests/`'s own suite (each matcher's pass and its failure message as Bun's docs give it); from JSS71, `js/bun/test`'s in-process files (bun:test judged by its own tests, survey §10.4) | a sample test with one `expect` inverted (must fail); a snapshot changed by one byte (must fail); a `.failing` test that passes (must fail); a test judged by another's report (must fail) | 3-5 | **nothing** (Bun's rows: JSS71) |
+| **JS10.3** the process, `Bun` and the harness | `process` (`argv`, `env` as declared, `exit`, `exitCode`, `on("exit")`, `platform` linux, `arch`, `versions`, `execPath`, `cwd`, `hrtime`, `memoryUsage`, `report.getReport()`'s header, `nextTick`), `Bun.version` "1.4.5", `revision`, `env`, `main`, `argv`, `sleep`, `sleepSync`, `nanoseconds`, `deepEquals`, `inspect` and `console`'s formatting as Bun prints it (the snapshots and `normalizeBunSnapshot` read it), `gc`, `which` (the mounts' `PATH` only), `bun:jsc`'s `heapStats`, `gc`, `fullGC` (Go's numbers, plausibly shaped), `structuredClone`, `queueMicrotask`; Bun's `harness.ts` and `preload.ts` run unchanged (§17.4), their top level answered (linux, musl, a release build, not CI, not ASAN) | `bun-results.edn`'s rows for the harness's own module loading (`harness` imported by a sample) | a harness whose `isLinux` is false (the selection's Linux-only tests must then skip: the record changes, must fail) | 2-3 | **nothing** |
+| **JS10.4** Node's modules the selection reaches | `node:path`, `url`, `querystring`, `util` (`inspect`, `format`, `promisify`, `types`, `isDeepStrictEqual`, `TextEncoder`), `events` (`EventEmitter`, `once`, `on`), `assert` (and `strict`), `buffer` (`Buffer` whole: encodings, `alloc`, `from`, `concat`, reads and writes, `toString`), `string_decoder`, `timers` and `timers/promises`, `os` (fixed answers), `fs` and `fs/promises` (sync, callback and promise forms over the mounts), `stream` (Readable, Writable, Duplex, Transform, `pipeline`, `finished`), `zlib` (Go's `compress/flate`, `gzip`, `zlib`; brotli and zstd later), `crypto` (hashes, HMAC, `randomBytes`, `randomUUID`, `createCipheriv` for AES, `subtle` in part): Go forms where the work is Go's, TypeScript where Node's semantics are JavaScript's (§17.4) | the rows of JSS71's `js/node/{path,url,util,events,assert,fs,string_decoder,timers,stream,os,zlib,crypto}` (126 files, about 1,830 `test(`/`it(` calls) as they come | a `Buffer` encoding swapped (`latin1` for `utf8`: the encoding tests fail); `path.join` without normalization (fails) | 5-8 | **nothing** (its rows: JSS71) |
+| **JS10.5** files and the console streams | `Bun.file` (`text`, `json`, `bytes`, `arrayBuffer`, `stream`, `exists`, `size`, `type`, `slice`, `writer`, `delete`), `Bun.write` (strings, buffers, Blobs, Responses, another `BunFile`), `Bun.stdin`, `stdout`, `stderr`, `Bun.Glob` (`match`, `scan` over the mounts), `Bun.hash`, `CryptoHasher`, `sha`, `randomUUIDv7`, `gzipSync`, `deflateSync`, `semver`, `TOML.parse`, `escapeHTML`, `stringWidth` | the rows of `js/bun/{io,glob,cookie,toml,util}` that run in process | a write to a read-only mount (must fail EROFS, not succeed) | 1-2 | **nothing** |
+| **JS10.6** the WHATWG classes | `Headers`, `Request`, `Response` (the page world's grown to the Fetch standard: bodies once, `clone`, `redirect`, `json`, `formData`), `FormData`, `URLPattern`, `AbortController`/`AbortSignal` (`timeout`, `any`), `EventTarget`, `Event`, `CustomEvent`, `DOMException`, the Streams standard (`ReadableStream` with byte streams and BYOB readers, `WritableStream`, `TransformStream`, the queuing strategies, `pipeTo`/`pipeThrough`, async iteration), `TextEncoderStream`, `TextDecoderStream`, `CompressionStream`, `atob`/`btoa`, `crypto.subtle` (digest, HMAC, AES-GCM, ECDSA, Ed25519, RSA over Go's `crypto`), `BroadcastChannel` in one process; written from the WHATWG and W3C standards, not from any engine's code | the rows of `js/web/{fetch,url,encoding,timers,streams,request,abort,crypto,console,util}` that need no server | a stream whose `pull` is called before `start` resolves (the streams tests fail); a `Response` body readable twice (fails) | 4-6 | **nothing** (its rows: JSS71) |
+| **JS10.7** `Bun.serve` and `fetch` | the event loop with real I/O (§17.4: Go goroutines post completions into the agent's job queue); an HTTP/1.1 server and client in Go forms over Go's `net` (JSS74 (a)): `Bun.serve` (`fetch` handler, `routes` with parameters and static `Response`s, `port: 0`, `hostname`, `stop`, `reload`, `upgrade` with `websocket` handlers, `requestIP`, `timeout`, TLS by `crypto/tls`), the server's bytes as Bun writes them (header names as given, `Date`, `Content-Length` or chunked, keep-alive), `fetch` over the same client (redirects, `signal`, streaming bodies both ways, `keepalive`, `decompress`), `Bun.listen`/`connect` and `node:net`'s sockets on loopback, `WebSocket` client and server; `node:http`'s server and client as a later part over the same engine | the rows of `js/bun/http` and `js/web/fetch` that need a server (96 use `Bun.serve`, 55 raw sockets) on loopback | a server that canonicalizes header names (the raw-socket tests fail); a `fetch` that drops a chunk boundary (fails) | 4-6 | JSS74, JSS75 |
+| **JS10.8** `bun:sqlite` | `go/arbace/js/bun/sqlite` (apart: only the Bun driver links ci and `arbace/clib`): `Database` (`:memory:`, files on a mount, `readonly`, `create`, `strict`, `safeIntegers`), `query`/`prepare` with their cache, `Statement`'s `run`, `all`, `get`, `values`, `iterate`, `columnNames`, `paramsCount`, `as(Class)`, named and positional bindings, `transaction` (`deferred`, `immediate`, `exclusive`, nested savepoints), `serialize`/`deserialize`, `loadExtension` refused, `fileControl`, the errors with `code` and `errno`, `using`/`Symbol.dispose`; over clib's SQLite (JSS73 (a)) as pysqlite3 is, its callbacks by `ci.Natives` | the in-process tests of `js/bun/sqlite` (`sqlite.test.js` 222 tests, `column-types.test.js`, `sql-timezone.test.js`) | a `get` that returns the last row (fails); `safeIntegers` ignored (the BigInt tests fail) | 2-3 | JSS73 |
+| **JS10.9** the sandbox and the child `bun` | JSS75's limits as `bin/jsi bun`'s defaults (mounts, loopback only, declared environment, no child but Arbace's own executable, a CPU and wall cap); `Bun.spawn`/`spawnSync` and `node:child_process` for the one executable JSS76 allows: `bunExe()` names Arbace's Bun driver, whose command line answers `bun FILE`, `bun -e CODE`, `bun run FILE`, `bun test FILE` (the reporter's lines as Bun prints them, for the tests that read them); everything else refused with ENOENT | the selection's tests that spawn `bunExe()` for `-e`, `run` or a fixture (JSS76 (c)) | a spawn of `/bin/sh` (refused: must fail); a `bun test` child whose summary line is changed (the reporter's tests fail) | 2-4 | JSS75, JSS76 |
+| **JS10.10** JS10's exit | the survey's JS10 exit: Arbace's Bun samples pass by their tests (`test/js/bun-apps/`: a server, a SQLite app, a CLI, a test suite), `js/bun/test`'s selected files pass or are classed; the essential subset (`test/js/essential-bun.txt`) | | all of the above held together | under 1 | the above |
+| **JS11.1** Bun's selection at eval | the corpus `:bun` in `test/js/corpora.edn` (§17.3, the pin above), `bin/jsi bun check` (`bin/lib/jsi/bun.bash`): JSS71's files each run in a fresh process of the Bun driver in its sandbox, their tests judged by their own `expect` calls through `bun:test`'s report (`arbace.js.check bun`), `expectations.txt`'s Linux lines honoured, `flaky-tests.txt` read as Bun's own; the read and print levels over every test file of the tree (§17.1, 7: 2,347 of 2,348 parse) as a corpus part of `bin/repr-js check` | `test/js/check-bun.edn` (a row a test), `divergences-bun.edn`, `controls-bun.txt`; `read-results.edn`'s and the round trip's Bun part | every family's control of §17.3 | 3-5 | JSS71, JSS72, JSS77, JSS78, JSS79 |
+| **JS11.2** Bun's selection at AOT | the selection's units (the tests, `harness.ts`, the layer's TypeScript, the fixtures they import) built by js2g into programs by shape (JS9.4's), each file's run as at eval, the AOT rule (no unit known at build entered on the machine) | `test/js/check-bun-aot.edn` (the eval record's verdicts case for case), `divergences-bun-aot.edn` | eval's controls run by the AOT programs; `as-interpreted` over a Bun file (must be refused) | 2-3 | JS11.1 |
+| **JS11.3** the guestbook | `test/js/bun-apps/guestbook/` (JSS21 (a)'s app): a `Bun.serve` + `bun:sqlite` app in TypeScript that serves JS3's page build (`bin/js page test/js/web/scene`'s files, byte for byte their `expected.sha256`) and a guestbook (`GET /api/entries`, `POST /api/entries`, a SQLite file on a mount) the page's panel shows; built by `bin/jsi program --bun` (JS9.5's with the Bun layer and clib's SQLite linked) into one static executable; its check starts it in the sandbox on a loopback port, fetches the page's files and compares their digests, posts and reads entries, stops it and starts it again on the same database | `test/js/programs-results.edn`'s `guestbook` row; the Mac's checklist line (the page and the guestbook in Safari and Chrome, by hand, JSS70's file) | the page's files served with one byte changed (must fail); the database not kept across the restart (must fail); the executable started with `--allow-net` off and an external fetch in the app (must be refused) | 2-3 | JS10.7, JS10.8, JS9.5 |
+| **JS11.4** JS11's exit | every row passing or classed at eval and AOT; the essential subsets (`essential-bun.txt` over both records); JS12's fragment's `jsi-bun` and `jsi-bun-aot` steps measured; the third pitch shown | | all of the above held together | under 1 | the above |
+
+**JS10, estimated**: 27-42 working days (the slices' sum, the exit as 1), of which JS10.1-JS10.6, which wait for no ruling, 18-28.
+**JS11**: 8-12, after JSS71 and JSS72. §17.6 sets them against the survey's 15-25 and 6-12 and the clock.
+
+### 17.3 What the records cover
+
+- `test/js/corpora.edn` gains `:bun` at JS11.1 (JS10.2 if its rows come first): `:repo "https://github.com/oven-sh/bun.git"`,
+  `:tag "bun-v1.4.5"`, `:commit "a7733435cf40429e3b35c36072769df2052b80f1"`, `:tree "07b8065b8d89d64ac30b2bb326b3a18b43450efc"`,
+  `:commit-date "2026-11-19T07:40:45Z"`, `:fetch` shallow (as fetched), `:select` JSS71's directories'
+  `**/*.test.{ts,js,mjs,cjs,mts}` with their fixtures, `harness.ts`, `preload.ts`, `tsconfig.json`, `bunfig.toml`,
+  `expectations.txt`, `flaky-tests.txt` and `src/js/internal-for-testing.ts` (a source the tsconfig maps, read only if JSS71 keeps
+  its tests), `:count` measured at the pin, `:license` each subtree's (§17.1, 6), `:levels [:read :print :eval :aot]`,
+  `:until "JS11"`; read in place from the store, never committed (JSS68 (a)'s rule, as test262 is).
+- `test/js/check-bun.edn` (eval) and `check-bun-aot.edn` (AOT): one row a test, `[ID RESULT REASON]` in §11.7.3's form, the ID
+  the file's path under `test/` and the test's `describe` path and name (`js/bun/sqlite/sqlite.test.js > Statement > get`), a
+  repeated name numbered in its file's order (`#2`); RESULT `pass`, `fail`, `skip` (the file's own condition), `todo`; plus one row
+  a file for its load (`FILE > (load)`: a file that does not load fails every test in it, and its reason is the load's). Bun's
+  verdict is the test's `expect` calls; a `skip` or `todo` is the file's own and counts as Bun's (recorded, not a failure, outside
+  the denominator as n/a, Bun's own ruling); `expectations.txt`'s `[ LINUX ]` and unconditioned lines take the file out by Bun's
+  own rule (its rows `skip`, REASON the line); a file of `flaky-tests.txt` that fails is classed `:bun-flaky` with the list's
+  reason (Bun's own, so not counted against jsi), one that passes passes.
+- `test/js/divergences-bun.edn` (goi's format): `:parked` by API (`bun:ffi`, napi, `Bun.build`, `$`, `Worker`, `HTMLRewriter`,
+  `bun:internal-for-testing`, JSX... by survey §10.2 and JSS19's rulings: n/a), `:spawns` (a child other than JSS76 allows),
+  `:network` (a host outside the machine, JSS75), `:container` (Docker), `:npm` (JSS77), `:bun-flaky`, `:engine-extension`
+  (`Error.prepareStackTrace`, `ShadowRealm`: what Bun's engine adds beyond test262's record), each with its decision; `:pending`
+  for the layer's gaps while JS10 runs, empty at JS11.4.
+- `test/js/controls-bun.txt` (wai's format): a test file run with one `expect` inverted (must fail); a file's report judged by
+  another file's (must fail); a snapshot one byte off (must fail); a `skipIf` condition forced the other way (the rows change:
+  must fail); `expectations.txt` ignored (its Linux file runs: must fail as Bun says it does); `_check/` lines (the same subjects
+  unchanged pass).
+- `test/js/bun-apps/` (Arbace's own: the samples of JS10.10, the guestbook) with `want.out` each and their rows in
+  `test/js/bun-results.edn` (`app/NAME`) and `programs-results.edn` (the guestbook's executable).
+- The read and print levels: Bun's test files beside test262's and TypeScript's in `read-results.edn` and the round trip's record,
+  judged as TypeScript's are (§9.6: read, printed `:full` byte for byte, read again equal), JSX's three files classed with JSX.
+- Nothing of JS10 or JS11 enters `check-eval.edn` or `check-aot.edn`: a Bun test is not test262's.
+
+### 17.4 Decided here (design choices, each argued)
+
+- **The layout** (JSS22's spellings, §11.9's rule): `go/arbace/js/bun` (the layer), `go/arbace/js/bun/sqlite` (`bun:sqlite`'s
+  glue, apart so that only the Bun driver links ci and `arbace/clib`), `go/arbace/jsi/bun` (the driver, package main; jsi's own
+  build `./jsi/` never compiles `arbace/clib`, `arbace/ci` or `net`'s server: `jsi_key` already hashes `go/arbace/js` and
+  `go/arbace/jsi` whole, so the Bun driver's key, `bin/lib/jsi/bun.bash`'s, adds ci's, clib's and Go's `VERSION`, as the shim's
+  adds wai's, and jsi's own key and print leave the driver's paths out), `js/bun/` (the layer's TypeScript: `bun:test`, the Node
+  modules written in TypeScript; outside every key's roots, `bin/lib/version.bash`'s line 91, embedded into the driver by go:embed
+  at its build and hashed by its key), `test/js/bun-apps/`, records under `test/js/`. Every path under `arbace_crop_paths`'
+  JavaScript lines or outside every key's roots: `arbace_crop_paths`, CLAUDE.md's lists and the seven keys stay as they are.
+  `arbace/js/` keeps `.ae` alone (CLAUDE.md: `arbace/` holds only `.ae` files), so the survey's `arbace/js/bun/*.ts` becomes
+  `js/bun/*.ts`.
+- **The layer is rt's protocol objects** (JSS32 (a)), as the page world is, and shares its classes: `URL`, `URLSearchParams`,
+  `Blob`, `Response`, `TextEncoder`, `TextDecoder` move from `go/arbace/js/page` into a package both import (`go/arbace/js/web`,
+  the WHATWG part), the page world's records unchanged (`bin/jsi page --check`, `shim --check` equal byte for byte at the move).
+- **Go forms or TypeScript, by where the work is**: I/O, crypto, compression, encodings, `Buffer`'s bytes, the HTTP engine,
+  SQLite's glue and the streams' queues in Go forms (speed, and Go's libraries do the work); the pieces whose semantics are
+  JavaScript's own (`bun:test`, `EventEmitter`, `assert`, `util.inspect`'s walk, `stream`'s Node classes over the Go queues) in
+  TypeScript in `js/bun/`, run by jsi and compiled by js2g at AOT like any unit. Rejected: Bun's own `src/js` vendored per module
+  (JSS19 (c)): its modules call 150 JavaScriptCore intrinsics and C++ and Rust bindings (§17.1, 1), so a port would be a rewrite
+  against a second engine's internals; Node's `lib/` is not on the host (a fetch, and its own `internalBinding` layer).
+- **`bun:test` in TypeScript** (survey §10.4): its semantics are JavaScript's (equality, matchers, messages), it runs on jsi and
+  is compiled at AOT, and Bun's own `js/bun/test` files judge it. Its report is the judge's input and holds no engine's verdict: a
+  test passes when its body and hooks complete without an `expect` failing and its `expect.assertions` count holds.
+- **The harness is Bun's, run as it is**: `harness.ts` (2,632 lines) and `preload.ts` loaded from the tree through
+  `tsconfig.json`'s `paths`, their top level answered by the layer (§17.1, 3); a helper that needs a parked API fails only the
+  tests that call it (`describeWithContainer` skips as Bun's does without Docker: `isDockerEnabled()` false). Rejected: the
+  survey's §10.5 fallback, a thin replacement for the helpers the selection uses: 121 exports, and their semantics are what the
+  tests assume.
+- **Per test, not per file**: the selection is by directory and file (JSS71), the verdict by test (§17.3), and a test that
+  reaches a parked API is classed by its reason (the call's error names it: `ENOENT` for a refused spawn, `ReferenceError` for a
+  parked global), so that `sqlite.test.js`'s 222 tests are not lost to its one `Worker`. A file whose top level reaches a parked
+  API (`bun:internal-for-testing` imported at the top) fails at load and is classed whole.
+- **The event loop and the clock**: one agent a process, as jsi's; Go goroutines do the I/O (accept, read, write, the database's
+  work when it is long) and post their completions into the agent's job queue, so JavaScript runs on one thread as Bun's does. The
+  clock is real for I/O and virtual for timers when nothing is pending: with no socket, child or file operation outstanding the
+  loop advances the clock to the next timer at once (a `setTimeout(f, 5000)` costs no wall time), with one outstanding it waits in
+  real time. A run without I/O is then a function of its inputs, as the page world's (§16.4), and the tests' timeouts (5,000 ms)
+  are not shortened where they wait on a socket. Rejected: the page world's virtual clock alone (a server's reply never arrives in
+  virtual time), real time alone (the timer tests would take their written seconds: `js/web/timers`).
+- **The sandbox is the default** (JSS27 (a), JSS75): checks always run sandboxed; a person running an app opens what it needs by
+  flags (`--mount`, `--allow-net`, `--allow-env`, `--allow-run`), as Deno's do. It costs little because every host object is
+  Arbace's.
+- **What stays out** (survey §10.2, unchanged): `Bun.build`, `$`, `bun:ffi`, Node-API, `Bun.Transpiler` beyond the stripper,
+  `HTMLRewriter`, `Bun.WebView`, `Bun.SQL`, `Bun.redis`, S3, `Worker` and `worker_threads`, `bun install`, JSX, `bun:jsc` beyond
+  its stubs, `Bun.plugin`, `Bun.password` (no bcrypt or argon2 in Go's std: a later slice with a port, or `golang.org/x/crypto` by
+  pin), HTTP/2 and HTTP/3, `node:http2`, `node:cluster`, `node:inspector`, `node:vm` (a realm per context is possible later: rt
+  has realms).
+
+### 17.5 The cells
+
+JS10 and JS11 move **none of the row's cells before JS12**, nor its maturity or independence: the row is on the branch line (JSS2
+(a)) and enters `cells.edn` at JS12. By JSS65 (a) (the user, 2026-12-12: every source of the row before the milestone's tag, Bun's
+tests among them; the tag waits for JS11), at JS12 the row's cells take Bun's records as sources beside test262's: `[:js :eval]`
+`test/js/check-bun.edn` (unit "tests", reader `:asm-rows :class-of :reason`, classes `divergences-bun.edn` with eval's
+`:kind-map`), `[:js :aot]` `check-bun-aot.edn`, `[:js :read]` and `[:js :print]` the Bun part of the read and round-trip records.
+Completeness counts Bun's tests with their classes: the parked APIs (`:parked`), the containers, the npm packages and Bun's flaky
+files n/a by the rulings that make them so (JSS71, JSS77, JSS19 (a)); the rest must pass. Independence
+stays 1 at eval and AOT under JSS72 (a) (the judge is the tests' own `expect` calls through Arbace's `bun:test`, no engine); a
+recorded run of `bun` (JSS72 (b)) would make those cases' judge an oracle's, 0.5 by CROPS-SCORE's mixed rule. Maturity gains
+`controls-bun.txt` and the steps `jsi-bun` (the essential subset, in the crops tier) and `jsi-bun-full` (the selection at eval and
+AOT, nightly) in JS12's fragment.
+
+### 17.6 Re-estimated
+
+The survey gave JS10 15-25 working days and JS11 6-12 (21-37 together). By the slices: **JS10 27-42** and **JS11 8-12** (35-54).
+JS10 is larger for four reasons the survey did not count: the child `bun` (half of the test files start Bun's own executable,
+§17.1, 5: JS10.9's 2-4, a command line and a reporter to answer); the wire (55 of the HTTP directories' 147 files read the
+server's bytes, so the server is Arbace's own HTTP/1.1, not Go's `net/http`: about 2 of JS10.7's 4-6); Node's modules (1,519 test
+files import one: JS10.4's 5-8, of which `Buffer`, `fs` and `stream` most); and the per-test judge with Bun's harness running
+unchanged (JS10.3). JS11 is as the survey had it: the AOT pipeline exists (JS9), and the single executable too (JS9.5). By the
+clock (§16.6's rate: 20-34 minutes of wall a working day on JS4 to JS9.3), 35-54 days are about 12-31 hours; JS10.1-JS10.6 (18-28
+days) wait for no ruling, about 6-16 hours; JS10.7-JS10.9 and JS11 wait for the user (JSS71-JSS79), and the third pitch's Mac
+checklist for the user's hands.
+
+### 17.7 Questions for the user
+
+- **JSS71 The selection's scope (JSS20, restated).** Facts (§17.1, 2, 5): 2,350 test files, 1,235 of which start `bun` itself and
+  1,314 a child of some kind, 88 a container, 217 an npm package; the in-process directories hold 537 test files and about 9,800
+  `test(`/`it(` calls (`js/bun/{test,sqlite,io,glob,cookie,http,util,toml,resolve}` 276 files, about 5,710 calls;
+  `js/web/{fetch,url,encoding,timers,streams,request,abort,crypto,console,util}` 119, about 2,050;
+  `js/node/{path,url,util,events,assert,fs,string_decoder,timers,stream,os,zlib,crypto}` 126, about 1,830; `js/deno/` 16, about
+  240), 254 of whose files spawn `bunExe()` somewhere. (a) Those 537 files, judged per test, the tests that reach a parked API
+  classed; (b) the survey's narrower list (`js/bun/{http,sqlite,io,test,util}`, `js/web/{fetch,url,encoding,timers}`: 316 files);
+  (c) every test file (2,350) with the classes doing the work. *Recommended: (a)*, (b)'s directories first as JS10's slices reach
+  them; (c) would record about 1,800 files whose tests are mostly the CLI's, the bundler's and the installer's, all parked. Blocks
+  JS11.1 and the Bun rows of JS10.2-JS10.8.
+- **JSS72 The judge.** Facts (§17.1, 4): Bun's runner has no per-test expectations; `expectations.txt` holds 4 lines,
+  `flaky-tests.txt` 104 files; each test's verdict is its `expect` calls, its skips its own conditions. (a) The tests' own
+  verdicts through Arbace's `bun:test` at check time, Bun's skip conditions and `expectations.txt` honoured, `flaky-tests.txt` a
+  class; (b) a recorded run of `bun` 1.4.5 (its musl release binary by pin, JSS34 (a)'s way: the oracle tier's host `:bun`, a pack
+  `js-bun-runs`) as the reference, each test judged against Bun's own outcome on Linux; (c) (a) at check time and (b) at the
+  oracle tier, a test where the two disagree examined (Bun failing its own test on Linux becomes a class, not a jsi failure).
+  *Recommended: (c)*, with (a) alone until the fetch: independence 1 at check time, and the record answers what no file says
+  (which tests Bun itself fails on aarch64 musl). The fetch needs the user's word (JSS24). Blocks JS11.1's judge.
+- **JSS73 The SQLite engine.** Facts (§17.1, 9): clib's SQLite 3.50.4 is committed as ci's node program and serves pyi's
+  `_sqlite3` (interpreted through ci, or compiled by cf2g); Bun ships 3.54.1 in its tree (public domain); no test compares the
+  version. (a) clib's 3.50.4 with `bun:sqlite`'s glue over it as pysqlite3 is (one SQLite for the two crops); (b) a second node
+  program built by `bin/pyi-clib` from Bun's own 3.54.1 amalgamation at the pin (8.3 MB more of forms, about 8 minutes and 8 GB to
+  build, measured for 3.50.4); (c) an SQLite of Arbace's own in Go forms. *Recommended: (a)*, (b) only if a test's behaviour
+  differs by the version (then a class first, and the re-pin of both crops a decision of its own); (c) is months. Blocks JS10.8.
+- **JSS74 The HTTP engine.** Facts (§17.1, 5): 147 test files in `js/bun/http` and `js/web/fetch`, 96 with `Bun.serve`, 55
+  speaking raw sockets; Go's `net/http` canonicalizes header names on the wire, writes its own defaults (`Date`, `Content-Type`
+  sniffing, `100 Continue`) and reads requests through its own limits. (a) Arbace's own HTTP/1.1 server and client in Go forms
+  over Go's `net`, `bufio` and `crypto/tls`, written from RFC 9110 and 9112 to Bun's observable behaviour (header names kept as
+  given), WebSocket from RFC 6455; (b) Go's `net/http` server and client, the raw-socket tests classed; (c) `net/http`'s client
+  for `fetch` and (a)'s server. *Recommended: (a)*: the wire's bytes are what the raw-socket tests judge, and an own engine is
+  about 3,000 lines of Go forms (an estimate from `net/http`'s server and transport cores) against classing a third of the HTTP
+  files. Blocks JS10.7.
+- **JSS75 The sandbox's limits (JSS27, restated).** Facts (§17.1, 5): 536 test files listen on or connect to loopback, 11 fetch a
+  host outside the machine, 831 make temporary directories. (a) Checks always sandboxed: the test's directory and its fixtures
+  read-only, one temporary mount read-write a file (`tempDir` under it), loopback only, the environment `bunEnv`'s, no child but
+  JSS76's, a CPU-time and wall cap a file (as `bin/lib/limit.bash`'s); a person opens what an app needs by flags; (b) the network
+  open for the 11 files at the oracle tier only; (c) Bun's behaviour (everything open). *Recommended: (a)* with (b): the 11 files
+  `:network` at check time. Blocks JS10.7 and JS10.9.
+- **JSS76 The child `bun`.** Facts (§17.1, 5): `bunExe()` is in 1,235 test files, 254 of the 537 of JSS71 (a), 39 of `bun:test`'s
+  own 80; Bun's harness returns `process.execPath`. (a) `bunExe()` names Arbace's Bun driver, whose command line answers
+  `bun FILE`, `bun -e`, `bun run` and `bun test` (its reporter's text as Bun prints it); (b) refused: every spawning test classed
+  `:spawns`; (c) (a) for `bun FILE`, `-e` and `run`, `bun test` only for the reporter's tests JSS71 selects, the CLI's other verbs
+  (`build`, `install`, `x`, `pm`, `lint`...) refused. *Recommended: (c)*: the children are Arbace's own executable (the survey's
+  "`Bun.spawn` only for Arbace's own executables at first"), and the reporter's text is what `bun:test`'s own tests judge. Blocks
+  JS10.9.
+- **JSS77 The npm packages.** Facts (§17.1, 3): `test/package.json`'s 105 dependencies are not in the tree; 217 test files import
+  one (103 in `js/third_party`); `test/bun.lock` pins them by integrity hash. (a) Out: those files classed `:npm`, no fetch; (b) a
+  pinned subset fetched from the lock (each tarball by its integrity hash, licences read before) when a slice wants it; (c) all
+  fetched now. *Recommended: (a)* for JS10 and JS11, (b) later if a pitch wants an app on a popular package. The 38 `node_modules`
+  fixtures committed in Bun's tree are read in place under (a). Blocks nothing of JS10; JS11.1's classes.
+- **JSS78 The subtrees the selection may read.** Facts (§17.1, 6): Bun's tests MIT; inside `test/` Node's tests (MIT), Deno's
+  (MIT), Jest's `spyMatchers` (MIT), wpt's fixtures (BSD-3), test426 (Ecma's BSD), typescript-go's (Apache-2.0), the formatters'
+  (MIT), and `js/bun/jsc-stress` (BSD-2, derived from WebKit's JSTests). (a) Every subtree whose licence is MIT, BSD or
+  Apache-2.0, read in place and never committed, the corpus entry's `:license` naming each, but `js/bun/jsc-stress` (WebKit's: the
+  survey's §2.5 reads "never WebKit's"); (b) Bun's own MIT tests only (`js/deno`, `js/node/test`, the Joyent-headed files and
+  wpt's fixtures out); (c) all, `jsc-stress` too. *Recommended: (a)*: nothing is distributed (JSS68 (a)'s rule), the licences are
+  permissive, and `jsc-stress` is an engine's stress set, not a Bun API's. Blocks JS11.1's `:select`.
+- **JSS79 Node's own test scripts.** Facts (§17.1, 2, 4): 3,830 Node-style scripts (`js/node/test/{parallel,sequential}`,
+  `js/bun/test/parallel`), each judged by its exit status (Node's `common` module's `mustCall` counters and `assert`), 3,662 of
+  them Node's own `parallel/` tests (MIT). (a) Out of JS11; a later slice (after JS10.4's modules) as a corpus of its own judged
+  by exit status, the Node API's breadth measured there; (b) in JS11.1. *Recommended: (a)*: most need `child_process`, `net`,
+  `http`, `worker_threads` or `cluster`, and their judge (status 0) is coarser than `bun:test`'s. Blocks nothing.
+
+JSS71 and JSS72 block JS11.1 and the Bun rows of JS10.2-JS10.8; JSS73 blocks JS10.8, JSS74 JS10.7, JSS75 JS10.7 and JS10.9, JSS76
+JS10.9; JSS77-JSS79 settle JS11.1's classes and `:select`. JS10.1-JS10.6 wait for none of them (they record Arbace's own samples
+first). The guestbook (JS11.3) is JSS21 (a)'s app as the survey's §11 named it, "a guestbook or a scoreboard": the guestbook is
+planned here (one table, two routes, the page's panel shows it), the scoreboard its variant if the user prefers it.
