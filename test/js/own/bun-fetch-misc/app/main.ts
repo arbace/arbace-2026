@@ -1,5 +1,5 @@
 // JS11.4h: Buffer's fill by doubling, Bun's Response.redirect, body and clone errors, Bun.serve's options (port, hostname,
-// websocket), server.fetch, a socket's data as a Buffer, and directory routes (routes: { "/x/*": { dir } }), each checked
+// websocket), server.fetch, a socket's data as a Buffer, a child's output and stdin while it runs, and directory routes (routes: { "/x/*": { dir } }), each checked
 // against what Bun's documentation and RFC 9110 state.
 const code = (f: () => any) => {
   try {
@@ -127,3 +127,24 @@ for (const p of ["/static/data.bin", "/static/a/../data.bin", "/static/./data.bi
   console.log("raw", p, await raw(p));
 }
 server.stop(true);
+
+// a child bun that prints a line, then reads its standard input to the end: the line reaches the parent while the child
+// runs (its output flushed soon, not at its exit), and the child's loop keeps running while it waits for its input
+const child = Bun.spawn({
+  cmd: [process.execPath, "-e", "console.log('ready'); process.stdin.setEncoding('utf8'); process.stdin.on('data', d => console.log('got ' + d)); process.stdin.on('end', () => console.log('end'));"],
+  stdin: "pipe",
+  stdout: "pipe",
+});
+const reader = child.stdout.getReader();
+const first = await reader.read();
+console.log("child first", JSON.stringify(new TextDecoder().decode(first.value)));
+child.stdin.write("x");
+child.stdin.end();
+let rest = "";
+for (;;) {
+  const r = await reader.read();
+  if (r.done) break;
+  rest += new TextDecoder().decode(r.value);
+}
+const childCode = await child.exited;
+console.log("child rest", JSON.stringify(rest), childCode);
