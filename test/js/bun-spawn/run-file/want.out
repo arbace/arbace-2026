@@ -1,4 +1,4 @@
-run: 0 child args ["x","y z"] cwd /app env {"ONLY":"this"} | child reads nested data | child refused EACCES | child's child grandchild /app/sub 0 ""
+run: 0 child args ["x","y z"] cwd /app env {"ONLY":"this"} | child reads nested data | child refused ENOENT | child's child grandchild /app/sub 0 ""
 file: 1 4 lines; 5 | console.log("child args", JSON.stringify(args), "cwd", process.cwd(), "env", JSON.stringify(process.env));
  6 | console.log("child reads", readFileSync("/app/data.txt", "utf8").trim());
  7 | try { readFileSync("/etc/hostname", "utf8"); console.log("child read outside"); } catch (e) { console.log("child refused", e.code); }

@@ -9,7 +9,14 @@ dir: a.txt,b.txt
 dir closed twice: ERR_DIR_CLOSED
 readlink relative: a.txt
 readlink absolute: true
-symlink to a path outside every mount: EPERM
+outside link: readlink /etc/passwd lstat true stat ENOENT exists false
+outside link: write through it ENOENT unlink no error false
+link out by a relative target: stat ENOENT mkdir ENOENT
+outside: stat ENOENT readFile ENOENT write ENOENT mkdir ENOENT mkdtemp ENOENT realpath ENOENT readdir ENOENT access ENOENT exists false
+outside is not EACCES: true true true
+outside error message: ENOENT: no such file or directory, open '/etc/passwd'
+virtual root: app,tmp true true / app:true,tmp:true
+virtual root is read-only: EROFS EEXIST EISDIR EINVAL
 cp copy: x 640
 cp symlink kept: true true
 cp into itself: ERR_FS_CP_EINVAL
@@ -23,7 +30,9 @@ relative path after chdir: true
 chdir to a missing directory: ENOENT
 chdir to a file: ENOTDIR
 chdir outside every mount: ENOENT
+chdir error: ENOENT: no such file or directory, chdir '/tmp' -> '/etc'
 cwd after the refusals: /tmp
+chdir to the virtual root: / app,tmp true
 back: /app
 writevSync: 3
 file after writev: AA__AAAAAAXYZqqqqqqqq
@@ -37,3 +46,8 @@ FileHandle.writev: 2 3
 mkdtemp: six characters true mode 700
 mkdtemp encodings: true ERR_INVALID_ARG_VALUE EINVAL
 encoding checked before the path: ERR_INVALID_ARG_VALUE ERR_INVALID_ARG_VALUE
+link into another mount: true /app/main.ts EROFS
+readFileSync flags: EBADF false "" true ENOENT
+link: linked 2 ENOENT ENOENT
+readSync of no bytes from a bad descriptor: 0 ERR_OUT_OF_RANGE ERR_OUT_OF_RANGE true
+stdio descriptors: true no error EBADF

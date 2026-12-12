@@ -17,4 +17,4 @@ response from a response
 writer one two three
 deleted false
 read-only EROFS
-outside EACCES
+outside ENOENT

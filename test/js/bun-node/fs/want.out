@@ -3,7 +3,7 @@ hello from a read-only mount 29 false
 Error EROFS -30 open EROFS: read-only file system, open '/app/data/b.txt'
 Error EROFS -30 mkdir EROFS: read-only file system, mkdir '/app/newdir'
 Error EROFS -30 unlink EROFS: read-only file system, unlink '/app/data/a.txt'
-Error EACCES -13 open EACCES: permission denied, open '/etc/hostname'
+Error ENOENT -2 open ENOENT: no such file or directory, open '/etc/hostname'
 Error ENOENT -2 open ENOENT: no such file or directory, open '/app/nope'
 Error ENOTDIR -20 scandir ENOTDIR: not a directory, scandir '/app/data/a.txt'
 Error EROFS -30 access EROFS: read-only file system, access '/app/data/a.txt'
