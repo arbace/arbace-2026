@@ -28,16 +28,13 @@
 #                                         test/wasm/essential-go.txt's (the own programs and a sample of goi's essential run programs)
 #   bin/wai run [WAIDRIVER-RUN-ARGS...]   one WASI program run by the light driver (waidriver run: --dir GUEST=HOST[:ro], --env K=V,
 #                                         --seed N, MODULE ARG...)
-#   bin/wai gojs [WAIDRIVER-GOJS-ARGS...]  one GOOS=js program on the headless world (waidriver gojs: --dir GUEST=HOST[:ro],
-#                                         --env K=V, --cwd DIR, --seed N, --frames N, --input FILE, --record FRAMES.EDN, MODULE ARG...)
-#   bin/wai js [--record] [--essential] [--list FILE]
-#                                         WA11, WA12 (doc/wasm/WAI.md §10, doc/wasm/WEB.md, bin/lib/wai/js-run.bash): Go's js/wasm programs
-#                                         built by TamaGo's go and run on gojs's headless world, each by its own statement: syscall/js's
-#                                         tests, test/wasm/js-run.txt's own programs (want.out), the demo scene's frames
-#                                         (test/wasm/js/scene/expected/), the shim's checks; rows against test/wasm/js-results.edn,
-#                                         classes test/wasm/divergences-js.edn, controls test/wasm/controls-js.txt
-#   bin/wai shim-check                    the shim's gojs import names against Go's, wasm_exec.js's and the world's, its WebGPU
-#                                         operation table against the world's (WAS15 (a))
+#   bin/wai shim-check [--record]        the shim's two static rows against Go's side alone (bin/lib/wai/web.bash; WAS15 (a)): its gojs
+#                                         import names against Go's //go:wasmimport gojs directives and wasm_exec.js's, its WebGPU
+#                                         operation table (nargs) against wasm/demo/webgpu's; rows against test/wasm/js-results.edn,
+#                                         controls test/wasm/controls-js.txt's static lines. wai's JavaScript world (bin/wai gojs, js)
+#                                         was retired at JS7.4 (doc/js/SPEC.md §16.2, JSS66 (c)): the js/wasm corpus's runs are
+#                                         bin/jsi shim --check's, on jsi's page world through the browser's own glue
+#   bin/wai scene-build                   the demo scene built for js/wasm (bin/wasm build's module); prints its path
 #   bin/wai divergences [RESULTS]         the record's non-passes judged against the classes
 #   bin/wai check --aot [--record] [--only LIST]
 #                                         WA7 (doc/wasm/WAI.md §9, bin/lib/wai/aot.bash): the same plans, every module translated by w2g
@@ -109,7 +106,7 @@ light() {
 
 judge() { # RESULTS ROWS CLASSES RECORD IDS [KIND]
   local kind=${6:-eval} label="wai check"
-  case $kind in go) label="wai go" ;; js) label="wai js" ;; go-aot) label="wai go --aot" ;; aot) label="wai check --aot" ;; esac
+  case $kind in go) label="wai go" ;; js) label="wai shim-check" ;; go-aot) label="wai go --aot" ;; aot) label="wai check --aot" ;; esac
   arbace_tool -e "(do (load-file \"$root/test/wasm/judge.ae\") nil)" \
     -e "(wasm.judge/main \"$label\" \"$kind\" \"$1\" \"$2\" \"$3\" \"${4:-}\" \"${5:-}\")"
 }
@@ -179,26 +176,14 @@ check() {
 
 . "$root/bin/lib/wai/go-run.bash"
 . "$root/bin/lib/wai/aot.bash"
-. "$root/bin/lib/wai/js-run.bash"
+. "$root/bin/lib/wai/web.bash"
 
 case ${1:-} in
   light) light; echo "wai: $wai_exe" ;;
   run) shift; light; exec "$wai_exe" run "$@" ;;
-  gojs) shift; light; exec "$wai_exe" gojs "$@" ;;
-  js)
-    shift; record=; list=
-    while [ $# -gt 0 ]; do
-      case $1 in
-        --record) record=1; shift ;;
-        --list) list=$2; shift 2 ;;
-        --essential) list=$root/test/wasm/essential-js.txt; shift ;;
-        *) echo "wai js: $1?" >&2; exit 2 ;;
-      esac
-    done
-    [ -z "$record" ] || [ -z "$list" ] || { echo "wai js: --record takes the whole corpus" >&2; exit 2; }
-    jsrun_check "$record" "$list" ;;
-  scene-build) mkdir -p "$jsrun_dir"; jsrun_build_scene ;;
-  shim-check) light; mkdir -p "$jsrun_dir"; jsrun_shim_check; jsrun_ops_check ;;
+  scene-build) web_build_scene ;;
+  shim-check)
+    case ${2:-} in "") web_check "" ;; --record) web_check 1 ;; *) echo "wai shim-check: $2?" >&2; exit 2 ;; esac ;;
   go)
     shift; record=; list=; gorun_aot=
     while [ $# -gt 0 ]; do

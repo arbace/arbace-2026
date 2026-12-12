@@ -11,19 +11,20 @@
   :wasm ["bin/repr-wasm" "arbace/repr/wasm.ae" "arbace/repr/wasm/" "arbace/wasm/" "test/wasm/"]
   :wai ["bin/wai" "bin/lib/wai/" "go/arbace/wai.ae" "go/arbace/wai/" "arbace/repr/wasm.ae" "arbace/repr/wasm/" "arbace/wasm/" "test/wasm/"]
   ;; WA5's Go run corpus: also goi's record (its run programs' ids), goi's definitions read from bin/goi, the gate's limits
-  ;; WA11, WA12 (doc/wasm/WAI.md §10, doc/wasm/WEB.md): the js/wasm corpus on the headless world: also the shim and the demo's forms
-  :wai-js ["bin/wai" "bin/lib/wai/" "go/arbace/wai.ae" "go/arbace/wai/" "test/wasm/" "wasm/web/" "wasm/demo/"]
+  ;; WA12 (doc/wasm/WEB.md): the shim's static checks against Go's side (bin/wai shim-check: no wai; wai's JavaScript world and its
+  ;; js/wasm runs retired at JS7.4, doc/js/SPEC.md §16.2, JSS66 (c), the runs bin/jsi shim --check's): the shim and the demo's Go side
+  :wasm-web ["bin/wai" "bin/lib/wai/" "test/wasm/" "wasm/web/" "wasm/demo/"]
   :wai-go ["bin/wai" "bin/lib/wai/" "bin/lib/limit.bash" "bin/goi" "go/arbace/wai.ae" "go/arbace/wai/" "test/wasm/" "test/goi/check-linux-amd64.edn"]
 ;;@ steps
   ;; ---- essential: the chain wasm-essential
   ;; the crops tier: WebAssembly's five light checks (the reader's ops and wast list, wai's essential scripts, the Go run corpus's list,
-  ;; w2g's AOT, the js/wasm list) as one step, one chain before; its inputs the union of :wasm, :wai, :wai-go and :wai-js (wai's own
-  ;; tree with the bridge, goi's record and limits, the shim and the demo), each check with its controls
+  ;; w2g's AOT, the shim's static checks) as one step, one chain before; its inputs the union of :wasm, :wai, :wai-go and
+  ;; :wasm-web (wai's own tree with the bridge, goi's record and limits, the shim and the demo), each check with its controls
   {:name wasm-essential :mem-gib 2 :phase :essential :chain wasm-essential :essential-when-changed :wasm
-   :cmd "bin/repr-wasm ops check && bin/repr-wasm wast --only test/wasm/essential-wast.txt && bin/wai ops check && bin/wai essential && bin/wai go --essential && bin/wai w2g check && bin/wai aot-essential && bin/wai js --essential"
+   :cmd "bin/repr-wasm ops check && bin/repr-wasm wast --only test/wasm/essential-wast.txt && bin/wai ops check && bin/wai essential && bin/wai go --essential && bin/wai w2g check && bin/wai aot-essential && bin/wai shim-check"
    :hosts [:stage0 :go] :never-loads [arbace.j2g] :pins ["test/wasm/corpora.edn"]
-   :inputs [:lib-tools :tools :wasm :wai :wai-go :wai-js]
-   :summary ["^repr-wasm|^wai|^control|^check|^FAIL|^frames" 40]}
+   :inputs [:lib-tools :tools :wasm :wai :wai-go :wasm-web]
+   :summary ["^repr-wasm|^wai|^control|^check|^FAIL" 40]}
   ;; WA4 (doc/wasm/WAI.md, "As built: WA4"): wai's light driver built by TamaGo's go (the host :go), the essential scripts planned on
   ;; stage 0 and run, with the negative controls; measured by hand 2026-11-13 (see the survey's section)
   ;; WA5 (doc/wasm/WAI.md §8, "As built: WA5"): the Go run corpus's essential list (the own programs and a sample of goi's essential
@@ -32,10 +33,10 @@
   ;; WA7 (doc/wasm/WAI.md §9, "As built: WA7 (first part)"): w2g's bodies regenerated from exec.go and compared, then the essential
   ;; scripts' modules translated by w2g and run as AOT programs built by TamaGo's go (the host :go; kept by key in .tmp/wai/aot-bin),
   ;; with the AOT controls (as-interpreted among them)
-  ;; WA11, WA12 (doc/wasm/WAI.md §10, doc/wasm/WEB.md; "As built: WA11, WA12 (begun)"): Go's js/wasm programs built by TamaGo's go
-  ;; (syscall/js's tests, the own programs, the demo scene) and run on gojs's headless world, each
-  ;; by its own statement, the scene's frames against expected/frames.edn, the shim's import list and operation table checked, with
-  ;; the negative controls; builds cached by key in the main checkout's .tmp/wai-go/js (measured: see the survey's section)
+  ;; WA11, WA12 (doc/wasm/WAI.md §10, doc/wasm/WEB.md; "As built: WA11, WA12 (begun)"): the shim's import list and operation table
+  ;; checked against Go's side alone, with their negative controls (test/wasm/controls-js.txt's static lines); until JS7.4 (doc/js/SPEC.md
+  ;; §16.2, JSS66 (c), 2026-12-12) also Go's js/wasm programs on wai's headless world (bin/wai js --essential, and the --full step
+  ;; wai-js the whole corpus, now the static rows' step), retired with that world: the runs are bin/jsi shim --check's, on jsi's page world
   ;; ---- --full: the chain wasm-full
   {:name wasm-roundtrip :mem-gib 2 :phase :full :chain wasm-full
    :cmd "bin/repr-wasm roundtrip"
@@ -75,11 +76,14 @@
    :hosts [:stage0 :go] :never-loads [arbace.j2g] :pins ["test/wasm/corpora.edn"]
    :inputs [:lib-tools :tools :wai-go]
    :summary ["^wai go|^control|^check|^FAIL" 8]}
+  ;; JS7.4 (doc/js/SPEC.md §16.2, JSS66 (c)): until then `bin/wai js`, Go's js/wasm programs on wai's headless world, retired with it; kept
+  ;; as the shim's static rows' --full step (bin/wai shim-check, seconds) until main rules on removing it: the maturity checklist's
+  ;; "gate steps" item lists the --full steps (its score, 100, counts the phases, not the steps)
   {:name wai-js :mem-gib 1.5 :phase :full :chain wasm-full :needs [wai-go-aot]
-   :cmd "bin/wai js"
-   :hosts [:stage0 :go] :never-loads [arbace.j2g] :pins ["test/wasm/corpora.edn"]
-   :inputs [:lib-tools :tools :wai-js]
-   :summary ["^wai js|^control|^check|^FAIL|^frames" 8]}
+   :cmd "bin/wai shim-check"
+   :hosts [:stage0 :go] :never-loads [arbace.j2g]
+   :inputs [:lib-tools :tools :wasm-web]
+   :summary ["^wai shim-check|^control|^FAIL" 8]}
 ;;@ crops
          :wasm [wasm-essential wasm-roundtrip wasm-wast wai-check wai-go wai-aot wai-go-aot wai-js]
 ;;@ controls

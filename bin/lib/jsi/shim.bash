@@ -6,7 +6,7 @@
 #
 #   shim node|page [OPTION...] ...   one run of the shim's driver (its usage: go/arbace/jsi/shim's header)
 #   shim --check [--record] [--work DIR]
-#                                    wai's js corpus (test/wasm/js-run.txt but the shim's static checks): syscall/js's tests
+#                                    wai's js corpus (test/wasm/js-run.txt; its runs here alone since JS7.4): syscall/js's tests
 #                                    and Go's own programs (test/wasm/js/NAME) built for js/wasm by TamaGo's go and run through
 #                                    Go's wasm_exec_node.js and wasm_exec.js, the scene (wasm/demo) through wasm/web/arbace.js
 #                                    and wasm_exec's imports, none edited; each judged by wai's own statement (want.out,
@@ -160,7 +160,8 @@ shim_test() {
 }
 
 # shim_scene [INPUT [SHIFT [GLUE [EXTRA...]]]]: the demo's frames through arbace.js (GLUE: another copy of it, a control's),
-# judged by test/wasm/frames.ae against wai's statements; a row (the judge's lines in the run's directory)
+# judged by test/wasm/frames.ae against wai's statements; a row (the judge's lines in the run's directory); with
+# shim_scene_record set (--check --record's scene row) expected/digests.edn rewritten from a run that meets its statements
 shim_scene() {
   local input=${1:-input.txt} shift=${2:-0} glue=${3:-$root/wasm/web/arbace.js} d=$root/test/wasm/js/scene exe o pg frames st
   [ $# -gt 3 ] && shift 3 || set --
@@ -174,7 +175,7 @@ shim_scene() {
   [ "$st" = 0 ] || { printf 'js/scene\tfail\tstatus %s: %s\n' "$st" "$(grep -m1 . "$o/err" | cut -c1-160 | tr '\t"\\' '  /')"; return; }
   cmp -s "$o/out" "$d/want.out" || { printf 'js/scene\tfail\tstandard output differs from want.out\n'; return; }
   if (cd "$root" && arbace_tool -e "(do (load-file \"$root/test/wasm/frames.ae\") nil)" \
-       -e "(wasm.frames/main \"$o/frames.edn\" \"$d/expected/frames.edn\" \"$d/expected/digests.edn\" \"$shift\" \"\")") > "$o/judge" 2>&1; then
+       -e "(wasm.frames/main \"$o/frames.edn\" \"$d/expected/frames.edn\" \"$d/expected/digests.edn\" \"$shift\" \"${shim_scene_record:-}\")") > "$o/judge" 2>&1; then
     printf 'js/scene\tpass\t\n'
   else
     printf 'js/scene\tfail\t%s\n' "$(grep -m1 'frames: ' "$o/judge" | cut -c1-200 | tr '\t"\\' '  /')"
@@ -210,7 +211,7 @@ shim_check() {
     case $n in ''|'#'*|shim) continue ;; esac
     case $n in
       syscall_js) shim_test >> "$work/rows.tsv" ;;
-      scene) shim_scene >> "$work/rows.tsv" ;;
+      scene) shim_scene_record=${record#check} shim_scene >> "$work/rows.tsv" ;;
       *) shim_own "$n" >> "$work/rows.tsv" ;;
     esac
   done < "$root/test/wasm/js-run.txt"

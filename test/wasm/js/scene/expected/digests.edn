@@ -1,5 +1,6 @@
-;; the frames' digests of the headless world's run (bin/wai js --record; doc/wasm/WEB.md §5): each frame's recorded
-;; lines' SHA-256, frame 0 the setup's. Written by bin/wai js --record from a run that meets expected/frames.edn's
+;; the frames' digests of the scene's run (doc/wasm/WEB.md §5): each frame's recorded lines' SHA-256, frame 0 the setup's.
+;; Written by bin/jsi shim --check --record (on jsi's page world through arbace.js; bin/wai js --record on wai's headless
+;; world until JS7.4, doc/js/SPEC.md §16.2, the same digests) from a run that meets expected/frames.edn's
 ;; statements; read by test/wasm/frames.ae. Read with the Clojure reader.
 {
  0 "b8143023af9b6d3d4e2cacf7d898617ad66fc73edb2af9fba54b8b961616c42c"
