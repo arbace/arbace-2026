@@ -117,6 +117,9 @@
   :asm-amd64 {:ruling "D625-2 (a), the user 2026-12-08" :rules {}}
   :wasm {:ruling "D625-2 (a), the user 2026-12-08" :rules {}}
   :mlir {:ruling "D625-2 (a), the user 2026-12-08" :rules {}}
+  ;; JavaScript (doc/js/ROW.md): every :na class one the user decided case by case (JSS40 (a), JSS41 (a), JSS42, the user 2026-12-11; the
+  ;; eval level's :caller-extension, the user 2026-12-11), each :decided citing it
+  :js {:ruling "D625-2 (a), the user 2026-12-08" :rules {}}
   ;; RVS103 (a)-RVS106 (a) (the user, 2026-12-07; doc/asm/RISCV64-SURVEY.md, "Plan to 100% completeness"): asm-riscv64's :na
   ;; classes keyed by a rule (:rule): R1, no stated verdict (the check's mark for a line no RUN line's FileCheck reads, or an
   ;; encoding no run states a text for), R2, the test's own exclusion (`REQUIRES: asserts`); the other :na classes are the user's
@@ -301,4 +304,18 @@
               {:source #"^bin/repr-jvm checks --corpora" :file "test/jvm/controls-checks.edn" :match #":kind :corpus-against-verdict\b"}
               {:source #"^bin/jvmi check \(" :file "test/jvm/controls-eval.edn" :match #":kind :(row|java-controls|format-swap|bytecode-wrong)\b"}
               {:source #"^bin/jvmi aot \(" :file "test/jvm/controls-aot.edn" :match #":kind :(java-controls|verdict-shift)\b"}
-              {:source #"^bin/jvmi aot-b2j" :file "test/jvm/eval_b2j.ae" :match #"control"}]}]}
+              {:source #"^bin/jvmi aot-b2j" :file "test/jvm/eval_b2j.ae" :match #"control"}]}
+  ;; JavaScript (doc/js/ROW.md; doc/js/JS-SURVEY.md §13.3): on its branch line, scored apart with --ref until JS12 (JSS2 (a), the user
+  ;; 2026-12-10). The eval family's controls are test/js/controls-eval.txt's (a run judged against another's metadata, a negative as a
+  ;; positive, ...: arbace.js.check's own judge failing it); bin/repr-js check's are test/js/controls-read.txt's and controls-print.txt's
+  ;; since queue 663 (a mutated :full print, a positive judged as a negative, a fixture judged without JSS40's rule, a rejection judged
+  ;; without JSS41's, a perturbed strip mirror, the mirror without its transform, the invalid-js and invalid-ts tables without the
+  ;; paired code), each line run or judged by the check, which fails on one not caught
+  {:id :js :name "JavaScript" :steps #"^(js|jsi)-" :branches #"^mac/js-"
+   :controls [{:source #"^bin/jsi check \(" :file "test/js/controls-eval.txt" :match #"(?m)^_control/"}
+              ;; the read level's and the print level's, run or judged by bin/repr-js check (queue 663): test262's, TypeScript's, the
+              ;; :full print against a mutated original (the print side), and the strip's
+              {:source #"^bin/repr-js check \(" :file "test/js/controls-read.txt" :match #"(?m)^_control/(mutated|negative|fixture-as-test) test262:"}
+              {:source #"^bin/repr-js check typescript \(" :file "test/js/controls-read.txt" :match #"(?m)^_control/(ts-negative|verdict-as-read) typescript:"}
+              {:source #"^bin/repr-js check's print side" :file "test/js/controls-read.txt" :match #"(?m)^_control/(ts-)?mutated "}
+              {:source #"^bin/repr-js check typescript's strip" :file "test/js/controls-print.txt" :match #"(?m)^_control/"}]}]}

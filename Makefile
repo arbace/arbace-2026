@@ -1798,6 +1798,10 @@ js-corpus-list: ## the corpora's files as TSVs in .tmp/repr-js/lists with counts
 js-corpus-test: ## the fetch and check on a fabricated repository, the front matter's reader on fabricated files, and their negative controls; no network (bin/repr-js corpus test)
 	bin/repr-js corpus test
 
+.PHONY: js-reap-rows
+js-reap-rows: ## JavaScript's REAP row's adapter: the read records as bin/reap reads them, test/js/read-reap.edn and print-reap.edn, from the records and known files alone (doc/js/ROW.md; CHECK=1: held to their regeneration, its controls; bin/repr-js reap-rows [--check])
+	bin/repr-js reap-rows $(if $(CHECK),--check)
+
 .PHONY: js-build js-check js-check-ts js-strip
 js-build: ## jsi, the JavaScript front end's driver, built from its Go forms by TamaGo's go alone into .tmp/repr-js/jsi (bin/repr-js build)
 	bin/repr-js build
