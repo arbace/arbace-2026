@@ -3937,3 +3937,46 @@ and a test judged by another's statement.
 Bun's js/bun/test files read in place, measured and not recorded: 18 of 80 load, and their tests pass 91 of 94. The rest wait for
 the builtin `bun`, `process` and harness (JS10.3), Node's modules (JS10.4), WHATWG (JS10.6) and bunExe (JS10.9).
 
+
+**As built: JS10.8** (queue 663, 2026-12-12; js108-1212 at c43d3002b, merged onto JS10.2 by jsm108-1212 07fe7908e with 0467d01ff's
+fixes, merged 6638822e1). `bun:sqlite` is `go/arbace/js/bun/sqlite` (`codes`, `sqlite`, `wrapper`), registered beside the Bun host
+by `bun.RegisterBuiltin`. That is the host's one seam for builtins of their own (`js/bun/ext.go`: `builtinFor` and `builtinValue`
+fall back to the registry, after the host's own `bun:test`, JS10.2). Only the Bun driver imports it, so only the driver links ci,
+crt, `arbace/clib` and SQLite 3.50.4's node program `arbace/clib/sqlite`, which is shared with pyi and unchanged (JSS73 (a)).
+`bin/lib/jsi/bun.bash`'s `bun_sqlite_links` puts them in the driver's key and print; jsi's and the shim's keys are unmoved. The
+driver is 18.3 MB, against 9.2 MB before; built from forms with its rows, it takes 12 s on a warm Go cache.
+
+The Go half holds the handles, steps statements, binds and reads values through clib's calls, with doubles through pysqlite3's
+glue helpers (`ci.Natives` for `strerror`). The JavaScript half, a script evaluated in the realm over the native object, holds the
+classes. This follows Bun's documented API:
+- `Database` (`:memory:`, files, `readonly`, `create`, `strict`, `safeIntegers`, `open`, `deserialize`), with `query`'s LRU cache
+  of 20, `prepare`, `run`/`exec`, `serialize`, `fileControl`, `close(false|true)`, `transaction` with
+  `deferred`/`immediate`/`exclusive` and nested savepoints, and `using`;
+- `Statement`'s `run`, `all`, `get`, `values`, `iterate`, `as(Class)`, `safeIntegers`, `columnNames`, `columnTypes` (an Error on a
+  statement that writes), `declaredTypes`, `paramsCount`, `native` (Bun's native object's view: `columns`, `columnsCount`, ...),
+  `toString` and `finalize`;
+- named and positional bindings;
+- `SQLiteError` with the extended code's name as `code`, its number as `errno`, and `byteOffset`.
+
+Refused: `loadExtension` (`ERR_NOT_SUPPORTED`, because SQLite omits loadable extensions), `function` and `aggregate`.
+`setCustomSQLite` returns false.
+
+Files go only through the mounts. A guest path maps to its host file, and outside the mounts the open is `SQLITE_CANTOPEN`. On a
+read-only mount a database opens read-only: writes fail `SQLITE_READONLY` as on Bun's read-only file, and a missing file is
+`SQLITE_CANTOPEN`. Temp storage is in memory, so nothing is written outside the mounts.
+
+Records: Arbace's own samples `test/js/bun-sqlite/{basics,bigint,errors,files,native,transactions}`, rows `sqlite/NAME` in
+`test/js/bun-results.edn` (6 of 6 pass), run in a scratch writable mount. Controls (`JSI_BUN_SQLITE_FAULT`): a `get` returning the
+last row, and `safeIntegers` ignored; both fail as they must.
+
+Bun's own `test/js/bun/sqlite`, read in place with `bun test` (JS10.2), measured and not recorded:
+- `column-types.test.js` passes 10 of 10 and `sql-timezone.test.js` 3 of 3;
+- `sqlite.test.js` fails at load: its first missing piece is the builtin `bun` (JS10.3), and it also needs fs, os, path, vm,
+  worker_threads, bun:jsc and the harness.
+
+A probe past its load, with its imports stubbed (not a record), ran 645 tests: 217 pass. The rest wait for:
+- the harness (142), `bunExe` (23), Buffer (19) and Bun's API (14): JS10.3, JS10.4 and JS10.9;
+- user functions and aggregates (126) and update hooks (24), which are refused or not provided;
+- about 35 differences of the glue's own. These are: binding a non-plain object alone; `changes` of a multi-statement run and of
+  FTS5's savepoints; null bytes in names; strict mode's prefixed parameter names; a deferred foreign key failing at the commit of
+  `RETURNING`; and the async transaction.

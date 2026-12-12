@@ -1808,7 +1808,7 @@ jsi-wasm-page: ## JS8.2: APP=NAME (or a page build) run by jsi.wasm on the page'
 .PHONY: jsi-bun-run jsi-bun-check
 jsi-bun-run: ## JS10.1: FILE=PATH run as Bun runs it on jsi's Bun host (go/arbace/js/bun), files only through mounts; MOUNT=GUEST=HOST[:ro] (bin/jsi bun run)
 	bin/jsi bun run $(if $(MOUNT),--mount $(MOUNT)) $(FILE)
-jsi-bun-check: ## JS10.1, JS10.2: the Bun samples (test/js/bun-apps, test/js/own/bun-*) and bun:test's own suite (test/js/bun-apps/tests) judged by their statements, with test/js/controls-bun.txt, against test/js/bun-results.edn (bin/jsi bun --check)
+jsi-bun-check: ## JS10.1, JS10.2, JS10.8: the Bun samples (test/js/bun-apps, test/js/own/bun-*), bun:test's own suite (test/js/bun-apps/tests) and bun:sqlite's (test/js/bun-sqlite) judged by their statements, with test/js/controls-bun.txt, against test/js/bun-results.edn (bin/jsi bun --check)
 	bin/jsi bun --check $(if $(RECORD),--record)
 .PHONY: jsi-bun-test
 jsi-bun-test: ## JS10.2: FILES=... run by Arbace's bun:test on jsi's Bun host, one report line a test (PATH > describe > name, pass|fail|skip|todo, reason) (bin/jsi bun test)
