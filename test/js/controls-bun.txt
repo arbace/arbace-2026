@@ -63,6 +63,10 @@ _control/response-body-twice web/response fault body-twice
 # passed to the child): the reporter's lines differ. Must fail.
 _control/spawn-sh-allowed spawn/refusals statement want.out /bin/sh%20ENOENT%20ENOENT:%20no%20such%20file%20or%20directory,%20posix_spawn%20'/bin/sh'%20/bin/sh /bin/sh%20ran
 _control/spawn-test-summary-changed spawn/test-child fault reporter-summary
+# JS11.4j: the driver's command line and reporter (own/bun-cli): `fault reporter-load-uncounted`, the child `bun test`'s
+# summary not counting a file that did not load as a failed test (the driver's --fault, passed to the child): the bail run's
+# lines differ. Must fail.
+_control/cli-load-uncounted own/bun-cli fault reporter-load-uncounted
 _check/spawn-refusals-self spawn/refusals self
 _check/spawn-test-child-self spawn/test-child self
 # JS11.1's (doc/js/SPEC.md §17.3's families; bin/jsi bun check, bin/lib/jsi/bun-check.bash, judged by arbace.js.buncheck): Bun's own
