@@ -50,6 +50,7 @@
 ["own/bun-streams-direct" :pass ""]
 ["own/bun-toml" :pass ""]
 ["own/bun-utils" :pass ""]
+["own/bun-wasm" :pass ""]
 ["proc/bun-object" :pass ""]
 ["proc/exit" :pass ""]
 ["proc/exit-call" :pass ""]

@@ -171,3 +171,7 @@ _control/streams-direct-no-park own/bun-streams-direct fault direct-no-park
 _control/streams-tee-recursive own/bun-streams-direct fault tee-recursive
 _control/streams-object-mode-encoding own/bun-streams-direct layer-replace node/stream.ts if%20(!encoding)%20encoding%20=%20state.objectMode%20?%20undefined%20:%20state.defaultEncoding; if%20(!encoding)%20encoding%20=%20state.defaultEncoding;
 _check/streams-direct-self own/bun-streams-direct self
+# JS11.4i (WebAssembly on the Bun host, test/js/own/bun-wasm): wasm-status-unchecked, the layer's source reader without the
+# Web API's status check (a 404 response compiled): must fail.
+_control/wasm-status-unchecked own/bun-wasm layer-replace internal/wasm.ts if%20(!response.ok)%20throw if%20(false)%20throw
+_check/wasm-self own/bun-wasm self
