@@ -22,7 +22,7 @@ chdir: /tmp
 relative path after chdir: true
 chdir to a missing directory: ENOENT
 chdir to a file: ENOTDIR
-chdir outside every mount: EACCES
+chdir outside every mount: ENOENT
 cwd after the refusals: /tmp
 back: /app
 writevSync: 3
