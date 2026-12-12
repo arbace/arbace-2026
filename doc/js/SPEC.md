@@ -4908,3 +4908,47 @@ task that rejected it. Only syntax errors get a source frame: a thrown error has
 own/bun-cli (row `own/bun-cli`, to be recorded once `own/bun-nodefs` passes again), with the control `_control/cli-load-uncounted`
 (the reporter's fault `reporter-load-uncounted`). Over the brief's 42 files, 69 rows go from fail to pass and none from pass to
 fail. The whole check: 24,753 rows, 16,747 pass.
+
+**As built: JS11.4m** (queue 663, 2026-12-12; js114m-1212 at a5f166d3a, from b13097464). fetch's and Bun.serve's leftovers.
+`Bun.FetchSession` (Bun's fetch.mdx, "Fetch sessions"; bun.d.ts's FetchSessionInit) lives in the serve glue
+(`go/arbace/js/bun/serve.ae`) over a pool of its own in net.go's connPool: a session's keys carry the prefix `session|ID|`, so
+another session and plain fetch never take its connections; `keepAlive: false` closes each connection after its response unless
+the request says `keepalive: true`; `keepAlive.idleTimeout` (seconds, default 300, at most 14,280) closes a connection idle that
+long, and `maxIdleSockets` closes the longest-idle one of a key past the cap; `close()` (and `[Symbol.dispose]`) closes the idle
+connections and the session stays usable; a collected session (a FinalizationRegistry) has its idle connections closed and those
+in flight closed as they come back. The session's tls configuration is made once, so its `checkServerIdentity` runs once per
+connection; a request's own `tls` replaces it as a whole, and a request's own `checkServerIdentity` gets a connection of its own,
+closed afterwards. A request's proxy or unix replaces the session's (undefined, null, "" and a value that names no proxy keep it).
+The constructor refuses as Bun does (fetch-session.test.ts's messages; a `proxy` that names no proxy is ERR_INVALID_ARG_TYPE with
+Node's "Received"); Bun.FetchSession is not enumerable on Bun. `session.fetch` is bound (it holds the session), `fetch(url, {
+session })` does the same, and a `session` that is not a FetchSession rejects. fetch's `length` is 1; `fetch()` without arguments
+rejects with Bun's message; `fetch.preconnect` refuses a URL without a host or with port 0, and dials (and shakes hands) ahead,
+parking the connection in plain fetch's pool, unless the environment's proxy takes the origin. A refused connection is
+ECONNREFUSED ("ECONNREFUSED: Unable to connect. Is the computer able to access the url?"), its `path` without the URL's userinfo;
+a host beyond the loopback reached through a proxy on the loopback is the proxy's to reach; an object without a `url` as a
+request's proxy is ignored. TLS (fetch.tls.test.ts; `tls.ae`): the verification's results in OpenSSL's order, the validity periods
+last, so an expired certificate's CERT_HAS_EXPIRED wins over its trust's failure; a self-issued leaf whose key usage lacks
+keyCertSign is not self-signed (UNABLE_TO_VERIFY_LEAF_SIGNATURE); NODE_EXTRA_CA_CERTS is read once (its path against the working
+directory) and its certificates are the trust anchors of a configuration without `ca`, or, when one does not parse, none and
+Node's warning ("Warning: Ignoring extra certs from ..."); a peer that does not speak TLS is EPROTO; BUN_CONFIG_HTTP_IDLE_TIMEOUT
+bounds a handshake on a silent peer (ETIMEDOUT); a cross-origin redirect drops the caller's Host; a response the server sent
+before it reset the upload is read. Redirects are followed on the head unless the 3xx body is empty (whose connection goes back to
+the pool first); a Location with a raw control byte is Malformed_HTTP_Response and one with another scheme
+UnsupportedRedirectProtocol; `keepalive: false` sends no Connection field. Bun.serve sees its client hang up (`http/server.go`:
+the connection watched while a handler works or a body streams; a close, a reset or a half-close, as uWS keeps no half-closed
+connection; a forced stop too): the request's signal (it follows a controller of the server's) aborts, the request is no longer
+pending, a streamed body's reader is cancelled, a response that comes late has its body's stream cancelled at once, and an
+upgraded request is no longer pending though its handler's promise is. A route "/x/*" takes "/x/" and below, never "/x"; a
+directory route takes its bare prefix too and answers it with its 301 (Bun routes "/static/admin" past "/static/admin/*" to the
+directory route). An async generator function is the body of the iterable it makes, and an async-iterable body's `next` is read
+once as the body is made and again for each chunk (`08-fetch.ts`'s extractBody, bunIterable: a getter that throws fails that
+chunk, where a cached `next` streamed forever). The WebSocket client speaks wss: (Bun's `tls` option, inside a proxy's CONNECT
+tunnel too). A Request subclass given to fetch is read again by the constructor. Bun.listen's listener has `getsockname(out)`
+(family, address and port by Reflect.set; a non-object refused). Own case `own/bun-fetch-session`; its control is
+`_control/fetch-session-shared` (the fault `fetch-session-shared`: every session's connections in plain fetch's pool). Still out:
+unix sockets (the sandbox), Brotli and zstd content codings (the zlib bucket's), TLS session resumption, `tls.ciphers` (node:tls's
+server ignores its own), an async `checkServerIdentity` and the SNI callback (node_tls's), the request body as a stream in
+Bun.serve (a body is read whole before the handler: maxRequestBodySize on a streamed body, a direct stream's pull() on the
+request, a streaming 413), a 204 or 304 Response with a stream body (the WHATWG constructor refuses it), Bun's return() after an
+async-iterable body's last chunk and on a refused chunk (03-streams.ts), and a WebAssembly GC object's refusal in getsockname (the
+engine's).
