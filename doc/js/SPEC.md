@@ -3764,3 +3764,21 @@ JSS71 and JSS72 block JS11.1 and the Bun rows of JS10.2-JS10.8; JSS73 blocks JS1
 JS10.9; JSS77-JSS79 settle JS11.1's classes and `:select`. JS10.1-JS10.6 wait for none of them (they record Arbace's own samples
 first). The guestbook (JS11.3) is JSS21 (a)'s app as the survey's §11 named it, "a guestbook or a scoreboard": the guestbook is
 planned here (one table, two routes, the page's panel shows it), the scoreboard its variant if the user prefers it.
+
+**Ruled** (the user, 2026-12-12, about 11:00 UTC, through main), all as recommended: **JSS71 (a)**: the 537 in-process test files,
+judged per test, the tests that reach a parked API classed; (b)'s directories first. **JSS72 (c)**: at check time the tests' own
+verdicts through Arbace's `bun:test` (Bun's skip conditions and `expectations.txt` honoured, `flaky-tests.txt` a class); at the
+oracle tier a recorded run of `bun` 1.4.5: the user gives the word to fetch Bun 1.4.5's musl release binary by pin, JSS34 (a)'s
+way (the host `:bun`, the pack `js-bun-runs`, never installed and never in the essential gate), its licence (MIT, and what the
+binary links) reported to main before the pack's records are committed (JSS68's rule). **JSS73 (a)**: clib's SQLite 3.50.4, shared
+with pyi; a behaviour that differs by the version is a class first, and a re-pin is a decision of its own. **JSS74 (a)**: Arbace's
+own HTTP/1.1 server and client in Go forms, from RFC 9110 and 9112 (WebSocket from RFC 6455), header names kept as given. **JSS75
+(a) with (b)**: checks always sandboxed; the 11 files that reach a host outside the machine classed `:network` at check time and
+open only at the oracle tier. **JSS76 (c)**: `bunExe()` names Arbace's Bun driver for `bun FILE`, `bun -e` and `bun run`,
+`bun test` only for the reporter's tests JSS71 selects, every other verb refused. **JSS77 (a)**: the files that import an npm
+package out, classed `:npm`, nothing fetched; the 38 `node_modules` fixtures of Bun's tree read in place. **JSS78 (a)**: every
+MIT, BSD or Apache-2.0 subtree read in place, each named in the corpus entry's `:license`; `js/bun/jsc-stress` left out. **JSS79
+(a)**: Node's own test scripts out of JS11, a later corpus of their own judged by exit status. The guestbook stays JS11.3's app
+(the scoreboard not asked for). And JS8.2's bridge (§16, the user the same day): kept as decided, jsi's own `//go:wasmimport jsi`
+functions over a handle table and `//go:wasmexport` callbacks, no `syscall/js`, `gate_key` unmoved; if the callbacks cannot work,
+the slice stops and reports.
