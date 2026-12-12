@@ -681,3 +681,14 @@ exported("Crypto", Crypto);
 exported("crypto", crypto);
 // node:crypto's webcrypto and subtle (JS10.4 re-exports them): the same objects
 exported("$subtle", subtle);
+// node:crypto's KeyObjects on the Bun host (JS11.4a): the asymmetric keys' natives, each call's value or its DOMException.
+exported("$cryptoKeys", {
+  generate: (kind: string, curve: string, bits: number, exp: Uint8Array) => nativeResult(native.generate(kind, curve, bits, exp)),
+  importKey: (kind: string, curve: string, format: string, data: any) => nativeResult(native.importKey(kind, curve, format, data)),
+  exportKey: (h: any, format: string) => nativeResult(native.exportKey(h, format)),
+  keyInfo: (h: any) => native.keyInfo(h),
+  sign: (name: string, h: any, hash: string, salt: number, data: Uint8Array) => nativeResult(native.sign(name, h, hash, salt, data)),
+  verify: (name: string, h: any, hash: string, salt: number, sig: Uint8Array, data: Uint8Array) => nativeResult(native.verify(name, h, hash, salt, sig, data)),
+  rsaOaep: (enc: boolean, h: any, hash: string, label: Uint8Array, data: Uint8Array) => nativeResult(native.rsaOaep(enc, h, hash, label, data)),
+  derive: (priv: any, pub: any) => nativeResult(native.derive(priv, pub)),
+});

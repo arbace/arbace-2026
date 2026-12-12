@@ -529,6 +529,502 @@ export function createSecretKey(key: any, encoding?: any): SecretKeyObject {
   return k;
 }
 
+// PKCS#1's RSA keys and SEC1's EC private keys (RFC 8017 A.1, RFC 5915), read by wrapping them as spki or pkcs8 (RFC 5280,
+// RFC 5208) and written (pkcs1) by unwrapping: DER's tag, length and contents.
+function derTLV(tag: number, body: Uint8Array): Uint8Array {
+  const n = body.length;
+  const len: number[] = [];
+  if (n < 128) len.push(n);
+  else {
+    for (let v = n; v > 0; v = Math.floor(v / 256)) len.unshift(v & 0xff);
+    len.unshift(0x80 | len.length);
+  }
+  const out = new Uint8Array(1 + len.length + n);
+  out[0] = tag;
+  out.set(len, 1);
+  out.set(body, 1 + len.length);
+  return out;
+}
+function derAt(b: Uint8Array, i: number): { tag: number; start: number; end: number } {
+  const tag = b[i++];
+  let len = b[i++];
+  if (len & 0x80) {
+    let n = len & 0x7f;
+    len = 0;
+    while (n-- > 0) len = len * 256 + b[i++];
+  }
+  if (tag === undefined || i + len > b.length) throw nodeError(Error, "ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported");
+  return { tag, start: i, end: i + len };
+}
+const rsaAlgId = Uint8Array.from([0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00]);
+const ecOid = Uint8Array.from([0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01]);
+function cat(...parts: Uint8Array[]): Uint8Array {
+  return concat(parts);
+}
+function pkcs1ToPkcs8(der: Uint8Array): Uint8Array {
+  return derTLV(0x30, cat(Uint8Array.from([0x02, 0x01, 0x00]), rsaAlgId, derTLV(0x04, der)));
+}
+function pkcs1ToSpki(der: Uint8Array): Uint8Array {
+  return derTLV(0x30, cat(rsaAlgId, derTLV(0x03, cat(Uint8Array.from([0]), der))));
+}
+function sec1ToPkcs8(der: Uint8Array): Uint8Array {
+  const seq = derAt(der, 0);
+  let i = seq.start, curve: Uint8Array | undefined;
+  while (i < seq.end) {
+    const e = derAt(der, i);
+    if (e.tag === 0xa0) curve = der.subarray(e.start, e.end);
+    i = e.end;
+  }
+  if (curve === undefined) throw nodeError(Error, "ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported");
+  return derTLV(0x30, cat(Uint8Array.from([0x02, 0x01, 0x00]), derTLV(0x30, cat(ecOid, curve)), derTLV(0x04, der)));
+}
+// the inner key of a pkcs8 (its OCTET STRING) or of an spki (its BIT STRING less the unused-bits byte)
+function innerKey(der: Uint8Array, priv: boolean): Uint8Array {
+  const seq = derAt(der, 0);
+  let e = derAt(der, seq.start);
+  if (priv) e = derAt(der, e.end);
+  e = derAt(der, e.end);
+  return der.slice(priv ? e.start : e.start + 1, e.end);
+}
+
+// The asymmetric keys (JS11.4a): rsa, ec (P-256, P-384, P-521), ed25519 and x25519 over the WHATWG layer's natives
+// ($cryptoKeys: Go's crypto/rsa, ecdsa, ed25519, ecdh and x509). A key is its native handle and its kind; PEM and DER as
+// spki and pkcs8, and JWK. pkcs1, sec1, rsa-pss keys, encrypted private keys and PKCS#1 v1.5 encryption are not provided.
+const ck: any = web.get("$cryptoKeys");
+const handleOf = new WeakMap<object, { h: any; kind: string; curve: string; priv: boolean }>();
+const curveNodeNames: Record<string, string> = { "P-256": "prime256v1", "P-384": "secp384r1", "P-521": "secp521r1" };
+function curveOf(name: any): string {
+  const n = String(name);
+  const m: Record<string, string> = { "prime256v1": "P-256", "secp256r1": "P-256", "P-256": "P-256", "secp384r1": "P-384", "P-384": "P-384", "secp521r1": "P-521", "P-521": "P-521" };
+  if (m[n] === undefined) throw nodeError(TypeError, "ERR_CRYPTO_INVALID_CURVE", "Invalid EC curve name");
+  return m[n];
+}
+function notProvidedKey(what: string): never {
+  throw nodeError(Error, "ERR_FEATURE_UNAVAILABLE_ON_PLATFORM", what + " is not provided by Arbace's Bun layer");
+}
+function native<T>(f: () => T, decode = false): T {
+  try {
+    return f();
+  } catch (e: any) {
+    if (decode) throw nodeError(Error, "ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported");
+    const err: any = new Error(e?.message ?? String(e));
+    throw err;
+  }
+}
+
+class AsymmetricKeyObject extends KeyObject {
+  get asymmetricKeyType(): string {
+    const k = handleOf.get(this)!;
+    return k.kind === "RSA" ? "rsa" : k.kind === "ECDSA" ? "ec" : k.kind.toLowerCase();
+  }
+  get asymmetricKeyDetails(): any {
+    const k = handleOf.get(this)!;
+    if (k.kind === "RSA") {
+      const [, modulus, exp] = ck.keyInfo(k.h);
+      let e = 0n;
+      for (const b of exp as Uint8Array) e = (e << 8n) | BigInt(b);
+      return { modulusLength: modulus, publicExponent: e };
+    }
+    if (k.kind === "ECDSA") return { namedCurve: curveNodeNames[k.curve] };
+    return {};
+  }
+  export(options?: any): any {
+    if (options === undefined || options === null || typeof options !== "object") throw argType("options", "of type object", options);
+    const k = handleOf.get(this)!;
+    const format = options.format ?? "pem";
+    if (format === "jwk") return native(() => ck.exportKey(k.h, "jwk"));
+    const type = options.type;
+    const want = k.priv ? "pkcs8" : "spki";
+    const pkcs1 = type === "pkcs1" && k.kind === "RSA";
+    if (type !== want && !pkcs1) {
+      if (type === "sec1" || type === "pkcs1") notProvidedKey("The " + type + " encoding of this key");
+      throw argValue("options.type", type);
+    }
+    if (k.priv && (options.cipher !== undefined || options.passphrase !== undefined)) notProvidedKey("An encrypted private key");
+    let raw = native(() => ck.exportKey(k.h, want)) as Uint8Array;
+    if (pkcs1) raw = innerKey(raw, k.priv);
+    const der = Buffer.from(raw);
+    if (format === "der") return der;
+    if (format !== "pem") throw argValue("options.format", format);
+    const label = (pkcs1 ? "RSA " : "") + (k.priv ? "PRIVATE KEY" : "PUBLIC KEY");
+    const b64 = der.toString("base64").replace(/.{64}/g, "$&\n").replace(/\n$/, "");
+    return "-----BEGIN " + label + "-----\n" + b64 + "\n-----END " + label + "-----\n";
+  }
+  equals(other: any): boolean {
+    if (!(other instanceof KeyObject)) throw argType("otherKeyObject", "an instance of KeyObject", other);
+    if (other.type !== this.type || !(other instanceof AsymmetricKeyObject)) return false;
+    const t = this.type === "private" ? "pkcs8" : "spki";
+    const a = Buffer.from(this.export({ type: t, format: "der" })), b = Buffer.from(other.export({ type: t, format: "der" }));
+    return a.equals(b);
+  }
+}
+export class PublicKeyObject extends AsymmetricKeyObject {
+  constructor(handle: any) {
+    super("public", handle);
+  }
+}
+export class PrivateKeyObject extends AsymmetricKeyObject {
+  constructor(handle: any) {
+    super("private", handle);
+  }
+}
+function wrapKey(h: any, kind: string, curve: string, priv: boolean): AsymmetricKeyObject {
+  const k = priv ? new PrivateKeyObject(keyToken) : new PublicKeyObject(keyToken);
+  handleOf.set(k, { h, kind, curve, priv });
+  return k;
+}
+
+// importAny: a key of unknown kind in the format (spki, pkcs8, jwk), each kind tried in turn.
+function importAny(format: string, data: any, wantPrivate: boolean | undefined): AsymmetricKeyObject {
+  let tries: [string, string][];
+  if (format === "jwk") {
+    if (data === null || typeof data !== "object") throw argType("key.key", "of type object", data);
+    if (data.kty === "RSA") tries = [["RSA", ""]];
+    else if (data.kty === "EC") tries = [["ECDSA", curveOf(data.crv)]];
+    else if (data.kty === "OKP" && (data.crv === "Ed25519" || data.crv === "X25519")) tries = [[data.crv, ""]];
+    else throw nodeError(TypeError, "ERR_CRYPTO_INVALID_JWK", "Invalid JWK data");
+  } else {
+    tries = [["RSA", ""], ["ECDSA", "P-256"], ["ECDSA", "P-384"], ["ECDSA", "P-521"], ["Ed25519", ""], ["X25519", ""]];
+  }
+  for (const [kind, curve] of tries) {
+    let r: any;
+    try {
+      r = ck.importKey(kind, curve, format, data);
+    } catch {
+      continue;
+    }
+    const [h, priv] = r;
+    if (wantPrivate !== undefined && priv !== wantPrivate) continue;
+    return wrapKey(h, kind, curve, priv);
+  }
+  if (format === "jwk") throw nodeError(TypeError, "ERR_CRYPTO_INVALID_JWK", "Invalid JWK data");
+  throw nodeError(Error, "ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported");
+}
+
+function pemBlock(text: string): { label: string; der: Uint8Array } {
+  const m = /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/.exec(text);
+  if (!m) throw nodeError(Error, "ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported");
+  return { label: m[1], der: Uint8Array.from(Buffer.from(m[2].replace(/[^A-Za-z0-9+/=]/g, ""), "base64")) };
+}
+
+// toPublic: the public half of a private key (its JWK less the private members, imported again).
+function toPublic(k: AsymmetricKeyObject): AsymmetricKeyObject {
+  const s = handleOf.get(k)!;
+  if (!s.priv) return k;
+  const jwk: any = native(() => ck.exportKey(s.h, "jwk"));
+  for (const f of ["d", "p", "q", "dp", "dq", "qi"]) delete jwk[f];
+  const [h] = native(() => ck.importKey(s.kind, s.curve, "jwk", jwk));
+  return wrapKey(h, s.kind, s.curve, false);
+}
+
+function prepareKey(key: any, wantPrivate: boolean): AsymmetricKeyObject {
+  if (key instanceof AsymmetricKeyObject) return key;
+  if (key instanceof KeyObject) throw argValue("key", key, "is invalid");
+  let format = "pem", type: any, data: any = key, encoding: any;
+  if (key !== null && typeof key === "object" && !ArrayBuffer.isView(key) && !(key instanceof ArrayBuffer)) {
+    if (key.key instanceof AsymmetricKeyObject) return key.key;
+    if (Object.prototype.toString.call(key) === "[object CryptoKey]") notProvidedKey("A CryptoKey as a key");
+    data = key.key;
+    format = key.format ?? "pem";
+    type = key.type;
+    encoding = key.encoding;
+    if (key.passphrase !== undefined) notProvidedKey("An encrypted private key");
+  }
+  if (format === "jwk") return importAny("jwk", data, data && data.d !== undefined ? true : wantPrivate ? true : undefined);
+  if (typeof data !== "string" && !ArrayBuffer.isView(data) && !(data instanceof ArrayBuffer)) {
+    throw argType("key", "of type string or an instance of ArrayBuffer, Buffer, TypedArray, DataView, KeyObject, or CryptoKey", data);
+  }
+  if (format === "der") {
+    const der = Uint8Array.from(bytes(data, encoding));
+    if (type === "pkcs1") return wantPrivate ? importAny("pkcs8", pkcs1ToPkcs8(der), true) : importAny("spki", pkcs1ToSpki(der), false);
+    if (type === "sec1") return importAny("pkcs8", sec1ToPkcs8(der), true);
+    if (type !== "spki" && type !== "pkcs8") throw argValue("key.type", type);
+    return importAny(type, der, type === "pkcs8");
+  }
+  if (format !== "pem") throw argValue("key.format", format);
+  const text = typeof data === "string" ? data : Buffer.from(bytes(data)).toString("latin1");
+  const { label, der } = pemBlock(text);
+  if (label === "PUBLIC KEY") {
+    if (wantPrivate) throw nodeError(Error, "ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported");
+    return importAny("spki", der, false);
+  }
+  if (label === "PRIVATE KEY") return importAny("pkcs8", der, true);
+  if (label === "RSA PRIVATE KEY" && !/Proc-Type: 4,ENCRYPTED/.test(text)) return importAny("pkcs8", pkcs1ToPkcs8(der), true);
+  if (label === "RSA PUBLIC KEY") {
+    if (wantPrivate) throw nodeError(Error, "ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported");
+    return importAny("spki", pkcs1ToSpki(der), false);
+  }
+  if (label === "EC PRIVATE KEY" && !/Proc-Type: 4,ENCRYPTED/.test(text)) return importAny("pkcs8", sec1ToPkcs8(der), true);
+  if (label === "CERTIFICATE") notProvidedKey("A certificate's key");
+  if (label === "ENCRYPTED PRIVATE KEY" || /ENCRYPTED/.test(text)) notProvidedKey("An encrypted private key");
+  notProvidedKey("The " + label + " PEM block");
+}
+
+export function createPrivateKey(key: any): PrivateKeyObject {
+  if (key instanceof KeyObject) throw argType("key", "of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView", key);
+  const k = prepareKey(key, true);
+  if (k.type !== "private") throw nodeError(Error, "ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported");
+  return k as PrivateKeyObject;
+}
+export function createPublicKey(key: any): PublicKeyObject {
+  if (key instanceof KeyObject && key.type !== "private") {
+    throw nodeError(TypeError, "ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE", "Invalid key object type " + key.type + ", expected private.");
+  }
+  return toPublic(prepareKey(key, false)) as PublicKeyObject;
+}
+
+function encodeKey(k: AsymmetricKeyObject, enc: any): any {
+  return enc === undefined ? k : k.export(enc);
+}
+export function generateKeyPairSync(type: any, options?: any): any {
+  if (typeof type !== "string") throw argType("type", "of type string", type);
+  let kind: string, curve = "", bits = 0, exp = new Uint8Array(0);
+  if (type === "rsa") {
+    kind = "RSA";
+    bits = options?.modulusLength;
+    if (!Number.isInteger(bits)) throw argType("options.modulusLength", "of type number", bits);
+    let e = options?.publicExponent ?? 0x10001;
+    const eb: number[] = [];
+    while (e > 0) {
+      eb.unshift(e & 0xff);
+      e = Math.floor(e / 256);
+    }
+    exp = Uint8Array.from(eb);
+  } else if (type === "ec") {
+    kind = "ECDSA";
+    if (typeof options?.namedCurve !== "string") throw argType("options.namedCurve", "of type string", options?.namedCurve);
+    curve = curveOf(options.namedCurve);
+  } else if (type === "ed25519") kind = "Ed25519";
+  else if (type === "x25519") kind = "X25519";
+  else if (type === "rsa-pss" || type === "dsa" || type === "dh" || type === "ed448" || type === "x448") notProvidedKey("The key type " + type);
+  else throw argValue("type", type, "must be a supported key type");
+  const [pub, priv] = native(() => ck.generate(kind, curve, bits, exp));
+  const publicKey = wrapKey(pub, kind, curve, false), privateKey = wrapKey(priv, kind, curve, true);
+  return { publicKey: encodeKey(publicKey, options?.publicKeyEncoding), privateKey: encodeKey(privateKey, options?.privateKeyEncoding) };
+}
+export function generateKeyPair(type: any, options: any, cb?: any): void {
+  if (typeof options === "function") {
+    cb = options;
+    options = undefined;
+  }
+  validateFunction(cb, "callback");
+  let r: any;
+  try {
+    r = generateKeyPairSync(type, options);
+  } catch (e) {
+    later(() => cb(e));
+    return;
+  }
+  later(() => cb(null, r.publicKey, r.privateKey));
+}
+export function generateKeySync(type: any, options: any): SecretKeyObject {
+  if (typeof type !== "string") throw argType("type", "of type string", type);
+  const length = options?.length;
+  if (type === "hmac") {
+    if (!Number.isInteger(length)) throw argType("options.length", "of type number", length);
+    if (length < 8 || length > 2 ** 31 - 1) throw outOfRange("options.length", ">= 8 && <= 2147483647", length);
+  } else if (type === "aes") {
+    if (length !== 128 && length !== 192 && length !== 256) throw argValue("options.length", length, "must be one of: 128, 192, 256");
+  } else throw argValue("type", type, "must be a supported key type");
+  const b = Buffer.alloc(Math.floor(length / 8));
+  cn.randomFill(b);
+  return createSecretKey(b);
+}
+export function generateKey(type: any, options: any, cb: any): void {
+  validateFunction(cb, "callback");
+  const k = generateKeySync(type, options);
+  later(() => cb(null, k));
+}
+
+// The signatures: RSASSA-PKCS1-v1_5 (or PSS with the padding RSA_PKCS1_PSS_PADDING), ECDSA (dsaEncoding der, the default, or
+// ieee-p1363) and Ed25519 (no digest).
+const webHash: Record<string, string> = { sha1: "SHA-1", sha256: "SHA-256", sha384: "SHA-384", sha512: "SHA-512" };
+const hashLen: Record<string, number> = { "SHA-1": 20, "SHA-256": 32, "SHA-384": 48, "SHA-512": 64 };
+function sigHash(alg: any): string {
+  const n = digestName(String(alg));
+  if (n === undefined) throw new Error("Invalid digest: " + alg);
+  const w = webHash[n];
+  if (w === undefined) notProvidedKey("The digest " + alg + " in a signature");
+  return w;
+}
+function derInt(b: Uint8Array): number[] {
+  let i = 0;
+  while (i < b.length - 1 && b[i] === 0) i++;
+  const v = Array.from(b.subarray(i));
+  if (v[0] & 0x80) v.unshift(0);
+  return [0x02, v.length, ...v];
+}
+function p1363ToDer(sig: Uint8Array): Uint8Array {
+  const n = sig.length / 2;
+  const body = [...derInt(sig.subarray(0, n)), ...derInt(sig.subarray(n))];
+  const len = body.length < 128 ? [body.length] : [0x81, body.length];
+  return Uint8Array.from([0x30, ...len, ...body]);
+}
+function derToP1363(der: Uint8Array, n: number): Uint8Array | undefined {
+  let i = 0;
+  if (der[i++] !== 0x30) return undefined;
+  let len = der[i++];
+  if (len === 0x81) len = der[i++];
+  if (i + len !== der.length) return undefined;
+  const out = new Uint8Array(2 * n);
+  for (let part = 0; part < 2; part++) {
+    if (der[i++] !== 0x02) return undefined;
+    const l = der[i++];
+    let v = der.subarray(i, i + l);
+    i += l;
+    while (v.length > n && v[0] === 0) v = v.subarray(1);
+    if (v.length > n) return undefined;
+    out.set(v, part * n + n - v.length);
+  }
+  return i === der.length ? out : undefined;
+}
+const curveBytes: Record<string, number> = { "P-256": 32, "P-384": 48, "P-521": 66 };
+function keyOptions(key: any): any {
+  return key !== null && typeof key === "object" && !(key instanceof KeyObject) && !ArrayBuffer.isView(key) && !(key instanceof ArrayBuffer) ? key : {};
+}
+function signWith(alg: any, data: Uint8Array, key: any): Buffer {
+  const o = keyOptions(key);
+  const k = prepareKey(key, true);
+  const s = handleOf.get(k)!;
+  if (!s.priv) throw nodeError(TypeError, "ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE", "Invalid key object type public, expected private.");
+  if (s.kind === "Ed25519") return Buffer.from(native(() => ck.sign("Ed25519", s.h, "", 0, data)) as Uint8Array);
+  if (s.kind === "X25519") throw nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Operation not supported for this key type");
+  const hash = sigHash(alg ?? "sha256");
+  if (s.kind === "ECDSA") {
+    const sig = native(() => ck.sign("ECDSA", s.h, hash, 0, data)) as Uint8Array;
+    return Buffer.from(o.dsaEncoding === "ieee-p1363" ? sig : p1363ToDer(sig));
+  }
+  if (o.padding === constants.RSA_PKCS1_PSS_PADDING) {
+    const [, modulus] = ck.keyInfo(s.h);
+    let salt = o.saltLength ?? constants.RSA_PSS_SALTLEN_MAX_SIGN;
+    if (salt === constants.RSA_PSS_SALTLEN_DIGEST) salt = hashLen[hash];
+    else if (salt === constants.RSA_PSS_SALTLEN_MAX_SIGN) salt = Math.ceil((modulus - 1) / 8) - hashLen[hash] - 2;
+    return Buffer.from(native(() => ck.sign("RSA-PSS", s.h, hash, salt, data)) as Uint8Array);
+  }
+  return Buffer.from(native(() => ck.sign("RSASSA-PKCS1-v1_5", s.h, hash, 0, data)) as Uint8Array);
+}
+function verifyWith(alg: any, data: Uint8Array, key: any, sig: Uint8Array): boolean {
+  const o = keyOptions(key);
+  const k = toPublic(prepareKey(key, false));
+  const s = handleOf.get(k)!;
+  if (s.kind === "Ed25519") return native(() => ck.verify("Ed25519", s.h, "", 0, sig, data));
+  if (s.kind === "X25519") throw nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Operation not supported for this key type");
+  const hash = sigHash(alg ?? "sha256");
+  if (s.kind === "ECDSA") {
+    const p = o.dsaEncoding === "ieee-p1363" ? sig : derToP1363(sig, curveBytes[s.curve]);
+    if (p === undefined || p.length !== 2 * curveBytes[s.curve]) return false;
+    return native(() => ck.verify("ECDSA", s.h, hash, 0, p, data));
+  }
+  if (o.padding === constants.RSA_PKCS1_PSS_PADDING) {
+    let salt = o.saltLength ?? constants.RSA_PSS_SALTLEN_AUTO;
+    if (salt === constants.RSA_PSS_SALTLEN_DIGEST) salt = hashLen[hash];
+    else if (salt === constants.RSA_PSS_SALTLEN_AUTO) salt = 0;
+    return native(() => ck.verify("RSA-PSS", s.h, hash, salt, sig, data));
+  }
+  return native(() => ck.verify("RSASSA-PKCS1-v1_5", s.h, hash, 0, sig, data));
+}
+
+class SignBase extends (Transform as any) {
+  #alg: string;
+  #parts: Uint8Array[] = [];
+  constructor(alg: any, options?: any) {
+    super(options);
+    if (typeof alg !== "string") throw argType("algorithm", "of type string", alg);
+    if (digestName(alg) === undefined) throw new Error("Invalid digest: " + alg);
+    this.#alg = alg;
+  }
+  _transform(chunk: any, enc: any, cb: any) {
+    this.update(chunk, enc === "buffer" ? undefined : enc);
+    cb();
+  }
+  update(data: any, enc?: any): this {
+    if (typeof data !== "string" && !ArrayBuffer.isView(data)) throw argType("data", "of type string or an instance of Buffer, TypedArray, or DataView", data);
+    this.#parts.push(Uint8Array.from(bytes(data, enc)));
+    return this;
+  }
+  protected data(): Uint8Array {
+    return concat(this.#parts);
+  }
+  protected alg(): string {
+    return this.#alg;
+  }
+}
+class SignClass extends SignBase {
+  sign(key: any, enc?: any): any {
+    if (key === undefined || key === null) throw nodeError(Error, "ERR_CRYPTO_SIGN_KEY_REQUIRED", "No key provided to sign");
+    return out(signWith(this.alg(), this.data(), key), enc);
+  }
+}
+class VerifyClass extends SignBase {
+  verify(key: any, sig: any, enc?: any): boolean {
+    return verifyWith(this.alg(), this.data(), key, Uint8Array.from(bytes(sig, enc, "signature")));
+  }
+}
+export const Sign: any = new Proxy(SignClass, { apply: (C: any, _this: any, args: any[]) => new C(...args) });
+export const Verify: any = new Proxy(VerifyClass, { apply: (C: any, _this: any, args: any[]) => new C(...args) });
+export function createSign(alg: any, options?: any): SignClass {
+  return new SignClass(alg, options);
+}
+export function createVerify(alg: any, options?: any): VerifyClass {
+  return new VerifyClass(alg, options);
+}
+export function sign(alg: any, data: any, key: any, cb?: any): any {
+  if (alg !== null && alg !== undefined && typeof alg !== "string") throw argType("algorithm", "of type string", alg);
+  const d = Uint8Array.from(bytes(data, undefined, "data"));
+  if (cb !== undefined) {
+    validateFunction(cb, "callback");
+    let r: any;
+    try {
+      r = signWith(alg, d, key);
+    } catch (e) {
+      later(() => cb(e));
+      return;
+    }
+    later(() => cb(null, r));
+    return;
+  }
+  return signWith(alg, d, key);
+}
+export function verify(alg: any, data: any, key: any, signature: any, cb?: any): any {
+  if (alg !== null && alg !== undefined && typeof alg !== "string") throw argType("algorithm", "of type string", alg);
+  const d = Uint8Array.from(bytes(data, undefined, "data"));
+  const sg = Uint8Array.from(bytes(signature, undefined, "signature"));
+  if (cb !== undefined) {
+    validateFunction(cb, "callback");
+    let r: any;
+    try {
+      r = verifyWith(alg, d, key, sg);
+    } catch (e) {
+      later(() => cb(e));
+      return;
+    }
+    later(() => cb(null, r));
+    return;
+  }
+  return verifyWith(alg, d, key, sg);
+}
+
+// RSA's encryption: OAEP (the default, oaepHash sha1 by default, oaepLabel); PKCS#1 v1.5 and no padding are not provided.
+function oaep(enc: boolean, key: any, buffer: any, wantPrivate: boolean): Buffer {
+  const o = keyOptions(key);
+  let k = prepareKey(key, wantPrivate);
+  if (enc && k.type === "private") k = toPublic(k);
+  const s = handleOf.get(k)!;
+  if (s.kind !== "RSA") throw nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Operation not supported for this key type");
+  const padding = o.padding ?? constants.RSA_PKCS1_OAEP_PADDING;
+  if (padding !== constants.RSA_PKCS1_OAEP_PADDING) notProvidedKey("RSA's padding " + padding);
+  const hash = sigHash(o.oaepHash ?? "sha1");
+  const label = o.oaepLabel === undefined ? new Uint8Array(0) : Uint8Array.from(bytes(o.oaepLabel, undefined, "options.oaepLabel"));
+  const data = Uint8Array.from(bytes(buffer, o.encoding, "buffer"));
+  return Buffer.from(native(() => ck.rsaOaep(enc, s.h, hash, label, data)) as Uint8Array);
+}
+export function publicEncrypt(key: any, buffer: any): Buffer {
+  return oaep(true, key, buffer, false);
+}
+export function privateDecrypt(key: any, buffer: any): Buffer {
+  return oaep(false, key, buffer, true);
+}
+
 function refused(name: string, why = "not provided"): () => never {
   return () => {
     throw nodeError(Error, "ERR_METHOD_NOT_IMPLEMENTED", "The crypto." + name + " method is not implemented (Arbace's Bun layer: " + why + ")");
@@ -536,9 +1032,8 @@ function refused(name: string, why = "not provided"): () => never {
 }
 
 const notProvided = [
-  "createSign", "createVerify", "sign", "verify", "generateKeyPair", "generateKeyPairSync", "generateKey",
-  "generateKeySync", "createPrivateKey", "createPublicKey", "createDiffieHellman",
-  "createDiffieHellmanGroup", "getDiffieHellman", "createECDH", "diffieHellman", "publicEncrypt", "privateDecrypt",
+  "createDiffieHellman",
+  "createDiffieHellmanGroup", "getDiffieHellman", "createECDH", "diffieHellman",
   "privateEncrypt", "publicDecrypt", "scrypt", "scryptSync", "generatePrime", "generatePrimeSync", "checkPrime",
   "checkPrimeSync", "createCipher", "createDecipher", "secureHeapUsed", "certificate", "Certificate",
 ];
@@ -547,7 +1042,8 @@ const crypto: any = {
   Hash, Hmac, Cipheriv, Decipheriv, createHash, hash, createHmac, randomBytes, pseudoRandomBytes, prng, rng,
   randomFillSync, randomFill, randomInt, randomUUID, getRandomValues, pbkdf2, pbkdf2Sync, hkdf, hkdfSync,
   timingSafeEqual, createCipheriv, createDecipheriv, getHashes, getCiphers, getCurves, getFips, setFips, constants,
-  KeyObject, createSecretKey,
+  KeyObject, createSecretKey, createPublicKey, createPrivateKey, generateKeyPair, generateKeyPairSync, generateKey,
+  generateKeySync, createSign, createVerify, Sign, Verify, sign, verify, publicEncrypt, privateDecrypt,
 };
 for (const n of notProvided) crypto[n] = refused(n);
 // X509Certificate (JS10.15): js/bun/internal/x509.ts over Go's crypto/x509
@@ -564,9 +1060,8 @@ for (const [n, key] of [["subtle", "$subtle"], ["webcrypto", "crypto"]]) {
 Object.defineProperty(crypto, "fips", { enumerable: true, get: getFips, set: setFips });
 
 export const {
-  createSign, createVerify, sign, verify, generateKeyPair, generateKeyPairSync, generateKey, generateKeySync,
-  createPrivateKey, createPublicKey, createDiffieHellman, createDiffieHellmanGroup, getDiffieHellman,
-  createECDH, diffieHellman, publicEncrypt, privateDecrypt, privateEncrypt, publicDecrypt, scrypt, scryptSync,
+  createDiffieHellman, createDiffieHellmanGroup, getDiffieHellman,
+  createECDH, diffieHellman, privateEncrypt, publicDecrypt, scrypt, scryptSync,
   generatePrime, generatePrimeSync, checkPrime, checkPrimeSync, createCipher, createDecipher, secureHeapUsed,
   Certificate, X509Certificate,
 } = crypto;
