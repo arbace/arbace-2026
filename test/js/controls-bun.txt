@@ -201,6 +201,11 @@ _check/sqlite-functions-self own/bun-sqlite-functions self
 # onInsert (the glue's fault hook-update-as-insert: the calls' kinds turn wrong). Must fail.
 _control/sqlite-hook-update-as-insert own/bun-sqlite-hooks sqlite-fault hook-update-as-insert
 _check/sqlite-hooks-self own/bun-sqlite-hooks self
+# JS11.4l (bun:sqlite's rows, bindings and counts, test/js/own/bun-sqlite-rows): sqlite-transform-uncached, the column name
+# transform called again at every run (the glue's fault transform-uncached: "once a name until the names change" turns
+# false). Must fail.
+_control/sqlite-transform-uncached own/bun-sqlite-rows sqlite-fault transform-uncached
+_check/sqlite-rows-self own/bun-sqlite-rows self
 # JS11.4i (WebAssembly on the Bun host, test/js/own/bun-wasm): wasm-status-unchecked, the layer's source reader without the
 # Web API's status check (a 404 response compiled): must fail.
 _control/wasm-status-unchecked own/bun-wasm layer-replace internal/wasm.ts if%20(!response.ok)%20throw if%20(false)%20throw
