@@ -4518,3 +4518,30 @@ node:crypto's asymmetric keys (`KeyObject`, `generateKeyPair`, sign and verify, 
 ed25519 and x509), `pbkdf2.test.ts` (the 4 GiB cap at load), `zlib.test.js` past its `deflateBound` test (the wall cap), Bun's
 `deepStrictEqual` comparing constructors where the layer compares prototypes, and the sandbox's answers for long paths and
 symlinks.
+
+**As built: JS10.15** (queue 663, 2026-12-12; js1015-1212 at 35d602c0a, merged 05779bfe0). `node:tls` rides `node:net`
+(`js/bun/node/tls.ts` over the natives `arbace:native/nodetls`, `go/arbace/js/bun/node_tls.ae`, Go's crypto/tls). A `TLSSocket` is
+a node:net socket whose connection is a `tls.Conn`: over its own TCP connection, over an accepted one, or over a pipe the layer
+feeds from any Duplex given as `socket`; the handshake runs on its own goroutine and posts one event (authorized, the
+verification's code and message, ALPN, protocol, cipher, servername, the peer's chain). The client verifies the chain natively and
+the name in JS (`checkServerIdentity`, Node's documented algorithm after RFC 6125; a name outside LDH matched on its UTS #46 ASCII
+form, one holding a URL delimiter matching nothing); the server picks its context per SNI on the loop (`SNICallback`, `addContext`
+with wildcards, `setSecureContext`, `requestCert`, `handshakeTimeout`). `createSecureContext`, `getCiphers`, `getCACertificates`,
+`rootCertificates`, the defaults and constants; `renegotiate`, `exportKeyingMaterial` and `createSecurePair` refused. node:net
+exposes its internals to node:tls by a registered symbol, half-closes a TLS connection's writer and passes TCP options to the
+connection beneath. `node:https` (`js/bun/node/https.ts`) is node:http's `ClientRequest` and serving over node:tls (`Agent` with
+`https:` and port 443, `globalAgent`, `request`, `get`, `createServer`). node:crypto's `X509Certificate`
+(`js/bun/internal/x509.ts` over `arbace:native/x509`, `node_x509.ae`, Go's crypto/x509): every getter, the `check*` methods,
+`verify`, `toLegacyObject`, `publicKey`; a certificate whose key Go cannot decode is read with a stand-in and its `publicKey`
+throws ERR_OSSL_X509_PUBLIC_KEY_DECODE_ERROR. fetch's `tls.checkServerIdentity` runs on the loop once the chain verifies, before
+the request is written (a falsy value approves; an object or a thrown value is the rejection; a truthy primitive or a Promise
+ERR_INVALID_RETURN_VALUE; ignored with `rejectUnauthorized: false`). The serve glue: `req.cookies` a lazy `CookieMap` whose
+changes go back as Set-Cookie lines, `Headers.prototype.getAll("set-cookie")`, routes matched with doubled slashes, and fetch with
+a missing `Bun.file` body rejecting with ENOENT before it connects; a `CookieMap` keeps a name a Cookie header repeats (Bun's
+"handles duplicate cookie names"; `own/bun-utils`' statement moved with it). Samples `node/tls` (rewritten: server and client, TLS
+over a socket, `checkServerIdentity`, `https.get`, `X509Certificate`) and `serve/glue`, with the controls
+`node-tls-client-trusts-nothing` and `glue-cookie-kept`. Against `check-bun.edn` (one scoped run over 36 files, not recorded): 928
+rows gained, none lost (the five `proxy-stress-*` files 25 → 359 passes, `fetch.tls.test.ts` 9 → 42, `x509.test.ts` 1 → 33,
+the cookie files about 200). Pending: fetch's `proxy` option (proxies and CONNECT tunnels: most of `proxy-stress-*`' rest),
+`Bun.connect`, `Bun.listen` and `upgradeTLS` with `tls`, `Bun.serve`'s per-name TLS, `Bun.FetchSession`, session resumption,
+`wss:`, and `fetch.test.ts`' 2 MB `crypto.getRandomValues` (the WHATWG layer's 65,536-byte quota).
