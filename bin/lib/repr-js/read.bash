@@ -10,6 +10,8 @@ bin/repr-js read [--module|--strict|--ts|--dts] [--full] FILE [-o OUT.ae]
                                 stderr (with its TypeScript code), status 1
 bin/repr-js print [--full] FILE.ae [-o OUT.js]
                                 JS forms (TypeScript's too) as text (mode :lines; --full: the layer's text, the original byte for byte)
+bin/repr-js read|print --wgsl ...
+                                WGSL (JS7.6, doc/js/SPEC.md §16): the file as WGSL forms (jsi dump --wgsl), and back
 bin/repr-js strip [--mirror] FILE.ts [-o OUT.js]
                                 the TypeScript file stripped to JavaScript (§9.5): jsi's strip, printed in mode :lines; --mirror:
                                 arbace.repr.js.strip's on jsi's read; what the strip does not lower: its StripError, status 1
@@ -26,6 +28,7 @@ read_main() {
       --strict) goal=(--strict) ;;
       --ts) goal=(--ts) ;;
       --dts) goal=(--dts) ;;
+      --wgsl) goal=(--wgsl) ;;
       --mirror) mirror=1 ;;
       --full) full=--full ;;
       -o) out=(-o "$2"); shift ;;
@@ -39,15 +42,16 @@ read_main() {
     build) jsi_build; jsi_exe ;;
     read)
       [ ${#files[@]} -eq 1 ] || read_usage
+      local ns=arbace.repr.js; [ "${goal[*]:-}" != --wgsl ] || ns=arbace.repr.js.wgsl
       jsi_build
       local d; d=$(mktemp "$TMPDIR/repr-js-read.XXXXXX")
       "$(jsi_exe)" dump "${goal[@]}" ${full:+} $([ -n "$full" ] || echo --lines) "${files[0]}" > "$d"
       local rc=0
-      (cd "$root" && arbace_tool -m arbace.repr.js ae "$d" $full "${out[@]}") || rc=$?
+      (cd "$root" && arbace_tool -m "$ns" ae "$d" $full "${out[@]}") || rc=$?
       rm -f "$d"; return $rc ;;
     print)
       [ ${#files[@]} -eq 1 ] || read_usage
-      (cd "$root" && arbace_tool -m arbace.repr.js print $full "${files[0]}" "${out[@]}") ;;
+      (cd "$root" && arbace_tool -m "$([ "${goal[*]:-}" = --wgsl ] && echo arbace.repr.js.wgsl || echo arbace.repr.js)" print $full "${files[0]}" "${out[@]}") ;;
     strip)
       [ ${#files[@]} -eq 1 ] || read_usage
       jsi_build

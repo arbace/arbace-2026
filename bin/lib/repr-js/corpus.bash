@@ -4,23 +4,28 @@
 
 corpus_usage() {
   cat >&2 <<'USAGE'
-bin/repr-js corpus list [ID]    the corpus's files as a TSV, .tmp/repr-js/lists/ID.tsv (sorted by path, C locale; a first line
+bin/repr-js corpus list [ID...] the corpus's files as a TSV, .tmp/repr-js/lists/ID.tsv (sorted by path, C locale; a first line
                                 starting #), with a summary of counts on stdout. IDs: test262, typescript-cases,
                                 typescript-baselines (JSS33 (a): the parser's expected diagnostics), typescript-go,
-                                quickjs, arbace-own, gpuweb (JS7.5: spec/index.bs and its sections, the IDL's lines counted) (default:
-                                every one that is there). test262's rows: path, kind (test,
+                                quickjs, arbace-own, gpuweb (JS7.5: spec/index.bs and its sections, the IDL's lines counted;
+                                JS7.6: WGSL's specification, wgsl/*.bs and *.bnf), webgpu-samples (JS7.6: sample/**/*.wgsl)
+                                (default: every one that is there). test262's rows: path, kind (test,
                                 fixture, harness), goals (sloppy,strict by default; strict: onlyStrict; sloppy: noStrict;
                                 module; raw), negative phase and type, async, features, flags; a file whose front matter could
                                 not be parsed is listed with goals ? and named in ID.bad.tsv, with its reason. The others:
                                 path and kind; arbace-own's own cases (test/js/own/*.js, kind case) goals ?, their test262
                                 front matter read by the check's plan.
-bin/repr-js corpus check [ID]   the pins verified: a fetched tree's commit and tree id and its tracked files, and the stamp
+bin/repr-js corpus check [ID...]
+                                the pins verified: a fetched tree's commit and tree id and its tracked files, and the stamp
                                 STORE/NAME/COMMIT.verified written; QuickJS's module and files' digest; Arbace's own files'
                                 digests; gpuweb's tree and its IDL (spec/index.bs's <script type=idl> blocks, includes in place) at
-                                their digests (default: all seven)
-bin/repr-js corpus fetch [ID]   test262, typescript-cases, typescript-baselines, typescript-go or gpuweb fetched shallow (sparse where pinned) into
+                                their digests (default: all eight)
+bin/repr-js corpus fetch [ID...]
+                                test262, typescript-cases, typescript-baselines, typescript-go, gpuweb or webgpu-samples fetched
+                                shallow (sparse where pinned) into
                                 $ARBACE_JS_CORPORA (default MAIN/.tmp/js-corpora)/NAME/COMMIT, checked, stamped; nothing when
-                                verified already (default: the five); needs the network. --from SRC: another source (a path)
+                                verified already (default: the six); needs the network. --from SRC: another source (a path),
+                                for one ID
 bin/repr-js corpus test         the fetch and check on a fabricated repository and negative controls; no network
 Environment: ARBACE_JS_CORPORA (the store), GOMODCACHE (else TamaGo's go env, for QuickJS), ARBACE_GOROOT.
 USAGE
@@ -31,11 +36,11 @@ USAGE
 corpus_store_name() {
   case $1 in
     test262) echo test262 ;; typescript-cases) echo typescript ;; typescript-baselines) echo typescript-baselines ;;
-    typescript-go) echo typescript-go ;; gpuweb) echo gpuweb ;;
+    typescript-go) echo typescript-go ;; gpuweb) echo gpuweb ;; webgpu-samples) echo webgpu-samples ;;
     *) return 1 ;;
   esac
 }
-corpus_ids="test262 typescript-cases typescript-baselines typescript-go quickjs arbace-own gpuweb"
+corpus_ids="test262 typescript-cases typescript-baselines typescript-go quickjs arbace-own gpuweb webgpu-samples"
 corpus_lists=$root/.tmp/repr-js/lists
 
 corpus_valid() { case " $corpus_ids " in *" $1 "*) return 0 ;; *) echo "repr-js corpus: unknown corpus $1 (one of: $corpus_ids)" >&2; return 1 ;; esac; }
@@ -59,6 +64,8 @@ function kind(p,   b) {
   if (b ~ /\.json$/) return "json"
   if (b ~ /\.go$/) return (b ~ /_test\.go$/ ? "go-test" : "go")
   if (b ~ /\.md$/) return "md"
+  if (b ~ /\.wgsl$/) return "wgsl"
+  if (b ~ /\.(bs|bnf)$/) return "spec"
   return "other"
 }
 { print $0 "\t" kind($0) }'
@@ -112,12 +119,14 @@ find_ts() { find tests/cases -type f; }
 find_tsb() { find tests/baselines/reference -type f; }
 find_tsgo() { find internal -type f; }
 find_qjs() { ls tests/*.js repl.js examples/*.js; }
-find_gpuweb() { ls spec/index.bs spec/sections/*.bs; }
+# gpuweb's files: JS7.5's IDL sources (spec/index.bs, its sections) and JS7.6's WGSL grammar (wgsl/*.bs, *.bnf)
+find_gpuweb() { { ls spec/index.bs spec/sections/*.bs; find wgsl -maxdepth 1 -type f \( -name '*.bs' -o -name '*.bnf' \); } | LC_ALL=C sort; }
+find_wgsl() { find sample -name '*.wgsl'; }
 
 corpus_list_one() {
   local id=$1 d st
   case $id in
-    test262|typescript-cases|typescript-baselines|typescript-go|gpuweb)
+    test262|typescript-cases|typescript-baselines|typescript-go|gpuweb|webgpu-samples)
       st=$(corpus_store_name "$id"); d=$(jscorp_root "$st") || return 1
       case $id in
         gpuweb) corpus_list_generic "$id" "$d" find_gpuweb
@@ -126,6 +135,7 @@ corpus_list_one() {
         typescript-cases) corpus_list_generic "$id" "$d" find_ts ;;
         typescript-baselines) corpus_list_generic "$id" "$d" find_tsb ;;
         typescript-go) corpus_list_generic "$id" "$d" find_tsgo ;;
+        webgpu-samples) corpus_list_generic "$id" "$d" find_wgsl ;;
       esac ;;
     quickjs)
       d=$(jscorp_quickjs_root); [ -d "$d" ] || { echo "repr-js corpus: no QuickJS at $d (GOMODCACHE: modernc.org/ccorpus2 v1.6.0)" >&2; return 1; }
@@ -142,7 +152,7 @@ corpus_list_one() {
 corpus_check_one() {
   case $1 in
     gpuweb) jscorp_check_gpuweb ;;
-    test262|typescript-cases|typescript-baselines|typescript-go) jscorp_check "$(corpus_store_name "$1")" ;;
+    test262|typescript-cases|typescript-baselines|typescript-go|webgpu-samples) jscorp_check "$(corpus_store_name "$1")" ;;
     quickjs) jscorp_check_quickjs ;;
     arbace-own) jscorp_check_own ;;
   esac
@@ -150,7 +160,7 @@ corpus_check_one() {
 
 corpus_fetch_one() {
   case $1 in
-    test262|typescript-cases|typescript-baselines|typescript-go) jscorp_fetch "$(corpus_store_name "$1")" "${2:-}" ;;
+    test262|typescript-cases|typescript-baselines|typescript-go|webgpu-samples) jscorp_fetch "$(corpus_store_name "$1")" "${2:-}" ;;
     gpuweb) jscorp_fetch gpuweb "${2:-}" && jscorp_check_gpuweb ;;
     quickjs|arbace-own) echo "js corpora: $1 is read in place: nothing to fetch" ;;
   esac
@@ -243,9 +253,16 @@ sub=${1:-}
 case $sub in
   list|check|fetch)
     if [ "$sub" = fetch ] && [ "${1:-}" = --from ]; then from=${2:?--from SRC}; shift 2; else from=""; fi
+    # one ID or several (each checked by name; none: every one), --from SRC for one ID alone
+    if [ $# -gt 0 ]; then
+      ids="$*"
+      for i in $ids; do corpus_valid "$i" || exit 2; done
+      [ -z "$from" ] || [ $# = 1 ] || { echo "repr-js corpus: fetch --from SRC takes one ID" >&2; exit 2; }
+    else
+      ids=$corpus_ids
+      [ "$sub" = fetch ] && ids="test262 typescript-cases typescript-baselines typescript-go gpuweb webgpu-samples"
+    fi
     id=${1:-}
-    if [ -n "$id" ]; then ids=$id; corpus_valid "$id" || exit 2; else ids=$corpus_ids; fi
-    [ "$sub" = fetch ] && [ -z "$id" ] && ids="test262 typescript-cases typescript-baselines typescript-go gpuweb"
     st=0
     for i in $ids; do
       case $sub in

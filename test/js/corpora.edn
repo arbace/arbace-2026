@@ -1,15 +1,16 @@
 ;; The JavaScript corpora (doc/js/JS-SURVEY.md §2.2, §8, §13; JS0, queue 658): every corpus the JavaScript levels are checked over,
-;; each with its pin. Nothing of them is in the tree: test262, TypeScript's cases and error baselines, typescript-go and gpuweb
-;; (JS7.5) are fetched by `bin/repr-js corpus fetch` into the main checkout's .tmp/js-corpora (STORE/NAME/COMMIT, shallow, sparse
-;; where :sparse says so), verified by their commit and tree id (`corpus check`, which writes the stamp STORE/NAME/COMMIT.verified);
-;; QuickJS is read in place from Go's module cache at the C crop's pin (test/c/corpora.edn's :ccorpus2-v1.6.0); Arbace's own
-;; JavaScript is in the checkout and in TamaGo's tree. Read with the Clojure reader. Keys: :id; :what; :kind (:corpus, or :source:
-;; read for its grammar or its IDL, not checked); :repo, :commit, :tree (git's own object ids: the commit and HEAD^{tree}),
-;; :commit-date; :sparse (the paths checked out; absent: the whole tree); :root and :path (a corpus read in place); :select (path
-;; globs under the root or :path); :count (the files, as of JS0); :license (SPDX, or as data: the corpora are read in place, never
-;; distributed, so no LICENSE.md entry, as the C and Scheme corpora, test/scheme/corpora.edn's note); :levels (the REAP cells it
-;; serves); :until (the milestone that first reads it); :idl-sha256 (gpuweb's: the extracted IDL's digest, which `corpus check
-;; gpuweb` verifies with the tree).
+;; each with its pin. Nothing of them is in the tree: test262, TypeScript's cases and error baselines, typescript-go, gpuweb (JS7.5,
+;; JS7.6) and webgpu-samples (JS7.6) are fetched by `bin/repr-js corpus fetch` into the main checkout's .tmp/js-corpora
+;; (STORE/NAME/COMMIT, shallow, sparse where :sparse says so), verified by their commit and tree id (`corpus check`, which writes the
+;; stamp STORE/NAME/COMMIT.verified); QuickJS is read in place from Go's module cache at the C crop's pin (test/c/corpora.edn's
+;; :ccorpus2-v1.6.0); Arbace's own JavaScript is in the checkout and in TamaGo's tree. Read with the Clojure reader. Keys: :id;
+;; :what; :kind (:corpus, or :source: read for its grammar or its IDL, not checked); :repo, :commit, :tree (git's own object ids:
+;; the commit and HEAD^{tree}), :commit-date; :sparse (the paths checked out; absent: the whole tree); :root and :path (a corpus
+;; read in place); :select (path globs under the root or :path); :count (the files, as of JS0); :license (SPDX, or as data: the
+;; corpora are read in place, never distributed, so no LICENSE.md entry, as the C and Scheme corpora, test/scheme/corpora.edn's
+;; note; gpuweb's material that is committed, WebGPU's IDL and WGSL's word lists, has its LICENSE.md section); :levels (the REAP
+;; cells it serves); :until (the milestone that first reads it); :idl-sha256 (gpuweb's: the extracted IDL's digest, which `corpus
+;; check gpuweb` verifies with the tree).
 {:store {:dir ".tmp/js-corpora" :where :main :layout "NAME/COMMIT, the stamp NAME/COMMIT.verified" :env "ARBACE_JS_CORPORA"}
 
  :corpora
@@ -100,21 +101,34 @@
    :until "JS1"}
 
   {:id :gpuweb
-   :what "gpuweb/gpuweb: the WebGPU and WGSL specifications' sources at one commit; WebGPU's IDL, the 130 `<script type=idl>` blocks of spec/index.bs with its `<pre class=include>` files read in place (sections/copies.bs), in order (\"webgpu.idl\", 1,235 lines), read for the page world's table (JS7.5; a source: read for its IDL, not a corpus checked)"
+   :what "gpuweb/gpuweb: the WebGPU and WGSL specifications' sources at one commit. JS7.5: WebGPU's IDL, the 130 `<script type=idl>` blocks of spec/index.bs with its `<pre class=include>` files read in place (sections/copies.bs), in order (\"webgpu.idl\", 1,235 lines), read for the page world's table. JS7.6: wgsl/index.bs (WGSL's grammar, §1.2's notation, the tokens, the keywords and reserved words) and wgsl/syntax.bnf (its syntax rules as one file), WGSL's grammar reference. A source: read for its IDL and its grammar, not a corpus checked"
    :kind :source
    :repo "https://github.com/gpuweb/gpuweb.git"
    :commit "e868a14cc11c83fed872cbae9fefbe1b0a13560a"
    :tree "8758266bebd49f9da111cf7c6d5321ea389ce24e"
    :commit-date "2026-12-08T16:29:14+01:00"
    :fetch "shallow (git fetch --depth 1 of the commit), the whole tree"
-   :select ["spec/index.bs" "spec/sections/*.bs"]
-   :count {"spec/index.bs" 1 "spec/sections/*.bs" 2 "<script type=idl> blocks" 130 "IDL lines" 1235}
+   :select ["spec/index.bs" "spec/sections/*.bs" "wgsl/index.bs" "wgsl/syntax.bnf"]
+   :count {"spec/index.bs" 1 "spec/sections/*.bs" 2 "<script type=idl> blocks" 130 "IDL lines" 1235 "wgsl/index.bs" 1 "wgsl/syntax.bnf" 1}
    :idl-sha256 "4633dd1c848ebb7688e2a0b64969c08267a556fe8efca4f4f22316f4022e971c"
    :idl-sha256-of "the blocks' lines (between each <script type=idl> line and its </script>) of index.bs with each <pre class=include> block's path read in its place, as Bikeshed assembles the document, in order, each ended by a line end"
-   :license {:documents "W3C Software and Document License (2023): the specifications, so the IDL (LICENSE.md in the repository)"
+   :license {:documents "W3C Software and Document License (2023): the specifications, so the IDL and WGSL's word lists (LICENSE.md in the repository; Arbace's LICENSE.md, \"WebGPU's IDL and WGSL's word lists\")"
              :software "GPU for the Web 3-Clause BSD License: the repository's software (LICENSE.md in the repository)"}
-   :levels [] ;; no REAP cell: the page world is outside the row's cells (doc/js/SPEC.md §16.5)
-   :until "JS7.5"}]
+   :levels [:read :print] ;; WGSL's read and print (JS7.6); the IDL serves no REAP cell: the page world is outside the row's cells (doc/js/SPEC.md §16.5)
+   :until "JS7.5"}
+
+  {:id :webgpu-samples
+   :what "webgpu/webgpu-samples: its WGSL, sample/**/*.wgsl, JS7.6's fetched corpus (read in place, round tripped by bin/repr-js check wgsl); the six shaders/*.wgsl and the samples' other files not selected"
+   :repo "https://github.com/webgpu/webgpu-samples.git"
+   :commit "e040ec1a20dbbe01afed30c812e825b2639cfe5b"
+   :tree "b3cfb5c46102f51ca9c71e4ecc4300c63bafb20d"
+   :commit-date "2026-09-22T11:11:54-07:00"
+   :fetch "shallow (git fetch --depth 1 of the commit), the whole tree"
+   :select ["sample/**/*.wgsl"]
+   :count {"sample/**/*.wgsl" 70}
+   :license "BSD-3-Clause (LICENSE.txt, WebGPU Samples Contributors) for its code; some samples' assets under other licences, none of them read"
+   :levels [:read :print]
+   :until "JS7.6"}]
 
  :roots
  {:gomodcache "$(go env GOMODCACHE) of TamaGo's go (GOMODCACHE when set), read-only"}}
