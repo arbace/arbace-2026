@@ -191,3 +191,12 @@ _control/js114-csrf-algorithm-accepted own/bun-js114-util layer-replace bun/csrf
 _control/js114-zstd-corruption-message own/bun-js114-util layer-replace internal/zstd.ts Data%20corruption%20detected Data%20is%20corrupt
 _control/js114-indexofline-message own/bun-js114-util layer-replace bun/sys.ts buffer%20must%20be%20an%20ArrayBuffer buffer%20must%20be%20a%20buffer
 _check/js114-util-self own/bun-js114-util self
+# JS11.4b (bun:sqlite's user-defined functions, test/js/own/bun-sqlite-functions): sqlite-udf-throw-lost, what a function
+# throws lost and SQLite's error thrown in its place (the glue's fault udf-throw-lost: "comes out unchanged" turns false).
+# Must fail.
+_control/sqlite-udf-throw-lost own/bun-sqlite-functions sqlite-fault udf-throw-lost
+_check/sqlite-functions-self own/bun-sqlite-functions self
+# JS11.4g (bun:sqlite's update hooks, test/js/own/bun-sqlite-hooks): sqlite-hook-update-as-insert, an UPDATE reported to
+# onInsert (the glue's fault hook-update-as-insert: the calls' kinds turn wrong). Must fail.
+_control/sqlite-hook-update-as-insert own/bun-sqlite-hooks sqlite-fault hook-update-as-insert
+_check/sqlite-hooks-self own/bun-sqlite-hooks self
