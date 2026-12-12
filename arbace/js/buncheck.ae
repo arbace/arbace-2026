@@ -57,7 +57,9 @@
   (let [segs (remove str/blank? (map str/trim (.split (vis (str r)) "\\\\n")))
         s (str/join " | " segs)
         s (str/replace s #"\b\d+(\.\d+)?\s?ms\b" "Nms")
-        s (str/replace s #"(127\.0\.0\.1|localhost|\[::1\]|0\.0\.0\.0|::1):\d+" "$1:PORT")
+        s (str/replace s #"(127\.0\.0\.1|localhost|\]|0\.0\.0\.0|::1):\d{2,5}\b" "$1:PORT")
+        s (str/replace s #"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}" "UUID")
+        s (str/replace s #"\b\d+\.\d{3,}\b" "N.N")
         s (str/replace s #"/tmp/[^\s'\"`|,)\]}]*" "/tmp/...")]
     (if (> (count s) 200) (str (subs s 0 200) "...") s)))
 
@@ -228,11 +230,20 @@
             run-files (set (keys by-file))
             file-of (fn [^String id] (subs id 0 (.indexOf id " > ")))
             want (vec (filter #(or (nil? only) (run-files (file-of (first %)))) want0))
-            got rows]
-        (when (not= want got)
-          (let [w (into {} (map (juxt first identity) want)) g (into {} (map (juxt first identity) got))
-                ds (for [id (sort (distinct (concat (keys w) (keys g)))) :when (not= (w id) (g id))] id)]
-            (doseq [id (take 60 ds)] (println (str "jsi bun check: differs from the record: " (pr-str (w id)) " now " (pr-str (g id)))))
-            (println (str "jsi bun check: " (count ds) " rows differ from " record-path)))
+            got rows
+            ;; a row is held to its result and its class; its REASON (a message with times, sizes, ports, random bytes) is
+            ;; reported when it differs, not held; a row of an :unstable class (a result that changes from run to run under jsi,
+            ;; JS10.10's to settle) is held to its presence alone
+            unstable (set (mapcat :ids (filter :unstable classes)))
+            held (fn [[i r s :as row]] (if (unstable i) [i] [i r (when (not= :pass r) (class-of classes row))]))
+            w (into {} (map (juxt first identity) want)) g (into {} (map (juxt first identity) got))
+            ids (sort (distinct (concat (keys w) (keys g))))
+            ds (for [id ids :when (not= (some-> (w id) held) (some-> (g id) held))] id)
+            rs (for [id ids :when (and (w id) (g id) (not (some #{id} ds)) (not= (w id) (g id)))] id)]
+        (when (seq rs)
+          (println (str "jsi bun check: " (count rs) " rows' reasons differ from the record (not held), e.g. " (pr-str (g (first rs))))))
+        (when (seq ds)
+          (doseq [id (take 60 ds)] (println (str "jsi bun check: differs from the record: " (pr-str (w id)) " now " (pr-str (g id)))))
+          (println (str "jsi bun check: " (count ds) " rows differ from " record-path))
           (System/exit 1))))
     (System/exit 0)))

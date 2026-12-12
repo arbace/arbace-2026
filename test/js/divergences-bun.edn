@@ -7,6 +7,12 @@
 ;;   :pending waits for the slice it names (empty at JS11.4); the last, JS10.10's, takes every gap the earlier ones do not name.
 ;; Read with the Clojure reader.
 [
+ {:id :unstable :scope :check-bun :kind :pending :unstable true
+  :title "a test whose result changes from run to run under jsi (a timing or a timer), held to its presence alone"
+  :why "seen passing in one whole run and failing in another at the same commit (2026-12-12, JS11.1's two runs after JS10.5); JS10.10 examines each"
+  :decided "doc/js/SPEC.md §17.2's JS10.10"
+  :ids ["js/bun/http/bun-serve-date.test.ts > Date header is not updated every request"
+        "js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body"]}
  {:id :bun-own :scope :check-bun :kind :na
   :title "a test the file skips or marks todo by its own condition, or a file test/expectations.txt takes out of a Linux run"
   :why "Bun's verdicts are in the files (doc/js/SPEC.md §17.3): test.skip, skipIf, todoIf, describeWithContainer without Docker; recorded, not run; and Bun's runner's own list (scripts/runner.node.ts's getRelevantTests)"
@@ -48,14 +54,6 @@
   :why "Error.prepareStackTrace, Error.captureStackTrace's frames, ShadowRealm"
   :decided "doc/js/SPEC.md §17.3"
   :match ["prepareStackTrace" "ShadowRealm"]}
- {:id :pending-js10.5 :scope :check-bun :kind :pending
-  :title "JS10.5: Bun.file and Bun.write, the console streams, Glob, the hashers, sha, randomUUIDv7, gzip and deflate, semver, TOML.parse, escapeHTML, stringWidth"
-  :why "the layer refuses each member naming JS10.5; a test that reaches one fails until JS10.5 lands"
-  :decided "doc/js/SPEC.md §17.2's JS10.5"
-  :match ["\\(JS10\\.5\\)"
-          "Bun\\.(file|write|stdin|stdout|stderr|Glob|hash|CryptoHasher|sha|SHA1|SHA224|SHA256|SHA384|SHA512|SHA512_256|MD4|MD5|randomUUIDv7|gzipSync|gunzipSync|deflateSync|inflateSync|semver|TOML|escapeHTML|stringWidth) is not"
-          "Cannot read properties of undefined \\(reading 'hash'\\)"
-          "does not provide an export named '(Glob|CryptoHasher|file|write|hash|semver|escapeHTML|stringWidth|TOML)'"]}
  {:id :pending-js10.10 :scope :check-bun :kind :pending
   :title "JS10.10: every other gap a test reaches in the layer, the driver or the engine"
   :why "JS10's exit examines each failing test and provides what it needs or moves it to a class of its own; the REASON names the missing piece (a builtin, a member, an export, a cap) or the expect that failed"
