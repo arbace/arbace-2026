@@ -17,3 +17,6 @@ refused status TypeError: WebAssembly response has status code 404
 refused source TypeError: The "source" argument must be an instance of Response or an Promise resolving to Response. Received an instance of Uint8Array
 refused used TypeError: WebAssembly response body has already been used
 gc object object null 0 false false undefined
+global 41 42 42 8 8
+immutable TypeError 5n
+global link error true

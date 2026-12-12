@@ -92,3 +92,23 @@ const gcBytes = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 10, 2, 0x5f,
 const gc = (new WebAssembly.Instance(new WebAssembly.Module(gcBytes)).exports as any).mk();
 console.log("gc object", typeof gc, Object.getPrototypeOf(gc), Reflect.ownKeys(gc).length, Object.isExtensible(gc),
   Reflect.set(gc, "x", 1), gc.x);
+
+// (module (global (import "e" "g") (mut i32)) (func (export "bump") (result i32)
+//   global.get 0 i32.const 1 i32.add global.set 0 global.get 0))
+const globalBytes = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 5, 1, 0x60, 0, 1, 0x7f, 2, 8, 1, 1, 0x65, 1, 0x67, 3,
+  0x7f, 1, 3, 2, 1, 0, 7, 8, 1, 4, 0x62, 0x75, 0x6d, 0x70, 0, 0, 10, 13, 1, 11, 0, 0x23, 0, 0x41, 1, 0x6a, 0x24, 0, 0x23, 0,
+  0x0b]);
+const counter = new WebAssembly.Global({ value: "i32", mutable: true }, 40);
+const bump = (new WebAssembly.Instance(new WebAssembly.Module(globalBytes), { e: { g: counter } }).exports as any).bump;
+console.log("global", bump(), bump(), counter.value, (counter.value = 7, bump()), counter.valueOf());
+const fixed = new WebAssembly.Global({ value: "i64" }, 5n);
+try {
+  fixed.value = 6n;
+} catch (e: any) {
+  console.log("immutable", e.name, fixed.value);
+}
+try {
+  new WebAssembly.Instance(new WebAssembly.Module(globalBytes), { e: { g: fixed } });
+} catch (e: any) {
+  console.log("global link error", e instanceof WebAssembly.LinkError);
+}
