@@ -57,3 +57,12 @@ Object.defineProperty(list, 1, { enumerable: true, configurable: true, get() { f
 log("writevSync", fs.writevSync(fd, list, 0), first.buffer.detached);
 fs.closeSync(fd);
 log("file", fs.readFileSync(file, "latin1"));
+
+// 4. A typed array's species that is not a constructor: JavaScriptCore's wording on the Bun host (the engine's Messages
+// table, MsgTypedArraySpeciesNotConstructor); an Array's species keeps the engine's.
+const ta = new Int32Array(1);
+ta.constructor = { [Symbol.species]: () => 0 };
+try { ta.map((x) => x); } catch (e) { log("typed array species", e.name, e.message); }
+const arr = [1];
+arr.constructor = { [Symbol.species]: () => 0 };
+try { arr.map((x) => x); } catch (e) { log("array species", e.name, e.message); }
