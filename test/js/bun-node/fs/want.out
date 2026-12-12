@@ -22,4 +22,6 @@ line one|line two
 promise: EROFS EROFS: read-only file system, open '/app/data/c.txt'
 false
 Error ENOENT -2 rm ENOENT: no such file or directory, rm '/tmp/d'
+glob: x.txt | a/z.js,x.txt | a,a/y.txt,a/z.js | deep/,y.txt,z.js
+String path: g 2 glob
 streams: one+ tw+o

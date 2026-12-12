@@ -367,6 +367,22 @@ const win32: Path = {
   },
 };
 
+// Bun takes a String object where a path goes (JS10.13: Bun's tests join their temporary directories, String objects):
+// each function's String object arguments are made primitive before it validates them; name and length kept.
+const primitive = (a: any) => (a instanceof String ? a.valueOf() : a);
+for (const o of [posix, win32]) {
+  for (const k of Object.keys(o)) {
+    const f = o[k];
+    if (typeof f !== "function") continue;
+    const w = function (this: any, ...args: any[]) {
+      return f.apply(this, args.map(primitive));
+    };
+    Object.defineProperty(w, "name", { value: f.name });
+    Object.defineProperty(w, "length", { value: f.length });
+    o[k] = w;
+  }
+}
+
 posix.posix = win32.posix = posix;
 posix.win32 = win32.win32 = win32;
 

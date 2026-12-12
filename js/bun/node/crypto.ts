@@ -6,6 +6,7 @@
 // provided: each is refused by name. Arbace's own, from the documentation.
 import cn from "arbace:native/crypto";
 import web from "arbace:native/web";
+import hn from "arbace:native/bunhash";
 import { Buffer } from "node:buffer";
 import { StringDecoder } from "node:string_decoder";
 import { Transform } from "node:stream";
@@ -33,6 +34,31 @@ function concat(parts: Uint8Array[]): Uint8Array {
   return Buffer.concat(parts);
 }
 
+// digestName is a hash name as Bun's createHash takes it (JS10.13), its canonical name: the SHAKEs' hyphened spellings,
+// rmd160 for ripemd160, the RSA- forms of SHA-1 and SHA-2 for their digest; the digests of Bun.CryptoHasher beyond Go's
+// (ripemd160, blake2b512, blake2s256: the natives bunhash) and md5-sha1 (MD5's digest then SHA-1's, TLS 1.1's); and
+// undefined for the names Bun refuses (BoringSSL's table): the WithRSAEncryption and id-rsassa forms, the RSA- forms of
+// MD5, SHA-3 and SHA-512/t, ssl3-md5 and ssl3-sha1.
+const bunOnly = new Set(["ripemd160", "blake2b512", "blake2s256", "md5-sha1"]);
+function digestName(alg: string): string | undefined {
+  let n = alg.toLowerCase();
+  const shake = /^shake-?(128|256)$/.exec(n);
+  if (shake) return "shake" + shake[1];
+  if (n === "rmd160") n = "ripemd160";
+  if (/withrsa(encryption)?$|^id-rsassa|^ssl3-/.test(n)) return undefined;
+  if (n.startsWith("rsa-")) {
+    n = n.slice(4);
+    if (!/^sha(1|224|256|384|512)$/.test(n)) return undefined;
+  }
+  if (bunOnly.has(n)) return n;
+  return cn.hasHash(n) ? n : undefined;
+}
+function digestOf(name: string, data: Uint8Array, outLen: number): ArrayBuffer | Uint8Array {
+  if (name === "md5-sha1") return concat([new Uint8Array(cn.hash("md5", data, 0)), new Uint8Array(cn.hash("sha1", data, 0))]);
+  if (bunOnly.has(name)) return hn.digest(name, data);
+  return cn.hash(name, data, outLen);
+}
+
 export class Hash extends (Transform as any) {
   #alg: string;
   #parts: Uint8Array[] = [];
@@ -41,8 +67,9 @@ export class Hash extends (Transform as any) {
   constructor(alg: string, options?: any) {
     super(options);
     if (typeof alg !== "string") throw argType("algorithm", "of type string", alg);
-    if (!cn.hasHash(alg)) throw new Error("Digest method not supported");
-    this.#alg = alg;
+    const name = digestName(alg);
+    if (name === undefined) throw new Error("Digest method not supported");
+    this.#alg = name;
     this.#outLen = options?.outputLength ?? 0;
   }
   update(data: any, enc?: any): this {
@@ -54,7 +81,7 @@ export class Hash extends (Transform as any) {
   digest(enc?: any): any {
     if (this.#done) throw nodeError(Error, "ERR_CRYPTO_HASH_FINALIZED", "Digest already called");
     this.#done = true;
-    return out(cn.hash(this.#alg, concat(this.#parts), this.#outLen), enc);
+    return out(digestOf(this.#alg, concat(this.#parts), this.#outLen), enc);
   }
   copy(options?: any): Hash {
     if (this.#done) throw nodeError(Error, "ERR_CRYPTO_HASH_FINALIZED", "Digest already called");

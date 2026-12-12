@@ -110,3 +110,7 @@ _control/node-http-dup-headers-unspaced node/http layer-replace node/http.ts (k%
 # a frame whose last block is not marked last: each must fail.
 _control/node-brotli-compressed-flag node/zlib layer-replace internal/brotli.ts w.put(1,%201);%20//%20ISUNCOMPRESSED w.put(0,%201);%20//%20ISUNCOMPRESSED
 _control/node-zstd-no-last-block node/zlib layer-replace internal/zstd.ts (b%20===%20blocks%20-%201%20?%201%20:%200) (b%20===%20blocks%20-%201%20?%200%20:%200)
+# JS10.13's digest names and glob: node-crypto-no-rmd160, rmd160 not taken for ripemd160; node-fs-glob-exclude-ignored, the
+# walk not asking exclude: each must fail.
+_control/node-crypto-no-rmd160 node/crypto layer-replace node/crypto.ts if%20(n%20===%20"rmd160")%20n%20=%20"ripemd160"; if%20(n%20===%20"rmd")%20n%20=%20"ripemd160";
+_control/node-fs-glob-exclude-ignored node/fs layer-replace node/fs.ts if%20(excluded(rel,%20d))%20continue; if%20(false)%20continue;
