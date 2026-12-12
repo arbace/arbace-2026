@@ -2860,3 +2860,260 @@ TZ=Asia/Kolkata, 326 and 325 s (278 s at JS6.5); the eval level under UTC and un
 `jsi run` (JSS63: (b) a named-zone kind over Go's `time.Local` behind `tpZoneOffset` and `tpEpochFor`, its offsets, its 0, 1 or 2
 candidates at a transition, the disambiguation and the transitions' search, about 300-400 lines and 30 cases on a fixed zone; (a)
 about 10 lines, the host zone's current offset as an offset identifier).
+
+## 16. JS7 and JS8: the page world and jsi in the page (write-ahead)
+
+**Write-ahead** (queue 663, 2026-12-12, before any of JS7's or JS8's code): the survey's JS7 (the page world: §9.2-§9.5, §9.7)
+and JS8 (jsi in the page: §9.6, §11's second pitch) as slices, each with what it adds, what it brings into a record, its controls,
+its estimate and what it waits for; the facts they rest on, measured on this host (§16.1); what the records cover (§16.3); the
+design decisions (§16.4); the cells (§16.5); the re-estimate (§16.6); the questions, JSS66-JSS70 (§16.7), which restate JSS16,
+JSS17, JSS18 and JSS24's fetches with today's facts. The design around them is §10's (the page build), §11's (rt, the protocol,
+the host, the records and the judge) and wai's headless world (doc/wasm/WAI.md §10, doc/wasm/WEB.md). Each slice lands as JS4's to
+JS9's did: its check green against its record, every row passing or in a class, its controls failing as they must, this section
+brought in step with an "As built" paragraph, the seven keys unchanged (every new path under `arbace_crop_paths`' JavaScript lines
+or outside every key's roots, §11.9). The order: the page world on jsi first (it needs no ruling and is what every later slice
+stands on), then its breadth, then the shim on jsi (WAS17 (b), the survey's JS7 exit), then the one model (JSS66), then what waits
+for a fetch (the IDL, WGSL, the samples); JS8 after the page world, its in-page check on wai's headless world before the browser's.
+
+### 16.1 The facts, measured (2026-12-12, 05:56-06:03 UTC)
+
+On the Mac VM (aarch64), 4 CPUs (0-3), `GOMAXPROCS=4`, at 9a3bcdb86, jsi built at its key (`bin/jsi build`, key `d26bb36e6d39`),
+TamaGo's go1.27.1, times from busybox's `time` (wall, user CPU, peak RSS); every probe in a scratch directory under the worktree's
+`.tmp`, nothing committed: a throwaway host (88 lines of JavaScript: recording fakes behind `Proxy`, every member read, set or
+called counted) and a driver (17 lines: frame k's `requestAnimationFrame` callbacks called with k × 1000/60), run as `jsi run
+--module host.js FRAMES.js app/main.js driver.js` under `ulimit -v 4194304`.
+
+**1. The scene on jsi today.** `bin/js page test/js/web/scene OUT` (1.35 s, 0.79 GB) wrote the page equal to its record (the 34
+lines of `expected.sha256`, `sha256sum -c`); its printed `app/main.js`, `log.js` and `math.js` (jsi's strip, held equal to the
+mirror's by `bin/repr-js check page`) ran on jsi with `location.search` `?replay=wa12` (WA12's replay: 800 × 600, frame k at k ×
+1000/60 ms, ArrowRight before frame 31). **jsi lacks nothing of the language**: the run completes, its console's `scene:` lines
+equal `test/wasm/js/scene/want.out`, and its `frames:` lines state the eight writes `test/wasm/js/scene/expected/frames.edn` states
+(frames 0, 1, 15, 30, 31, 45, 60, 90) digit for digit. What the page world must provide, every member the scene touches in replay
+(by the host's counts): `location.search`; `URLSearchParams` (`new`, `get`); `URL` (`new` with `import.meta.url` as the base: jsi's
+host gives `import.meta` no property, rt's `op_import_meta` "HostGetImportMetaProperties: none", so the page world needs that host
+hook); `fetch` and its `Response` (`ok`, `text`; `status`, `statusText` on the error path; `then` read once, the promise's thenable
+test); `document.getElementById` (`screen`, `console`); the canvas (`width`, `height` set and read, `getContext("webgpu")`;
+`clientWidth`, `clientHeight` and `devicePixelRatio` outside replay); the console's `<pre>` (`textContent` read and set, `scrollTop`
+set, `scrollHeight`); `console.log`; `requestAnimationFrame`; `navigator.gpu`; the WebGPU objects, 32 members of 11 interfaces: GPU
+(`requestAdapter`, `getPreferredCanvasFormat`), GPUAdapter (`requestDevice`), GPUDevice (`lost`, `addEventListener`, `queue`,
+`createShaderModule`, `createBuffer`, `createTexture`, `createRenderPipeline`, `createComputePipeline`, `createBindGroup`,
+`createCommandEncoder`), GPUQueue (`writeBuffer`, `submit`), GPUCanvasContext (`configure`, `getCurrentTexture`), GPUTexture
+(`createView`), GPURenderPipeline and GPUComputePipeline (`getBindGroupLayout`), GPUCommandEncoder (`beginComputePass`,
+`beginRenderPass`, `finish`), GPUComputePassEncoder (`setPipeline`, `setBindGroup`, `dispatchWorkgroups`, `end`),
+GPURenderPassEncoder (`setPipeline`, `setBindGroup`, `setVertexBuffer`, `draw`, `end`); and the namespaces `GPUBufferUsage`
+(`VERTEX`, `UNIFORM`, `STORAGE`, `COPY_DST`) and `GPUTextureUsage` (`RENDER_ATTACHMENT`). Outside replay also the global
+`addEventListener("keydown")` and a KeyboardEvent's `repeat` and `code`. `gojspage`'s table has every one but GPUDevice's `lost` and
+`addEventListener` and the two namespaces. **The stream**: 25 lines for the setup (with the two fetches and `getContext`) and 18
+calls a frame, 1,645 lines for 90 frames, the same in two runs (`cmp`). **The cost**: 0.04 s wall for the setup and 90 frames,
+0.01-0.02 s for the setup alone, 0.31 s for 900 frames (three runs each, within 0.01 s); so **about 0.33 ms of wall a frame** (0.57
+ms of CPU), the JavaScript fakes' recording included, 16-35 MB. The apps `heads` and `tiny` ran too (a `document` with one `<pre>`,
+`console.log`): 7 and 2 console lines, as their sources say.
+
+**The Go scene's stream beside it.** wai's light driver built into the scratch (`bin/build-go --print-only` and `go build` of
+`waidriver`, the build 3.0 s), `wasm/demo`'s scene for js/wasm (1.5 s, 2.6 MB), run as `bin/lib/wai/js-run.bash`'s `jsrun_scene`
+runs it (`waidriver gojs --frames 90 --input input.txt --record`): 0.07 s, `want.out` equal. Its 90 frames make the same calls in
+the same order, 18 a frame, but for five differences, so **the TypeScript scene's digests cannot be the Go scene's**
+(`digests.edn`): the TypeScript scene listens for `uncapturederror` on the device (the Go scene does not); its WGSL texts are the
+`.wgsl` files (580 and 333 bytes), the Go scene's raw strings begin with a line end (581 and 334); its `clearValue` is Numbers
+(0.05), the bridge's are float32s read back (0.05000000074505806); its `depthStencilAttachment` lists `depthLoadOp`, `depthStoreOp`,
+`depthClearValue`, the bridge's decoder `depthClearValue` first; its `setVertexBuffer` has two arguments, the bridge's three (offset
+0). The recorders' line formats differ too (the throwaway's, not `gojspage`'s `summary`), which one recorder removes; the five
+differences are the scenes'.
+
+**2. The shim on jsi.** `wasm/web/arbace.js` (526 lines) uses from its host: `document.getElementById` (`console`, `line`, `screen`)
+with `textContent`, `scrollTop`, `scrollHeight`, `addEventListener` (the line's and the canvas's keys, pointer and wheel events),
+`getBoundingClientRect`; `TextEncoder`, `TextDecoder`; `ResizeObserver` (`observe`); `requestAnimationFrame`; `devicePixelRatio`;
+`performance.now`; `crypto.getRandomValues`; `setTimeout`, `clearTimeout`; `location.search`, `URLSearchParams` (`get`, `getAll`);
+`fetch`; `navigator.gpu`; `console`; and `WebAssembly.instantiateStreaming`, whose instance's exports and `mem.buffer` its part 1
+reads through `DataView` and `Reflect`. TamaGo's `lib/wasm/wasm_exec.js` (575 lines) needs `fs`, `process`, `path`, `crypto`,
+`performance`, `TextEncoder`, `TextDecoder` from its host (Node's, by `wasm_exec_node.js`, 40 lines: `require`, `process.argv`,
+`process.on("exit")`, `WebAssembly.instantiate`) and holds `_gotest`, which the shim does not. **The shim's top level runs on jsi**
+(a catch-all `Proxy` host, measured): parts 2 to 5 evaluate, and its start fails, caught and written to `console.error`, at
+`ReferenceError: WebAssembly is not defined`. **The shim's own JavaScript answers all of `gojs`'s imports**: its part 1 is
+wasm_exec.js's 24 imports and `debug` (`bin/wai js`'s `js/shim/imports` row holds the names equal to Go's directives, to
+wasm_exec.js's and to wai's world's), so on the shim route wai's Go copy of them (`gojs.ae`'s imports and reference table, of its
+911 lines) and its subset evaluator are not used; wai provides the module's run and nothing of JavaScript. **What running wai's js
+corpus (47 rows) with the shim on jsi takes**: a `WebAssembly` JS API on jsi over wai (`instantiate`, `instantiateStreaming`,
+`Module`, `Instance`, `Memory` with a `buffer` over wai's linear memory, the same object until a grow detaches it, exported
+functions called with Numbers, imports called by wai with the stack pointer; re-entry, an import calling `resume`, as WA11's
+`HostCall` already nests); an rt `ArrayBuffer` over a Go slice it does not own (rt's blocks are its own today); Node's part for the
+44 Node-mode rows (the 37 syscall/js tests, their binary's row, and `hello`, `timers`, `promise`, `files`, `callback`, `deadlock`:
+`wasm_exec_node.js` and wasm_exec.js, `require("fs")` over the driver's mounts as `gojsnode.ae` does, `process.on("exit")` for the
+deadlock's resume); the page's part for `scene` (arbace.js: its memory file system, the bridge, the ring); the two `js/shim/*` rows
+are static and unchanged. Neither glue is edited.
+
+**3. `gojspage`'s surface.** `go/arbace/wai/gojspage.ae`: 434 lines; `fakeSpec`, 14 kinds (12 WebGPU kinds with 42 named methods,
+two recording any method: the 2D context and `HTMLElement`), `fakeProps` (the device's `queue`); `fake`, `fakeCall` and `summary`
+(the recording's line: a fake as `Kind#N`, a string over 60 bytes or with a line end by its length and the first 4 bytes of its
+SHA-256, bytes by length, digest and their first 16 float32s); `initPage` (window, document, the canvas, navigator,
+`requestAnimationFrame`, `cancelAnimationFrame`, the listeners, the bridge `globalThis.arbace`); `deliver` (an input event into the
+ring and the listeners); `gpuBridge` and `GPUOps` (the command buffer's 13 operations, decoded as arbace.js decodes them). Its
+callers: `gojs.ae` (the world's fields `Rec`, `listen`, `fakeN`, `raf`, `gpu`; `initPage` in the page mode; `deliver` in the frame
+loop), `test/wasm/wai-driver`'s `gpu-ops` (`GPUOps`), and through them `bin/lib/wai/js-run.bash`'s scene and shim rows. Its
+recording is judged by `test/wasm/frames.ae` (55 lines): the stated writes within 1e-5, each frame's digest against
+`expected/digests.edn`. **What moving it touches** (JSS16 (a) as §11.5.5 reads it: wai importing `arbace/js/page` and rt):
+`gojspage.ae` deleted, `gojs.ae` and `gojsnode.ae` over rt's values, `js.ae`, `jsrt.ae` and `jseval.ae` (2,765 lines) deleted;
+`bin/wai`'s `srcs_key` and `light` (the printed roots gain `go/arbace/js.ae` and `go/arbace/js`), and with them the key of every
+cached AOT program of `bin/lib/wai/aot.bash` (`srcs_key` is in it); `test/gate/crops/wasm.edn`'s groups `:wai`, `:wai-go`, `:wai-js`
+and `:crop-paths :wasm` (the audit would find `go/arbace/js` read), so every JavaScript commit would rerun the wasm crop's essential
+subset in the crops tier and rebuild wai's AOT programs. No key of the seven moves (both are crop paths; `bin/wai`, `test/gate/`
+outside every key's roots). wai's records: none changes if the recording's text stays `summary`'s byte for byte
+(`test/wasm/js-results.edn`'s 47 rows, `test/wasm/js/scene/expected/digests.edn`); a changed line format changes `digests.edn`'s 91
+digests, which `bin/wai js --record` would rewrite.
+
+**4. `webgpu.idl`.** None on this host, nor an equivalent: `find /` for `*webgpu*`, `*.idl`, `*.webidl`, `lib.dom*.d.ts`,
+`lib.webworker*.d.ts` and `*.wgsl` found the scene's two shaders (and copies of them in page builds) and three MLIR files about
+SPIR-V; `grep` for `GPUDevice`, `navigator.gpu` and `requestAdapter` found nothing in the pinned test262, TypeScript and
+typescript-go trees, nor `webgpu`/`wgsl` in TamaGo's tree. TypeScript's `src/lib/dom.generated.d.ts` and `webworker.generated.d.ts`
+(at 4d4f005c) and typescript-go's `internal/bundled/libs/lib.dom.d.ts` and `lib.webworker.d.ts` (at 2bd066d8) are named by the
+partial clones' trees but their blobs are not on the host (`git --no-lazy-fetch cat-file -e`: absent; no fetch made): whether they
+declare WebGPU's interfaces cannot be read here. Their licence as the trees state it: Apache-2.0 (TypeScript's `LICENSE.txt`,
+typescript-go's `LICENSE`). Candidates, each a fetch (JSS68): gpuweb's specification sources (the WebGPU and WGSL specifications,
+the IDL extracted from the first; their licence to verify at the fetch), `@webgpu/types` (TypeScript declarations of WebGPU; BSD-3
+to verify), webref's or WPT's curated `webgpu.idl` (licence to verify), the CTS (gpuweb/cts, BSD-3 to verify). Chromium is not on
+the host either; its pinned apks are JSS34 (a)'s, fetched when the oracle tier first needs it.
+
+**5. WGSL.** The scene's shaders are two `.wgsl` files (`cube.wgsl` 12 lines, 580 bytes; `particles.wgsl` 9 lines, 333 bytes),
+copied by the page build byte for byte (§10.1) and fetched at run time (`fetch(new URL(path, import.meta.url))`): the forms hold
+only their paths, the manifest their digests, the page check's second control their first digit; WA12's Go scene holds the same two
+programs as Go raw strings. They use about 30 of WGSL's productions (counted by hand): struct declarations with member attributes
+(`@builtin`, `@location`); module-scope `var` with an address space and access mode (`var<uniform>`, `var<storage, read_write>`) and
+`@group`/`@binding`; entry points (`@vertex`, `@fragment`, `@compute @workgroup_size(64)`) with parameter and return attributes;
+`var` and `let` declarations; assignments to members and elements; `if` and `return`; templated types and value constructors
+(`mat4x4<f32>`, `vec4<f32>(p, 1.0)`, a runtime-sized `array<P>`); member access and a swizzle (`w.xyz`); indexing; unary `&` and
+`-`; binary `*`, `+`, `>=`; calls of built-ins (`max`, `dot`, `normalize`, `fract`, `arrayLength`); float and integer literals. The
+full grammar's size ("about 200 productions", §9.7 of the survey) cannot be counted without the WGSL specification, which is not on
+the host: still **to verify**, at JSS68's fetch. No other WGSL is on the host: the corpus is these four texts until a fetch.
+
+**6. JS8's build.** **jsi builds for `GOOS=js GOARCH=wasm` today, unchanged**: its printed module (`bin/jsi build`'s) and `go build
+-p 2 -trimpath ./jsi/` with TamaGo's go: 3.78 s wall and 10.0 s of CPU from an empty Go cache (0.34 GB), 13,629,618 bytes of Wasm
+(13,413,627 with `-ldflags=-s -w`; gzip -9 3.39 MB, xz -9 2.26 MB). The same file built again with a warm cache, byte for byte
+(`cmp`). **It runs**: on wai's headless world in Node's mode (`waidriver gojs --dir /w=SCRATCH:ro --cwd /w jsi.wasm run --module
+...`) it runs the scene with the throwaway host: its 1,645 recorded lines and its console equal native jsi's line for line (the only
+differing line the driver's own timing, Date's clock being the world's virtual one). On wai's interpreter: 1.97 s for the setup (the
+Wasm module's start most of it), 9.81 s for 90 frames, 79.09 s for 900 (0.46-0.69 GB): about 85.5 ms a frame, about 260 times native
+jsi's 0.33 ms (wai interprets the Wasm: a browser compiles it). **What `syscall/js` proxying needs** (not built): a protocol object
+of rt over a `js.Value` (its [[Get]], [[Set]], [[HasProperty]], [[Delete]], [[OwnPropertyKeys]], [[Call]] and [[Construct]]
+forwarded, the results converted: undefined, null, booleans, Numbers and strings by value, objects and functions as proxies kept by
+identity in a table, a `js.Value`'s `Equal`); jsi's functions passed out as `js.FuncOf` wrappers (released when the page drops them:
+`requestAnimationFrame`'s callbacks, a promise's reactions), each call into jsi followed by its job queue drained; the browser's
+promises read by jsi's `await` through their `then`, a foreign function; typed arrays and ArrayBuffers copied across by
+`js.CopyBytesToJS` and `CopyBytesToGo` (a `writeBuffer`'s 64 bytes a frame); a frame's 18 calls and their descriptors (about 50
+`js.Value` operations, an estimate from the stream's calls) direct at first, the command buffer only if a measure on the Mac asks
+for it (§9.6).
+
+### 16.2 The slices
+
+| slice | adds | brings into a record | controls | estimate | waits for |
+|---|---|---|---|---:|---|
+| **JS7.1** the page world on jsi | `go/arbace/js/page` (package `page`): jsi's host for a page as rt protocol objects (JSS32 (a)): `window` (the global), a tiny `document` (one canvas `screen`, one `<pre>` `console`, `getElementById`, `createElement`, `textContent`, `style`, `classList`, listeners: §9.2's list, nothing of layout), the canvas, `navigator.gpu` and every WebGPU kind as a recording fake made from a table (data: `gojspage`'s `fakeSpec` with the scene's four more members, §16.1), the recording in `gojspage`'s line format (`summary`'s), `console`, `location`, `URL` and `URLSearchParams` (WHATWG's, what the pages use), `import.meta.url` (a host hook in rt's `op_import_meta`, none on test262's host), `devicePixelRatio`, `performance.now`, `requestAnimationFrame` and `setTimeout` on the virtual clock (wai's §10.6: frame k at k × 1000/60 ms, the input script's events before the frame's callbacks), `fetch` and `Response` over the app's files; `jsi page APP --frames N --input FILE --record FILE` (`bin/jsi page`, `bin/lib/jsi/page.bash`) running a page build's `app/` | `test/js/page-results.edn` (rows `page/scene`, `page/heads`, `page/tiny`); `test/js/web/scene/expected/frames.edn` (the statements: WA12's eight writes and `want.out`, the same arithmetic), `digests.edn` (the run's 91 frame digests), `heads` and `tiny`'s `want.out` | the scene one frame off; the scene without its key press (`input-none.txt`); a fake's method dropped from the table (the scene's call records `UNKNOWN`: must fail); a stated write's last digit changed; `heads` judged by `tiny`'s `want.out`; `_check/` lines | 2-3 | **nothing** |
+| **JS7.2** the page world's breadth | `fetch` over the driver's mounts (`--dir`), `Response`'s `arrayBuffer`, `json`, `blob`; `createImageBitmap` from PNG and JPEG (Go's `image/png`, `image/jpeg`); `ResizeObserver` and `devicePixelRatio` fixed by the run; `localStorage` in memory; input events (keys, pointer, wheel) to the listeners from the script; one more demo of Arbace's own that uses them (a textured quad from a PNG, its statements written from its arithmetic) | the demo's row and records | a missing file fetched as found (must fail); an image's channels swapped (its stated bytes fail); `localStorage` kept from another run (must fail) | 1-2 | **nothing** |
+| **JS7.3** the shim on jsi (WAS17 (b)) | a `WebAssembly` JS API over wai (`go/arbace/js/page/wasm`, importing `arbace/wai`: `instantiate`, `instantiateStreaming`, `Module`, `Instance`, `Memory`, its `buffer` an rt `ArrayBuffer` over wai's linear memory, detached at a grow), Node's part as protocol objects (`fs`, `process`, `path` over the mounts: `gojsnode.ae`'s behaviour), `TextEncoder`, `TextDecoder`, `crypto.getRandomValues` (seeded); a driver of its own (`go/arbace/jsi/shim`, `bin/jsi shim`: jsi's own key keeps out wai's sources); wai's js corpus run through the browser's glue: `arbace.js` for `scene`, `wasm_exec_node.js` and `wasm_exec.js` for the 44 Node-mode rows, neither edited | `test/js/shim-results.edn`: the 45 run rows of `test/wasm/js-results.edn` by the same statements, the same IDs (`js/...`), wai's own records untouched | `test/wasm/controls-js.txt`'s program lines run through the shim (each must fail as on wai's world); `arbace.js` without `valueCall` (the run fails); a control build whose `buffer` is not renewed at a grow (a run that grows its memory must fail; which runs do, measured at the slice) | 3-4 | **nothing** (its rows are the JavaScript crop's until JSS66) |
+| **JS7.4** one model (JSS66) | (a) wai's `gojs.ae` and `gojsnode.ae` over rt, `gojspage.ae`, `js.ae`, `jsrt.ae`, `jseval.ae` deleted, wai importing `arbace/js/page`; or (c) wai's JavaScript world retired: its js corpus's rows the JavaScript crop's (JS7.3's route, `bin/jsi shim`), `gojs.ae`'s imports, `gojsnode.ae`, `gojspage.ae`, `js.ae`, `jsrt.ae`, `jseval.ae` (4,585 lines) deleted, `bin/wai js` and its step's js part with them; (b) nothing | (a) `test/wasm/js-results.edn`'s 47 rows and `digests.edn` unchanged (one recorder, `summary`'s format); (c) its 45 run rows in `test/js/shim-results.edn`, its two static rows checked against Go's side alone | `test/wasm/controls-js.txt` whole (7 controls, 2 checks), as today | 2-4 ((a) 3-4, (c) 2-3, (b) 0) | JSS66 |
+| **JS7.5** the WebGPU IDL as the fakes' table | `webgpu.idl` read as data (WebIDL's grammar: interfaces, dictionaries, enums, typedefs, mixins, partials) into the table, replacing the hand-written one; each call checked by WebIDL's conversions (argument count, dictionary members known, required members present, enum values) | the rows unchanged; a census of the IDL's members the pages reach | a call with an unknown dictionary member, an enum value misspelt, a required argument missing: each must fail | 2-3 | JSS68 (`webgpu.idl`) |
+| **JS7.6** WGSL read and print (JSS67 (a)) | WGSL's lexer and parser in Go forms (`go/arbace/js/wgsl`, `jsi dump --wgsl`), its forms and printer in repr/js (`arbace/repr/js/wgsl.ae`), modes `:lines` and `:full` (byte for byte); the page build reads its `.wgsl` files (a rejected one stops it) | `test/js/wgsl-results.edn`: the scene's two files, WA12's two, the fetched corpus's, each read, printed and read again | one token changed (the round trip's record fails); a file the grammar rejects, read (must fail) | 3-5 | JSS67, JSS68 (the WGSL specification, a corpus) |
+| **JS7.7** the samples' streams | the fetched samples (webgpu-samples' subset) built by `bin/js page` and run on the page world, their streams recorded (no statement: the oracle tier's Chromium judges them at JS8.4) | their rows `:recorded` | a sample judged by another's digests (must fail) | 1-2 | JSS68 (the samples) |
+| **JS7.8** JS7's exit | every row passing or classed; the essential subset (`test/js/essential-page.txt`: the scene and one shim row); JS12's fragment's `jsi-page` and `jsi-shim` steps measured | | all of the above held together | under 1 | the above |
+| **JS8.1** jsi for js/wasm | `go/arbace/jsi/web` (package main for `GOOS=js`): the app's modules given by the page's loader (fetched by the page's own script from the manifest, then evaluated by jsi as modules, `import.meta.url` their URLs), `print` and `console` to the page's console; `bin/jsi build --wasm` (`.tmp/repr-js/jsi/jsi.wasm`, kept by jsi's key) | `test/js/page-results.edn`'s `wasm/` rows: jsi.wasm on wai's headless world (Node's mode) running jsi's 10 own run cases and a sample of the essential subset, their outcome lines equal to native jsi's | one run's output judged by another's; a jsi.wasm of another key (refused) | 1-2 | JSS69 |
+| **JS8.2** the page's objects through `syscall/js` | rt's foreign objects over `js.Value` (§16.1's sixth fact), callbacks by `js.FuncOf`, the job queue drained after each, the frame loop the browser's; the headless judge: jsi.wasm on wai's page world (`waidriver gojs --frames 90`), the scene's calls reaching `gojspage`'s fakes through `syscall/js`, its recording equal to JS7.1's line for line once one recorder writes both (JS7.4; before, through its statements) | `page-results.edn`'s `wasm/scene` row; its digests the same `digests.edn` | the proxied stream judged one frame off; a proxy that drops a typed array's bytes (its stated write fails) | 2-4 | JSS69; JS7.1 |
+| **JS8.3** the engine switch | `bin/js page`'s `:engine true`: the page holds `engine/jsi.wasm` and its loader; the panel's "engine: browser \| Arbace" (`?engine=arbace`); the Mac's checklist (Chrome, Safari on Metal), by hand, its result a recorded file | the page's record without the Wasm's bytes (§16.4), `engine.edn` naming jsi's key | the page check's controls (§10.5) with the engine on | 1-2 | JSS69, JSS70 |
+| **JS8.4** the oracle tier's stream | `test/js/web/record.js` (the recording wrapper, §9.4) in Chromium headless with WebGPU on SwiftShader: the scene's stream on V8 and on jsi in Wasm, equal frame for frame; then JS7.7's samples on V8 against the page world's | `test/js/records/` (a pack, JSS34's form) | V8's stream judged one frame off | 2-3 | JSS34 (a)'s pinned fetch (decided; WebGPU on SwiftShader in Alpine's Chromium on aarch64 to verify at the fetch) |
+| **JS8.5** JS8's exit | the second pitch shown: the page's two engines on the Mac; the oracle tier's equality recorded | | all of the above held together | under 1 | the above |
+
+**JS7, estimated**: 14-23 working days (the slices' sum), of which JS7.1-JS7.3, which wait for nothing, 6-9. **JS8**: 6-11, all
+after JSS69. §16.6 sets them against §15's 6-10 and 4-8 and the clock.
+
+### 16.3 What the records cover
+
+- `test/js/page-results.edn` (new): one row a page run, `[page/APP RESULT REASON]` and from JS8 `[wasm/...]`, wai's js rows' form,
+  read by `arbace.js.check`'s reader as `test/wasm/js-results.edn` is by wai's judge; classes `test/js/divergences-page.edn`,
+  controls `test/js/controls-page.txt` (wai's format). A row passes by its app's statements: the stated writes within 1e-5, the
+  stated console lines byte for byte, then each frame's digest against the app's `digests.edn`.
+- `test/js/web/APP/expected/`: `frames.edn` (the authors' statements, as `test/wasm/js/scene/expected/frames.edn`: for the scene
+  WA12's eight writes, written from the same arithmetic, cited, not copied as a run), `digests.edn` (a run's, `--record`),
+  `want.out`.
+- `test/js/shim-results.edn` (JS7.3): the 45 run rows of wai's js corpus through the browser's glue on jsi, judged by wai's
+  statements (`test/wasm/js/NAME/want.*`, syscall/js's `--- PASS` lines, the scene's frames); the two static `js/shim/*` rows stay
+  wai's.
+- `test/js/wgsl-results.edn` (JS7.6), `test/js/records/` (JS8.4's pack): as their slices say.
+- Nothing of JS7 or JS8 enters `check-eval.edn` or `check-aot.edn`: a page run is not test262's.
+
+### 16.4 Decided here (design choices, each argued)
+
+- **The layout** (JSS22's spellings, §11.9's rule): `go/arbace/js/page` (the page world), `go/arbace/js/page/wasm` (the WebAssembly
+  JS API over wai: apart, so that only the shim's driver links wai), `go/arbace/js/wgsl` (WGSL's front end), `go/arbace/jsi/shim`
+  and `go/arbace/jsi/web` (two more drivers, package main each: jsi's own build key, `jsi_key`, already hashes `go/arbace/js` and
+  `go/arbace/jsi` whole, so the shim's driver needs a key of its own with wai's sources, `bin/lib/jsi/page.bash`'s, and jsi's own
+  build `./jsi/` never compiles wai or `syscall/js`), `arbace/repr/js/wgsl.ae`, `bin/lib/jsi/page.bash`, records under `test/js/`;
+  every path under `arbace_crop_paths`' JavaScript lines, none a top-level `go/arbace/NAME.ae` or a `bin/lib/NAME/`, so
+  `arbace_crop_paths`, CLAUDE.md's lists and the seven keys stay as they are. `bin/jsi` and `bin/js` outside every key's roots.
+- **The page world is rt's protocol objects** (JSS32 (a)), not a second value model: the fakes are objects of rt with host methods,
+  the recording a Go slice of lines; its table is data (today `gojspage`'s, from JS7.5 the IDL's).
+- **The recording keeps `gojspage`'s line format** (`summary`'s: `Kind#N`, strings, bytes with their first 16 float32s), so that one
+  recorder can serve both worlds (JS7.4) and wai's `digests.edn` need not move.
+- **How a stream is judged**: by the app's statements first (stated writes, console), then by its own run's digests a frame; never
+  by another program's digests: the Go scene and the TypeScript scene differ in five places by design (§16.1), so the TypeScript
+  scene has a `digests.edn` of its own and the Go scene keeps wai's. The statements are shared: one arithmetic.
+- **The clock** is wai's (§10.6 of doc/wasm/WAI.md): frames at k × 1000/60 ms, the monotonic clock 1 µs a reading, the wall clock
+  from 2026-01-01T00:00:00Z, the input script a line `FRAME TYPE [CODE [X Y]]`: a run is a function of the app and its inputs.
+- **`import.meta`**: rt gains HostGetImportMetaProperties as a host hook (the page world sets `url`); test262's host sets none, so
+  the eval and AOT records cannot move (the slice's eval and AOT runs show it).
+- **The shim's rows are the JavaScript crop's** until JSS66 rules: wai's files and records are not edited before then.
+- **jsi in the page: direct calls first**: every call through `syscall/js`; the command buffer (WA12's) only when the Mac's measure
+  asks (§9.6). The engine's Wasm is not in the page's `expected.sha256`: the page names it by jsi's key (`engine.edn`), else the
+  page's record would move with every jsi commit.
+- **What stays out**: layout and CSS, a DOM tree beyond §9.2's list, workers, WebGL, Canvas 2D drawing (recorded, not drawn),
+  audio; WebGPU's validation (JS-V) and WGSL's execution (JS-W), both optional; Bun (JS10).
+
+### 16.5 The cells
+
+JS7 and JS8 move **none of the row's cells, nor its maturity or its independence**: the four cells are test262's, QuickJS's,
+TypeScript's and jsi's own cases at read, eval, AOT and print, and no page run enters them (§16.3); completeness stays 100,
+independence stays as it is (the page world's judge is the apps' own statements, no engine; Chromium is the oracle tier's, outside
+independence, JSS34), and maturity stays 80.6 (its missing items are the gate steps, JS12's; JS7.8 measures `jsi-page` and
+`jsi-shim` for JS12's fragment, which lands with the row). The survey's §13.3 lists "the demos' frames" among eval's sources: as a
+`:beside` source on the row branch at JS12, if the row wants them; nothing here depends on it.
+
+### 16.6 Re-estimated
+
+§15 gave JS7 6-10 working days and JS8 4-8. By the slices: **JS7 14-23** and **JS8 6-11**. JS7 is larger for three reasons the
+survey did not count: wai's move onto rt (§11.5.5 moved it from JS4 to JS7: 2-4), the WebAssembly JS API the shim needs on jsi
+(§16.1: about 2 of JS7.3's 3-4), and the page world's own judge and records (a scene and two apps, 2-3). JS8 is larger by its
+headless check on wai (§16.1 showed it possible: jsi.wasm runs the scene on wai's world today). By the clock: JS4 to JS9.3
+(estimated 54-90 working days: JS4 15-25, JS5 15-25, JS6 8-14, JS6T 10-16, JS9.1-JS9.3 6-10) took 30.2 hours from the JS4
+write-ahead's commit (40cecb73e, 22:21 on 12-10) to JS9.3's (d53ec9c35, 04:31 on 12-12), about 20-34 minutes of wall a working day.
+At that rate JS7.1-JS7.3 (6-9) are about 2-5 hours; the rest of JS7 and all of JS8 wait for the user (JSS66, JSS67, JSS69, JSS70)
+and for fetches (JSS68, JSS34's), and JS8's exit for the Mac by hand, which no rate measures.
+
+### 16.7 Questions for the user
+
+- **JSS66 Target 1's world (JSS16, restated).** Facts (§16.1, 3): `gojspage` is 434 lines (14 kinds, 42 named methods, the bridge's
+  13 operations), wai's JavaScript world 4,585 lines; the shim answers all 24 imports in its own JavaScript; the scene needs four
+  members the table lacks. (a) One model, wai importing `arbace/js/page` and rt (§11.5.5's reading): wai's 2,765 lines of values,
+  realm and subset evaluator deleted, its imports over rt; every JavaScript commit then reruns the wasm crop's essential subset and
+  rebuilds wai's AOT programs (its `srcs_key` and gate inputs gain `go/arbace/js`). (b) Two models: wai unchanged; the page world
+  copies `gojspage`'s table and line format; JS7.3 still proves the shim (its rows the JavaScript crop's). (c) One model the other
+  way: the page world on jsi imports wai (JS7.3's route), and once the 45 run rows pass there, they become the JavaScript crop's
+  (`bin/jsi shim`; not a REAP cell of either row, WAS17 (a)), and wai's JavaScript world (4,585 lines) is deleted with `bin/wai js`;
+  wai's sources then key only the shim's driver and its step, wai's keys and steps never jsi's. *Recommended: (c)*: one model, the
+  browser's own glue judged (WAS17 (b)), the coupling from the crop that changes often (JavaScript) to the one that rarely does
+  (wai, at 100), and the larger deletion. It amends §11.5.5's route (wai over rt), which assumed (a). Blocks JS7.4 only.
+- **JSS67 WGSL (JSS17, restated).** Facts (§16.1, 5): two files, 21 lines, about 30 productions; no other WGSL and no grammar on
+  the host. (a) Read and printed, not executed (JS7.6), judged by round trip and the specification's grammar; (b) a WGSL interpreter
+  now (JS-W); (c) opaque strings, as today (digests in the page's record, the page check's control). *Recommended: (a)*, with
+  JSS68's specification and a corpus; without them (c) stays, and JS7's exit is met without WGSL. Blocks JS7.6.
+- **JSS68 JS7's fetches (JSS24, restated).** Facts (§16.1, 4): none on the host. (a) Each by pin when its slice starts, the licence
+  read before a file enters (LICENSE.md then): gpuweb's specification sources at one commit (WebGPU's IDL and WGSL's grammar;
+  licence to verify), webgpu-samples' subset (BSD-3 to verify); `@webgpu/types` only if JS-T's checker wants it; (b) all now; (c)
+  none: JS7 on Arbace's own demos, the table hand-written (`gojspage`'s), WGSL as text. *Recommended: (a)*, each pinned by SHA-256
+  (git's tree ids, as test262's). Blocks JS7.5-JS7.7. (Chromium's apks are JSS34 (a)'s, already ruled.)
+- **JSS69 The pitch path (JSS18, restated).** Facts (§16.1, 6): jsi builds for js/wasm unchanged (13.6 MB, 3.39 MB gzipped, 3.8 s
+  from cold), runs the scene on wai's world equal to native, 0.33 ms a frame natively. (a) JS8 as planned: jsi alone in the page, no
+  key window; (b) wait for WA9 (Arbace's whole js build, the REPL in the page: a key window). *Recommended: (a)*. Blocks JS8.
+- **JSS70 JS8's exit by hand.** The second pitch's proof is a person on the Mac: the page's two engines in Chrome and Safari on
+  Metal, by a checklist (as the box's Mac bundle has). (a) The user runs it at JS8.3 and its result is recorded (a file of the
+  checklist's answers, dated); (b) the oracle tier's Chromium stream (JS8.4) alone, the Mac left to the pitch itself; (c) both,
+  JS8.5 waiting for the checklist. *Recommended: (c)*: the oracle tier proves the stream, only the Mac shows a real GPU. Blocks
+  JS8.3 and JS8.5.
+
+JSS66 blocks JS7.4; JSS67 and JSS68 block JS7.5-JS7.7; JSS69 blocks JS8; JSS70 JS8's exit. JS7.1-JS7.3 wait for none of them.
