@@ -1,6 +1,7 @@
 // The Encoding standard's TextEncoder, TextDecoder (UTF-8, UTF-16LE, UTF-16BE and windows-1252 with their labels),
 // TextEncoderStream and TextDecoderStream; HTML's atob and btoa (forgiving-base64); the Compression standard's
-// CompressionStream and DecompressionStream (deflate, deflate-raw, gzip: natives.go's zNew and zPush over Go's compress).
+// CompressionStream and DecompressionStream (deflate, deflate-raw, gzip: natives.go's zNew and zPush over Go's compress; brotli and zstd
+// in their uncompressed forms, below; JS10.16: the options' highWaterMark and level, the output in bounded steps).
 
 const encodingLabels: Record<string, string> = {};
 for (const [name, labels] of [
@@ -353,37 +354,357 @@ function nativeResult(r: any): any {
   return r.value;
 }
 
-function compressionStream(self: any, format: any, compress: boolean, name: string) {
+// Brotli (RFC 7932) and Zstandard (RFC 8878) for CompressionStream and DecompressionStream (JS10.16), in their uncompressed
+// forms as the Bun layer's node:zlib writes them (JS10.13): the encoders hold the input back and write it at the flush,
+// brotli as uncompressed meta-blocks after a 16-bit window and an empty last meta-block, zstd as one single-segment frame of
+// raw blocks (any decoder reads both; not the reference encoders' bytes, whatever the level); the decoders read such streams
+// as they arrive (brotli's uncompressed and metadata meta-blocks; zstd's concatenated and skippable frames, raw and RLE
+// blocks) and refuse a compressed meta-block or block by name. A decoder's error is a TypeError whose own code is the
+// original's (node:zlib's names), the original its cause. Arbace's own, from the RFCs.
+function codecError(code: string, message: string, errno: number): any {
+  const cause: any = new Error(message);
+  cause.code = code;
+  cause.errno = errno;
+  const e: any = new $TypeError(message, { cause });
+  e.code = code;
+  return e;
+}
+
+const needMore = {};
+
+function joinBytes(parts: Uint8Array[]): Uint8Array {
+  let n = 0;
+  for (const p of parts) n += p.length;
+  const out = new $Uint8Array(n);
+  let o = 0;
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
+  return out;
+}
+
+function brotliEncode(src: Uint8Array): Uint8Array {
+  const parts: Uint8Array[] = [];
+  let acc = 0, n = 0, out: number[] = [];
+  const put = (v: number, w: number) => {
+    for (let i = 0; i < w; i++) {
+      acc |= ((v >>> i) & 1) << n;
+      if (++n === 8) {
+        out.push(acc);
+        acc = 0;
+        n = 0;
+      }
+    }
+  };
+  const align = () => {
+    if (n) put(0, 8 - n);
+  };
+  put(0, 1); // WBITS 16
+  for (let off = 0; off < src.length; off += 65536) {
+    const len = Math.min(65536, src.length - off);
+    put(0, 1); // ISLAST
+    put(0, 2); // MNIBBLES 4
+    put(len - 1, 16);
+    put(1, 1); // ISUNCOMPRESSED
+    align();
+    parts.push(new $Uint8Array(out));
+    out = [];
+    parts.push(src.subarray(off, off + len));
+  }
+  put(1, 1); // ISLAST
+  put(1, 1); // ISLASTEMPTY
+  align();
+  parts.push(new $Uint8Array(out));
+  return joinBytes(parts);
+}
+
+function zstdEncode(src: Uint8Array): Uint8Array {
+  const n = src.length;
+  const head: number[] = [0x28, 0xb5, 0x2f, 0xfd];
+  if (n < 256) head.push(0x20, n);
+  else if (n < 65536 + 256) head.push(0x60, (n - 256) & 255, (n - 256) >>> 8);
+  else head.push(0xa0, n & 255, (n >>> 8) & 255, (n >>> 16) & 255, n >>> 24);
+  const maxBlock = 128 * 1024;
+  const blocks = Math.max(1, Math.ceil(n / maxBlock));
+  const out = new $Uint8Array(head.length + blocks * 3 + n);
+  out.set(head, 0);
+  let o = head.length;
+  for (let b = 0; b < blocks; b++) {
+    const off = b * maxBlock;
+    const len = Math.min(maxBlock, n - off);
+    const h = len * 8 + (b === blocks - 1 ? 1 : 0);
+    out[o++] = h & 255;
+    out[o++] = (h >>> 8) & 255;
+    out[o++] = (h >>> 16) & 255;
+    out.set(src.subarray(off, off + len), o);
+    o += len;
+  }
+  return out;
+}
+
+// a streaming decoder: buf holds the bytes not yet taken; step() takes what is whole, rolling back to the last whole unit
+function brotliDecoder() {
+  let buf = new $Uint8Array(0), pos = 0, bit = 0, started = false, ended = false;
+  const get = (w: number): number => {
+    let v = 0;
+    for (let i = 0; i < w; i++) {
+      if (pos >= buf.length) throw needMore;
+      v |= ((buf[pos] >>> bit) & 1) << i;
+      if (++bit === 8) {
+        bit = 0;
+        pos++;
+      }
+    }
+    return v >>> 0;
+  };
+  const align = (which: string) => {
+    if (bit) {
+      if (buf[pos] >>> bit) throw codecError("ERR__ERROR_FORMAT_" + which, "Decompression failed", -14);
+      bit = 0;
+      pos++;
+    }
+  };
+  return (chunk: Uint8Array, final: boolean): Uint8Array => {
+    if (chunk.length) {
+      if (ended) throw codecError("ERR_TRAILING_JUNK_AFTER_STREAM_END", "Trailing junk after stream end", -5);
+      const b = new $Uint8Array(buf.length - pos + chunk.length);
+      b.set(buf.subarray(pos), 0);
+      b.set(chunk, buf.length - pos);
+      buf = b;
+      pos = 0;
+    }
+    const outs: Uint8Array[] = [];
+    let cpos = pos, cbit = bit;
+    try {
+      if (!started) {
+        if (get(1)) {
+          const n = get(3);
+          if (n === 0 && get(3) === 1) throw codecError("ERR__ERROR_FORMAT_WINDOW_BITS", "Decompression failed", -13);
+        }
+        started = true;
+        cpos = pos;
+        cbit = bit;
+      }
+      while (!ended) {
+        const last = get(1);
+        if (last && get(1)) {
+          align("PADDING_2");
+          ended = true;
+          break;
+        }
+        const mn = get(2);
+        if (mn === 3) {
+          if (get(1)) throw codecError("ERR__ERROR_FORMAT_RESERVED", "Decompression failed", -11);
+          const skipBytes = get(2);
+          let skip = 0;
+          for (let i = 0; i < skipBytes; i++) skip |= get(8) << (8 * i);
+          if (skipBytes) skip += 1;
+          align("PADDING_1");
+          if (pos + skip > buf.length) throw needMore;
+          pos += skip;
+          if (last) {
+            ended = true;
+            break;
+          }
+        } else {
+          const mlen = get((mn + 4) * 4) + 1;
+          if (last || !get(1)) {
+            throw codecError("ERR_METHOD_NOT_IMPLEMENTED",
+              "A compressed brotli meta-block is not provided (Arbace's WHATWG layer reads brotli's uncompressed meta-blocks alone: RFC 7932's prefix codes and static dictionary are not provided)", -31);
+          }
+          align("PADDING_1");
+          if (pos + mlen > buf.length) throw needMore;
+          outs.push(buf.slice(pos, pos + mlen));
+          pos += mlen;
+        }
+        cpos = pos;
+        cbit = bit;
+      }
+      if (ended && pos < buf.length) throw codecError("ERR_TRAILING_JUNK_AFTER_STREAM_END", "Trailing junk after stream end", -5);
+    } catch (e) {
+      if (e !== needMore) throw e;
+      pos = cpos;
+      bit = cbit;
+    }
+    if (final && !ended) throw codecError("Z_BUF_ERROR", "unexpected end of file", -5);
+    return joinBytes(outs);
+  };
+}
+
+function zstdDecoder() {
+  let buf = new $Uint8Array(0), pos = 0, inFrame = false, checksum = 0, seen = false;
+  const need = (k: number) => {
+    if (pos + k > buf.length) throw needMore;
+  };
+  return (chunk: Uint8Array, final: boolean): Uint8Array => {
+    if (chunk.length) {
+      const b = new $Uint8Array(buf.length - pos + chunk.length);
+      b.set(buf.subarray(pos), 0);
+      b.set(chunk, buf.length - pos);
+      buf = b;
+      pos = 0;
+    }
+    const outs: Uint8Array[] = [];
+    let cpos = pos;
+    try {
+      while (pos < buf.length || inFrame) {
+        if (!inFrame) {
+          need(4);
+          const magic = (buf[pos] | (buf[pos + 1] << 8) | (buf[pos + 2] << 16) | (buf[pos + 3] << 24)) >>> 0;
+          if ((magic & 0xfffffff0) === 0x184d2a50) {
+            need(8);
+            const size = (buf[pos + 4] | (buf[pos + 5] << 8) | (buf[pos + 6] << 16) | (buf[pos + 7] << 24)) >>> 0;
+            need(8 + size);
+            pos += 8 + size;
+            cpos = pos;
+            continue;
+          }
+          if (magic !== 0xfd2fb528) {
+            if (seen) throw codecError("ERR_TRAILING_JUNK_AFTER_STREAM_END", "Trailing junk after stream end", -5);
+            throw codecError("ZSTD_error_prefix_unknown", "Unknown frame descriptor", -10);
+          }
+          need(5);
+          const d = buf[pos + 4];
+          const fcsFlag = d >>> 6, single = (d >>> 5) & 1, dictFlag = d & 3;
+          if ((d >>> 3) & 1) throw codecError("ZSTD_error_frameParameter_unsupported", "Unsupported frame parameter", -14);
+          const skip = (single ? 0 : 1) + [0, 1, 2, 4][dictFlag] + [single ? 1 : 0, 2, 4, 8][fcsFlag];
+          need(5 + skip);
+          pos += 5 + skip;
+          checksum = (d >>> 2) & 1;
+          inFrame = true;
+          seen = true;
+          cpos = pos;
+        }
+        need(3);
+        const h = buf[pos] | (buf[pos + 1] << 8) | (buf[pos + 2] << 16);
+        const last = h & 1, type = (h >>> 1) & 3, size = h >>> 3;
+        if (type === 0) {
+          need(3 + size + (last ? 4 * checksum : 0));
+          outs.push(buf.slice(pos + 3, pos + 3 + size));
+          pos += 3 + size;
+        } else if (type === 1) {
+          need(4 + (last ? 4 * checksum : 0));
+          outs.push(new $Uint8Array(size).fill(buf[pos + 3]));
+          pos += 4;
+        } else if (type === 2) {
+          throw codecError("ERR_METHOD_NOT_IMPLEMENTED",
+            "A compressed zstd block is not provided (Arbace's WHATWG layer reads zstd's raw and RLE blocks alone: RFC 8878's literals, sequences and FSE tables are not provided)", -31);
+        } else {
+          throw codecError("ZSTD_error_corruption_detected", "Data corruption detected", -20);
+        }
+        if (last) {
+          pos += 4 * checksum;
+          inFrame = false;
+        }
+        cpos = pos;
+      }
+    } catch (e) {
+      if (e !== needMore) throw e;
+      pos = cpos;
+    }
+    if (final && (inFrame || pos < buf.length || !seen)) throw codecError("ZSTD_error_srcSize_wrong", "Src size is incorrect", -72);
+    return joinBytes(outs);
+  };
+}
+
+// the held-back encoder of brotli and zstd: nothing until the flush, then the whole stream
+function heldEncoder(encode: (b: Uint8Array) => Uint8Array) {
+  const parts: Uint8Array[] = [];
+  return (chunk: Uint8Array, final: boolean): Uint8Array => {
+    if (chunk.length) parts.push(chunk);
+    return final ? encode(joinBytes(parts)) : new $Uint8Array(0);
+  };
+}
+
+const compressionLevels: Record<string, [number, number]> = { __proto__: null as any,
+  gzip: [0, 9], deflate: [0, 9], "deflate-raw": [0, 9], brotli: [0, 11], zstd: [1, 22],
+};
+
+function compressionCoder(f: string, compress: boolean, level: any): (chunk: Uint8Array, final: boolean) => Uint8Array {
+  if (f === "brotli") return compress ? heldEncoder(brotliEncode) : brotliDecoder();
+  if (f === "zstd") return compress ? heldEncoder(zstdEncode) : zstdDecoder();
+  const h = nativeResult(native.zNew(f, compress, level === undefined ? -1 : level));
+  return (chunk: Uint8Array, final: boolean) => nativeResult(native.zPush(h, chunk, final));
+}
+
+function compressionStream(self: any, format: any, options: any, compress: boolean, name: string) {
   const f = toDOMString(format);
-  const h = nativeResult(native.zNew(f, compress));
+  if (options !== undefined && options !== null && !isObject(options)) {
+    throw new $TypeError("Failed to construct '" + name + "': The provided value is not of type 'QueuingStrategy'.");
+  }
+  let hwm = 65536;
+  let level: any = undefined;
+  if (isObject(options)) {
+    if (options.highWaterMark !== undefined) {
+      hwm = Number(options.highWaterMark);
+      if (hwm !== hwm || hwm < 0) throw new $RangeError("Invalid highWaterMark");
+    }
+    if (compress && options.level !== undefined && compressionLevels[f] !== undefined) {
+      const [lo, hi] = compressionLevels[f];
+      const l = options.level;
+      if (typeof l !== "number" || !Number.isInteger(l) || l < lo || l > hi) {
+        throw new $RangeError("The compression level must be an integer between " + lo + " and " + hi + " for " + f);
+      }
+      level = l;
+    }
+  }
+  if (!(compressionLevels[f] !== undefined)) throw new $TypeError("Unsupported compression format: '" + f + "'");
+  const coder = compressionCoder(f, compress, level);
   let done = false;
+  // emit: the output in steps of at most the high water mark (or the input chunk's size if larger), each step after the
+  // first waiting until the readable side asks for more; a readable that goes away settles the write
+  const emit = (out: Uint8Array, inLen: number): any => {
+    const step = faults.has("compress-whole") ? Infinity : Math.max(hwm, inLen);
+    if (out.length <= step || step === 0) {
+      if (out.length > 0 && readableStreamDefaultControllerCanCloseOrEnqueue(ts.readable.controller)) transformStreamDefaultControllerEnqueue(ts.controller, out);
+      return resolvedWith(undefined);
+    }
+    let off = 0;
+    const next = (): any => {
+      if (!readableStreamDefaultControllerCanCloseOrEnqueue(ts.readable.controller)) return undefined;
+      const end = Math.min(off + step, out.length);
+      transformStreamDefaultControllerEnqueue(ts.controller, out.subarray(off, end));
+      off = end;
+      if (off >= out.length) return undefined;
+      if (ts.backpressure) return then(ts.backpressureChangePromise.promise, next);
+      return next();
+    };
+    try {
+      return resolvedWith(next());
+    } catch (e) {
+      return rejectedWith(e);
+    }
+  };
+  const invalid = () => {
+    const e: any = new $TypeError("The \"chunk\" argument must be of type ArrayBuffer or ArrayBufferView");
+    e.code = "ERR_INVALID_ARG_TYPE";
+    return e;
+  };
   const ts = createTransformStream((chunk: any) => {
     try {
-      if (!isBufferSource(chunk)) throw new $TypeError("The provided value is not of type '(ArrayBuffer or ArrayBufferView)'");
+      if (!isBufferSource(chunk)) throw invalid();
       if (done) throw new $TypeError("Junk found after end of compressed data.");
-      const out = nativeResult(native.zPush(h, bytesCopy(chunk), false));
-      if (out.length > 0) transformStreamDefaultControllerEnqueue(ts.controller, out);
-      return resolvedWith(undefined);
+      const input = bytesCopy(chunk);
+      return emit(coder(input, false), input.length);
     } catch (e) {
       done = true;
       return rejectedWith(e);
     }
   }, () => {
     try {
-      const out = nativeResult(native.zPush(h, new $Uint8Array(0), true));
-      if (out.length > 0) transformStreamDefaultControllerEnqueue(ts.controller, out);
-      return resolvedWith(undefined);
+      return emit(coder(new $Uint8Array(0), true), 0);
     } catch (e) {
       return rejectedWith(e);
     }
-  });
+  }, undefined, 1);
   encodeStreamSlot.set(self, { ts });
 }
 
 class CompressionStream {
-  constructor(format: any) {
+  constructor(format: any, options: any = undefined) {
     if (arguments.length === 0) throw new $TypeError("Failed to construct 'CompressionStream': 1 argument required, but only 0 present.");
-    compressionStream(this, format, true, "CompressionStream");
+    compressionStream(this, format, options, true, "CompressionStream");
   }
 }
 genericTransformAccessors(CompressionStream, "CompressionStream");
@@ -391,9 +712,9 @@ idlEnumerable(CompressionStream);
 setToStringTag(CompressionStream, "CompressionStream");
 
 class DecompressionStream {
-  constructor(format: any) {
+  constructor(format: any, options: any = undefined) {
     if (arguments.length === 0) throw new $TypeError("Failed to construct 'DecompressionStream': 1 argument required, but only 0 present.");
-    compressionStream(this, format, false, "DecompressionStream");
+    compressionStream(this, format, options, false, "DecompressionStream");
   }
 }
 genericTransformAccessors(DecompressionStream, "DecompressionStream");

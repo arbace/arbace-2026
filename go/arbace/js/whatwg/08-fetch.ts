@@ -243,7 +243,7 @@ function consumeBody(b: any, what: string): any {
     return resolvedWith(b.bytes.slice());
   }
   if (isReadableStreamLocked(b.stream)) return rejectedWith(new $TypeError("ReadableStream is locked"));
-  return readAllBytes(b.stream);
+  return readAllBytes(b.stream, bunSpelling && what === "text");
 }
 
 function cloneBody(b: any): any {
@@ -286,7 +286,7 @@ function bodyMixin(C: any, name: string, slot: WeakMap<object, any>) {
       return consume(this, "json", (b) => JSON.parse(utf8Decode(b)));
     },
     text() {
-      return consume(this, "text", (b) => utf8Decode(b));
+      return consume(this, "text", (b) => (typeof b === "string" ? b : utf8Decode(b)));
     },
   };
   for (const k of Object.keys(methods)) {
@@ -465,6 +465,33 @@ class FormData {
 $defineProperty(FormData.prototype, $Symbol.iterator, { value: FormData.prototype.entries, writable: true, configurable: true });
 idlEnumerable(FormData);
 setToStringTag(FormData, "FormData");
+
+// Bun's FormData extensions (the Bun host's alone; JS10.16, streams.test.js' readableStreamToFormData rows): toJSON, an object
+// of the entries (a repeated name an array of its values), and FormData.from(data, boundary), data a string, a Blob or a buffer
+// source parsed as multipart/form-data with that boundary (none: URL-encoded)
+if (bunSpelling) {
+  $defineProperty(FormData.prototype, "toJSON", {
+    value: function toJSON(this: any) {
+      const out: any = {};
+      for (const [k, v] of formDataOf(this).list) {
+        if (!Object.prototype.hasOwnProperty.call(out, k)) out[k] = v;
+        else if (Array.isArray(out[k])) out[k].push(v);
+        else out[k] = [out[k], v];
+      }
+      return out;
+    },
+    writable: true, configurable: true,
+  });
+  $defineProperty(FormData, "from", {
+    value: function from(data: any, boundary: any = undefined) {
+      const bytes = typeof data === "string" ? utf8Encode(data) : isBlob(data) ? blobBytes(data) : isBufferSource(data) ? bytesCopy(data) : utf8Encode(toUSVString(data));
+      if (boundary === undefined || boundary === null) return parseFormData(bytes, "application/x-www-form-urlencoded");
+      const b = isBufferSource(boundary) ? utf8Decode(bytesCopy(boundary)) : toUSVString(boundary);
+      return parseFormData(bytes, "multipart/form-data; boundary=" + b);
+    },
+    writable: true, configurable: true,
+  });
+}
 
 // ---- Response
 
@@ -811,3 +838,16 @@ exported("Response", Response);
 exported("FormData", FormData);
 exported("fetch", fetch);
 exported("$fetch", fetchSeam);
+
+// HTMLRewriter, parked (the survey's §10.2, doc/js/SPEC.md §17.3): the Bun host's global refuses by name when constructed,
+// as the layer refuses every parked API (JS10.16)
+if (bunSpelling) {
+  class HTMLRewriter {
+    constructor() {
+      const e: any = new Error("Arbace's Bun layer does not provide HTMLRewriter (parked: survey §10.2)");
+      e.code = "ERR_BUILTIN_NOT_PROVIDED";
+      throw e;
+    }
+  }
+  exported("HTMLRewriter", HTMLRewriter);
+}

@@ -9,6 +9,11 @@ import EventEmitter from "node:events";
 import { Buffer } from "node:buffer";
 import { StringDecoder } from "node:string_decoder";
 import { argType, nodeError, nextTick, AbortError, validateFunction } from "arbace:layer/internal/errors";
+import web from "arbace:native/web";
+
+// a WHATWG ReadableStream's state (JS10.16: isReadable, isErrored and isDisturbed report it as Node does)
+const webStreamState = web.get("$readableStreamState");
+const webStreamWatch = web.get("$readableStreamWatch");
 
 const kDestroyed = Symbol("destroyed");
 
@@ -862,6 +867,8 @@ for (const [name, get] of Object.entries({
 };
 
 (Readable as any).isDisturbed = function (s: any) {
+  const w = webStreamState(s);
+  if (w) return w.disturbed;
   return !!(s?._readableState?.dataEmitted || s?._readableState?.endEmitted || s?.destroyed);
 };
 (Readable as any).ReadableState = ReadableState;
@@ -1545,6 +1552,11 @@ function eos(stream: any, options: any, callback: any): () => void {
     called = true;
     callback.call(stream, err);
   };
+  if (webStreamState(stream)) {
+    // a WHATWG ReadableStream: finished when it closes, failed with its error (JS10.16)
+    webStreamWatch(stream, (err?: any) => cb(err));
+    return () => {};
+  }
   const rs = stream._readableState, ws = stream._writableState;
   const readable = options.readable ?? (isReadableStream(stream) && rs?.readable !== false);
   const writable = options.writable ?? (isWritableStream(stream) && ws?.writable !== false);
@@ -1688,6 +1700,8 @@ export function addAbortSignal(signal: any, stream: any): any {
 }
 
 export function isReadable(s: any): boolean | null {
+  const w = webStreamState(s);
+  if (w) return w.state === "readable";
   if (!s || !s._readableState) return null;
   return s.readable;
 }
@@ -1696,6 +1710,8 @@ export function isWritable(s: any): boolean | null {
   return s.writable;
 }
 export function isErrored(s: any): boolean {
+  const w = webStreamState(s);
+  if (w) return w.state === "errored";
   return !!(s?._readableState?.errored || s?._writableState?.errored);
 }
 export function isDisturbed(s: any): boolean {

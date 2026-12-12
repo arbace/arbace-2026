@@ -180,9 +180,27 @@ export async function readableStreamToArrayBuffer(stream: any): Promise<ArrayBuf
   return (await allBytes(stream)).buffer as ArrayBuffer;
 }
 
+// the text of a stream's chunks as Bun gives it: the byte runs decoded by one UTF-8 decoder (its BOM at the start alone),
+// each string chunk kept as it is but one leading U+FEFF (JS10.16)
+async function allText(stream: any): Promise<string> {
+  const chunks = await readableStreamToArray(stream);
+  const dec = new TextDecoder();
+  let out = "";
+  for (const c of chunks) {
+    if (typeof c === "string") {
+      out += c.charCodeAt(0) === 0xfeff ? c.slice(1) : c;
+      continue;
+    }
+    const u = bytesOf(c);
+    if (u === undefined) throw new TypeError("ReadableStream chunk is not a string, ArrayBuffer, or ArrayBufferView");
+    out += dec.decode(u, { stream: true });
+  }
+  return out + dec.decode();
+}
+
 export async function readableStreamToText(stream: any): Promise<string> {
   needStream(stream);
-  return new TextDecoder().decode(await allBytes(stream));
+  return allText(stream);
 }
 
 export async function readableStreamToJSON(stream: any): Promise<any> {
