@@ -28,3 +28,13 @@ scripts and `fetch` need HTTP).
 7. Click **browser** to come back; note that the page is as in step 1.
 
 The panel (the toggle, top right) runs the browser's engine: use it only with **browser**.
+
+## The guestbook (JS11.3, doc/js/SPEC.md §17.2; by hand, as above)
+
+On the VM: `bin/jsi program --bun test/js/bun-apps/guestbook`, `mkdir -p .tmp/guestbook-data`, then
+`.tmp/jsi/programs/guestbook/guestbook --mount /data=$PWD/.tmp/guestbook-data --env PORT=8081` (loopback only; forward it,
+`ssh -L 8081:127.0.0.1:8081 HOST`). In Chrome, then Safari, open `http://localhost:8081/guestbook.html`: the scene draws in
+the frame on the left (engine **browser**: the guestbook serves the page build's recorded files, not `engine/jsi.wasm`), the
+panel on the right lists the entries; sign it twice (one with an empty name: the panel shows the 400's message), stop the
+program (Ctrl-C), start it again and reload: the entries are still there. Note in `test/js/mac/engine-results.edn` a map
+`{:browser ... :app :guestbook ...}`: draws, signed, kept after the restart, any console error.

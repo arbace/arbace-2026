@@ -11,3 +11,11 @@ _control/bad-js-built bad-js build
 _check/modules-built modules build
 _control/script-missing-shape script missing-shape
 _control/modules-missing-shape modules missing-shape
+# JS11.3: the Bun programs' modes (subject a program of test/js/bun-apps/, bin/lib/jsi/program-bun.bash): bun-page-byte (the
+# first start with the page's files, one byte of app/main.js changed, mounted over /app/public), bun-fresh-db (the second start
+# on a new database directory), bun-external (the app's fetch of a host beyond the loopback, judged as if the network were open;
+# held only when the sandbox refused it, ERR_ACCESS_DENIED), bun-missing-shape (built without shapes: the AOT rule fails it).
+_control/guestbook-page-byte guestbook bun-page-byte
+_control/guestbook-fresh-db guestbook bun-fresh-db
+_control/guestbook-net-off guestbook bun-external
+_control/guestbook-missing-shape guestbook bun-missing-shape

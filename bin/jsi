@@ -125,7 +125,8 @@ case $verb in
         . "$root/bin/lib/jsi/wasm.bash"; jsi_wasm_main "$@" ;;
   bun) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/bun.bash"; bun_main "$@" ;;
   program) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"
-             . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/aot.bash"; . "$root/bin/lib/jsi/program.bash"; jsi_program_main "$@" ;;
+             . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/aot.bash"; . "$root/bin/lib/jsi/program.bash"; . "$root/bin/lib/jsi/bun.bash"
+             . "$root/bin/lib/jsi/program-bun.bash"; jsi_program_main "$@" ;;
   ucd) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/ucd.bash" "$@" ;;
   ""|-h|--help|help) usage; exit 2 ;;
   *) echo "jsi: unknown verb $verb" >&2; usage >&2; exit 2 ;;
