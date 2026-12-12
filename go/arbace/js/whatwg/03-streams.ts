@@ -1653,7 +1653,7 @@ $defineProperty(rsIteratorProto, "return", {
 });
 $defineProperty(rsIteratorProto, $Symbol.toStringTag, { value: "ReadableStream AsyncIterator", configurable: true });
 
-function readableStreamFromIterable(asyncIterable: any): any {
+function readableStreamFromIterable(asyncIterable: any, asBytes = false): any {
   let method = asyncIterable == null ? undefined : asyncIterable[$Symbol.asyncIterator];
   let sync = false;
   if (method === undefined || method === null) {
@@ -1682,6 +1682,9 @@ function readableStreamFromIterable(asyncIterable: any): any {
     return then(p, (res: any) => {
       if (!isObject(res)) throw new $TypeError("The iterator result is not an object");
       if (res.done) readableStreamDefaultControllerClose(s.controller);
+      // asBytes (a Bun body of an async iterable, JS10.16): a string yielded as its UTF-8, a buffer source as a Uint8Array
+      else if (asBytes && typeof res.value === "string") readableStreamDefaultControllerEnqueue(s.controller, utf8Encode(res.value));
+      else if (asBytes && isBufferSource(res.value) && !(res.value instanceof $Uint8Array)) readableStreamDefaultControllerEnqueue(s.controller, bytesCopy(res.value));
       else readableStreamDefaultControllerEnqueue(s.controller, res.value);
     });
   };
@@ -2798,7 +2801,8 @@ if (host.bun) {
       if (r.stream === undefined) return rejectedWith(new $TypeError("The reader is released"));
       const c = cap();
       readableStreamDefaultReaderRead(r, {
-        chunk: (v: any) => {
+        // the drain a microtask later: what the same pull enqueued after the chunk that fulfilled the read comes along
+        chunk: (v: any) => then(resolvedWith(undefined), () => {
           const out = [v];
           let more = true;
           while (more && r.stream !== undefined && r.stream.controller.queue !== undefined && r.stream.controller.queue.length > 0) {
@@ -2809,7 +2813,7 @@ if (host.bun) {
             });
           }
           c.resolve({ done: false, value: out, size: out.length });
-        },
+        }),
         close: () => c.resolve({ done: true, value: [], size: 0 }),
         error: (e: any) => c.reject(e),
       });

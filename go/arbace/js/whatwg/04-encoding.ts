@@ -686,6 +686,21 @@ function compressionStream(self: any, format: any, options: any, compress: boole
       if (!isBufferSource(chunk)) throw invalid();
       if (done) throw new $TypeError("Junk found after end of compressed data.");
       const input = bytesCopy(chunk);
+      // a chunk over 128 KiB is coded after the event loop turns (JS10.16, Bun's off-thread codec: the thread is not blocked;
+      // two of the host's immediates, so that one queued beside the write runs first)
+      const si = (host.global as any).setImmediate;
+      if (input.length > 131072 && typeof si === "function") {
+        const p = newPromise();
+        si(() => si(() => {
+          try {
+            p.resolve(emit(coder(input, false), input.length));
+          } catch (e) {
+            done = true;
+            p.reject(e);
+          }
+        }));
+        return p.promise;
+      }
       return emit(coder(input, false), input.length);
     } catch (e) {
       done = true;

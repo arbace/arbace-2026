@@ -228,7 +228,7 @@ function extractBody(init: any, keepalive = false): [any, string | null] {
   }
   // an async iterable (Bun's extension: a body of an async generator)
   if (isObject(init) && typeof init[$Symbol.asyncIterator] === "function") {
-    return [bodyFromStream(readableStreamFromIterable(init)), null];
+    return [bodyFromStream(readableStreamFromIterable(init, true)), null];
   }
   return [bodyFromBytes(utf8Encode(toUSVString(init))), textPlainType];
 }

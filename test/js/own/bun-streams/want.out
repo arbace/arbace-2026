@@ -24,3 +24,5 @@ closed: false false true ReadableStream { locked: true, state: 'closed', support
 errored: false true boom
 writable: WritableStream { locked: false, state: 'writable' }
 HTMLRewriter: Error: Arbace's Bun layer does not provide HTMLRewriter (parked: survey §10.2)
+gzip members: hello world
+generator body: true a

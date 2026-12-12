@@ -113,3 +113,13 @@ console.log("writable:", inspect(new WritableStream()));
 
 // HTMLRewriter is parked
 console.log("HTMLRewriter:", err(() => new (globalThis as any).HTMLRewriter()));
+
+// gzip's concatenated members are one stream; an async generator's strings reach a body's reader as bytes
+console.log("gzip members:", await text(source([Buffer.concat([zlib.gzipSync("hello "), zlib.gzipSync("world")])]).pipeThrough(new DecompressionStream("gzip"))));
+const gen = async function* () {
+  yield "a";
+  yield "b";
+};
+const gr = new Response(gen() as any).body!.getReader();
+const g1 = await gr.read();
+console.log("generator body:", g1.value instanceof Uint8Array, new TextDecoder().decode(g1.value));
