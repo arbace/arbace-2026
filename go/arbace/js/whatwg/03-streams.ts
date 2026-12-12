@@ -168,7 +168,7 @@ class ReadableStream {
       if (st.size !== undefined) throw new $RangeError("The strategy for a byte stream cannot have a size function");
       setUpReadableByteStreamControllerFromUnderlyingSource(s, src, extractHighWaterMark(st, 0));
     } else if (type !== undefined && host.bun && toDOMString(type) === "direct") {
-      setUpDirectStream(s, src);
+      setUpDirectStream(s, src, extractHighWaterMark(st, directDefaultHWM));
     } else if (type !== undefined) {
       throw new $TypeError("Failed to construct 'ReadableStream': Invalid type is specified");
     } else {
@@ -735,8 +735,39 @@ function setUpReadableStreamDefaultControllerFromUnderlyingSource(s: any, src: a
 
 const directSlot = new WeakMap<object, any>();
 
-function setUpDirectStream(s: any, src: any) {
-  const d: any = { src, pull: getMethod(src, "pull"), mode: "", ended: false, writes: 0, wake: null, c: null, pending: [] as Uint8Array[], scheduled: false };
+// JS11.4d, the backpressure of a reader (Bun's docs/runtime/streams.mdx, "Direct ReadableStream", and its tests' contract): the
+// bytes written that no read has taken are held, at most a high water mark (the strategy's, in bytes, 64 KiB by default) before
+// write() parks: once they reach it, write() returns a promise (the same for every write until a read takes them, and flush(true)
+// returns it too) that resolves with the bytes written since it armed when a read drains them, or with false when the stream is
+// canceled. A read takes everything held as one chunk: at once when it finds bytes held, else at the end of the tick of the
+// writes (or at flush()). The end queues what is held behind it. A destination taking the whole body never parks a write.
+// Read through a reader, the source's pull runs at the read (the stream starts at once), and again for a later read only once
+// it settled and a delivery answered the read it was called for. The source's methods are read once, at construction; cancel
+// after the end (the source saw close) does not reach the source's cancel. write() refuses null and undefined
+// (ERR_STREAM_NULL_VALUES) and what is neither a string nor a buffer source (ERR_INVALID_ARG_TYPE), as a native sink does.
+const directDefaultHWM = 64 * 1024;
+
+function directChunkError(chunk: any): any {
+  let e: any;
+  if (chunk === null || chunk === undefined) {
+    e = new $TypeError("May not write null values to stream");
+    e.code = "ERR_STREAM_NULL_VALUES";
+  } else {
+    e = new $TypeError("The \"chunk\" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received " +
+      (typeof chunk === "object" ? "an instance of " + ((chunk.constructor && chunk.constructor.name) || "Object") : "type " + typeof chunk + " (" + $String(chunk) + ")"));
+    e.code = "ERR_INVALID_ARG_TYPE";
+  }
+  return e;
+}
+
+function setUpDirectStream(s: any, src: any, hwm: number) {
+  const pullM = getMethod(src, "pull");
+  const cancelM = getMethod(src, "cancel");
+  const closeM = getMethod(src, "close");
+  const d: any = {
+    src, pull: pullM, mode: "", ended: false, writes: 0, wake: null, c: null, pending: [] as Uint8Array[], pendingBytes: 0,
+    scheduled: false, hwm: hwm, park: null, parkBytes: 0, pullBusy: false, answered: true, inPull: false,
+  };
   const wakeUp = () => {
     if (d.wake !== null) {
       const w = d.wake;
@@ -744,20 +775,37 @@ function setUpDirectStream(s: any, src: any) {
       w.resolve();
     }
   };
-  // the writes of a tick reach the reader as one chunk (JS10.16): at the end of the tick, at flush() and before the end
+  const unpark = (v: any) => {
+    if (d.park !== null) {
+      const p = d.park;
+      d.park = null;
+      p.resolve(v);
+    }
+  };
+  // what is held, as one chunk into the controller's queue (to a waiting read, or behind the end)
+  const enqueueHeld = () => {
+    const parts = d.pending;
+    d.pending = [];
+    d.pendingBytes = 0;
+    if (readableStreamDefaultControllerCanCloseOrEnqueue(d.c)) readableStreamDefaultControllerEnqueue(d.c, parts.length === 1 ? parts[0] : concatBytes(parts));
+  };
+  // a delivery: what is held to a waiting read (to the queue at once for a destination taking the whole body)
   const flushPending = () => {
     d.scheduled = false;
     if (d.pending.length === 0) return;
-    const parts = d.pending;
-    d.pending = [];
-    if (readableStreamDefaultControllerCanCloseOrEnqueue(d.c)) readableStreamDefaultControllerEnqueue(d.c, parts.length === 1 ? parts[0] : concatBytes(parts));
+    if (d.mode !== "whole" && readableStreamGetNumReadRequests(s) === 0) return;
+    enqueueHeld();
+    d.answered = true;
+    unpark(d.parkBytes);
     wakeUp();
   };
   const finish = (failed: boolean, e: any) => {
     if (d.ended) return;
-    if (!failed) flushPending();
-    else d.pending = [];
     d.ended = true;
+    if (!failed && d.pending.length > 0) enqueueHeld();
+    d.pending = [];
+    d.pendingBytes = 0;
+    unpark(failed ? false : d.parkBytes);
     if (readableStreamDefaultControllerCanCloseOrEnqueue(d.c)) {
       if (failed) readableStreamDefaultControllerError(d.c, e);
       else readableStreamDefaultControllerClose(d.c);
@@ -770,10 +818,9 @@ function setUpDirectStream(s: any, src: any) {
   const closeHook = () => {
     if (hooked || d.ended) return;
     hooked = true;
-    const h = getMethod(src, "close");
-    if (h === undefined) return;
+    if (closeM === undefined) return;
     try {
-      $apply(h, src, []);
+      $apply(closeM, src, []);
     } catch (e) {
       // inside pull it fails the pull (the stream errors); outside, the stream still closes and the closer gets it
       if (d.inPull) finish(true, e);
@@ -783,22 +830,37 @@ function setUpDirectStream(s: any, src: any) {
   };
   const ctl = {
     write(chunk: any) {
+      let u: Uint8Array;
+      if (typeof chunk === "string") u = utf8Encode(chunk);
+      else if (isBufferSource(chunk)) u = bytesCopy(chunk);
+      else throw directChunkError(chunk);
       if (d.ended || !readableStreamDefaultControllerCanCloseOrEnqueue(d.c)) return 0;
-      const u = typeof chunk === "string" ? utf8Encode(chunk) : isBufferSource(chunk) ? bytesCopy(chunk) : utf8Encode($String(chunk));
       d.writes++;
       if (u.length > 0) {
         d.pending.push(u);
+        d.pendingBytes += u.length;
         if (faults.has("direct-per-write")) flushPending();
         if (!d.scheduled) {
           d.scheduled = true;
           queueTask(flushPending);
         }
       }
+      if (d.mode === "whole" || faults.has("direct-no-park")) return u.length;
+      if (d.park !== null) {
+        d.parkBytes += u.length;
+        return d.park.promise;
+      }
+      if (d.pendingBytes > 0 && d.pendingBytes >= d.hwm) {
+        d.park = cap();
+        d.parkBytes = u.length;
+        return d.park.promise;
+      }
       return u.length;
     },
-    flush(_wait: any = undefined) {
+    flush(wait: any = undefined) {
       if (d.ended) return undefined;
       flushPending();
+      if (wait === true) return d.park !== null ? d.park.promise : undefined;
       return 0;
     },
     error(e: any = undefined) {
@@ -815,7 +877,9 @@ function setUpDirectStream(s: any, src: any) {
       finish(arguments.length > 0 && error !== undefined, error);
     },
     get desiredSize() {
-      return d.ended ? 0 : readableStreamDefaultControllerGetDesiredSize(d.c);
+      if (d.ended) return 0;
+      if (d.mode === "whole") return readableStreamDefaultControllerGetDesiredSize(d.c);
+      return d.hwm - d.pendingBytes;
     },
   };
   d.ctl = ctl;
@@ -824,7 +888,26 @@ function setUpDirectStream(s: any, src: any) {
     if (d.wake === null) d.wake = cap();
     return d.wake.promise;
   };
-  const cancel = getMethod(src, "cancel");
+  // the source's pull, called for a read; called again when it settles if a delivery answered its read and another waits
+  const callSource = () => {
+    d.pullBusy = true;
+    d.answered = false;
+    let p: any;
+    d.inPull = true;
+    try {
+      p = promiseCall(d.pull, src, [ctl]);
+    } finally {
+      d.inPull = false;
+    }
+    upon(p, () => {
+      d.pullBusy = false;
+      flushPending();
+      if (!d.ended && d.answered && d.pending.length === 0 && readableStreamGetNumReadRequests(s) > 0) callSource();
+    }, (e: any) => {
+      d.pullBusy = false;
+      finish(true, e);
+    });
+  };
   const c = newDefaultControllerRecord();
   d.c = c;
   directSlot.set(s, d);
@@ -833,25 +916,26 @@ function setUpDirectStream(s: any, src: any) {
       if (d.ended) return resolvedWith(undefined);
       if (d.mode === "whole") return waitWake();
       d.mode = "reader";
-      const n = d.writes;
-      d.inPull = true;
-      let p: any;
-      try {
-        p = promiseCall(d.pull, src, [ctl]);
-      } finally {
-        d.inPull = false;
-      }
-      return then(p, () => {
+      if (d.pending.length > 0) {
         flushPending();
-        return d.writes === n ? waitWake() : undefined;
-      });
+        return resolvedWith(undefined);
+      }
+      if (d.pullBusy || !d.answered || d.pull === undefined) return waitWake();
+      callSource();
+      return d.ended || d.answered ? resolvedWith(undefined) : waitWake();
     },
     (r: any) => {
+      const sawEnd = d.ended;
       d.ended = true;
       d.pending = [];
+      d.pendingBytes = 0;
+      unpark(false);
       wakeUp();
-      return promiseCall(cancel, src, [r]);
+      if (sawEnd) return resolvedWith(undefined);
+      return promiseCall(cancelM, src, [r]);
     }, 0, () => 1);
+  // nothing to start: a read calls pull at once
+  c.started = true;
 }
 
 // directWhole: a direct stream (its record) taken whole by a destination: its pull called once (see above); other streams
@@ -1368,6 +1452,23 @@ function readableStreamTee(s: any, cloneForBranch2: boolean): any[] {
   return readableStreamDefaultTee(s, cloneForBranch2);
 }
 
+// teeStep: a step of a tee that reaches the next link of a chain (a read of its source, its close steps, its source's cancel) run
+// on the spot up to a depth, then a microtask later (JS11.4d): a chain of tees 50,000 deep closes, reads and cancels without
+// recursing through every link; the order of a short chain's steps is the standard's
+let teeDepth = 0;
+function teeStep(f: () => void) {
+  if (teeDepth >= 128 && !faults.has("tee-recursive")) {
+    queueTask(() => teeStep(f));
+    return;
+  }
+  teeDepth++;
+  try {
+    f();
+  } finally {
+    teeDepth--;
+  }
+}
+
 function readableStreamDefaultTee(s: any, cloneForBranch2: boolean): any[] {
   const reader = acquireReadableStreamDefaultReader(s);
   let reading = false, readAgain = false, canceled1 = false, canceled2 = false;
@@ -1379,7 +1480,7 @@ function readableStreamDefaultTee(s: any, cloneForBranch2: boolean): any[] {
       return resolvedWith(undefined);
     }
     reading = true;
-    readableStreamDefaultReaderRead(reader, {
+    teeStep(() => readableStreamDefaultReaderRead(reader, {
       chunk: (chunk: any) => {
         queueTask(() => {
           readAgain = false;
@@ -1403,26 +1504,28 @@ function readableStreamDefaultTee(s: any, cloneForBranch2: boolean): any[] {
       },
       close: () => {
         reading = false;
-        if (!canceled1) readableStreamDefaultControllerClose(branch1.controller);
-        if (!canceled2) readableStreamDefaultControllerClose(branch2.controller);
-        if (!canceled1 || !canceled2) cancelPromise.resolve(undefined);
+        teeStep(() => {
+          if (!canceled1) readableStreamDefaultControllerClose(branch1.controller);
+          if (!canceled2) readableStreamDefaultControllerClose(branch2.controller);
+          if (!canceled1 || !canceled2) cancelPromise.resolve(undefined);
+        });
       },
       error: () => {
         reading = false;
       },
-    });
+    }));
     return resolvedWith(undefined);
   };
   const cancel1 = (reason: any) => {
     canceled1 = true;
     reason1 = reason;
-    if (canceled2) cancelPromise.resolve(readableStreamCancel(s, [reason1, reason2]));
+    if (canceled2) teeStep(() => cancelPromise.resolve(readableStreamCancel(s, [reason1, reason2])));
     return cancelPromise.promise;
   };
   const cancel2 = (reason: any) => {
     canceled2 = true;
     reason2 = reason;
-    if (canceled1) cancelPromise.resolve(readableStreamCancel(s, [reason1, reason2]));
+    if (canceled1) teeStep(() => cancelPromise.resolve(readableStreamCancel(s, [reason1, reason2])));
     return cancelPromise.promise;
   };
   const start = () => undefined;
@@ -1481,11 +1584,13 @@ function readableByteStreamTee(s: any): any[] {
       },
       close: () => {
         reading = false;
-        if (!canceled1) readableByteStreamControllerClose(branch1.controller);
-        if (!canceled2) readableByteStreamControllerClose(branch2.controller);
-        if (branch1.controller.pendingPullIntos.length > 0) readableByteStreamControllerRespond(branch1.controller, 0);
-        if (branch2.controller.pendingPullIntos.length > 0) readableByteStreamControllerRespond(branch2.controller, 0);
-        if (!canceled1 || !canceled2) cancelPromise.resolve(undefined);
+        teeStep(() => {
+          if (!canceled1) readableByteStreamControllerClose(branch1.controller);
+          if (!canceled2) readableByteStreamControllerClose(branch2.controller);
+          if (branch1.controller.pendingPullIntos.length > 0) readableByteStreamControllerRespond(branch1.controller, 0);
+          if (branch2.controller.pendingPullIntos.length > 0) readableByteStreamControllerRespond(branch2.controller, 0);
+          if (!canceled1 || !canceled2) cancelPromise.resolve(undefined);
+        });
       },
       error: () => {
         reading = false;
@@ -1528,15 +1633,17 @@ function readableByteStreamTee(s: any): any[] {
       },
       close: (chunk: any) => {
         reading = false;
-        const byobCanceled = forBranch2 ? canceled2 : canceled1;
-        const otherCanceled = forBranch2 ? canceled1 : canceled2;
-        if (!byobCanceled) readableByteStreamControllerClose(byobBranch.controller);
-        if (!otherCanceled) readableByteStreamControllerClose(otherBranch.controller);
-        if (chunk !== undefined) {
-          if (!byobCanceled) readableByteStreamControllerRespondWithNewView(byobBranch.controller, chunk);
-          if (!otherCanceled && otherBranch.controller.pendingPullIntos.length > 0) readableByteStreamControllerRespond(otherBranch.controller, 0);
-        }
-        if (!byobCanceled || !otherCanceled) cancelPromise.resolve(undefined);
+        teeStep(() => {
+          const byobCanceled = forBranch2 ? canceled2 : canceled1;
+          const otherCanceled = forBranch2 ? canceled1 : canceled2;
+          if (!byobCanceled) readableByteStreamControllerClose(byobBranch.controller);
+          if (!otherCanceled) readableByteStreamControllerClose(otherBranch.controller);
+          if (chunk !== undefined) {
+            if (!byobCanceled) readableByteStreamControllerRespondWithNewView(byobBranch.controller, chunk);
+            if (!otherCanceled && otherBranch.controller.pendingPullIntos.length > 0) readableByteStreamControllerRespond(otherBranch.controller, 0);
+          }
+          if (!byobCanceled || !otherCanceled) cancelPromise.resolve(undefined);
+        });
       },
       error: () => {
         reading = false;
@@ -1550,8 +1657,8 @@ function readableByteStreamTee(s: any): any[] {
     }
     reading = true;
     const req = readableByteStreamControllerGetBYOBRequest(branch1.controller);
-    if (req === null) pullWithDefaultReader();
-    else pullWithBYOBReader(controllerSlot.get(req).view, false);
+    if (req === null) teeStep(pullWithDefaultReader);
+    else teeStep(() => pullWithBYOBReader(controllerSlot.get(req).view, false));
     return resolvedWith(undefined);
   };
   const pull2 = () => {
@@ -1561,20 +1668,20 @@ function readableByteStreamTee(s: any): any[] {
     }
     reading = true;
     const req = readableByteStreamControllerGetBYOBRequest(branch2.controller);
-    if (req === null) pullWithDefaultReader();
-    else pullWithBYOBReader(controllerSlot.get(req).view, true);
+    if (req === null) teeStep(pullWithDefaultReader);
+    else teeStep(() => pullWithBYOBReader(controllerSlot.get(req).view, true));
     return resolvedWith(undefined);
   };
   const cancel1 = (reason: any) => {
     canceled1 = true;
     reason1 = reason;
-    if (canceled2) cancelPromise.resolve(readableStreamCancel(s, [reason1, reason2]));
+    if (canceled2) teeStep(() => cancelPromise.resolve(readableStreamCancel(s, [reason1, reason2])));
     return cancelPromise.promise;
   };
   const cancel2 = (reason: any) => {
     canceled2 = true;
     reason2 = reason;
-    if (canceled1) cancelPromise.resolve(readableStreamCancel(s, [reason1, reason2]));
+    if (canceled1) teeStep(() => cancelPromise.resolve(readableStreamCancel(s, [reason1, reason2])));
     return cancelPromise.promise;
   };
   const start = () => undefined;

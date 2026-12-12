@@ -258,6 +258,86 @@ function mimeEssence(type: string | null): string {
   return (type || "").split(";")[0].trim().toLowerCase();
 }
 
+// textStream (Bun's, JS11.4d): the body as a stream of strings, decoded as text() decodes (UTF-8, a leading BOM dropped,
+// invalid sequences replaced, a split sequence joined), the body used and its stream locked at once and released at the end;
+// a chunk that is not a buffer source errors it and cancels the source. A chain of them reads, closes and cancels link by
+// link through teeStep, without recursing through the chain.
+function bodyTextStream(b: any): any {
+  if (bodyUsed(b)) throw new $TypeError("Body already used");
+  if (b !== null && b.stream !== null && isReadableStreamLocked(b.stream)) throw new $TypeError("ReadableStream is locked");
+  if (b === null) {
+    const empty = createReadableStream(() => undefined, () => resolvedWith(undefined), () => resolvedWith(undefined), 0);
+    readableStreamDefaultControllerClose(empty.controller);
+    return empty.obj;
+  }
+  const reader = acquireReadableStreamDefaultReader(bodyStream(b));
+  b.used = true;
+  let dec: any = null;
+  let out: any = null;
+  let done = false;
+  const end = () => {
+    if (done) return;
+    done = true;
+    readableStreamDefaultReaderRelease(reader);
+  };
+  const live = () => !done && readableStreamDefaultControllerCanCloseOrEnqueue(out.controller);
+  const pull = (): any => {
+    const p = cap();
+    const step = () => readableStreamDefaultReaderRead(reader, {
+      chunk: (chunk: any) => {
+        if (!live()) return p.resolve(undefined);
+        if (!isBufferSource(chunk)) {
+          const e = new $TypeError("The body's stream gave a chunk that is not a BufferSource");
+          readableStreamDefaultControllerError(out.controller, e);
+          const r = readableStreamReaderGenericCancel(reader, e);
+          end();
+          markHandled(r);
+          p.resolve(undefined);
+          return;
+        }
+        const u = (isArrayBuffer(chunk) ? isDetached(chunk) : isDetached(viewBuffer(chunk))) ? new $Uint8Array(0) : bytesCopy(chunk);
+        if (dec === null) dec = new TextDecoder();
+        const t = dec.decode(u, { stream: true });
+        if (t === "") {
+          teeStep(step);
+          return;
+        }
+        readableStreamDefaultControllerEnqueue(out.controller, t);
+        p.resolve(undefined);
+      },
+      close: () => teeStep(() => {
+        if (!live()) return p.resolve(undefined);
+        const t = dec === null ? "" : dec.decode();
+        if (t !== "") readableStreamDefaultControllerEnqueue(out.controller, t);
+        readableStreamDefaultControllerClose(out.controller);
+        end();
+        p.resolve(undefined);
+      }),
+      error: (e: any) => teeStep(() => {
+        if (!live()) return p.resolve(undefined);
+        readableStreamDefaultControllerError(out.controller, e);
+        end();
+        p.resolve(undefined);
+      }),
+    });
+    teeStep(step);
+    return p.promise;
+  };
+  const cancel = (reason: any) => {
+    const p = cap();
+    teeStep(() => {
+      if (done) return p.resolve(undefined);
+      done = true;
+      const r = readableStreamReaderGenericCancel(reader, reason);
+      readableStreamDefaultReaderRelease(reader);
+      p.resolve(r);
+    });
+    return p.promise;
+  };
+  out = createReadableStream(() => undefined, pull, cancel, 0);
+  return out.obj;
+}
+
 function bodyMixin(C: any, name: string, slot: WeakMap<object, any>) {
   const rec = (self: any) => {
     const r = slot.get(self);
@@ -291,6 +371,14 @@ function bodyMixin(C: any, name: string, slot: WeakMap<object, any>) {
   };
   for (const k of Object.keys(methods)) {
     $defineProperty(C.prototype, k, { value: methods[k], writable: true, enumerable: true, configurable: true });
+  }
+  if (bunSpelling) {
+    $defineProperty(C.prototype, "textStream", {
+      value: function textStream(this: any) {
+        return bodyTextStream(rec(this).body);
+      },
+      writable: true, enumerable: true, configurable: true,
+    });
   }
   $defineProperty(C.prototype, "body", {
     get(this: any) {
@@ -624,7 +712,9 @@ class Request {
   constructor(input: any, init: any = undefined) {
     if (arguments.length === 0) throw new $TypeError("Failed to construct 'Request': 1 argument required, but only 0 present.");
     // Bun's: a RequestInit holding its url as the input (new Request({ url, method, body, headers })), the init's members over it
+    let fromOne = false;
     if (bunSpelling && isObject(input) && !requestSlot.has(input) && !responseSlot.has(input) && typeof input.url === "string") {
+      fromOne = true;
       if (init !== undefined && init !== null && !isObject(init)) throw new $TypeError("Failed to construct 'Request': The provided value is not of type 'RequestInit'.");
       init = { ...input, ...(init || {}) };
       input = input.url;
@@ -685,7 +775,8 @@ class Request {
     if (o.headers !== undefined) fillHeaders(r.headers, o.headers);
     else r.headers.list = req.headers;
     const initBody = o.body;
-    if ((initBody !== undefined && initBody !== null || inputBody !== null) && (req.method === "GET" || req.method === "HEAD")) {
+    // Bun's Request of one object (JS11.4d): its body is taken whatever the method, as Bun takes it
+    if ((initBody !== undefined && initBody !== null || inputBody !== null) && (req.method === "GET" || req.method === "HEAD") && !fromOne) {
       throw new $TypeError("Failed to construct 'Request': Request with GET/HEAD method cannot have body.");
     }
     let body = inputBody;

@@ -162,3 +162,12 @@ _check/crypto-keys-self own/bun-crypto-keys self
 _control/crypto-kdf-argon2-swapped own/bun-crypto-kdf layer-replace node/crypto.ts ["argon2d",%20"argon2i",%20"argon2id"].indexOf ["argon2i",%20"argon2d",%20"argon2id"].indexOf
 _control/crypto-kdf-modp-k own/bun-crypto-kdf layer-replace node/crypto.ts modp14:%20[2048,%20124476] modp14:%20[2048,%20124477]
 _check/crypto-kdf-self own/bun-crypto-kdf self
+# JS11.4d (the direct stream's backpressure, deep tee chains, textStream, test/js/own/bun-streams-direct):
+# streams-direct-no-park, write() never parking (the WHATWG layer's fault direct-no-park: write returns a number at the high
+# water mark); streams-tee-recursive, a tee chain's steps on the spot at every depth (fault tee-recursive: the 3,000-deep
+# chain overflows the stack); streams-object-mode-encoding, an object-mode write given the default encoding (layer-replace in
+# node/stream.ts: the encoding reads utf8).
+_control/streams-direct-no-park own/bun-streams-direct fault direct-no-park
+_control/streams-tee-recursive own/bun-streams-direct fault tee-recursive
+_control/streams-object-mode-encoding own/bun-streams-direct layer-replace node/stream.ts if%20(!encoding)%20encoding%20=%20state.objectMode%20?%20undefined%20:%20state.defaultEncoding; if%20(!encoding)%20encoding%20=%20state.defaultEncoding;
+_check/streams-direct-self own/bun-streams-direct self

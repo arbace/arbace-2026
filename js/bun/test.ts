@@ -2017,17 +2017,49 @@ class TimeoutError extends Error {
 
 let stopCurrent = null; // fails the running callback (an uncaught error, a stall)
 
+// the zombie process killer (Bun's docs, docs/test, "Zombie process killer"; JS11.4d): the processes a test or hook spawned with
+// Bun.spawn and left running when it times out are killed, so they do not run on beside the tests after it
+let spawnedNow = null;
+{
+  const B = globalThis.Bun;
+  const d = B ? Object.getOwnPropertyDescriptor(B, "spawn") : undefined;
+  if (d && typeof d.value === "function" && d.configurable) {
+    const orig = d.value;
+    const wrapped = {
+      spawn(...a) {
+        const p = Reflect.apply(orig, this, a);
+        if (spawnedNow !== null) spawnedNow.push(p);
+        return p;
+      },
+    }.spawn;
+    Object.defineProperty(wrapped, "length", { value: orig.length, configurable: true });
+    Object.defineProperty(B, "spawn", { ...d, value: wrapped });
+  }
+}
+
+function killSpawned(list) {
+  for (const p of list) {
+    try {
+      if (p && p.exitCode === null && p.signalCode === null && !p.killed) p.kill();
+    } catch {}
+  }
+}
+
 // call runs fn (a test body or a hook) to its end: its returned promise, or its done callback when it takes one; bounded
 // by the timeout on the layer's clock (0 or Infinity: none); an error uncaught meanwhile fails it
 function call(fn, args, ms, what) {
   return new Promise((resolve, reject) => {
     let timer;
     let settled = false;
+    const spawned = [];
+    spawnedNow = spawned;
     const finish = (err, failed) => {
       if (settled) return;
       settled = true;
       if (timer !== undefined) runnerClearTimeout(timer);
       stopCurrent = null;
+      if (spawnedNow === spawned) spawnedNow = null;
+      if (err instanceof TimeoutError) killSpawned(spawned);
       if (failed) reject(err);
       else resolve();
     };

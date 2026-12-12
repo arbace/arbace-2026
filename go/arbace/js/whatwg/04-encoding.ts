@@ -667,7 +667,16 @@ function compressionStream(self: any, format: any, options: any, compress: boole
       transformStreamDefaultControllerEnqueue(ts.controller, out.subarray(off, end));
       off = end;
       if (off >= out.length) return undefined;
-      if (ts.backpressure) return then(ts.backpressureChangePromise.promise, next);
+      // parked on the readable's backpressure, or until it goes away (JS11.4d: a reader canceled while a flush is parked;
+      // the abandoned flush settles the writer's close and the cancel, which share it)
+      if (ts.backpressure) {
+        const w = newPromise();
+        upon(ts.backpressureChangePromise.promise, () => w.resolve(undefined));
+        const rs = ts.readable;
+        if (rs.state !== "readable") w.resolve(undefined);
+        else (rs.watchers ??= []).push(() => w.resolve(undefined));
+        return then(w.promise, next);
+      }
       return next();
     };
     try {
