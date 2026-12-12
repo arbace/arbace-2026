@@ -65,3 +65,16 @@ _control/io-file-erofs-write-succeeds io/file replace args /app=app:ro /app=app
 _control/io-hash-seed-truncated io/hash layer-replace bun/hash.ts BigInt.asUintN(64,%20s) BigInt.asUintN(32,%20s)
 _check/io-file-self io/file self
 _check/io-hash-self io/hash self
+# JS10.10 (JS10's exit: Arbace's Bun samples, test/js/bun-apps/{server,ledger,cli}): server-chunk-boundary-dropped, the notes
+# server's streamed body read by a fetch that keeps each chunk's CRLF; ledger-get-last, the ledger on a bun:sqlite whose get
+# returns the last row; cli-erofs-write-succeeds, fsum with /app mounted writable, so that its write to the read-only mount (EROFS
+# in the statement) succeeds. `classed`: the subject's row judged with a class of divergences-bun.edn naming it added: nothing
+# passing is classed (JS7.8's rule), so it must fail. Must fail.
+_control/server-chunk-boundary-dropped app/server fault drop-chunk-boundary
+_control/ledger-get-last app/ledger sqlite-fault get-last
+_control/cli-erofs-write-succeeds app/cli replace args /app=app:ro /app=app
+_control/server-classed app/server classed
+_control/proc-exit-classed proc/exit classed
+_check/server-self app/server self
+_check/ledger-self app/ledger self
+_check/cli-self app/cli self

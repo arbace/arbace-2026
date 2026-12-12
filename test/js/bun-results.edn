@@ -6,8 +6,11 @@
 ;; (verdict own)
 [
 ["app/cjs-esm" :pass ""]
+["app/cli" :pass ""]
 ["app/guestbook" :pass ""]
+["app/ledger" :pass ""]
 ["app/modgraph" :pass ""]
+["app/server" :pass ""]
 ["app/ts-paths" :pass ""]
 ["io/file" :pass ""]
 ["io/glob" :pass ""]

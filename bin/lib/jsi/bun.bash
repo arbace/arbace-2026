@@ -30,6 +30,12 @@
 #                                    statement whose FILE has FROM replaced by TO)
 #                                    JS10.5: also Bun's files, streams, Glob, hashers and utilities' samples, test/js/bun-io/NAME
 #                                    (rows io/NAME)
+#                                    JS10.10: the control mode classed (the subject's row judged with a class naming it added:
+#                                    nothing passing is classed, must fail)
+#   bun --check --essential [--work DIR]
+#                                    JS10.10: test/js/essential-bun.txt's rows alone (an ID a line; test/* the bun:test suite's
+#                                    rows) with the controls whose subject is one of them, each row held to its record's row;
+#                                    records nothing (work default .tmp/jsi/bun/essential)
 #   bun --go-test                    the HTTP engine's own Go tests (go/arbace/js/bun/http, JS10.7), the package printed alone
 #
 # The work (default .tmp/jsi/bun/check): runs/ID (out, err, status), rows.tsv, controls.tsv, results.edn. The build:
@@ -40,7 +46,7 @@ bun_dir=$root/.tmp/jsi/bun
 
 bun_exe() { echo "${JSI_BUN_EXE:-$bun_dir/bun}"; }
 
-bun_usage() { sed -n '7,32p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+bun_usage() { sed -n '7,38p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # bun_key: the SHA-256 of the driver's forms, js's (the Bun host among them, the page world's WebAssembly API not) and Go's
 # VERSION; and js/bun, the TypeScript the driver embeds: bun:test's (JS10.2) and the Node layer's (JS10.4)
@@ -106,6 +112,7 @@ bun_clean() { grep -m1 . "$1" | cut -c1-160 | tr '\t"\\' '  /'; }
 # them), judged against WANT-DIR's statement (default DIR's; another's for a control); a rows.tsv line
 bun_row() {
   local id=$1 d=$2 wd=${3:-$2} o st want
+  bun_listed "$id" || return 0
   shift 2; [ $# -gt 0 ] && shift
   o=$work/runs/$(echo "$id" | tr '/' '_'); rm -rf "$o"; mkdir -p "$o"
   [ -f "$d/args" ] || { printf '%s\tfail\tno args file\n' "$id"; return; }
@@ -133,6 +140,7 @@ bun_row() {
 # whose args have @scratch, a fresh empty directory of the run's (its writable mount), put in; judged by DIR's statement
 bun_sqlite_row() {
   local id=$1 d=$2 cp sc
+  bun_listed "$id" || return 0
   cp=$work/copies/$(echo "$id" | tr / _); sc=$work/scratch/$(echo "$id" | tr / _)
   rm -rf "$cp" "$sc"; mkdir -p "$(dirname "$cp")" "$sc"; cp -r "$d" "$cp"
   sed -i "s|@scratch|$sc|g" "$cp/args"
@@ -227,18 +235,51 @@ bun_tests_control() {
   bun_control "$cid" "$v"
 }
 
+# JS10.10: the essential subset (test/js/essential-bun.txt, bin/jsi bun --check --essential). bun_only is the list's file when
+# essential, else empty. bun_listed ID: every ID when not essential, a control's (_control/, _check/) always, else the list's IDs
+# and prefixes (a line ending in *)
+bun_only=
+bun_listed() {
+  [ -n "$bun_only" ] || return 0
+  case $1 in _control/*|_check/*) return 0 ;; esac
+  awk -v id="$1" '/^#/ || NF == 0 { next } $1 == id || ($1 ~ /\*$/ && index(id, substr($1, 1, length($1) - 1)) == 1) { f = 1 } END { exit !f }' "$bun_only"
+}
+
+# bun_essential_controls LIST CONTROLS: CONTROLS' lines whose subject LIST names (bun:test's tab-separated lines when LIST names
+# a test/ row)
+bun_essential_controls() {
+  local cid subj rest l
+  while IFS= read -r l; do
+    case $l in ''|'#'*) continue ;; esac
+    case $l in _control/test-*|_check/test-*) if grep -q '^test/' "$1"; then printf '%s\n' "$l"; fi; continue ;; esac
+    read -r cid subj rest <<< "$l"
+    if bun_listed "$subj"; then printf '%s\n' "$l"; fi
+  done < "$2"
+}
+
 bun_check() {
   local record=check work=$bun_dir/check d n cid subj mode a b c sd cp v
+  local essential= controls=$root/test/js/controls-bun.txt
   while [ $# -gt 0 ]; do
     case $1 in
       --record) record=record ;;
+      --essential) essential=1 ;;
       --work) work=$(realpath -m "$2"); shift ;;
       *) bun_usage ;;
     esac
     shift
   done
+  if [ -n "$essential" ]; then
+    [ "$record" = check ] || { echo "jsi bun: --essential does not record" >&2; return 2; }
+    [ "$work" != "$bun_dir/check" ] || work=$bun_dir/essential
+  fi
   bun_build
   rm -rf "$work"; mkdir -p "$work/runs"
+  if [ -n "$essential" ]; then
+    bun_only=$root/test/js/essential-bun.txt
+    record=essential
+    bun_essential_controls "$bun_only" "$controls" > "$work/controls.txt"; controls=$work/controls.txt
+  fi
   : > "$work/rows.tsv"; : > "$work/controls.tsv"
   for d in "$root"/test/js/bun-apps/*/; do
     n=$(basename "$d"); [ "$n" = tests ] && continue; bun_row "app/$n" "${d%/}" >> "$work/rows.tsv"
@@ -247,8 +288,10 @@ bun_check() {
     n=$(basename "$d"); bun_row "own/$n" "${d%/}" >> "$work/rows.tsv"
   done
   # bun:test's own suite (JS10.2)
+  if [ -z "$bun_only" ] || grep -q '^test/' "$bun_only"; then
   bun_tests_run "$root/test/js/bun-apps/tests" "$work/runs/tests"
   bun_tests_rows "$work/runs/tests/report" "$root/test/js/bun-apps/tests/want.report" >> "$work/rows.tsv"
+  fi
   for d in "$root"/test/js/bun-sqlite/*/; do
     n=$(basename "$d"); bun_sqlite_row "sqlite/$n" "${d%/}" >> "$work/rows.tsv"
   done
@@ -311,6 +354,7 @@ bun_check() {
           || { printf '%s\tBROKEN\t%s not found in %s\n' "$cid" "$b" "$a" >> "$work/controls.tsv"; continue; }
         if [ "$mode" = replace ]; then v=$(bun_row "$cid" "$cp" "$sd"); else v=$(bun_row "$cid" "$sd" "$sd" --layer "$cp"); fi ;;
       fault) v=$(bun_row "$cid" "$sd" "$sd" --fault "$a") ;;
+      classed) printf '%s\tclassed\t%s\n' "$cid" "$subj" >> "$work/controls.tsv"; continue ;;
       statement)
         cp=$work/copies/$(echo "$cid" | tr '/' '_'); rm -rf "$cp"; mkdir -p "$(dirname "$cp")"; cp -r "$sd" "$cp"
         [ -f "$cp/$a" ] || { printf '%s\tBROKEN\tno file %s\n' "$cid" "$a" >> "$work/controls.tsv"; continue; }
@@ -320,11 +364,17 @@ bun_check() {
       *) printf '%s\tBROKEN\tunknown mode %s\n' "$cid" "$mode" >> "$work/controls.tsv"; continue ;;
     esac
     bun_control "$cid" "$v" >> "$work/controls.tsv"
-  done < "$root/test/js/controls-bun.txt"
+  done < "$controls"
   # bun:test's controls (JS10.2): their lines tab-separated, the rows' IDs holding spaces
-  grep -P '^_(control|check)/test-' "$root/test/js/controls-bun.txt" | while IFS=$'\t' read -r cid mode a b c d; do
+  grep -P '^_(control|check)/test-' "$controls" | while IFS=$'\t' read -r cid mode a b c d; do
     bun_tests_control "$cid" "$mode" "$a" "$b" "$c" "$d"
   done >> "$work/controls.tsv"
+  # JS10.10: every ID the essential list names has a row
+  if [ -n "$bun_only" ]; then
+    awk '/^#/ || NF == 0 || $1 ~ /\*$/ { next } { print $1 }' "$bun_only" | while read -r n; do
+      grep -q "^$n	" "$work/rows.tsv" || printf '%s\tfail\tthe essential list names it; no such row\n' "$n" >> "$work/rows.tsv"
+    done
+  fi
   cd "$root"
   arbace_tool -m arbace.js.bun check "$work" test/js/bun-results.edn test/js/divergences-bun.edn "$record"
 }
