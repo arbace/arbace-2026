@@ -4309,3 +4309,33 @@ Left out:
 - update(str, "hex")'s low-byte rule (node:buffer's);
 - about 22 of Glob's edge cases: empty segments under `*/`, `**` inside a group with a slash, `**(a)`.
 
+
+**As built: JS10.10** (queue 663, 2026-12-12; js1010-1212 at c4664d762, merged 9713e3814). JS10's exit. Arbace's Bun samples pass
+by their statements, beside the earlier `cjs-esm`, `modgraph`, `ts-paths`, bun:test's own suite `tests` and the guestbook. The
+three new ones are Arbace's own TypeScript, written from Bun's documented API:
+- `test/js/bun-apps/server`, a notes service: `Bun.serve`'s routes (static, per method, parameters, the fetch fallback, the error
+  handler), a ReadableStream body streamed chunked, a WebSocket echo, the server's fetch of itself over the loopback, and stop.
+- `test/js/bun-apps/ledger`, a double-entry ledger on `bun:sqlite` in a file on a writable mount: migrations counted by
+  `user_version`, transfers in transactions and a batch in savepoints, `as(Class)`, `iterate`, `values`, `safeIntegers`,
+  SQLiteError's codes, then the file reopened and opened read-only. The guestbook is a server with one table; the ledger is the
+  SQLite app.
+- `test/js/bun-apps/cli`, `fsum`, a manifest tool: argv, `Bun.Glob`, `Bun.file`/`Bun.write` over the mounts, `CryptoHasher`,
+  `Bun.hash`, `Bun.stdin`, statuses 0, 1 and 2, ENOENT and EROFS named, each command a child bun through `Bun.spawn`.
+
+The rows are `app/{server,ledger,cli}`. `test/js/bun-results.edn` holds 183 rows, all passing. No host change was needed. As JS7.8
+does for the page rows, nothing passing is classed: arbace.js.bun fails a check in which a class's `:ids` names a row that passes,
+and the control mode `classed` (a subject's row with a class naming it added) must fail. `test/js/controls-bun.txt` holds 45
+lines, all held:
+- the server's chunk boundary dropped;
+- the ledger's `get` returning the last row;
+- fsum's read-only mount made writable;
+- `server-classed` and `proc-exit-classed`;
+- the new samples' `_check` lines.
+
+The essential subset is `test/js/essential-bun.txt`, one row per family (app/server, proc/exit, node/buffer, serve/wire,
+web/streams, spawn/refusals, io/file, sqlite/basics) and `test/*`, bun:test's suite. `bin/jsi bun --check --essential` runs them
+with the controls whose subject the list names, each row held to its record's row: 114 rows, 22 controls. It records nothing.
+Measured for JS12's `jsi-bun` and `jsi-bun-full` with `GOMAXPROCS=4` (13:36-13:39 UTC, the host shared): the whole check takes
+32-56 s wall at 47 s CPU and 0.42 GB peak; the essential subset 4.3-4.4 s at 7 s CPU and 0.42 GB (`:mem-gib` 0.5 each, within the
+crops tier's 3 GiB). `js/bun/test`'s selected files are JS11.1's record (its "As built"). No key moved.
+
