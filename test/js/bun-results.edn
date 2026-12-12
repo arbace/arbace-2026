@@ -44,6 +44,7 @@
 ["own/bun-refusals" :pass ""]
 ["own/bun-runtime-leftovers" :pass ""]
 ["own/bun-sandbox" :pass ""]
+["own/bun-sqlite-functions" :pass ""]
 ["own/bun-streams" :pass ""]
 ["own/bun-toml" :pass ""]
 ["own/bun-utils" :pass ""]
