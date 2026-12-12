@@ -98,6 +98,9 @@ function pathOf(p: any, name = "path"): string {
     return p;
   }
   if (p instanceof Uint8Array) return bn.decode(p, "utf8");
+  // any other view, or an ArrayBuffer, as Bun's PathLike takes it: its bytes as UTF-8
+  if (ArrayBuffer.isView(p)) return bn.decode(new Uint8Array(p.buffer, p.byteOffset, p.byteLength), "utf8");
+  if (p instanceof ArrayBuffer) return bn.decode(new Uint8Array(p), "utf8");
   if (p instanceof String) return pathOf(p.valueOf(), name); // a String object, as Bun takes it (JS10.13)
   if (p && typeof p === "object" && typeof p.href === "string" && p.protocol !== undefined) {
     if (p.protocol !== "file:") throw nodeError(TypeError, "ERR_INVALID_URL_SCHEME", "The URL must be of scheme file");
@@ -305,6 +308,7 @@ export function fstatSync(fd: number, options?: any): any {
 }
 
 export function readFileSync(p: any, options?: any): any {
+  if (!isFd(p)) p = pathOf(p);
   const o = optionsOf(options, { flag: "r" });
   const enc = encodingOf(o.encoding);
   if (typeof o.flag !== "number") flagsOf(o.flag);
@@ -350,6 +354,8 @@ function writeAll(fd: number, b: Uint8Array): void {
 }
 
 export function writeFileSync(p: any, data: any, options?: any): void {
+  // the path is the caller's at the call: read before the options' getters can change its buffer
+  if (!isFd(p)) p = pathOf(p);
   const o = optionsOf(options, { encoding: "utf8", mode: 0o666, flag: "w" });
   const b = bytesOf(data, o.encoding);
   const fl = o.flag;
@@ -393,6 +399,7 @@ export function readdirSync(p: any, options?: any): any[] {
 }
 
 export function mkdirSync(p: any, options?: any): any {
+  p = pathOf(p);
   const o = typeof options === "number" || typeof options === "string" ? { mode: options } : options ?? {};
   if (o.recursive !== undefined && typeof o.recursive !== "boolean") {
     throw nodeError(TypeError, "ERR_INVALID_ARG_TYPE", 'The "recursive" property must be of type boolean, got ' + typeof o.recursive);
@@ -710,6 +717,13 @@ export function readSync(fd: number, buffer: any, offsetOrOptions?: any, length?
   }
   if (offset === undefined) offset = 0;
   else validateInteger(offset, "offset", 0);
+  if (length !== null && typeof length === "object") {
+    // an object's length is coerced (Bun's), which may detach the buffer: then the read is refused
+    length = Number(length);
+    if (buffer.buffer.detached) {
+      throw nodeError(TypeError, "ERR_INVALID_STATE", "Invalid state: the buffer was detached while the arguments were read");
+    }
+  }
   length ??= buffer.byteLength - offset;
   validateInteger(length, "length", 0);
   if (offset > buffer.byteLength) throw outOfRange("offset", ">= 0 && <= " + buffer.byteLength, offset);
@@ -732,12 +746,22 @@ function validateBuffers(buffers: any): void {
   for (const b of buffers) if (!ArrayBuffer.isView(b)) throw argType("buffers", "an instance of ArrayBufferView[]", buffers);
 }
 
+// viewsOf: the buffers array's elements, each read once (an element's getter runs once), validated
+function viewsOf(buffers: any): any[] {
+  if (!Array.isArray(buffers)) throw argType("buffers", "an instance of ArrayBufferView[]", buffers);
+  const list = Array.from(buffers);
+  validateBuffers(list);
+  return list;
+}
+
 export function writevSync(fd: number, buffers: any, position?: any): number {
   validFd(fd);
-  validateBuffers(buffers);
+  // every element read before any is written: one an element's getter detached meanwhile writes nothing
+  buffers = viewsOf(buffers);
   let pos = positionOf(position);
   let total = 0;
   for (const b of buffers) {
+    if (b.buffer.detached) continue;
     const u = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
     let off = 0;
     while (off < u.length) {
@@ -905,6 +929,20 @@ function later(f: () => void): void {
   g.setImmediate(f);
 }
 
+// held: the buffers (views or ArrayBuffers) an operation's native work holds until its result reaches the caller, pinned
+// (n.pin: rt's ArrayBuffer.Pin) from the call to then: Bun keeps them attached while the work is in flight (a transfer
+// copies them), released before the callback runs or the promise settles (JS11.4).
+function held(bufs: any[]): () => void {
+  const ab = bufs.filter((b) => ArrayBuffer.isView(b) || b instanceof ArrayBuffer);
+  for (const b of ab) n0.pin(b);
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    for (const b of ab) n0.unpin(b);
+  };
+}
+
 // The errors of argument validation are thrown by the call itself, as Node's are; the errors of the operation reach the callback.
 const syncCodes = new Set([
   "ERR_INVALID_ARG_TYPE", "ERR_INVALID_ARG_VALUE", "ERR_OUT_OF_RANGE", "ERR_MISSING_ARGS", "ERR_INVALID_URL_SCHEME",
@@ -918,23 +956,25 @@ function abortOf(options: any): any {
   return undefined;
 }
 
-function callbackForm(sync: (...a: any[]) => any, arity: number, map?: (r: any) => any[], cbName = "cb"): any {
+function callbackForm(sync: (...a: any[]) => any, arity: number, map?: (r: any) => any[], cbName = "cb", holdArg = -1): any {
   return function (...args: any[]) {
     let cb = args[args.length - 1];
     if (typeof cb !== "function") throw argType(cbName, "of type function", cb);
     args.pop();
     void arity;
     let r: any;
+    let release = () => {};
     try {
       const ab = abortOf(args[args.length - 1]);
       if (ab) throw ab;
       r = sync(...args);
+      if (holdArg >= 0) release = held([args[holdArg]]);
     } catch (e: any) {
       if (syncCodes.has(e?.code)) throw e;
       later(() => cb(e));
       return;
     }
-    later(() => (map ? cb(null, ...map(r)) : r === undefined ? cb(null) : cb(null, r)));
+    later(() => (release(), map ? cb(null, ...map(r)) : r === undefined ? cb(null) : cb(null, r)));
   };
 }
 
@@ -943,8 +983,8 @@ export const stat = callbackForm(statSync, 2);
 export const lstat = callbackForm(lstatSync, 2);
 export const fstat = callbackForm(fstatSync, 2);
 export const readFile = callbackForm(readFileSync, 2);
-export const writeFile = callbackForm(writeFileSync, 3);
-export const appendFile = callbackForm(appendFileSync, 3);
+export const writeFile = callbackForm(writeFileSync, 3, undefined, "cb", 1);
+export const appendFile = callbackForm(appendFileSync, 3, undefined, "cb", 1);
 export const readdir = callbackForm(readdirSync, 2);
 export const mkdir = callbackForm(mkdirSync, 2);
 export const rm = callbackForm(rmSync, 2);
@@ -1004,14 +1044,16 @@ export function read(fd: number, buffer: any, offset?: any, length?: any, positi
     args[2] = { offset: o.offset ?? 0, length: o.length ?? buf.byteLength - (o.offset ?? 0), position: o.position ?? null };
   }
   let k: number;
+  let release = () => {};
   try {
     k = (readSync as any)(...args);
+    release = held([buf]);
   } catch (e: any) {
     if (syncCodes.has(e?.code)) throw e;
     later(() => cb(e, 0, buf));
     return;
   }
-  later(() => cb(null, k, buf));
+  later(() => (release(), cb(null, k, buf)));
 }
 Object.defineProperty(read, promisifyCustom, {
   value: (...a: any[]) => new Promise((resolve, reject) => (read as any)(...a, (e: any, bytesRead: number, buffer: any) => (e ? reject(e) : resolve({ bytesRead, buffer })))),
@@ -1022,14 +1064,16 @@ export function write(fd: number, data: any, ...rest: any[]): void {
   const cb = rest.pop();
   validateFunction(cb, "cb");
   let k: number;
+  let release = () => {};
   try {
     k = writeSync(fd, data, ...rest);
+    release = held([data]);
   } catch (e: any) {
     if (syncCodes.has(e?.code)) throw e;
     later(() => cb(e, 0, data));
     return;
   }
-  later(() => cb(null, k, data));
+  later(() => (release(), cb(null, k, data)));
 }
 Object.defineProperty(write, promisifyCustom, {
   value: (...a: any[]) => new Promise((resolve, reject) => (write as any)(...a, (e: any, bytesWritten: number, buffer: any) => (e ? reject(e) : resolve({ bytesWritten, buffer })))),
@@ -1046,14 +1090,16 @@ function vectorForm(sync: (fd: number, buffers: any, position?: any) => number, 
     validateBuffers(buffers);
     validateFunction(cb, "cb");
     let k: number;
+    let release = () => {};
     try {
       k = sync(fd, buffers, position);
+      release = held([...buffers]);
     } catch (e: any) {
       if (e && e.syscall === "read" || e?.syscall === "write") e.syscall = name;
       later(() => cb(e, 0, buffers));
       return;
     }
-    later(() => cb(null, k, buffers));
+    later(() => (release(), cb(null, k, buffers)));
   };
 }
 export const readv = vectorForm(readvSync, "readv");
@@ -1287,7 +1333,16 @@ function promiseForm(sync: (...a: any[]) => any, takesSignal = false): any {
 }
 
 async function writeFilePromise(p: any, data: any, options: any, flag: string): Promise<void> {
-  const o = optionsOf(options, { encoding: "utf8", mode: 0o666, flag });
+  // a buffer path is held while the options are read (Bun keeps it attached), then read: the path at the call
+  const releasePath = held([p]);
+  let o: any;
+  try {
+    o = optionsOf(options, { encoding: "utf8", mode: 0o666, flag });
+    if (!(p instanceof FileHandle) && !isFd(p)) p = pathOf(p);
+  } finally {
+    releasePath();
+  }
+  options = o;
   const ab = abortOf(o);
   if (ab) throw ab;
   if (p instanceof FileHandle) return p.writeFile(data, o);
@@ -1300,10 +1355,15 @@ async function writeFilePromise(p: any, data: any, options: any, flag: string): 
     }
     return;
   }
-  await null;
-  const ab2 = abortOf(o);
-  if (ab2) throw ab2;
-  return flag === "a" ? appendFileSync(p, data, options) : writeFileSync(p, data, options);
+  const release = held([data]);
+  try {
+    await null;
+    const ab2 = abortOf(o);
+    if (ab2) throw ab2;
+    return flag === "a" ? appendFileSync(p, data, options) : writeFileSync(p, data, options);
+  } finally {
+    release();
+  }
 }
 
 // glob, globSync and promises.glob (JS10.13), as Node's documentation states them (fs.md): one pattern or an array of

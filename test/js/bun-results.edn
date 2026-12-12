@@ -56,6 +56,7 @@
 ["own/bun-nodefs" :pass ""]
 ["own/bun-nodeurl" :pass ""]
 ["own/bun-other" :pass ""]
+["own/bun-pin-date" :pass ""]
 ["own/bun-refusals" :pass ""]
 ["own/bun-resolve" :pass ""]
 ["own/bun-runtime-leftovers" :pass ""]

@@ -306,3 +306,8 @@ _check/modules-self own/bun-modules self
 _control/nodefs-link-into-mount own/bun-nodefs replace app/main.ts path.join("/app",%20"main.ts") path.join("/etc",%20"main.ts")
 # nodefs-readfile-flag, readFileSync's read-write flag a+ made r (the missing file then throws ENOENT). Must fail.
 _control/nodefs-readfile-flag own/bun-nodefs replace app/main.ts "a+",%20encoding: "r",%20encoding
+# JS11.4's engine slice (own/bun-pin-date): pin-date-unpinned, fs.ts's held made to pin nothing: the in-flight buffers detach;
+# pin-date-readsync-unchecked, readSync's detach check after the length's coercion removed: the read goes ahead: each must fail.
+_control/pin-date-unpinned own/bun-pin-date layer-replace node/fs.ts for%20(const%20b%20of%20ab)%20n0.pin(b); void%20ab;
+_control/pin-date-readsync-unchecked own/bun-pin-date layer-replace node/fs.ts if%20(buffer.buffer.detached)%20{ if%20(false)%20{
+_check/pin-date-self own/bun-pin-date self
