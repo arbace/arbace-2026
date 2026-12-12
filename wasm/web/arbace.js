@@ -1,7 +1,11 @@
+// Copyright 2018 The Go Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
 // arbace.js: Arbace's shim for the browser (doc/wasm/WEB.md; doc/wasm/WASM-SURVEY.md §9.2, WAS15 (a), WAS16 (a)).
 //
 // Part 1, the gojs imports and the Go class, is derived from Go's lib/wasm/wasm_exec.js at the pinned TamaGo go1.27.1
-// (/root/tamago-go/lib/wasm/wasm_exec.js, 575 lines; Copyright 2018 The Go Authors, BSD-3-Clause, LICENSE.md's Go section):
+// ($GOROOT/lib/wasm/wasm_exec.js, 575 lines; Copyright 2018 The Go Authors, BSD-3-Clause, LICENSE.md's Go section):
 // its 24 imports kept as they are (bin/wai js shim-check compares their names with Go's //go:wasmimport gojs directives, with
 // wasm_exec.js's and with wai's headless world's), its fs and process placeholders replaced by part 2. The other parts are
 // Arbace's own: 2 the file system (Node's callback API over memory, standard input from the page's input line), 3 the frame

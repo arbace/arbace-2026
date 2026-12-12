@@ -54,7 +54,7 @@ declare -A JSC_SPARSE=([test262]=""
 JSC_QJS_H1="h1:JODbahvmixwZDoF1kZs/9Rj6aHA2vAPP7HKiNDq//xo="
 JSC_QJS_PATH="modernc.org/ccorpus2@v1.6.0/assets/github.com/bellard/quickjs"
 JSC_QJS_FILES_SHA256=fbff7caace2f88fb752f1a061a7fc8d472c39377fcc1fc1e2751a20928eb5ccd
-JSC_ARBACE_JS_SHA256=d9452add2634c312a08b1d4d3dbfb4fb4709d4db91bc7da85af5b241f87fb9ed
+JSC_ARBACE_JS_SHA256=d431607ee1c3c77eb539f30f062232829c7940c0d0eb868d2cbf61c46e250636
 JSC_WASM_EXEC_SHA256=0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14
 # gpuweb (JS7.5): WebGPU's IDL, the <script type=idl> blocks of spec/index.bs with its includes, extracted by jscorp_gpuweb_idl
 JSC_GPUWEB_IDL_SHA256=4633dd1c848ebb7688e2a0b64969c08267a556fe8efca4f4f22316f4022e971c

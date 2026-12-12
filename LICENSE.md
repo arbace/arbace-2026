@@ -193,12 +193,17 @@ covers what.
   under Go's BSD 3-Clause License (text below); each file's notice kept. `go/arbace/repr/go/gccompile/compile.ae`'s
   `Compile` is `src/cmd/compile/main.go`'s `main` of the same tree, ported as forms (its notice kept): Copyright
   2015 The Go Authors, under Go's BSD 3-Clause License (text below).
-- `wasm/web/arbace.js`'s part 1 (the gojs imports and the `Go` class; doc/wasm/WEB.md; doc/wasm/WASM-SURVEY.md, "As built:
-  WA11, WA12 (begun)"): derived from TamaGo's go1.27.1 tree's `lib/wasm/wasm_exec.js` and `lib/wasm/wasm_exec_node.js`
-  (above: `VERSION` "go1.27.1"), Copyright 2018 and 2021 The Go Authors, under Go's BSD 3-Clause License (text below); the
-  notice is kept at the top of `arbace.js`. The rest of `arbace.js` and `wasm/web/index.html` are Arbace's own, under the
-  Eclipse Public License 1.0. (Until JS7.4, 2026-12-12, wai's headless world, `go/arbace/wai/gojs.ae` with `js*.ae`,
-  `gojsnode.ae` and `gojspage.ae`, was covered here too: deleted with wai's JavaScript world, doc/js/SPEC.md §16.2.)
+- `wasm/web/arbace.js`'s part 1 (the `Go` class, its memory helpers, value table and id pool, the 24 gojs imports and
+  `debug` in Go's order, `run`, `_resume` and `_makeFuncWrapper`; doc/wasm/WEB.md; doc/wasm/WASM-SURVEY.md, "As built:
+  WA11, WA12 (begun)"), with part 2's `enosys`, line-buffered `writeSync`, `constants` keys and `process` stub: derived
+  from TamaGo's go1.27.1 tree's `lib/wasm/wasm_exec.js` (above: `VERSION` "go1.27.1"), Copyright 2018 The Go Authors,
+  under Go's BSD 3-Clause License (text below); its notice is kept at the top of `arbace.js`
+  (doc/wasm/ARBACE-JS-PROVENANCE.md: the comparison, 2026-12-12). Nothing of `lib/wasm/wasm_exec_node.js` is in it: that
+  credit, with its year 2021, was `gojsnode.ae`'s, wai's port of Node's launcher, added beside `arbace.js` and deleted at
+  JS7.4. The rest of `arbace.js` (the file system and `process` over memory, the frame loop, the input ring, the WebGPU
+  bridge, the start) and `wasm/web/index.html` are Arbace's own, under the Eclipse Public License 1.0. (Until JS7.4,
+  2026-12-12, wai's headless world, `go/arbace/wai/gojs.ae` with `js*.ae`, `gojsnode.ae` and `gojspage.ae`, was covered
+  here too: deleted with wai's JavaScript world, doc/js/SPEC.md §16.2.)
 - `arbace/go/escape.ae` (doc/go/GOI-SPEC.md, "Since v1: gc's escape analysis and inliner"): a port to Arbace of
   gc's escape analysis and inliner from TamaGo's go1.27.1 tree (above: `VERSION` "go1.27.1"):
   `src/cmd/compile/internal/escape/` (`escape.go`, `graph.go`, `solve.go`, `expr.go`, `stmt.go`, `assign.go`,
