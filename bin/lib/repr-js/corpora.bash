@@ -3,7 +3,7 @@
 # nothing until called. Modelled on bin/lib/jdk26u.bash and bin/lib/crops/gowhim.bash. The pins are git's own object ids (the
 # commit and HEAD^{tree}), the same in test/js/corpora.edn, which `corpus check` holds them to. Defines:
 #
-#   JSC_NAMES                      the fetched corpora's store names: test262 typescript typescript-baselines typescript-go
+#   JSC_NAMES                      the fetched corpora's store names: test262 typescript typescript-baselines typescript-go gpuweb
 #   JSC_URL, JSC_COMMIT, JSC_TREE  (associative arrays, by store name) the pin; JSC_SPARSE the sparse paths ("" = the whole tree)
 #   jscorp_store                   where the fetched trees are: $ARBACE_JS_CORPORA, else the main checkout's .tmp/js-corpora,
 #                                  shared by its worktrees and its clean runs' clones; the layout STORE/NAME/COMMIT
@@ -19,32 +19,41 @@
 #   jscorp_quickjs_root            QuickJS's directory in Go's module cache ($GOMODCACHE, else TamaGo's `go env GOMODCACHE`)
 #   jscorp_check_quickjs           the module's ziphash (when the cache has it) and the selected files' digest as pinned
 #   jscorp_check_own               Arbace's own files' digests as pinned
+#   jscorp_gpuweb_idl [DIR]        JS7.5: WebGPU's IDL (spec/index.bs's <script type=idl> blocks, in order) on stdout
+#   jscorp_check_gpuweb            gpuweb's tree at the pin (jscorp_check) and the IDL extracted from it at its digest
 #
 # Out of every key: bin/lib/repr-js/ is the crop's script library (bin/lib/version.bash's arbace_crop_paths).
 
-JSC_NAMES="test262 typescript typescript-baselines typescript-go"
+JSC_NAMES="test262 typescript typescript-baselines typescript-go gpuweb"
 declare -A JSC_URL=([test262]=https://github.com/tc39/test262.git
                     [typescript]=https://github.com/microsoft/TypeScript.git
                     [typescript-baselines]=https://github.com/microsoft/TypeScript.git
-                    [typescript-go]=https://github.com/microsoft/typescript-go.git)
+                    [typescript-go]=https://github.com/microsoft/typescript-go.git
+                    [gpuweb]=https://github.com/gpuweb/gpuweb.git)
 declare -A JSC_COMMIT=([test262]=3cd87557820ed0ddc5570f4ce0db09b7dc45e8d9
                        [typescript]=4d4f005c8541e0255a9d8791205fdce326e462bc
                        [typescript-baselines]=4d4f005c8541e0255a9d8791205fdce326e462bc
-                       [typescript-go]=2bd066d87f5bafd315be9f40889d0a60b9e58e0b)
+                       [typescript-go]=2bd066d87f5bafd315be9f40889d0a60b9e58e0b
+                       [gpuweb]=e868a14cc11c83fed872cbae9fefbe1b0a13560a)
 declare -A JSC_TREE=([test262]=0542a9d2c0df2c7324b50328a4945fb9c03e311b
                      [typescript]=52d822feb4a8e997f866296b960402e97b0ed49b
                      [typescript-baselines]=52d822feb4a8e997f866296b960402e97b0ed49b
-                     [typescript-go]=ed2c2c12c401b84bd5888d0b889737495aa93a20)
+                     [typescript-go]=ed2c2c12c401b84bd5888d0b889737495aa93a20
+                     [gpuweb]=8758266bebd49f9da111cf7c6d5321ea389ce24e)
 declare -A JSC_SPARSE=([test262]=""
                        [typescript]="/tests/cases/ /LICENSE.txt /ThirdPartyNoticeText.txt /README.md"
                        [typescript-baselines]="/tests/baselines/reference/*.errors.txt /LICENSE.txt /ThirdPartyNoticeText.txt"
-                       [typescript-go]="/internal/parser/ /internal/scanner/ /internal/ast/ /internal/core/ /internal/diagnostics/ /LICENSE /NOTICE.txt /README.md /go.mod")
+                       [typescript-go]="/internal/parser/ /internal/scanner/ /internal/ast/ /internal/core/ /internal/diagnostics/ /LICENSE /NOTICE.txt /README.md /go.mod"
+                       [gpuweb]="")
 # QuickJS (the C crop's :ccorpus2-v1.6.0) and Arbace's own files
 JSC_QJS_H1="h1:JODbahvmixwZDoF1kZs/9Rj6aHA2vAPP7HKiNDq//xo="
 JSC_QJS_PATH="modernc.org/ccorpus2@v1.6.0/assets/github.com/bellard/quickjs"
 JSC_QJS_FILES_SHA256=fbff7caace2f88fb752f1a061a7fc8d472c39377fcc1fc1e2751a20928eb5ccd
 JSC_ARBACE_JS_SHA256=d9452add2634c312a08b1d4d3dbfb4fb4709d4db91bc7da85af5b241f87fb9ed
 JSC_WASM_EXEC_SHA256=0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14
+# gpuweb (JS7.5): WebGPU's IDL, the <script type=idl> blocks of spec/index.bs, extracted by jscorp_gpuweb_idl
+JSC_GPUWEB_IDL_SHA256=5152e21ac3d41f70016f889835b92f416379dad622393ddc984b99fe5eac0035
+JSC_GPUWEB_IDL_BLOCKS=125
 
 jscorp_lib_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 jscorp_corpora_edn=${JSC_CORPORA_EDN:-$jscorp_lib_root/test/js/corpora.edn}
@@ -189,4 +198,40 @@ jscorp_check_own() {
   h=$(sha256sum < "$w" 2>/dev/null | cut -d' ' -f1)
   [ "$h" = "$JSC_WASM_EXEC_SHA256" ] || { jscorp_die "arbace-own: $w is ${h:-missing}, the pin's $JSC_WASM_EXEC_SHA256 (TamaGo's go1.27.1)"; return 1; }
   echo "js corpora: arbace-own: wasm/web/arbace.js and TamaGo's lib/wasm/wasm_exec.js as pinned"
+}
+
+# ---- gpuweb (JS7.5, doc/js/SPEC.md §16.2): WebGPU's IDL, "webgpu.idl"
+
+# jscorp_gpuweb_idl_awk: the lines between each `<script type=idl>` line and the `</script>` that ends it, in order: WebGPU's IDL
+# as the specification's source holds it (Bikeshed's IDL blocks), each block's lines as they are, nothing between the blocks
+jscorp_gpuweb_idl_awk='
+/^<script type=idl>[ \t]*$/ { if (inb) { print "jscorp: a block opened inside a block at line " NR > "/dev/stderr"; exit 1 } inb = 1; n++; next }
+inb && /^<\/script>[ \t]*$/ { inb = 0; next }
+inb { print }
+END { if (inb) { print "jscorp: the last block is not closed" > "/dev/stderr"; exit 1 } if (blocks != "") printf "%d\n", n > blocks }'
+
+# jscorp_gpuweb_idl [DIR]: the IDL on stdout from DIR/spec/index.bs (default the verified tree); the blocks' count checked
+jscorp_gpuweb_idl() {
+  local d=${1:-} n
+  [ -n "$d" ] || d=$(jscorp_root gpuweb) || return 1
+  n=$(mktemp "${TMPDIR:-/tmp}/jscorp-idl.XXXXXX")
+  awk -v blocks="$n" "$jscorp_gpuweb_idl_awk" "$d/spec/index.bs" || { rm -f "$n"; return 1; }
+  [ "$(cat "$n")" = "$JSC_GPUWEB_IDL_BLOCKS" ] || { jscorp_die "gpuweb: $(cat "$n") IDL blocks in $d/spec/index.bs, the pin's $JSC_GPUWEB_IDL_BLOCKS"; rm -f "$n"; return 1; }
+  rm -f "$n"
+}
+
+# jscorp_check_gpuweb: the tree at the pin (jscorp_check, which stamps it), then the IDL extracted from it at its digest
+jscorp_check_gpuweb() {
+  local d h
+  d=$(jscorp_fetched gpuweb)
+  # the IDL first, on the tree as it is (the stamp is written only once both hold)
+  [ -f "$d/spec/index.bs" ] || { jscorp_die "gpuweb: no $d/spec/index.bs (bin/repr-js corpus fetch gpuweb)"; return 1; }
+  h=$(jscorp_gpuweb_idl "$d" | sha256sum | cut -d' ' -f1)
+  [ "$h" = "$JSC_GPUWEB_IDL_SHA256" ] || { jscorp_die "gpuweb: the IDL extracted from $d is $h, the pin's $JSC_GPUWEB_IDL_SHA256"; return 1; }
+  if [ -z "${JSC_NO_CORPORA_EDN:-}" ]; then
+    grep -q "\"$JSC_GPUWEB_IDL_SHA256\"" "$jscorp_corpora_edn" 2>/dev/null \
+      || { jscorp_die "$jscorp_corpora_edn does not name the IDL's digest $JSC_GPUWEB_IDL_SHA256: sync bin/lib/repr-js/corpora.bash and the file"; return 1; }
+  fi
+  jscorp_check gpuweb || return 1
+  echo "js corpora: gpuweb: the IDL, $JSC_GPUWEB_IDL_BLOCKS blocks of spec/index.bs, $(jscorp_gpuweb_idl "$d" | wc -l) lines, at $JSC_GPUWEB_IDL_SHA256"
 }
