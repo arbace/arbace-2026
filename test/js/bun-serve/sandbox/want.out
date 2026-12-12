@@ -5,7 +5,7 @@ Bun.serve on 192.0.2.1: refused, Error ERR_ACCESS_DENIED
 Bun.serve on example.com: refused, Error ERR_ACCESS_DENIED
 fetch 192.0.2.1: refused, TypeError ERR_ACCESS_DENIED
 fetch example.com: refused, TypeError ERR_ACCESS_DENIED
-fetch https: refused, TypeError ERR_UNSUPPORTED_PROTOCOL
+fetch https off the loopback: refused, TypeError ERR_ACCESS_DENIED
 Bun.connect 192.0.2.1: refused, Error ERR_ACCESS_DENIED
 Bun.listen on 192.0.2.1: refused, Error ERR_ACCESS_DENIED
 a redirect off the loopback: refused, TypeError ERR_ACCESS_DENIED

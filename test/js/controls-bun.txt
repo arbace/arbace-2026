@@ -95,3 +95,10 @@ _control/proc-exit-classed proc/exit classed
 _check/server-self app/server self
 _check/ledger-self app/ledger self
 _check/cli-self app/cli self
+# JS10.11 (TLS, the direct stream): tls-wrong-ca, the TLS sample trusting the expired certificate in place of its server's (the
+# client's verification must refuse it: every trusted fetch fails); body-direct-write-dropped, the body sample whose direct
+# stream writes each part less its first character (what a direct write carries must reach the body).
+_control/tls-wrong-ca serve/tls replace main.js const%20TRUST%20=%20validCert; const%20TRUST%20=%20expiredCert;
+_control/body-direct-write-dropped serve/body replace main.js controller.write(p); controller.write(p.slice(1));
+_check/tls-self serve/tls self
+_check/body-self serve/body self

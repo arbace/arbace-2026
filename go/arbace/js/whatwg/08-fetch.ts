@@ -596,6 +596,12 @@ const requestEnums: Record<string, string[]> = {
 class Request {
   constructor(input: any, init: any = undefined) {
     if (arguments.length === 0) throw new $TypeError("Failed to construct 'Request': 1 argument required, but only 0 present.");
+    // Bun's: a RequestInit holding its url as the input (new Request({ url, method, body, headers })), the init's members over it
+    if (bunSpelling && isObject(input) && !requestSlot.has(input) && !responseSlot.has(input) && typeof input.url === "string") {
+      if (init !== undefined && init !== null && !isObject(init)) throw new $TypeError("Failed to construct 'Request': The provided value is not of type 'RequestInit'.");
+      init = { ...input, ...(init || {}) };
+      input = input.url;
+    }
     if (init !== undefined && init !== null && !isObject(init)) throw new $TypeError("Failed to construct 'Request': The provided value is not of type 'RequestInit'.");
     const o = init || {};
     let req: any;
@@ -783,6 +789,10 @@ const fetchSeam = {
     const used = bodyUsed(b);
     if (b !== null && b.stream === null && !used) b.used = true;
     return { status: r.status, statusText: r.statusText, headers: r.headers.list.map((x: any) => x.slice()), body: b === null ? null : b.stream === null ? b.bytes : b.stream.obj, used };
+  },
+  // a stream a destination takes whole (Bun's direct ReadableStream: its pull called once, directWhole); any other unchanged
+  direct(stream: any) {
+    if (isObject(stream) && rsSlot.has(stream)) directWhole(rsSlot.get(stream));
   },
   // a Headers' list as stored: [name, value] pairs, names as given
   headerList(h: any) {

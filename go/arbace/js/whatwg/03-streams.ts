@@ -167,6 +167,8 @@ class ReadableStream {
     if (type !== undefined && toDOMString(type) === "bytes") {
       if (st.size !== undefined) throw new $RangeError("The strategy for a byte stream cannot have a size function");
       setUpReadableByteStreamControllerFromUnderlyingSource(s, src, extractHighWaterMark(st, 0));
+    } else if (type !== undefined && host.bun && toDOMString(type) === "direct") {
+      setUpDirectStream(s, src);
     } else if (type !== undefined) {
       throw new $TypeError("Failed to construct 'ReadableStream': Invalid type is specified");
     } else {
@@ -710,6 +712,100 @@ function setUpReadableStreamDefaultControllerFromUnderlyingSource(s: any, src: a
     () => (start ? $apply(start, src, [c.obj]) : undefined),
     () => promiseCall(pull, src, [c.obj]),
     (r: any) => promiseCall(cancel, src, [r]), hwm, size);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Bun's direct ReadableStream (the Bun host's alone, host.bun; Bun's docs/runtime/streams.mdx, "Direct ReadableStream"): the
+// source's pull gets a controller that writes (write, flush, end, close) instead of enqueuing; what it writes (a string UTF-8
+// encoded) reaches a reader as Uint8Arrays. Read through a reader, pull is a demand signal: called again for a later read, never
+// while a previous call's promise is pending, nor before a write or the end answers the read it was called for. A destination
+// that takes the whole body (directWhole: Bun.serve's response, fetch's request body, a body's text(), bytes() and the like)
+// calls it once: the stream stays open while the promise it returns is pending and ends when it resolves, as if pull had called
+// close last; a pull that returns no promise keeps the stream open until something calls close.
+
+const directSlot = new WeakMap<object, any>();
+
+function setUpDirectStream(s: any, src: any) {
+  const d: any = { src, pull: getMethod(src, "pull"), mode: "", ended: false, writes: 0, wake: null, c: null };
+  const wakeUp = () => {
+    if (d.wake !== null) {
+      const w = d.wake;
+      d.wake = null;
+      w.resolve();
+    }
+  };
+  const finish = (failed: boolean, e: any) => {
+    if (d.ended) return;
+    d.ended = true;
+    if (readableStreamDefaultControllerCanCloseOrEnqueue(d.c)) {
+      if (failed) readableStreamDefaultControllerError(d.c, e);
+      else readableStreamDefaultControllerClose(d.c);
+    }
+    wakeUp();
+  };
+  d.finish = finish;
+  const ctl = {
+    write(chunk: any) {
+      if (d.ended || !readableStreamDefaultControllerCanCloseOrEnqueue(d.c)) return 0;
+      const u = typeof chunk === "string" ? utf8Encode(chunk) : isBufferSource(chunk) ? bytesCopy(chunk) : utf8Encode($String(chunk));
+      d.writes++;
+      if (u.length > 0) readableStreamDefaultControllerEnqueue(d.c, u);
+      wakeUp();
+      return u.length;
+    },
+    flush(_wait: any = undefined) {
+      return 0;
+    },
+    end() {
+      finish(false, undefined);
+    },
+    close(error: any = undefined) {
+      finish(arguments.length > 0 && error !== undefined, error);
+    },
+    get desiredSize() {
+      return d.ended ? 0 : readableStreamDefaultControllerGetDesiredSize(d.c);
+    },
+  };
+  d.ctl = ctl;
+  const waitWake = () => {
+    if (d.ended) return resolvedWith(undefined);
+    if (d.wake === null) d.wake = cap();
+    return d.wake.promise;
+  };
+  const cancel = getMethod(src, "cancel");
+  const c = newDefaultControllerRecord();
+  d.c = c;
+  directSlot.set(s, d);
+  setUpReadableStreamDefaultController(s, c, () => undefined,
+    () => {
+      if (d.ended) return resolvedWith(undefined);
+      if (d.mode === "whole") return waitWake();
+      d.mode = "reader";
+      const n = d.writes;
+      return then(promiseCall(d.pull, src, [ctl]), () => (d.writes === n ? waitWake() : undefined));
+    },
+    (r: any) => {
+      d.ended = true;
+      wakeUp();
+      return promiseCall(cancel, src, [r]);
+    }, 0, () => 1);
+}
+
+// directWhole: a direct stream (its record) taken whole by a destination: its pull called once (see above); other streams
+// unchanged
+function directWhole(s: any) {
+  const d = directSlot.get(s);
+  if (d === undefined || d.mode !== "") return;
+  d.mode = "whole";
+  if (d.pull === undefined) return;
+  let r: any;
+  try {
+    r = $apply(d.pull, d.src, [d.ctl]);
+  } catch (e) {
+    d.finish(true, e);
+    return;
+  }
+  if (isObject(r) && typeof r.then === "function") upon(resolvedWith(r), () => d.finish(false, undefined), (e: any) => d.finish(true, e));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -2478,6 +2574,7 @@ setToStringTag(CountQueuingStrategy, "CountQueuingStrategy");
 
 // readAllBytes: a stream's bytes to its end (a Uint8Array chunk each; else a TypeError), by a default reader
 function readAllBytes(s: any): any {
+  directWhole(s);
   const reader = acquireReadableStreamDefaultReader(s);
   const parts: Uint8Array[] = [];
   const c = cap();
