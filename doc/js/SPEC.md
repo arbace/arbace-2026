@@ -3382,6 +3382,31 @@ of 111 (arbace.js.page wasm; each verb keeps the other's rows), `test/js/control
 test262 run judged by another's native run, a jsi.wasm linked at another key). 140 s, the page 2 min 9 s at 0.58 GB; all 1,015 in
 one page, measured once, 12 min 51 s, 1.14 GB, all equal. `bin/jsi wasm run [--strict|--module] FILE...` runs files so.
 
+**As built: JS8.2** (queue 663, 2026-12-12; js82-1212 at 562dea060, merged 6404d8139). jsi.wasm reaches the page world's objects
+through a JS-value bridge of jsi's own, not syscall/js (decided 2026-12-12, confirmed by the user the same day).
+go/arbace/jsi/web's bridge (`bridge.ae`) declares `//go:wasmimport jsi` functions (get, set, call, new, object, bytes, read,
+elements, release, result) with plain i32/i64/f64 arguments over a handle table that the loader keeps (js/web/loader.js's import
+module "jsi", handle 1 the page's globalThis), and the export `//go:wasmexport jsi_callback`. A page value crosses as a 24-byte
+record (kind, two words, a float): strings as UTF-16, buffers and typed arrays by copy into a buffer of the same kind, and page
+objects as rt foreign objects over their handles (Get and Set direct, the other internal methods through the page's Reflect). A
+jsi function crosses as a callback id that the loader wraps. The page calls it back through jsi_callback, and jsi drains its job
+queue once the call depth returns to 0. The frame loop is the page's own requestAnimationFrame, and jsi.wasm stays paused between
+callbacks. When a page names no runs, its entry is the app: its module is evaluated with the page's global properties that jsi's
+global lacks forwarded (document, navigator.gpu, requestAnimationFrame, fetch, location). Three probes settled the design first:
+an export runs, re-enters and returns while Go is paused; the shim's WebAssembly API links a second import module; and repr/go
+reads body-less wasmimport functions at linux/amd64, keeping the directives as metadata. The record is page-results.edn's
+wasm/scene row, pass: the scene run by jsi.wasm on the shim (`--console-out`, 90 frames, the input of expected/) and judged by
+arbace.js.page's judge as page/scene is. Its recording is byte-identical to native jsi page's, so its digests are page/scene's.
+Its controls are scene-shift (the proxied stream judged one frame off) and scene-drop-bytes (a loader whose bridge zero-fills a
+buffer's bytes, so the stated writes fail); both fail as they must. A deep recursion no longer ends jsi.wasm silently. The shim
+reports a pending entry's later rejection, and page/wasm's rethrow makes a trap or the WebAssembly stack's exhaustion the page's
+uncaught error, with wasm_exec.js unedited. The control deep-recursion-loud runs own:call-depth with jsi's call depth raised to
+4000 for that run alone (a run's "depth") and is held only on a nonzero status with a message ("Uncaught RangeError: Maximum call
+stack size exceeded (the WebAssembly stack)"). Memory: over 100 and 400 runs, jsi.wasm's linear memory grows about 52 KB a run
+(native profile: realm built-ins and lowered code rising in steps, plus rt's process-wide atom table) and the shim process about
+570 KB a run (wai's linear-memory copies and GOGC headroom). No fix was made in this slice. `bin/jsi wasm --check`: 112 rows pass,
+8 controls held. `bin/jsi wasm page APP|PAGE` runs a page build's app by hand.
+
 ## 17. JS10 and JS11: the Bun layer and Bun's tests (write-ahead)
 
 **Write-ahead** (queue 663, 2026-12-12, before any of JS10's or JS11's code): the survey's JS10 (the Bun layer: §10.1-§10.5) and

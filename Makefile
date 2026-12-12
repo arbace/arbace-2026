@@ -1793,8 +1793,11 @@ jsi-idl-gen: ## JS7.5: go/arbace/js/page/idl/webgpu.ae generated from gpuweb's p
 .PHONY: jsi-wasm-build jsi-wasm-check
 jsi-wasm-build: ## JS8.1: jsi.wasm, jsi in the page, built for js/wasm from jsi's print and kept by jsi's key (bin/jsi build --wasm)
 	bin/jsi build --wasm
-jsi-wasm-check: ## JS8.1: jsi.wasm in one page on jsi's page world against native jsi: the own run cases and test/js/essential-wasm.txt, with the controls (bin/jsi wasm --check)
+jsi-wasm-check: ## JS8.1, JS8.2: jsi.wasm in one page on jsi's page world against native jsi (the own run cases, test/js/essential-wasm.txt) and the scene on the page's objects, with the controls (bin/jsi wasm --check)
 	bin/jsi wasm --check $(if $(RECORD),--record)
+.PHONY: jsi-wasm-page
+jsi-wasm-page: ## JS8.2: APP=NAME (or a page build) run by jsi.wasm on the page's objects through jsi's bridge, the console on stdout (bin/jsi wasm page)
+	bin/jsi wasm page $(APP)
 
 .PHONY: jsi-bun-run jsi-bun-check
 jsi-bun-run: ## JS10.1: FILE=PATH run as Bun runs it on jsi's Bun host (go/arbace/js/bun), files only through mounts; MOUNT=GUEST=HOST[:ro] (bin/jsi bun run)
