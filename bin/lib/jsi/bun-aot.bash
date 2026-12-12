@@ -27,8 +27,8 @@
 #      children too, appends its AOT counts to the run's counts file).
 #
 # The work (default .tmp/jsi/bun-aot/check): files.tsv, trace/, slices/, progs/, runs/ID/{report,out,err,status,time,counts},
-# controls/, rows.tsv, summary.edn, times.tsv (each phase's wall). Memory: a build at most JSI_BUN_AOT_P packages at once (2);
-# each run under ulimit -v 4 GiB. Out of every key: bin/lib/jsi/ is the crop's script library.
+# controls/, rows.tsv, missing.tsv, summary.edn, times.tsv (each phase's wall); the programs removed after the run
+# (JSI_BUN_AOT_KEEP=1: kept). Memory: a build at most JSI_BUN_AOT_P packages at once (2); each run under ulimit -v 4 GiB. Out of every key: bin/lib/jsi/ is the crop's script library.
 
 bunaot_dir=$root/.tmp/jsi/bun-aot
 bunaot_mod=$bunaot_dir/mod
@@ -224,7 +224,7 @@ bun_aot_main() {
     t=$(date -u +%s); bunaot_trace "$work" "$jobs" || exit 1; bunaot_phase trace "$t"
     t=$(date -u +%s); bunaot_slices "$work" || exit 1; bunaot_build "$work" || exit 1; bunaot_phase build "$t"
     t=$(date -u +%s); bunaot_run "$work" "$jobs"; bunaot_controls "$work"; bunaot_phase run "$t"
-    rm -rf "$work/progs"
+    [ -n "${JSI_BUN_AOT_KEEP:-}" ] || rm -rf "$work/progs"
   else
     [ -f "$work/files.tsv" ] || { echo "jsi bun check --aot: no run in $work to judge" >&2; exit 2; }
   fi
