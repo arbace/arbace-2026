@@ -16,7 +16,7 @@
   :title "a sloppy function's own \"caller\", an extension Arbace does not make"
   :kind :na
   :why "ECMA-262 gives no function an own \"caller\": %Function.prototype%'s accessor is %ThrowTypeError% both ways (§10.2.4, AddRestrictedFunctionProperties), and §17.1 lets an implementation add one to a sloppy function only as an extension, never to a strict one; test262's feature `caller` files (15.3.5.4_2-*gs) read `f.caller` of a sloppy function and expect the extension's null; jsi follows the specification, so the accessor throws its TypeError"
-  :decided "the user's ruling, 2026-12-11 (queue 663, report item 10; proposed at JS4.5a): n/a, out of the completeness denominator: an own \"caller\" on a sloppy function is the optional extension ECMA-262 §17.1 allows, which Arbace does not provide (§10.2.4, AddRestrictedFunctionProperties); the caveat: test262's features.txt lists `caller` among its standard features"
+  :decided "the user's ruling, 2026-12-11 (queue 663, report item 10; raised at JS4.5a): n/a, out of the completeness denominator: an own \"caller\" on a sloppy function is the optional extension ECMA-262 §17.1 allows, which Arbace does not provide (§10.2.4, AddRestrictedFunctionProperties); the caveat: test262's features.txt lists `caller` among its standard features"
   :match [#"^expected completed, threw TypeError: 'caller', 'callee', and 'arguments' properties may not be ac"]}
  {:id :quickjs-front-matter
   :title "QuickJS's test_cyclic_import: its front matter's resolution negative, QuickJS's divergence from ECMA-262"
