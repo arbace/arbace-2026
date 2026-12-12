@@ -101,3 +101,14 @@ _check/cli-self app/cli self
 _control/utils-toml-dotted-message own/bun-utils layer-replace bun/toml.ts with%20a%20dotted%20key by%20a%20dotted%20key
 _control/utils-cookie-samesite-strict own/bun-utils layer-replace bun/cookie.ts #sameSite%20=%20"lax" #sameSite%20=%20"strict"
 _check/utils-self own/bun-utils self
+# JS10.11 (TLS, the direct stream): tls-wrong-ca, the TLS sample trusting the expired certificate in place of its server's (the
+# client's verification must refuse it: every trusted fetch fails); body-direct-write-dropped, the body sample whose direct
+# stream writes each part less its first character (what a direct write carries must reach the body).
+_control/tls-wrong-ca serve/tls replace main.js const%20TRUST%20=%20validCert; const%20TRUST%20=%20expiredCert;
+_control/body-direct-write-dropped serve/body replace main.js controller.write(p); controller.write(p.slice(1));
+_check/tls-self serve/tls self
+_check/body-self serve/body self
+# JS10.11 (node:tls): node-tls-roots-newline, the node:tls sample asking each root to end in a newline (rootCertificates' PEMs end
+# at their END line, as Node's do).
+_control/node-tls-roots-newline node/tls replace app/main.mjs p.endsWith("\n-----END%20CERTIFICATE-----") p.endsWith("\n-----END%20CERTIFICATE-----\n")
+_check/node-tls-self node/tls self

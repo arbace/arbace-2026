@@ -893,7 +893,9 @@ matchers.toContainAnyValues = function (r, vs) {
 };
 
 // toThrow: received a function (called; a function returning a rejected promise counts as one that threw, as Bun's does
-// for an async function that throws before its first await), or the thrown value itself under rejects
+// for an async function that throws before its first await, and one returning a pending promise is waited for, as Bun's
+// expect waits for it: the matcher's result is then a promise, the judgment made when it settles), or the thrown value
+// itself under rejects
 function thrown(ctx, received, name) {
   if (ctx.promise === "rejects") return { threw: true, value: received };
   if (ctx.promise === "resolves") return { threw: false };
@@ -902,6 +904,7 @@ function thrown(ctx, received, name) {
   }
   try {
     const r = received();
+    if (r instanceof Promise && host.promiseState(r) === "pending") return { threw: false, pending: r };
     if (r instanceof Promise && host.promiseState(r) === "rejected") {
       let v;
       r.catch(e => {
@@ -922,7 +925,11 @@ function messageOf(e) {
 
 function throwMatcher(name) {
   matchers[name] = function (received, expected) {
-    const t = thrown(this, received, name);
+    const t0 = thrown(this, received, name);
+    if (t0.pending) return t0.pending.then(() => judge.call(this, { threw: false }, expected), e => judge.call(this, { threw: true, value: e }, expected));
+    return judge.call(this, t0, expected);
+  };
+  function judge(t, expected) {
     const H = hdr(name, this.isNot, this.promise, expected === undefined ? "" : "expected");
     if (expected === undefined) {
       return {
@@ -956,7 +963,7 @@ function throwMatcher(name) {
       pass,
       message: () => t.threw ? msg(H, what, "Received message: " + pr(messageOf(t.value))) : msg(H, what, "", "Received function did not throw"),
     };
-  };
+  }
 }
 throwMatcher("toThrow");
 throwMatcher("toThrowError");
