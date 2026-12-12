@@ -162,3 +162,9 @@ _check/crypto-keys-self own/bun-crypto-keys self
 _control/crypto-kdf-argon2-swapped own/bun-crypto-kdf layer-replace node/crypto.ts ["argon2d",%20"argon2i",%20"argon2id"].indexOf ["argon2i",%20"argon2d",%20"argon2id"].indexOf
 _control/crypto-kdf-modp-k own/bun-crypto-kdf layer-replace node/crypto.ts modp14:%20[2048,%20124476] modp14:%20[2048,%20124477]
 _check/crypto-kdf-self own/bun-crypto-kdf self
+# JS11.4h (Buffer's fill by doubling, Bun's fetch and Bun.serve odds and ends, directory routes, test/js/own/bun-fetch-misc):
+# fill-doubling-shifted, the doubling copies from a byte past the pattern's start (every filled buffer's bytes shift);
+# dir-ims-inverted, a directory route's If-Modified-Since test inverted (the 304 and the 200 change places).
+_control/fill-doubling-shifted own/bun-fetch-misc layer-replace node/buffer.ts copyWithin.call(this,%20offset%20+%20f,%20offset, copyWithin.call(this,%20offset%20+%20f,%20offset%20+%201,
+_control/dir-ims-inverted own/bun-fetch-misc layer-replace bun/io.ts mtime%20<=%20ims mtime%20>%20ims
+_check/fetch-misc-self own/bun-fetch-misc self

@@ -42,6 +42,7 @@
 ["own/bun-crypto-kdf" :pass ""]
 ["own/bun-crypto-keys" :pass ""]
 ["own/bun-ext-order" :pass ""]
+["own/bun-fetch-misc" :pass ""]
 ["own/bun-import-meta" :pass ""]
 ["own/bun-refusals" :pass ""]
 ["own/bun-runtime-leftovers" :pass ""]

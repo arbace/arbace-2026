@@ -348,6 +348,107 @@ Object.defineProperty(BunFileProto, Symbol.for("arbace.bunfile.check"), {
   configurable: true,
 });
 
+// JS11.4h: Bun.serve's directory routes (docs/runtime/http/routing.mdx, routes: { "/static/*": { dir } }), the serve glue's two
+// hooks on the BunFile of the route's directory. dirCheck: the directory must exist (its stat's error, ENOENT, else ENOTDIR).
+Object.defineProperty(BunFileProto, Symbol.for("arbace.bunfile.dirCheck"), {
+  value: function (this: any) {
+    const r = recOf(this);
+    if (!fs.statSync(r.path).isDirectory()) throw fileError("ENOTDIR", "open", r.path);
+  },
+  configurable: true,
+});
+// dirServe: a GET's or a HEAD's answer from the directory. PATH is the request-target's path as it came (not decoded),
+// PREFIX the route's path less its "*" ("/static/"), QUERY the target's query (or ""), OWNS(decoded path) whether the router
+// would give that path to this route. A segment that is empty, "." or "..", that encodes "/", "\" or NUL, or that decodes to one
+// of those, is a 404: the path served is the one routed. A directory without its trailing slash is a 301 to the slash form (the
+// query kept), with one its index.html; a regular file with a trailing slash is a 404, as is a target outside the directory
+// once its links are resolved. The answer carries Last-Modified, a weak ETag (W/"SIZE-MTIME" in hex) and Accept-Ranges: bytes;
+// If-None-Match (weak comparison) and else If-Modified-Since give a 304 (RFC 9110 §13.1.2, §13.1.3); a single Range "bytes=A-B",
+// "A-" or "-N" a 206 or a 416 (§14), If-Range taking the date alone, since a weak tag never matches it (§13.1.5).
+Object.defineProperty(BunFileProto, Symbol.for("arbace.bunfile.dirServe"), {
+  value: function (this: any, rawPath: string, prefix: string, query: string, method: string, headers: any, owns: (p: string) => boolean) {
+    const root = recOf(this).path;
+    const answer = (status: number, h?: Record<string, string>, body?: any) => new ResponseC(body === undefined ? null : body, { status, headers: h });
+    const notFound = () => answer(404);
+    if (method !== "GET" && method !== "HEAD") return answer(405, { allow: "GET, HEAD" });
+    const q = query === "" ? "" : "?" + query;
+    if (rawPath + "/" === prefix) return answer(301, { location: prefix + q });
+    if (!rawPath.startsWith(prefix)) return notFound();
+    const rest = rawPath.slice(prefix.length);
+    const trailing = rest === "" || rest.endsWith("/");
+    const raw = rest === "" ? [] : (trailing ? rest.slice(0, -1) : rest).split("/");
+    const segs: string[] = [];
+    for (const s of raw) {
+      if (s === "" || s === "." || s === ".." || /%(2f|5c|00)/i.test(s)) return notFound();
+      let d: string;
+      try {
+        d = decodeURIComponent(s);
+      } catch {
+        return notFound();
+      }
+      if (d === "" || d === "." || d === ".." || /[\/\\\0]/.test(d)) return notFound();
+      segs.push(d);
+    }
+    if (segs.length > 0 && !owns(prefix + segs.join("/") + (trailing ? "/" : ""))) return notFound();
+    let full = pathMod.join(root, ...segs);
+    let st: any;
+    try {
+      st = fs.statSync(full);
+      const top = fs.realpathSync(root);
+      const real = fs.realpathSync(full);
+      if (real !== top && !real.startsWith(top.endsWith("/") ? top : top + "/")) return notFound();
+      if (st.isDirectory()) {
+        if (!trailing) return answer(301, { location: rawPath + "/" + q });
+        full = pathMod.join(full, "index.html");
+        st = fs.statSync(full);
+      } else if (trailing) return notFound();
+      if (!st.isFile()) return notFound();
+    } catch {
+      return notFound();
+    }
+    const size = st.size;
+    const mtime = Math.floor(st.mtimeMs / 1000) * 1000;
+    const lastModified = new Date(mtime).toUTCString();
+    const etag = 'W/"' + size.toString(16) + "-" + Math.floor(st.mtimeMs).toString(16) + '"';
+    const h: Record<string, string> = { "content-type": typeOfPath(full), "last-modified": lastModified, etag, "accept-ranges": "bytes" };
+    const inm = headers.get("if-none-match");
+    const opaque = (t: string) => t.trim().replace(/^W\//, "");
+    if (inm !== null) {
+      if (inm.trim() === "*" || inm.split(",").some((t: string) => opaque(t) === opaque(etag))) return answer(304, { "last-modified": lastModified, etag });
+    } else {
+      const ims = Date.parse(headers.get("if-modified-since") ?? "");
+      if (!Number.isNaN(ims) && mtime <= ims) return answer(304, { "last-modified": lastModified, etag });
+    }
+    let bytes: Uint8Array;
+    try {
+      bytes = fs.readFileSync(full);
+    } catch {
+      return notFound();
+    }
+    const range = headers.get("range");
+    const ifRange = headers.get("if-range");
+    const rangeOK = ifRange === null || (!/^\s*(W\/)?"/.test(ifRange) && Date.parse(ifRange) === mtime);
+    const m = range === null || !rangeOK ? null : /^\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*$/.exec(range);
+    if (m && (m[1] !== "" || m[2] !== "")) {
+      let start: number, end: number;
+      if (m[1] === "") {
+        const n = Number(m[2]);
+        start = Math.max(0, size - n);
+        end = size - 1;
+        if (n === 0) start = size;
+      } else {
+        start = Number(m[1]);
+        end = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1);
+        if (m[2] !== "" && Number(m[2]) < start) return answer(200, h, bytes);
+      }
+      if (start >= size) return answer(416, { "content-range": "bytes */" + size });
+      return answer(206, { ...h, "content-range": "bytes " + start + "-" + end + "/" + size }, bytes.slice(start, end + 1));
+    }
+    return answer(200, h, bytes);
+  },
+  configurable: true,
+});
+
 export function file(path: any, options?: any): any {
   if (arguments.length === 0) throw new TypeError("Expected file path string or file descriptor");
   if (path !== null && typeof path === "object" && recs.has(path)) path = recs.get(path)!.kind === "fd" ? recs.get(path)!.fd : recs.get(path)!.path;

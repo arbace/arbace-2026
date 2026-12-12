@@ -222,7 +222,7 @@ function extractBody(init: any, keepalive = false): [any, string | null] {
   }
   if (isObject(init) && rsSlot.has(init)) {
     const s = rsSlot.get(init);
-    if (keepalive) throw new $TypeError("A keepalive request cannot have a ReadableStream body");
+    if (keepalive) throw new $TypeError(bunSpelling ? "keepalive" : "A keepalive request cannot have a ReadableStream body");
     if (s.disturbed || isReadableStreamLocked(s)) throw new $TypeError("The ReadableStream body is disturbed or locked");
     return [bodyFromStream(s), null];
   }
@@ -233,10 +233,17 @@ function extractBody(init: any, keepalive = false): [any, string | null] {
   return [bodyFromBytes(utf8Encode(toUSVString(init))), textPlainType];
 }
 
+// bodyUsedError: the TypeError of a body read twice (Bun's code ERR_BODY_ALREADY_USED on it)
+function bodyUsedError(): any {
+  const e: any = new $TypeError("Body already used");
+  if (bunSpelling) e.code = "ERR_BODY_ALREADY_USED";
+  return e;
+}
+
 // consumeBody: the body's bytes (an empty array for none), a promise; a TypeError's rejection when it was used
 function consumeBody(b: any, what: string): any {
   if (b === null) return resolvedWith(new $Uint8Array(0));
-  if (bodyUsed(b) && !faults.has("body-twice")) return rejectedWith(new $TypeError("Body already used"));
+  if (bodyUsed(b) && !faults.has("body-twice")) return rejectedWith(bodyUsedError());
   if (b.stream === null) {
     if (!faults.has("body-twice")) b.used = true;
     // a fresh copy: what the reader gets is not shared with the body's source (a Blob, a clone)
@@ -544,7 +551,8 @@ class Response {
     const parsed = parseURL(given, host.baseURL ? host.baseURL() : null);
     if (parsed === null && !bunSpelling) throw new $TypeError("Failed to execute 'redirect' on 'Response': Invalid URL");
     if (parsed === null && /[^\x00-\xff]|[\0\r\n]/.test(given)) throw new $TypeError("Header 'Location' has invalid value");
-    const st = Number(status);
+    // Bun takes a ResponseInit as the second argument too, and keeps 302 for one neither a number nor an object
+    const st = !bunSpelling ? Number(status) : typeof status === "number" ? status : isObject(status) ? (status.status === undefined ? 302 : Number(status.status)) : 302;
     if (!redirectStatus.includes(st)) throw new $RangeError("Failed to execute 'redirect' on 'Response': Invalid status code");
     const o = Object.create(Response.prototype);
     const r = newResponseRecord(o);
@@ -578,7 +586,7 @@ class Response {
   get headers() { return responseOf(this).headersObj; }
   clone() {
     const r = responseOf(this);
-    if (bodyUsed(r.body) || (r.body && r.body.stream && isReadableStreamLocked(r.body.stream))) throw new $TypeError("Response.clone: Body has already been consumed.");
+    if (bodyUsed(r.body) || (r.body && r.body.stream && isReadableStreamLocked(r.body.stream))) throw new $TypeError(bunSpelling ? "Body is disturbed or locked" : "Response.clone: Body has already been consumed.");
     const o = Object.create(Object.getPrototypeOf(this));
     const c = newResponseRecord(o);
     c.type = r.type;
@@ -727,7 +735,7 @@ class Request {
   get duplex() { return requestOf(this).req.duplex; }
   clone() {
     const r = requestOf(this);
-    if (bodyUsed(r.body) || (r.body && r.body.stream && isReadableStreamLocked(r.body.stream))) throw new $TypeError("Request.clone: Body has already been consumed.");
+    if (bodyUsed(r.body) || (r.body && r.body.stream && isReadableStreamLocked(r.body.stream))) throw new $TypeError(bunSpelling ? "Body is disturbed or locked" : "Request.clone: Body has already been consumed.");
     const o = Object.create(Object.getPrototypeOf(this));
     const c = { req: { ...r.req }, headers: null as any, headersObj: null as any, body: cloneBody(r.body), signalObj: AbortSignal.any([r.signalObj]) };
     c.headersObj = newHeaders(r.headers.list.map((x: any) => x.slice()), r.headers.guard);
@@ -824,6 +832,11 @@ const fetchSeam = {
   // a Headers' list as stored: [name, value] pairs, names as given
   headerList(h: any) {
     return headersOf(h).list.map((x: any) => x.slice());
+  },
+  // a response a server's own fetch answered (Bun's server.fetch): its URL the request's when it has none
+  setURL(res: any, url: string) {
+    const r = responseOf(res);
+    if (r.urlList.length === 0) r.urlList = [url];
   },
   response(status: number, statusText: string, headers: [string, string][], body: any, urlList: string[]) {
     let b: any = null;
