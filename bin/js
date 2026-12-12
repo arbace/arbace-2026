@@ -5,7 +5,8 @@
 #   bin/js page DIR [OUT] [--work W]   JS3: the page of the app in DIR (its page.edn names the entry module, the import map,
 #                                      the assets and the panel): its TypeScript and JavaScript read by jsi's front end,
 #                                      stripped and printed by repr/js, its imports resolved (relative URLs and the import
-#                                      map; no bundler, no npm), written with its WGSL into OUT (default
+#                                      map; no bundler, no npm), written with its WGSL (read by
+#                                      WGSL's grammar, JS7.6: a file it rejects stops the build) into OUT (default
 #                                      .tmp/repr-js/page/NAME) beside index.html and manifest.edn; no engine runs.
 #                                      Serve it with bin/wasm serve OUT [PORT] and open http://127.0.0.1:PORT/.
 #                                      Its check: bin/repr-js check page.

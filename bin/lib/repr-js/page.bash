@@ -1,8 +1,9 @@
 # bin/js page and bin/repr-js check page (doc/js/SPEC.md §10; JS3, queue 662): the page build and its check. Sourced by bin/js
 # and bin/repr-js with their variables (root, main) and the verb's arguments; corpora.bash and build.bash sourced first.
 #
-# The build: jsi dumps the app's modules (its .ts in the TypeScript goal, its .js and .mjs in the Module goal) and the panel's
-# module (bin/lib/repr-js/page/panel.ts), then one stage-0 process, arbace.repr.js.page, strips, resolves, prints and writes
+# The build: jsi dumps the app's modules (its .ts in the TypeScript goal, its .js and .mjs in the Module goal), its .wgsl files
+# in WGSL's grammar (JS7.6: one it rejects stops the build with the parser's message; the files are still copied byte for
+# byte) and the panel's module (bin/lib/repr-js/page/panel.ts), then one stage-0 process, arbace.repr.js.page, strips, resolves, prints and writes
 # the page into WORK/out, which then replaces OUT. Memory: jsi well under 100 MB, the stage-0 process under 1 GB.
 #
 # The check: each app of test/js/web/ (a directory with page.edn), or those named, built twice (another output directory,
@@ -10,7 +11,8 @@
 # day's date in the output; the build against the app's expected.sha256 (every file's SHA-256; --record writes it); two
 # negative controls (a constant of a .ts module and a byte of a .wgsl file changed), each of which must change the manifest's
 # digest and fail the record; every printed .js read back by JS1's reader to the forms that printed it; the app's TypeScript
-# stripped by jsi and by the mirror to the same forms. Work in .tmp/repr-js/page-check/NAME, rewritten by each run.
+# stripped by jsi and by the mirror to the same forms; JS7.6: a third control, a .wgsl file the grammar rejects, must stop
+# the build. Work in .tmp/repr-js/page-check/NAME, rewritten by each run.
 
 page_usage() {
   cat >&2 <<'USAGE'
@@ -38,13 +40,21 @@ page_build() {
   rm -rf "$work"; mkdir -p "$work/dump" "$work/out"
   : > "$list"; : > "$dumps"
   while IFS= read -r f; do
-    case $f in *.d.ts) continue ;; *.ts) goal=ts ;; *.js|*.mjs) goal=module ;; *) continue ;; esac
+    case $f in *.d.ts) continue ;; *.ts) goal=ts ;; *.js|*.mjs) goal=module ;; *.wgsl) goal=wgsl ;; *) continue ;; esac
     printf '%s\t%s\t%s/dump/%d.dump\tlines\n' "$goal" "$dir/$f" "$work" "$n" >> "$dumps"
     printf '%s\t%s/dump/%d.dump\n' "$f" "$work" "$n" >> "$list"
     n=$((n + 1))
   done < <(cd "$dir" && find . -type f ! -name '.*' | sed 's|^\./||' | LC_ALL=C sort)
   printf 'ts\t%s\t%s/dump/panel.dump\tlines\n' "$panel" "$work" >> "$dumps"
   "$exe" dump --batch "$dumps"
+  # JS7.6: each .wgsl file read by WGSL's grammar (jsi dump --wgsl); one it rejects stops the build with the parser's message
+  while IFS=$'\t' read -r f d; do
+    case $f in *.wgsl) ;; *) continue ;; esac
+    if head -c 12 "$d" | grep -q '^(wgsl/error'; then
+      echo "bin/js page: $f: $(sed -n 's/^(wgsl\/error "\(.*\)" :pos \[\([0-9]*\) \([0-9]*\)\])$/\1 at [\2 \3]/p' "$d")" >&2
+      return 1
+    fi
+  done < "$list"
   GOMEMLIMIT=${REPR_JS_GOMEMLIMIT:-1200MiB} \
     arbace_tool -m arbace.repr.js.page build "$dir" "$list" "$work/out" "$work" "$panel" "$work/dump/panel.dump" || return 1
   rm -rf "$out"; mkdir -p "$(dirname "$out")"; mv "$work/out" "$out"
@@ -126,6 +136,14 @@ page_check_app() {
     else ok "control $k fails as it must ($what; $(diff <(sed -n 's/.*:path "\([^"]*\)".*:sha256 "\([^"]*\)".*/\1 \2/p' "$w/a/manifest.edn") \
                 <(sed -n 's/.*:path "\([^"]*\)".*:sha256 "\([^"]*\)".*/\1 \2/p' "$ctl/out/manifest.edn") | grep -c '^>') files changed)"; fi
   done
+  # JS7.6: a .wgsl file the grammar rejects (its first file with a stray '@' at its end) stops the build with the parser's message
+  f=$(cd "$dir" && find . -name '*.wgsl' | LC_ALL=C sort | head -1)
+  if [ -n "$f" ]; then
+    ctl=$w/control-wgsl-reject; mkdir -p "$ctl"; cp -r "$dir" "$ctl/$name"; printf '@\n' >> "$ctl/$name/$f"
+    if page_build "$ctl/$name" "$ctl/out" "$ctl/work" > "$ctl.log" 2>&1; then bad "control wgsl-reject (${f#./}): the build did not stop"
+    elif grep -q "bin/js page: ${f#./}: " "$ctl.log"; then ok "control wgsl-reject stops the build as it must ($(grep -m1 "bin/js page: " "$ctl.log" | sed "s|^bin/js page: ||"))"
+    else bad "control wgsl-reject (${f#./}): the build stopped without the parser's message: $(tail -2 "$ctl.log" | tr '\n' ' ')"; fi
+  fi
   # 5. every printed module read back by JS1's reader to the forms that printed it; jsi's strips against the mirror's
   exe=$(jsi_exe); mkdir -p "$w/rb" "$w/sc"
   awk -F'\t' -v o="$w/a" -v r="$w/rb" '{ printf "module\t%s/%s\t%s/%d.dump\tlines\n", o, $1, r, NR - 1 }' "$w/a.work/canon.tsv" > "$w/rb.list"
