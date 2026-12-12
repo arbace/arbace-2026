@@ -5,7 +5,7 @@
   :path "arbace/js/bun"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
   :files ["aotunits.go" "builtin.go" "bun.go" "bunansi.go" "bunhash.go" "bunio.go" "bunobject.go" "bunurl.go" "bunutil.go" "ext.go" "fs.go" "jsonc.go" "load.go" "navigator.go" "net.go" "node.go" "node_buffer.go" "node_crypto.go" "node_fs.go" "node_net.go" "node_tls.go" "node_util.go" "node_vm.go" "node_x509.go" "node_zlib.go" "pending.go" "perf.go" "pkg.go" "prelude.go" "process.go" "resolve.go" "runner.go" "serve.go" "spawn.go" "timers.go" "tls.go" "toml.go"]
-  :embed-files [["lib/test.ts" "9495ffe3faf00008fb5477aa1d07f03094bac55391222ef93afa00e0dd8e4324"]]
+  :embed-files [["lib/test.ts" "1825de2c06aa1a813d8f4945a5a92fae4eea3f033b51713a7dbb1e14bc898678"]]
   :init-order [wySecret rapidSecret xx3Secret rmdR rmdRp rmdS rmdSp rmdK rmdKp blake2Sigma blake2bIV blake2sIV bunDigests bunLayerMembers bunMembers blobURLs registered required errOutside cjsMarkers scopeMarkers importMeta hashes errnos natives nnStates ntServers ntPipes vmRealms x509Short oidSAN oidAIA oidEKU oidBasic oidOCSP oidCAIssuers errBadPEM pendingModules jscParked exitAbort hostBuiltins extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced spawns signalNames signalAliases handleOfTimer]
   :positions :full)
 

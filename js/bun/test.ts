@@ -88,7 +88,9 @@ function pfv(v, indent, stack, min) {
   }
   if (v === null) return "null";
   if (isAsym(v)) return v.toAsymmetricMatcher(x => pfv(x, indent, stack, min), min);
-  if (typeof v === "function") return "[Function " + (v.name || "anonymous") + "]";
+  // a snapshot's function as Bun writes it ([Function: name], [Function] without a name: snapshot.test.ts's .snap); a
+  // message's as Jest prints it
+  if (typeof v === "function") return min ? "[Function " + (v.name || "anonymous") + "]" : v.name ? "[Function: " + v.name + "]" : "[Function]";
   if (stack.includes(v)) return "[Circular]";
   const inner = indent + "  ";
   const sub = x => pfv(x, inner, stack, min);
@@ -101,6 +103,15 @@ function pfv(v, indent, stack, min) {
   }
   if (tag === "WeakMap" || tag === "WeakSet" || tag === "WeakRef") return tag + " {}";
   if (tag === "Promise") return "Promise {}";
+  // a snapshot's object with a toJSON method holds toJSON's value (pretty-format's callToJSON: a Buffer as {data, type})
+  if (!min && typeof v.toJSON === "function") {
+    stack.push(v);
+    try {
+      return pfv(v.toJSON(), indent, stack, min);
+    } finally {
+      stack.pop();
+    }
+  }
   stack.push(v);
   try {
     const pre = (name, basic) => (basic ? "" : name + " ");
@@ -1099,7 +1110,8 @@ matchers.fail = function (_r, message) {
   return { pass: false, message: () => message || "fails by .fail() assertion" };
 };
 
-// the snapshot matchers (snapshots read from the committed __snapshots__ files, never written: --ci's rule)
+// the snapshot matchers: the snapshots read from the file's __snapshots__ file, a new one added to it at the file's end
+// (not in CI); inline snapshots compared, never written
 matchers.toMatchSnapshot = function (received, a, b) {
   let props, hint;
   if (typeof a === "string") {
@@ -1126,13 +1138,19 @@ matchers.toMatchInlineSnapshot = function (received, a, b) {
 matchers.toThrowErrorMatchingSnapshot = function (received, hint) {
   const t = thrown(this, received, "toThrowErrorMatchingSnapshot");
   if (!t.threw) return { pass: false, message: () => msg(hdr("toThrowErrorMatchingSnapshot", false, this.promise, ""), "Received function did not throw") };
-  return snapshotCheck(messageOf(t.value), undefined, hint, "toThrowErrorMatchingSnapshot");
+  return snapshotCheck(thrownMessage(t.value), undefined, hint, "toThrowErrorMatchingSnapshot");
 };
 matchers.toThrowErrorMatchingInlineSnapshot = function (received, snap) {
   const t = thrown(this, received, "toThrowErrorMatchingInlineSnapshot");
   if (!t.threw) return { pass: false, message: () => msg(hdr("toThrowErrorMatchingInlineSnapshot", false, this.promise, ""), "Received function did not throw") };
-  return inlineCheck(messageOf(t.value), undefined, snap, "toThrowErrorMatchingInlineSnapshot");
+  return inlineCheck(thrownMessage(t.value), undefined, snap, "toThrowErrorMatchingInlineSnapshot");
 };
+
+// thrownMessage is what the error snapshots hold of a thrown value: its message property (undefined for a value that has
+// none, a number, a plain object, undefined: snapshot.test.ts's .snap)
+function thrownMessage(e) {
+  return e === null || e === undefined ? undefined : e.message;
+}
 
 // serialize is a value as a snapshot holds it, its property matchers (checked first: toMatchObject's rule) in place
 function serialize(received, props, name) {
@@ -1167,7 +1185,13 @@ function snapshotCheck(received, props, hint, name) {
   const want = snaps.get(key);
   const got = s.includes("\n") ? "\n" + s + "\n" : s;
   if (want === undefined) {
-    return { pass: false, message: () => "Snapshot " + JSON.stringify(key) + " not found in " + file.snapPath + ": snapshots are never written (--ci)" };
+    // a new snapshot: written at the file's end, except in CI (docs/test/snapshots.mdx; ci-restrictions.test.ts)
+    if (inCI()) {
+      return { pass: false, message: () => "Snapshot creation is disabled in CI environments. To override, set the environment variable CI=false.\n\nSnapshot name: " + JSON.stringify(key) + "\nReceived: " + s };
+    }
+    snaps.set(key, got);
+    file.added.set(key, got);
+    return { pass: true, message: () => "" };
   }
   const pass = want === got;
   return { pass, message: () => hdr(name, false, "", props ? "properties" : "") + "\n\n" + linesDiff(want.replace(/^\n|\n$/g, ""), s) + "\n" };
@@ -1211,13 +1235,41 @@ function stripIndent(s) {
 }
 
 function inlineCheck(received, props, snap, name) {
+  // an inline snapshot takes its number in the test's count too (snapshot.test.ts's "snapshot numbering")
+  if (current) current.snapCounts.set(current.snapName, (current.snapCounts.get(current.snapName) || 0) + 1);
   const s = serialize(received, props, name).replace(/\r\n?/g, "\n");
   if (snap === undefined) {
-    return { pass: false, message: () => hdr(name, false, "", "") + "\n\nThe inline snapshot is missing: snapshots are never written (--ci)\n" };
+    if (inCI()) {
+      return { pass: false, message: () => hdr(name, false, "", "") + "\n\nInline snapshot creation is disabled in CI environments. To override, set the environment variable CI=false.\n\nReceived: " + s + "\n" };
+    }
+    return { pass: false, message: () => hdr(name, false, "", "") + "\n\nThe inline snapshot is missing: Arbace's bun:test does not write inline snapshots (the call's position in the file is not known)\n" };
   }
   const want = stripIndent(String(snap));
   const pass = want === s || want === "\n" + s + "\n";
   return { pass, message: () => hdr(name, false, "", props ? "properties" : "") + "\n\n" + linesDiff(want, s) + "\n" };
+}
+
+// SNAP_HEADER is a snapshot file's first line, as Bun writes it
+const SNAP_HEADER = "// Bun Snapshot v1, https://bun.sh/docs/test/snapshots\n";
+
+// snapEscape is a key or a value inside a template literal of the file (a backslash, a backquote and ${ escaped)
+function snapEscape(s) {
+  return s.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${");
+}
+
+// writeSnapshots appends the file's new snapshots to its __snapshots__ file (made, with its directory, when missing); a
+// failure to write is the file's error
+async function writeSnapshots(f) {
+  try {
+    const fs = await import("node:fs");
+    const old = host.readFile(f.snapPath);
+    let text = old === undefined ? SNAP_HEADER : old.endsWith("\n") ? old : old + "\n";
+    for (const [k, v] of f.added) text += "\nexports[`" + snapEscape(k) + "`] = `" + snapEscape(v) + "`;\n";
+    fs.mkdirSync(f.snapPath.slice(0, f.snapPath.lastIndexOf("/")), { recursive: true });
+    fs.writeFileSync(f.snapPath, text);
+  } catch (e) {
+    report(["(unhandled error between tests)"], "fail", "Failed to write the snapshot file " + f.snapPath + ": " + reasonOf(e));
+  }
 }
 
 // parseSnapshots is a __snapshots__ file's exports: `exports[\`KEY\`] = \`VALUE\`;`, a backslash escaping the next character
@@ -1827,7 +1879,19 @@ function labelOf(l) {
 }
 
 // modifiers: { mode: "run"|"skip"|"todo", only, failing }
+// inCI: Bun's CI environment (docs/test/runtime-behavior.mdx's detection; ci-restrictions.test.ts): CI or GITHUB_ACTIONS set to
+// a value other than "false" or "0", and CI not set to "false" (the override)
+function inCI() {
+  const env = (globalThis.process && globalThis.process.env) || {};
+  const on = v => typeof v === "string" && v !== "" && v !== "false" && v !== "0";
+  if (env.CI === "false" || env.CI === "0") return false;
+  return on(env.CI) || on(env.GITHUB_ACTIONS);
+}
+
+const ONLY_IN_CI = ".only is disabled in CI environments to prevent accidentally skipping tests. To override, set the environment variable CI=false.";
+
 function addTest(mods, label, a, b) {
+  if (mods.only && inCI()) throw new Error(ONLY_IN_CI);
   if (current && !collecting) throw new Error("Cannot call test() inside a test. Call it outside the test instead.");
   if (!file) throw new Error("bun:test: test() called outside a test file's run");
   let fn = a, opts = b;
@@ -1860,6 +1924,7 @@ function addDescribe(mods, label, fn) {
     label = fn.name;
   }
   if (!file) throw new Error("bun:test: describe() called outside a test file's run");
+  if (mods.only && inCI()) throw new Error(ONLY_IN_CI);
   if (current && !collecting) throw new Error("Cannot call describe() inside a test. Call it outside the test instead.");
   const parent = collecting || file.root;
   const s = newScope(labelOf(label), parent, mods.mode);
@@ -2321,7 +2386,7 @@ host.register({
     let snaps;
     file = {
       display, guest, root: newScope("", null, "run"), hasOnly: false, pending: [], ids: new Map(),
-      counts: { pass: 0, fail: 0, skip: 0, todo: 0 }, snapPath: dir + "/__snapshots__/" + base + ".snap",
+      counts: { pass: 0, fail: 0, skip: 0, todo: 0 }, snapPath: dir + "/__snapshots__/" + base + ".snap", added: new Map(),
       snapshots: () => {
         if (!snaps) {
           const t = host.readFile(dir + "/__snapshots__/" + base + ".snap");
@@ -2346,6 +2411,7 @@ host.register({
     // been replaced (docs/test/mocks.mdx)
     for (const p of host.mockWaits()) await p;
     await runScope(file.root, undefined);
+    if (file.added.size) await writeSnapshots(file);
     return file.counts;
   },
   // uncaught(err): an error no one caught (a timer's callback, a rejection no one handled) fails the running test, else

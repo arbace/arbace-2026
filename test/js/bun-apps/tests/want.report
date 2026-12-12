@@ -33,7 +33,7 @@ failures.test.ts > failures > a value thrown	fail	thrown: "a string"
 failures.test.ts > failures > assertions counted	fail	expect.assertions(2)\n\nExpected 2 assertions to be called but received 1 assertion call.\n
 failures.test.ts > failures > hasAssertions	fail	expect.hasAssertions()\n\nExpected at least one assertion to be called but received none.\n
 failures.test.ts > failures > resolves on a rejection	fail	expect(received).resolves.toBe(expected)\n\nReceived promise rejected instead of resolved\nRejected to value: [Error: r]\n
-failures.test.ts > failures > a missing snapshot	fail	Snapshot "failures a missing snapshot 1" not found in /app/__snapshots__/failures.test.ts.snap: snapshots are never written (--ci)
+failures.test.ts > failures > a missing snapshot	fail	Snapshot creation is disabled in CI environments. To override, set the environment variable CI=false.\n\nSnapshot name: "failures a missing snapshot 1"\nReceived: 1
 failures.test.ts > failures > an inline snapshot that differs	fail	expect(received).toMatchInlineSnapshot()\n\n- 1\n+ 2\n\n- Expected  - 1\n+ Received  + 1\n
 failures.test.ts > failures > a failing test that passes	fail	this test is marked as failing but it passed. Remove `.failing` if tested behavior now works
 hooks.test.ts > (load)	pass	
@@ -124,3 +124,4 @@ hooks.test.ts > a scope's afterEach hooks in the order registered (JS11.4: Bun's
 hooks.test.ts > a scope's afterEach hooks in the order registered (JS11.4: Bun's, failure-skip.test.ts) > their order	pass	
 hooks.test.ts > an error whose message throws as it is read > fails	fail	Error: (its message threw while it was read)
 hooks.test.ts > an error whose message throws as it is read > the next test still runs	pass	
+modifiers.test.ts > .only refused in CI (JS11.4: Bun's, ci-restrictions.test.ts)	pass	

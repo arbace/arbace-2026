@@ -14,7 +14,15 @@ describe("failures", () => {
   test("assertions counted", () => { expect.assertions(2); expect(1).toBe(1); });
   test("hasAssertions", () => { expect.hasAssertions(); });
   test("resolves on a rejection", async () => { await expect(Promise.reject(new Error("r"))).resolves.toBe(1); });
-  test("a missing snapshot", () => { expect(1).toMatchSnapshot(); });
+  test("a missing snapshot", () => {
+    // JS11.4: in CI (GITHUB_ACTIONS set) a new snapshot is not written but fails, as Bun's (ci-restrictions.test.ts)
+    process.env.GITHUB_ACTIONS = "1";
+    try {
+      expect(1).toMatchSnapshot();
+    } finally {
+      delete process.env.GITHUB_ACTIONS;
+    }
+  });
   test("an inline snapshot that differs", () => { expect(2).toMatchInlineSnapshot(`1`); });
   test.failing("a failing test that passes", () => { expect(1).toBe(1); });
 });
