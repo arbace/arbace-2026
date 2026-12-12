@@ -26,10 +26,11 @@ shim_exe() { echo "${JSI_SHIM_EXE:-$shim_dir/shim}"; }
 shim_usage() { sed -n '7,17p' "$root/bin/lib/jsi/shim.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # shim_key: the SHA-256 of the driver's forms, js's (the page world and WebAssembly's API among them), wai's and Go's VERSION
+# (the Bun host, go/arbace/js/bun, left out: JS10.1, bin/lib/jsi/bun.bash)
 shim_key() {
   local goroot; goroot=$(jscorp_goroot)
   { (cd "$root" && find go/arbace/js.ae go/arbace/js go/arbace/jsi/shim.ae go/arbace/jsi/shim go/arbace/wai.ae go/arbace/wai \
-       -type f | LC_ALL=C sort | xargs sha256sum)
+       -type f -not -path "go/arbace/js/bun*" | LC_ALL=C sort | xargs sha256sum)
     head -1 "$goroot/VERSION"; } | sha256sum | cut -c1-64
 }
 
@@ -41,7 +42,9 @@ shim_build() {
   key=$(shim_key)
   if [ -x "$exe" ] && [ "$(cat "$shim_dir/key" 2>/dev/null)" = "$key" ]; then return 0; fi
   rm -rf "$out" "$src"; mkdir -p "$src/go/arbace/jsi"
-  ln -s "$root/go/arbace/js.ae" "$root/go/arbace/js" "$root/go/arbace/wai.ae" "$root/go/arbace/wai" "$src/go/arbace/"
+  ln -s "$root/go/arbace/js.ae" "$root/go/arbace/wai.ae" "$root/go/arbace/wai" "$src/go/arbace/"
+  cp -rs "$root/go/arbace/js" "$src/go/arbace/"
+  rm -rf "$src/go/arbace/js/bun" "$src/go/arbace/js/bun.ae"
   ln -s "$root/go/arbace/jsi/shim.ae" "$root/go/arbace/jsi/shim" "$src/go/arbace/jsi/"
   ARBACE_PRINT_GOMEMLIMIT=${ARBACE_PRINT_GOMEMLIMIT:-1500MiB} "$root/bin/build-go" --print-only --module arbace --work "$out" "$src" >&2
   (cd "$out/mod" && export GOROOT="$goroot" GOTOOLCHAIN=local GOFLAGS= GOWORK=off GO111MODULE=on GOPROXY=off CGO_ENABLED=0 \
