@@ -50,12 +50,13 @@ bun_exe() { echo "${JSI_BUN_EXE:-$bun_dir/bun}"; }
 
 bun_usage() { sed -n '7,38p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
-# bun_key: the SHA-256 of the driver's forms, js's (the Bun host among them, the page world's WebAssembly API not) and Go's
-# VERSION; and js/bun, the TypeScript the driver embeds: bun:test's (JS10.2) and the Node layer's (JS10.4)
+# bun_key: the SHA-256 of the driver's forms, js's (the Bun host among them, and since JS11.4i the page world's WebAssembly API
+# with wai, arbace/wai, which it links) and Go's VERSION; and js/bun, the TypeScript the driver embeds: bun:test's (JS10.2)
+# and the Node layer's (JS10.4)
 bun_key() {
   local goroot; goroot=$(jscorp_goroot)
-  { (cd "$root" && find go/arbace/js.ae go/arbace/js go/arbace/jsi/bun.ae go/arbace/jsi/bun js/bun -type f \
-       -not -path "go/arbace/js/page/wasm*" | LC_ALL=C sort | xargs sha256sum)
+  { (cd "$root" && find go/arbace/js.ae go/arbace/js go/arbace/jsi/bun.ae go/arbace/jsi/bun js/bun go/arbace/wai.ae go/arbace/wai \
+       -type f | LC_ALL=C sort | xargs sha256sum)
     (cd "$root" && find $bun_sqlite_links -type f | LC_ALL=C sort | xargs sha256sum)
     (cd "$root" && find $bun_tls_links -type f | LC_ALL=C sort | xargs sha256sum)
     head -1 "$goroot/VERSION"; } | sha256sum | cut -c1-64
@@ -79,9 +80,8 @@ bun_build() {
   key=$(bun_key)
   if [ -x "$exe" ] && [ "$(cat "$bun_dir/key" 2>/dev/null)" = "$key" ]; then return 0; fi
   rm -rf "$out" "$src"; mkdir -p "$src/go/arbace/jsi"
-  ln -s "$root/go/arbace/js.ae" "$src/go/arbace/"
+  ln -s "$root/go/arbace/js.ae" "$root/go/arbace/wai.ae" "$root/go/arbace/wai" "$src/go/arbace/"
   cp -rs "$root/go/arbace/js" "$src/go/arbace/"
-  rm -rf "$src/go/arbace/js/page/wasm" "$src/go/arbace/js/page/wasm.ae"
   ln -s "$root/go/arbace/jsi/bun.ae" "$root/go/arbace/jsi/bun" "$src/go/arbace/jsi/"
   # bun:test (JS10.2): js/bun/test.ts embedded as the Bun host's lib/test.ts (its digest in go/arbace/js/bun.ae's :embed-files)
   mkdir -p "$src/go/arbace/js/bun/lib"; ln -s "$root/js/bun/test.ts" "$src/go/arbace/js/bun/lib/test.ts"
