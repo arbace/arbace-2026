@@ -57,6 +57,7 @@
 ["own/bun-nodefs" :pass ""]
 ["own/bun-nodeurl" :pass ""]
 ["own/bun-other" :pass ""]
+["own/bun-preload" :pass ""]
 ["own/bun-refusals" :pass ""]
 ["own/bun-resolve" :pass ""]
 ["own/bun-runtime-leftovers" :pass ""]
