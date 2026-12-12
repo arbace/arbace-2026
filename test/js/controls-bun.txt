@@ -139,10 +139,6 @@ _control/node-als-timer-unwrapped node/async-hooks layer-replace node/async_hook
 _control/test-nodetest-skip-ignored	replace-text	nodetest.test.ts	{ skip: true }	{ skip: false }	nodetest.test.ts > node:test > skipped by option
 # JS10.13's node:http: node-http-dup-headers-unspaced, a request's repeated header joined by "," in place of Node's ", ": must fail.
 _control/node-http-dup-headers-unspaced node/http layer-replace node/http.ts (k%20===%20"cookie"%20?%20";%20"%20:%20",%20") (k%20===%20"cookie"%20?%20";%20"%20:%20",")
-# JS10.13's brotli and zstd: node-brotli-compressed-flag, a meta-block written with ISUNCOMPRESSED 0; node-zstd-no-last-block,
-# a frame whose last block is not marked last: each must fail.
-_control/node-brotli-compressed-flag node/zlib layer-replace internal/brotli.ts w.put(1,%201);%20//%20ISUNCOMPRESSED w.put(0,%201);%20//%20ISUNCOMPRESSED
-_control/node-zstd-no-last-block node/zlib layer-replace internal/zstd.ts (b%20===%20blocks%20-%201%20?%201%20:%200) (b%20===%20blocks%20-%201%20?%200%20:%200)
 # JS10.13's digest names and glob: node-crypto-no-rmd160, rmd160 not taken for ripemd160; node-fs-glob-exclude-ignored, the
 # walk not asking exclude: each must fail.
 _control/node-crypto-no-rmd160 node/crypto layer-replace node/crypto.ts if%20(n%20===%20"rmd160")%20n%20=%20"ripemd160"; if%20(n%20===%20"rmd")%20n%20=%20"ripemd160";
@@ -161,6 +157,22 @@ _control/streams-compress-whole own/bun-streams fault compress-whole
 _control/streams-direct-per-write own/bun-streams fault direct-per-write
 _control/streams-web-never-disturbed own/bun-streams layer-replace node/stream.ts if%20(w)%20return%20w.disturbed; if%20(w)%20return%20false;
 _check/streams-self own/bun-streams self
+# JS11.4 (zlib): the own sample's statements. The write state's input count not stored (bytesWritten stays 0); the
+# libdeflate level's bound 12 moved to 13 (a level 13 accepted); the Date clock the
+# virtual clock alone (a busy wait never ends: the sample's loop is bounded, its line false).
+_control/zlib-write-state-in own/bun-zlib layer-replace node/zlib.ts ws[1]%20=%20r[1]; ws[1]%20=%200;
+_control/zlib-libdeflate-level-bound own/bun-zlib layer-replace bun/util.ts n%20>%2012 n%20>%2013
+_control/zlib-clock-virtual-only own/bun-zlib fault date-virtual-clock
+# JS11.4 round 2 (brotli and zstd, the libraries through clib): zlib-brotli-error-lost, the brotli handle's error message dropped (a
+# corrupt stream decompresses to nothing, no error); zlib-zstd-error-lost likewise zstd's; zlib-zstd-level-ignored, Bun.zstdCompress's
+# level always 3 (the compressed lengths of the levels agree). Each must fail.
+_control/zlib-brotli-error-lost own/bun-zlib layer-replace node/zlib.ts return%20cc.brotliWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen); return%20cc.brotliWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen).map((v:%20any,%20i:%20number)%20=>%20(i%20===%202%20?%20null%20:%20v));
+_control/zlib-zstd-error-lost own/bun-zlib layer-replace node/zlib.ts return%20cc.zstdWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen); return%20cc.zstdWork(this.id,%20flush,%20inBuf,%20inOff,%20inLen,%20out,%20outOff,%20outLen).map((v:%20any,%20i:%20number)%20=>%20(i%20===%202%20?%20null%20:%20v));
+_control/zlib-zstd-level-ignored own/bun-zlib layer-replace bun/util.ts cc.zstdCompress(bytes,%20level) cc.zstdCompress(bytes,%203)
+# JS11.4 round 3 (the compiled libraries, WHATWG's streams over the codecs): zlib-compress-error-lost, the codecs' errors dropped (the
+# fault compression-error-lost: a corrupt stream decompresses to what it gave, no error); must fail.
+_control/zlib-compress-error-lost own/bun-zlib fault compression-error-lost
+_check/zlib-self own/bun-zlib self
 # JS11.4's resolve bucket (own/bun-resolve): resolve-cache-kept, the sample with require.cache's delete of a query's key made a
 # read: the import after it is the cached module (evicted: true 1), not a fresh evaluation: must fail.
 _control/resolve-cache-kept own/bun-resolve replace app/main.mjs delete%20require.cache void%20require.cache
