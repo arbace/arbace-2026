@@ -17,13 +17,10 @@ peek.status = function status(p: any): string {
   return r === undefined ? "fulfilled" : r[0];
 };
 
+// pathToFileURL: the argument converted to a string first (BunObject.cpp's functionPathToFileURL: toWTFString, then
+// resolved), so an object with a toString (harness's tempDir) or a number names a path; a Symbol throws as String() does
 export function pathToFileURL(p: any): any {
-  if (typeof p !== "string") {
-    const e: any = new TypeError('The "path" argument must be of type string');
-    e.code = "ERR_INVALID_ARG_TYPE";
-    throw e;
-  }
-  return url.pathToFileURL(p);
+  return url.pathToFileURL(`${p}`);
 }
 
 export function fileURLToPath(u: any): string {

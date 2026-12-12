@@ -44,7 +44,7 @@ hooks.test.ts > a failing beforeAll > not run	fail	beforeAll hook failed: setup 
 hooks.test.ts > afterAll inside a test > registers	pass	
 hooks.test.ts > afterAll inside a test > ran after the body, before afterEach	pass	
 hooks.test.ts > onTestFinished refused in a concurrent test	pass	
-loadfail.test.ts > (load)	fail	Cannot find module './lib/missing.ts' from '/app/loadfail.test.ts' (ERR_MODULE_NOT_FOUND)
+loadfail.test.ts > (load)	fail	ResolveMessage: Cannot find module './lib/missing.ts' imported from /app/loadfail.test.ts (ERR_MODULE_NOT_FOUND)
 matchers.test.ts > (load)	pass	
 matchers.test.ts > equality > toBe	pass	
 matchers.test.ts > equality > toEqual	pass	
