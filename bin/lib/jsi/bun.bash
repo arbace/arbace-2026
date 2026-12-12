@@ -13,6 +13,7 @@
 #                                    and judged by its own statement (want.out byte for byte, want.status, default 0, want.err's
 #                                    first line, else an empty standard error); the controls test/js/controls-bun.txt's; against
 #                                    test/js/bun-results.edn, classes test/js/divergences-bun.edn (arbace.js.bun)
+#                                    (JS10.6: the WHATWG classes' samples test/js/whatwg/NAME too, rows web/NAME)
 #
 # The work (default .tmp/jsi/bun/check): runs/ID (out, err, status), rows.tsv, controls.tsv, results.edn. The build:
 # .tmp/jsi/bun/{print,print-root,bun,key}. Memory: the print about 1 GB, go build about 1 GB, one at a time; a run under
@@ -87,6 +88,7 @@ bun_subject() {
   case $1 in
     app/*) echo "$root/test/js/bun-apps/${1#app/}" ;;
     own/*) echo "$root/test/js/own/${1#own/}" ;;
+    web/*) echo "$root/test/js/whatwg/${1#web/}" ;;
   esac
 }
 
@@ -120,10 +122,15 @@ bun_check() {
   for d in "$root"/test/js/own/bun-*/; do
     n=$(basename "$d"); bun_row "own/$n" "${d%/}" >> "$work/rows.tsv"
   done
+  # the WHATWG classes' samples (JS10.6): test/js/whatwg/NAME, rows web/NAME
+  for d in "$root"/test/js/whatwg/*/; do
+    n=$(basename "$d"); bun_row "web/$n" "${d%/}" >> "$work/rows.tsv"
+  done
   # the controls (each run under its own ID, judged by the rows' judge against its subject's statement): swap-condition FILE A
   # B (a copy of the sample whose FILE, a package.json, has the targets of its first conditions A and B swapped: the other
   # file loads), mount-parent (the sample with its own directory mounted at / beside its mounts: what the sandbox refuses is
-  # reachable), self (the sample as it is)
+  # reachable), self (the sample as it is), fault NAME (the sample run with the WHATWG classes' deliberate
+  # fault NAME, the driver's --fault: JS10.6)
   while read -r cid subj mode a b c; do
     case $cid in ''|'#'*) continue ;; esac
     sd=$(bun_subject "$subj")
@@ -137,6 +144,7 @@ bun_check() {
         v=$(bun_row "$cid" "$cp" "$sd") ;;
       mount-parent) v=$(bun_row "$cid" "$sd" "$sd" --cwd /app --mount "/=$sd") ;;
       self) v=$(bun_row "$cid" "$sd") ;;
+      fault) v=$(bun_row "$cid" "$sd" "$sd" --fault "$a") ;;
       *) printf '%s\tBROKEN\tunknown mode %s\n' "$cid" "$mode" >> "$work/controls.tsv"; continue ;;
     esac
     bun_control "$cid" "$v" >> "$work/controls.tsv"

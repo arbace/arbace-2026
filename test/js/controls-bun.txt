@@ -9,3 +9,7 @@ _control/conditions-swap-dev-prod own/bun-conditions swap-condition app/node_mod
 _control/sandbox-outside-mounts own/bun-sandbox mount-parent
 _check/modgraph-self app/modgraph self
 _check/sandbox-self own/bun-sandbox self
+# JS10.6's `fault NAME`: the sample run with the WHATWG classes' deliberate fault NAME (the driver's --fault): pull-before-start
+# (a ReadableStream's pull called before its start's promise settled), body-twice (a body readable twice): must fail
+_control/streams-pull-before-start web/streams fault pull-before-start
+_control/response-body-twice web/response fault body-twice

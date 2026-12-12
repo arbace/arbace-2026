@@ -1,0 +1,779 @@
+// The Fetch standard's Headers, the Body mixin (bodies read once), Request, Response and FormData (multipart/form-data
+// and application/x-www-form-urlencoded both ways), and fetch for the schemes that need no network (data:, blob:); every
+// other fetch refused by name (the network is JS10.7's). The seam a host binds (exports.$fetch): a request's parts, a new
+// Response from parts.
+
+// ---- Headers
+
+const headerNameRe = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+
+function normalizeHeaderValue(v: any): string {
+  return toByteString(v).replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "");
+}
+
+function validateHeader(name: string, value: string) {
+  if (!headerNameRe.test(name)) throw new $TypeError("Invalid header name: \"" + name + "\"");
+  if (/[\0\r\n]/.test(value)) throw new $TypeError("Invalid header value for \"" + name + "\"");
+}
+
+const headersSlot = new WeakMap<object, any>();
+
+function headersOf(o: any): any {
+  const h = headersSlot.get(o);
+  if (!h) illegal("Headers");
+  return h;
+}
+
+function headerListGet(list: [string, string][], name: string): string | null {
+  const n = name.toLowerCase();
+  const vs = list.filter(([k]) => k.toLowerCase() === n).map(([, v]) => v);
+  return vs.length === 0 ? null : vs.join(", ");
+}
+
+function headerListSet(list: [string, string][], name: string, value: string) {
+  const n = name.toLowerCase();
+  const i = list.findIndex(([k]) => k.toLowerCase() === n);
+  if (i < 0) {
+    list.push([name, value]);
+    return;
+  }
+  list[i] = [list[i][0], value];
+  for (let j = list.length - 1; j > i; j--) if (list[j][0].toLowerCase() === n) list.splice(j, 1);
+}
+
+function headerListDelete(list: [string, string][], name: string) {
+  const n = name.toLowerCase();
+  for (let j = list.length - 1; j >= 0; j--) if (list[j][0].toLowerCase() === n) list.splice(j, 1);
+}
+
+// sortAndCombine: the header list sorted by lowercased name, values combined (set-cookie kept apart)
+function sortAndCombine(list: [string, string][]): [string, string][] {
+  const names = [...new Set(list.map(([k]) => k.toLowerCase()))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const out: [string, string][] = [];
+  for (const n of names) {
+    if (n === "set-cookie") {
+      for (const [k, v] of list) if (k.toLowerCase() === n) out.push([n, v]);
+    } else {
+      out.push([n, headerListGet(list, n) as string]);
+    }
+  }
+  return out;
+}
+
+function headersAppend(h: any, name: any, value: any) {
+  const n = toByteString(name);
+  const v = normalizeHeaderValue(value);
+  validateHeader(n, v);
+  if (h.guard === "immutable") throw new $TypeError("Headers are immutable");
+  h.list.push([n, v]);
+}
+
+function fillHeaders(h: any, init: any) {
+  if (!isObject(init)) throw new $TypeError("Failed to construct 'Headers': The provided value is not of type '(record<ByteString, ByteString> or sequence<sequence<ByteString>>)'.");
+  if (headersSlot.has(init)) {
+    for (const [k, v] of headersSlot.get(init).list) h.list.push([k, v]);
+    return;
+  }
+  const it = init[$Symbol.iterator];
+  if (it !== undefined && it !== null) {
+    if (typeof it !== "function") throw new $TypeError("Failed to construct 'Headers': The object must have a callable @@iterator property.");
+    for (const pair of init) {
+      if (!isObject(pair) || typeof pair[$Symbol.iterator] !== "function") throw new $TypeError("Failed to construct 'Headers': The provided value cannot be converted to a sequence.");
+      const xs = [...pair];
+      if (xs.length !== 2) throw new $TypeError("Failed to construct 'Headers': Invalid value");
+      headersAppend(h, xs[0], xs[1]);
+    }
+    return;
+  }
+  for (const k of Reflect.ownKeys(init)) {
+    const d = Reflect.getOwnPropertyDescriptor(init, k);
+    if (d && d.enumerable) {
+      if (typeof k === "symbol") throw new $TypeError("Failed to construct 'Headers': a header name is a Symbol");
+      headersAppend(h, k, init[k]);
+    }
+  }
+}
+
+function newHeaders(list: [string, string][], guard: string): any {
+  const o = Object.create(Headers.prototype);
+  headersSlot.set(o, { list, guard });
+  return o;
+}
+
+class Headers {
+  constructor(init: any = undefined) {
+    const h = { list: [] as [string, string][], guard: "none" };
+    headersSlot.set(this, h);
+    if (init !== undefined) fillHeaders(h, init);
+  }
+  append(name: any, value: any) {
+    if (arguments.length < 2) throw new $TypeError("Failed to execute 'append' on 'Headers': 2 arguments required, but only " + arguments.length + " present.");
+    headersAppend(headersOf(this), name, value);
+  }
+  delete(name: any) {
+    const h = headersOf(this);
+    const n = toByteString(name);
+    if (!headerNameRe.test(n)) throw new $TypeError("Invalid header name: \"" + n + "\"");
+    if (h.guard === "immutable") throw new $TypeError("Headers are immutable");
+    headerListDelete(h.list, n);
+  }
+  get(name: any) {
+    const h = headersOf(this);
+    const n = toByteString(name);
+    if (!headerNameRe.test(n)) throw new $TypeError("Invalid header name: \"" + n + "\"");
+    return headerListGet(h.list, n);
+  }
+  getSetCookie() {
+    return headersOf(this).list.filter(([k]: [string, string]) => k.toLowerCase() === "set-cookie").map(([, v]: [string, string]) => v);
+  }
+  has(name: any) {
+    const h = headersOf(this);
+    const n = toByteString(name);
+    if (!headerNameRe.test(n)) throw new $TypeError("Invalid header name: \"" + n + "\"");
+    return headerListGet(h.list, n) !== null;
+  }
+  set(name: any, value: any) {
+    if (arguments.length < 2) throw new $TypeError("Failed to execute 'set' on 'Headers': 2 arguments required, but only " + arguments.length + " present.");
+    const h = headersOf(this);
+    const n = toByteString(name);
+    const v = normalizeHeaderValue(value);
+    validateHeader(n, v);
+    if (h.guard === "immutable") throw new $TypeError("Headers are immutable");
+    headerListSet(h.list, n, v);
+  }
+  forEach(callback: any, thisArg: any = undefined) {
+    const h = headersOf(this);
+    if (typeof callback !== "function") throw new $TypeError("Failed to execute 'forEach' on 'Headers': parameter 1 is not of type 'Function'.");
+    const pairs = sortAndCombine(h.list);
+    for (const [k, v] of pairs) $apply(callback, thisArg, [v, k, this]);
+  }
+  entries() {
+    return pairIterator(this, headersOf(this), "entries", "Headers Iterator", (r: any) => sortAndCombine(r.list));
+  }
+  keys() {
+    return pairIterator(this, headersOf(this), "keys", "Headers Iterator", (r: any) => sortAndCombine(r.list));
+  }
+  values() {
+    return pairIterator(this, headersOf(this), "values", "Headers Iterator", (r: any) => sortAndCombine(r.list));
+  }
+  // Bun's and Node's extensions: toJSON (an object of the combined headers, set-cookie an array) and count
+  toJSON() {
+    const out: any = {};
+    for (const [k, v] of sortAndCombine(headersOf(this).list)) {
+      if (k === "set-cookie") (out[k] ||= []).push(v);
+      else out[k] = v;
+    }
+    return out;
+  }
+  get count() {
+    return sortAndCombine(headersOf(this).list).length;
+  }
+}
+$defineProperty(Headers.prototype, $Symbol.iterator, { value: Headers.prototype.entries, writable: true, configurable: true });
+idlEnumerable(Headers);
+setToStringTag(Headers, "Headers");
+
+// ---- bodies
+
+// a body: {bytes (Uint8Array, the source when the stream is not made), stream (a ReadableStream's record, made from the
+// bytes when asked), used}
+function bodyFromBytes(bytes: Uint8Array): any {
+  return { bytes, stream: null, used: false };
+}
+
+function bodyFromStream(s: any): any {
+  return { bytes: null, stream: s, used: false };
+}
+
+function bodyStream(b: any): any {
+  if (b.stream === null) {
+    b.stream = rsOf(blobStream(b.bytes));
+  }
+  return b.stream;
+}
+
+function bodyUsed(b: any): boolean {
+  if (b === null) return false;
+  return b.used || (b.stream !== null && b.stream.disturbed);
+}
+
+// extractBody: BodyInit's body and its Content-Type (null: none)
+function extractBody(init: any, keepalive = false): [any, string | null] {
+  if (typeof init === "string") return [bodyFromBytes(utf8Encode(init.toWellFormed())), "text/plain;charset=UTF-8"];
+  if (isBlob(init)) {
+    const b = blobOf(init);
+    return [bodyFromBytes(b.bytes), b.type === "" ? null : b.type];
+  }
+  if (isBufferSource(init)) return [bodyFromBytes(bytesCopy(init)), null];
+  if (isObject(init) && formDataSlot.has(init)) {
+    const boundary = "----ArbaceFormBoundary" + Array.from(native.random(8), (x: number) => (x < 16 ? "0" : "") + x.toString(16)).join("");
+    return [bodyFromBytes(serializeMultipart(formDataSlot.get(init).list, boundary)), "multipart/form-data; boundary=" + boundary];
+  }
+  if (isObject(init) && paramsSlot.has(init)) {
+    return [bodyFromBytes(utf8Encode(formURLEncodedSerialize(paramsSlot.get(init).list))), "application/x-www-form-urlencoded;charset=UTF-8"];
+  }
+  if (isObject(init) && rsSlot.has(init)) {
+    const s = rsSlot.get(init);
+    if (keepalive) throw new $TypeError("A keepalive request cannot have a ReadableStream body");
+    if (s.disturbed || isReadableStreamLocked(s)) throw new $TypeError("The ReadableStream body is disturbed or locked");
+    return [bodyFromStream(s), null];
+  }
+  // an async iterable (Bun's extension: a body of an async generator)
+  if (isObject(init) && typeof init[$Symbol.asyncIterator] === "function") {
+    return [bodyFromStream(readableStreamFromIterable(init)), null];
+  }
+  return [bodyFromBytes(utf8Encode(toUSVString(init))), "text/plain;charset=UTF-8"];
+}
+
+// consumeBody: the body's bytes (an empty array for none), a promise; a TypeError's rejection when it was used
+function consumeBody(b: any, what: string): any {
+  if (b === null) return resolvedWith(new $Uint8Array(0));
+  if (bodyUsed(b) && !faults.has("body-twice")) return rejectedWith(new $TypeError("Body already used"));
+  if (b.stream === null) {
+    if (!faults.has("body-twice")) b.used = true;
+    return resolvedWith(b.bytes);
+  }
+  if (isReadableStreamLocked(b.stream)) return rejectedWith(new $TypeError("ReadableStream is locked"));
+  return readAllBytes(b.stream);
+}
+
+function cloneBody(b: any): any {
+  if (b === null) return null;
+  if (b.stream === null) return bodyFromBytes(b.bytes);
+  const [s1, s2] = readableStreamTee(b.stream, true);
+  b.stream = s1;
+  return bodyFromStream(s2);
+}
+
+function mimeEssence(type: string | null): string {
+  return (type || "").split(";")[0].trim().toLowerCase();
+}
+
+function bodyMixin(C: any, name: string, slot: WeakMap<object, any>) {
+  const rec = (self: any) => {
+    const r = slot.get(self);
+    if (!r) illegal(name);
+    return r;
+  };
+  const consume = (self: any, what: string, f: (bytes: Uint8Array, r: any) => any) => {
+    const r = slot.get(self);
+    if (!r) return rejectedWith(new $TypeError("Illegal invocation: not a " + name));
+    return then(consumeBody(r.body, what), (bytes: Uint8Array) => f(bytes, r));
+  };
+  const methods: Record<string, any> = {
+    arrayBuffer() {
+      return consume(this, "arrayBuffer", (b) => (b.byteOffset === 0 && b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer));
+    },
+    blob() {
+      return consume(this, "blob", (b, r) => newBlob(b, normalizeBlobType(headerListGet(r.headers.list, "content-type") || "")));
+    },
+    bytes() {
+      return consume(this, "bytes", (b) => b);
+    },
+    formData() {
+      return consume(this, "formData", (b, r) => parseFormData(b, headerListGet(r.headers.list, "content-type")));
+    },
+    json() {
+      return consume(this, "json", (b) => JSON.parse(utf8Decode(b)));
+    },
+    text() {
+      return consume(this, "text", (b) => utf8Decode(b));
+    },
+  };
+  for (const k of Object.keys(methods)) {
+    $defineProperty(C.prototype, k, { value: methods[k], writable: true, enumerable: true, configurable: true });
+  }
+  $defineProperty(C.prototype, "body", {
+    get(this: any) {
+      const r = rec(this);
+      return r.body === null ? null : bodyStream(r.body).obj;
+    },
+    enumerable: true, configurable: true,
+  });
+  $defineProperty(C.prototype, "bodyUsed", {
+    get(this: any) {
+      return bodyUsed(rec(this).body);
+    },
+    enumerable: true, configurable: true,
+  });
+}
+
+// ---- multipart/form-data and FormData
+
+function escapeMultipartName(s: string): string {
+  return s.replace(/\n/g, "%0A").replace(/\r/g, "%0D").replace(/"/g, "%22");
+}
+
+function serializeMultipart(list: [string, any][], boundary: string): Uint8Array {
+  const parts: Uint8Array[] = [];
+  for (const [name, value] of list) {
+    let head = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + escapeMultipartName(name.replace(/\r\n|\r|\n/g, "\r\n")) + "\"";
+    if (typeof value === "string") {
+      parts.push(utf8Encode(head + "\r\n\r\n" + value.replace(/\r\n|\r|\n/g, "\r\n") + "\r\n"));
+    } else {
+      const b = blobOf(value);
+      head += "; filename=\"" + escapeMultipartName(b.name) + "\"\r\nContent-Type: " + (b.type || "application/octet-stream") + "\r\n\r\n";
+      parts.push(utf8Encode(head), b.bytes, utf8Encode("\r\n"));
+    }
+  }
+  parts.push(utf8Encode("--" + boundary + "--\r\n"));
+  return concatBytes(parts);
+}
+
+function indexOfBytes(h: Uint8Array, n: Uint8Array, from: number): number {
+  outer: for (let i = from; i + n.length <= h.length; i++) {
+    for (let j = 0; j < n.length; j++) if (h[i + j] !== n[j]) continue outer;
+    return i;
+  }
+  return -1;
+}
+
+function parseFormData(b: Uint8Array, type: string | null): any {
+  const essence = mimeEssence(type);
+  const fd = new FormData();
+  const list = formDataSlot.get(fd).list;
+  if (essence === "application/x-www-form-urlencoded") {
+    for (const [k, v] of formURLEncodedParse(utf8Decode(b))) list.push([k, v]);
+    return fd;
+  }
+  if (essence !== "multipart/form-data") throw new $TypeError("Failed to parse body as FormData.");
+  const m = /;\s*boundary=("([^"]*)"|[^;]*)/i.exec(type as string);
+  if (!m) throw new $TypeError("Failed to parse body as FormData: no boundary");
+  const boundary = utf8Encode("--" + (m[2] !== undefined ? m[2] : m[1].trim()));
+  let pos = indexOfBytes(b, boundary, 0);
+  if (pos < 0) throw new $TypeError("Failed to parse body as FormData.");
+  const crlf2 = new $Uint8Array([13, 10, 13, 10]);
+  for (;;) {
+    pos += boundary.length;
+    if (b[pos] === 45 && b[pos + 1] === 45) break;
+    if (b[pos] === 13 && b[pos + 1] === 10) pos += 2;
+    else throw new $TypeError("Failed to parse body as FormData.");
+    const he = indexOfBytes(b, crlf2, pos);
+    if (he < 0) throw new $TypeError("Failed to parse body as FormData.");
+    const head = utf8Decode(b.subarray(pos, he));
+    const next = indexOfBytes(b, concatBytes([new $Uint8Array([13, 10]), boundary]), he + 4);
+    if (next < 0) throw new $TypeError("Failed to parse body as FormData.");
+    const content = b.slice(he + 4, next);
+    let name: string | null = null, filename: string | null = null, ctype = "";
+    for (const line of head.split("\r\n")) {
+      const i = line.indexOf(":");
+      if (i < 0) continue;
+      const k = line.slice(0, i).trim().toLowerCase(), v = line.slice(i + 1).trim();
+      if (k === "content-disposition") {
+        const nm = /(?:^|;)\s*name="([^"]*)"/i.exec(v) || /(?:^|;)\s*name=([^;]*)/i.exec(v);
+        if (nm) name = nm[1];
+        const fn = /;\s*filename="([^"]*)"/i.exec(v) || /;\s*filename=([^;]*)/i.exec(v);
+        if (fn) filename = fn[1];
+      } else if (k === "content-type") {
+        ctype = v;
+      }
+    }
+    if (name === null) throw new $TypeError("Failed to parse body as FormData: a part has no name");
+    const unescape = (s: string) => s.replace(/%0A/gi, "\n").replace(/%0D/gi, "\r").replace(/%22/g, "\"");
+    if (filename !== null) list.push([unescape(name), newFile(content, unescape(filename), normalizeBlobType(ctype), Date.now())]);
+    else list.push([unescape(name), utf8Decode(content)]);
+    pos = next + 2;
+  }
+  return fd;
+}
+
+const formDataSlot = new WeakMap<object, any>();
+
+function formDataOf(o: any): any {
+  const f = formDataSlot.get(o);
+  if (!f) illegal("FormData");
+  return f;
+}
+
+function formDataEntry(name: any, value: any, filename: any, argc: number): [string, any] {
+  const n = toUSVString(name);
+  if (isBlob(value)) {
+    const b = blobOf(value);
+    let fname = b.name !== undefined ? b.name : "blob";
+    if (argc > 2 && filename !== undefined) fname = toUSVString(filename);
+    if (b.name === undefined || (argc > 2 && filename !== undefined)) {
+      return [n, newFile(b.bytes, fname, b.type, b.name !== undefined ? b.lastModified : Date.now())];
+    }
+    return [n, value];
+  }
+  if (argc > 2) throw new $TypeError("Failed to execute 'append' on 'FormData': parameter 2 is not of type 'Blob'.");
+  return [n, toUSVString(value)];
+}
+
+class FormData {
+  constructor(form: any = undefined) {
+    if (form !== undefined) throw new $TypeError("Failed to construct 'FormData': parameter 1 is not of type 'HTMLFormElement'.");
+    formDataSlot.set(this, { list: [] as [string, any][] });
+  }
+  append(name: any, value: any, filename: any = undefined) {
+    if (arguments.length < 2) throw new $TypeError("Failed to execute 'append' on 'FormData': 2 arguments required, but only " + arguments.length + " present.");
+    formDataOf(this).list.push(formDataEntry(name, value, filename, arguments.length));
+  }
+  delete(name: any) {
+    const f = formDataOf(this);
+    const n = toUSVString(name);
+    f.list = f.list.filter(([k]: [string, any]) => k !== n);
+  }
+  get(name: any) {
+    const n = toUSVString(name);
+    const e = formDataOf(this).list.find(([k]: [string, any]) => k === n);
+    return e ? e[1] : null;
+  }
+  getAll(name: any) {
+    const n = toUSVString(name);
+    return formDataOf(this).list.filter(([k]: [string, any]) => k === n).map(([, v]: [string, any]) => v);
+  }
+  has(name: any) {
+    const n = toUSVString(name);
+    return formDataOf(this).list.some(([k]: [string, any]) => k === n);
+  }
+  set(name: any, value: any, filename: any = undefined) {
+    if (arguments.length < 2) throw new $TypeError("Failed to execute 'set' on 'FormData': 2 arguments required, but only " + arguments.length + " present.");
+    const f = formDataOf(this);
+    const e = formDataEntry(name, value, filename, arguments.length);
+    const i = f.list.findIndex(([k]: [string, any]) => k === e[0]);
+    if (i < 0) f.list.push(e);
+    else {
+      f.list[i] = e;
+      f.list = f.list.filter(([k]: [string, any], j: number) => j <= i || k !== e[0]);
+    }
+  }
+  forEach(callback: any, thisArg: any = undefined) {
+    const f = formDataOf(this);
+    if (typeof callback !== "function") throw new $TypeError("Failed to execute 'forEach' on 'FormData': parameter 1 is not of type 'Function'.");
+    for (let i = 0; i < f.list.length; i++) $apply(callback, thisArg, [f.list[i][1], f.list[i][0], this]);
+  }
+  entries() {
+    return pairIterator(this, formDataOf(this), "entries", "FormData Iterator");
+  }
+  keys() {
+    return pairIterator(this, formDataOf(this), "keys", "FormData Iterator");
+  }
+  values() {
+    return pairIterator(this, formDataOf(this), "values", "FormData Iterator");
+  }
+}
+$defineProperty(FormData.prototype, $Symbol.iterator, { value: FormData.prototype.entries, writable: true, configurable: true });
+idlEnumerable(FormData);
+setToStringTag(FormData, "FormData");
+
+// ---- Response
+
+const responseSlot = new WeakMap<object, any>();
+const nullBodyStatus = [101, 103, 204, 205, 304];
+const redirectStatus = [301, 302, 303, 307, 308];
+
+function newResponseRecord(obj: any): any {
+  const r = { type: "default", urlList: [] as string[], status: 200, statusText: "", headers: null as any, body: null as any, headersObj: null as any, aborted: false };
+  responseSlot.set(obj, r);
+  return r;
+}
+
+function initializeResponse(r: any, init: any, body: [any, string | null] | null) {
+  const status = init.status === undefined ? 200 : Number(init.status);
+  if (!Number.isInteger(status) || status < 200 || status > 599) {
+    throw new $RangeError("Failed to construct 'Response': The status provided (" + init.status + ") is outside the range [200, 599].");
+  }
+  const statusText = init.statusText === undefined ? "" : toByteString(init.statusText);
+  if (/[\r\n]/.test(statusText)) throw new $TypeError("Failed to construct 'Response': Invalid statusText");
+  r.status = status;
+  r.statusText = statusText;
+  if (init.headers !== undefined) fillHeaders(r.headers, init.headers);
+  if (body !== null) {
+    if (nullBodyStatus.includes(status)) throw new $TypeError("Response with null body status cannot have body");
+    r.body = body[0];
+    if (body[1] !== null && headerListGet(r.headers.list, "content-type") === null) r.headers.list.push(["content-type", body[1]]);
+  }
+}
+
+class Response {
+  constructor(body: any = null, init: any = undefined) {
+    if (init !== undefined && init !== null && !isObject(init)) throw new $TypeError("Failed to construct 'Response': The provided value is not of type 'ResponseInit'.");
+    const r = newResponseRecord(this);
+    r.headersObj = newHeaders([], "response");
+    r.headers = headersSlot.get(r.headersObj);
+    initializeResponse(r, init || {}, body === null || body === undefined ? null : extractBody(body));
+  }
+  static error() {
+    const o = Object.create(Response.prototype);
+    const r = newResponseRecord(o);
+    r.type = "error";
+    r.status = 0;
+    r.headersObj = newHeaders([], "immutable");
+    r.headers = headersSlot.get(r.headersObj);
+    return o;
+  }
+  static redirect(url: any, status: any = 302) {
+    const parsed = parseURL(toUSVString(url), host.baseURL ? host.baseURL() : null);
+    if (parsed === null) throw new $TypeError("Failed to execute 'redirect' on 'Response': Invalid URL");
+    const st = Number(status);
+    if (!redirectStatus.includes(st)) throw new $RangeError("Failed to execute 'redirect' on 'Response': Invalid status code");
+    const o = Object.create(Response.prototype);
+    const r = newResponseRecord(o);
+    r.status = st;
+    r.headersObj = newHeaders([["location", serializeURL(parsed)]], "immutable");
+    r.headers = headersSlot.get(r.headersObj);
+    return o;
+  }
+  static json(data: any, init: any = undefined) {
+    const text = JSON.stringify(data);
+    if (text === undefined) throw new $TypeError("Failed to execute 'json' on 'Response': The data is not JSON-serializable");
+    const o = Object.create(Response.prototype);
+    const r = newResponseRecord(o);
+    r.headersObj = newHeaders([], "response");
+    r.headers = headersSlot.get(r.headersObj);
+    initializeResponse(r, isObject(init) ? init : {}, [bodyFromBytes(utf8Encode(text)), "application/json"]);
+    return o;
+  }
+  get type() { return responseOf(this).type; }
+  get url() {
+    const l = responseOf(this).urlList;
+    return l.length === 0 ? "" : l[l.length - 1].replace(/#.*$/, "");
+  }
+  get redirected() { return responseOf(this).urlList.length > 1; }
+  get status() { return responseOf(this).status; }
+  get ok() {
+    const s = responseOf(this).status;
+    return s >= 200 && s <= 299;
+  }
+  get statusText() { return responseOf(this).statusText; }
+  get headers() { return responseOf(this).headersObj; }
+  clone() {
+    const r = responseOf(this);
+    if (bodyUsed(r.body) || (r.body && r.body.stream && isReadableStreamLocked(r.body.stream))) throw new $TypeError("Response.clone: Body has already been consumed.");
+    const o = Object.create(Object.getPrototypeOf(this));
+    const c = newResponseRecord(o);
+    c.type = r.type;
+    c.urlList = r.urlList.slice();
+    c.status = r.status;
+    c.statusText = r.statusText;
+    c.headersObj = newHeaders(r.headers.list.map((x: any) => x.slice()), r.headers.guard);
+    c.headers = headersSlot.get(c.headersObj);
+    c.body = cloneBody(r.body);
+    return o;
+  }
+}
+function responseOf(o: any): any {
+  const r = responseSlot.get(o);
+  if (!r) illegal("Response");
+  return r;
+}
+bodyMixin(Response, "Response", responseSlot);
+idlEnumerable(Response);
+setToStringTag(Response, "Response");
+
+// ---- Request
+
+const requestSlot = new WeakMap<object, any>();
+
+function requestOf(o: any): any {
+  const r = requestSlot.get(o);
+  if (!r) illegal("Request");
+  return r;
+}
+
+const requestEnums: Record<string, string[]> = {
+  mode: ["navigate", "same-origin", "no-cors", "cors"],
+  credentials: ["omit", "same-origin", "include"],
+  cache: ["default", "no-store", "reload", "no-cache", "force-cache", "only-if-cached"],
+  redirect: ["follow", "error", "manual"],
+  referrerPolicy: ["", "no-referrer", "no-referrer-when-downgrade", "same-origin", "origin", "strict-origin", "origin-when-cross-origin", "strict-origin-when-cross-origin", "unsafe-url"],
+  priority: ["high", "low", "auto"],
+  duplex: ["half"],
+};
+
+class Request {
+  constructor(input: any, init: any = undefined) {
+    if (arguments.length === 0) throw new $TypeError("Failed to construct 'Request': 1 argument required, but only 0 present.");
+    if (init !== undefined && init !== null && !isObject(init)) throw new $TypeError("Failed to construct 'Request': The provided value is not of type 'RequestInit'.");
+    const o = init || {};
+    let req: any;
+    let signal: any = null;
+    let inputBody: any = null;
+    const inputRec = isObject(input) ? requestSlot.get(input) : undefined;
+    if (inputRec === undefined) {
+      const s = toUSVString(input);
+      const parsed = parseURL(s, host.baseURL ? host.baseURL() : null);
+      if (parsed === null) throw new $TypeError("Failed to construct 'Request': Invalid URL \"" + s + "\"");
+      if (parsed.username !== "" || parsed.password !== "") throw new $TypeError("Failed to construct 'Request': Request cannot be constructed from a URL that includes credentials: " + s);
+      req = { method: "GET", url: serializeURL(parsed), headers: [], mode: "cors", credentials: "same-origin", cache: "default", redirect: "follow", referrer: "about:client", referrerPolicy: "", integrity: "", keepalive: false, destination: "", priority: "auto", duplex: "half" };
+    } else {
+      req = { ...inputRec.req, headers: inputRec.headers.list.map((x: any) => x.slice()) };
+      signal = inputRec.signalObj;
+      inputBody = inputRec.body;
+    }
+    if (o.window !== undefined && o.window !== null) throw new $TypeError("Failed to construct 'Request': 'window' must be null");
+    if (o.referrer !== undefined) {
+      const ref = toUSVString(o.referrer);
+      if (ref === "") req.referrer = "no-referrer";
+      else {
+        const p = parseURL(ref, host.baseURL ? host.baseURL() : null);
+        if (p === null) throw new $TypeError("Failed to construct 'Request': Invalid referrer URL");
+        req.referrer = serializeURL(p);
+      }
+    }
+    for (const k of Object.keys(requestEnums)) {
+      if (o[k] !== undefined) {
+        const v = toDOMString(o[k]);
+        if (!requestEnums[k].includes(v)) throw new $TypeError("Failed to construct 'Request': The provided value '" + v + "' is not a valid enum value of type Request" + k[0].toUpperCase() + k.slice(1) + ".");
+        req[k] = v;
+      }
+    }
+    if (req.mode === "navigate") req.mode = "same-origin";
+    if (o.integrity !== undefined) req.integrity = toDOMString(o.integrity);
+    if (o.keepalive !== undefined) req.keepalive = !!o.keepalive;
+    if (o.method !== undefined) {
+      const m = toByteString(o.method);
+      if (!headerNameRe.test(m)) throw new $TypeError("Failed to construct 'Request': '" + m + "' is not a valid HTTP method.");
+      const up = m.toUpperCase();
+      if (["CONNECT", "TRACE", "TRACK"].includes(up)) throw new $TypeError("Failed to construct 'Request': '" + m + "' HTTP method is unsupported.");
+      req.method = ["DELETE", "GET", "HEAD", "OPTIONS", "POST", "PUT"].includes(up) ? up : m;
+    }
+    if (o.signal !== undefined && o.signal !== null) {
+      if (!isAbortSignal(o.signal)) throw new $TypeError("Failed to construct 'Request': member signal is not of type AbortSignal.");
+      signal = o.signal;
+    }
+    const r = { req, headers: null as any, headersObj: null as any, body: null as any, signalObj: null as any };
+    requestSlot.set(this, r);
+    r.signalObj = signal === null ? newSignal() : AbortSignal.any([signal]);
+    r.headersObj = newHeaders([], "request");
+    r.headers = headersSlot.get(r.headersObj);
+    if (o.headers !== undefined) fillHeaders(r.headers, o.headers);
+    else r.headers.list = req.headers;
+    const initBody = o.body;
+    if ((initBody !== undefined && initBody !== null || inputBody !== null) && (req.method === "GET" || req.method === "HEAD")) {
+      throw new $TypeError("Failed to construct 'Request': Request with GET/HEAD method cannot have body.");
+    }
+    let body = inputBody;
+    if (initBody !== undefined && initBody !== null) {
+      const [b, type] = extractBody(initBody, req.keepalive);
+      body = b;
+      if (type !== null && headerListGet(r.headers.list, "content-type") === null) r.headers.list.push(["content-type", type]);
+    }
+    if (inputBody !== null && (initBody === undefined || initBody === null)) {
+      if (bodyUsed(inputBody) || (inputBody.stream && isReadableStreamLocked(inputBody.stream))) throw new $TypeError("Failed to construct 'Request': Cannot construct a Request with a Request object that has already been used.");
+      // the input's body moves to the new request: the input is used
+      body = inputBody.stream === null ? bodyFromBytes(inputBody.bytes) : bodyFromStream(inputBody.stream);
+      inputBody.used = true;
+      if (inputBody.stream !== null) {
+        inputBody.stream = null;
+        inputBody.bytes = new $Uint8Array(0);
+      }
+    }
+    r.body = body;
+  }
+  get method() { return requestOf(this).req.method; }
+  get url() { return requestOf(this).req.url; }
+  get headers() { return requestOf(this).headersObj; }
+  get destination() { return requestOf(this).req.destination; }
+  get referrer() {
+    const ref = requestOf(this).req.referrer;
+    return ref === "no-referrer" ? "" : ref;
+  }
+  get referrerPolicy() { return requestOf(this).req.referrerPolicy; }
+  get mode() { return requestOf(this).req.mode; }
+  get credentials() { return requestOf(this).req.credentials; }
+  get cache() { return requestOf(this).req.cache; }
+  get redirect() { return requestOf(this).req.redirect; }
+  get integrity() { return requestOf(this).req.integrity; }
+  get keepalive() { return requestOf(this).req.keepalive; }
+  get isReloadNavigation() { requestOf(this); return false; }
+  get isHistoryNavigation() { requestOf(this); return false; }
+  get signal() { return requestOf(this).signalObj; }
+  get duplex() { return requestOf(this).req.duplex; }
+  clone() {
+    const r = requestOf(this);
+    if (bodyUsed(r.body) || (r.body && r.body.stream && isReadableStreamLocked(r.body.stream))) throw new $TypeError("Request.clone: Body has already been consumed.");
+    const o = Object.create(Object.getPrototypeOf(this));
+    const c = { req: { ...r.req }, headers: null as any, headersObj: null as any, body: cloneBody(r.body), signalObj: AbortSignal.any([r.signalObj]) };
+    c.headersObj = newHeaders(r.headers.list.map((x: any) => x.slice()), r.headers.guard);
+    c.headers = headersSlot.get(c.headersObj);
+    requestSlot.set(o, c);
+    return o;
+  }
+}
+bodyMixin(Request, "Request", requestSlot);
+idlEnumerable(Request);
+setToStringTag(Request, "Request");
+
+// ---- fetch: data: and blob: URLs; the rest refused by name
+
+function dataURLResponse(url: URLRecord): any {
+  const s = serializeURL(url, true).slice(5);
+  const comma = s.indexOf(",");
+  if (comma < 0) return null;
+  let mime = s.slice(0, comma).replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "");
+  let body = percentDecodeString(s.slice(comma + 1));
+  if (/;[ ]*base64$/i.test(mime)) {
+    const text = utf8Decode(body);
+    try {
+      const bin = atob(text);
+      body = new $Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) body[i] = bin.charCodeAt(i);
+    } catch {
+      return null;
+    }
+    mime = mime.replace(/;[ ]*base64$/i, "");
+  }
+  if (mime.startsWith(";")) mime = "text/plain" + mime;
+  if (mime === "") mime = "text/plain;charset=US-ASCII";
+  return makeResponse(200, "OK", [["content-type", mime]], bodyFromBytes(body), [serializeURL(url)]);
+}
+
+function makeResponse(status: number, statusText: string, headers: [string, string][], body: any, urlList: string[]): any {
+  const o = Object.create(Response.prototype);
+  const r = newResponseRecord(o);
+  r.type = "basic";
+  r.status = status;
+  r.statusText = statusText;
+  r.headersObj = newHeaders(headers, "immutable");
+  r.headers = headersSlot.get(r.headersObj);
+  r.body = body;
+  r.urlList = urlList;
+  return o;
+}
+
+function fetch(input: any, init: any = undefined) {
+  let req: any;
+  try {
+    req = new Request(input, init);
+  } catch (e) {
+    return rejectedWith(e);
+  }
+  const r = requestSlot.get(req);
+  const sig = signalOf(r.signalObj);
+  if (sig.aborted) return rejectedWith(sig.reason);
+  const url = parseURL(r.req.url) as URLRecord;
+  if (url.scheme === "data") {
+    const resp = dataURLResponse(url);
+    return resp ? resolvedWith(resp) : rejectedWith(new $TypeError("fetch failed: an invalid data: URL"));
+  }
+  if (url.scheme === "blob") {
+    const b = blobURLStore.get(serializeURL(url, true));
+    if (!b || r.req.method !== "GET") return rejectedWith(new $TypeError("fetch failed: the blob URL is not in the store"));
+    const bb = blobOf(b);
+    return resolvedWith(makeResponse(200, "OK", [["content-type", bb.type], ["content-length", $String(bb.bytes.length)]], bodyFromBytes(bb.bytes), [serializeURL(url)]));
+  }
+  if (typeof host.fetch === "function") return host.fetch(req, r);
+  return rejectedWith(new $TypeError("fetch of " + serializeURL(url) + " needs the network: Arbace's host has no network client yet (JS10.7)"));
+}
+
+// the seam: a host's network client reads a request's parts and makes a Response from its parts
+const fetchSeam = {
+  request(req: any) {
+    const r = requestOf(req);
+    return { method: r.req.method, url: r.req.url, headers: r.headers.list.map((x: any) => x.slice()), redirect: r.req.redirect, signal: r.signalObj, body: r.body === null ? null : r.body.stream === null ? r.body.bytes : r.body.stream.obj };
+  },
+  response(status: number, statusText: string, headers: [string, string][], body: any, urlList: string[]) {
+    let b: any = null;
+    if (body !== null && body !== undefined) b = isObject(body) && rsSlot.has(body) ? bodyFromStream(rsSlot.get(body)) : bodyFromBytes(bytesCopy(body));
+    return makeResponse(status, statusText, headers, b, urlList);
+  },
+};
+
+exported("Headers", Headers);
+exported("Request", Request);
+exported("Response", Response);
+exported("FormData", FormData);
+exported("fetch", fetch);
+exported("$fetch", fetchSeam);
