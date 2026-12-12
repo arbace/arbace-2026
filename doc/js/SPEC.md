@@ -2772,6 +2772,25 @@ the record's: 72 s on 8 cores warm, 55 s on 4; at `go build -p 4` a cold run's p
 tier's 3 GiB, so 0f5d3b291 builds two packages at once: 40 s cold, 2.51 GiB, and `js-essential`'s AOT part is `:mem-gib 2.8`
 (§14.7's "3 with the AOT part, until measured").
 
+**As built: JS12's fragment, written** (queue 663, 2026-12-12; js12f-1212 at 1fe4d19f5, merged 965035271; not spliced).
+`test/gate/crops/js.edn` is §14.7's plan with what landed after it: JS7.8's three page steps, JS9's whole AOT record nightly,
+JS9.5's programs with JS11.3's guestbook and JS10's Bun steps; 15 steps, every one on `[:stage0 :go]` (jsi-ucd also `:jdk26u`),
+`:never-loads [arbace.j2g]`, the pin `test/js/corpora.edn`, the inputs four groups (`:js`; `:jsi`; `:jsi-shim`, with wai's Go
+forms, wasm/web, wasm/demo and test/wasm's JS files; `:jsi-bun`, with ci, crt and clib for bun:sqlite). The crops tier's chain
+`js-essential`: `js-essential` (`bin/jsi check --essential`, then `bin/jsi check --aot --essential` under `GOMEMLIMIT=2GiB`,
+main's ruling: three runs, 62.5, 53.5 and 33.7 s, two of them with Go's cache cold, the largest process a slice's build at most
+1.33 GiB, `:mem-gib 1.5`), `jsi-page-essential` (2) and `jsi-bun-essential` (0.5); the nightly `js-full`: jsi-selfcheck,
+jsi-lower, jsi-check, jsi-aot (6.5, the process tree's 5.58 GiB; not heavy), js-read, js-ts, js-page (measured here: 24.9 s, 0.77
+GiB, `:mem-gib 1`), jsi-page, jsi-shim (in wai-js's place, main's ruling), jsi-programs (16.6 s, 0.78 GiB, 1) and jsi-bun; the
+weekly jsi-ucd. Every check's controls file is among its inputs but js-page's and jsi-ucd's, built in and waived. `gate.crops
+check` holds on a scratch splice with `:js` a new crop (a full share, `:crops` 13.5), and fails a copy with js-essential at 3.5
+GiB or a missing controls file; the scratch plans put the three essential steps in the crops tier and wai-js in no plan. The
+nightly chain is about 30 minutes on 4 cores, serial (jsi-aot's 6.5 GiB is over `:night-concurrent`'s 4 a step). JS12's splice
+commit applies the two patches kept with the hand-back (wai-js out of `wasm.edn` and `steps.edn`; `:new-crops`, `:shares`,
+`:crop-paths` and `:crop-pins` gain `:js`) and adds JS11.1's step, `bin/jsi bun check`, commented in the fragment until measured;
+`bin/repr-js check wgsl` (JS7.6) and `bin/jsi idl check` (JS7.5) wait for a measured run, and `:subsumes` (the nightly steps
+covering the essential ones) is JS12's choice. No key moved.
+
 ## 15. JS6T: Temporal (write-ahead)
 
 **Write-ahead** (queue 663, 2026-12-11, before any of JS6T's code; its place before or after JS9 is JSS58's, §14.6): Temporal as
