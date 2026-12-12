@@ -120,3 +120,7 @@ modmock.test.ts > mock.module > a factory whose value is not an object	pass
 modmock.test.ts > mock.module > the arguments	pass	
 modmock.test.ts > mock.module > a module not loaded yet is mocked when imported	pass	
 modmock.test.ts > spyOn a namespace > the module's importers see the spy, restored by mock.restore	pass	
+hooks.test.ts > a scope's afterEach hooks in the order registered (JS11.4: Bun's, failure-skip.test.ts) > inner > runs	pass	
+hooks.test.ts > a scope's afterEach hooks in the order registered (JS11.4: Bun's, failure-skip.test.ts) > their order	pass	
+hooks.test.ts > an error whose message throws as it is read > fails	fail	Error: (its message threw while it was read)
+hooks.test.ts > an error whose message throws as it is read > the next test still runs	pass	

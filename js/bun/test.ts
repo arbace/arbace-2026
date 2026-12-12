@@ -2078,7 +2078,21 @@ function call(fn, args, ms, what) {
   });
 }
 
+// reasonOf: an error's line in the report; an error whose properties throw as they are read is reported by what can be read
+// (Bun prints what it can and goes on: failure-skip.test.ts)
 function reasonOf(e) {
+  try {
+    return reasonOf1(e);
+  } catch {
+    let name = "Error";
+    try {
+      if (typeof e.name === "string") name = e.name;
+    } catch {}
+    return name + ": (its message threw while it was read)";
+  }
+}
+
+function reasonOf1(e) {
   if (isError(e)) {
     const m = typeof e.message === "string" ? e.message : "";
     if (e instanceof AssertionError) return m;
@@ -2181,8 +2195,9 @@ function eachHooks(t, kind) {
   const out = [];
   for (const s of chain) {
     const hs = s.hooks[kind];
-    if (kind === "afterEach") out.push(...hs.slice().reverse());
-    else out.push(...hs);
+    // Bun's order (docs/test/lifecycle.mdx, failure-skip.test.ts): a scope's hooks in the order registered, afterEach's
+    // scopes from the innermost out
+    out.push(...hs);
   }
   return out;
 }
