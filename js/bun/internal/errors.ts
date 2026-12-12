@@ -84,7 +84,6 @@ export function nextTick(fn: Function, ...args: any[]): void {
 
 export class AbortError extends Error {
   code: string;
-  cause: any;
   constructor(message = "The operation was aborted", options?: any) {
     super(message, options);
     this.code = "ABORT_ERR";

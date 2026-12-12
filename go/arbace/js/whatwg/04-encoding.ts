@@ -207,10 +207,10 @@ setToStringTag(TextDecoder, "TextDecoder");
 const b64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 function btoa(data: any) {
-  if (arguments.length === 0) throw new $TypeError("Failed to execute 'btoa': 1 argument required, but only 0 present.");
+  if (arguments.length === 0) throw new $TypeError("btoa requires 1 argument (a string)");
   const s = toDOMString(data);
   for (let i = 0; i < s.length; i++) {
-    if (s.charCodeAt(i) > 255) throw domException("Failed to execute 'btoa': The string to be encoded contains characters outside of the Latin1 range.", "InvalidCharacterError");
+    if (s.charCodeAt(i) > 255) throw domException("Invalid character", "InvalidCharacterError");
   }
   let out = "";
   for (let i = 0; i < s.length; i += 3) {
@@ -223,11 +223,11 @@ function btoa(data: any) {
 }
 
 function atob(data: any) {
-  if (arguments.length === 0) throw new $TypeError("Failed to execute 'atob': 1 argument required, but only 0 present.");
+  if (arguments.length === 0) throw new $TypeError("atob requires 1 argument (a string)");
   let s = toDOMString(data).replace(/[\t\n\f\r ]/g, "");
   if (s.length % 4 === 0) s = s.replace(/==?$/, "");
   if (s.length % 4 === 1 || /[^A-Za-z0-9+/]/.test(s)) {
-    throw domException("Failed to execute 'atob': The string to be decoded is not correctly encoded.", "InvalidCharacterError");
+    throw domException("The string contains invalid characters.", "InvalidCharacterError");
   }
   let out = "", buf = 0, bits = 0;
   for (let i = 0; i < s.length; i++) {

@@ -175,11 +175,14 @@ function listenersOf(t: any): any[] {
   return l;
 }
 
+// events.addAbortListener's listener runs even when an earlier listener stopped the event's propagation
+const kResistStopPropagation = $Symbol.for("nodejs.kResistStopPropagation");
+
 function flattenOptions(o: any): any {
   if (isObject(o)) {
-    return { capture: !!o.capture, once: !!o.once, passive: o.passive === undefined ? null : !!o.passive, signal: o.signal };
+    return { capture: !!o.capture, once: !!o.once, passive: o.passive === undefined ? null : !!o.passive, signal: o.signal, resist: o[kResistStopPropagation] === true };
   }
-  return { capture: !!o, once: false, passive: null, signal: undefined };
+  return { capture: !!o, once: false, passive: null, signal: undefined, resist: false };
 }
 
 class EventTarget {
@@ -204,7 +207,7 @@ class EventTarget {
     for (const l of ls) {
       if (l.type === type && l.callback === callback && l.capture === o.capture) return;
     }
-    const l = { type, callback, capture: o.capture, passive: o.passive === null ? false : o.passive, once: o.once, removed: false };
+    const l = { type, callback, capture: o.capture, passive: o.passive === null ? false : o.passive, once: o.once, removed: false, resist: o.resist };
     ls.push(l);
     if (o.signal) {
       addAbortAlgorithm(o.signal, () => removeListener(ls, l));
@@ -254,9 +257,10 @@ function dispatch(target: any, event: any): boolean {
   s.phase = 2;
   const ls = listenersOf(target).slice();
   for (const pass of [true, false]) {
-    if (s.stop) break;
+    if (s.stop && !s.stopNow) break;
     for (const l of ls) {
       if (l.removed || l.capture !== pass || l.type !== s.type) continue;
+      if (s.stopNow && !l.resist) continue;
       if (l.once) removeListener(listenersOf(target), l);
       if (l.passive) s.inPassive = true;
       try {
@@ -272,7 +276,6 @@ function dispatch(target: any, event: any): boolean {
         report(e);
       }
       s.inPassive = false;
-      if (s.stopNow) break;
     }
   }
   s.dispatching = false;
@@ -418,8 +421,15 @@ class AbortSignal extends EventTarget {
   }
   static any(signals: any) {
     const list = [...signals];
-    for (const x of list) {
-      if (!isAbortSignal(x)) throw new $TypeError("Failed to execute 'any' on 'AbortSignal': Failed to convert value to 'AbortSignal'.");
+    for (let i = 0; i < list.length; i++) {
+      const x = list[i];
+      if (!isAbortSignal(x)) {
+        // Node's words and code, as Bun refuses a non-signal
+        const recv = x === null ? "null" : typeof x === "object" || typeof x === "function" ? "an instance of " + (x.constructor && x.constructor.name || "Object") : "type " + typeof x + " (" + (typeof x === "string" ? "'" + x + "'" : String(x)) + ")";
+        const e: any = new $TypeError("The \"signals[" + i + "]\" argument must be an instance of AbortSignal. Received " + recv);
+        e.code = "ERR_INVALID_ARG_TYPE";
+        throw e;
+      }
     }
     const sig = newSignal();
     const s = signalOf(sig);
@@ -475,3 +485,11 @@ exported("CustomEvent", CustomEvent);
 exported("EventTarget", EventTarget);
 exported("AbortSignal", AbortSignal);
 exported("AbortController", AbortController);
+// events.getEventListeners(target, type): the callbacks of an EventTarget's listeners of that type (node:events', JS11.4)
+exported("$eventListeners", (t: any, type: any): any[] => {
+  const ls = targetListeners.get(t);
+  if (!ls) return [];
+  const out: any[] = [];
+  for (const l of ls) if (l.type === type && !l.removed) out.push(l.callback);
+  return out;
+});

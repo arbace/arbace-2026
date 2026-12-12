@@ -42,6 +42,7 @@
 ["own/bun-ext-order" :pass ""]
 ["own/bun-gc" :pass ""]
 ["own/bun-import-meta" :pass ""]
+["own/bun-other" :pass ""]
 ["own/bun-refusals" :pass ""]
 ["own/bun-runtime-leftovers" :pass ""]
 ["own/bun-sandbox" :pass ""]

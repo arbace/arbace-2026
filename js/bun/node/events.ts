@@ -6,6 +6,9 @@
 // Arbace's own, from the documentation.
 import { argType, nodeError, validateFunction, validateNumber, AbortError, describe } from "arbace:layer/internal/errors";
 import { inspect } from "arbace:layer/internal/inspect";
+import web from "arbace:native/web";
+
+const kResistStopPropagation = Symbol.for("nodejs.kResistStopPropagation");
 
 const kCapture = Symbol("kCapture");
 export const captureRejectionSymbol = Symbol.for("nodejs.rejection");
@@ -50,6 +53,7 @@ proto.setMaxListeners = function (n: number) {
 };
 
 proto.getMaxListeners = function () {
+  void this._events; // a receiver's _events getter is read (and may throw) as Bun's native prototype reads it
   return this._maxListeners === undefined ? defaultMax : this._maxListeners;
 };
 
@@ -97,21 +101,27 @@ proto.prependListener = function (name: any, l: any) {
 };
 
 function onceWrap(t: any, name: any, l: any): any {
-  const state: any = { fired: false, t, name, l };
+  return onceWrapper({ fired: false, t, name, l });
+}
+// a function of its own, so that the wrapper's scope holds the state alone (not onceWrap's parameters, which would keep the emitter)
+function onceWrapper(state: any): any {
   function wrapped(this: any, ...args: any[]) {
     if (!state.fired) {
-      state.t.removeListener(state.name, wrapped);
+      const { t, l } = state;
+      t.removeListener(state.name, wrapped);
       state.fired = true;
-      return Reflect.apply(state.l, state.t, args);
+      // a fired wrapper drops its refs: holding it (rawListeners()' array) does not keep the emitter alive
+      state.t = state.l = null;
+      return Reflect.apply(l, t, args);
     }
   }
-  (wrapped as any).listener = l;
+  (wrapped as any).listener = state.l;
   return wrapped;
 }
 
 proto.once = function (name: any, l: any) {
   checkListener(l);
-  return this.on(name, onceWrap(this, name, l));
+  return (typeof this.on === "function" ? this.on : proto.on).call(this, name, onceWrap(this, name, l));
 };
 proto.prependOnceListener = function (name: any, l: any) {
   checkListener(l);
@@ -254,7 +264,8 @@ proto.listenerCount = function (name: any, listener?: any) {
   return arr.length;
 };
 proto.eventNames = function () {
-  return this._eventsCount > 0 ? Reflect.ownKeys(this._events) : [];
+  const evs = this._events;
+  return evs !== undefined && this._eventsCount > 0 ? Reflect.ownKeys(evs) : [];
 };
 
 const EE: any = EventEmitter;
@@ -282,12 +293,15 @@ function isEventTarget(t: any): boolean {
 }
 
 export function listenerCount(emitter: any, name: any): number {
-  return typeof emitter.listenerCount === "function" ? emitter.listenerCount(name) : proto.listenerCount.call(emitter, name);
+  if (isEventTarget(emitter)) return web.get("$eventListeners")(emitter, name).length;
+  if (typeof emitter?.listenerCount === "function") return emitter.listenerCount(name);
+  throw argType("emitter", "an instance of EventEmitter or EventTarget", emitter);
 }
 
 export function getEventListeners(t: any, name: any): any[] {
-  if (typeof t.listeners === "function") return t.listeners(name);
-  return [];
+  if (typeof t?.listeners === "function") return t.listeners(name);
+  if (isEventTarget(t)) return web.get("$eventListeners")(t, name);
+  throw argType("emitter", "an instance of EventEmitter or EventTarget", t);
 }
 
 export function getMaxListeners(t: any): number {
@@ -342,7 +356,7 @@ export async function once(emitter: any, name: any, options: any = {}): Promise<
       emitter.once(name, onEvent);
       if (name !== "error") emitter.once("error", onError);
     }
-    signal?.addEventListener?.("abort", onAbort, { once: true });
+    signal?.addEventListener?.("abort", onAbort, { once: true, [kResistStopPropagation]: true });
   });
 }
 
@@ -354,12 +368,21 @@ export function on(emitter: any, name: any, options: any = {}): AsyncIterableIte
   const waiting: any[] = [];
   let error: any = null;
   let finished = false;
+  const highWaterMark = options?.highWaterMark ?? Number.MAX_SAFE_INTEGER;
+  const lowWaterMark = options?.lowWaterMark ?? 1;
+  let paused = false;
   const onEvent = (...args: any[]) => {
     // Symbol.for("nodejs.kFirstEventParam") in the options: each value the event's first argument alone (JS10.14)
     const v = firstOnly ? args[0] : args;
     const w = waiting.shift();
     if (w) w.resolve({ value: v, done: false });
-    else queue.push(v);
+    else {
+      queue.push(v);
+      if (!paused && queue.length > highWaterMark && typeof emitter.pause === "function") {
+        paused = true;
+        emitter.pause();
+      }
+    }
   };
   const onError = (err: any) => {
     finished = true;
@@ -393,7 +416,14 @@ export function on(emitter: any, name: any, options: any = {}): AsyncIterableIte
   signal?.addEventListener?.("abort", onAbort, { once: true });
   const it: any = {
     next(): Promise<any> {
-      if (queue.length) return Promise.resolve({ value: queue.shift(), done: false });
+      if (queue.length) {
+        const v = queue.shift();
+        if (paused && queue.length < lowWaterMark) {
+          paused = false;
+          if (!finished && typeof emitter.resume === "function") emitter.resume();
+        }
+        return Promise.resolve({ value: v, done: false });
+      }
       if (error) {
         const e = error;
         error = null;
@@ -424,7 +454,7 @@ export function addAbortListener(signal: any, listener: any): any {
   if (signal === undefined) throw argType("signal", "an instance of AbortSignal", signal);
   validateFunction(listener, "listener");
   if (signal.aborted) Promise.resolve().then(() => listener());
-  else signal.addEventListener("abort", listener, { once: true });
+  else signal.addEventListener("abort", listener, { once: true, [kResistStopPropagation]: true });
   return { [Symbol.dispose ?? Symbol.for("Symbol.dispose")]() { signal.removeEventListener("abort", listener); } };
 }
 
@@ -436,5 +466,21 @@ Object.assign(EE, {
   errorMonitor, captureRejectionSymbol, usingDomains,
 });
 EE.EventEmitterAsyncResource = class EventEmitterAsyncResource extends (EE as any) {};
+
+// process is an EventEmitter: its prototype object (the host's, constructor `process`) inherits EventEmitter.prototype, as Bun's
+// does, so that Object.getPrototypeOf(process) holds the emitter's methods for a plain receiver to borrow
+{
+  const proc: any = (globalThis as any).process;
+  const pp = proc ? Object.getPrototypeOf(proc) : null;
+  if (pp !== null && pp !== Object.prototype && Object.getPrototypeOf(pp) === Object.prototype) Object.setPrototypeOf(pp, proto);
+  else if (pp === Object.prototype) {
+    // the host gives process Object.prototype: a prototype object of its own, constructor `process`, in its place
+    const ctor = function process() {};
+    const own = Object.create(proto);
+    Object.defineProperty(own, "constructor", { value: ctor, writable: true, configurable: true });
+    Object.defineProperty(ctor, "prototype", { value: own });
+    Object.setPrototypeOf(proc, own);
+  }
+}
 
 export default EE;
