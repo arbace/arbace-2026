@@ -25,7 +25,7 @@ for the user's evaluation; every GitHub tag, upload or release asked first. GG1 
   rows, Bun's selection at AOT 18,458 rows); JS10.11, JS10.13 and JS10.14 (TLS and fetch's streams, Node's modules, Bun's runtime
   leftovers) running, then eval and AOT recorded once; the gate fragment `test/gate/crops/js.edn` written, not spliced (JS12).
   Chromium's pin for JS8.4's oracle stream made (`tools/js/chromium-apks.sha256`, chromium-headless-shell 159.0.8154.58,
-  SwiftShader in its closure); whether WebGPU runs headless on it is unverified (the user's to allow the probe).
+  SwiftShader in its closure); whether WebGPU runs headless on it is the probe's question (below).
 
 ## The crops' scores
 
@@ -51,7 +51,8 @@ JavaScript, the eighteenth, enters with its row at JS12, at or near 100 (JSS2 (a
    and `bin/crops-score` over eighteen crops; that window's one essential gate.
 3. **Stop before GG3**: the state brought to the user; the tag `arbace-reaps-18-crops-v1` and any GitHub step only on the user's
    word. Then GG3-GG5 (the freeze, the cut and the trim, the clean run cloned from GitHub), GG6 after the cut.
-4. After the milestone: the own native-ISA AOT (the long-term back end); the nine modules on Arbace; the kernel-demo's K2 (c2r;
+4. After the milestone (with the decisions above: the world caller's access rule, j2g's per-method refusal, K2's KDS20-KDS24):
+   the own native-ISA AOT (the long-term back end); the nine modules on Arbace; the kernel-demo's K2 (c2r;
    KDS20-KDS24 to decide); RF14a phase 3 (Rust's front compiled); the refocus in the fresh repo (doc/CORE-SURVEY.md: the common
    representation, CRS3-CRS24 open, with the inputs of 2026-12-12: Futamura's lessons, the memory worlds, MLIR's place among them).
 
@@ -64,15 +65,25 @@ build armed on 12-06. Decisions taken: GH4 (ii), GJ1, GJ2, GX1 (a), GY1 (a), G4'
 
 ## Decisions pending for the user
 
-- **j2g's refusal of a class absent from the world entirely** (2026-12-01): a method naming such a class still refuses its whole
-  class (`test/programs/refusals`). Blocks nothing so far.
-- **The survey questions of the crops to come:** the class files' JVS20 (when, after this milestone).
-- **JS8.4's browser probe:** whether WebGPU runs headless on the pinned Chromium's SwiftShader (the Mac's probe was refused by its
-  permissions and put to the user). The bun binary's licence before the js-bun-runs records.
-- **The kernel-demo's KDS20-KDS24** (K1's proposals, 2026-12-08), K2's budget: a compiled host, the headers parsed once, ci's
-  checker over the units, stage 0's stack, a boot-level mutant control.
 - **The parts of the nine modules that make no sense on Arbace**, as they are measured (likely candidates: jlink and jmod making
   HotSpot runtime images, Unsafe's raw memory, the JVM's attach and launcher pieces).
+- **JS11.4's triage:** a pending Bun row goes to n/a or by design only under a ruling; new kinds come as questions.
+
+## Decided on 2026-12-12 (the user, each as recommended)
+
+- **Bun's tests in JavaScript's eval and AOT cells** before the tag: JS enters below 100, the tag waits for JS11.4 (the
+  catch-all pending triaged into ruled classes, the gaps filled).
+- **The JS integration now, two gates:** its window's essential gate tonight with JS below 100, a second at the tag's head
+  (JS11.4's changes are under crop paths, out of every key).
+- **JS8.4's browser probe here, once:** the pinned Chromium (bin/jsi chromium fetch, by SHA-256, into `.tmp`), one headless
+  request for a WebGPU adapter on a local page.
+- **World code reflecting on a program's private member** (unchecked at interp and compiled; the JDK refuses): recorded as a
+  known divergence, the JDK's rule after the milestone (doc/classes/JAVA-CONFORMANCE-SURVEY.md).
+- **j2g's refusal of a class absent from the world:** after the milestone, the method that names it refused alone (it throws
+  NoClassDefFoundError when called, as the JVM links lazily), the rest of the class translated.
+- **The kernel-demo's K2:** KDS20-KDS24 adopted (a compiled host for K1-scale reads, header units or a parse cache across units,
+  ci's checker over the kernel's units, stage 0's stack for deep nesting, a boot-level mutant control), after the milestone.
+- **doc/CORE-SURVEY.md** gains "Ownership is not garbage collection at compile time" (input to CRS3).
 
 ## Standing rules
 

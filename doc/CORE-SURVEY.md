@@ -1067,6 +1067,35 @@ pairs, in miniature, and its bounds are enforced: a load or store out of its mem
 it undefined. It serves MLIR because MLIR's tests never depend on gcc's or clang's addresses; C's records do, which is why the same
 route cannot serve the C, C++, Rust and LLVM crops.
 
+### Ownership is not garbage collection at compile time (the user's question, 2026-12-12)
+
+Whether ownership can stand in for a collector, decided at compile time: not in general. Whether an object will be used again is
+undecidable (Rice's theorem), so any static scheme is conservative in one of three ways:
+
+- **It rejects programs.** Rust's ownership refuses shared mutable graphs, cycles and many back-pointers; such programs move to
+  `Rc`, `Arc` or arenas, that is, back to run time.
+- **It keeps memory too long.** Tofte and Talpin's region inference (MLKit) accepts every Standard ML program but can hold an
+  object until its region dies; MLKit later combined regions with a garbage collector for that reason (Hallenberg, Elsman and
+  Tofte, PLDI 2002).
+- **It counts at run time.** Swift's ARC, Rust's `Rc` and `Arc`, and the compiler-inserted counting of Koka and Lean 4 (Perceus):
+  the counting operations are placed and optimised at compile time, the counts are run-time facts, and cycles are not reclaimed.
+
+Shared ownership (caches, observers, graphs, closures captured in many places) has no single static owner. And the two are not
+semantically equal, because the moment of freeing is observable: ownership frees at a fixed point (a scope's end, or, in Mojo's
+"as soon as possible" style, the last use; to verify against Mojo's documentation) and its destructors run deterministically, which
+RAII relies on, while a tracing collector frees at a later moment or never and its finalizers have no fixed time. pyi's
+`:finalization` class is that difference measured.
+
+Where they meet is the compilers that prove what they can and collect the rest: Go's escape analysis (a value that provably does
+not escape lives on the stack, freed at a point known at compile time; the rest goes to the collector), Perceus' in-place reuse
+of a value proven unshared, and Proust's "As Static As Possible" memory management (University of Cambridge, 2017), static
+analysis with limited run-time work for the rest. For the core this reads as: **ownership is a fact a front end proves, not a
+replacement for the collector.** In the flat world (Rust) it stays the front end's check, erased before the IR, since nothing
+there is collected. In the managed world, facts like "does not escape" and "uniquely owned" may let the core skip the
+collector's work where they are proven (a stack-allocated value, a persistent collection updated in place when nothing else holds
+it; expected, not measured), with Go's collector the default for everything not proven. It supports the next section's second
+point.
+
 ### What it suggests for CRS3
 
 - **Two worlds stay right** (CRS3 (b)). The crops' records answer the address question yes or no, and capabilities do not change
