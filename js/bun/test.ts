@@ -575,6 +575,9 @@ function needNumbers(name, isNot, r, e) {
   if (e !== undefined && !num(e)) throw new AssertionError(msg(hdr(name, isNot), "Matcher error: expected value must be a number or bigint", "", "Expected: " + pr(e)));
 }
 
+// jestValue: the value matchers Jest defines, whose message has no Expected line (the jest-extended ones print theirs)
+const jestValue = new Set(["toBeTruthy", "toBeFalsy", "toBeNull", "toBeUndefined", "toBeDefined", "toBeNaN"]);
+
 function simple(name, test, expectedText) {
   matchers[name] = function (received, ...args) {
     const pass = !!test(received, ...args);
@@ -582,7 +585,7 @@ function simple(name, test, expectedText) {
       pass,
       message: () => msg(hdr(name, this.isNot, this.promise, args.length ? "expected" : ""),
         ...(args.length ? ["Expected: " + (this.isNot ? "not " : "") + args.map(pr).join(", ")] :
-          expectedText ? ["Expected: " + (this.isNot ? "not " : "") + expectedText] : []),
+          expectedText && !jestValue.has(name) ? ["Expected: " + (this.isNot ? "not " : "") + expectedText] : []),
         "Received: " + pr(received)),
     };
   };
@@ -920,7 +923,7 @@ function messageOf(e) {
 function throwMatcher(name) {
   matchers[name] = function (received, expected) {
     const t = thrown(this, received, name);
-    const H = hdr(name, this.isNot, this.promise);
+    const H = hdr(name, this.isNot, this.promise, expected === undefined ? "" : "expected");
     if (expected === undefined) {
       return {
         pass: t.threw,

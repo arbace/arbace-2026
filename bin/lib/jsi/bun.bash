@@ -17,6 +17,8 @@
 #                                    and judged by its own statement (want.out byte for byte, want.status, default 0, want.err's
 #                                    first line, else an empty standard error); the controls test/js/controls-bun.txt's; against
 #                                    test/js/bun-results.edn, classes test/js/divergences-bun.edn (arbace.js.bun)
+#                                    and bun:test's own suite test/js/bun-apps/tests (JS10.2; rows test/PATH > describe > name,
+#                                    each test against its line in want.report; its controls the file's tab-separated lines)
 #
 # The work (default .tmp/jsi/bun/check): runs/ID (out, err, status), rows.tsv, controls.tsv, results.edn. The build:
 # .tmp/jsi/bun/{print,print-root,bun,key}. Memory: the print about 1 GB, go build about 1 GB, one at a time; a run under
@@ -26,7 +28,7 @@ bun_dir=$root/.tmp/jsi/bun
 
 bun_exe() { echo "${JSI_BUN_EXE:-$bun_dir/bun}"; }
 
-bun_usage() { sed -n '7,20p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+bun_usage() { sed -n '7,22p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # bun_key: the SHA-256 of the driver's forms, js's (the Bun host among them, the page world's WebAssembly API not), bun:test's
 # TypeScript (js/bun) and Go's VERSION
@@ -107,6 +109,66 @@ bun_control() {
   esac
 }
 
+# bun:test's own suite (JS10.2): test/js/bun-apps/tests, its *.test.ts run by `bun test` in one run from their directory (mounted
+# at /app), the report against want.report's statement (a line a test, as the report gives it: PATH > describe > name, the
+# verdict, the reason; a failing test stated with its reason): rows test/PATH > describe > name, each test's verdict a row of its
+# own, a reported test not stated and a stated one not reported failing
+
+# bun_tests_run DIR OUT: DIR's test files run, OUT/{report,out,err,status}
+bun_tests_run() {
+  local d=$1 o=$2 st=0
+  rm -rf "$o"; mkdir -p "$o"
+  (cd "$d" && ulimit -v 4194304 && exec timeout "${JSI_BUN_TIMEOUT:-300}" "$(bun_exe)" test --report "$o/report" \
+     $(ls *.test.ts | LC_ALL=C sort)) > "$o/out" 2> "$o/err" < /dev/null || st=$?
+  echo "$st" > "$o/status"
+  [ -f "$o/report" ] || : > "$o/report"
+}
+
+# bun_tests_rows REPORT WANT [ID OTHER]: rows.tsv lines, each reported test against its statement (with ID and OTHER: the
+# row ID alone, judged against OTHER's statement)
+bun_tests_rows() {
+  awk -F'\t' -v only="${3:-}" -v other="${4:-}" '
+    function cut(s) { sub(/\t/, ": ", s); return length(s) > 300 ? substr(s, 1, 300) "..." : s }
+    NR == FNR { got[$1] = $2 "\t" $3; order[++n] = $1; next }
+    { want[$1] = $2 "\t" $3; if (!($1 in stated)) { stated[$1] = 1; worder[++m] = $1 } }
+    END {
+      if (only != "") {
+        if (!(other in want)) { printf "test/%s\tfail\tno statement %s\n", only, other; exit }
+        if (!(only in got)) { printf "test/%s\tfail\tnot reported\n", only; exit }
+        if (got[only] == want[other]) printf "test/%s\tpass\t\n", only
+        else printf "test/%s\tfail\treported %s, stated %s\n", only, cut(got[only]), cut(want[other])
+        exit
+      }
+      for (i = 1; i <= m; i++) {
+        id = worder[i]
+        if (!(id in got)) printf "test/%s\tfail\tnot reported\n", id
+        else if (got[id] == want[id]) printf "test/%s\tpass\t\n", id
+        else printf "test/%s\tfail\treported %s, stated %s\n", id, cut(got[id]), cut(want[id])
+      }
+      for (i = 1; i <= n; i++) if (!(order[i] in stated)) printf "test/%s\tfail\treported, not stated in want.report\n", order[i]
+    }' "$1" "$2"
+}
+
+# bun_tests_control ID MODE ARG...: a controls.tsv line for a control of the suite: replace-text FILE OLD NEW ROW (a copy of the
+# suite whose FILE has its first OLD replaced by NEW, ROW's verdict judged against its statement), other-report ROW OTHER (ROW's
+# report judged against OTHER's statement), self ROW
+bun_tests_control() {
+  local cid=$1 mode=$2 sd=$root/test/js/bun-apps/tests cp o v
+  o=$work/runs/$(echo "$cid" | tr '/ >' '___')
+  case $mode in
+    replace-text)
+      cp=$work/copies/$(echo "$cid" | tr '/' '_'); rm -rf "$cp"; mkdir -p "$(dirname "$cp")"; cp -r "$sd" "$cp"
+      [ -f "$cp/$3" ] || { printf '%s\tBROKEN\tno file %s in the suite\n' "$cid" "$3"; return; }
+      OLD=$4 NEW=$5 perl -0pi -e 's/\Q$ENV{OLD}\E/$ENV{NEW}/ or die "no text\n"' "$cp/$3" \
+        || { printf '%s\tBROKEN\tthe text %s not found in %s\n' "$cid" "$4" "$3"; return; }
+      bun_tests_run "$cp" "$o"; v=$(bun_tests_rows "$o/report" "$sd/want.report" "$6" "$6") ;;
+    other-report) v=$(bun_tests_rows "$work/runs/tests/report" "$sd/want.report" "$3" "$4") ;;
+    self) v=$(bun_tests_rows "$work/runs/tests/report" "$sd/want.report" "$3" "$3") ;;
+    *) printf '%s\tBROKEN\tunknown mode %s\n' "$cid" "$mode"; return ;;
+  esac
+  bun_control "$cid" "$v"
+}
+
 bun_check() {
   local record=check work=$bun_dir/check d n cid subj mode a b c sd cp v
   while [ $# -gt 0 ]; do
@@ -121,17 +183,21 @@ bun_check() {
   rm -rf "$work"; mkdir -p "$work/runs"
   : > "$work/rows.tsv"; : > "$work/controls.tsv"
   for d in "$root"/test/js/bun-apps/*/; do
-    n=$(basename "$d"); bun_row "app/$n" "${d%/}" >> "$work/rows.tsv"
+    n=$(basename "$d"); [ "$n" = tests ] && continue; bun_row "app/$n" "${d%/}" >> "$work/rows.tsv"
   done
   for d in "$root"/test/js/own/bun-*/; do
     n=$(basename "$d"); bun_row "own/$n" "${d%/}" >> "$work/rows.tsv"
   done
+  # bun:test's own suite (JS10.2)
+  bun_tests_run "$root/test/js/bun-apps/tests" "$work/runs/tests"
+  bun_tests_rows "$work/runs/tests/report" "$root/test/js/bun-apps/tests/want.report" >> "$work/rows.tsv"
   # the controls (each run under its own ID, judged by the rows' judge against its subject's statement): swap-condition FILE A
   # B (a copy of the sample whose FILE, a package.json, has the targets of its first conditions A and B swapped: the other
   # file loads), mount-parent (the sample with its own directory mounted at / beside its mounts: what the sandbox refuses is
   # reachable), self (the sample as it is)
   while read -r cid subj mode a b c; do
     case $cid in ''|'#'*) continue ;; esac
+    case $cid in _control/test-*|_check/test-*) continue ;; esac
     sd=$(bun_subject "$subj")
     [ -n "$sd" ] && [ -d "$sd" ] || { printf '%s\tBROKEN\tno subject %s\n' "$cid" "$subj" >> "$work/controls.tsv"; continue; }
     case $mode in
@@ -147,6 +213,10 @@ bun_check() {
     esac
     bun_control "$cid" "$v" >> "$work/controls.tsv"
   done < "$root/test/js/controls-bun.txt"
+  # bun:test's controls (JS10.2): their lines tab-separated, the rows' IDs holding spaces
+  grep -P '^_(control|check)/test-' "$root/test/js/controls-bun.txt" | while IFS=$'\t' read -r cid mode a b c d; do
+    bun_tests_control "$cid" "$mode" "$a" "$b" "$c" "$d"
+  done >> "$work/controls.tsv"
   cd "$root"
   arbace_tool -m arbace.js.bun check "$work" test/js/bun-results.edn test/js/divergences-bun.edn "$record"
 }
