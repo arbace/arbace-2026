@@ -4,6 +4,7 @@
 // their 7-bit and C1 spellings). Arbace's own, from the documentation.
 import util from "arbace:native/util";
 import * as url from "node:url";
+import { stripANSI } from "arbace:layer/bun/ansi";
 
 export function peek(p: any): any {
   const r = util.promiseState(p);
@@ -34,16 +35,9 @@ export function fileURLToPath(u: any): string {
   return url.fileURLToPath(u);
 }
 
-// stripANSI: ESC [ ... final (CSI, also C1's 0x9B), ESC ] ... BEL|ST (OSC, also 0x9D; ST is ESC \ or 0x9C), ESC P|X|^|_ ...
-// ST (DCS, SOS, PM, APC; also 0x90, 0x98, 0x9E, 0x9F), and ESC followed by one character of 0x20-0x7E (with intermediates)
-const ansiPattern =
-  /(?:\u001b\[|\u009b)[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]|(?:\u001b\]|\u009d)[\s\S]*?(?:\u0007|\u001b\\|\u009c)|(?:\u001b[PX^_]|[\u0090\u0098\u009e\u009f])[\s\S]*?(?:\u001b\\|\u009c)|\u001b[\x20-\x2f]*[\x30-\x7e]/g;
-
-export function stripANSI(s: any): string {
-  const str = typeof s === "string" ? s : String(s);
-  if (str.indexOf("\u001b") < 0 && !/[\u0090-\u009f]/.test(str)) return str;
-  return str.replace(ansiPattern, "");
-}
+// stripANSI: the escapes ECMA-48 defines removed (CSI, OSC, the control strings, the two-byte and nF escapes, 7-bit and C1),
+// by the recognizer sliceAnsi and stringWidth share (JS10.14, ansi.ts)
+export { stripANSI };
 
 // Bun's shell, $: parked (the survey's §10.2, doc/js/SPEC.md §17.3), refused by name when called
 export function $(..._args: any[]): never {

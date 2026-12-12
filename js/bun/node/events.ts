@@ -308,8 +308,10 @@ function abortReason(signal: any): any {
   return new AbortError(undefined, { cause: signal?.reason });
 }
 
-export function once(emitter: any, name: any, options: any = {}): Promise<any[]> {
-  const signal = options?.signal;
+// an async function, as Node's and Bun's: a bad argument rejects the promise, never throws (JS10.14)
+export async function once(emitter: any, name: any, options: any = {}): Promise<any[]> {
+  if (options === null || typeof options !== "object") throw argType("options", "of type object", options);
+  const signal = options.signal;
   if (signal !== undefined && (signal === null || typeof signal !== "object" || !("aborted" in signal))) {
     throw argType("options.signal", "an instance of AbortSignal", signal);
   }
@@ -346,15 +348,18 @@ export function once(emitter: any, name: any, options: any = {}): Promise<any[]>
 
 export function on(emitter: any, name: any, options: any = {}): AsyncIterableIterator<any[]> {
   const signal = options?.signal;
+  const firstOnly = options?.[Symbol.for("nodejs.kFirstEventParam")] === true;
   if (signal?.aborted) throw abortReason(signal);
   const queue: any[][] = [];
   const waiting: any[] = [];
   let error: any = null;
   let finished = false;
   const onEvent = (...args: any[]) => {
+    // Symbol.for("nodejs.kFirstEventParam") in the options: each value the event's first argument alone (JS10.14)
+    const v = firstOnly ? args[0] : args;
     const w = waiting.shift();
-    if (w) w.resolve({ value: args, done: false });
-    else queue.push(args);
+    if (w) w.resolve({ value: v, done: false });
+    else queue.push(v);
   };
   const onError = (err: any) => {
     finished = true;

@@ -1,74 +1,89 @@
 // node:os (doc/js/SPEC.md §17.2's JS10.4): fixed answers, the same on every host (§17.4: a run is a function of its
 // inputs): a Linux machine (its arch and platform process's) named localhost, one user bun in /home/bun, 4 CPUs, 8 GiB of which 4 free, up an hour.
 // The constants are Linux's (signals, errno, priorities, dlopen) as Node's documentation lists them (os.md). Arbace's
-// own, from the documentation.
+// own, from the documentation. JS10.14: tmpdir from TMPDIR, TMP or TEMP as Node documents it; the priorities checked as
+// Node's (integers, -20 to 19, a pid other than this process's ESRCH as libuv's SystemError); each function converts to
+// its answer ([Symbol.toPrimitive], as Node's do) and has Node's length and constructor behaviour (the four Node binds
+// natively are no constructors).
 import { getSystemErrorMap } from "node:util";
+import { nodeError, validateInteger } from "arbace:layer/internal/errors";
 
 export const EOL = "\n";
 export const devNull = "/dev/null";
 // arch and platform are process's (JS10.3: Go's GOARCH, the driver's --platform), one source; linux x64 without it.
 const proc = (): any => (globalThis as any).process;
-export function arch(): string {
+function arch(): string {
   return proc()?.arch ?? "x64";
 }
-export function platform(): string {
+function platform(): string {
   return proc()?.platform ?? "linux";
 }
-export function type(): string {
+function type(): string {
   return "Linux";
 }
-export function release(): string {
-  return "6.0.0";
-}
-export function version(): string {
-  return "#1 SMP";
-}
-export function machine(): string {
+function machine(): string {
   return arch() === "arm64" ? "aarch64" : "x86_64";
 }
-export function hostname(): string {
+function hostname(): string {
   return "localhost";
 }
-export function homedir(): string {
+function homedir(): string {
   return "/home/bun";
 }
-export function tmpdir(): string {
-  return "/tmp";
+function tmpdir(): string {
+  const env = proc()?.env ?? {};
+  let d = env.TMPDIR || env.TMP || env.TEMP || "/tmp";
+  if (d.length > 1 && d.endsWith("/")) d = d.slice(0, -1);
+  return d;
 }
-export function endianness(): string {
+function endianness(): string {
   return "LE";
 }
-export function uptime(): number {
+function uptime(): number {
   return 3600;
 }
-export function loadavg(): number[] {
+function loadavg(): number[] {
   return [0, 0, 0];
 }
-export function totalmem(): number {
-  return 8 * 1024 ** 3;
-}
-export function freemem(): number {
-  return 4 * 1024 ** 3;
-}
-export function availableParallelism(): number {
+function availableParallelism(): number {
   return 4;
 }
-export function cpus(): any[] {
+// release, version, totalmem and freemem: no constructors (methods), their source shown as a native function's
+const natives = {
+  release(): string {
+    return "6.0.0";
+  },
+  version(): string {
+    return "#1 SMP";
+  },
+  totalmem(): number {
+    return 8 * 1024 ** 3;
+  },
+  freemem(): number {
+    return 4 * 1024 ** 3;
+  },
+};
+for (const [k, f] of Object.entries(natives)) {
+  Object.defineProperty(f, "toString", { value: () => "function " + k + "() { [native code] }", writable: true, configurable: true });
+}
+const { release, version, totalmem, freemem } = natives;
+function cpus(): any[] {
   const out = [];
   for (let i = 0; i < 4; i++) {
     out.push({ model: "Arbace virtual CPU", speed: 2000, times: { user: 0, nice: 0, sys: 0, idle: 0, irq: 0 } });
   }
   return out;
 }
-export function networkInterfaces(): any {
+function networkInterfaces(): any {
   return {
     lo: [
       { address: "127.0.0.1", netmask: "255.0.0.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: true, cidr: "127.0.0.1/8" },
     ],
   };
 }
-export function userInfo(options?: any): any {
-  const enc = options?.encoding;
+function userInfo(options: any): any {
+  // an options argument that is not an object is ignored, as Node does
+  const enc = options !== null && typeof options === "object" ? options.encoding : undefined;
   const u: any = { uid: 1000, gid: 1000, username: "bun", homedir: "/home/bun", shell: "/bin/sh" };
   if (enc === "buffer") {
     const { Buffer } = (globalThis as any);
@@ -76,17 +91,47 @@ export function userInfo(options?: any): any {
   }
   return u;
 }
-const priorities = new Map<number, number>();
-export function getPriority(pid = 0): number {
-  return priorities.get(pid) ?? 0;
+
+// the priorities: this process's (pid 0 or its own), any other pid absent (ESRCH, as libuv reports it)
+let ownPriority = 0;
+function esrch(syscall: string): any {
+  const info = { errno: -3, code: "ESRCH", message: "no such process", syscall };
+  const e = nodeError(Error, "ERR_SYSTEM_ERROR", "A system error occurred: " + syscall + " returned ESRCH (no such process)");
+  Object.defineProperty(e, "name", { value: "SystemError", writable: true, configurable: true });
+  for (const [k, v] of [["info", info], ["errno", -3], ["syscall", syscall]] as [string, any][]) {
+    Object.defineProperty(e, k, { value: v, writable: true, enumerable: true, configurable: true });
+  }
+  return e;
 }
-export function setPriority(pid: any, priority?: any): void {
+function own(pid: number): boolean {
+  return pid === 0 || pid === proc()?.pid;
+}
+function getPriority(pid: any): number {
+  if (pid === undefined) pid = 0;
+  validateInteger(pid, "pid");
+  if (!own(pid)) throw esrch("uv_os_getpriority");
+  return ownPriority;
+}
+function setPriority(pid: any, priority: any): void {
   if (priority === undefined) {
     priority = pid;
     pid = 0;
   }
-  priorities.set(pid, priority);
+  validateInteger(pid, "pid");
+  validateInteger(priority, "priority", -20, 19);
+  if (!own(pid)) throw esrch("uv_os_setpriority");
+  ownPriority = priority;
 }
+
+// each function converts to its answer, as Node's do
+for (const f of [arch, availableParallelism, endianness, freemem, homedir, hostname, platform, release, tmpdir, totalmem, type, uptime, version, machine] as any[]) {
+  Object.defineProperty(f, Symbol.toPrimitive, { value: () => f(), writable: true, configurable: true });
+}
+
+export {
+  arch, platform, type, release, version, machine, hostname, homedir, tmpdir, endianness, uptime, loadavg, totalmem, freemem,
+  availableParallelism, cpus, networkInterfaces, userInfo, getPriority, setPriority,
+};
 
 const signals: any = {
   SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGILL: 4, SIGTRAP: 5, SIGABRT: 6, SIGIOT: 6, SIGBUS: 7, SIGFPE: 8, SIGKILL: 9,

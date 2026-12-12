@@ -75,7 +75,7 @@ const hmacAlgorithms = new Set(algorithms.filter(a => a !== "blake2s256" && a !=
 
 function algName(a: string): string {
   const n = a.toLowerCase();
-  const alias: Record<string, string> = { "sha-1": "sha1", "sha-224": "sha224", "sha-256": "sha256", "sha-384": "sha384", "sha-512": "sha512", "sha-512/224": "sha512-224", "sha-512/256": "sha512-256", "sha512/224": "sha512-224", "sha512/256": "sha512-256", "rmd160": "ripemd160", "ripemd-160": "ripemd160" };
+  const alias: Record<string, string> = { "sha-1": "sha1", "sha-224": "sha224", "sha-256": "sha256", "sha-384": "sha384", "sha-512": "sha512", "sha-512/224": "sha512-224", "sha-512/256": "sha512-256", "sha512/224": "sha512-224", "sha512/256": "sha512-256", "sha-512_224": "sha512-224", "sha-512224": "sha512-224", "sha-512_256": "sha512-256", "sha-512256": "sha512-256", "sha128": "sha1", "rmd160": "ripemd160", "ripemd-160": "ripemd160" };
   return alias[n] ?? n;
 }
 
@@ -111,6 +111,8 @@ function output(d: Uint8Array, enc: any): any {
   }
   if (typeof enc === "string") {
     const e = enc.toLowerCase();
+    // "buffer": the raw bytes, as no encoding gives them (Bun's digest encodings: hex, base64, base64url, latin1 and buffer)
+    if (e === "buffer") return Buffer.from(d.buffer, d.byteOffset, d.byteLength);
     if (!encodings.has(e)) throw typeError("ERR_INVALID_ARG_TYPE", "Unknown encoding: " + enc);
     return Buffer.from(d.buffer, d.byteOffset, d.byteLength).toString(e as any);
   }

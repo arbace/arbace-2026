@@ -1,8 +1,32 @@
 // node:path (doc/js/SPEC.md §17.2's JS10.4): Node's path module as its documentation states it (path.md): the POSIX
 // functions (the module itself, path.posix) and the Windows ones (path.win32), each written here from the documented
 // behaviour; the working directory resolve starts from is the Bun host's. Arbace's own; no engine's or runtime's code.
-import { validateString, validateObject } from "arbace:layer/internal/errors";
+import { validateString } from "arbace:layer/internal/errors";
 import fsn from "arbace:native/fs";
+
+// resolve's arguments are refused in Bun's words, not validateString's ("property", "got TYPE"; test/js/node/path/resolve.test.js, JS10.14)
+function bunArgType(name, kind, v) {
+  const e = new TypeError(`The "${name}" property must be of type ${kind}, got ${typeof v}`);
+  e.code = "ERR_INVALID_ARG_TYPE";
+  return e;
+}
+// pstr: a path argument; a String object is taken as its string (its [Symbol.toPrimitive] run once, in the order the
+// arguments are read), as Bun takes them (test/js/node/path/path.test.js); anything else not a string refused
+// (JS10.13 converted them by valueOf in a wrapper of each function; the merge with JS10.14 keeps this one conversion)
+function pstr(v, name) {
+  if (typeof v === "string") return v;
+  if (v instanceof String) return `${v}`;
+  validateString(v, name);
+}
+function pathsArg(p, i) {
+  if (typeof p === "string") return p;
+  if (p instanceof String) return `${p}`;
+  throw bunArgType(`paths[${i}]`, "string", p);
+}
+// format's object likewise (test/js/node/path/parse-format.test.js)
+function validatePathObject(o) {
+  if (o === null || typeof o !== "object" || Array.isArray(o)) throw bunArgType("pathObject", "object", o);
+}
 
 type Path = any;
 
@@ -30,8 +54,11 @@ function extOf(name: string): string {
   return name.slice(dot);
 }
 
-function baseOf(name: string, suffix?: string): string {
-  if (suffix !== undefined && suffix !== "" && name !== suffix && name.endsWith(suffix)) return name.slice(0, name.length - suffix.length);
+// baseOf: name less suffix; a name that is the suffix whole is kept when a directory precedes it, else "" (Bun's answers in
+// test/js/node/path/basename.test.js: ("a", "a") is "", ("aaa/bbb", "bbb") is "bbb"; JS10.14)
+function baseOf(name: string, suffix?: string, inDir?: boolean): string {
+  if (inDir && name === suffix) return name;
+  if (suffix !== undefined && suffix !== "" && name.endsWith(suffix)) return name.slice(0, name.length - suffix.length);
   return name;
 }
 
@@ -39,7 +66,7 @@ const posix: Path = {
   sep: "/",
   delimiter: ":",
   normalize(p: string): string {
-    validateString(p, "path");
+    p = pstr(p, "path");
     if (p === "") return ".";
     const abs = p.charCodeAt(0) === 47;
     const trailing = p.charCodeAt(p.length - 1) === 47;
@@ -50,8 +77,8 @@ const posix: Path = {
   },
   join(...args: string[]): string {
     const xs: string[] = [];
-    for (const a of args) {
-      validateString(a, "path");
+    for (let a of args) {
+      a = pstr(a, "path");
       if (a !== "") xs.push(a);
     }
     if (xs.length === 0) return ".";
@@ -61,8 +88,9 @@ const posix: Path = {
     let resolved = "";
     let abs = false;
     for (let i = args.length - 1; i >= -1 && !abs; i--) {
-      const p = i >= 0 ? args[i] : fsn.cwd();
-      validateString(p, i >= 0 ? "paths[" + i + "]" : "path");
+      let p = i >= 0 ? args[i] : fsn.cwd();
+      if (i >= 0) p = pathsArg(p, i);
+      else p = pstr(p, "path");
       if (p === "") continue;
       resolved = p + "/" + resolved;
       abs = p.charCodeAt(0) === 47;
@@ -72,12 +100,12 @@ const posix: Path = {
     return s.length > 0 ? s : ".";
   },
   isAbsolute(p: string): boolean {
-    validateString(p, "path");
+    p = pstr(p, "path");
     return p.length > 0 && p.charCodeAt(0) === 47;
   },
   relative(from: string, to: string): string {
-    validateString(from, "from");
-    validateString(to, "to");
+    from = pstr(from, "from");
+    to = pstr(to, "to");
     if (from === to) return "";
     const f = posix.resolve(from), t = posix.resolve(to);
     if (f === t) return "";
@@ -92,7 +120,7 @@ const posix: Path = {
     return p;
   },
   dirname(p: string): string {
-    validateString(p, "path");
+    p = pstr(p, "path");
     if (p.length === 0) return ".";
     const root = p.charCodeAt(0) === 47;
     let end = -1;
@@ -107,26 +135,26 @@ const posix: Path = {
     return p.slice(0, end);
   },
   basename(p: string, suffix?: string): string {
-    validateString(p, "path");
-    if (suffix !== undefined) validateString(suffix, "suffix");
+    p = pstr(p, "path");
+    if (suffix !== undefined) suffix = pstr(suffix, "suffix");
     let end = p.length;
     while (end > 0 && p.charCodeAt(end - 1) === 47) end--;
     if (end === 0) return "";
-    const name = p.slice(p.lastIndexOf("/", end - 1) + 1, end);
-    return baseOf(name, suffix);
+    const slash = p.lastIndexOf("/", end - 1);
+    return baseOf(p.slice(slash + 1, end), suffix, slash >= 0);
   },
   extname(p: string): string {
-    validateString(p, "path");
+    p = pstr(p, "path");
     let end = p.length;
     while (end > 0 && p.charCodeAt(end - 1) === 47) end--;
     return extOf(p.slice(p.lastIndexOf("/", end - 1) + 1, end));
   },
   format(o: any): string {
-    validateObject(o, "pathObject");
+    validatePathObject(o);
     return formatWith("/", o);
   },
   parse(p: string): any {
-    validateString(p, "path");
+    p = pstr(p, "path");
     const r = { root: "", dir: "", base: "", ext: "", name: "" };
     if (p.length === 0) return r;
     const abs = p.charCodeAt(0) === 47;
@@ -147,8 +175,8 @@ const posix: Path = {
     return r;
   },
   matchesGlob(p: string, pattern: string): boolean {
-    validateString(p, "path");
-    validateString(pattern, "pattern");
+    p = pstr(p, "path");
+    pattern = pstr(pattern, "pattern");
     return globRegExp(pattern).test(p);
   },
 };
@@ -229,7 +257,7 @@ const win32: Path = {
   sep: "\\",
   delimiter: ";",
   normalize(p: string): string {
-    validateString(p, "path");
+    p = pstr(p, "path");
     if (p === "") return ".";
     const r = winRoot(p);
     let tail = winNormalizeRest(r.rest, r.abs);
@@ -240,8 +268,8 @@ const win32: Path = {
   },
   join(...args: string[]): string {
     const xs: string[] = [];
-    for (const a of args) {
-      validateString(a, "path");
+    for (let a of args) {
+      a = pstr(a, "path");
       if (a !== "") xs.push(a);
     }
     if (xs.length === 0) return ".";
@@ -259,7 +287,7 @@ const win32: Path = {
       let p: string;
       if (i >= 0) {
         p = args[i];
-        validateString(p, "paths[" + i + "]");
+        p = pathsArg(p, i);
         if (p === "") continue;
       } else if (!device) p = fsn.cwd();
       else p = device + "\\";
@@ -279,12 +307,12 @@ const win32: Path = {
     return device + (abs ? "\\" : "") + t || ".";
   },
   isAbsolute(p: string): boolean {
-    validateString(p, "path");
+    p = pstr(p, "path");
     return winRoot(p).abs;
   },
   relative(from: string, to: string): string {
-    validateString(from, "from");
-    validateString(to, "to");
+    from = pstr(from, "from");
+    to = pstr(to, "to");
     if (from === to) return "";
     const f = win32.resolve(from), t = win32.resolve(to);
     if (f === t || f.toLowerCase() === t.toLowerCase()) return "";
@@ -302,11 +330,13 @@ const win32: Path = {
     if (r.length <= 2) return p;
     if (r.startsWith("\\\\")) {
       if (r[2] !== "?" && r[2] !== ".") return "\\\\?\\UNC\\" + r.slice(2);
+      // a path already namespaced (\\?\ or \\.\) is its resolved form, as Bun gives it (JS10.14)
+      return r;
     } else if (/^[a-zA-Z]:\\/.test(r)) return "\\\\?\\" + r;
     return p;
   },
   dirname(p: string): string {
-    validateString(p, "path");
+    p = pstr(p, "path");
     if (p.length === 0) return ".";
     const r = winRoot(p);
     const prefix = p.slice(0, p.length - r.rest.length);
@@ -317,33 +347,32 @@ const win32: Path = {
     let i = end - 1;
     while (i >= 0 && !isSep(r.rest.charCodeAt(i))) i--;
     if (i < 0) return prefix || (r.abs ? p.slice(0, 1) : ".");
-    let j = i;
-    while (j > 0 && isSep(r.rest.charCodeAt(j - 1))) j--;
-    if (j === 0) return prefix + r.rest.slice(0, 1);
-    return prefix + r.rest.slice(0, j);
+    // one separator taken off, those before it kept (as posix.dirname; parse and format agree; JS10.14)
+    if (i === 0) return prefix + r.rest.slice(0, 1);
+    return prefix + r.rest.slice(0, i);
   },
   basename(p: string, suffix?: string): string {
-    validateString(p, "path");
-    if (suffix !== undefined) validateString(suffix, "suffix");
+    p = pstr(p, "path");
+    if (suffix !== undefined) suffix = pstr(suffix, "suffix");
     const r = winRoot(p);
-    const rest = r.device && !r.device.startsWith("\\\\") ? r.rest : r.device ? "" : r.rest;
+    const rest = r.rest;
     let end = rest.length;
     while (end > 0 && isSep(rest.charCodeAt(end - 1))) end--;
     let i = end - 1;
     while (i >= 0 && !isSep(rest.charCodeAt(i))) i--;
-    return baseOf(rest.slice(i + 1, end), suffix);
+    return baseOf(rest.slice(i + 1, end), suffix, i >= 0 || rest.length < p.length);
   },
   extname(p: string): string {
-    validateString(p, "path");
+    p = pstr(p, "path");
     const b = win32.basename(p);
     return extOf(b);
   },
   format(o: any): string {
-    validateObject(o, "pathObject");
+    validatePathObject(o);
     return formatWith("\\", o);
   },
   parse(p: string): any {
-    validateString(p, "path");
+    p = pstr(p, "path");
     const out = { root: "", dir: "", base: "", ext: "", name: "" };
     if (p.length === 0) return out;
     const r = winRoot(p);
@@ -358,8 +387,11 @@ const win32: Path = {
     out.base = base;
     out.ext = extOf(base);
     out.name = out.ext ? base.slice(0, base.length - out.ext.length) : base;
-    const d = win32.dirname(p);
-    out.dir = d === "." && !out.root ? "" : d;
+    // dir: the text before the base less one separator, the separators before it kept (as format gives the path back; JS10.14)
+    let end = p.length;
+    while (end > out.root.length && isSep(p.charCodeAt(end - 1))) end--;
+    const start = end - base.length;
+    out.dir = start > 0 && start !== out.root.length ? p.slice(0, start - 1) : out.root;
     return out;
   },
   matchesGlob(p: string, pattern: string): boolean {
@@ -367,25 +399,12 @@ const win32: Path = {
   },
 };
 
-// Bun takes a String object where a path goes (JS10.13: Bun's tests join their temporary directories, String objects):
-// each function's String object arguments are made primitive before it validates them; name and length kept.
-const primitive = (a: any) => (a instanceof String ? a.valueOf() : a);
-for (const o of [posix, win32]) {
-  for (const k of Object.keys(o)) {
-    const f = o[k];
-    if (typeof f !== "function") continue;
-    const w = function (this: any, ...args: any[]) {
-      return f.apply(this, args.map(primitive));
-    };
-    Object.defineProperty(w, "name", { value: f.name });
-    Object.defineProperty(w, "length", { value: f.length });
-    o[k] = w;
-  }
-}
-
 posix.posix = win32.posix = posix;
 posix.win32 = win32.win32 = win32;
+// _makeLong: toNamespacedPath's old name, kept by Node (JS10.14)
+posix._makeLong = posix.toNamespacedPath;
+win32._makeLong = win32.toNamespacedPath;
 
 export default posix;
-export const { sep, delimiter, normalize, join, resolve, isAbsolute, relative, toNamespacedPath, dirname, basename, extname, format, parse, matchesGlob } = posix;
+export const { sep, delimiter, normalize, join, resolve, isAbsolute, relative, toNamespacedPath, dirname, basename, extname, format, parse, matchesGlob, _makeLong } = posix;
 export { posix, win32 };

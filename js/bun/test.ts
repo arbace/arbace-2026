@@ -1525,6 +1525,211 @@ mock.resetAllMocks = () => {
   for (const f of allMocks) f.mockReset();
 };
 
+// ------------------------------------------------------------------------------------------------ fake timers (JS10.14)
+// jest.useFakeTimers and vi.useFakeTimers, as Bun's documentation describes them (docs/test/time.mdx) and Jest's documents its
+// modern fake timers: setTimeout, setInterval and their clears replaced by timers on a clock of the test's own, which only
+// advanceTimersByTime, advanceTimersToNextTimer, runAllTimers and runOnlyPendingTimers move (each callback run at its time,
+// in order); Date's clock, process.hrtime and performance.now follow it (Date.now() the clock floored, hrtime its
+// nanoseconds since the install, performance.now its value at the install plus the time advanced); useRealTimers puts the
+// real ones back. A fake timer's handle is a Timeout's (ref, unref, hasRef, refresh, close, [Symbol.toPrimitive]).
+// The runner's own timeouts keep the real timers (taken here, before any test runs).
+const realTimers = {
+  setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout,
+  setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval,
+};
+const runnerSetTimeout = realTimers.setTimeout, runnerClearTimeout = realTimers.clearTimeout;
+let fake = null;
+
+class FakeTimeout {
+  #t;
+  constructor(t) {
+    this.#t = t;
+  }
+  ref() {
+    this.#t.ref = true;
+    return this;
+  }
+  unref() {
+    this.#t.ref = false;
+    return this;
+  }
+  hasRef() {
+    return this.#t.ref;
+  }
+  refresh() {
+    const t = this.#t;
+    if (fake && fake.timers === t.owner && !t.cleared) {
+      t.at = fake.off + t.delay;
+      t.seq = ++fake.seq;
+      fake.timers.set(t.id, t);
+    }
+    return this;
+  }
+  close() {
+    fakeClear(this);
+    return this;
+  }
+  [Symbol.toPrimitive]() {
+    return this.#t.id;
+  }
+  static idOf(h) {
+    return h instanceof FakeTimeout ? h.#t.id : undefined;
+  }
+}
+
+function fakeAdd(fn, delay, args, interval) {
+  if (typeof fn !== "function") {
+    const e = new TypeError('The "callback" argument must be of type function. Received ' + (fn === null ? "null" : typeof fn));
+    e.code = "ERR_INVALID_ARG_TYPE";
+    throw e;
+  }
+  let d = Number(delay);
+  if (!(d > 0)) d = 0;
+  if (interval && d < 1) d = 1;
+  const t = { id: ++fake.nextId, at: fake.off + d, seq: ++fake.seq, delay: d, fn, args, interval, ref: true, cleared: false, owner: fake.timers };
+  fake.timers.set(t.id, t);
+  return new FakeTimeout(t);
+}
+
+function fakeClear(h) {
+  if (!fake) return;
+  const id = h instanceof FakeTimeout ? FakeTimeout.idOf(h) : typeof h === "string" && /^[1-9][0-9]*$/.test(h) ? Number(h) : h;
+  const t = fake.timers.get(id);
+  if (t) {
+    t.cleared = true;
+    fake.timers.delete(id);
+  }
+}
+
+function fakeSyncClock() {
+  host.setSystemTime(Math.floor(fake.start + fake.off));
+}
+
+// fakeNext: the next timer due at or before limit (by time, then by the order set), or undefined
+function fakeNext(limit) {
+  let best;
+  for (const t of fake.timers.values()) {
+    if (t.at <= limit && (!best || t.at < best.at || (t.at === best.at && t.seq < best.seq))) best = t;
+  }
+  return best;
+}
+
+function fakeRun(t) {
+  if (t.at > fake.off) fake.off = t.at;
+  if (t.interval) {
+    t.at += t.delay;
+    t.seq = ++fake.seq;
+  } else fake.timers.delete(t.id);
+  fakeSyncClock();
+  t.fn.apply(undefined, t.args);
+}
+
+function fakeAdvance(ms) {
+  const target = fake.off + Number(ms);
+  for (;;) {
+    const t = fakeNext(target);
+    if (!t) break;
+    fakeRun(t);
+  }
+  if (target > fake.off) fake.off = target;
+  fakeSyncClock();
+}
+
+function useFakeTimers(opts) {
+  if (fake) useRealTimers();
+  let now = opts?.now;
+  if (now instanceof Date) now = now.getTime();
+  now = now === undefined || now === null ? Date.now() : Number(now);
+  const p = globalThis.process;
+  fake = { start: now, off: 0, nextId: 0, seq: 0, timers: new Map(), hrtime: p?.hrtime };
+  globalThis.setTimeout = function setTimeout(fn, delay, ...args) { return fakeAdd(fn, delay, args, false); };
+  globalThis.setInterval = function setInterval(fn, delay, ...args) { return fakeAdd(fn, delay, args, true); };
+  globalThis.clearTimeout = function clearTimeout(h) { fakeClear(h); };
+  globalThis.clearInterval = function clearInterval(h) { fakeClear(h); };
+  // util.promisify of a fake timer is the real one's custom promise form, as the real timer's is
+  const custom = Symbol.for("nodejs.util.promisify.custom");
+  for (const k of ["setTimeout", "setInterval"]) Object.defineProperty(globalThis[k], custom, { get: () => realTimers[k][custom], enumerable: true });
+  if (p && fake.hrtime) {
+    const hrtime = function hrtime(prev) {
+      const ns = Math.floor(fake.off * 1e6);
+      let s = Math.floor(ns / 1e9), n = ns - s * 1e9;
+      if (prev !== undefined) {
+        s -= prev[0];
+        n -= prev[1];
+        if (n < 0) {
+          s--;
+          n += 1e9;
+        }
+      }
+      return [s, n];
+    };
+    hrtime.bigint = () => BigInt(Math.floor(fake.off * 1e6));
+    p.hrtime = hrtime;
+  }
+  // performance.now follows the fake clock too (from its value at the install), so that Date, hrtime and performance agree
+  const perf = globalThis.performance;
+  if (perf && typeof perf.now === "function") {
+    const base = perf.now();
+    fake.perf = { own: Object.getOwnPropertyDescriptor(perf, "now") };
+    Object.defineProperty(perf, "now", { value: function now() { return base + fake.off; }, writable: true, configurable: true });
+  }
+  fakeSyncClock();
+  return this;
+}
+
+function useRealTimers() {
+  if (fake) {
+    Object.assign(globalThis, realTimers);
+    const p = globalThis.process;
+    if (p && fake.hrtime) p.hrtime = fake.hrtime;
+    const perf = globalThis.performance;
+    if (perf && fake.perf) {
+      if (fake.perf.own) Object.defineProperty(perf, "now", fake.perf.own);
+      else delete perf.now;
+    }
+    fake = null;
+    host.setSystemTime(undefined);
+  }
+  return this;
+}
+
+const fakeTimersApi = {
+  useFakeTimers,
+  useRealTimers,
+  advanceTimersByTime(ms) {
+    if (fake) fakeAdvance(ms);
+    return this;
+  },
+  advanceTimersToNextTimer(steps = 1) {
+    for (let k = 0; fake && k < steps; k++) {
+      const t = fakeNext(Infinity);
+      if (!t) break;
+      fakeRun(t);
+    }
+    return this;
+  },
+  runAllTimers() {
+    for (let k = 0; fake && k < 100000; k++) {
+      const t = fakeNext(Infinity);
+      if (!t) break;
+      fakeRun(t);
+    }
+    return this;
+  },
+  runOnlyPendingTimers() {
+    if (fake) {
+      const pending = [...fake.timers.values()].sort((a, b) => a.at - b.at || a.seq - b.seq);
+      for (const t of pending) if (fake.timers.get(t.id) === t) fakeRun(t);
+    }
+    return this;
+  },
+  getTimerCount: () => (fake ? fake.timers.size : 0),
+  clearAllTimers() {
+    if (fake) fake.timers.clear();
+  },
+  isFakeTimers: () => fake !== null,
+};
+
 function notProvided(name) {
   return () => {
     throw new Error(name + " is not provided by Arbace's bun:test yet");
@@ -1543,16 +1748,8 @@ const jest = {
     defaultTimeout = ms;
   },
   setSystemTime: t => setSystemTime(t),
-  now: () => Date.now(),
-  useFakeTimers: notProvided("jest.useFakeTimers"),
-  useRealTimers: notProvided("jest.useRealTimers"),
-  advanceTimersByTime: notProvided("jest.advanceTimersByTime"),
-  advanceTimersToNextTimer: notProvided("jest.advanceTimersToNextTimer"),
-  runAllTimers: notProvided("jest.runAllTimers"),
-  runOnlyPendingTimers: notProvided("jest.runOnlyPendingTimers"),
-  getTimerCount: notProvided("jest.getTimerCount"),
-  clearAllTimers: notProvided("jest.clearAllTimers"),
-  isFakeTimers: () => false,
+  now: () => (fake ? Math.floor(fake.start + fake.off) : Date.now()),
+  ...fakeTimersApi,
   requireActual: notProvided("jest.requireActual"),
 };
 const vi = {
@@ -1577,6 +1774,11 @@ const vi = {
 };
 
 function setSystemTime(t) {
+  if (fake) {
+    fake.start = (t === undefined || t === null ? Date.now() : t instanceof Date ? t.getTime() : Number(t)) - fake.off;
+    fakeSyncClock();
+    return;
+  }
   if (t === undefined || t === null) host.setSystemTime(undefined);
   else host.setSystemTime(t instanceof Date ? t.getTime() : Number(t));
 }
@@ -1824,13 +2026,13 @@ function call(fn, args, ms, what) {
     const finish = (err, failed) => {
       if (settled) return;
       settled = true;
-      if (timer !== undefined) clearTimeout(timer);
+      if (timer !== undefined) runnerClearTimeout(timer);
       stopCurrent = null;
       if (failed) reject(err);
       else resolve();
     };
     stopCurrent = e => finish(e, true);
-    if (ms > 0 && ms !== Infinity) timer = setTimeout(() => finish(new TimeoutError(ms, what), true), ms);
+    if (ms > 0 && ms !== Infinity) timer = runnerSetTimeout(() => finish(new TimeoutError(ms, what), true), ms);
     try {
       if (fn.length > args.length) {
         const done = err => {
