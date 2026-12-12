@@ -7,6 +7,7 @@ import { deepEqual } from "arbace:layer/internal/compare";
 import { argType, validateFunction, validateString, nodeError } from "arbace:layer/internal/errors";
 import un from "arbace:native/util";
 import bn from "arbace:native/buffer";
+import { parseArgs } from "arbace:layer/internal/parse_args";
 
 const kCustomPromisify = Symbol.for("nodejs.util.promisify.custom");
 
@@ -259,12 +260,13 @@ export function isArray(v: any): boolean {
   return Array.isArray(v);
 }
 
-export { inspect, format, formatWithOptions };
+export { inspect, format, formatWithOptions, parseArgs };
 
 const util: any = {
   inspect, format, formatWithOptions, promisify, callbackify, inherits, deprecate, debuglog, debug, isDeepStrictEqual,
   types, TextEncoder, TextDecoder, getSystemErrorName, getSystemErrorMap, stripVTControlCharacters, toUSVString,
   styleText, aborted, isArray,
+  parseArgs,
   isBoolean: (v: any) => typeof v === "boolean", isNull: (v: any) => v === null,
   isNullOrUndefined: (v: any) => v == null, isNumber: (v: any) => typeof v === "number",
   isString: (v: any) => typeof v === "string", isSymbol: (v: any) => typeof v === "symbol",

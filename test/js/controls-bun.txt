@@ -95,3 +95,9 @@ _control/proc-exit-classed proc/exit classed
 _check/server-self app/server self
 _check/ledger-self app/ledger self
 _check/cli-self app/cli self
+# JS10.12 (Bun's utilities, test/js/own/bun-utils): utils-toml-dotted-message, TOML.parse's message for a dotted key into an inline
+# table reworded in the layer (bun/toml.ts); utils-cookie-samesite-strict, a Cookie's sameSite by default strict, not lax
+# (bun/cookie.ts), so the CookieMap's Set-Cookie lines change. Must fail.
+_control/utils-toml-dotted-message own/bun-utils layer-replace bun/toml.ts with%20a%20dotted%20key by%20a%20dotted%20key
+_control/utils-cookie-samesite-strict own/bun-utils layer-replace bun/cookie.ts #sameSite%20=%20"lax" #sameSite%20=%20"strict"
+_check/utils-self own/bun-utils self

@@ -4,7 +4,7 @@
 (go/package bun
   :path "arbace/js/bun"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["builtin.go" "bun.go" "bunhash.go" "bunio.go" "bunobject.go" "ext.go" "fs.go" "jsonc.go" "load.go" "net.go" "node.go" "node_buffer.go" "node_crypto.go" "node_fs.go" "node_util.go" "node_zlib.go" "pending.go" "pkg.go" "prelude.go" "process.go" "resolve.go" "runner.go" "serve.go" "spawn.go" "toml.go"]
+  :files ["builtin.go" "bun.go" "bunhash.go" "bunio.go" "bunobject.go" "bunutil.go" "ext.go" "fs.go" "jsonc.go" "load.go" "net.go" "node.go" "node_buffer.go" "node_crypto.go" "node_fs.go" "node_util.go" "node_zlib.go" "pending.go" "pkg.go" "prelude.go" "process.go" "resolve.go" "runner.go" "serve.go" "spawn.go" "toml.go"]
   :embed-files [["lib/test.ts" "3eabc5e0cde4c318f2ad2ab656b9ae1a4aefac25bcc0c3b9cfd5fe280b7241ea"]]
   :init-order [wySecret rapidSecret xx3Secret rmdR rmdRp rmdS rmdSp rmdK rmdKp blake2Sigma blake2bIV blake2sIV bunDigests bunLayerMembers bunMembers registered required errOutside cjsMarkers scopeMarkers importMeta hashes errnos natives pendingModules jscParked exitAbort hostBuiltins extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced spawns signalNames signalAliases]
   :positions :full)
@@ -14,6 +14,7 @@
 (load "bun/bunhash")
 (load "bun/bunio")
 (load "bun/bunobject")
+(load "bun/bunutil")
 (load "bun/ext")
 (load "bun/fs")
 (load "bun/jsonc")

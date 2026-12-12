@@ -16,7 +16,22 @@ const cp1252High = [0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021,
   0x17d, 0x8f, 0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178];
 
 function encodingOf(label: any): string | undefined {
-  return encodingLabels[toDOMString(label).trim().toLowerCase()];
+  // the Encoding standard strips ASCII whitespace alone (TAB, LF, FF, CR, SPACE), not String.prototype.trim's set
+  return encodingLabels[toDOMString(label).replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "").toLowerCase()];
+}
+
+// WebIDL's dictionary conversion of TextDecoder's options: undefined and null are {}, an object (a function, an array) as
+// it is, a primitive refused in Node's words and code (ERR_INVALID_ARG_TYPE), as Bun refuses it
+function decoderOptions(o: any): any {
+  if (o === undefined || o === null) return {};
+  if (typeof o === "object" || typeof o === "function") return o;
+  let shown: string;
+  if (typeof o === "string") shown = "'" + (o.length > 28 ? o.slice(0, 25) + "..." : o) + "'";
+  else if (typeof o === "bigint") shown = String(o) + "n";
+  else shown = String(o);
+  const e: any = new $TypeError("The \"options\" argument must be of type object. Received type " + typeof o + " (" + shown + ")");
+  e.code = "ERR_INVALID_ARG_TYPE";
+  throw e;
 }
 
 class TextEncoder {
@@ -69,7 +84,11 @@ class Utf16State {
     this.fatal = fatal;
   }
   error(): number {
-    if (this.fatal) throw new $TypeError("The encoded data was not valid for encoding utf-16" + (this.be ? "be" : "le"));
+    if (this.fatal) {
+      const e: any = new $TypeError("The encoded data was not valid for encoding utf-16" + (this.be ? "be" : "le"));
+      e.code = "ERR_ENCODING_INVALID_ENCODED_DATA";
+      throw e;
+    }
     return 0xfffd;
   }
   decode(b: Uint8Array, flush: boolean): string {
@@ -156,9 +175,9 @@ function decoderDecode(d: any, bytes: Uint8Array, stream: boolean): string {
 
 class TextDecoder {
   constructor(label: any = "utf-8", options: any = undefined) {
+    const o = decoderOptions(options);
     const enc = encodingOf(label);
     if (enc === undefined) throw new $RangeError("The \"" + toDOMString(label) + "\" encoding is not supported");
-    const o = isObject(options) ? options : {};
     decoderSlot.set(this, { encoding: enc, fatal: !!o.fatal, ignoreBOM: !!o.ignoreBOM, doNotFlush: false, bomSeen: false, state: undefined });
   }
   get encoding() { return decoderOf(this).encoding; }
@@ -166,11 +185,12 @@ class TextDecoder {
   get ignoreBOM() { return decoderOf(this).ignoreBOM; }
   decode(input: any = undefined, options: any = undefined) {
     const d = decoderOf(this);
+    const opts = decoderOptions(options);
     let bytes: Uint8Array;
     if (input === undefined) bytes = new $Uint8Array(0);
     else if (isBufferSource(input)) bytes = bytesView(input);
     else throw new $TypeError("Failed to execute 'decode' on 'TextDecoder': parameter 1 is not of type 'ArrayBuffer' or 'ArrayBufferView'.");
-    const stream = !!(isObject(options) && options.stream);
+    const stream = !!opts.stream;
     try {
       return decoderDecode(d, bytes, stream);
     } catch (e) {
@@ -279,9 +299,9 @@ setToStringTag(TextEncoderStream, "TextEncoderStream");
 
 class TextDecoderStream {
   constructor(label: any = "utf-8", options: any = undefined) {
+    const o = decoderOptions(options);
     const enc = encodingOf(label);
     if (enc === undefined) throw new $RangeError("The \"" + toDOMString(label) + "\" encoding is not supported");
-    const o = isObject(options) ? options : {};
     const d = { encoding: enc, fatal: !!o.fatal, ignoreBOM: !!o.ignoreBOM, doNotFlush: false, bomSeen: false, state: undefined };
     const ts = createTransformStream((chunk: any) => {
       try {
