@@ -3365,6 +3365,23 @@ host's). The records: page 5 rows, 5 pass; 14 controls held. Built from Go read 
 layout (the build's print drops floating comments). test262's 134 rows that call Temporal.Now equal their records at eval
 and at AOT; selfcheck 11,690 cases, 503 controls; both essential checks 1,037. §15's "Left" (Now on pageClock) done.
 
+**As built: JS8.1** (queue 663, 2026-12-12; bd74b1436; merged 6ebc9c09b). jsi in the page: `go/arbace/jsi/web` (package main),
+built for js/wasm from jsi's print by `bin/jsi build --wasm` (.tmp/repr-js/jsi/jsi.wasm, 13.2 MB, gzip 3.3 MB; kept by jsi's key,
+which covers it, the key linked in as main.key: a page naming another key is refused). It holds no syscall/js: repr/go has no
+js/wasm configuration (its reader and helper refuse GOARCH=wasm), so its forms are read at linux/amd64 and its only door to the
+page is the loader's file system. The loader `js/web/loader.js` (beside Go's wasm_exec.js, unedited) fetches `engine.json`'s files
+and serves them as a read-only fs (wasm_exec.js's calls), with a page file of the runs as jsi.wasm's argument; standard output is
+appended to the `<pre id="console">`. Its host is the page's (host.go, after jsi's test262 host): print and console to the
+console, $262 without agents, setTimeout on the page's clock, modules by URL among the loader's files, import.meta.url their URL,
+the call depth 2,000 (the page's Wasm stack: on wai's 20,000 frames 2,500 sloppy calls exhaust it). Two run kinds, `run` (as
+`jsi run --zone utc`) and `test262` (as run-batch's). The judge is JS7.4's world: `bin/jsi wasm --check` (`bin/lib/jsi/wasm.bash`)
+runs one page on jsi's page world through the shim (`shim page --entry loader.js`), jsi's 10 own run cases and
+`test/js/essential-wasm.txt`'s 101 test262 runs (every tenth of the 1,005 essential runs a page can run), each equal to native
+jsi's run of the same files (the own cases' lines; run-batch's outcome and missing): `test/js/page-results.edn`'s wasm/ rows, 111
+of 111 (arbace.js.page wasm; each verb keeps the other's rows), `test/js/controls-wasm.txt`'s 4 lines held (an own case and a
+test262 run judged by another's native run, a jsi.wasm linked at another key). 140 s, the page 2 min 9 s at 0.58 GB; all 1,015 in
+one page, measured once, 12 min 51 s, 1.14 GB, all equal. `bin/jsi wasm run [--strict|--module] FILE...` runs files so.
+
 ## 17. JS10 and JS11: the Bun layer and Bun's tests (write-ahead)
 
 **Write-ahead** (queue 663, 2026-12-12, before any of JS10's or JS11's code): the survey's JS10 (the Bun layer: §10.1-§10.5) and

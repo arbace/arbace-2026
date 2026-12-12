@@ -1789,3 +1789,9 @@ jsi-idl-check: ## JS7.5: the WebGPU IDL (go/arbace/js/page/idl/webgpu.ae) equal 
 	bin/jsi idl check
 jsi-idl-gen: ## JS7.5: go/arbace/js/page/idl/webgpu.ae generated from gpuweb's pinned spec/index.bs (its <script type=idl> blocks, includes in place) (bin/jsi idl gen)
 	bin/jsi idl gen
+
+.PHONY: jsi-wasm-build jsi-wasm-check
+jsi-wasm-build: ## JS8.1: jsi.wasm, jsi in the page, built for js/wasm from jsi's print and kept by jsi's key (bin/jsi build --wasm)
+	bin/jsi build --wasm
+jsi-wasm-check: ## JS8.1: jsi.wasm in one page on jsi's page world against native jsi: the own run cases and test/js/essential-wasm.txt, with the controls (bin/jsi wasm --check)
+	bin/jsi wasm --check $(if $(RECORD),--record)
