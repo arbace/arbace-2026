@@ -2798,7 +2798,7 @@ rows, held out of JS6.4's record as pending) **9,250 rows**. intl402's 2,066 Tem
 | ISO strings parsed | about 1,470 with a date, time or duration string (ZonedDateTime 333, PlainDate 232, PlainDateTime 214, Instant 186, PlainYearMonth 166, PlainTime 155, Duration 120, PlainMonthDay 48, Now 17) | Temporal's ISO 8601 and RFC 9557 grammar: dates with expanded years, times, offsets, the bracketed time zone and annotations (`[u-ca=iso8601]`, `[!...]`), durations |
 | property bags | 993 name a field (`year:`, `monthCode:`, `hours:`, `days:` ...) | PrepareCalendarFields, ToTemporalTimeRecord, ToTemporalDurationRecord with their orders of reads |
 | test262's helper | 1,494 include `temporalHelpers.js` (1,292 lines) | the harness file run as any other |
-| the host's clock and zone | 66 (`Temporal.Now`) | the clock Date reads; the system time zone UTC in every check (JSS54 (b)) |
+| the host's clock and zone | 67 name `Temporal.Now`: `Now`'s 66 and `PlainDateTime/prototype/with/calendar-temporal-object-throws.js` (three of `Now`'s values among its arguments) | the clock Date reads; the system time zone UTC in every check (JSS54 (b)) |
 
 By directory (rows): ZonedDateTime 1,806, PlainDateTime 1,552, PlainDate 1,304, PlainYearMonth 1,022, PlainTime 986, Instant 934,
 Duration 1,090, PlainMonthDay 398, Now 132, the namespace's own 10; Date's `toTemporalInstant` 16.
@@ -4199,4 +4199,33 @@ JS10.6's WHATWG and W3C classes are one package, `go/arbace/js/whatwg`, shared b
   - `test/js/web/{fetch,url,encoding,timers,streams,request,abort,crypto,console,util}`: 119 files, 82 load, 1,028 tests pass;
   - `test/js/bun/http`: 74 files, 48 load, 144 tests pass.
   - The first missing pieces are `Bun.SHA1`, `Bun.spawn`, TLS, node:net's server, `Bun.file` and node:http/tls.
+
+
+**As built: JS11.3** (queue 663, 2026-12-12; js113-1212 at 7e9db45f9, merged 38a724575). The guestbook is
+`test/js/bun-apps/guestbook/`, Arbace's own TypeScript written from Bun's documented `Bun.serve`, routing and `bun:sqlite`:
+- `GET` and `POST /api/entries` over one table in a SQLite file on a writable mount (`/data`);
+- JS3's page build served from `/app/public` through `node:fs`;
+- `public/guestbook.html` as the page's panel: the scene's page has none that shows entries, so the guestbook's own page frames
+  the page build, unchanged, beside its list and form, and `test/js/web/scene` is untouched.
+
+`bin/jsi program --bun DIR` (`bin/lib/jsi/program-bun.bash`) is JS9.5's build on the Bun host:
+- the app's TypeScript is stripped into `.js` names (siblings imported as `./NAME.js`, which Bun resolves to the `.ts` in source),
+  so that the Bun host lowers the very texts js2g compiled and every unit attaches;
+- the units are linked over the Bun driver's print: the Bun host, the Node layer and `bun:sqlite` with clib's SQLite 3.50.4, as
+  the driver links them;
+- the page build's recorded files (digests checked) and `public/` are embedded under `/app`, written into a fresh directory at
+  start and mounted read-only;
+- `--mount` and `--env` are taken as the driver takes them, and the network is the loopback alone.
+
+The executable is 23.8 MB, static. Its build takes 4.5 s on a warm Go cache; the build without `--bun` is unchanged.
+
+Records:
+- `test/js/programs-results.edn`'s row `guestbook`: two starts on one database. In each, `check/client.ts`, run on the Bun driver,
+  compares the page's 38 digests with `expected.sha256` and posts and reads entries; the app's fetch beyond the loopback is
+  refused `ERR_ACCESS_DENIED`; after the restart the entries are kept. Each start must hold interp-static 0. The result is 5 of 5,
+  with 12 controls held.
+- The four controls, which fail as they must: a page byte changed, a fresh database at the restart, the external fetch judged as
+  if the network were open, and the build without shapes.
+- The app run from its sources on the Bun driver is `test/js/bun-results.edn`'s `app/guestbook` (169 rows, 29 controls).
+- The Mac's checklist: `test/js/mac/engine-checklist.md`'s guestbook section.
 

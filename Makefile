@@ -1790,8 +1790,11 @@ jsi-check-aot-essential: ## JS9.6: the AOT level's essential subset, test/js/ess
 	bin/jsi check --aot --essential
 jsi-program: ## JS9.5: a JavaScript or TypeScript program DIR=... (DIR/program.edn's :entry and :goal, DIR/js/) built by js2g into one static executable, rt and the machine linked in; OUT=FILE names it (bin/jsi program)
 	bin/jsi program $(DIR) $(if $(OUT),--out $(OUT))
-jsi-programs-check: ## JS9.5: test/js/programs/'s samples built and run, each judged by its want.out, status and no interpreted function, with test/js/controls-programs.txt, against test/js/programs-results.edn; seconds; RECORD=1 writes it (bin/jsi program --check)
+jsi-programs-check: ## JS9.5, JS11.3: test/js/programs/'s samples and the guestbook (test/js/bun-apps/guestbook: two starts on one database, the page's digests) built and run, each judged by its want.out, status and no interpreted function, with test/js/controls-programs.txt, against test/js/programs-results.edn; seconds; RECORD=1 writes it (bin/jsi program --check)
 	bin/jsi program --check $(if $(RECORD),--record)
+.PHONY: jsi-program-bun
+jsi-program-bun: ## JS11.3: a Bun app (DIR/program.edn with :bun true, e.g. test/js/bun-apps/guestbook) built on the Bun host, with bun:sqlite, into one static executable (bin/jsi program --bun DIR)
+	bin/jsi program --bun $(DIR)
 
 .PHONY: jsi-idl-check jsi-idl-gen
 jsi-idl-check: ## JS7.5: the WebGPU IDL (go/arbace/js/page/idl/webgpu.ae) equal to the one extracted from gpuweb's pinned tree byte for byte, each source read, printed and read again, every name defined, with its two negative controls (bin/jsi idl check)
