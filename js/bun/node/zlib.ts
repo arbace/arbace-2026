@@ -1,12 +1,15 @@
 // node:zlib (doc/js/SPEC.md §17.2's JS10.4) as Node's documentation states it (zlib.md): deflate, inflate, deflateRaw,
 // inflateRaw, gzip, gunzip and unzip in their synchronous, callback and promisified forms and as Transform streams
 // (createGzip...; the stream gathers its input and compresses at flush, whole), crc32, the constants. The bytes are Go's
-// compress/flate's (the native, node_zlib.go): any inflater reads them, but they are not zlib's byte for byte. Brotli and
-// zstd are refused by name. Arbace's own, from the documentation.
+// compress/flate's (the native, node_zlib.go): any inflater reads them, but they are not zlib's byte for byte. Brotli
+// and zstd (JS10.13) in their uncompressed forms (internal/brotli.ts, internal/zstd.ts: any decoder reads what they write;
+// a compressed stream refused by name). Arbace's own, from the documentation.
 import zn from "arbace:native/zlib";
 import { Buffer } from "node:buffer";
 import { Transform } from "node:stream";
 import { argType, nodeError } from "arbace:layer/internal/errors";
+import * as brotli from "arbace:layer/internal/brotli";
+import * as zstd from "arbace:layer/internal/zstd";
 
 export const constants = Object.freeze({
   Z_NO_FLUSH: 0, Z_PARTIAL_FLUSH: 1, Z_SYNC_FLUSH: 2, Z_FULL_FLUSH: 3, Z_FINISH: 4, Z_BLOCK: 5, Z_OK: 0,
@@ -17,6 +20,19 @@ export const constants = Object.freeze({
   Z_MIN_WINDOWBITS: 8, Z_MAX_WINDOWBITS: 15, Z_DEFAULT_WINDOWBITS: 15, Z_MIN_CHUNK: 64, Z_MAX_CHUNK: Infinity,
   Z_DEFAULT_CHUNK: 16384, Z_MIN_MEMLEVEL: 1, Z_MAX_MEMLEVEL: 9, Z_DEFAULT_MEMLEVEL: 8, Z_MIN_LEVEL: -1, Z_MAX_LEVEL: 9,
   Z_DEFAULT_LEVEL: -1,
+  BROTLI_OPERATION_PROCESS: 0, BROTLI_OPERATION_FLUSH: 1, BROTLI_OPERATION_FINISH: 2, BROTLI_OPERATION_EMIT_METADATA: 3,
+  BROTLI_PARAM_MODE: 0, BROTLI_MODE_GENERIC: 0, BROTLI_MODE_TEXT: 1, BROTLI_MODE_FONT: 2, BROTLI_DEFAULT_MODE: 0,
+  BROTLI_PARAM_QUALITY: 1, BROTLI_MIN_QUALITY: 0, BROTLI_MAX_QUALITY: 11, BROTLI_DEFAULT_QUALITY: 11, BROTLI_PARAM_LGWIN: 2,
+  BROTLI_MIN_WINDOW_BITS: 10, BROTLI_MAX_WINDOW_BITS: 24, BROTLI_LARGE_MAX_WINDOW_BITS: 30, BROTLI_DEFAULT_WINDOW: 22,
+  BROTLI_PARAM_LGBLOCK: 3, BROTLI_MIN_INPUT_BLOCK_BITS: 16, BROTLI_MAX_INPUT_BLOCK_BITS: 24,
+  BROTLI_PARAM_DISABLE_LITERAL_CONTEXT_MODELING: 4, BROTLI_PARAM_SIZE_HINT: 5, BROTLI_PARAM_LARGE_WINDOW: 6,
+  BROTLI_PARAM_NPOSTFIX: 7, BROTLI_PARAM_NDIRECT: 8, BROTLI_DECODER_RESULT_ERROR: 0, BROTLI_DECODER_RESULT_SUCCESS: 1,
+  BROTLI_DECODER_RESULT_NEEDS_MORE_INPUT: 2, BROTLI_DECODER_RESULT_NEEDS_MORE_OUTPUT: 3,
+  BROTLI_DECODER_PARAM_DISABLE_RING_BUFFER_REALLOCATION: 0, BROTLI_DECODER_PARAM_LARGE_WINDOW: 1,
+  ZSTD_e_continue: 0, ZSTD_e_flush: 1, ZSTD_e_end: 2, ZSTD_c_compressionLevel: 100, ZSTD_c_windowLog: 101,
+  ZSTD_c_hashLog: 102, ZSTD_c_chainLog: 103, ZSTD_c_searchLog: 104, ZSTD_c_minMatch: 105, ZSTD_c_targetLength: 106,
+  ZSTD_c_strategy: 107, ZSTD_c_contentSizeFlag: 200, ZSTD_c_checksumFlag: 201, ZSTD_c_dictIDFlag: 202, ZSTD_d_windowLogMax: 100,
+  ZSTD_CLEVEL_DEFAULT: 3,
 });
 
 function input(buf: any): Uint8Array {
@@ -44,6 +60,10 @@ const kinds: Record<string, Kind> = {
   inflateRaw: { name: "InflateRaw", op: (b) => zn.inflate(b, "raw") },
   gunzip: { name: "Gunzip", op: (b) => zn.inflate(b, "gunzip") },
   unzip: { name: "Unzip", op: (b) => zn.inflate(b, "unzip") },
+  brotliCompress: { name: "BrotliCompress", op: (b) => brotli.encodeStored(b) },
+  brotliDecompress: { name: "BrotliDecompress", op: (b) => brotli.decode(b) },
+  zstdCompress: { name: "ZstdCompress", op: (b) => zstd.encodeRaw(b) },
+  zstdDecompress: { name: "ZstdDecompress", op: (b) => zstd.decode(b) },
 };
 
 function run(kind: Kind, buf: any, opts: any): any {
@@ -116,20 +136,6 @@ for (const [name, kind] of Object.entries(kinds)) {
   exportsObj["create" + kind.name] = (opts?: any) => new Cls(opts);
 }
 
-function refused(name: string): () => never {
-  return () => {
-    throw nodeError(Error, "ERR_METHOD_NOT_IMPLEMENTED", "The zlib." + name + " method is not implemented (Arbace's Bun layer: brotli and zstd are not provided)");
-  };
-}
-for (const n of ["brotliCompress", "brotliDecompress", "zstdCompress", "zstdDecompress"]) {
-  exportsObj[n] = refused(n);
-  exportsObj[n + "Sync"] = refused(n + "Sync");
-}
-for (const n of ["BrotliCompress", "BrotliDecompress", "ZstdCompress", "ZstdDecompress"]) {
-  exportsObj[n] = refused(n);
-  exportsObj["create" + n] = refused("create" + n);
-}
-
 export function crc32(data: any, value = 0): number {
   return zn.crc32(input(data), value);
 }
@@ -140,6 +146,7 @@ export const {
   gunzip, gunzipSync, unzip, unzipSync, Deflate, DeflateRaw, Gzip, Inflate, InflateRaw, Gunzip, Unzip, createDeflate,
   createDeflateRaw, createGzip, createInflate, createInflateRaw, createGunzip, createUnzip, brotliCompress,
   brotliCompressSync, brotliDecompress, brotliDecompressSync, createBrotliCompress, createBrotliDecompress,
-  zstdCompress, zstdCompressSync, zstdDecompress, zstdDecompressSync, codes,
+  zstdCompress, zstdCompressSync, zstdDecompress, zstdDecompressSync, createZstdCompress, createZstdDecompress,
+  BrotliCompress, BrotliDecompress, ZstdCompress, ZstdDecompress, codes,
 } = exportsObj;
 export default exportsObj;

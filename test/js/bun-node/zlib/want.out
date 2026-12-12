@@ -6,8 +6,10 @@ callback: null null callback
 Z_DATA_ERROR -3 incorrect header check
 Z_BUF_ERROR -5 unexpected end of file
 Z_BUF_ERROR -5 unexpected end of file
-ERR_METHOD_NOT_IMPLEMENTED undefined The zlib.brotliCompressSync method is not implemented (Arbace's Bun layer: brotli and zstd are not provided)
-ERR_METHOD_NOT_IMPLEMENTED undefined The zlib.zstdCompressSync method is not implemented (Arbace's Bun layer: brotli and zstd are not provided)
+ERR_METHOD_NOT_IMPLEMENTED undefined A compressed brotli meta-block is not provided (Arbace's Bun layer reads brotli's uncompressed meta-blocks alone: RFC 7932's prefix codes and static dictionary are not provided)
+ZSTD_error_prefix_unknown -10 Unknown frame descriptor
 ERR_OUT_OF_RANGE undefined The value of "options.level" is out of range. It must be >= -1 and <= 9. Received 12
 9 -3 -5 Z_DATA_ERROR
 stream: stream
+brotli: 6 33 hello hello hello hello, zlib promised
+zstd: 40,181,47,253,32,0,1,0,0 38 hello hello hello hello, zlibhello hello hello hello, zlib

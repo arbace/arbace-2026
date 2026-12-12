@@ -23,6 +23,7 @@
 ["node/crypto" :pass ""]
 ["node/events" :pass ""]
 ["node/fs" :pass ""]
+["node/http" :pass ""]
 ["node/net" :pass ""]
 ["node/os" :pass ""]
 ["node/path" :pass ""]
