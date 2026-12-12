@@ -4,7 +4,8 @@
 (go/package bun
   :path "arbace/js/bun"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["builtin.go" "bun.go" "fs.go" "jsonc.go" "load.go" "pkg.go" "resolve.go" "toml.go"]
+  :files ["builtin.go" "bun.go" "fs.go" "jsonc.go" "load.go" "pkg.go" "resolve.go" "runner.go" "toml.go"]
+  :embed-files [["lib/test.ts" "ada9529d481b6cdf5a5765cbc71fa72533749b2c863e11f1f8bc7f8a921e6238"]]
   :init-order [errOutside cjsMarkers scopeMarkers importMeta extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced]
   :positions :full)
 
@@ -15,4 +16,5 @@
 (load "bun/load")
 (load "bun/pkg")
 (load "bun/resolve")
+(load "bun/runner")
 (load "bun/toml")

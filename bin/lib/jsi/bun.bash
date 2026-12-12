@@ -7,6 +7,10 @@
 #   bun run [--mount GUEST=HOST[:ro]]... [--cwd GUEST] [--conditions NAME]... FILE [ARG...]
 #                                    one run of the driver (its usage: go/arbace/jsi/bun's header); without --mount FILE's
 #                                    directory is mounted at /app
+#   bun test [--mount GUEST=HOST[:ro]]... [--cwd GUEST] [--conditions NAME]... [--report FILE] [--timeout MS] FILE...
+#                                    the test files run by bun:test (JS10.2, js/bun/test.ts), a report line a test (PATH >
+#                                    describe > name, pass|fail|skip|todo, the reason); without --mount the working directory
+#                                    is mounted at /app
 #   bun --check [--record] [--work DIR]
 #                                    the Bun samples: test/js/bun-apps/NAME (rows app/NAME) and jsi's own Bun cases
 #                                    test/js/own/bun-NAME (rows own/bun-NAME), each run from its directory with its args file
@@ -22,13 +26,13 @@ bun_dir=$root/.tmp/jsi/bun
 
 bun_exe() { echo "${JSI_BUN_EXE:-$bun_dir/bun}"; }
 
-bun_usage() { sed -n '7,16p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+bun_usage() { sed -n '7,20p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
-# bun_key: the SHA-256 of the driver's forms, js's (the Bun host among them, the page world's WebAssembly API not) and Go's
-# VERSION
+# bun_key: the SHA-256 of the driver's forms, js's (the Bun host among them, the page world's WebAssembly API not), bun:test's
+# TypeScript (js/bun) and Go's VERSION
 bun_key() {
   local goroot; goroot=$(jscorp_goroot)
-  { (cd "$root" && find go/arbace/js.ae go/arbace/js go/arbace/jsi/bun.ae go/arbace/jsi/bun -type f \
+  { (cd "$root" && find go/arbace/js.ae go/arbace/js go/arbace/jsi/bun.ae go/arbace/jsi/bun js/bun -type f \
        -not -path "go/arbace/js/page/wasm*" | LC_ALL=C sort | xargs sha256sum)
     head -1 "$goroot/VERSION"; } | sha256sum | cut -c1-64
 }
@@ -45,6 +49,8 @@ bun_build() {
   cp -rs "$root/go/arbace/js" "$src/go/arbace/"
   rm -rf "$src/go/arbace/js/page/wasm" "$src/go/arbace/js/page/wasm.ae"
   ln -s "$root/go/arbace/jsi/bun.ae" "$root/go/arbace/jsi/bun" "$src/go/arbace/jsi/"
+  # bun:test (JS10.2): js/bun/test.ts embedded as the Bun host's lib/test.ts (its digest in go/arbace/js/bun.ae's :embed-files)
+  mkdir -p "$src/go/arbace/js/bun/lib"; ln -s "$root/js/bun/test.ts" "$src/go/arbace/js/bun/lib/test.ts"
   ARBACE_PRINT_GOMEMLIMIT=${ARBACE_PRINT_GOMEMLIMIT:-1500MiB} "$root/bin/build-go" --print-only --module arbace --work "$out" "$src" >&2
   (cd "$out/mod" && export GOROOT="$goroot" GOTOOLCHAIN=local GOFLAGS= GOWORK=off GO111MODULE=on GOPROXY=off CGO_ENABLED=0 \
      GOCACHE="${JSI_BUN_GOCACHE:-${GOCACHE:-$bun_dir/gocache}}" GOMAXPROCS=${GOMAXPROCS:-4} &&
@@ -148,7 +154,7 @@ bun_check() {
 bun_main() {
   case ${1:-} in
     --check) shift; bun_check "$@"; return ;;
-    run) ;;
+    run|test) ;;
     *) bun_usage ;;
   esac
   bun_build

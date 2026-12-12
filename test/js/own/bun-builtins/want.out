@@ -8,7 +8,7 @@ path: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin 
 node:test: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'node:test' yet
 bun: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'bun' yet
 bun:sqlite: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'bun:sqlite' yet
-bun:test: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'bun:test' yet
+bun:test: imported
 ws: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'ws' yet
 undici: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'undici' yet
 bun:nope: ERR_UNKNOWN_BUILTIN_MODULE: No such built-in module: bun:nope

@@ -1,0 +1,2093 @@
+// @ts-nocheck
+// bun:test, Arbace's own (doc/js/SPEC.md §17.2's JS10.2, §17.4): the test runner of Bun's API as the Bun host
+// (go/arbace/js/bun) serves it, embedded into the Bun driver at its build. Written from Bun's documentation at bun-v1.4.5
+// (docs/test/writing-tests.mdx, lifecycle.mdx, mocks.mdx, snapshots.mdx, runtime-behavior.mdx), the API's declarations
+// (packages/bun-types/test.d.ts: names and signatures only) and Jest's documented behaviour where Bun's docs defer to it
+// (pretty-format's snapshot layout, the equality of toEqual and toStrictEqual, the asymmetric matchers, the each names); no
+// code of Bun, Jest, Vitest or any other runner.
+//
+// The host gives one object, import.meta.values[0]: report(line) writes a line of the report, readFile(path) a guest file's
+// text (undefined when it cannot be read), register(api) takes the runner's entry points (beginFile, runFile, uncaught,
+// stall), mockModule(spec, from, factory) overrides a module for later imports and requires, promiseState(p) a promise's state
+// ("pending", "fulfilled", "rejected"), setSystemTime(ms) moves Date's clock (undefined: back to the run's clock).
+//
+// The report: a line a test, `PATH > describe > name<TAB>pass|fail|skip|todo<TAB>REASON`, a repeated name numbered in its
+// file's order (` #2`), and a line a file for its load (`PATH > (load)`); tabs, newlines and backslashes in a name or a reason
+// written \t, \n and \\. A test passes when its body and hooks complete without an error and its assertion count holds.
+
+const host = import.meta.values[0];
+
+// ---------------------------------------------------------------------------------------------------------------- values
+
+const objToString = Object.prototype.toString;
+const tagOf = v => objToString.call(v).slice(8, -1);
+const isObj = v => v !== null && (typeof v === "object" || typeof v === "function");
+const isPromiseLike = v => isObj(v) && typeof v.then === "function";
+const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const ASYM = Symbol.for("arbace.bun.test.asymmetric");
+const isAsym = v => isObj(v) && v[ASYM] === true;
+
+function isError(v) {
+  return v instanceof Error || (isObj(v) && tagOf(v) === "Error");
+}
+
+function ctorName(v) {
+  try {
+    const p = Object.getPrototypeOf(v);
+    if (p === null) return "Object";
+    const c = p.constructor;
+    if (typeof c === "function" && typeof c.name === "string" && c.name !== "") return c.name;
+  } catch {}
+  return "Object";
+}
+
+function isPlainObject(v) {
+  if (!isObj(v) || typeof v === "function") return false;
+  const p = Object.getPrototypeOf(v);
+  return p === null || p === Object.prototype;
+}
+
+const TYPED = new Set([
+  "Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array",
+  "Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array",
+]);
+const isTyped = v => isObj(v) && ArrayBuffer.isView(v) && !(v instanceof DataView);
+
+// ------------------------------------------------------------------------------------------- pretty-format (snapshots)
+
+// pf is a value as Jest's pretty-format prints it with the snapshot options (indent 2, no basic prototypes, keys sorted,
+// strings quoted and not escaped); min: on one line, as the matchers' messages print a value.
+function pf(v, min = false) {
+  return pfv(v, "", [], min);
+}
+
+function pfKey(k) {
+  return typeof k === "symbol" ? String(k) : JSON.stringify(k);
+}
+
+function pfNum(n) {
+  return Object.is(n, -0) ? "-0" : String(n);
+}
+
+function pfList(open, close, items, indent, min) {
+  if (items.length === 0) return open + close;
+  if (min) return open + items.join(", ") + close;
+  const inner = indent + "  ";
+  return open + "\n" + items.map(s => inner + s + ",\n").join("") + indent + close;
+}
+
+function pfv(v, indent, stack, min) {
+  switch (typeof v) {
+    case "undefined": return "undefined";
+    case "boolean": return String(v);
+    case "number": return pfNum(v);
+    case "bigint": return v + "n";
+    case "string": return '"' + v + '"';
+    case "symbol": return String(v);
+  }
+  if (v === null) return "null";
+  if (isAsym(v)) return v.toAsymmetricMatcher(x => pfv(x, indent, stack, min), min);
+  if (typeof v === "function") return "[Function " + (v.name || "anonymous") + "]";
+  if (stack.includes(v)) return "[Circular]";
+  const inner = indent + "  ";
+  const sub = x => pfv(x, inner, stack, min);
+  const tag = tagOf(v);
+  if (isError(v)) return "[" + Error.prototype.toString.call(v) + "]";
+  if (tag === "RegExp") return String(v);
+  if (tag === "Date") return isNaN(v.getTime()) ? "Date { NaN }" : v.toISOString();
+  if (tag === "Symbol" || tag === "Number" || tag === "String" || tag === "Boolean" || tag === "BigInt") {
+    return "[" + tag + ": " + pfv(v.valueOf(), indent, stack, min) + "]";
+  }
+  if (tag === "WeakMap" || tag === "WeakSet" || tag === "WeakRef") return tag + " {}";
+  if (tag === "Promise") return "Promise {}";
+  stack.push(v);
+  try {
+    const pre = (name, basic) => (basic ? "" : name + " ");
+    if (Array.isArray(v)) {
+      const items = [];
+      for (let i = 0; i < v.length; i++) items.push(sub(v[i]));
+      const name = ctorName(v);
+      return pre(name, name === "Array") + pfList("[", "]", items, indent, min);
+    }
+    if (isTyped(v)) {
+      return tag + " " + pfList("[", "]", Array.from(v, sub), indent, min);
+    }
+    if (tag === "ArrayBuffer" || tag === "SharedArrayBuffer") {
+      return tag + " " + pfList("[", "]", Array.from(new Uint8Array(v), sub), indent, min);
+    }
+    if (tag === "DataView") {
+      return "DataView " + pfList("[", "]", Array.from(new Uint8Array(v.buffer, v.byteOffset, v.byteLength), sub), indent, min);
+    }
+    if (tag === "Map") {
+      const items = [];
+      for (const [k, x] of v) items.push(sub(k) + " => " + sub(x));
+      return "Map " + pfList("{", "}", items, indent, min);
+    }
+    if (tag === "Set") {
+      const items = [];
+      for (const x of v) items.push(sub(x));
+      return "Set " + pfList("{", "}", items, indent, min);
+    }
+    if (tag === "Arguments") {
+      const items = [];
+      for (let i = 0; i < v.length; i++) items.push(sub(v[i]));
+      return "Arguments " + pfList("[", "]", items, indent, min);
+    }
+    const keys = Object.keys(v).sort();
+    const syms = Object.getOwnPropertySymbols(v).filter(s => Object.getOwnPropertyDescriptor(v, s).enumerable);
+    const items = [];
+    for (const k of keys) items.push(pfKey(k) + ": " + sub(v[k]));
+    for (const s of syms) items.push(pfKey(s) + ": " + sub(v[s]));
+    const name = ctorName(v);
+    return pre(name, name === "Object" && (isPlainObject(v) || Object.getPrototypeOf(v) === null)) +
+      pfList("{", "}", items, indent, min);
+  } finally {
+    stack.pop();
+  }
+}
+
+// ------------------------------------------------------------------------------------------- inspect (names, %o, %p)
+
+// inspect is a value as Bun's console prints it on one line (the each names' %o and %p, as the docs show them).
+function inspect(v, depth = 0, top = true, seen = []) {
+  switch (typeof v) {
+    case "string": return top ? v : "'" + v.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, "\\n") + "'";
+    case "number": return pfNum(v);
+    case "bigint": return v + "n";
+    case "undefined": return "undefined";
+    case "boolean": return String(v);
+    case "symbol": return String(v);
+    case "function": return v.name ? "[Function: " + v.name + "]" : "[Function]";
+  }
+  if (v === null) return "null";
+  if (seen.includes(v)) return "[Circular]";
+  if (isError(v)) return Error.prototype.toString.call(v);
+  const tag = tagOf(v);
+  if (tag === "RegExp") return String(v);
+  if (tag === "Date") return isNaN(v.getTime()) ? "Invalid Date" : v.toISOString();
+  if (depth > 2) return Array.isArray(v) ? "[Array]" : "[Object]";
+  seen = seen.concat([v]);
+  if (Array.isArray(v)) {
+    if (v.length === 0) return "[]";
+    return "[ " + Array.from(v, x => inspect(x, depth + 1, false, seen)).join(", ") + " ]";
+  }
+  if (tag === "Map") {
+    return "Map(" + v.size + ") { " + Array.from(v, ([k, x]) => inspect(k, depth + 1, false, seen) + " => " +
+      inspect(x, depth + 1, false, seen)).join(", ") + " }";
+  }
+  if (tag === "Set") return "Set(" + v.size + ") { " + Array.from(v, x => inspect(x, depth + 1, false, seen)).join(", ") + " }";
+  const keys = Object.keys(v);
+  const name = ctorName(v);
+  const pre = name === "Object" ? "" : name + " ";
+  if (keys.length === 0) return pre + "{}";
+  return pre + "{ " + keys.map(k => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : "'" + k + "'") + ": " +
+    inspect(v[k], depth + 1, false, seen)).join(", ") + " }";
+}
+
+// --------------------------------------------------------------------------------------------------------- equality
+
+// equals is Bun's deepEquals as toEqual (strict false) and toStrictEqual (strict true) use it, after Jest's documented
+// rules: the asymmetric matchers on either side, Object.is for primitives, dates by time, regular expressions by source and
+// flags, errors by name and message, arrays by their indices (toEqual: a hole equals undefined), maps and sets by their
+// entries in any order, typed arrays and buffers by their elements, other objects by their own enumerable keys (toEqual: a
+// key whose value is undefined equals a missing one; toStrictEqual: the prototypes too).
+function equals(a, b, strict = false, testers = customTesters, aStack = [], bStack = []) {
+  if (isAsym(a) && !isAsym(b)) return a.asymmetricMatch(b);
+  if (isAsym(b) && !isAsym(a)) return b.asymmetricMatch(a);
+  for (const t of testers) {
+    const r = t.call(testerContext, a, b, testers);
+    if (r !== undefined) return !!r;
+  }
+  if (Object.is(a, b)) return true;
+  if (!isObj(a) || !isObj(b)) return false;
+  if (typeof a === "function" || typeof b === "function") return false;
+  const ta = tagOf(a), tb = tagOf(b);
+  if (ta !== tb) return false;
+  if (strict && Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
+  switch (ta) {
+    case "Number": case "String": case "Boolean": case "BigInt": case "Symbol":
+      if (!Object.is(a.valueOf(), b.valueOf())) return false;
+      break;
+    case "Date": {
+      const x = a.getTime(), y = b.getTime();
+      if (!(x === y || (x !== x && y !== y))) return false;
+      break;
+    }
+    case "RegExp":
+      return a.source === b.source && a.flags === b.flags;
+  }
+  if (isError(a) && isError(b)) {
+    if (a.name !== b.name || a.message !== b.message) return false;
+    if (strict && !equals(a.cause, b.cause, strict, testers, aStack, bStack)) return false;
+  }
+  let i = aStack.length;
+  while (i--) {
+    if (aStack[i] === a) return bStack[i] === b;
+  }
+  aStack.push(a);
+  bStack.push(b);
+  try {
+    return equalsObjects(a, b, ta, strict, testers, aStack, bStack);
+  } finally {
+    aStack.pop();
+    bStack.pop();
+  }
+}
+
+function equalsObjects(a, b, tag, strict, testers, aStack, bStack) {
+  const eq = (x, y) => equals(x, y, strict, testers, aStack, bStack);
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (strict && (i in a) !== (i in b)) return false;
+      if (!eq(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (isTyped(a)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i]) && a[i] !== b[i]) return false;
+    return true;
+  }
+  if (tag === "ArrayBuffer" || tag === "SharedArrayBuffer" || tag === "DataView") {
+    const x = tag === "DataView" ? new Uint8Array(a.buffer, a.byteOffset, a.byteLength) : new Uint8Array(a);
+    const y = tag === "DataView" ? new Uint8Array(b.buffer, b.byteOffset, b.byteLength) : new Uint8Array(b);
+    if (x.length !== y.length) return false;
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+    return true;
+  }
+  if (tag === "Map") {
+    if (a.size !== b.size) return false;
+    for (const [k, v] of a) {
+      if (b.has(k)) {
+        if (!eq(v, b.get(k))) return false;
+        continue;
+      }
+      let found = false;
+      for (const [k2, v2] of b) {
+        if (eq(k, k2) && eq(v, v2)) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) return false;
+    }
+    return true;
+  }
+  if (tag === "Set") {
+    if (a.size !== b.size) return false;
+    for (const v of a) {
+      if (b.has(v)) continue;
+      let found = false;
+      for (const w of b) {
+        if (eq(v, w)) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) return false;
+    }
+    return true;
+  }
+  if (tag === "WeakMap" || tag === "WeakSet" || tag === "Promise") return false;
+  const ka = ownKeys(a, strict), kb = ownKeys(b, strict);
+  if (ka.length !== kb.length) return false;
+  for (const k of ka) {
+    if (!hasOwn(b, k) && !(strict ? false : b[k] === undefined && a[k] === undefined)) return false;
+    if (!eq(a[k], b[k])) return false;
+  }
+  return true;
+}
+
+// ownKeys: the own enumerable string and symbol keys (toEqual: those whose value is undefined left out)
+function ownKeys(o, strict) {
+  const ks = Object.keys(o);
+  for (const s of Object.getOwnPropertySymbols(o)) {
+    if (Object.getOwnPropertyDescriptor(o, s).enumerable) ks.push(s);
+  }
+  return strict ? ks : ks.filter(k => o[k] !== undefined);
+}
+
+// subsetEquals: toMatchObject's rule: every own enumerable key of the expected object is in the received one, equal
+// recursively by the same rule; arrays element by element; other values as toEqual
+function subsetEquals(obj, sub, seen = new WeakMap()) {
+  if (isAsym(sub)) return sub.asymmetricMatch(obj);
+  if (!isObj(sub) || !isObj(obj)) return equals(obj, sub);
+  if (Array.isArray(sub)) {
+    if (!Array.isArray(obj) || obj.length !== sub.length) return false;
+    return sub.every((x, i) => subsetEquals(obj[i], x, seen));
+  }
+  const tag = tagOf(sub);
+  if (tag === "Date" || tag === "RegExp" || tag === "Map" || tag === "Set" || isTyped(sub) || isError(sub)) {
+    return equals(obj, sub);
+  }
+  if (seen.get(sub) === obj) return true;
+  seen.set(sub, obj);
+  return ownKeys(sub, true).every(k => k in Object(obj) && subsetEquals(obj[k], sub[k], seen));
+}
+
+const customTesters = [];
+const testerContext = { equals: (a, b, t) => equals(a, b, false, t || customTesters) };
+
+// ------------------------------------------------------------------------------------------------ asymmetric matchers
+
+class Asymmetric {
+  constructor(sample, inverse = false) {
+    this.sample = sample;
+    this.inverse = inverse;
+    this[ASYM] = true;
+  }
+  $$typeof() {
+    return Symbol.for("jest.asymmetricMatcher");
+  }
+}
+
+class AnyM extends Asymmetric {
+  constructor(c) {
+    if (typeof c !== "function") {
+      throw new TypeError("expect.any() expects to be passed a constructor function. Please pass one or use anything() to match any object.");
+    }
+    super(c);
+  }
+  asymmetricMatch(v) {
+    const c = this.sample;
+    if (c === String) return typeof v === "string" || v instanceof String;
+    if (c === Number) return typeof v === "number" || v instanceof Number;
+    if (c === Boolean) return typeof v === "boolean" || v instanceof Boolean;
+    if (c === BigInt) return typeof v === "bigint" || v instanceof BigInt;
+    if (c === Symbol) return typeof v === "symbol" || v instanceof Symbol;
+    if (c === Function) return typeof v === "function" || v instanceof Function;
+    if (c === Object) return isObj(v);
+    return v instanceof c;
+  }
+  toAsymmetricMatcher() {
+    return "Any<" + (this.sample.name || "anonymous") + ">";
+  }
+}
+
+class AnythingM extends Asymmetric {
+  asymmetricMatch(v) {
+    return v !== null && v !== undefined;
+  }
+  toAsymmetricMatcher() {
+    return "Anything";
+  }
+}
+
+class ArrayContainingM extends Asymmetric {
+  constructor(sample, inverse) {
+    if (!Array.isArray(sample)) throw new TypeError("You must provide an array to ArrayContaining, not '" + typeof sample + "'.");
+    super(sample, inverse);
+  }
+  asymmetricMatch(v) {
+    const r = Array.isArray(v) && this.sample.every(x => v.some(y => equals(y, x)));
+    return this.inverse ? !r : r;
+  }
+  toAsymmetricMatcher(p) {
+    return "Array" + (this.inverse ? "Not" : "") + "Containing " + p(this.sample);
+  }
+}
+
+class ObjectContainingM extends Asymmetric {
+  constructor(sample, inverse) {
+    if (!isObj(sample)) throw new TypeError("You must provide an object to ObjectContaining, not '" + typeof sample + "'.");
+    super(sample, inverse);
+  }
+  asymmetricMatch(v) {
+    let r = isObj(v);
+    if (r) {
+      for (const k of ownKeys(this.sample, true)) {
+        if (!(k in v) || !equals(v[k], this.sample[k])) {
+          r = false;
+          break;
+        }
+      }
+    }
+    return this.inverse ? !r : r;
+  }
+  toAsymmetricMatcher(p) {
+    return "Object" + (this.inverse ? "Not" : "") + "Containing " + p(this.sample);
+  }
+}
+
+class StringContainingM extends Asymmetric {
+  constructor(sample, inverse) {
+    if (typeof sample !== "string" && !(sample instanceof String)) throw new TypeError("Expected is not a string");
+    super(String(sample), inverse);
+  }
+  asymmetricMatch(v) {
+    const r = typeof v === "string" && v.includes(this.sample);
+    return this.inverse ? !r : r;
+  }
+  toAsymmetricMatcher() {
+    return "String" + (this.inverse ? "Not" : "") + "Containing " + JSON.stringify(this.sample);
+  }
+}
+
+class StringMatchingM extends Asymmetric {
+  constructor(sample, inverse) {
+    if (typeof sample !== "string" && !(sample instanceof String) && !(sample instanceof RegExp)) {
+      throw new TypeError("Expected is not a String or a RegExp");
+    }
+    super(sample instanceof RegExp ? sample : new RegExp(String(sample)), inverse);
+  }
+  asymmetricMatch(v) {
+    const r = typeof v === "string" && this.sample.test(v);
+    this.sample.lastIndex = 0;
+    return this.inverse ? !r : r;
+  }
+  toAsymmetricMatcher() {
+    return "String" + (this.inverse ? "Not" : "") + "Matching " + String(this.sample);
+  }
+}
+
+class CloseToM extends Asymmetric {
+  constructor(sample, digits = 2, inverse) {
+    if (typeof sample !== "number") throw new TypeError("Expected is not a Number");
+    if (typeof digits !== "number") throw new TypeError("Precision is not a Number");
+    super(sample, inverse);
+    this.digits = digits;
+  }
+  asymmetricMatch(v) {
+    let r = false;
+    if (typeof v === "number") {
+      if (v === Infinity && this.sample === Infinity) r = true;
+      else if (v === -Infinity && this.sample === -Infinity) r = true;
+      else r = Math.abs(this.sample - v) < Math.pow(10, -this.digits) / 2;
+    }
+    return this.inverse ? !r : r;
+  }
+  toAsymmetricMatcher() {
+    return "Number" + (this.inverse ? "Not" : "") + "CloseTo " + pfNum(this.sample) + " (" + this.digits + " digit" +
+      (this.digits === 1 ? "" : "s") + ")";
+  }
+}
+
+// a custom matcher of expect.extend used asymmetrically (expect.myMatcher(...))
+class CustomM extends Asymmetric {
+  constructor(name, fn, args, inverse) {
+    super(args, inverse);
+    this.name = name;
+    this.fn = fn;
+  }
+  asymmetricMatch(v) {
+    const res = this.fn.call(matcherContext(this.inverse, ""), v, ...this.sample);
+    const pass = !!(res && res.pass);
+    return this.inverse ? !pass : pass;
+  }
+  toAsymmetricMatcher(p) {
+    return this.name + "<" + this.sample.map(x => p(x)).join(", ") + ">";
+  }
+}
+
+// -------------------------------------------------------------------------------------------------------- messages
+
+class AssertionError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "AssertionError";
+    this.matcherResult = true;
+  }
+}
+
+function hdr(name, isNot, promise = "", expected = "expected", received = "received") {
+  return "expect(" + received + ")" + (promise ? "." + promise : "") + (isNot ? ".not" : "") + "." + name + "(" +
+    expected + ")";
+}
+
+function msg(h, ...lines) {
+  return h + "\n\n" + lines.join("\n") + "\n";
+}
+
+// diff is the line diff of two values' pretty-formats, as Bun's and Jest's toEqual print it: lines of the expected only
+// with "- ", of the received only with "+ ", common ones with "  "; then the counts
+function diff(expected, received) {
+  const a = pf(expected).split("\n"), b = pf(received).split("\n");
+  const n = a.length, m = b.length;
+  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  }
+  const out = [];
+  let i = 0, j = 0, minus = 0, plus = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && a[i] === b[j]) {
+      out.push("  " + a[i]);
+      i++;
+      j++;
+    } else if (j >= m || (i < n && dp[i + 1][j] >= dp[i][j + 1])) {
+      out.push("- " + a[i++]);
+      minus++;
+    } else {
+      out.push("+ " + b[j++]);
+      plus++;
+    }
+  }
+  return out.join("\n") + "\n\n- Expected  - " + minus + "\n+ Received  + " + plus;
+}
+
+const pr = v => pf(v, true);
+
+// ------------------------------------------------------------------------------------------------------- the state
+
+let file = null; // the file being collected or run
+let current = null; // the test running (its record)
+let defaultTimeout = 5000;
+let assertionCount = 0;
+
+function matcherContext(isNot, promise) {
+  return {
+    isNot,
+    promise,
+    equals: (a, b, t, strict) => equals(a, b, !!strict, t || customTesters),
+    utils: matcherUtils,
+    expand: false,
+    customTesters,
+    currentTestName: current ? current.fullName : undefined,
+  };
+}
+
+const matcherUtils = {
+  stringify: v => pr(v),
+  printReceived: v => pr(v),
+  printExpected: v => pr(v),
+  matcherHint: (name, received = "received", expected = "expected", opts = {}) =>
+    hdr(name.replace(/^\./, ""), !!opts.isNot, opts.promise || "", expected, received),
+  diff: (a, b) => diff(a, b),
+  equals: (a, b, t, strict) => equals(a, b, !!strict, t || customTesters),
+  RECEIVED_COLOR: s => s,
+  EXPECTED_COLOR: s => s,
+  BOLD_WEIGHT: s => s,
+  DIM_COLOR: s => s,
+  INVERTED_COLOR: s => s,
+};
+
+// -------------------------------------------------------------------------------------------------------- matchers
+
+const matchers = Object.create(null);
+
+function num(v) {
+  return typeof v === "number" || typeof v === "bigint";
+}
+
+function needNumbers(name, isNot, r, e) {
+  if (!num(r)) throw new AssertionError(msg(hdr(name, isNot), "Matcher error: received value must be a number or bigint", "", "Received: " + pr(r)));
+  if (e !== undefined && !num(e)) throw new AssertionError(msg(hdr(name, isNot), "Matcher error: expected value must be a number or bigint", "", "Expected: " + pr(e)));
+}
+
+function simple(name, test, expectedText) {
+  matchers[name] = function (received, ...args) {
+    const pass = !!test(received, ...args);
+    return {
+      pass,
+      message: () => msg(hdr(name, this.isNot, this.promise, args.length ? "expected" : ""),
+        ...(args.length ? ["Expected: " + (this.isNot ? "not " : "") + args.map(pr).join(", ")] :
+          expectedText ? ["Expected: " + (this.isNot ? "not " : "") + expectedText] : []),
+        "Received: " + pr(received)),
+    };
+  };
+}
+
+matchers.toBe = function (received, expected) {
+  const pass = Object.is(received, expected);
+  return {
+    pass,
+    message: () => {
+      if (this.isNot) return msg(hdr("toBe", true, this.promise), "Expected: not " + pr(expected));
+      if (!pass && isObj(received) && isObj(expected) && equals(received, expected, true)) {
+        return msg(hdr("toBe", false, this.promise), "If this test should pass, replace \"toBe\" with \"toStrictEqual\"", "", "Expected: " + pr(expected), "Received: serializes to the same string");
+      }
+      return msg(hdr("toBe", false, this.promise), "Expected: " + pr(expected), "Received: " + pr(received));
+    },
+  };
+};
+
+function eqMatcher(name, strict) {
+  matchers[name] = function (received, expected) {
+    const pass = equals(received, expected, strict);
+    return {
+      pass,
+      message: () => this.isNot ? msg(hdr(name, true, this.promise), "Expected: not " + pr(expected)) :
+        hdr(name, false, this.promise) + "\n\n" + diff(expected, received) + "\n",
+    };
+  };
+}
+eqMatcher("toEqual", false);
+eqMatcher("toStrictEqual", true);
+
+matchers.toMatchObject = function (received, expected) {
+  if (!isObj(received) || !isObj(expected)) {
+    throw new AssertionError(msg(hdr("toMatchObject", this.isNot, this.promise), "Matcher error: " + (!isObj(received) ? "received" : "expected") + " value must be a non-null object", "", (!isObj(received) ? "Received: " + pr(received) : "Expected: " + pr(expected))));
+  }
+  const pass = subsetEquals(received, expected);
+  return {
+    pass,
+    message: () => this.isNot ? msg(hdr("toMatchObject", true, this.promise), "Expected: not " + pr(expected)) :
+      hdr("toMatchObject", false, this.promise) + "\n\n" + diff(expected, received) + "\n",
+  };
+};
+
+simple("toBeTruthy", r => !!r, "truthy");
+simple("toBeFalsy", r => !r, "falsy");
+simple("toBeTrue", r => r === true, "true");
+simple("toBeFalse", r => r === false, "false");
+simple("toBeNull", r => r === null, "null");
+simple("toBeUndefined", r => r === undefined, "undefined");
+simple("toBeDefined", r => r !== undefined, "defined");
+simple("toBeNil", r => r === null || r === undefined, "null or undefined");
+simple("toBeNaN", r => typeof r === "number" && r !== r, "NaN");
+simple("toBeBoolean", r => typeof r === "boolean" || r instanceof Boolean, "type of \"boolean\"");
+simple("toBeString", r => typeof r === "string" || r instanceof String, "type of \"string\"");
+simple("toBeNumber", r => typeof r === "number" || r instanceof Number, "type of \"number\"");
+simple("toBeSymbol", r => typeof r === "symbol" || r instanceof Symbol, "type of \"symbol\"");
+simple("toBeFunction", r => typeof r === "function", "type of \"function\"");
+simple("toBeObject", r => isObj(r) && typeof r !== "function", "type of \"object\"");
+simple("toBeArray", r => Array.isArray(r), "type of \"array\"");
+simple("toBeDate", r => tagOf(r) === "Date", "type of \"date\"");
+simple("toBeValidDate", r => tagOf(r) === "Date" && !isNaN(r.getTime()), "valid date");
+simple("toBeInteger", r => typeof r === "number" && Number.isInteger(r), "integer");
+simple("toBeFinite", r => typeof r === "number" && Number.isFinite(r), "finite");
+simple("toBePositive", r => typeof r === "number" && r > 0 && Number.isFinite(r), "positive");
+simple("toBeNegative", r => typeof r === "number" && r < 0 && Number.isFinite(r), "negative");
+simple("toBeEven", r => (typeof r === "number" && Number.isInteger(r) && r % 2 === 0) || (typeof r === "bigint" && r % 2n === 0n), "even");
+simple("toBeOdd", r => (typeof r === "number" && Number.isInteger(r) && Math.abs(r % 2) === 1) || (typeof r === "bigint" && r % 2n !== 0n), "odd");
+simple("toBeEmptyObject", r => isObj(r) && Object.keys(r).length === 0 && Object.getOwnPropertySymbols(r).length === 0, "{}");
+simple("toBeEmpty", r => {
+  if (typeof r === "string" || r instanceof String) return String(r).length === 0;
+  if (Array.isArray(r) || isTyped(r)) return r.length === 0;
+  if (isObj(r)) {
+    if (typeof r.size === "number" && (tagOf(r) === "Map" || tagOf(r) === "Set")) return r.size === 0;
+    if (typeof r[Symbol.iterator] === "function") {
+      for (const _ of r) return false;
+      return true;
+    }
+    return Object.keys(r).length === 0;
+  }
+  return false;
+}, "empty");
+simple("toBeOneOf", (r, list) => {
+  if (!isObj(list) || typeof list[Symbol.iterator] !== "function") throw new TypeError("toBeOneOf: expected value must be an iterable");
+  for (const x of list) if (equals(r, x)) return true;
+  return false;
+});
+simple("toBeArrayOfSize", (r, n) => Array.isArray(r) && r.length === n);
+simple("toSatisfy", (r, f) => {
+  if (typeof f !== "function") throw new TypeError("toSatisfy: expected value must be a function");
+  return !!f(r);
+});
+simple("toEqualIgnoringWhitespace", (r, e) => {
+  if (typeof r !== "string" || typeof e !== "string") return false;
+  return r.replace(/\s/g, "") === e.replace(/\s/g, "");
+});
+
+matchers.toBeTypeOf = function (received, type) {
+  const valid = ["function", "object", "bigint", "boolean", "number", "string", "symbol", "undefined"];
+  if (!valid.includes(type)) throw new TypeError("toBeTypeOf() requires a valid type string argument ('function', 'object', 'bigint', 'boolean', 'number', 'string', 'symbol', 'undefined')");
+  const t = typeof received;
+  const pass = t === type;
+  return { pass, message: () => msg(hdr("toBeTypeOf", this.isNot, this.promise), "Expected type: " + (this.isNot ? "not " : "") + pr(type), "Received type: " + pr(t), "Received value: " + pr(received)) };
+};
+
+matchers.toBeInstanceOf = function (received, ctor) {
+  if (typeof ctor !== "function") throw new AssertionError(msg(hdr("toBeInstanceOf", this.isNot, this.promise), "Matcher error: expected value must be a function", "", "Expected: " + pr(ctor)));
+  const pass = received instanceof ctor;
+  return {
+    pass,
+    message: () => msg(hdr("toBeInstanceOf", this.isNot, this.promise), "Expected constructor: " + (this.isNot ? "not " : "") + (ctor.name || "anonymous"),
+      (isObj(received) ? "Received constructor: " + ctorName(received) : "Received value: " + pr(received))),
+  };
+};
+
+function cmp(name, op, sym) {
+  matchers[name] = function (received, expected) {
+    needNumbers(name, this.isNot, received, expected);
+    const pass = op(received, expected);
+    return { pass, message: () => msg(hdr(name, this.isNot, this.promise), "Expected: " + (this.isNot ? "not " : "") + sym + " " + pr(expected), "Received: " + pr(received)) };
+  };
+}
+cmp("toBeGreaterThan", (a, b) => a > b, ">");
+cmp("toBeGreaterThanOrEqual", (a, b) => a >= b, ">=");
+cmp("toBeLessThan", (a, b) => a < b, "<");
+cmp("toBeLessThanOrEqual", (a, b) => a <= b, "<=");
+
+matchers.toBeCloseTo = function (received, expected, digits = 2) {
+  if (typeof received !== "number" || typeof expected !== "number") {
+    throw new AssertionError(msg(hdr("toBeCloseTo", this.isNot, this.promise, "expected, precision"), "Matcher error: " + (typeof received !== "number" ? "received" : "expected") + " value must be a number"));
+  }
+  let pass, diffv = 0;
+  if (received === Infinity && expected === Infinity) pass = true;
+  else if (received === -Infinity && expected === -Infinity) pass = true;
+  else {
+    diffv = Math.abs(expected - received);
+    pass = diffv < Math.pow(10, -digits) / 2;
+  }
+  return {
+    pass,
+    message: () => msg(hdr("toBeCloseTo", this.isNot, this.promise, "expected, precision"), "Expected: " + (this.isNot ? "not " : "") + pr(expected), "Received: " + pr(received), "",
+      "Expected precision:    " + digits, "Expected difference: " + (this.isNot ? ">= " : "< ") + pr(Math.pow(10, -digits) / 2), "Received difference:   " + pr(diffv)),
+  };
+};
+
+matchers.toBeWithin = function (received, start, end) {
+  if (typeof received !== "number") throw new AssertionError(msg(hdr("toBeWithin", this.isNot, this.promise, "start, end"), "Matcher error: received value must be a number", "", "Received: " + pr(received)));
+  const pass = received >= start && received < end;
+  return { pass, message: () => msg(hdr("toBeWithin", this.isNot, this.promise, "start, end"), "Expected: " + (this.isNot ? "not " : "") + "between " + pr(start) + " and " + pr(end), "Received: " + pr(received)) };
+};
+
+function lengthOf(r) {
+  if (r === null || r === undefined) return undefined;
+  const n = r.length;
+  return typeof n === "number" ? n : undefined;
+}
+
+matchers.toHaveLength = function (received, expected) {
+  const n = lengthOf(received);
+  if (n === undefined) throw new AssertionError(msg(hdr("toHaveLength", this.isNot, this.promise), "Matcher error: received value must have a length property whose value must be a number", "", "Received: " + pr(received)));
+  if (typeof expected !== "number" || expected < 0 || !Number.isInteger(expected)) throw new AssertionError(msg(hdr("toHaveLength", this.isNot, this.promise), "Matcher error: expected value must be a non-negative integer", "", "Expected: " + pr(expected)));
+  const pass = n === expected;
+  return { pass, message: () => msg(hdr("toHaveLength", this.isNot, this.promise), "Expected length: " + (this.isNot ? "not " : "") + expected, "Received length: " + n, "Received value: " + pr(received)) };
+};
+
+function iterableContains(received, expected, eq) {
+  if (typeof received === "string") {
+    if (typeof expected !== "string") return undefined;
+    return received.includes(expected);
+  }
+  if (!isObj(received) || typeof received[Symbol.iterator] !== "function") return undefined;
+  for (const x of received) if (eq(x, expected)) return true;
+  return false;
+}
+
+matchers.toContain = function (received, expected) {
+  const r = iterableContains(received, expected, (a, b) => a === b || Object.is(a, b));
+  if (r === undefined) {
+    if (isObj(received) && !(Symbol.iterator in received)) {
+      throw new AssertionError(msg(hdr("toContain", this.isNot, this.promise), "Matcher error: received value must not be null nor undefined", "", "Received: " + pr(received)));
+    }
+    throw new AssertionError(msg(hdr("toContain", this.isNot, this.promise), "Expected value must be a string if received value is a string.", "", "Expected: " + pr(expected), "Received: " + pr(received)));
+  }
+  return { pass: r, message: () => msg(hdr("toContain", this.isNot, this.promise), "Expected to " + (this.isNot ? "not " : "") + "contain: " + pr(expected), "Received: " + pr(received)) };
+};
+
+matchers.toContainEqual = function (received, expected) {
+  const r = iterableContains(received, expected, (a, b) => equals(a, b));
+  if (r === undefined) throw new AssertionError(msg(hdr("toContainEqual", this.isNot, this.promise), "Matcher error: received value must be an array-like or iterable", "", "Received: " + pr(received)));
+  return { pass: r, message: () => msg(hdr("toContainEqual", this.isNot, this.promise), "Expected to " + (this.isNot ? "not " : "") + "contain: " + pr(expected), "Received: " + pr(received)) };
+};
+
+function str(name, test) {
+  matchers[name] = function (received, expected) {
+    if (typeof received !== "string") throw new AssertionError(msg(hdr(name, this.isNot, this.promise), "Matcher error: received value must be a string", "", "Received: " + pr(received)));
+    const pass = test(received, expected);
+    return { pass, message: () => msg(hdr(name, this.isNot, this.promise), "Expected: " + (this.isNot ? "not " : "") + pr(expected), "Received: " + pr(received)) };
+  };
+}
+str("toStartWith", (r, e) => r.startsWith(e));
+str("toEndWith", (r, e) => r.endsWith(e));
+str("toInclude", (r, e) => r.includes(e));
+matchers.toIncludeRepeated = function (received, expected, times) {
+  if (typeof received !== "string") throw new AssertionError(msg(hdr("toIncludeRepeated", this.isNot, this.promise, "expected, times"), "Matcher error: received value must be a string", "", "Received: " + pr(received)));
+  let n = 0, i = 0;
+  if (expected.length > 0) {
+    while ((i = received.indexOf(expected, i)) !== -1) {
+      n++;
+      i += expected.length;
+    }
+  }
+  const pass = n === times;
+  return { pass, message: () => msg(hdr("toIncludeRepeated", this.isNot, this.promise, "expected, times"), "Expected: " + (this.isNot ? "not " : "") + pr(expected) + " " + times + " times", "Received: " + pr(received)) };
+};
+
+matchers.toMatch = function (received, expected) {
+  if (typeof received !== "string") throw new AssertionError(msg(hdr("toMatch", this.isNot, this.promise), "Matcher error: received value must be a string", "", "Received: " + pr(received)));
+  if (typeof expected !== "string" && !(expected instanceof RegExp)) throw new AssertionError(msg(hdr("toMatch", this.isNot, this.promise), "Matcher error: expected value must be a string or regular expression", "", "Expected: " + pr(expected)));
+  let pass;
+  if (typeof expected === "string") pass = received.includes(expected);
+  else {
+    expected.lastIndex = 0;
+    pass = expected.test(received);
+    expected.lastIndex = 0;
+  }
+  return { pass, message: () => msg(hdr("toMatch", this.isNot, this.promise), (typeof expected === "string" ? "Expected substring: " : "Expected pattern: ") + (this.isNot ? "not " : "") + pr(expected), "Received string: " + pr(received)) };
+};
+
+function propPath(p) {
+  if (Array.isArray(p)) return p.map(String);
+  if (typeof p !== "string") return [String(p)];
+  const out = [];
+  p.replace(/\[([^\]]*)\]|([^.[\]]+)/g, (_, a, b) => {
+    out.push(a !== undefined ? a : b);
+    return "";
+  });
+  if (p === "") return [""];
+  return out;
+}
+
+matchers.toHaveProperty = function (received, path, ...rest) {
+  if (received === null || received === undefined) throw new AssertionError(msg(hdr("toHaveProperty", this.isNot, this.promise, "path"), "Matcher error: received value must not be null nor undefined", "", "Received: " + pr(received)));
+  const keys = propPath(path);
+  let obj = received, found = true;
+  for (const k of keys) {
+    if (obj === null || obj === undefined || !(k in Object(obj))) {
+      found = false;
+      break;
+    }
+    obj = obj[k];
+  }
+  const withValue = rest.length > 0;
+  const pass = found && (!withValue || equals(obj, rest[0]));
+  return {
+    pass,
+    message: () => msg(hdr("toHaveProperty", this.isNot, this.promise, withValue ? "path, value" : "path"), "Expected path: " + pr(path),
+      ...(withValue ? ["Expected value: " + (this.isNot ? "not " : "") + pr(rest[0]), (found ? "Received value: " + pr(obj) : "Unable to find property")] :
+        [found ? "Received value: " + pr(obj) : "Unable to find property"])),
+  };
+};
+
+function keysOf(o) {
+  return isObj(o) ? Object.keys(o) : [];
+}
+
+function valuesOf(o) {
+  return isObj(o) ? Object.keys(o).map(k => o[k]) : [];
+}
+
+matchers.toContainKey = function (r, k) {
+  const pass = isObj(r) && hasOwn(r, k);
+  return { pass, message: () => msg(hdr("toContainKey", this.isNot, this.promise), "Expected to " + (this.isNot ? "not " : "") + "contain: " + pr(k), "Received: " + pr(r)) };
+};
+matchers.toContainKeys = function (r, ks) {
+  const pass = isObj(r) && ks.every(k => hasOwn(r, k));
+  return { pass, message: () => msg(hdr("toContainKeys", this.isNot, this.promise), "Expected to " + (this.isNot ? "not " : "") + "contain: " + pr(ks), "Received: " + pr(r)) };
+};
+matchers.toContainAllKeys = function (r, ks) {
+  const own = keysOf(r);
+  const pass = isObj(r) && own.length === ks.length && ks.every(k => own.includes(k));
+  return { pass, message: () => msg(hdr("toContainAllKeys", this.isNot, this.promise), "Expected to " + (this.isNot ? "not " : "") + "contain all keys: " + pr(ks), "Received: " + pr(own)) };
+};
+matchers.toContainAnyKeys = function (r, ks) {
+  const pass = isObj(r) && ks.some(k => hasOwn(r, k));
+  return { pass, message: () => msg(hdr("toContainAnyKeys", this.isNot, this.promise), "Expected to " + (this.isNot ? "not " : "") + "contain any of the keys: " + pr(ks), "Received: " + pr(keysOf(r))) };
+};
+matchers.toContainValue = function (r, v) {
+  const pass = valuesOf(r).some(x => equals(x, v));
+  return { pass, message: () => msg(hdr("toContainValue", this.isNot, this.promise), "Expected to " + (this.isNot ? "not " : "") + "contain: " + pr(v), "Received: " + pr(r)) };
+};
+matchers.toContainValues = function (r, vs) {
+  const own = valuesOf(r);
+  const pass = isObj(r) && vs.every(v => own.some(x => equals(x, v)));
+  return { pass, message: () => msg(hdr("toContainValues", this.isNot, this.promise), "Expected to " + (this.isNot ? "not " : "") + "contain: " + pr(vs), "Received: " + pr(r)) };
+};
+matchers.toContainAllValues = function (r, vs) {
+  const own = valuesOf(r);
+  const pass = isObj(r) && own.length === vs.length && vs.every(v => own.some(x => equals(x, v)));
+  return { pass, message: () => msg(hdr("toContainAllValues", this.isNot, this.promise), "Expected to " + (this.isNot ? "not " : "") + "contain all values: " + pr(vs), "Received: " + pr(r)) };
+};
+matchers.toContainAnyValues = function (r, vs) {
+  const own = valuesOf(r);
+  const pass = isObj(r) && vs.some(v => own.some(x => equals(x, v)));
+  return { pass, message: () => msg(hdr("toContainAnyValues", this.isNot, this.promise), "Expected to " + (this.isNot ? "not " : "") + "contain any of the following values: " + pr(vs), "Received: " + pr(r)) };
+};
+
+// toThrow: received a function (called; a function returning a rejected promise counts as one that threw, as Bun's does
+// for an async function that throws before its first await), or the thrown value itself under rejects
+function thrown(ctx, received, name) {
+  if (ctx.promise === "rejects") return { threw: true, value: received };
+  if (ctx.promise === "resolves") return { threw: false };
+  if (typeof received !== "function") {
+    throw new AssertionError(msg(hdr(name, ctx.isNot, ctx.promise), "Matcher error: received value must be a function", "", "Received: " + pr(received)));
+  }
+  try {
+    const r = received();
+    if (r instanceof Promise && host.promiseState(r) === "rejected") {
+      let v;
+      r.catch(e => {
+        v = e;
+      });
+      return { threw: true, value: host.promiseResult(r) };
+    }
+  } catch (e) {
+    return { threw: true, value: e };
+  }
+  return { threw: false };
+}
+
+function messageOf(e) {
+  if (isObj(e) && typeof e.message === "string") return e.message;
+  return String(e);
+}
+
+function throwMatcher(name) {
+  matchers[name] = function (received, expected) {
+    const t = thrown(this, received, name);
+    const H = hdr(name, this.isNot, this.promise);
+    if (expected === undefined) {
+      return {
+        pass: t.threw,
+        message: () => this.isNot ? msg(H, "Error name: " + pr(isObj(t.value) ? t.value.name : undefined), "Error message: " + pr(messageOf(t.value))) :
+          msg(H, "Received function did not throw"),
+      };
+    }
+    let pass;
+    let what;
+    if (typeof expected === "string") {
+      pass = t.threw && messageOf(t.value).includes(expected);
+      what = "Expected substring: " + (this.isNot ? "not " : "") + pr(expected);
+    } else if (expected instanceof RegExp) {
+      pass = t.threw && expected.test(messageOf(t.value));
+      what = "Expected pattern: " + (this.isNot ? "not " : "") + pr(expected);
+    } else if (typeof expected === "function") {
+      pass = t.threw && t.value instanceof expected;
+      what = "Expected constructor: " + (this.isNot ? "not " : "") + (expected.name || "anonymous");
+    } else if (isAsym(expected)) {
+      pass = t.threw && expected.asymmetricMatch(t.value);
+      what = "Expected: " + (this.isNot ? "not " : "") + pr(expected);
+    } else if (isObj(expected)) {
+      pass = t.threw && messageOf(t.value) === messageOf(expected) &&
+        (!isError(expected) || !isObj(t.value) || expected.name === "Error" || expected.name === t.value.name);
+      what = "Expected message: " + (this.isNot ? "not " : "") + pr(messageOf(expected));
+    } else {
+      throw new AssertionError(msg(H, "Matcher error: expected value must be a string or regular expression or class or error", "", "Expected: " + pr(expected)));
+    }
+    return {
+      pass,
+      message: () => t.threw ? msg(H, what, "Received message: " + pr(messageOf(t.value))) : msg(H, what, "", "Received function did not throw"),
+    };
+  };
+}
+throwMatcher("toThrow");
+throwMatcher("toThrowError");
+
+// the mock matchers
+function mockOf(ctx, received, name, expected = "") {
+  if (!isMock(received)) {
+    throw new AssertionError(msg(hdr(name, ctx.isNot, ctx.promise, expected), "Matcher error: received value must be a mock or spy function", "", "Received: " + pr(received)));
+  }
+  return received.mock;
+}
+
+function callsText(calls) {
+  return calls.map((c, i) => "  " + (i + 1) + ": " + c.map(pr).join(", ")).join("\n");
+}
+
+function calledMatchers(prefix) {
+  matchers[prefix] = function (received) {
+    const m = mockOf(this, received, prefix, "");
+    const pass = m.calls.length > 0;
+    return { pass, message: () => msg(hdr(prefix, this.isNot, this.promise, ""), "Expected number of calls: " + (this.isNot ? "0" : ">= 1"), "Received number of calls: " + m.calls.length) };
+  };
+}
+calledMatchers("toHaveBeenCalled");
+calledMatchers("toBeCalled");
+
+function calledTimes(name) {
+  matchers[name] = function (received, n) {
+    const m = mockOf(this, received, name);
+    const pass = m.calls.length === n;
+    return { pass, message: () => msg(hdr(name, this.isNot, this.promise), "Expected number of calls: " + (this.isNot ? "not " : "") + n, "Received number of calls: " + m.calls.length) };
+  };
+}
+calledTimes("toHaveBeenCalledTimes");
+calledTimes("toBeCalledTimes");
+matchers.toHaveBeenCalledOnce = function (received) {
+  const m = mockOf(this, received, "toHaveBeenCalledOnce", "");
+  const pass = m.calls.length === 1;
+  return { pass, message: () => msg(hdr("toHaveBeenCalledOnce", this.isNot, this.promise, ""), "Expected number of calls: " + (this.isNot ? "not " : "") + "1", "Received number of calls: " + m.calls.length) };
+};
+
+function calledWith(name, pick) {
+  matchers[name] = function (received, ...args) {
+    let n;
+    if (pick === "nth") {
+      n = args.shift();
+      if (typeof n !== "number" || n < 1 || !Number.isInteger(n)) throw new AssertionError(msg(hdr(name, this.isNot, this.promise, "n, ...expected"), "Matcher error: n must be a positive integer", "", "n: " + pr(n)));
+    }
+    const m = mockOf(this, received, name, "...expected");
+    const calls = m.calls;
+    let pass;
+    if (pick === "any") pass = calls.some(c => equals(c, args));
+    else if (pick === "last") pass = calls.length > 0 && equals(calls[calls.length - 1], args);
+    else pass = calls.length >= n && equals(calls[n - 1], args);
+    return {
+      pass,
+      message: () => msg(hdr(name, this.isNot, this.promise, pick === "nth" ? "n, ...expected" : "...expected"), "Expected: " + (this.isNot ? "not " : "") + args.map(pr).join(", "),
+        calls.length ? "Received:\n" + callsText(calls) : "Received: never called", "", "Number of calls: " + calls.length),
+    };
+  };
+}
+calledWith("toHaveBeenCalledWith", "any");
+calledWith("toBeCalledWith", "any");
+calledWith("toHaveBeenLastCalledWith", "last");
+calledWith("lastCalledWith", "last");
+calledWith("toHaveBeenNthCalledWith", "nth");
+calledWith("nthCalledWith", "nth");
+
+matchers.toHaveReturned = function (received) {
+  const m = mockOf(this, received, "toHaveReturned");
+  const n = m.results.filter(r => r.type === "return").length;
+  const pass = n > 0;
+  return {
+    pass,
+    message: () => msg(hdr("toHaveReturned", this.isNot, this.promise), "Expected number of succesful returns: " + (this.isNot ? "   0" : ">= 1"),
+      "Received number of succesful returns:    " + n, "Received number of calls:                " + m.calls.length),
+  };
+};
+matchers.toHaveReturnedTimes = function (received, times) {
+  const m = mockOf(this, received, "toHaveReturnedTimes");
+  const n = m.results.filter(r => r.type === "return").length;
+  const pass = n === times;
+  return { pass, message: () => msg(hdr("toHaveReturnedTimes", this.isNot, this.promise), "Expected number of succesful returns: " + (this.isNot ? "not " : "") + times, "Received number of succesful returns: " + n) };
+};
+
+function returnedWith(name, pick) {
+  matchers[name] = function (received, ...args) {
+    let n;
+    if (pick === "nth") {
+      n = args.shift();
+      if (typeof n !== "number" || n < 1 || !Number.isInteger(n)) throw new AssertionError(msg(hdr(name, this.isNot, this.promise, "n, expected"), "Matcher error: n must be a positive integer", "", "n: " + pr(n)));
+    }
+    const m = mockOf(this, received, name);
+    const rs = m.results;
+    const v = args[0];
+    let pass;
+    if (pick === "any") pass = rs.some(r => r.type === "return" && equals(r.value, v));
+    else if (pick === "last") pass = rs.length > 0 && rs[rs.length - 1].type === "return" && equals(rs[rs.length - 1].value, v);
+    else pass = rs.length >= n && rs[n - 1].type === "return" && equals(rs[n - 1].value, v);
+    return {
+      pass,
+      message: () => msg(hdr(name, this.isNot, this.promise, pick === "nth" ? "n, expected" : "expected"), "Expected: " + (this.isNot ? "not " : "") + pr(v),
+        "Received:\n" + rs.map((r, i) => "  " + (i + 1) + ": " + (r.type === "return" ? pr(r.value) : "function call threw an error")).join("\n"), "", "Number of returns: " + rs.length),
+    };
+  };
+}
+returnedWith("toHaveReturnedWith", "any");
+returnedWith("toHaveLastReturnedWith", "last");
+returnedWith("toHaveNthReturnedWith", "nth");
+
+matchers.pass = function (_r, message) {
+  return { pass: true, message: () => message || "passes by .pass() assertion" };
+};
+matchers.fail = function (_r, message) {
+  return { pass: false, message: () => message || "fails by .fail() assertion" };
+};
+
+// the snapshot matchers (snapshots read from the committed __snapshots__ files, never written: --ci's rule)
+matchers.toMatchSnapshot = function (received, a, b) {
+  let props, hint;
+  if (typeof a === "string") {
+    hint = a;
+    if (b !== undefined) throw new AssertionError(msg(hdr("toMatchSnapshot", this.isNot, this.promise, "propertyMatchers, hint"), "Matcher error: Expected properties must be an object", "", "Expected properties: " + pr(b)));
+  } else {
+    props = a;
+    hint = b;
+  }
+  if (this.isNot) throw new AssertionError("Snapshot matchers cannot be used with not");
+  const r = snapshotCheck(received, props, hint, "toMatchSnapshot");
+  return r;
+};
+matchers.toMatchInlineSnapshot = function (received, a, b) {
+  let props, snap;
+  if (typeof a === "string") snap = a;
+  else {
+    props = a;
+    snap = b;
+  }
+  if (this.isNot) throw new AssertionError("Snapshot matchers cannot be used with not");
+  return inlineCheck(received, props, snap, "toMatchInlineSnapshot");
+};
+matchers.toThrowErrorMatchingSnapshot = function (received, hint) {
+  const t = thrown(this, received, "toThrowErrorMatchingSnapshot");
+  if (!t.threw) return { pass: false, message: () => msg(hdr("toThrowErrorMatchingSnapshot", false, this.promise, ""), "Received function did not throw") };
+  return snapshotCheck(messageOf(t.value), undefined, hint, "toThrowErrorMatchingSnapshot");
+};
+matchers.toThrowErrorMatchingInlineSnapshot = function (received, snap) {
+  const t = thrown(this, received, "toThrowErrorMatchingInlineSnapshot");
+  if (!t.threw) return { pass: false, message: () => msg(hdr("toThrowErrorMatchingInlineSnapshot", false, this.promise, ""), "Received function did not throw") };
+  return inlineCheck(messageOf(t.value), undefined, snap, "toThrowErrorMatchingInlineSnapshot");
+};
+
+// serialize is a value as a snapshot holds it, its property matchers (checked first: toMatchObject's rule) in place
+function serialize(received, props, name) {
+  if (props !== undefined) {
+    if (!isObj(props)) throw new AssertionError(msg(hdr(name, false, "", "properties"), "Matcher error: Expected properties must be an object", "", "Expected properties: " + pr(props)));
+    if (!isObj(received)) throw new AssertionError(msg(hdr(name, false, "", "properties"), "Matcher error: received value must be an object when the matcher has properties", "", "Received: " + pr(received)));
+    if (!subsetEquals(received, props)) {
+      throw new AssertionError(hdr(name, false, "", "properties") + "\n\n" + diff(props, received) + "\n");
+    }
+    received = mergeProps(received, props);
+  }
+  return pf(received);
+}
+
+function mergeProps(v, props) {
+  if (!isPlainObject(props) || !isObj(v)) return props;
+  const out = Array.isArray(v) ? v.slice() : Object.assign(Object.create(Object.getPrototypeOf(v)), v);
+  for (const k of Object.keys(props)) {
+    out[k] = isAsym(props[k]) ? props[k] : mergeProps(v[k], props[k]);
+  }
+  return out;
+}
+
+function snapshotCheck(received, props, hint, name) {
+  if (!current) throw new Error(name + "() is not available outside a test");
+  const s = serialize(received, props, name);
+  const base = current.snapName + (hint ? ": " + hint : "");
+  const n = (current.snapCounts.get(base) || 0) + 1;
+  current.snapCounts.set(base, n);
+  const key = base + " " + n;
+  const snaps = file.snapshots();
+  const want = snaps.get(key);
+  const got = s.includes("\n") ? "\n" + s + "\n" : s;
+  if (want === undefined) {
+    return { pass: false, message: () => "Snapshot " + JSON.stringify(key) + " not found in " + file.snapPath + ": snapshots are never written (--ci)" };
+  }
+  const pass = want === got;
+  return { pass, message: () => hdr(name, false, "", props ? "properties" : "") + "\n\n" + linesDiff(want.replace(/^\n|\n$/g, ""), s) + "\n" };
+}
+
+function linesDiff(a, b) {
+  return diffLines(a.split("\n"), b.split("\n"));
+}
+
+function diffLines(a, b) {
+  const n = a.length, m = b.length;
+  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const out = [];
+  let i = 0, j = 0, minus = 0, plus = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && a[i] === b[j]) {
+      out.push("  " + a[i]);
+      i++;
+      j++;
+    } else if (j >= m || (i < n && dp[i + 1][j] >= dp[i][j + 1])) {
+      out.push("- " + a[i++]);
+      minus++;
+    } else {
+      out.push("+ " + b[j++]);
+      plus++;
+    }
+  }
+  return out.join("\n") + "\n\n- Expected  - " + minus + "\n+ Received  + " + plus;
+}
+
+// stripIndent is an inline snapshot's text without the indentation its first line adds (Jest's rule: the first and the last
+// line blank, the first content line's indentation removed from every line that has it)
+function stripIndent(s) {
+  const lines = s.split("\n");
+  if (lines.length <= 2 || lines[0].trim() !== "" || lines[lines.length - 1].trim() !== "") return s;
+  const ind = lines[1].match(/^[ \t]*/)[0];
+  const mid = lines.slice(1, -1);
+  for (const l of mid) if (l !== "" && !l.startsWith(ind) && l.trim() !== "") return s;
+  return mid.map(l => l.startsWith(ind) ? l.slice(ind.length) : l.trim() === "" ? "" : l).join("\n");
+}
+
+function inlineCheck(received, props, snap, name) {
+  const s = serialize(received, props, name);
+  if (snap === undefined) {
+    return { pass: false, message: () => hdr(name, false, "", "") + "\n\nThe inline snapshot is missing: snapshots are never written (--ci)\n" };
+  }
+  const want = stripIndent(String(snap));
+  const pass = want === s || want === "\n" + s + "\n";
+  return { pass, message: () => hdr(name, false, "", props ? "properties" : "") + "\n\n" + linesDiff(want, s) + "\n" };
+}
+
+// parseSnapshots is a __snapshots__ file's exports: `exports[\`KEY\`] = \`VALUE\`;`, a backslash escaping the next character
+function parseSnapshots(text) {
+  const out = new Map();
+  let i = 0;
+  const tpl = () => {
+    let s = "";
+    for (; i < text.length; i++) {
+      const c = text[i];
+      if (c === "\\") {
+        s += text[++i];
+        continue;
+      }
+      if (c === "`") {
+        i++;
+        return s;
+      }
+      s += c;
+    }
+    return null;
+  };
+  for (;;) {
+    const at = text.indexOf("exports[`", i);
+    if (at < 0) break;
+    i = at + 9;
+    const key = tpl();
+    if (key === null) break;
+    const eq = text.indexOf("`", i);
+    if (eq < 0) break;
+    i = eq + 1;
+    const val = tpl();
+    if (val === null) break;
+    out.set(key, val);
+  }
+  return out;
+}
+
+// --------------------------------------------------------------------------------------------------------- expect
+
+const matcherProtoCache = new Map();
+
+function runMatcher(name, fn, ctx, received, args, customMessage) {
+  assertionCount++;
+  if (current) current.assertions++;
+  const res = fn.call(ctx, received, ...args);
+  const finish = r => {
+    if (!isObj(r) || typeof r.pass !== "boolean") {
+      throw new AssertionError("Unexpected return from a matcher function.\nMatcher functions should return an object in the following format:\n  {message?: string | function, pass: boolean}\n'" + pr(r) + "' was returned");
+    }
+    if (r.pass === ctx.isNot) {
+      let m = typeof r.message === "function" ? r.message() : r.message;
+      if (m === undefined) m = "No message was specified for this matcher.";
+      if (customMessage !== undefined) m = String(customMessage);
+      throw new AssertionError(m);
+    }
+  };
+  if (isPromiseLike(res)) return res.then(finish);
+  finish(res);
+  return undefined;
+}
+
+function makeMatchers(received, isNot, promise, customMessage) {
+  const o = {};
+  const ctx = matcherContext(isNot, promise);
+  for (const name of Object.keys(matchers)) {
+    const fn = matchers[name];
+    o[name] = function (...args) {
+      if (promise) {
+        return settle(received, promise, name).then(v => runMatcher(name, fn, ctx, v, args, customMessage));
+      }
+      return runMatcher(name, fn, ctx, received, args, customMessage);
+    };
+  }
+  return o;
+}
+
+// settle is the value resolves or rejects applies a matcher to: the promise (or a function's returned promise) awaited
+function settle(received, promise, name) {
+  let p = received;
+  if (typeof p === "function") p = p();
+  if (!isPromiseLike(p)) {
+    assertionCount++;
+    if (current) current.assertions++;
+    return Promise.reject(new AssertionError(msg(hdr(name, false, promise), "Matcher error: received value must be a promise or a function returning a promise", "", "Received: " + pr(received))));
+  }
+  return Promise.resolve(p).then(
+    v => {
+      if (promise === "rejects") {
+        throw new AssertionError(msg(hdr(name, false, promise), "Received promise resolved instead of rejected", "Resolved to value: " + pr(v)));
+      }
+      return v;
+    },
+    e => {
+      if (promise === "resolves") {
+        throw new AssertionError(msg(hdr(name, false, promise), "Received promise rejected instead of resolved", "Rejected to value: " + pr(e)));
+      }
+      return e;
+    },
+  );
+}
+
+function expect(received, customMessage) {
+  const m = makeMatchers(received, false, "", customMessage);
+  Object.defineProperty(m, "not", { get: () => makeMatchers(received, true, "", customMessage), enumerable: false });
+  Object.defineProperty(m, "resolves", {
+    get: () => {
+      const r = makeMatchers(received, false, "resolves", customMessage);
+      Object.defineProperty(r, "not", { get: () => makeMatchers(received, true, "resolves", customMessage) });
+      return r;
+    },
+  });
+  Object.defineProperty(m, "rejects", {
+    get: () => {
+      const r = makeMatchers(received, false, "rejects", customMessage);
+      Object.defineProperty(r, "not", { get: () => makeMatchers(received, true, "rejects", customMessage) });
+      return r;
+    },
+  });
+  return m;
+}
+
+expect.any = c => new AnyM(c);
+expect.anything = () => new AnythingM();
+expect.arrayContaining = a => new ArrayContainingM(a);
+expect.objectContaining = o => new ObjectContainingM(o);
+expect.stringContaining = s => new StringContainingM(s);
+expect.stringMatching = s => new StringMatchingM(s);
+expect.closeTo = (n, d) => new CloseToM(n, d);
+expect.not = {
+  arrayContaining: a => new ArrayContainingM(a, true),
+  objectContaining: o => new ObjectContainingM(o, true),
+  stringContaining: s => new StringContainingM(s, true),
+  stringMatching: s => new StringMatchingM(s, true),
+  closeTo: (n, d) => new CloseToM(n, d, true),
+};
+expect.extend = function (obj) {
+  if (!isObj(obj)) throw new TypeError("expect.extend: matchers must be an object");
+  for (const name of Object.keys(obj)) {
+    const fn = obj[name];
+    if (typeof fn !== "function") throw new TypeError("expect.extend: `" + name + "` is not a valid matcher. Must be a function, is \"" + typeof fn + "\"");
+    matchers[name] = fn;
+    expect[name] = (...args) => new CustomM(name, fn, args, false);
+    expect.not[name] = (...args) => new CustomM(name, fn, args, true);
+  }
+};
+expect.addEqualityTesters = function (ts) {
+  if (!Array.isArray(ts)) throw new TypeError("expect.addEqualityTesters: testers must be an array");
+  customTesters.push(...ts);
+};
+expect.assertions = n => {
+  if (!current) throw new Error("expect.assertions() must be called inside a test");
+  current.expectAssertions = n;
+};
+expect.hasAssertions = () => {
+  if (!current) throw new Error("expect.hasAssertions() must be called inside a test");
+  current.hasAssertions = true;
+};
+expect.unreachable = m => {
+  if (isError(m)) throw m;
+  throw new AssertionError(m === undefined ? "reached unreachable code" : String(m));
+};
+expect.getState = () => ({ assertionCalls: assertionCount, currentTestName: current ? current.fullName : undefined, expand: false, testPath: file ? file.guest : undefined });
+expect.setState = () => {};
+
+// expectTypeOf: a no-op at run time, as Bun's (every member and call answers itself)
+const typeOfProxy = new Proxy(function () {}, {
+  get: (_t, k) => (k === Symbol.toPrimitive ? () => "expectTypeOf" : typeOfProxy),
+  apply: () => typeOfProxy,
+});
+function expectTypeOf() {
+  return typeOfProxy;
+}
+
+// --------------------------------------------------------------------------------------------------------------- mocks
+
+const MOCK = Symbol.for("arbace.bun.test.mock");
+const allMocks = new Set();
+const isMock = f => typeof f === "function" && f[MOCK] === true;
+
+function mock(impl) {
+  if (impl !== undefined && typeof impl !== "function") throw new TypeError("mock(fn) expects a function");
+  const state = { impl, once: [], name: "mock", original: undefined, restore: undefined };
+  const m = { calls: [], results: [], instances: [], contexts: [], invocationCallOrder: [], lastCall: undefined };
+  const f = function (...args) {
+    m.calls.push(args);
+    m.contexts.push(this);
+    m.instances.push(new.target ? this : undefined);
+    m.lastCall = args;
+    m.invocationCallOrder.push(++mockOrder);
+    const res = { type: "incomplete", value: undefined };
+    m.results.push(res);
+    const fn = state.once.length ? state.once.shift() : state.impl;
+    try {
+      let v;
+      if (fn === undefined) v = undefined;
+      else if (new.target) v = Reflect.construct(fn, args, new.target);
+      else v = fn.apply(this, args);
+      res.type = "return";
+      res.value = v;
+      return v;
+    } catch (e) {
+      res.type = "throw";
+      res.value = e;
+      throw e;
+    }
+  };
+  Object.defineProperty(f, MOCK, { value: true });
+  Object.defineProperty(f, "mock", { get: () => m, enumerable: false, configurable: true });
+  if (impl && impl.name) Object.defineProperty(f, "name", { value: impl.name, configurable: true });
+  const self = (fn) => fn;
+  const api = {
+    getMockName: () => state.name,
+    mockName: n => {
+      state.name = n;
+      return f;
+    },
+    mockClear: () => {
+      m.calls.length = 0;
+      m.results.length = 0;
+      m.instances.length = 0;
+      m.contexts.length = 0;
+      m.invocationCallOrder.length = 0;
+      m.lastCall = undefined;
+      return f;
+    },
+    mockReset: () => {
+      api.mockClear();
+      state.impl = undefined;
+      state.once.length = 0;
+      return f;
+    },
+    mockRestore: () => {
+      api.mockReset();
+      if (state.restore) state.restore();
+      return f;
+    },
+    mockImplementation: fn => {
+      state.impl = fn;
+      return f;
+    },
+    mockImplementationOnce: fn => {
+      state.once.push(fn);
+      return f;
+    },
+    mockReturnValue: v => api.mockImplementation(() => v),
+    mockReturnValueOnce: v => api.mockImplementationOnce(() => v),
+    mockResolvedValue: v => api.mockImplementation(() => Promise.resolve(v)),
+    mockResolvedValueOnce: v => api.mockImplementationOnce(() => Promise.resolve(v)),
+    mockRejectedValue: v => api.mockImplementation(() => Promise.reject(v)),
+    mockRejectedValueOnce: v => api.mockImplementationOnce(() => Promise.reject(v)),
+    mockReturnThis: () => api.mockImplementation(function () {
+      return this;
+    }),
+    getMockImplementation: () => state.impl,
+    withImplementation: (fn, cb) => {
+      const prev = state.impl;
+      state.impl = fn;
+      let r;
+      try {
+        r = cb();
+      } catch (e) {
+        state.impl = prev;
+        throw e;
+      }
+      if (isPromiseLike(r)) {
+        return Promise.resolve(r).finally(() => {
+          state.impl = prev;
+        });
+      }
+      state.impl = prev;
+      return r;
+    },
+  };
+  for (const k of Object.keys(api)) Object.defineProperty(f, k, { value: api[k], writable: true, configurable: true });
+  f[Symbol.dispose] = () => api.mockRestore();
+  f._state = undefined;
+  delete f._state;
+  Object.defineProperty(f, "__arbaceState", { value: state });
+  allMocks.add(f);
+  void self;
+  return f;
+}
+let mockOrder = 0;
+
+function spyOn(obj, key) {
+  if (!isObj(obj)) throw new TypeError("spyOn(target, prop) expects a target object, got " + pr(obj));
+  let desc, owner = obj;
+  while (owner && !(desc = Object.getOwnPropertyDescriptor(owner, key))) owner = Object.getPrototypeOf(owner);
+  const original = desc && "value" in desc ? desc.value : desc && desc.get ? desc.get.call(obj) : undefined;
+  if (isMock(original)) return original;
+  const f = mock(typeof original === "function" ? function (...args) {
+    return new.target ? Reflect.construct(original, args, new.target) : original.apply(this, args);
+  } : () => original);
+  if (typeof original === "function" && original.name) Object.defineProperty(f, "name", { value: original.name, configurable: true });
+  const ownDesc = Object.getOwnPropertyDescriptor(obj, key);
+  Object.defineProperty(obj, key, { value: f, writable: true, configurable: true, enumerable: ownDesc ? ownDesc.enumerable : true });
+  f.__arbaceState.restore = () => {
+    if (ownDesc) Object.defineProperty(obj, key, ownDesc);
+    else delete obj[key];
+  };
+  return f;
+}
+
+mock.module = (spec, factory) => {
+  if (typeof spec !== "string") throw new TypeError("mock.module(path, factory): path must be a string");
+  if (typeof factory !== "function") throw new TypeError("mock.module(path, factory): factory must be a function");
+  host.mockModule(spec, file ? file.guest : "/", factory);
+};
+mock.restore = () => {
+  for (const f of allMocks) {
+    const st = f.__arbaceState;
+    if (st.restore) {
+      st.restore();
+      st.restore = undefined;
+    }
+  }
+};
+mock.clearAllMocks = () => {
+  for (const f of allMocks) f.mockClear();
+};
+mock.resetAllMocks = () => {
+  for (const f of allMocks) f.mockReset();
+};
+
+function notProvided(name) {
+  return () => {
+    throw new Error(name + " is not provided by Arbace's bun:test yet");
+  };
+}
+
+const jest = {
+  fn: mock,
+  spyOn,
+  mock: (spec, factory) => mock.module(spec, factory),
+  restoreAllMocks: mock.restore,
+  clearAllMocks: mock.clearAllMocks,
+  resetAllMocks: mock.resetAllMocks,
+  isMockFunction: isMock,
+  setTimeout: ms => {
+    defaultTimeout = ms;
+  },
+  setSystemTime: t => setSystemTime(t),
+  now: () => Date.now(),
+  useFakeTimers: notProvided("jest.useFakeTimers"),
+  useRealTimers: notProvided("jest.useRealTimers"),
+  advanceTimersByTime: notProvided("jest.advanceTimersByTime"),
+  advanceTimersToNextTimer: notProvided("jest.advanceTimersToNextTimer"),
+  runAllTimers: notProvided("jest.runAllTimers"),
+  runOnlyPendingTimers: notProvided("jest.runOnlyPendingTimers"),
+  getTimerCount: notProvided("jest.getTimerCount"),
+  clearAllTimers: notProvided("jest.clearAllTimers"),
+  isFakeTimers: () => false,
+  requireActual: notProvided("jest.requireActual"),
+};
+const vi = {
+  fn: mock,
+  spyOn,
+  mock: jest.mock,
+  module: jest.mock,
+  restoreAllMocks: jest.restoreAllMocks,
+  clearAllMocks: jest.clearAllMocks,
+  resetAllMocks: jest.resetAllMocks,
+  isMockFunction: isMock,
+  setSystemTime: jest.setSystemTime,
+  useFakeTimers: jest.useFakeTimers,
+  useRealTimers: jest.useRealTimers,
+  advanceTimersByTime: jest.advanceTimersByTime,
+  advanceTimersToNextTimer: jest.advanceTimersToNextTimer,
+  runAllTimers: jest.runAllTimers,
+  runOnlyPendingTimers: jest.runOnlyPendingTimers,
+  getTimerCount: jest.getTimerCount,
+  clearAllTimers: jest.clearAllTimers,
+  isFakeTimers: jest.isFakeTimers,
+};
+
+function setSystemTime(t) {
+  if (t === undefined || t === null) host.setSystemTime(undefined);
+  else host.setSystemTime(t instanceof Date ? t.getTime() : Number(t));
+}
+
+// ------------------------------------------------------------------------------------------------ collecting tests
+
+function newScope(name, parent, mode) {
+  return {
+    kind: "describe", name, parent, mode, children: [], only: false, failing: false,
+    hooks: { beforeAll: [], beforeEach: [], afterEach: [], afterAll: [] },
+  };
+}
+
+let collecting = null; // the scope tests are added to
+
+function labelOf(l) {
+  if (typeof l === "function") return l.name || "";
+  if (l === undefined) return "";
+  return String(l);
+}
+
+// modifiers: { mode: "run"|"skip"|"todo", only, failing }
+function addTest(mods, label, a, b) {
+  if (current && !collecting) throw new Error("Cannot call test() inside a test. Call it outside the test instead.");
+  if (!file) throw new Error("bun:test: test() called outside a test file's run");
+  let fn = a, opts = b;
+  if (typeof a !== "function" && (typeof b === "function")) {
+    fn = b;
+    opts = a;
+  }
+  if (typeof opts === "number") opts = { timeout: opts };
+  opts = opts || {};
+  let mode = mods.mode;
+  if (fn === undefined && mode === "run") mode = "todo";
+  if (fn !== undefined && typeof fn !== "function") throw new TypeError("test() expects second argument to be a function");
+  const scope = collecting || file.root;
+  scope.children.push({
+    kind: "test", name: labelOf(label), fn, mode, only: mods.only, failing: mods.failing, parent: scope,
+    timeout: opts.timeout, retry: opts.retry || 0, repeats: opts.repeats || 0, args: mods.args,
+  });
+  if (mods.only) markOnly(scope);
+}
+
+function markOnly(scope) {
+  file.hasOnly = true;
+  for (let s = scope; s; s = s.parent) s.onlyInside = true;
+}
+
+function addDescribe(mods, label, fn) {
+  if (typeof label === "function" && fn === undefined) {
+    fn = label;
+    label = fn.name;
+  }
+  if (!file) throw new Error("bun:test: describe() called outside a test file's run");
+  if (current && !collecting) throw new Error("Cannot call describe() inside a test. Call it outside the test instead.");
+  const parent = collecting || file.root;
+  const s = newScope(labelOf(label), parent, mods.mode);
+  s.only = mods.only;
+  s.failing = mods.failing;
+  parent.children.push(s);
+  if (mods.only) markOnly(parent);
+  if (typeof fn !== "function") {
+    if (s.mode === "run") s.mode = "todo";
+    return;
+  }
+  const prev = collecting;
+  collecting = s;
+  try {
+    const r = mods.args ? fn(...mods.args) : fn();
+    if (isPromiseLike(r)) {
+      file.pending.push(Promise.resolve(r).finally(() => {}).catch(e => {
+        s.error = e;
+      }));
+    }
+  } catch (e) {
+    s.error = e;
+  } finally {
+    collecting = prev;
+  }
+}
+
+function eachName(fmt, row, index) {
+  const args = Array.isArray(row) ? row.slice() : [row];
+  let s = String(fmt);
+  if (!Array.isArray(row) && isObj(row)) {
+    s = s.replace(/\$([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)/g, (whole, p) => {
+      let v = row;
+      for (const k of p.split(".")) {
+        if (!isObj(v) || !(k in v)) return whole;
+        v = v[k];
+      }
+      return typeof v === "string" ? v : inspect(v, 0, false);
+    });
+  }
+  let i = 0;
+  s = s.replace(/%([sdifjop#%])/g, (_m, c) => {
+    if (c === "%") return "%";
+    if (c === "#") return String(index);
+    if (i >= args.length) return "%" + c;
+    const v = args[i++];
+    switch (c) {
+      case "s": return typeof v === "string" ? v : inspect(v, 0, false);
+      case "d": return typeof v === "bigint" ? v + "n" : isObj(v) ? "NaN" : pfNum(Number(v));
+      case "i": return typeof v === "bigint" ? v + "n" : isObj(v) ? "NaN" : pfNum(Math.trunc(Number(v)));
+      case "f": return pfNum(parseFloat(v));
+      case "j": try {
+        return JSON.stringify(v) ?? "undefined";
+      } catch {
+        return "[Circular]";
+      }
+      case "o": case "p": return inspect(v, 0, false);
+    }
+    return "";
+  });
+  return s;
+}
+
+function makeTestFn(mods) {
+  const f = (label, a, b) => {
+    if (mods.each) {
+      const table = mods.each;
+      table.forEach((row, i) => {
+        const args = Array.isArray(row) ? row : [row];
+        let fn = a, opts = b;
+        if (typeof a !== "function" && typeof b === "function") {
+          fn = b;
+          opts = a;
+        }
+        const wrapped = fn === undefined ? undefined : function (done) {
+          return fn.length > args.length ? fn(...args, done) : fn(...args);
+        };
+        if (wrapped) Object.defineProperty(wrapped, "length", { value: fn.length > args.length ? 1 : 0 });
+        addTest({ ...mods, each: undefined }, eachName(label, row, i), wrapped, opts);
+      });
+      return undefined;
+    }
+    addTest(mods, label, a, b);
+    return undefined;
+  };
+  defineModifiers(f, mods, makeTestFn, true);
+  return f;
+}
+
+function makeDescribeFn(mods) {
+  const f = (label, fn) => {
+    if (mods.each) {
+      mods.each.forEach((row, i) => {
+        const args = Array.isArray(row) ? row : [row];
+        addDescribe({ ...mods, each: undefined, args }, eachName(label, row, i), fn);
+      });
+      return undefined;
+    }
+    addDescribe(mods, label, fn);
+    return undefined;
+  };
+  defineModifiers(f, mods, makeDescribeFn, false);
+  return f;
+}
+
+function defineModifiers(f, mods, make, isTest) {
+  const lazy = (name, m) => Object.defineProperty(f, name, { get: () => make({ ...mods, ...m }), configurable: true });
+  const cond = (name, fn) => Object.defineProperty(f, name, { value: c => make({ ...mods, ...fn(c) }), configurable: true });
+  lazy("only", { only: true });
+  lazy("skip", { mode: "skip" });
+  lazy("todo", { mode: mods.mode === "skip" ? "skip" : "todo" });
+  lazy("concurrent", {});
+  lazy("serial", {});
+  lazy("failing", { failing: true });
+  cond("if", c => (c ? {} : { mode: "skip" }));
+  cond("skipIf", c => (c ? { mode: "skip" } : {}));
+  cond("todoIf", c => (c ? { mode: mods.mode === "skip" ? "skip" : "todo" } : {}));
+  cond("failingIf", c => (c ? { failing: true } : {}));
+  cond("concurrentIf", () => ({}));
+  cond("serialIf", () => ({}));
+  Object.defineProperty(f, "each", {
+    value: table => {
+      if (!Array.isArray(table) && !(isObj(table) && typeof table[Symbol.iterator] === "function")) {
+        throw new TypeError((isTest ? "test" : "describe") + ".each() expects an array or an iterable, got " + pr(table));
+      }
+      return make({ ...mods, each: Array.from(table) });
+    },
+    configurable: true,
+  });
+}
+
+const RUN = { mode: "run", only: false, failing: false };
+const test = makeTestFn(RUN);
+const describe = makeDescribeFn(RUN);
+const xtest = makeTestFn({ ...RUN, mode: "skip" });
+const xdescribe = makeDescribeFn({ ...RUN, mode: "skip" });
+
+function hook(kind) {
+  return (fn, opts) => {
+    if (typeof fn !== "function") throw new TypeError(kind + "() expects a function as the first argument");
+    if (!file) throw new Error("bun:test: " + kind + "() called outside a test file's run");
+    const timeout = typeof opts === "number" ? opts : opts && opts.timeout;
+    if (current && !collecting) {
+      throw new Error("Cannot call " + kind + "() inside a test. Call it outside the test instead.");
+    }
+    (collecting || file.root).hooks[kind].push({ fn, timeout });
+  };
+}
+const beforeAll = hook("beforeAll");
+const beforeEach = hook("beforeEach");
+const afterEach = hook("afterEach");
+const afterAll = hook("afterAll");
+
+function onTestFinished(fn) {
+  if (!current) throw new Error("onTestFinished() must be called inside a test");
+  current.finished.push(fn);
+}
+
+function setDefaultTimeout(ms) {
+  if (typeof ms !== "number") throw new TypeError("setDefaultTimeout() expects a number");
+  defaultTimeout = ms;
+}
+
+// ------------------------------------------------------------------------------------------------------- running
+
+class TimeoutError extends Error {
+  constructor(ms, what) {
+    super(what + " timed out after " + ms + "ms");
+    this.name = "TimeoutError";
+  }
+}
+
+let stopCurrent = null; // fails the running callback (an uncaught error, a stall)
+
+// call runs fn (a test body or a hook) to its end: its returned promise, or its done callback when it takes one; bounded
+// by the timeout on the layer's clock (0 or Infinity: none); an error uncaught meanwhile fails it
+function call(fn, args, ms, what) {
+  return new Promise((resolve, reject) => {
+    let timer;
+    let settled = false;
+    const finish = (err, failed) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== undefined) clearTimeout(timer);
+      stopCurrent = null;
+      if (failed) reject(err);
+      else resolve();
+    };
+    stopCurrent = e => finish(e, true);
+    if (ms > 0 && ms !== Infinity) timer = setTimeout(() => finish(new TimeoutError(ms, what), true), ms);
+    try {
+      if (fn.length > args.length) {
+        const done = err => {
+          if (err !== undefined && err !== null && err !== false) finish(err, true);
+          else finish(undefined, false);
+        };
+        const r = fn(...args, done);
+        if (isPromiseLike(r)) Promise.resolve(r).then(undefined, e => finish(e, true));
+      } else {
+        const r = fn(...args);
+        if (isPromiseLike(r)) Promise.resolve(r).then(() => finish(undefined, false), e => finish(e === undefined ? new Error("Promise rejected with undefined") : e, true));
+        else finish(undefined, false);
+      }
+    } catch (e) {
+      finish(e, true);
+    }
+  });
+}
+
+function reasonOf(e) {
+  if (isError(e)) {
+    const m = typeof e.message === "string" ? e.message : "";
+    if (e instanceof AssertionError) return m;
+    const name = typeof e.name === "string" ? e.name : "Error";
+    let s = name === "Error" ? m : name + ": " + m;
+    if (typeof e.code === "string") s += " (" + e.code + ")";
+    return s;
+  }
+  try {
+    return "thrown: " + pr(e);
+  } catch {
+    return "thrown: a value";
+  }
+}
+
+function esc(s) {
+  return String(s).replace(/\\/g, "\\\\").replace(/\t/g, "\\t").replace(/\r/g, "\\r").replace(/\n/g, "\\n");
+}
+
+const MAX_REASON = 1000;
+
+function report(path, verdict, reason) {
+  let id = file.display + path.map(p => " > " + esc(p)).join("");
+  const n = (file.ids.get(id) || 0) + 1;
+  file.ids.set(id, n);
+  if (n > 1) id += " #" + n;
+  let r = esc(reason || "");
+  if (r.length > MAX_REASON) r = r.slice(0, MAX_REASON) + "...";
+  host.report(id + "\t" + verdict + "\t" + r);
+  file.counts[verdict]++;
+}
+
+function namesOf(node) {
+  const out = [];
+  for (let s = node; s && s.parent; s = s.parent) out.unshift(s.name);
+  return out;
+}
+
+// effective: a test's mode in its scopes (skip wins over todo), only and failing inherited
+function effective(t) {
+  let mode = t.mode, failing = t.failing, only = t.only;
+  for (let s = t.parent; s; s = s.parent) {
+    if (s.mode === "skip") mode = "skip";
+    else if (s.mode === "todo" && mode !== "skip") mode = "todo";
+    failing = failing || s.failing;
+    only = only || s.only;
+  }
+  if (file.hasOnly && !only) mode = "skip";
+  return { mode, failing };
+}
+
+function runsIn(scope) {
+  for (const c of scope.children) {
+    if (c.kind === "test" ? effective(c).mode === "run" : runsIn(c)) return true;
+  }
+  return false;
+}
+
+function allTests(scope, out = []) {
+  for (const c of scope.children) {
+    if (c.kind === "test") out.push(c);
+    else allTests(c, out);
+  }
+  return out;
+}
+
+async function runHooks(list, what) {
+  for (const h of list) await call(h.fn, [], h.timeout ?? defaultTimeout, what);
+}
+
+async function runScope(scope, failure) {
+  if (scope.error && !failure) failure = "describe callback threw: " + reasonOf(scope.error);
+  const live = !failure && runsIn(scope);
+  let afterAllNeeded = false;
+  if (live && scope.hooks.beforeAll.length) {
+    try {
+      afterAllNeeded = true;
+      await runHooks(scope.hooks.beforeAll, "beforeAll hook");
+    } catch (e) {
+      failure = "beforeAll hook failed: " + reasonOf(e);
+    }
+  } else if (live) afterAllNeeded = true;
+  for (const c of scope.children) {
+    if (c.kind === "describe") await runScope(c, failure);
+    else await runTest(c, failure);
+  }
+  if (afterAllNeeded && scope.hooks.afterAll.length) {
+    try {
+      await runHooks(scope.hooks.afterAll, "afterAll hook");
+    } catch (e) {
+      report(namesOf(scope).concat(["(afterAll)"]), "fail", reasonOf(e));
+    }
+  }
+}
+
+function eachHooks(t, kind) {
+  const chain = [];
+  for (let s = t.parent; s; s = s.parent) chain.unshift(s);
+  if (kind === "afterEach") chain.reverse();
+  const out = [];
+  for (const s of chain) {
+    const hs = s.hooks[kind];
+    if (kind === "afterEach") out.push(...hs.slice().reverse());
+    else out.push(...hs);
+  }
+  return out;
+}
+
+async function runTest(t, failure) {
+  const path = namesOf(t.parent).concat([t.name]);
+  const eff = effective(t);
+  if (eff.mode === "skip") return report(path, "skip", "");
+  if (eff.mode === "todo") return report(path, "todo", "");
+  if (failure) return report(path, "fail", failure);
+  const attempts = 1 + (t.retry || 0);
+  const runs = 1 + (t.repeats || 0);
+  let err;
+  for (let r = 0; r < runs; r++) {
+    for (let a = 0; a < attempts; a++) {
+      err = await runOnce(t, path);
+      if (err === undefined) break;
+    }
+    if (err !== undefined) break;
+  }
+  if (eff.failing) {
+    if (err === undefined) return report(path, "fail", "this test is marked as failing but it passed. Remove `.failing` if tested behavior now works");
+    return report(path, "pass", "");
+  }
+  if (err !== undefined) return report(path, "fail", reasonOf(err));
+  report(path, "pass", "");
+}
+
+// runOnce is one run of a test with its hooks: its first error, else undefined
+async function runOnce(t, path) {
+  const rec = {
+    fullName: path.join(" "), snapName: path.join(" "), assertions: 0, expectAssertions: undefined, hasAssertions: false,
+    finished: [], snapCounts: new Map(), errors: [],
+  };
+  current = rec;
+  let err;
+  const ms = t.timeout ?? defaultTimeout;
+  try {
+    await runHooks(eachHooks(t, "beforeEach"), "beforeEach hook");
+    await call(t.fn, [], ms, "this test");
+  } catch (e) {
+    err = e;
+  }
+  try {
+    await runHooks(eachHooks(t, "afterEach"), "afterEach hook");
+  } catch (e) {
+    if (err === undefined) err = e;
+  }
+  for (const f of rec.finished) {
+    try {
+      await call(f, [], ms, "onTestFinished hook");
+    } catch (e) {
+      if (err === undefined) err = e;
+    }
+  }
+  if (err === undefined && rec.errors.length) err = rec.errors[0];
+  if (err === undefined && rec.expectAssertions !== undefined && rec.assertions !== rec.expectAssertions) {
+    err = new AssertionError(msg("expect.assertions(" + rec.expectAssertions + ")", "Expected " + rec.expectAssertions + " assertion" + (rec.expectAssertions === 1 ? "" : "s") + " to be called but received " + rec.assertions + " assertion call" + (rec.assertions === 1 ? "" : "s") + "."));
+  }
+  if (err === undefined && rec.hasAssertions && rec.assertions === 0) {
+    err = new AssertionError(msg("expect.hasAssertions()", "Expected at least one assertion to be called but received none."));
+  }
+  current = null;
+  return err;
+}
+
+// ---------------------------------------------------------------------------------------------- the host's entry points
+
+let globalsInstalled = false;
+
+function installGlobals() {
+  if (globalsInstalled) return;
+  globalsInstalled = true;
+  const g = globalThis;
+  const set = (k, v) => Object.defineProperty(g, k, { value: v, writable: true, configurable: true, enumerable: false });
+  set("describe", describe);
+  set("test", test);
+  set("it", test);
+  set("xdescribe", xdescribe);
+  set("xtest", xtest);
+  set("xit", xtest);
+  set("expect", expect);
+  set("beforeAll", beforeAll);
+  set("beforeEach", beforeEach);
+  set("afterAll", afterAll);
+  set("afterEach", afterEach);
+  set("onTestFinished", onTestFinished);
+  set("jest", jest);
+  set("vi", vi);
+  set("mock", mock);
+  set("spyOn", spyOn);
+  set("expectTypeOf", expectTypeOf);
+  set("setDefaultTimeout", setDefaultTimeout);
+}
+
+host.register({
+  // beginFile(display, guest, timeout): a new file's collection begins (the report's PATH display; guest its path)
+  beginFile(display, guest, timeout) {
+    installGlobals();
+    if (typeof timeout === "number" && timeout > 0) defaultTimeout = timeout;
+    const dir = guest.slice(0, guest.lastIndexOf("/"));
+    const base = guest.slice(guest.lastIndexOf("/") + 1);
+    let snaps;
+    file = {
+      display, guest, root: newScope("", null, "run"), hasOnly: false, pending: [], ids: new Map(),
+      counts: { pass: 0, fail: 0, skip: 0, todo: 0 }, snapPath: dir + "/__snapshots__/" + base + ".snap",
+      snapshots: () => {
+        if (!snaps) {
+          const t = host.readFile(dir + "/__snapshots__/" + base + ".snap");
+          snaps = t === undefined ? new Map() : parseSnapshots(t);
+        }
+        return snaps;
+      },
+    };
+    collecting = null;
+    current = null;
+  },
+  // runFile(loadError, loaded): the file's tests run (none when its load failed); its counts
+  async runFile(loadError, loaded) {
+    if (!loaded) {
+      report(["(load)"], "fail", reasonOf(loadError));
+      for (const t of allTests(file.root)) report(namesOf(t.parent).concat([t.name]), "fail", "the file did not load: " + reasonOf(loadError));
+      return file.counts;
+    }
+    report(["(load)"], "pass", "");
+    for (const p of file.pending) await p;
+    await runScope(file.root, undefined);
+    return file.counts;
+  },
+  // uncaught(err): an error no one caught (a timer's callback, a rejection no one handled) fails the running test, else
+  // the file's line for errors between tests
+  uncaught(err) {
+    if (stopCurrent) {
+      stopCurrent(err);
+      return;
+    }
+    if (current) {
+      current.errors.push(err);
+      return;
+    }
+    if (file) report(["(unhandled error between tests)"], "fail", reasonOf(err));
+  },
+  // stall(): the event loop has nothing left to run while a callback waits: it fails
+  stall() {
+    if (stopCurrent) {
+      stopCurrent(new Error("the event loop has nothing left to run while this test waits (it can never finish)"));
+      return true;
+    }
+    return false;
+  },
+});
+
+export {
+  describe, test, test as it, xdescribe, xtest, xtest as xit, expect, beforeAll, beforeEach, afterAll, afterEach,
+  onTestFinished, mock, spyOn, jest, vi, expectTypeOf, setDefaultTimeout, setSystemTime,
+};
