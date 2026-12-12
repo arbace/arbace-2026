@@ -8,7 +8,8 @@
 //
 // The host gives one object, import.meta.values[0]: report(line) writes a line of the report, readFile(path) a guest file's
 // text (undefined when it cannot be read), register(api) takes the runner's entry points (beginFile, runFile, uncaught,
-// stall), mockModule(spec, from, factory) overrides a module for later imports and requires, promiseState(p) a promise's state
+// stall), mockModule(spec, from, factory) overrides a module (mock.module: its value), mockWaits() takes the pending factories'
+// waits, setExport(ns, name, v) sets a module namespace's export binding, promiseState(p) a promise's state
 // ("pending", "fulfilled", "rejected"), setSystemTime(ms) moves Date's clock (undefined: back to the run's clock).
 //
 // The report: a line a test, `PATH > describe > name<TAB>pass|fail|skip|todo<TAB>REASON`, a repeated name numbered in its
@@ -87,7 +88,9 @@ function pfv(v, indent, stack, min) {
   }
   if (v === null) return "null";
   if (isAsym(v)) return v.toAsymmetricMatcher(x => pfv(x, indent, stack, min), min);
-  if (typeof v === "function") return "[Function " + (v.name || "anonymous") + "]";
+  // a snapshot's function as Bun writes it ([Function: name], [Function] without a name: snapshot.test.ts's .snap); a
+  // message's as Jest prints it
+  if (typeof v === "function") return min ? "[Function " + (v.name || "anonymous") + "]" : v.name ? "[Function: " + v.name + "]" : "[Function]";
   if (stack.includes(v)) return "[Circular]";
   const inner = indent + "  ";
   const sub = x => pfv(x, inner, stack, min);
@@ -100,6 +103,15 @@ function pfv(v, indent, stack, min) {
   }
   if (tag === "WeakMap" || tag === "WeakSet" || tag === "WeakRef") return tag + " {}";
   if (tag === "Promise") return "Promise {}";
+  // a snapshot's object with a toJSON method holds toJSON's value (pretty-format's callToJSON: a Buffer as {data, type})
+  if (!min && typeof v.toJSON === "function") {
+    stack.push(v);
+    try {
+      return pfv(v.toJSON(), indent, stack, min);
+    } finally {
+      stack.pop();
+    }
+  }
   stack.push(v);
   try {
     const pre = (name, basic) => (basic ? "" : name + " ");
@@ -203,7 +215,7 @@ function equals(a, b, strict = false, testers = customTesters, aStack = [], bSta
   if (typeof a === "function" || typeof b === "function") return false;
   const ta = tagOf(a), tb = tagOf(b);
   if (ta !== tb) return false;
-  if (strict && Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
+  if (strict && Object.getPrototypeOf(a) !== Object.getPrototypeOf(b) && !bufferAndBytes(a, b)) return false;
   switch (ta) {
     case "Number": case "String": case "Boolean": case "BigInt": case "Symbol":
       if (!Object.is(a.valueOf(), b.valueOf())) return false;
@@ -232,6 +244,15 @@ function equals(a, b, strict = false, testers = customTesters, aStack = [], bSta
     aStack.pop();
     bStack.pop();
   }
+}
+
+// bufferAndBytes: a Buffer and a Uint8Array, whose prototypes alone differ (in Bun both are JSUint8Array, and toStrictEqual
+// takes them as one type: zstd.test.ts's Buffer against a Uint8Array); any other two typed arrays still differ by type
+function bufferAndBytes(a, b) {
+  const B = globalThis.Buffer;
+  if (typeof B !== "function" || !(a instanceof Uint8Array) || !(b instanceof Uint8Array)) return false;
+  const ok = p => p === Uint8Array.prototype || p === B.prototype;
+  return ok(Object.getPrototypeOf(a)) && ok(Object.getPrototypeOf(b));
 }
 
 function equalsObjects(a, b, tag, strict, testers, aStack, bStack) {
@@ -658,6 +679,7 @@ simple("toBeEmptyObject", r => isObj(r) && Object.keys(r).length === 0 && Object
 simple("toBeEmpty", r => {
   if (typeof r === "string" || r instanceof String) return String(r).length === 0;
   if (Array.isArray(r) || isTyped(r)) return r.length === 0;
+  if (typeof Blob === "function" && r instanceof Blob) return r.size === 0;
   if (isObj(r)) {
     if (typeof r.size === "number" && (tagOf(r) === "Map" || tagOf(r) === "Set")) return r.size === 0;
     if (typeof r[Symbol.iterator] === "function") {
@@ -679,7 +701,7 @@ simple("toSatisfy", (r, f) => {
   return !!f(r);
 });
 simple("toEqualIgnoringWhitespace", (r, e) => {
-  if (typeof r !== "string" || typeof e !== "string") return false;
+  if (typeof r !== "string" || typeof e !== "string") throw new TypeError("toEqualIgnoringWhitespace() requires argument to be a string");
   return r.replace(/\s/g, "") === e.replace(/\s/g, "");
 });
 
@@ -732,8 +754,11 @@ matchers.toBeCloseTo = function (received, expected, digits = 2) {
 };
 
 matchers.toBeWithin = function (received, start, end) {
-  if (typeof received !== "number") throw new AssertionError(msg(hdr("toBeWithin", this.isNot, this.promise, "start, end"), "Matcher error: received value must be a number", "", "Received: " + pr(received)));
-  const pass = received >= start && received < end;
+  if (arguments.length < 3) throw new TypeError("toBeWithin() requires 2 arguments");
+  if (typeof start !== "number") throw new TypeError("toBeWithin() requires the first argument to be a number");
+  if (typeof end !== "number") throw new TypeError("toBeWithin() requires the second argument to be a number");
+  // a received value that is not a number is not within (jest-extended's: expect({}).not.toBeWithin(0, 1) passes)
+  const pass = typeof received === "number" && received >= start && received < end;
   return { pass, message: () => msg(hdr("toBeWithin", this.isNot, this.promise, "start, end"), "Expected: " + (this.isNot ? "not " : "") + "between " + pr(start) + " and " + pr(end), "Received: " + pr(received)) };
 };
 
@@ -790,6 +815,8 @@ str("toEndWith", (r, e) => r.endsWith(e));
 str("toInclude", (r, e) => r.includes(e));
 matchers.toIncludeRepeated = function (received, expected, times) {
   if (typeof received !== "string") throw new AssertionError(msg(hdr("toIncludeRepeated", this.isNot, this.promise, "expected, times"), "Matcher error: received value must be a string", "", "Received: " + pr(received)));
+  if (typeof expected !== "string" || expected.length === 0) throw new TypeError("toIncludeRepeated() requires the first argument to be a non-empty string");
+  if (!Number.isInteger(times) || times < 0 || Object.is(times, -0)) throw new TypeError("toIncludeRepeated() requires the second argument to be a non-negative integer");
   let n = 0, i = 0;
   if (expected.length > 0) {
     while ((i = received.indexOf(expected, i)) !== -1) {
@@ -1075,13 +1102,16 @@ returnedWith("toHaveLastReturnedWith", "last");
 returnedWith("toHaveNthReturnedWith", "nth");
 
 matchers.pass = function (_r, message) {
+  if (message !== undefined && typeof message !== "string") throw new TypeError("Expected message to be a string for 'pass'.");
   return { pass: true, message: () => message || "passes by .pass() assertion" };
 };
 matchers.fail = function (_r, message) {
+  if (message !== undefined && typeof message !== "string") throw new TypeError("Expected message to be a string for 'fail'.");
   return { pass: false, message: () => message || "fails by .fail() assertion" };
 };
 
-// the snapshot matchers (snapshots read from the committed __snapshots__ files, never written: --ci's rule)
+// the snapshot matchers: the snapshots read from the file's __snapshots__ file, a new one added to it at the file's end
+// (not in CI); inline snapshots compared, never written
 matchers.toMatchSnapshot = function (received, a, b) {
   let props, hint;
   if (typeof a === "string") {
@@ -1108,13 +1138,19 @@ matchers.toMatchInlineSnapshot = function (received, a, b) {
 matchers.toThrowErrorMatchingSnapshot = function (received, hint) {
   const t = thrown(this, received, "toThrowErrorMatchingSnapshot");
   if (!t.threw) return { pass: false, message: () => msg(hdr("toThrowErrorMatchingSnapshot", false, this.promise, ""), "Received function did not throw") };
-  return snapshotCheck(messageOf(t.value), undefined, hint, "toThrowErrorMatchingSnapshot");
+  return snapshotCheck(thrownMessage(t.value), undefined, hint, "toThrowErrorMatchingSnapshot");
 };
 matchers.toThrowErrorMatchingInlineSnapshot = function (received, snap) {
   const t = thrown(this, received, "toThrowErrorMatchingInlineSnapshot");
   if (!t.threw) return { pass: false, message: () => msg(hdr("toThrowErrorMatchingInlineSnapshot", false, this.promise, ""), "Received function did not throw") };
-  return inlineCheck(messageOf(t.value), undefined, snap, "toThrowErrorMatchingInlineSnapshot");
+  return inlineCheck(thrownMessage(t.value), undefined, snap, "toThrowErrorMatchingInlineSnapshot");
 };
+
+// thrownMessage is what the error snapshots hold of a thrown value: its message property (undefined for a value that has
+// none, a number, a plain object, undefined: snapshot.test.ts's .snap)
+function thrownMessage(e) {
+  return e === null || e === undefined ? undefined : e.message;
+}
 
 // serialize is a value as a snapshot holds it, its property matchers (checked first: toMatchObject's rule) in place
 function serialize(received, props, name) {
@@ -1149,7 +1185,13 @@ function snapshotCheck(received, props, hint, name) {
   const want = snaps.get(key);
   const got = s.includes("\n") ? "\n" + s + "\n" : s;
   if (want === undefined) {
-    return { pass: false, message: () => "Snapshot " + JSON.stringify(key) + " not found in " + file.snapPath + ": snapshots are never written (--ci)" };
+    // a new snapshot: written at the file's end, except in CI (docs/test/snapshots.mdx; ci-restrictions.test.ts)
+    if (inCI()) {
+      return { pass: false, message: () => "Snapshot creation is disabled in CI environments. To override, set the environment variable CI=false.\n\nSnapshot name: " + JSON.stringify(key) + "\nReceived: " + s };
+    }
+    snaps.set(key, got);
+    file.added.set(key, got);
+    return { pass: true, message: () => "" };
   }
   const pass = want === got;
   return { pass, message: () => hdr(name, false, "", props ? "properties" : "") + "\n\n" + linesDiff(want.replace(/^\n|\n$/g, ""), s) + "\n" };
@@ -1193,13 +1235,41 @@ function stripIndent(s) {
 }
 
 function inlineCheck(received, props, snap, name) {
+  // an inline snapshot takes its number in the test's count too (snapshot.test.ts's "snapshot numbering")
+  if (current) current.snapCounts.set(current.snapName, (current.snapCounts.get(current.snapName) || 0) + 1);
   const s = serialize(received, props, name).replace(/\r\n?/g, "\n");
   if (snap === undefined) {
-    return { pass: false, message: () => hdr(name, false, "", "") + "\n\nThe inline snapshot is missing: snapshots are never written (--ci)\n" };
+    if (inCI()) {
+      return { pass: false, message: () => hdr(name, false, "", "") + "\n\nInline snapshot creation is disabled in CI environments. To override, set the environment variable CI=false.\n\nReceived: " + s + "\n" };
+    }
+    return { pass: false, message: () => hdr(name, false, "", "") + "\n\nThe inline snapshot is missing: Arbace's bun:test does not write inline snapshots (the call's position in the file is not known)\n" };
   }
   const want = stripIndent(String(snap));
   const pass = want === s || want === "\n" + s + "\n";
   return { pass, message: () => hdr(name, false, "", props ? "properties" : "") + "\n\n" + linesDiff(want, s) + "\n" };
+}
+
+// SNAP_HEADER is a snapshot file's first line, as Bun writes it
+const SNAP_HEADER = "// Bun Snapshot v1, https://bun.sh/docs/test/snapshots\n";
+
+// snapEscape is a key or a value inside a template literal of the file (a backslash, a backquote and ${ escaped)
+function snapEscape(s) {
+  return s.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${");
+}
+
+// writeSnapshots appends the file's new snapshots to its __snapshots__ file (made, with its directory, when missing); a
+// failure to write is the file's error
+async function writeSnapshots(f) {
+  try {
+    const fs = await import("node:fs");
+    const old = host.readFile(f.snapPath);
+    let text = old === undefined ? SNAP_HEADER : old.endsWith("\n") ? old : old + "\n";
+    for (const [k, v] of f.added) text += "\nexports[`" + snapEscape(k) + "`] = `" + snapEscape(v) + "`;\n";
+    fs.mkdirSync(f.snapPath.slice(0, f.snapPath.lastIndexOf("/")), { recursive: true });
+    fs.writeFileSync(f.snapPath, text);
+  } catch (e) {
+    report(["(unhandled error between tests)"], "fail", "Failed to write the snapshot file " + f.snapPath + ": " + reasonOf(e));
+  }
 }
 
 // parseSnapshots is a __snapshots__ file's exports: `exports[\`KEY\`] = \`VALUE\`;`, a backslash escaping the next character
@@ -1302,23 +1372,17 @@ function settle(received, promise, name) {
   );
 }
 
+// withNot is the matchers with a `not` that toggles them, as many times as it is read (Bun's expect().not.not)
+function withNot(received, isNot, promise, customMessage) {
+  const m = makeMatchers(received, isNot, promise, customMessage);
+  Object.defineProperty(m, "not", { get: () => withNot(received, !isNot, promise, customMessage), enumerable: false });
+  return m;
+}
+
 function expect(received, customMessage) {
-  const m = makeMatchers(received, false, "", customMessage);
-  Object.defineProperty(m, "not", { get: () => makeMatchers(received, true, "", customMessage), enumerable: false });
-  Object.defineProperty(m, "resolves", {
-    get: () => {
-      const r = makeMatchers(received, false, "resolves", customMessage);
-      Object.defineProperty(r, "not", { get: () => makeMatchers(received, true, "resolves", customMessage) });
-      return r;
-    },
-  });
-  Object.defineProperty(m, "rejects", {
-    get: () => {
-      const r = makeMatchers(received, false, "rejects", customMessage);
-      Object.defineProperty(r, "not", { get: () => makeMatchers(received, true, "rejects", customMessage) });
-      return r;
-    },
-  });
+  const m = withNot(received, false, "", customMessage);
+  Object.defineProperty(m, "resolves", { get: () => withNot(received, false, "resolves", customMessage) });
+  Object.defineProperty(m, "rejects", { get: () => withNot(received, false, "rejects", customMessage) });
   return m;
 }
 
@@ -1358,9 +1422,16 @@ expect.hasAssertions = () => {
   if (!current) throw new Error("expect.hasAssertions() must be called inside a test");
   current.hasAssertions = true;
 };
+// UnreachableError is expect.unreachable's error (Bun's name for it)
+class UnreachableError extends Error {
+  constructor(m) {
+    super(m);
+    this.name = "UnreachableError";
+  }
+}
 expect.unreachable = m => {
   if (isError(m)) throw m;
-  throw new AssertionError(m === undefined ? "reached unreachable code" : String(m));
+  throw new UnreachableError(m === undefined ? "reached unreachable code" : String(m));
 };
 expect.getState = () => ({ assertionCalls: assertionCount, currentTestName: current ? current.fullName : undefined, expand: false, testPath: file ? file.guest : undefined });
 expect.setState = () => {};
@@ -1496,6 +1567,11 @@ function spyOn(obj, key) {
   } : () => original);
   if (typeof original === "function" && original.name) Object.defineProperty(f, "name", { value: original.name, configurable: true });
   const ownDesc = Object.getOwnPropertyDescriptor(obj, key);
+  // a module namespace's export: its live binding set, as Bun's spyOn does (the module's importers see the spy)
+  if (tagOf(obj) === "Module" && ownDesc && host.setExport(obj, key, f)) {
+    f.__arbaceState.restore = () => host.setExport(obj, key, original);
+    return f;
+  }
   Object.defineProperty(obj, key, { value: f, writable: true, configurable: true, enumerable: ownDesc ? ownDesc.enumerable : true });
   f.__arbaceState.restore = () => {
     if (ownDesc) Object.defineProperty(obj, key, ownDesc);
@@ -1504,10 +1580,12 @@ function spyOn(obj, key) {
   return f;
 }
 
+// mock.module(spec, factory): undefined, or a promise when the factory's promise is still pending and the module is loaded
+// (docs/test/mocks.mdx); the arguments checked before anything is resolved
 mock.module = (spec, factory) => {
-  if (typeof spec !== "string") throw new TypeError("mock.module(path, factory): path must be a string");
-  if (typeof factory !== "function") throw new TypeError("mock.module(path, factory): factory must be a function");
-  host.mockModule(spec, file ? file.guest : "/", factory);
+  if (typeof spec !== "string") throw new TypeError("mock(module, fn) requires a module name string");
+  if (typeof factory !== "function") throw new TypeError("mock(module, fn) requires a function");
+  return host.mockModule(spec, file ? file.guest : "/", factory);
 };
 mock.restore = () => {
   for (const f of allMocks) {
@@ -1801,7 +1879,19 @@ function labelOf(l) {
 }
 
 // modifiers: { mode: "run"|"skip"|"todo", only, failing }
+// inCI: Bun's CI environment (docs/test/runtime-behavior.mdx's detection; ci-restrictions.test.ts): CI or GITHUB_ACTIONS set to
+// a value other than "false" or "0", and CI not set to "false" (the override)
+function inCI() {
+  const env = (globalThis.process && globalThis.process.env) || {};
+  const on = v => typeof v === "string" && v !== "" && v !== "false" && v !== "0";
+  if (env.CI === "false" || env.CI === "0") return false;
+  return on(env.CI) || on(env.GITHUB_ACTIONS);
+}
+
+const ONLY_IN_CI = ".only is disabled in CI environments to prevent accidentally skipping tests. To override, set the environment variable CI=false.";
+
 function addTest(mods, label, a, b) {
+  if (mods.only && inCI()) throw new Error(ONLY_IN_CI);
   if (current && !collecting) throw new Error("Cannot call test() inside a test. Call it outside the test instead.");
   if (!file) throw new Error("bun:test: test() called outside a test file's run");
   let fn = a, opts = b;
@@ -1834,6 +1924,7 @@ function addDescribe(mods, label, fn) {
     label = fn.name;
   }
   if (!file) throw new Error("bun:test: describe() called outside a test file's run");
+  if (mods.only && inCI()) throw new Error(ONLY_IN_CI);
   if (current && !collecting) throw new Error("Cannot call describe() inside a test. Call it outside the test instead.");
   const parent = collecting || file.root;
   const s = newScope(labelOf(label), parent, mods.mode);
@@ -2015,7 +2106,10 @@ class TimeoutError extends Error {
   }
 }
 
-let stopCurrent = null; // fails the running callback (an uncaught error, a stall)
+// the running callbacks' stops (an uncaught error, a stall): one at a time but for test.concurrent's groups; stopCurrent the
+// latest's
+const stoppers = [];
+let stopCurrent = null;
 
 // the zombie process killer (Bun's docs, docs/test, "Zombie process killer"; JS11.4d): the processes a test or hook spawned with
 // Bun.spawn and left running when it times out are killed, so they do not run on beside the tests after it
@@ -2047,7 +2141,7 @@ function killSpawned(list) {
 
 // call runs fn (a test body or a hook) to its end: its returned promise, or its done callback when it takes one; bounded
 // by the timeout on the layer's clock (0 or Infinity: none); an error uncaught meanwhile fails it
-function call(fn, args, ms, what) {
+function call(fn, args, ms, what, park) {
   return new Promise((resolve, reject) => {
     let timer;
     let settled = false;
@@ -2057,13 +2151,17 @@ function call(fn, args, ms, what) {
       if (settled) return;
       settled = true;
       if (timer !== undefined) runnerClearTimeout(timer);
-      stopCurrent = null;
+      const i = stoppers.indexOf(stop);
+      if (i >= 0) stoppers.splice(i, 1);
+      stopCurrent = stoppers.length ? stoppers[stoppers.length - 1] : null;
       if (spawnedNow === spawned) spawnedNow = null;
       if (err instanceof TimeoutError) killSpawned(spawned);
       if (failed) reject(err);
       else resolve();
     };
-    stopCurrent = e => finish(e, true);
+    const stop = e => finish(e, true);
+    stoppers.push(stop);
+    stopCurrent = stop;
     if (ms > 0 && ms !== Infinity) timer = runnerSetTimeout(() => finish(new TimeoutError(ms, what), true), ms);
     try {
       if (fn.length > args.length) {
@@ -2072,9 +2170,11 @@ function call(fn, args, ms, what) {
           else finish(undefined, false);
         };
         const r = fn(...args, done);
+        if (park && !settled) park();
         if (isPromiseLike(r)) Promise.resolve(r).then(undefined, e => finish(e, true));
       } else {
         const r = fn(...args);
+        if (park && isPromiseLike(r) && !(r instanceof Promise && host.promiseState(r) !== "pending")) park();
         if (isPromiseLike(r)) Promise.resolve(r).then(() => finish(undefined, false), e => finish(e === undefined ? new Error("Promise rejected with undefined") : e, true));
         else finish(undefined, false);
       }
@@ -2084,7 +2184,21 @@ function call(fn, args, ms, what) {
   });
 }
 
+// reasonOf: an error's line in the report; an error whose properties throw as they are read is reported by what can be read
+// (Bun prints what it can and goes on: failure-skip.test.ts)
 function reasonOf(e) {
+  try {
+    return reasonOf1(e);
+  } catch {
+    let name = "Error";
+    try {
+      if (typeof e.name === "string") name = e.name;
+    } catch {}
+    return name + ": (its message threw while it was read)";
+  }
+}
+
+function reasonOf1(e) {
   if (isError(e)) {
     const m = typeof e.message === "string" ? e.message : "";
     if (e instanceof AssertionError) return m;
@@ -2093,6 +2207,8 @@ function reasonOf(e) {
     if (typeof e.code === "string") s += " (" + e.code + ")";
     return s;
   }
+  // a thrown string is printed as itself, as Bun prints it (test-test.test.ts: "error: ##123##")
+  if (typeof e === "string") return e;
   try {
     return "thrown: " + pr(e);
   } catch {
@@ -2136,6 +2252,10 @@ function effective(t) {
   return { mode, failing };
 }
 
+function hasTests(scope) {
+  return scope.children.some(c => c.kind === "test" || hasTests(c));
+}
+
 function runsIn(scope) {
   for (const c of scope.children) {
     if (c.kind === "test" ? effective(c).mode === "run" : runsIn(c)) return true;
@@ -2151,13 +2271,15 @@ function allTests(scope, out = []) {
   return out;
 }
 
-async function runHooks(list, what) {
-  for (const h of list) await call(h.fn, [], h.timeout ?? defaultTimeout, what);
+async function runHooks(list, what, park) {
+  for (const h of list) await call(h.fn, [], h.timeout ?? defaultTimeout, what, park);
 }
 
 async function runScope(scope, failure) {
   if (scope.error && !failure) failure = "describe callback threw: " + reasonOf(scope.error);
-  const live = !failure && runsIn(scope);
+  // a scope with no test at all still runs its beforeAll and afterAll hooks (test-test.test.ts's "should run beforeAll() &
+  // afterAll() even without tests"); one whose tests are all skipped does not
+  const live = !failure && (runsIn(scope) || (!hasTests(scope) && !file.hasOnly));
   let afterAllNeeded = false;
   if (live && scope.hooks.beforeAll.length) {
     try {
@@ -2167,9 +2289,16 @@ async function runScope(scope, failure) {
       failure = "beforeAll hook failed: " + reasonOf(e);
     }
   } else if (live) afterAllNeeded = true;
-  for (const c of scope.children) {
+  const kids = scope.children;
+  for (let i = 0; i < kids.length; i++) {
+    const c = kids[i];
     if (c.kind === "describe") await runScope(c, failure);
-    else await runTest(c, failure);
+    else if (isConcurrent(c) && i + 1 < kids.length && kids[i + 1].kind === "test" && isConcurrent(kids[i + 1])) {
+      let j = i;
+      while (j < kids.length && kids[j].kind === "test" && isConcurrent(kids[j])) j++;
+      await runConcurrent(kids.slice(i, j), failure);
+      i = j - 1;
+    } else await runTest(c, failure);
   }
   if (afterAllNeeded && scope.hooks.afterAll.length) {
     try {
@@ -2187,54 +2316,94 @@ function eachHooks(t, kind) {
   const out = [];
   for (const s of chain) {
     const hs = s.hooks[kind];
-    if (kind === "afterEach") out.push(...hs.slice().reverse());
-    else out.push(...hs);
+    // Bun's order (docs/test/lifecycle.mdx, failure-skip.test.ts): a scope's hooks in the order registered, afterEach's
+    // scopes from the innermost out
+    out.push(...hs);
   }
   return out;
 }
 
-async function runTest(t, failure) {
+async function runTest(t, failure, emit = report, park) {
   const path = namesOf(t.parent).concat([t.name]);
   const eff = effective(t);
-  if (eff.mode === "skip") return report(path, "skip", "");
-  if (eff.mode === "todo") return report(path, "todo", "");
-  if (failure) return report(path, "fail", failure);
+  if (eff.mode === "skip") return emit(path, "skip", "");
+  if (eff.mode === "todo") return emit(path, "todo", "");
+  if (failure) return emit(path, "fail", failure);
   const attempts = 1 + (t.retry || 0);
   const runs = 1 + (t.repeats || 0);
   let err;
   for (let r = 0; r < runs; r++) {
     for (let a = 0; a < attempts; a++) {
-      err = await runOnce(t, path);
+      err = await runOnce(t, path, park);
       if (err === undefined) break;
     }
     if (err !== undefined) break;
   }
   if (eff.failing) {
-    if (err === undefined) return report(path, "fail", "this test is marked as failing but it passed. Remove `.failing` if tested behavior now works");
-    return report(path, "pass", "");
+    if (err === undefined) return emit(path, "fail", "this test is marked as failing but it passed. Remove `.failing` if tested behavior now works");
+    return emit(path, "pass", "");
   }
-  if (err !== undefined) return report(path, "fail", reasonOf(err));
-  report(path, "pass", "");
+  if (err !== undefined) return emit(path, "fail", reasonOf(err));
+  emit(path, "pass", "");
+}
+
+// running: the tests running, test.concurrent's groups more than one; current is the latest begun of those that run (an
+// approximation: an await's continuation does not carry its test, so a concurrent test's expect after an await may count
+// toward another's assertions)
+const running = [];
+
+// MAX_CONCURRENCY: how many of a group of concurrent tests run at once, Bun's default (docs/test/index.mdx's
+// --max-concurrency, "The default value is 20")
+const MAX_CONCURRENCY = 20;
+
+// runConcurrent runs a group of consecutive concurrent tests at once (docs/test/index.mdx's test.concurrent: they run in
+// parallel with each other, a plain test after them alone), at most MAX_CONCURRENCY at a time: each begins once the one
+// before it waits (a hook or its body returned a pending promise or took a done callback) or ended, so that synchronous ones
+// run one after another, hooks and all (concurrent_immediate.test.ts); their rows reported in the order declared once the
+// group ends
+async function runConcurrent(group, failure) {
+  const out = group.map(() => []);
+  const active = new Set();
+  const all = [];
+  for (let i = 0; i < group.length; i++) {
+    while (active.size >= MAX_CONCURRENCY) await Promise.race(active);
+    let parked;
+    const waits = new Promise(r => (parked = r));
+    let once = false;
+    const park = () => {
+      if (!once) {
+        once = true;
+        parked();
+      }
+    };
+    const done = runTest(group[i], failure, (...a) => out[i].push(a), park).finally(() => active.delete(done));
+    active.add(done);
+    all.push(done);
+    await Promise.race([waits, done]);
+  }
+  await Promise.all(all);
+  for (const rows of out) for (const a of rows) report(...a);
 }
 
 // runOnce is one run of a test with its hooks: its first error, else undefined
-// isConcurrent: the test or its nearest scope that says so is concurrent (run in order all the same, on one agent)
+// isConcurrent: the test or its nearest scope that says so is concurrent
 function isConcurrent(t) {
   for (let n = t; n; n = n.parent) if (n.concurrent !== undefined) return n.concurrent;
   return false;
 }
 
-async function runOnce(t, path) {
+async function runOnce(t, path, park) {
   const rec = {
     fullName: path.join(" "), snapName: path.join(" "), assertions: 0, expectAssertions: undefined, hasAssertions: false,
     finished: [], afterBody: [], snapCounts: new Map(), errors: [], concurrent: isConcurrent(t),
   };
   current = rec;
+  running.push(rec);
   let err;
   const ms = t.timeout ?? defaultTimeout;
   try {
-    await runHooks(eachHooks(t, "beforeEach"), "beforeEach hook");
-    await call(t.fn, [], ms, "this test");
+    await runHooks(eachHooks(t, "beforeEach"), "beforeEach hook", park);
+    await call(t.fn, [], ms, "this test", park);
   } catch (e) {
     err = e;
   }
@@ -2246,7 +2415,7 @@ async function runOnce(t, path) {
     }
   }
   try {
-    await runHooks(eachHooks(t, "afterEach"), "afterEach hook");
+    await runHooks(eachHooks(t, "afterEach"), "afterEach hook", park);
   } catch (e) {
     if (err === undefined) err = e;
   }
@@ -2264,7 +2433,8 @@ async function runOnce(t, path) {
   if (err === undefined && rec.hasAssertions && rec.assertions === 0) {
     err = new AssertionError(msg("expect.hasAssertions()", "Expected at least one assertion to be called but received none."));
   }
-  current = null;
+  running.splice(running.indexOf(rec), 1);
+  current = running.length ? running[running.length - 1] : null;
   return err;
 }
 
@@ -2298,16 +2468,21 @@ function installGlobals() {
 }
 
 host.register({
+  // deepMatch(subset, value): Bun.deepMatch, toMatchObject's rule (the value holds every key of the subset, equal by it)
+  deepMatch(subset, value) {
+    return subsetEquals(value, subset);
+  },
   // beginFile(display, guest, timeout): a new file's collection begins (the report's PATH display; guest its path)
   beginFile(display, guest, timeout) {
     installGlobals();
+    host.mockWaits(); // a previous file's tests' pending mock.module calls hold up no later file
     if (typeof timeout === "number" && timeout > 0) defaultTimeout = timeout;
     const dir = guest.slice(0, guest.lastIndexOf("/"));
     const base = guest.slice(guest.lastIndexOf("/") + 1);
     let snaps;
     file = {
       display, guest, root: newScope("", null, "run"), hasOnly: false, pending: [], ids: new Map(),
-      counts: { pass: 0, fail: 0, skip: 0, todo: 0 }, snapPath: dir + "/__snapshots__/" + base + ".snap",
+      counts: { pass: 0, fail: 0, skip: 0, todo: 0 }, snapPath: dir + "/__snapshots__/" + base + ".snap", added: new Map(),
       snapshots: () => {
         if (!snaps) {
           const t = host.readFile(dir + "/__snapshots__/" + base + ".snap");
@@ -2328,7 +2503,11 @@ host.register({
     }
     report(["(load)"], "pass", "");
     for (const p of file.pending) await p;
+    // the file's top-level mock.module calls whose factories are pending: its tests start once each has patched, failed or
+    // been replaced (docs/test/mocks.mdx)
+    for (const p of host.mockWaits()) await p;
     await runScope(file.root, undefined);
+    if (file.added.size) await writeSnapshots(file);
     return file.counts;
   },
   // uncaught(err): an error no one caught (a timer's callback, a rejection no one handled) fails the running test, else
@@ -2346,8 +2525,8 @@ host.register({
   },
   // stall(): the event loop has nothing left to run while a callback waits: it fails
   stall() {
-    if (stopCurrent) {
-      stopCurrent(new Error("the event loop has nothing left to run while this test waits (it can never finish)"));
+    if (stoppers.length) {
+      for (const stop of stoppers.slice()) stop(new Error("the event loop has nothing left to run while this test waits (it can never finish)"));
       return true;
     }
     return false;

@@ -29,11 +29,11 @@ failures.test.ts > failures > toHaveLength	fail	expect(received).toHaveLength(ex
 failures.test.ts > failures > toMatch	fail	expect(received).toMatch(expected)\n\nExpected pattern: /z/\nReceived string: "abc"\n
 failures.test.ts > failures > an Error thrown	fail	plain error
 failures.test.ts > failures > a TypeError thrown	fail	TypeError: Cannot read properties of null (reading 'x')
-failures.test.ts > failures > a value thrown	fail	thrown: "a string"
+failures.test.ts > failures > a value thrown	fail	a string
 failures.test.ts > failures > assertions counted	fail	expect.assertions(2)\n\nExpected 2 assertions to be called but received 1 assertion call.\n
 failures.test.ts > failures > hasAssertions	fail	expect.hasAssertions()\n\nExpected at least one assertion to be called but received none.\n
 failures.test.ts > failures > resolves on a rejection	fail	expect(received).resolves.toBe(expected)\n\nReceived promise rejected instead of resolved\nRejected to value: [Error: r]\n
-failures.test.ts > failures > a missing snapshot	fail	Snapshot "failures a missing snapshot 1" not found in /app/__snapshots__/failures.test.ts.snap: snapshots are never written (--ci)
+failures.test.ts > failures > a missing snapshot	fail	Snapshot creation is disabled in CI environments. To override, set the environment variable CI=false.\n\nSnapshot name: "failures a missing snapshot 1"\nReceived: 1
 failures.test.ts > failures > an inline snapshot that differs	fail	expect(received).toMatchInlineSnapshot()\n\n- 1\n+ 2\n\n- Expected  - 1\n+ Received  + 1\n
 failures.test.ts > failures > a failing test that passes	fail	this test is marked as failing but it passed. Remove `.failing` if tested behavior now works
 hooks.test.ts > (load)	pass	
@@ -49,6 +49,8 @@ matchers.test.ts > (load)	pass
 matchers.test.ts > equality > toBe	pass	
 matchers.test.ts > equality > toEqual	pass	
 matchers.test.ts > equality > toStrictEqual	pass	
+matchers.test.ts > equality > toStrictEqual: typed arrays	pass	
+matchers.test.ts > equality > jest-extended's argument checks and Bun's not.not (JS11.4)	pass	
 matchers.test.ts > equality > toMatchObject	pass	
 matchers.test.ts > values > truthiness and kinds	pass	
 matchers.test.ts > values > comparisons	pass	
@@ -71,7 +73,7 @@ mocks.test.ts > mock > spyOn	pass
 mocks.test.ts > mock > the not-called message	pass	
 mocks.test.ts > mock.module > a module replaced before its import	pass	
 mocks.test.ts > mock.module > a module that does not exist	pass	
-mocks.test.ts > mock.module > the static import still the real one	pass	
+mocks.test.ts > mock.module > the static import updated too (live bindings, docs/test/mocks.mdx)	pass	
 modifiers.test.ts > (load)	pass	
 modifiers.test.ts > plain	pass	
 modifiers.test.ts > it is test	pass	
@@ -111,3 +113,23 @@ snapshots.test.ts > snapshots > thrown errors	pass
 snapshots.test.ts > snapshots > inline	pass	
 toplevel.test.ts > (load)	fail	top level broke
 toplevel.test.ts > declared before the throw	fail	the file did not load: top level broke
+modmock.test.ts > (load)	pass	
+modmock.test.ts > mock.module > an imported binding is updated in place	pass	
+modmock.test.ts > mock.module > a pending factory updates the module once it settles	pass	
+modmock.test.ts > mock.module > a factory whose value is not an object	pass	
+modmock.test.ts > mock.module > the arguments	pass	
+modmock.test.ts > mock.module > a module not loaded yet is mocked when imported	pass	
+modmock.test.ts > spyOn a namespace > the module's importers see the spy, restored by mock.restore	pass	
+hooks.test.ts > a scope's afterEach hooks in the order registered (JS11.4: Bun's, failure-skip.test.ts) > inner > runs	pass	
+hooks.test.ts > a scope's afterEach hooks in the order registered (JS11.4: Bun's, failure-skip.test.ts) > their order	pass	
+hooks.test.ts > an error whose message throws as it is read > fails	fail	Error: (its message threw while it was read)
+hooks.test.ts > an error whose message throws as it is read > the next test still runs	pass	
+modifiers.test.ts > .only refused in CI (JS11.4: Bun's, ci-restrictions.test.ts)	pass	
+hooks.test.ts > its beforeAll and afterAll ran, no beforeEach	pass	
+concurrent.test.ts > (load)	pass	
+concurrent.test.ts > two concurrent tests that wait a second each > start	pass	
+concurrent.test.ts > two concurrent tests that wait a second each > the slower, first	pass	
+concurrent.test.ts > two concurrent tests that wait a second each > the faster, second	pass	
+concurrent.test.ts > two concurrent tests that wait a second each > take about a second together, not two	pass	
+concurrent.test.ts > a concurrent test that fails > fails after a wait	fail	late
+concurrent.test.ts > a concurrent test that fails > passes beside it	pass	

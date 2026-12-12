@@ -27,6 +27,12 @@ _control/test-snapshot-one-byte	replace-text	__snapshots__/snapshots.test.ts.sna
 _control/test-failing-that-passes	replace-text	modifiers.test.ts	() => { expect(1).toBe(2); }	() => { expect(1).toBe(1); }	modifiers.test.ts > failing that fails passes
 _control/test-other-report	other-report	failures.test.ts > failures > toBe	failures.test.ts > failures > toHaveLength
 _check/test-self	self	failures.test.ts > failures > toBe
+_control/test-concurrent-as-serial	replace-text	concurrent.test.ts	test.concurrent("the slower, first"	test("the slower, first"	concurrent.test.ts > two concurrent tests that wait a second each > take about a second together, not two
+_control/test-empty-scope-hooks-skipped	replace-text	hooks.test.ts	expect(emptyLog).toEqual(["beforeAll", "afterAll"]);	expect(emptyLog).toEqual([]);	hooks.test.ts > its beforeAll and afterAll ran, no beforeEach
+_control/test-only-in-ci-allowed	replace-text	modifiers.test.ts	process.env.CI = "true";	process.env.CI = "false";	modifiers.test.ts > .only refused in CI (JS11.4: Bun's, ci-restrictions.test.ts)
+_control/test-aftereach-reversed	replace-text	hooks.test.ts	["inner afterEach 1", "inner afterEach 2", "afterEach 1", "afterEach 2"]	["inner afterEach 2", "inner afterEach 1", "afterEach 2", "afterEach 1"]	hooks.test.ts > a scope's afterEach hooks in the order registered (JS11.4: Bun's, failure-skip.test.ts) > their order
+_control/test-strict-int8-as-uint8	replace-text	matchers.test.ts	expect(new Uint8Array([1, 2])).not.toStrictEqual(new Int8Array([1, 2]));	expect(new Uint8Array([1, 2])).toStrictEqual(new Int8Array([1, 2]));	matchers.test.ts > equality > toStrictEqual: typed arrays
+_control/test-mock-module-adds-export	replace-text	modmock.test.ts	expect("extra" in live).toBe(false);	expect("extra" in live).toBe(true);	modmock.test.ts > mock.module > an imported binding is updated in place
 # JS10.8 (bun:sqlite): `sqlite-fault NAME`: the sqlite sample run with the glue's deliberate error NAME (JSI_BUN_SQLITE_FAULT:
 # get-last, a get that returns the last row; safe-ignored, safeIntegers ignored): must fail; `sqlite-self`: the sample as it
 # is, its scratch mount made as the rows' are.
