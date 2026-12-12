@@ -2623,7 +2623,8 @@ each a fraction of that), its runs about 17 s of CPU: about one minute cold and 
   at JS11 with the Bun layer. *Recommended: (b)*: the AOT pipeline's user-facing end without a key move; the mixed programs wait
   for a window as every runtime change does. Blocks JS9.5.
 - **JSS62 The AOT check in the gate** (JS12's fragment, §14.7). (a) The whole record nightly in the crop's chain (10-12 minutes by
-  shape on 4 cores, estimated; by shards 50, measured at JS9.3; 12.5 GiB, §14.5), the essential subset in the crops tier; (b) GT8.4's rotation, a seventh a night (2-4 minutes), the
+  shape on 4 cores, estimated; by shards 50, measured at JS9.3; 12.5 GiB, §14.5), the essential subset in the crops tier; (b)
+  GT8.4's rotation, a seventh a night (2-4 minutes), the
   whole weekly; (c) weekly only. *Recommended: (a)* if JSS59 (a), else (b): a JavaScript crop share (JSS25 (a), about 35 minutes
   nightly) holds eval's 8-9 minutes and AOT's 10-12 whole. Blocks nothing before JS12.
 
@@ -2657,7 +2658,8 @@ rounded up to the next half GiB with at least 10% above it:
 The nightly chain `js-full`, one after another: about 19 minutes today on 4 cores (263 + 115 + 468 + 195 + 71 s), with `jsi-aot`
 about 29-31 minutes by shape (JSS62 (a)), within the crop share JSS25 (a) gives (about 35 minutes nightly); on 8 cores about
 half. By shards (JS9.3, measured) `jsi-aot` alone is 50 minutes: the chain about 69, past the share, so a whole nightly AOT
-record waits for the build by shape (JSS59 (a)), else GT8.4's rotation (JSS62 (b)). The records are host-free already (IDs and outcomes, no path: `check-eval.edn`'s rows, `check-lower.edn`'s census); the
+record waits for the build by shape (JSS59 (a)), else GT8.4's rotation (JSS62 (b)). The records are host-free already (IDs and
+outcomes, no path: `check-eval.edn`'s rows, `check-lower.edn`'s census); the
 AOT record keeps them so (the programs' paths never enter a row). The four facts crops-score calls "unverified" (read, eval,
 print, judge) become verified when their stages' `:steps` name `js-essential`, `js-read`, `jsi-check` and `jsi-selfcheck`, and
 the AOT stage's `jsi-aot`.
