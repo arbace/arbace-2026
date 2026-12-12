@@ -30,8 +30,15 @@ bun_key() {
   local goroot; goroot=$(jscorp_goroot)
   { (cd "$root" && find go/arbace/js.ae go/arbace/js go/arbace/jsi/bun.ae go/arbace/jsi/bun -type f \
        -not -path "go/arbace/js/page/wasm*" | LC_ALL=C sort | xargs sha256sum)
+    (cd "$root" && find $bun_sqlite_links -type f | LC_ALL=C sort | xargs sha256sum)
     head -1 "$goroot/VERSION"; } | sha256sum | cut -c1-64
 }
+
+# bun_sqlite_links (JS10.8): what bun:sqlite's glue (go/arbace/js/bun/sqlite) links beside js's: ci's back end, crt and
+# arbace/clib with SQLite's node program (arbace/clib/sqlite, shared with pyi), paths under the root; in the driver's key
+# and print, never in jsi's own
+bun_sqlite_links="go/arbace/ci.ae go/arbace/ci go/arbace/crt.ae go/arbace/crt go/arbace/clib.ae go/arbace/clib/clib.ae
+  go/arbace/clib/clib_test.ae go/arbace/clib/sqlite.ae go/arbace/clib/sqlite"
 
 # bun_build: the driver built when its key changed ($JSI_BUN_EXE: that executable instead); prints nothing
 bun_build() {
@@ -45,6 +52,8 @@ bun_build() {
   cp -rs "$root/go/arbace/js" "$src/go/arbace/"
   rm -rf "$src/go/arbace/js/page/wasm" "$src/go/arbace/js/page/wasm.ae"
   ln -s "$root/go/arbace/jsi/bun.ae" "$root/go/arbace/jsi/bun" "$src/go/arbace/jsi/"
+  local f; mkdir -p "$src/go/arbace/clib"
+  for f in $bun_sqlite_links; do ln -s "$root/$f" "$src/$(dirname "$f")/"; done
   ARBACE_PRINT_GOMEMLIMIT=${ARBACE_PRINT_GOMEMLIMIT:-1500MiB} "$root/bin/build-go" --print-only --module arbace --work "$out" "$src" >&2
   (cd "$out/mod" && export GOROOT="$goroot" GOTOOLCHAIN=local GOFLAGS= GOWORK=off GO111MODULE=on GOPROXY=off CGO_ENABLED=0 \
      GOCACHE="${JSI_BUN_GOCACHE:-${GOCACHE:-$bun_dir/gocache}}" GOMAXPROCS=${GOMAXPROCS:-4} &&
@@ -82,11 +91,22 @@ bun_row() {
   printf '%s\tpass\t\n' "$id"
 }
 
+# bun_sqlite_row ID DIR (JS10.8): a bun:sqlite sample (test/js/bun-sqlite/NAME, rows sqlite/NAME) run by bun_row from a copy
+# whose args have @scratch, a fresh empty directory of the run's (its writable mount), put in; judged by DIR's statement
+bun_sqlite_row() {
+  local id=$1 d=$2 cp sc
+  cp=$work/copies/$(echo "$id" | tr / _); sc=$work/scratch/$(echo "$id" | tr / _)
+  rm -rf "$cp" "$sc"; mkdir -p "$(dirname "$cp")" "$sc"; cp -r "$d" "$cp"
+  sed -i "s|@scratch|$sc|g" "$cp/args"
+  bun_row "$id" "$cp" "$d"
+}
+
 # bun_subject ID: a row's directory
 bun_subject() {
   case $1 in
     app/*) echo "$root/test/js/bun-apps/${1#app/}" ;;
     own/*) echo "$root/test/js/own/${1#own/}" ;;
+    sqlite/*) echo "$root/test/js/bun-sqlite/${1#sqlite/}" ;;
   esac
 }
 
@@ -120,6 +140,9 @@ bun_check() {
   for d in "$root"/test/js/own/bun-*/; do
     n=$(basename "$d"); bun_row "own/$n" "${d%/}" >> "$work/rows.tsv"
   done
+  for d in "$root"/test/js/bun-sqlite/*/; do
+    n=$(basename "$d"); bun_sqlite_row "sqlite/$n" "${d%/}" >> "$work/rows.tsv"
+  done
   # the controls (each run under its own ID, judged by the rows' judge against its subject's statement): swap-condition FILE A
   # B (a copy of the sample whose FILE, a package.json, has the targets of its first conditions A and B swapped: the other
   # file loads), mount-parent (the sample with its own directory mounted at / beside its mounts: what the sandbox refuses is
@@ -137,6 +160,8 @@ bun_check() {
         v=$(bun_row "$cid" "$cp" "$sd") ;;
       mount-parent) v=$(bun_row "$cid" "$sd" "$sd" --cwd /app --mount "/=$sd") ;;
       self) v=$(bun_row "$cid" "$sd") ;;
+      sqlite-self) v=$(bun_sqlite_row "$cid" "$sd") ;;
+      sqlite-fault) v=$(JSI_BUN_SQLITE_FAULT=$a bun_sqlite_row "$cid" "$sd") ;;
       *) printf '%s\tBROKEN\tunknown mode %s\n' "$cid" "$mode" >> "$work/controls.tsv"; continue ;;
     esac
     bun_control "$cid" "$v" >> "$work/controls.tsv"
