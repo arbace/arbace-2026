@@ -1,6 +1,8 @@
 # bin/repr-js build|read|print|strip (doc/js/SPEC.md §4, §7, §9; JS1, JS2, queue 658): one file at a time. Sourced by bin/repr-js with its
 # variables (root, main) and the verb's arguments; corpora.bash and build.bash sourced first.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 read_usage() {
   cat >&2 <<'USAGE'
 bin/repr-js build               jsi built from its forms (.tmp/repr-js/jsi/jsi, kept by the forms' key); prints its path

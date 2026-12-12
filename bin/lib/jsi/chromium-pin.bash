@@ -21,6 +21,8 @@
 #   chromium_pin_take       the tree from the store's apks (bin/jsi chromium take); chromium_pin_fetch downloads them first (the main
 #                           checkout only)
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 . "$root/bin/lib/crops/apk-pin.bash"
 chromium_pin_file=${ARBACE_CHROMIUM_PIN:-$root/tools/js/chromium-apks.sha256}
 chromium_pin_absent=chromium-not-at-the-pin

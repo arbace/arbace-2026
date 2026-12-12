@@ -27,6 +27,8 @@
 # results.edn, census.edn.
 # Memory: bin/js page under 1 GB a build; jsi page tens of MB, under ulimit -v 4 GiB; the judge one stage-0 process.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 jsi_page_usage() { sed -n '6,25p' "$root/bin/lib/jsi/page.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # jsi_page_build APP-DIR OUT: the app's page (bin/js page), quietly

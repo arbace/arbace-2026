@@ -42,6 +42,8 @@
 # .tmp/jsi/bun/{print,print-root,bun,key}. Memory: the print about 1 GB, go build about 1 GB, one at a time; a run under
 # ulimit -v 4 GiB.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 bun_dir=$root/.tmp/jsi/bun
 
 bun_exe() { echo "${JSI_BUN_EXE:-$bun_dir/bun}"; }

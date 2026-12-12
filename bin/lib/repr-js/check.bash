@@ -6,6 +6,8 @@
 # results.tsv; the dumps and prints are removed at the end unless --keep. The cases are split into JOBS shards (default 4):
 # jsi's dumps, then the two passes, one stage-0 process a shard at a time each (each well under 3 GiB), then the judgment.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 check_usage() {
   cat >&2 <<'USAGE'
 bin/repr-js check [CORPUS...] [--record] [--jobs N] [--keep] [--work DIR]

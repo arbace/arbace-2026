@@ -29,6 +29,8 @@
 # JSI_AOT_P packages at once (default 4), each of at most 12,000 emitted ops (about 1.2 GB) or one large shape alone; each run
 # under ulimit -v 4 GiB. Out of every key: bin/lib/jsi/ is the crop's script library.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 jsi_aot_usage() { sed -n '6,23p' "$root/bin/lib/jsi/aot.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 declare -F jscorp_root >/dev/null || . "$root/bin/lib/repr-js/corpora.bash"

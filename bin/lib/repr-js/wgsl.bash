@@ -9,6 +9,8 @@
 # to test/js/wgsl-results.edn (--record: written) with the known rejections of test/js/wgsl-known.edn. Work in
 # .tmp/repr-js/wgsl-check (--work DIR). Memory: jsi a few MB, the stage-0 process under 1 GB.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 wgsl_usage() {
   cat >&2 <<'USAGE'
 bin/repr-js check wgsl [--record] [--work DIR]

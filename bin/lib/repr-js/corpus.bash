@@ -1,5 +1,7 @@
 # bin/repr-js corpus ...: JS0's verbs (doc/js/JS-SURVEY.md §8; test/js/corpora.edn), sourced by bin/repr-js with its variables
 # (root, main) and the verb's arguments. Not run on its own.
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 . "$root/bin/lib/repr-js/corpora.bash"
 
 corpus_usage() {

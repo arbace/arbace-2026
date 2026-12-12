@@ -22,6 +22,8 @@
 # verified in the store (bin/repr-js corpus check webgpu-samples npm-dat.gui npm-wgpu-matrix npm-teapot npm-stats.js).
 # Memory: bin/js page under 1 GB a build; jsi page under ulimit -v 4 GiB; the judge one stage-0 process.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 jsi_samples_check() {
   local record=check work=$root/.tmp/jsi/page/samples only="" tree nm frames id subj mode arg st names=() fr=()
   local list=test/js/web/samples.edn controls=$root/test/js/controls-samples.txt

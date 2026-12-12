@@ -9,6 +9,8 @@
 #
 # Memory: the print about 1 GB, go build about 1 GB, one at a time; about 40 s cold, nothing when the key is unchanged.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 jsi_dir=$root/.tmp/repr-js/jsi
 
 jsi_exe() { echo "${JSI_EXE:-$jsi_dir/jsi}"; }

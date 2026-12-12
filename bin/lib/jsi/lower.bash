@@ -27,6 +27,8 @@
 # (default 4) each lowered by one jsi run and verified by one stage-0 process (JOBS/2 at a time, each well under 2 GiB), the rows,
 # the summary with lower's time and peak memory. Out of every key: bin/lib/jsi/ is the crop's script library.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 jsi_lower_usage() { sed -n '4,20p' "$root/bin/lib/jsi/lower.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # sourced here, at the top level (corpora.bash declares its arrays: inside a function they would be its locals)

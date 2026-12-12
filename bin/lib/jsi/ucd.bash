@@ -19,6 +19,8 @@
 #
 # Memory: the stage-0 generator about 1.5 GB; jsi's run under ulimit -v 4 GiB (a few hundred MB).
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 ucd_main() {
   local verb=${1:-} work=$root/.tmp/jsi/ucd dir17 dirx exe status=0
   [ $# -gt 0 ] && shift

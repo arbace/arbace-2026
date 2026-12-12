@@ -28,6 +28,8 @@
 # Memory: js2g and a run under ulimit -v 4 GiB; a build about 1-2 GB. Out of every key: bin/lib/jsi/ is the crop's script
 # library.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 jsi_program_usage() { sed -n '5,26p' "$root/bin/lib/jsi/program.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 jsi_program_dir=$root/.tmp/jsi/programs

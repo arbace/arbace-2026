@@ -31,6 +31,8 @@
 # and plan.tsv (arbace.js.page's plan for it). Memory: the page's run is one shim process (jsi.wasm interpreted by wai), under
 # ulimit -v 4 GiB; the scene's 0.5 GB, 2 s.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 jsi_wasm_dir=$root/.tmp/jsi/wasm
 
 jsi_wasm_usage() { sed -n '6,27p' "$root/bin/lib/jsi/wasm.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }

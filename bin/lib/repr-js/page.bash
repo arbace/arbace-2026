@@ -14,6 +14,8 @@
 # stripped by jsi and by the mirror to the same forms; JS7.6: a third control, a .wgsl file the grammar rejects, must stop
 # the build. Work in .tmp/repr-js/page-check/NAME, rewritten by each run.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 page_usage() {
   cat >&2 <<'USAGE'
 bin/js page DIR [OUT] [--work W]   the page of the app in DIR (its page.edn: :entry, :title, :imports, :assets, :panel,

@@ -30,6 +30,8 @@
 # print linked, bun.bash's, and p/prog-NAME). Memory: js2g and the runs under ulimit -v 4 GiB; go build as the driver's. Out
 # of every key: bin/lib/jsi/ is the crop's script library.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 jsi_pbun_mod=$jsi_program_dir/bun-mod
 
 # jsi_pbun_go ARGS...: TamaGo's go in the build's module, the Bun driver's environment and cache

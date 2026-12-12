@@ -30,6 +30,8 @@
 # controls/, rows.tsv, missing.tsv, summary.edn, times.tsv (each phase's wall); the programs removed after the run
 # (JSI_BUN_AOT_KEEP=1: kept). Memory: a build at most JSI_BUN_AOT_P packages at once (2); each run under ulimit -v 4 GiB. Out of every key: bin/lib/jsi/ is the crop's script library.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 bunaot_dir=$root/.tmp/jsi/bun-aot
 bunaot_mod=$bunaot_dir/mod
 

@@ -11,6 +11,8 @@
 # negative controls of test/wasm/controls-js.txt's static lines (shim-drop, ops-change; its program lines are bin/jsi shim
 # --check's). Expects bin/wai's root, main, goroot, judge.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 web_dir=$main/.tmp/wai-go/js
 web_results=$root/test/wasm/js-results.edn
 web_classes=$root/test/wasm/divergences-js.edn

@@ -22,6 +22,8 @@
 # builds: .tmp/jsi/shim/{print,print-root,shim,key} (the driver), .tmp/jsi/shim/go (the programs, cached by their sources' and
 # Go's hash). Memory: the print about 1.5 GB, go build about 1 GB, one at a time; a run under ulimit -v 4 GiB.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 shim_dir=$root/.tmp/jsi/shim
 
 shim_exe() { echo "${JSI_SHIM_EXE:-$shim_dir/shim}"; }

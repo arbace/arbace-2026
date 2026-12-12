@@ -17,6 +17,8 @@
 # out,err,status,time} (ID the path with / as _; time: wall seconds and peak RSS in KiB), WORK/controls/CID/... the controls',
 # WORK/rows.tsv and WORK/summary.edn the judge's. Re-recording after a slice lands is one command: bin/jsi bun check --record.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 bunc_work=$root/.tmp/jsi/bun-check
 
 # JSS71 (a): the in-process directories (doc/js/SPEC.md §17.7), under test/

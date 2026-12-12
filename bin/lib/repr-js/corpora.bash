@@ -26,6 +26,8 @@
 #
 # Out of every key: bin/lib/repr-js/ is the crop's script library (bin/lib/version.bash's arbace_crop_paths).
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 JSC_NAMES="test262 typescript typescript-baselines typescript-go gpuweb webgpu-samples bun"
 declare -A JSC_URL=([test262]=https://github.com/tc39/test262.git
                     [typescript]=https://github.com/microsoft/TypeScript.git

@@ -15,6 +15,8 @@
 #
 # The work: .tmp/jsi/idl. Memory: the conversion one stage-0 process (under 2 GB); jsi under ulimit -v 4 GiB.
 
+. "${BASH_SOURCE[0]%/*}/../root-guard.bash" && arbace_root_guard || return 1 # queue 638: refuses a $root that is not the checkout
+
 jsi_idl_usage() { sed -n '7,14p' "$root/bin/lib/jsi/idl.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 jsi_idl_dir=$root/.tmp/jsi/idl
