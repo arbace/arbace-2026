@@ -9,3 +9,11 @@ _control/conditions-swap-dev-prod own/bun-conditions swap-condition app/node_mod
 _control/sandbox-outside-mounts own/bun-sandbox mount-parent
 _check/modgraph-self app/modgraph self
 _check/sandbox-self own/bun-sandbox self
+# bun:test's controls (JS10.2), tab-separated (the rows' IDs hold spaces): ID MODE ARG...; `replace-text FILE OLD NEW ROW`: a copy of
+# test/js/bun-apps/tests whose FILE has its first OLD replaced by NEW, the row ROW judged against its statement in want.report:
+# must fail; `other-report ROW OTHER`: ROW's report judged against OTHER's statement: must fail; `self ROW`: must pass.
+_control/test-inverted-expect	replace-text	matchers.test.ts	expect(1).toBe(1);	expect(1).not.toBe(1);	matchers.test.ts > equality > toBe
+_control/test-snapshot-one-byte	replace-text	__snapshots__/snapshots.test.ts.snap	`"hello"`	`"hellp"`	snapshots.test.ts > snapshots > values
+_control/test-failing-that-passes	replace-text	modifiers.test.ts	() => { expect(1).toBe(2); }	() => { expect(1).toBe(1); }	modifiers.test.ts > failing that fails passes
+_control/test-other-report	other-report	failures.test.ts > failures > toBe	failures.test.ts > failures > toHaveLength
+_check/test-self	self	failures.test.ts > failures > toBe

@@ -1,0 +1,106 @@
+async.test.ts > (load)	pass	
+async.test.ts > async > a returned promise	pass	
+async.test.ts > async > done	pass	
+async.test.ts > async > done with an error fails	fail	reported through done
+async.test.ts > async > the timeout	fail	TimeoutError: this test timed out after 100ms
+async.test.ts > async > the default timeout is 5,000 ms	pass	
+async.test.ts > async > past the default timeout	fail	TimeoutError: this test timed out after 5000ms
+async.test.ts > async > an uncaught error in a timer fails the test	fail	from a timer
+async.test.ts > async > an unhandled rejection fails the test	fail	nobody caught it
+async.test.ts > async > a promise that never settles	fail	TimeoutError: this test timed out after 5000ms
+async.test.ts > the clock > setSystemTime	pass	
+async.test.ts > the clock > jest.setSystemTime	pass	
+each.test.ts > (load)	pass	
+each.test.ts > add(1, 1) -> 2	pass	
+each.test.ts > add(2, 3) -> 5	pass	
+each.test.ts > one value 1	pass	
+each.test.ts > one value 2	pass	
+each.test.ts > object 1 x	pass	
+each.test.ts > formats s 1.5 {"k":1} [ 1 ] 'p' 0 %	pass	
+each.test.ts > block 1 > inner	pass	
+each.test.ts > block 2 > inner	pass	
+each.test.ts > with done 1 2	pass	
+failures.test.ts > (load)	pass	
+failures.test.ts > failures > toBe	fail	expect(received).toBe(expected)\n\nExpected: 3\nReceived: 2\n
+failures.test.ts > failures > toEqual's diff	fail	expect(received).toEqual(expected)\n\n  {\n    "a": 1,\n    "b": [\n      1,\n-     3,\n+     2,\n    ],\n  }\n\n- Expected  - 1\n+ Received  + 1\n
+failures.test.ts > failures > toStrictEqual's undefined property	fail	expect(received).toStrictEqual(expected)\n\n- {}\n+ {\n+   "a": undefined,\n+ }\n\n- Expected  - 1\n+ Received  + 3\n
+failures.test.ts > failures > not.toContain	fail	expect(received).not.toContain(expected)\n\nExpected to not contain: 2\nReceived: [1, 2]\n
+failures.test.ts > failures > toHaveLength	fail	expect(received).toHaveLength(expected)\n\nExpected length: 2\nReceived length: 1\nReceived value: [1]\n
+failures.test.ts > failures > toMatch	fail	expect(received).toMatch(expected)\n\nExpected pattern: /z/\nReceived string: "abc"\n
+failures.test.ts > failures > an Error thrown	fail	plain error
+failures.test.ts > failures > a TypeError thrown	fail	TypeError: Cannot read properties of null (reading 'x')
+failures.test.ts > failures > a value thrown	fail	thrown: "a string"
+failures.test.ts > failures > assertions counted	fail	expect.assertions(2)\n\nExpected 2 assertions to be called but received 1 assertion call.\n
+failures.test.ts > failures > hasAssertions	fail	expect.hasAssertions()\n\nExpected at least one assertion to be called but received none.\n
+failures.test.ts > failures > resolves on a rejection	fail	expect(received).resolves.toBe(expected)\n\nReceived promise rejected instead of resolved\nRejected to value: [Error: r]\n
+failures.test.ts > failures > a missing snapshot	fail	Snapshot "failures a missing snapshot 1" not found in /app/__snapshots__/failures.test.ts.snap: snapshots are never written (--ci)
+failures.test.ts > failures > an inline snapshot that differs	fail	expect(received).toMatchInlineSnapshot()\n\n- 1\n+ 2\n\n- Expected  - 1\n+ Received  + 1\n
+failures.test.ts > failures > a failing test that passes	fail	this test is marked as failing but it passed. Remove `.failing` if tested behavior now works
+hooks.test.ts > (load)	pass	
+hooks.test.ts > first	pass	
+hooks.test.ts > inner > second	pass	
+hooks.test.ts > order	pass	
+hooks.test.ts > a failing beforeAll > not run	fail	beforeAll hook failed: setup broke
+hooks.test.ts > afterAll inside a test > registers	pass	
+hooks.test.ts > afterAll inside a test > ran after the body, before afterEach	pass	
+hooks.test.ts > onTestFinished refused in a concurrent test	pass	
+loadfail.test.ts > (load)	fail	Cannot find module './lib/missing.ts' from '/app/loadfail.test.ts' (ERR_MODULE_NOT_FOUND)
+matchers.test.ts > (load)	pass	
+matchers.test.ts > equality > toBe	pass	
+matchers.test.ts > equality > toEqual	pass	
+matchers.test.ts > equality > toStrictEqual	pass	
+matchers.test.ts > equality > toMatchObject	pass	
+matchers.test.ts > values > truthiness and kinds	pass	
+matchers.test.ts > values > comparisons	pass	
+matchers.test.ts > collections and strings > contain and length	pass	
+matchers.test.ts > collections and strings > strings	pass	
+matchers.test.ts > collections and strings > toHaveProperty	pass	
+matchers.test.ts > throwing > toThrow	pass	
+matchers.test.ts > throwing > resolves and rejects	pass	
+matchers.test.ts > asymmetric > matchers inside equality	pass	
+matchers.test.ts > asymmetric > expect.extend	pass	
+matchers.test.ts > asymmetric > assertions	pass	
+matchers.test.ts > asymmetric > hasAssertions	pass	
+matchers.test.ts > asymmetric > unreachable	pass	
+matchers.test.ts > asymmetric > pass and fail	pass	
+mocks.test.ts > (load)	pass	
+mocks.test.ts > mock > calls, results and the matchers	pass	
+mocks.test.ts > mock > implementations	pass	
+mocks.test.ts > mock > async values	pass	
+mocks.test.ts > mock > spyOn	pass	
+mocks.test.ts > mock > the not-called message	pass	
+mocks.test.ts > mock.module > a module replaced before its import	pass	
+mocks.test.ts > mock.module > a module that does not exist	pass	
+mocks.test.ts > mock.module > the static import still the real one	pass	
+modifiers.test.ts > (load)	pass	
+modifiers.test.ts > plain	pass	
+modifiers.test.ts > it is test	pass	
+modifiers.test.ts > skipped	skip	
+modifiers.test.ts > todo without a body	todo	
+modifiers.test.ts > if true runs	pass	
+modifiers.test.ts > if false skips	skip	
+modifiers.test.ts > skipIf true skips	skip	
+modifiers.test.ts > todoIf true is todo	todo	
+modifiers.test.ts > failing that fails passes	pass	
+modifiers.test.ts > concurrent runs in order	pass	
+modifiers.test.ts > serial runs	pass	
+modifiers.test.ts > a skipped describe > inside	skip	
+modifiers.test.ts > a todo describe > inside	todo	
+modifiers.test.ts > a describe if false > inside	skip	
+modifiers.test.ts > nested > deeper > leaf	pass	
+modifiers.test.ts > with options	pass	
+modifiers.test.ts > with a retry	pass	
+only.test.ts > (load)	pass	
+only.test.ts > not only	skip	
+only.test.ts > only	pass	
+only.test.ts > an only describe > inside	pass	
+only.test.ts > another > skipped by only	skip	
+snapshots.test.ts > (load)	pass	
+snapshots.test.ts > snapshots > values	pass	
+snapshots.test.ts > snapshots > collections	pass	
+snapshots.test.ts > snapshots > asymmetric properties	pass	
+snapshots.test.ts > snapshots > boxed primitives and carriage returns	pass	
+snapshots.test.ts > snapshots > thrown errors	pass	
+snapshots.test.ts > snapshots > inline	pass	
+toplevel.test.ts > (load)	fail	top level broke
+toplevel.test.ts > declared before the throw	fail	the file did not load: top level broke
