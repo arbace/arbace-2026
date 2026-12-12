@@ -3202,5 +3202,6 @@ and 3 checks, all held. Walls on 8 cores: selfcheck 339 s, eval check 774 s (bes
   - the glue's lines kept (frame 0's digest differs).
 
   Wall: 25 s warm. The AOT check after it: 92,614 rows, 92,587 pass, 58 controls held, `check-aot.edn` unchanged, 3,785 s on 8
-  cores beside two other agents; a build's peak 6.75 GiB (5.55 at JS9.3), within the step's 12.5 GiB for two at once.
+  cores beside two other agents; a build's peak 6.75 GiB (5.55 at JS9.3), so two at once reach 13.5 GiB, over §14.7's 12.5
+  (`:mem-gib` about 15 by 1.1 x the peak): JS9.6's measure by shape sets the declaration again.
 
