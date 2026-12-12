@@ -2585,8 +2585,11 @@ Its `:steps` (and the other four stages') name JS12's steps (§14.7), until when
 ### 14.5 The check's wall and its essential subset
 
 From §14.2 on this host: the whole record by shards about 20-25 minutes on 4 cores and 12-14 on 8; by shape about 10-12 and 6-7;
-the peak a build of a shard of 200 (0.3-0.65 GB) or of a large unit cut (2.7 GB), two at once at most, so the step declares 6 GiB
-(`:mem-gib`) and is not heavy. The eval check beside it: 500 s on 4 cores. The **essential subset** (`test/js/essential-aot.txt`,
+the peak a build of a shard of 200 (0.3-0.65 GB) or of a large unit cut (2.7 GB), two at once at most. MEASURED at JS9.3 (the
+review's whole run, 2026-12-12, 4 cores; "As built: JS9.3"): by shards 50 minutes (3,005 s), the builds most of it, and a build's
+peak 5.55 GiB (a 50,000-op unit cut into methods), two at once: so the step declares 12.5 GiB (`:mem-gib`: the two builds' 11.1
+GiB with 10% above it), and is not heavy by the gate's rule (its largest process under 8 GiB); by shape (JS9.4) to be measured
+again. The eval check beside it: 500 s on 4 cores. The **essential subset** (`test/js/essential-aot.txt`,
 JS4.6's rule over the AOT record: about 1,014 IDs, the eval subset's): its units in about six shards of 200 (about 1.2 s each),
 the harness's packages from the cache (built once: 6.5 s and 2.42 GB as one package, so JS9.3 builds one package a harness file,
 each a fraction of that), its runs about 17 s of CPU: about one minute cold and under 3 GiB, the crops tier's bound (JS12).
@@ -2620,7 +2623,7 @@ each a fraction of that), its runs about 17 s of CPU: about one minute cold and 
   at JS11 with the Bun layer. *Recommended: (b)*: the AOT pipeline's user-facing end without a key move; the mixed programs wait
   for a window as every runtime change does. Blocks JS9.5.
 - **JSS62 The AOT check in the gate** (JS12's fragment, §14.7). (a) The whole record nightly in the crop's chain (10-12 minutes by
-  shape on 4 cores; 6 GiB), the essential subset in the crops tier; (b) GT8.4's rotation, a seventh a night (2-4 minutes), the
+  shape on 4 cores, estimated; by shards 50, measured at JS9.3; 12.5 GiB, §14.5), the essential subset in the crops tier; (b) GT8.4's rotation, a seventh a night (2-4 minutes), the
   whole weekly; (c) weekly only. *Recommended: (a)* if JSS59 (a), else (b): a JavaScript crop share (JSS25 (a), about 35 minutes
   nightly) holds eval's 8-9 minutes and AOT's 10-12 whole. Blocks nothing before JS12.
 
@@ -2644,7 +2647,7 @@ rounded up to the next half GiB with at least 10% above it:
 | `jsi-selfcheck` | full (nightly), chain `js-full` | `bin/jsi selfcheck` (10,995 cases, 452 controls) | 263 s | 0.97 GB | 1.5 | `test/js/controls-selfcheck.txt` |
 | `jsi-lower` | full | `bin/jsi lower-check` | 115 s | 1.61 GB | 2 | `test/js/controls-lower.txt`, `controls-cases.txt` |
 | `jsi-check` | full | `bin/jsi check` (83,364 rows) | 468 s | 2.95 GB | 3.5 | `test/js/controls-eval.txt` |
-| `jsi-aot` | full | `bin/jsi check --aot` (JS9) | 10-12 min by shape, 20-25 by shards (§14.2) | 2.7 GB (a large unit cut) | 6 (two builds at once, until measured) | `test/js/controls-aot.txt` |
+| `jsi-aot` | full | `bin/jsi check --aot` (JS9) | 50 min by shards (3,005 s, measured at JS9.3); by shape 10-12 estimated (§14.2) | 5.55 GiB a build (a large unit cut), two at once | 12.5 (two builds at once, 11.1 GiB, with 10% above; §14.5) | `test/js/controls-aot.txt` |
 | `js-read` | full | `bin/repr-js check` (99,056 cases) | 195 s | 1.38 GB | 1.5 | `test/js/controls-read.txt`, `controls-print.txt` |
 | `js-ts` | full | `bin/repr-js check typescript` (14,503 units) | 71 s | 1.19 GB | 1.5 | the same two files (its controls held: 12) |
 | `jsi-ucd` | weekly | `bin/jsi ucd check` | 4.3 s | 0.93 GB | 1 | `{:waived "its control is built in: the tables with U+00C0's decomposition changed must fail NormalizationTest"}`, or the control made a file at JS12 |
@@ -2653,7 +2656,8 @@ rounded up to the next half GiB with at least 10% above it:
 
 The nightly chain `js-full`, one after another: about 19 minutes today on 4 cores (263 + 115 + 468 + 195 + 71 s), with `jsi-aot`
 about 29-31 minutes by shape (JSS62 (a)), within the crop share JSS25 (a) gives (about 35 minutes nightly); on 8 cores about
-half. The records are host-free already (IDs and outcomes, no path: `check-eval.edn`'s rows, `check-lower.edn`'s census); the
+half. By shards (JS9.3, measured) `jsi-aot` alone is 50 minutes: the chain about 69, past the share, so a whole nightly AOT
+record waits for the build by shape (JSS59 (a)), else GT8.4's rotation (JSS62 (b)). The records are host-free already (IDs and outcomes, no path: `check-eval.edn`'s rows, `check-lower.edn`'s census); the
 AOT record keeps them so (the programs' paths never enter a row). The four facts crops-score calls "unverified" (read, eval,
 print, judge) become verified when their stages' `:steps` name `js-essential`, `js-read`, `jsi-check` and `jsi-selfcheck`, and
 the AOT stage's `jsi-aot`.
