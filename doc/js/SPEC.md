@@ -3891,3 +3891,33 @@ Records:
 - `test/js/controls-bun.txt`: 5 lines, held. They cover the exports conditions swapped in a copy (twice), the sandbox sample
   with its directory mounted at `/`, and two `_check` lines.
 - None of Bun's tests is recorded (JS11.1).
+
+**As built: JS10.2** (queue 663, 2026-12-12; js102-1212 at 3434ef1db, merged 7aa8d69ee). bun:test is Arbace's own TypeScript,
+js/bun/test.ts, embedded into the Bun driver as `lib/test.ts` (its digest in go/arbace/js/bun.ae's `:embed-files`) and served by
+the host's registry as the builtin `bun:test`. Its host object (go/arbace/js/bun/runner.ae) gives it the report, the snapshot
+files' text, mock.module's overrides (honoured by import and require), a promise's state and setSystemTime on the layer's clock.
+
+`bin/jsi bun test [--report FILE] [--timeout MS] FILE...` runs each file as Bun's runner does: the file is loaded and its tests
+collected, then they run in order on one agent (concurrent included), with the event loop driven on the virtual clock and a 5,000
+ms default timeout. An uncaught error or unhandled rejection fails the running test. The report has one line per test, `PATH >
+describe > name<TAB>pass|fail|skip|todo<TAB>REASON`, plus a `(load)` line per file.
+
+It covers:
+- describe/test/it and their modifiers;
+- the four hooks and onTestFinished;
+- expect, with every matcher bun-types lists, deepEquals for toEqual and toStrictEqual, the asymmetric matchers, extend,
+  assertions and unreachable;
+- mocks, spyOn and mock.module;
+- expectTypeOf as a no-op;
+- snapshots checked against the committed `__snapshots__` files and never written.
+
+It refuses by name the fake timers and requireActual. aroundEach, which §17.2's row names, does not exist in Bun 1.4.5 (its docs,
+tests and bun-types' test.d.ts at the pin have none), so it is not provided.
+
+Arbace's own suite is test/js/bun-apps/tests. Each test's verdict is a `test/...` row of test/js/bun-results.edn, judged against
+`want.report`. Four controls must each fail: an inverted expect, a snapshot changed by one byte, a `.failing` test that passes,
+and a test judged by another's statement.
+
+Bun's js/bun/test files read in place, measured and not recorded: 18 of 80 load, and their tests pass 91 of 94. The rest wait for
+the builtin `bun`, `process` and harness (JS10.3), Node's modules (JS10.4), WHATWG (JS10.6) and bunExe (JS10.9).
+
