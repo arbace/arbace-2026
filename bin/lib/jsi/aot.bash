@@ -301,6 +301,9 @@ jsi_aot_check() {
   [ -z "$only$essential" ] || [ $record = 0 ] || { echo "jsi check --aot: --only and --essential do not record" >&2; return 2; }
   [ -z "$only" ] || [ -z "$essential" ] || { echo "jsi check --aot: --only or --essential, not both" >&2; return 2; }
   [ -z "$essential" ] || [ "$work" != "$jsi_aot_dir/check" ] || work=$jsi_aot_dir/essential
+  # the essential subset builds two packages at once (JSI_AOT_P, else 2): its whole process tree under the crops tier's 3 GiB
+  # (measured at JS9.6 with an empty Go cache: 2.6 GiB at 2, 3.2 to 3.7 GiB at 4)
+  [ -z "$essential" ] || export JSI_AOT_P=${JSI_AOT_P:-2}
   t0=$(date -u +%s)
   mkdir -p "$jsi_aot_dir"
   # the disk: the check needs at most about 3 GiB (two programs at a time, Go's cache); it refuses below 10 GiB free
