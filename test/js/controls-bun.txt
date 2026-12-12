@@ -75,3 +75,10 @@ _check/corpus-snapshot-self js/bun/test/snapshot-tests/snapshots/more.test.ts se
 _check/corpus-seccomp-self js/node/fs/fs-stat-seccomp-linux.test.ts self
 _check/corpus-dirname-self js/node/path/dirname.test.js self
 _check/corpus-expectations-honoured js/node/test/sequential/test-net-listen-shared-ports.js expectations-honoured
+# JS10.5 (Bun's files, streams, Glob, hashers and utilities): io-file-erofs-write-succeeds, the file sample with its /app mounted
+# writable, so that its write to the read-only mount (EROFS in the statement) succeeds; io-hash-seed-truncated, the layer's
+# Bun.hash with a BigInt seed taken modulo 2^32 rather than 2^64, so that the 64-bit seeds' vectors change. Must fail.
+_control/io-file-erofs-write-succeeds io/file replace args /app=app:ro /app=app
+_control/io-hash-seed-truncated io/hash layer-replace bun/hash.ts BigInt.asUintN(64,%20s) BigInt.asUintN(32,%20s)
+_check/io-file-self io/file self
+_check/io-hash-self io/hash self

@@ -4262,3 +4262,50 @@ the controls are held:
 (c)), 367 load, 1,419 tests pass (not recorded); the first missing pieces are the bundler, `Bun.file` and `Bun.write`, the direct
 ReadableStream, `Bun.Terminal`, node:net's server, the harness's `tempDir` as a path, `Bun.CryptoHasher`, node:tls and node:http.
 
+
+**As built: JS10.5** (queue 663, 2026-12-12; js105-1212 at 0d32593de, on js5-1211 at c5857f31d; merged 9d7bff26f).
+
+Bun's files, standard streams, Glob, hashers and utilities are layer modules, js/bun/bun/{io,hash,glob,util}.ts
+(`arbace:layer/bun/NAME`), over two natives:
+- `arbace:native/bunhash` (bunhash.go): the hashes from their published definitions:
+  - wyhash (final version), rapidhash;
+  - CityHash v1.1 (CityHash64WithSeed for a seed);
+  - XXH32, XXH64, XXH3-64;
+  - MurmurHash2, MurmurHash64A, MurmurHash3_x86_32;
+  - MD4 (RFC 1320), RIPEMD-160, BLAKE2b and BLAKE2s (RFC 7693);
+  - Go's crypto for the SHA families and MD5, through node:crypto's table;
+- `arbace:native/bunio` (bunio.go): writes to descriptors 1 and 2, and TOML through JS10.1's reader.
+
+Each member enters Bun by JS10.3's `addBunMember` as a getter that loads its module once and then stays a data property:
+- file, write, stdout, stderr;
+- hash, CryptoHasher, MD4 ... SHA512_256, sha;
+- Glob;
+- randomUUIDv7, gzipSync, gunzipSync, deflateSync, inflateSync, semver, TOML, escapeHTML, stringWidth.
+
+A provided member replaces the pending `file` and `write`. Bun.stdin stays JS10.9's: Bun.file(0)'s reads delegate to it.
+
+A BunFile is JS10.6's Blob, through a seam `$blob` of 05-blob.ts that defines a Blob's record. Its `bytes` is a getter, so the
+file is read when its bytes are asked for. Its file system is node:fs's over the mounts (JS10.4: EROFS and EACCES as there).
+
+Bun.Glob compiles a pattern to a Thompson automaton over code points and runs it as a set of states, with a `!(...)` matched by
+its own automaton once per entry. Matching is therefore polynomial on Bun's adversarial patterns. scan walks only while the
+automaton is alive.
+
+Bun.hash converts seeds as Bun does: a number or BigInt, wrapped or saturated to 64 bits, and truncated to 32 bits for the 32-bit
+algorithms and XXH3. adler32 and cityHash32 take no seed. Bun's src/runtime/api/HashObject.rs and src/hash/ were read to settle
+this, and no code was copied.
+
+Rows io/{hash,file,streams,glob,utils}; controls io-file-erofs-write-succeeds and io-hash-seed-truncated. The record is 180 rows
+and 37 controls.
+
+Measured, nothing recorded:
+- web/fetch: 44 loaded, 789/9999/12 (the merge had 695/10042);
+- bun/http: 48 loaded, 225/594/27 (the merge had 144/793);
+- bun/glob: 480/40 (match.test.ts runs in about 290 s, past the 120 s cap);
+- no test now stops at Bun.SHA1.hash or Bun.file.
+
+Left out:
+- bun:internal-for-testing's xxHash3ForTesting (pending.go is shared);
+- update(str, "hex")'s low-byte rule (node:buffer's);
+- about 22 of Glob's edge cases: empty segments under `*/`, `**` inside a group with a slash, `**(a)`.
+
