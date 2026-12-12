@@ -30,10 +30,12 @@ shim_usage() { sed -n '7,20p' "$root/bin/lib/jsi/shim.bash" | sed 's/^# \{0,1\}/
 
 # shim_key: the SHA-256 of the driver's forms, js's (the page world and WebAssembly's API among them), wai's and Go's VERSION
 # (the Bun host, go/arbace/js/bun, left out: JS10.1, bin/lib/jsi/bun.bash)
+# (the WHATWG classes, go/arbace/js/whatwg, left out too: JS10.6, installed by the Bun host alone so far)
 shim_key() {
   local goroot; goroot=$(jscorp_goroot)
   { (cd "$root" && find go/arbace/js.ae go/arbace/js go/arbace/jsi/shim.ae go/arbace/jsi/shim go/arbace/wai.ae go/arbace/wai \
-       -type f -not -path "go/arbace/js/bun*" | LC_ALL=C sort | xargs sha256sum)
+       -type f -not -path "go/arbace/js/bun*" \
+       -not -path "go/arbace/js/whatwg*" | LC_ALL=C sort | xargs sha256sum)
     head -1 "$goroot/VERSION"; } | sha256sum | cut -c1-64
 }
 
@@ -48,6 +50,7 @@ shim_build() {
   ln -s "$root/go/arbace/js.ae" "$root/go/arbace/wai.ae" "$root/go/arbace/wai" "$src/go/arbace/"
   cp -rs "$root/go/arbace/js" "$src/go/arbace/"
   rm -rf "$src/go/arbace/js/bun" "$src/go/arbace/js/bun.ae"
+  rm -rf "$src/go/arbace/js/whatwg" "$src/go/arbace/js/whatwg.ae"
   ln -s "$root/go/arbace/jsi/shim.ae" "$root/go/arbace/jsi/shim" "$src/go/arbace/jsi/"
   ARBACE_PRINT_GOMEMLIMIT=${ARBACE_PRINT_GOMEMLIMIT:-1500MiB} "$root/bin/build-go" --print-only --module arbace --work "$out" "$src" >&2
   (cd "$out/mod" && export GOROOT="$goroot" GOTOOLCHAIN=local GOFLAGS= GOWORK=off GO111MODULE=on GOPROXY=off CGO_ENABLED=0 \

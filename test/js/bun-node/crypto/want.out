@@ -17,8 +17,8 @@ Unsupported state or unable to authenticate data
 undefined Digest method not supported
 ERR_CRYPTO_INVALID_KEYLEN Invalid key length
 ERR_CRYPTO_UNKNOWN_CIPHER Unknown cipher
-ERR_METHOD_NOT_IMPLEMENTED The crypto.subtle method is not implemented (Arbace's Bun layer: the Web Crypto API is JS10.6's)
-ERR_METHOD_NOT_IMPLEMENTED The crypto.webcrypto method is not implemented (Arbace's Bun layer: the Web Crypto API is JS10.6's)
+subtle: [object SubtleCrypto] true
+webcrypto: true true function function
 ERR_METHOD_NOT_IMPLEMENTED The crypto.createSign method is not implemented (Arbace's Bun layer: not provided)
 8 true true
 true 4 true true

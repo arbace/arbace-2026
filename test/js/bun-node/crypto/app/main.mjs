@@ -1,5 +1,6 @@
-// node:crypto (doc/js/SPEC.md §17.2's JS10.4): hashes, HMAC, PBKDF2, HKDF, AES's modes, random values; the Web
-// Crypto API (JS10.6's) refused by name. The known answers are the standards' test vectors.
+// node:crypto (doc/js/SPEC.md §17.2's JS10.4): hashes, HMAC, PBKDF2, HKDF, AES's modes, random values; webcrypto and
+// subtle the realm's Web Crypto API (JS10.6's: the same objects as globalThis.crypto and its subtle). The known answers are
+// the standards' test vectors.
 import crypto from "node:crypto";
 console.log(crypto.createHash("sha256").update("abc").digest("hex"));
 console.log(crypto.createHash("md5").update("a").update("bc").digest("base64"), crypto.hash("sha1", "abc"), crypto.createHash("SHA512").update("").digest("hex").slice(0, 16));
@@ -25,9 +26,12 @@ console.log(ge.toString("hex"), tag.toString("hex"));
 const gd = crypto.createDecipheriv("aes-128-gcm", gk, giv); gd.setAuthTag(tag);
 console.log(gd.update(ge).toString("hex"), gd.final().length);
 try { const b = crypto.createDecipheriv("aes-128-gcm", gk, giv); b.setAuthTag(Buffer.alloc(16)); b.update(ge); b.final() } catch (e) { console.log(e.message) }
-for (const f of [() => crypto.createHash("nope"), () => crypto.createCipheriv("aes-128-cbc", Buffer.alloc(5), iv), () => crypto.createCipheriv("des-cbc", key, iv), () => crypto.subtle, () => crypto.webcrypto, () => crypto.createSign("sha256")]) {
+for (const f of [() => crypto.createHash("nope"), () => crypto.createCipheriv("aes-128-cbc", Buffer.alloc(5), iv), () => crypto.createCipheriv("des-cbc", key, iv)]) {
   try { f(); console.log("no error") } catch (e) { console.log(e.code, e.message) }
 }
+console.log("subtle:", Object.prototype.toString.call(crypto.subtle), crypto.subtle === globalThis.crypto.subtle);
+console.log("webcrypto:", crypto.webcrypto === globalThis.crypto, crypto.webcrypto.subtle === crypto.subtle, typeof crypto.webcrypto.getRandomValues, typeof crypto.webcrypto.randomUUID);
+try { crypto.createSign("sha256"); console.log("no error") } catch (e) { console.log(e.code, e.message) }
 console.log(crypto.randomBytes(8).length, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(crypto.randomUUID()), crypto.timingSafeEqual(Buffer.from("a"), Buffer.from("a")));
 const ri = crypto.randomInt(10, 12); console.log(ri === 10 || ri === 11, crypto.getRandomValues(new Uint32Array(4)).length, crypto.getHashes().includes("sha256"), crypto.getCiphers().includes("aes-256-gcm"));
 crypto.randomBytes(4, (err, b) => console.log("callback:", err, b.length));

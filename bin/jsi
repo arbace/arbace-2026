@@ -84,6 +84,7 @@
 #   bin/jsi bun --check [--record] [--work DIR]
 #                                              JS10.1: the Bun samples (test/js/bun-apps, jsi's own test/js/own/bun-*), judged by
 #                                              their statements, with test/js/controls-bun.txt, against test/js/bun-results.edn
+#                                              (JS10.6: and the WHATWG classes' samples, test/js/whatwg, rows web/NAME; --fault NAME)
 #   bin/jsi program DIR [--out FILE]           JS9.5: a JavaScript or TypeScript program (DIR/program.edn, DIR/js/) built by js2g into
 #                                              one static executable, rt and the machine linked in (bin/lib/jsi/program.bash)
 #   bin/jsi program --check [--record]         JS9.5: the samples of test/js/programs/ built and run, each judged by its stated output,
