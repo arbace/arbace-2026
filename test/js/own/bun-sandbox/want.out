@@ -1,9 +1,9 @@
 inside: sub/inside.js
-../outside.js: ERR_ACCESS_DENIED
-/outside.js: ERR_ACCESS_DENIED
-/app/../outside.js: ERR_ACCESS_DENIED
-file:///outside.js: ERR_ACCESS_DENIED
-/etc/hostname: ERR_ACCESS_DENIED
-./sub/../../outside.js: ERR_ACCESS_DENIED
-require ../outside.js: ERR_ACCESS_DENIED
+../outside.js: ERR_MODULE_NOT_FOUND
+/outside.js: ERR_MODULE_NOT_FOUND
+/app/../outside.js: ERR_MODULE_NOT_FOUND
+file:///outside.js: ERR_MODULE_NOT_FOUND
+/etc/hostname: ERR_MODULE_NOT_FOUND
+./sub/../../outside.js: ERR_MODULE_NOT_FOUND
+require ../outside.js: MODULE_NOT_FOUND
 an absolute guest path inside: sub/inside.js
