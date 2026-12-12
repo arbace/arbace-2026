@@ -323,3 +323,7 @@ _check/loaders2-self own/bun-loaders2 self
 # one connection, close() closes none of a session's own). Must fail.
 _control/fetch-session-shared own/bun-fetch-session fault fetch-session-shared
 _check/fetch-session-self own/bun-fetch-session self
+# JS11.4n (bunfig.toml's [test] preload in the test verb and bun test, own/bun-preload): preload-failure-ignored, the test files
+# loaded and run after a preload that threw (the driver's fault: Bun loads no test file then, each failing with the preload's error)
+_control/preload-failure-ignored own/bun-preload fault preload-failure-ignored
+_check/preload-self own/bun-preload self
