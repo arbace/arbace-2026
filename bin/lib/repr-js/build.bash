@@ -37,7 +37,7 @@ jsi_build() {
   ARBACE_PRINT_GOMEMLIMIT=${ARBACE_PRINT_GOMEMLIMIT:-1500MiB} "$root/bin/build-go" --print-only --module arbace --work "$out" "$src" >&2
   (cd "$out/mod" && export GOROOT="$goroot" GOTOOLCHAIN=local GOFLAGS= GOWORK=off GO111MODULE=on GOPROXY=off CGO_ENABLED=0 \
      GOCACHE="${JSI_GOCACHE:-${GOCACHE:-$jsi_dir/gocache}}" GOMAXPROCS=${GOMAXPROCS:-4} &&
-     "$goroot/bin/go" build -p 2 -trimpath -o "$exe.new" ./jsi/)
+     "$goroot/bin/go" build -p 2 -trimpath -buildvcs=false -o "$exe.new" ./jsi/)
   mv -f "$exe.new" "$exe"
   echo "$key" > "$jsi_dir/key"
 }
@@ -58,7 +58,7 @@ jsi_wasm_link() {
     { echo "jsi build --wasm: jsi's print is not at jsi's key (JSI_EXE set? bin/jsi build first)" >&2; return 1; }
   (cd "$jsi_dir/print/mod" && export GOROOT="$goroot" GOTOOLCHAIN=local GOFLAGS= GOWORK=off GO111MODULE=on GOPROXY=off \
      CGO_ENABLED=0 GOOS=js GOARCH=wasm GOCACHE="${JSI_GOCACHE:-${GOCACHE:-$jsi_dir/gocache}}" GOMAXPROCS=${GOMAXPROCS:-4} &&
-     "$goroot/bin/go" build -p 2 -trimpath -ldflags="-X main.key=$1" -o "$2.new" ./jsi/web/)
+     "$goroot/bin/go" build -p 2 -trimpath -buildvcs=false -ldflags="-X main.key=$1" -o "$2.new" ./jsi/web/)
   mv -f "$2.new" "$2"
 }
 
