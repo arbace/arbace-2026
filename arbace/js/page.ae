@@ -25,7 +25,9 @@
             run of the same files there: WORK/rows.tsv (ID<TAB>pass|fail<TAB>REASON, the IDs wasm/...) and WORK/controls.tsv
             (ID<TAB>held|BROKEN<TAB>REASON, test/js/controls-wasm.txt's); the rows held to RESULTS' wasm/ rows, every one not
             :pass in a class of CLASSES; MODE record: RESULTS' wasm/ rows written from a run whose controls hold. Each verb
-            keeps the other's rows of RESULTS as they are.
+            keeps the other's rows of RESULTS as they are. JS8.2: WORK/plan.tsv, when it exists, check's plan for
+            the apps jsi.wasm ran on the page's objects (the scene): rows wasm/APP judged by the app's own statements, the
+            digests always (digests.edn, the page/ row's: wasm never writes them), and their controls (shift, self).
 
   No engine: the statements are the apps' own, jsi's runs the only runs."
   (:require [arbace.string :as str]))
@@ -161,7 +163,8 @@
        ";; class of test/js/divergences-page.edn; the negative controls are test/js/controls-page.txt's. Written by\n"
        ";; `bin/jsi page --check --record`. JS8.1: the rows [wasm/ID RESULT REASON], jsi.wasm in a page (bin/jsi wasm --check) judged\n"
        ";; run by run against native jsi's run of the same files, written by `bin/jsi wasm --check --record`; each verb keeps\n"
-       ";; the other's rows. Read with the Clojure reader.\n"
+       ";; the other's rows. JS8.2: [wasm/scene], the scene run by jsi.wasm on the page's objects,\n"
+       ";; judged by its own statements as page/scene is. Read with the Clojure reader.\n"
        ";; (verdict own)\n"
        "[\n" (apply str (for [r rows] (str (pr-str r) "\n"))) "]\n"))
 
@@ -177,23 +180,36 @@
   [path keep? rows]
   (results-text (vec (sort-by first (concat (filter keep? (record-rows path)) rows)))))
 
+(defn- plan-verdict
+  "a plan line's verdict [RESULT REASON]: [ID APP RUN MODE ARG], RUN the run's directory under work"
+  [work record [id app run m arg]]
+  (let [rd (str work "/" run)
+        [a b c] (str/split (str arg) #" ")]
+    (case m
+      ("self" "input" "drop" "args" "storage") (judge app rd {:record record})
+      "shift" (judge app rd {:record record :shift (Long/parseLong a)})
+      "vs" (judge a rd {:record record})
+      "digit" (judge app rd {:record record :digit [(Long/parseLong a) (Long/parseLong b) (Long/parseLong c)]})
+      [:none (str "unknown mode " m)])))
+
+(defn- read-plan [path]
+  (if (exists? path)
+    (vec (for [^String l (str/split-lines (slurp-text path)) :when (not= "" l)] (vec (.split l "\t" -1))))
+    []))
+
+(defn- control-of
+  "a control's plan line judged: [ID HELD REASON] (a _check/ must pass, a _control/ fail)"
+  [work record p]
+  (let [id (first p) want (if (.startsWith ^String id "_check/") :pass :fail) [v reason] (plan-verdict work record p)]
+    [id (= v want) (str (nth p 1) " " (nth p 3) (when (seq (nth p 4)) (str " " (nth p 4))) " judged " (name v)
+                        (when (seq reason) (str ": " reason)) ", must " (name want))]))
+
 (defn check [work results-path classes-path controls-path mode]
   (let [record (= mode "record")
-        plan (vec (for [^String l (str/split-lines (slurp-text (str work "/plan.tsv"))) :when (not= "" l)] (vec (.split l "\t" -1))))
-        verdict (fn [[id app run m arg]]
-                  (let [rd (str work "/" run)
-                        [a b c] (str/split (str arg) #" ")]
-                    (case m
-                      ("self" "input" "drop" "args" "storage") (judge app rd {:record record})
-                      "shift" (judge app rd {:record record :shift (Long/parseLong a)})
-                      "vs" (judge a rd {:record record})
-                      "digit" (judge app rd {:record record :digit [(Long/parseLong a) (Long/parseLong b) (Long/parseLong c)]})
-                      [:none (str "unknown mode " m)])))
+        plan (read-plan (str work "/plan.tsv"))
+        verdict (fn [p] (plan-verdict work record p))
         rows (vec (sort-by first (for [p plan :when (.startsWith ^String (first p) "page/")] (into [(first p)] (verdict p)))))
-        ctl (vec (for [p plan :when (not (.startsWith ^String (first p) "page/"))]
-                   (let [id (first p) want (if (.startsWith ^String id "_check/") :pass :fail) [v reason] (verdict p)]
-                     [id (= v want) (str (nth p 1) " " (nth p 3) (when (seq (nth p 4)) (str " " (nth p 4))) " judged " (name v)
-                                         (when (seq reason) (str ": " reason)) ", must " (name want))])))
+        ctl (vec (for [p plan :when (not (.startsWith ^String (first p) "page/"))] (control-of work record p)))
         classes (classes-of classes-path)
         unclassed (vec (for [r rows :when (and (not= :pass (second r)) (nil? (class-of classes r)))] r))
         ctl-bad (remove second ctl)
@@ -234,8 +250,14 @@
 
 (defn wasm [work results-path classes-path mode]
   (let [record (= mode "record")
-        rows (vec (sort-by first (for [[id res reason] (tsv (str work "/rows.tsv"))] [id (keyword res) (or reason "")])))
-        ctl (tsv (str work "/controls.tsv"))
+        ;; JS8.2: WORK/plan.tsv, check's plan: an app run by jsi.wasm judged by its own statements (the digests always: the
+        ;; page/ row's), its rows wasm/APP and its controls
+        plan (read-plan (str work "/plan.tsv"))
+        rows (vec (sort-by first (concat (for [[id res reason] (tsv (str work "/rows.tsv"))] [id (keyword res) (or reason "")])
+                                         (for [p plan :when (.startsWith ^String (first p) "wasm/")] (into [(first p)] (plan-verdict work false p))))))
+        ctl (vec (concat (tsv (str work "/controls.tsv"))
+                         (for [p plan :when (not (.startsWith ^String (first p) "wasm/"))]
+                           (let [[id held reason] (control-of work false p)] [id (if held "held" "BROKEN") reason]))))
         classes (classes-of classes-path)
         unclassed (vec (for [r rows :when (and (not= :pass (second r)) (nil? (class-of classes r)))] r))
         broken (remove #(= "held" (second %)) ctl)

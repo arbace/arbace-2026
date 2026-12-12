@@ -13,16 +13,27 @@
 #                     jsi's run of the same files in the same process's terms: an own case's lines (print's and the outcome)
 #                     equal to `jsi run --zone utc`'s, a test262 run's outcome and missing lines equal to `jsi run-batch`'s;
 #                     the negative controls test/js/controls-wasm.txt; rows wasm/ID in test/js/page-results.edn (the page/
-#                     rows left to bin/jsi page --check), classes test/js/divergences-page.edn (arbace.js.page wasm)
+#                     rows left to bin/jsi page --check), classes test/js/divergences-page.edn (arbace.js.page wasm). JS8.2:
+#                     the row wasm/scene, test/js/web/scene's app run by jsi.wasm in its page (wasm page), judged by the
+#                     app's own statements as page/scene is (arbace.js.page's judge: want.out, frames.edn, digests.edn)
+#   wasm page APP|PAGE [--frames N] [--input FILE] [--record FILE]
+#                     JS8.2: a page build's app (APP built by bin/js page first) run by jsi.wasm: the page build with the
+#                     loader, wasm_exec.js and jsi.wasm beside it and engine.json naming the app's modules and its entry, run by
+#                     the shim's driver (shim page --entry loader.js --console-out): the app's JavaScript evaluated by jsi in
+#                     Wasm, the page's objects (the document, the WebGPU fakes, requestAnimationFrame) reached through jsi's
+#                     bridge (go/arbace/jsi/web's bridge.go, the loader's import module "jsi"); the console on stdout and
+#                     the recording by frame as jsi page's
 #
 # The page (WORK/page): loader.js and wasm_exec.js copied, jsi.wasm linked, own/ the own cases, t262 a link to test262's
 # root, engine.json the manifest (jsi's key, the files, the runs). The work (default .tmp/jsi/wasm/check): page/, wasm.out
 # (the page's console), wasm.err, wasm.time, blocks/ (one file a run), ref/ (native jsi's), rows.tsv, controls.tsv,
-# results.edn. Memory: the page's run is one shim process (jsi.wasm interpreted by wai), under ulimit -v 4 GiB.
+# results.edn; JS8.2: scene/ (build, page, ctl-page, runs/scene and the controls' runs: status, out, err, frames.edn, time)
+# and plan.tsv (arbace.js.page's plan for it). Memory: the page's run is one shim process (jsi.wasm interpreted by wai), under
+# ulimit -v 4 GiB; the scene's 0.5 GB, 2 s.
 
 jsi_wasm_dir=$root/.tmp/jsi/wasm
 
-jsi_wasm_usage() { sed -n '6,16p' "$root/bin/lib/jsi/wasm.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+jsi_wasm_usage() { sed -n '6,27p' "$root/bin/lib/jsi/wasm.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # jsi_wasm_page DIR WASM: a page of jsi's loader in DIR (engine.json written by the caller), WASM linked as its jsi.wasm
 jsi_wasm_page() {
@@ -142,8 +153,64 @@ jsi_wasm_row() {
   esac
 }
 
+# jsi_wasm_app_page DIR BUILD [CONTROL]: DIR, the page of a page build BUILD for jsi.wasm (JS8.2): the build's files linked,
+# the loader, wasm_exec.js and jsi.wasm beside them, engine.json naming the app's modules (BUILD/app's .js files) and its
+# entry app/main.js; CONTROL a negative control's loader (drop-bytes: a buffer's bytes crossing from jsi into the page as zeros)
+jsi_wasm_app_page() {
+  local d=$1 build=$2 ctl=${3:-} f files=()
+  jsi_wasm_page "$d" "$(jsi_wasm)"
+  for f in "$build"/*; do [ -e "$d/$(basename "$f")" ] || ln -s "$(realpath "$f")" "$d/$(basename "$f")"; done
+  mapfile -t files < <(cd "$build" && find app -name '*.js' -type f | LC_ALL=C sort)
+  printf '{"key": "%s", "files": %s, "entry": "app/main.js"%s}\n' "$(jsi_key)" "$(jsi_wasm_json_list "${files[@]}")" \
+    "${ctl:+, \"control\": \"$ctl\"}" > "$d/engine.json"
+}
+
+# jsi_wasm_app_run RUNDIR PAGE ARGS...: the app's run by jsi.wasm in its page (the shim's driver, --console-out: jsi page's
+# streams): RUNDIR/{status,out,err,frames.edn,time}, the run directory arbace.js.page's judge reads
+jsi_wasm_app_run() {
+  local o=$1 pg=$2 st=0; shift 2
+  rm -rf "$o"; mkdir -p "$o"
+  (ulimit -v 4194304; command time -v -o "$o/time" timeout "${JSI_WASM_TIMEOUT:-1200}" "$(shim_exe)" page --entry loader.js \
+     --console-out --record "$o/frames.edn" "$@" "$pg") > "$o/out" 2> "$o/err" < /dev/null || st=$?
+  echo "$st" > "$o/status"
+}
+
+# jsi_wasm_depth_control ID SUBJECT DEPTH WORK: a control line: the own case SUBJECT run alone with jsi's call depth DEPTH (past
+# what the page's WebAssembly stack holds), which must fail loudly: a status other than 0 and a message on standard error
+jsi_wasm_depth_control() {
+  local id=$1 subj=${2#own:} depth=$3 w=$4/ctl/depth st e
+  rm -rf "$w"; mkdir -p "$w"
+  jsi_wasm_page "$w/page" "$(jsi_wasm)"
+  mkdir -p "$w/page/own"; ln -s "$root/test/js/jsi/run/$subj.js" "$w/page/own/"
+  printf '{"key": "%s", "files": ["own/%s.js"], "runs": [{"id": "own:%s", "kind": "run", "goal": "script", "files": ["own/%s.js"], "depth": %s}]}\n' \
+    "$(jsi_key)" "$subj" "$subj" "$subj" "$depth" > "$w/page/engine.json"
+  jsi_wasm_run_page "$w/wasm" "$w/page"
+  st=$(cat "$w/wasm.status"); e=$(grep -m1 . "$w/wasm.err" | cut -c1-150 | tr -d '"\\' || true)
+  if [ "$st" != 0 ] && [ -n "$e" ]; then printf '%s\tfail\tloud: status %s: %s\n' "$id" "$st" "$e"
+  else printf '%s\tpass\tsilent: status %s, %s\n' "$id" "$st" "${e:-nothing on standard error}"; fi
+}
+
+# jsi_wasm_app_main APP|PAGE ARGS...: `wasm page`
+jsi_wasm_app_main() {
+  local target=${1:-} build st
+  [ -n "$target" ] || jsi_wasm_usage
+  shift
+  jsi_wasm_build; shim_build
+  build=$target
+  if [ -f "$target/page.edn" ]; then
+    build=$jsi_wasm_dir/app/build/$(basename "$(cd "$target" && pwd)")
+    mkdir -p "$(dirname "$build")"
+    jsi_page_build "$target" "$build" || return 1
+  fi
+  jsi_wasm_app_page "$jsi_wasm_dir/app/page" "$build"
+  jsi_wasm_app_run "$jsi_wasm_dir/app/run" "$jsi_wasm_dir/app/page" "$@"
+  cat "$jsi_wasm_dir/app/run/out"; cat "$jsi_wasm_dir/app/run/err" >&2
+  st=$(cat "$jsi_wasm_dir/app/run/status")
+  return "$st"
+}
+
 jsi_wasm_check() {
-  local record=check work=$jsi_wasm_dir/check exe wasm key t262 f n id subj mode other v t0
+  local record=check work=$jsi_wasm_dir/check exe wasm key t262 f n id subj mode other v t0 args=()
   while [ $# -gt 0 ]; do
     case $1 in
       --record) record=record ;;
@@ -173,13 +240,35 @@ jsi_wasm_check() {
   : > "$work/rows.tsv"
   for f in "$root"/test/js/jsi/run/*.js; do jsi_wasm_row "own:$(basename "$f" .js)" "$work/blocks" >> "$work/rows.tsv"; done
   while IFS=$'\t' read -r id _; do jsi_wasm_row "$id" "$work/blocks" >> "$work/rows.tsv"; done < "$work/sample.tsv"
+  # the scene (JS8.2): its app run by jsi.wasm on the page's objects, a row of WORK/plan.tsv (arbace.js.page's plan, judged
+  # by the app's own statements as page/scene is)
+  mkdir -p "$work/scene"
+  jsi_page_build "$root/test/js/web/scene" "$work/scene/build" || return 1
+  jsi_wasm_app_page "$work/scene/page" "$work/scene/build"
+  mapfile -t args < <(jsi_page_args scene)
+  jsi_wasm_app_run "$work/scene/runs/scene" "$work/scene/page" "${args[@]}"
+  printf 'wasm/scene\tscene\tscene/runs/scene\tself\t\n' > "$work/plan.tsv"
   # the controls: vs OTHER (the subject's run judged by OTHER's native run), key (a page whose jsi.wasm is linked at another
   # key: refused, so the subject's row fails), self (a _check/: the subject's own row)
   : > "$work/controls.tsv"
   while read -r id subj mode other; do
     case $id in ''|'#'*) continue ;; esac
+    if [ "$subj" = scene ]; then
+      # the scene's controls (JS8.2), judged by arbace.js.page: shift K (its recording judged K frames off), drop-bytes (the
+      # page run again by a loader whose bridge drops a buffer's bytes: its stated writes fail), self
+      case $mode in
+        shift|self) printf '%s\tscene\tscene/runs/scene\t%s\t%s\n' "$id" "$mode" "${other:-}" >> "$work/plan.tsv" ;;
+        drop-bytes)
+          jsi_wasm_app_page "$work/scene/ctl-page" "$work/scene/build" drop-bytes
+          jsi_wasm_app_run "$work/scene/runs/ctl-${id##*/}" "$work/scene/ctl-page" "${args[@]}"
+          printf '%s\tscene\tscene/runs/ctl-%s\tself\t\n' "$id" "${id##*/}" >> "$work/plan.tsv" ;;
+        *) printf '%s\tBROKEN\tunknown mode %s\n' "$id" "$mode" >> "$work/controls.tsv" ;;
+      esac
+      continue
+    fi
     case $mode in
       vs) v=$(jsi_wasm_row "$subj" "$work/blocks" "$other") ;;
+      depth) v=$(jsi_wasm_depth_control "$id" "$subj" "$other" "$work") ;;
       self) v=$(jsi_wasm_row "$subj" "$work/blocks") ;;
       key)
         mkdir -p "$work/ctl"
@@ -231,6 +320,7 @@ jsi_wasm_main() {
   case ${1:-} in
     --check) shift; jsi_wasm_check "$@" ;;
     run) shift; jsi_wasm_run_files "$@" ;;
+    page) shift; jsi_wasm_app_main "$@" ;;
     *) jsi_wasm_usage ;;
   esac
 }
