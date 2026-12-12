@@ -4785,3 +4785,62 @@ HEAD (Bun's rule; `08-fetch.ts`, which test/js/whatwg/request states), and Blob 
 `own/bun-fetch-proxy`; its control is `_control/proxy-bypassed` (the fault `fetch-proxy-bypassed`). Still out: brotli and zstd
 content codings (`http.Decode` leaves them), wss: with or without a proxy, an async generator function as a body, and `--smol` and
 an unhandled early rejection's report in the driver.
+
+**As built: JS11.4h** (queue 663, 2026-12-12; js114h-1212 at dd3bb2236, on 785d46fa4). The Bun child's start, and fetch's and
+Bun.serve's odds and ends. serve-http2-protocol's 198 "beforeAll hook timed out" rows came from two faults, not from the start's
+time: the child driver flushed its 64 KiB buffered standard output only at exit, so a fixture's port line never reached its
+parent, and `process.stdin`'s listeners read all of standard input on the loop, so a server waiting for its input's end served
+nothing. `go/arbace/jsi/bun/cli.ae`'s `soonFlushed` now flushes 5 ms after a write as well as at exit (the same bytes in the same
+order), and `go/arbace/js/bun/spawn.ae`'s `readStdinAsync` reads standard input in a goroutine, posting a data event a read and an
+end event, the loop kept alive meanwhile (`process.stdin`'s flowing mode, with a streaming decoder when an encoding is set, and
+its async iterator; `Bun.stdin`'s whole reads unchanged). The fixture is up in 0.08 s, and the rows now stop at the parked
+`node:http2` client (`:parked`). `Buffer.prototype.fill` writes its pattern once and then copies the filled part after itself,
+doubling: a per-byte loop took 5-6 s for the fixture's 5 MiB `Buffer.alloc` and about 4 s for the harness's 3 MiB tempDir, now
+0.4-0.6 s. Bun.serve gains Bun's argument errors (the port's ERR_OUT_OF_RANGE at the constructor and at reload, every option
+checked before any is taken, so a reload that throws leaves the server unchanged; websocket's idleTimeout and perMessageDeflate;
+unix with a hostname or without http1, in Bun's words before the sandbox's refusal); the hostname reported as given ("0.0.0.0",
+"[::1]" unbracketed, null the default; the url stays localhost); `server.fetch(input, init)` with its url; a socket's data as a
+Buffer; and directory routes `{ dir }` at "/x/*", served by BunFile hooks (`js/bun/bun/io.ts`'s `dirCheck` and `dirServe`) as RFC
+9110 has them: GET and HEAD only (else 405 with Allow), the index, a 301 to the slash form with the query kept, 404 for dot
+segments, empty segments and encoded separators raw or decoded, the realpath held to the root, Last-Modified and a weak ETag,
+If-None-Match then If-Modified-Since giving 304, a single Range (206 or 416) and If-Range by exact date. The WHATWG layer gains
+Bun's spellings under `host.bun` (`08-fetch.ts`): ERR_BODY_ALREADY_USED, "Body is disturbed or locked" for a used or locked body's
+`clone()`, `Response.redirect`'s ResponseInit (302 for any other argument), the keepalive stream-body message. Rows:
+serve-directory-routes 1 → 30, bun-serve-args 41 → 64, body-clone 60 → 74, response 13 → 22, body-mixin-errors 11 → 19,
+bun-server 50 → 55, fetch-keepalive 34 → 37, client-fetch 23 → 24; no regression against the record. Own case
+`own/bun-fetch-misc` (with a child that prints and then reads its standard input), controls `fill-doubling-shifted` and
+`dir-ims-inverted`, `_check/fetch-misc-self`; test/js/bun-serve/sandbox states Bun's "0.0.0.0 served as 0.0.0.0". Still out: the
+`node:http2` client (parked), FetchSession, fetch.tls and connection reuse, HTML imports for .html routes, a request aborted on
+the client's disconnect, streaming 413 and the direct stream's `pull()`, the router's "/x/*" matching "/x" (401 where Bun gives
+301).
+
+**As built: JS11.4l** (queue 663, 2026-12-12; js114l-1212 at 8f018fd47, from js5-1211's 05cd8acde). bun:sqlite's rows, bindings
+and counts. bun:internal-for-testing's `setSQLiteColumnNameTransform(statement, fn)` reaches the glue through a registry of
+package bun, `bun.RegisterNative` (pending.ae), which adds a native module ("arbace:native/sqlite") from a package that imports
+bun; the Statement's id comes from a function the JavaScript half hands over in a static block, so user code holds no way in. The
+transform turns each column name into the key of the rows of get(), all() and iterate() (values(), raw() and columnNames keep
+SQLite's names). It is called with the name alone, once a name until the names change, its result converted by ToString (a Symbol
+a TypeError); what it or the conversion throws ends the run and leaves no keys kept; the connection is busy meanwhile; null and
+undefined remove it, another value is "Expected a function or null". The column names are read after the first step, so a
+statement kept across a schema change (by this connection or another process) has the new names. Binding: an ordinary object, an
+arguments object or a Proxy binds by name from its own properties (the second spelling read only when the first is absent) and
+what follows it is ignored; another object (a Date, a Map, a RegExp, an Error, a boxed string, ...) is a value, a TypeError; an
+empty array clears the bindings; `db.prepare(sql, value)` binds a single value only for a statement of one parameter, in the
+Database's mode; strict mode names a missing parameter bare, or as written when the statement has a numbered one (?N, or $N, :N,
+@N with N an array index); a detached view is a zero-length blob; a getter that finalizes the statement or closes the Database
+ends the bind with "Statement has finalized" or "Database has closed" (before, ci's SQLite crashed on the freed statement).
+Changes are the statement's own, 0 for one sqlite3_stmt_readonly calls read-only (FTS5's writes at a COMMIT, SAVEPOINT or
+RELEASE); Database#run and #exec add up their statements' and skip the blanks before each, a vertical tab among them. The reset
+that ends a get() or an iterator left early throws its error (a deferred foreign key's at the commit). A transaction whose
+callback returns a promise already rejected rolls back. serialize() gives a Buffer, "Can't do this on a closed database" when the
+name's toString closed it; serialize, fileControl and setCustomSQLite refuse null bytes (ERR_INVALID_ARG_VALUE); fileControl's
+other values are "Expected result to be a number, null or a TypedArray"; raw() gives an INTEGER's and a REAL's 8 bytes,
+little-endian. Records: own/bun-sqlite-rows, with the controls `_control/sqlite-transform-uncached` (the glue's fault
+`transform-uncached`) and `_check/sqlite-rows-self` (its row to be recorded by the next whole passing `bin/jsi bun --check
+--record`). sqlite.test.js passes 630 of 674 uncapped (555 at JS11.4g), in about 138 s alone; column-types.test.js and
+sql-timezone.test.js pass whole. Still failing, none of them the glue's alone: the process's exit closing its databases (the WAL
+checkpoint of three tests and an iterated INSERT's commit; the host has no exit hook), collection releasing connections and
+statements (seven: FinalizationRegistry and Bun.gc), Worker (six), node:vm's timeout inside a step (ten), heapStats, RSS and
+interpreter speed (four), Bun.SQL's SQLite adapter, Bun.ModuleGraph (two), node:sqlite, Bun's internal SQL helpers, a Statement
+over Bun's own native object, /proc/self/fd and a database file in Bun's read-only tree (two), and the sandbox's message for a
+path outside the mounts.
