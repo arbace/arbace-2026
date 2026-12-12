@@ -9,10 +9,10 @@
   :title "a test of eval's that the AOT run did not reach: a cap (the sandbox's 120 s wall or CPU cap, the 4 GiB memory cap) stopped its file first"
   :why "how far a file near the cap gets depends on the host's load at both levels (the whole run of 2026-12-12: js/bun/glob/match.test.ts, capped at eval too, and js/web/fetch/headers.test.ts, eval's 101.7 to 113.6 s against the AOT run's 120 s, while three other runs loaded the host); not compared, not a pass; the AOT program's start cost beside: doc/js/SPEC.md §17.2's JS11.2"
   :decided "doc/js/SPEC.md §17.2's JS11.2 (queue 663, the coordinator's ruling of 2026-12-12)"
-  :match ["^capped at AOT: "]}
+  :match [#"^capped at AOT: "]}
  {:id :aot-timing :kind :pending :unstable true
   :title "a test eval's run failed by its own timeout and the AOT run passes"
   :why "the test's timeout against the host's load (serve-protocols.test.ts's POST echoes, 2026-12-12): timing, not the AOT level"
   :decided "doc/js/SPEC.md §17.2's JS11.2 (queue 663, the coordinator's ruling of 2026-12-12)"
-  :match ["^timing: eval's run timed out"]}
+  :match [#"^timing: eval's run timed out"]}
 ]
