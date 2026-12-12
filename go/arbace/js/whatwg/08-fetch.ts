@@ -597,6 +597,19 @@ function responseOf(o: any): any {
   return r;
 }
 bodyMixin(Response, "Response", responseSlot);
+// Bun's Blob extensions (the Bun host's alone; JS11.4f, utf8-bom.test.ts' rows): json() and formData(), the blob's bytes read
+// as a Response's body whose Content-Type is the blob's type
+if (bunSpelling) {
+  const blobBody = (b: any) => new Response(b, { headers: { "content-type": blobOf(b).type } });
+  $defineProperty(Blob.prototype, "json", {
+    value: { json(this: any) { return blobBody(this).json(); } }.json,
+    writable: true, configurable: true,
+  });
+  $defineProperty(Blob.prototype, "formData", {
+    value: { formData(this: any) { return blobBody(this).formData(); } }.formData,
+    writable: true, configurable: true,
+  });
+}
 idlEnumerable(Response);
 setToStringTag(Response, "Response");
 
