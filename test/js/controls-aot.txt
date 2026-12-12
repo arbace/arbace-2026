@@ -1,0 +1,13 @@
+# jsi's AOT level's negative controls (doc/js/SPEC.md §14.3; JS9.2, JS9.3): ID SUBJECT MODE [ARG], each judged as the eval
+# level judges its subject, then by the AOT rule (no function of a unit known at build entered on the machine). A _control/
+# line must fail, a _check/ line must pass. The eval level's controls (test/js/controls-eval.txt's lines, their modes as
+# arbace.js.check's eval says), each run by an AOT program, and the AOT level's own modes: as-interpreted (the subject's run
+# with the program's units left on the machine: jsi run-batch --aot-disable), wrong-case (a program whose js.binary ops call
+# js.delete's case: js2g --swap), stale-shape (the subject's unit compiled from its text with `0;` appended and registered
+# under the original's key: js2g --rekey; the attach refuses it, so its functions run on the machine). SUBJECT own:NAME is
+# test/js/jsi/run/NAME.js (bin/jsi aot-own: self, as-interpreted, wrong-case, stale-shape); any other subject a planned run
+# (as-interpreted, beside eval's modes; JS9.3).
+_control/own-closures-as-interpreted own:closures as-interpreted
+_control/own-control-wrong-case own:control wrong-case
+_control/own-closures-stale-shape own:closures stale-shape
+_check/own-closures own:closures self
