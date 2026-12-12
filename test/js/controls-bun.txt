@@ -204,3 +204,13 @@ _check/sqlite-hooks-self own/bun-sqlite-hooks self
 # Web API's status check (a 404 response compiled): must fail.
 _control/wasm-status-unchecked own/bun-wasm layer-replace internal/wasm.ts if%20(!response.ok)%20throw if%20(false)%20throw
 _check/wasm-self own/bun-wasm self
+# JS11.4 (other, own/bun-gc): Bun.gc not run, so no cleanup ever happens: the sample's loop ends "stuck" (exit 1). Must fail.
+_control/gc-never-collected own/bun-gc replace app/main.cjs Bun.gc(true); void%200;
+_check/gc-self own/bun-gc self
+# JS11.4 (other, own/bun-other): a run of three stars a globstar (so "a***b" matches "a/b"); the leading dots' length unchecked (no ENAMETOOLONG);
+# posix.parse's ".." quirk (the extension of "/../") dropped. Each must fail.
+_control/other-glob-three-stars own/bun-other layer-replace bun/glob.ts e%20-%20k%20===%202%20||%20e%20-%20k%20>=%204 e%20-%20k%20>=%202
+_control/other-glob-dots-unchecked own/bun-other layer-replace bun/glob.ts dotBytes%20>=%20MAX_PATH_BYTES dotBytes%20>=%2099999999
+_control/other-path-parse-dotdot own/bun-other layer-replace node/path.ts if%20(startDot%20===%20-1%20|| if%20(true%20||%20startDot%20===%20-1%20||
+_control/other-process-proto own/bun-other layer-replace node/events.ts Object.setPrototypeOf(proc,%20own); void%200;
+_check/other-self own/bun-other self

@@ -155,24 +155,53 @@ const posix: Path = {
   },
   parse(p: string): any {
     p = pstr(p, "path");
-    const r = { root: "", dir: "", base: "", ext: "", name: "" };
-    if (p.length === 0) return r;
-    const abs = p.charCodeAt(0) === 47;
-    if (abs) r.root = "/";
-    let end = p.length;
-    while (end > 1 && p.charCodeAt(end - 1) === 47) end--;
-    const slash = p.lastIndexOf("/", end - 1);
-    const base = p.slice(slash + 1, end);
-    if (abs && end === 1) {
-      r.dir = "/";
-      return r;
+    const ret = { root: "", dir: "", base: "", ext: "", name: "" };
+    if (p.length === 0) return ret;
+    const isAbs = p.charCodeAt(0) === 47;
+    let start: number;
+    if (isAbs) {
+      ret.root = "/";
+      start = 1;
+    } else start = 0;
+    let startDot = -1;
+    let startPart = 0;
+    let end = -1;
+    let matchedSlash = true;
+    let i = p.length - 1;
+    // the state of the characters seen before the first dot and after any separator (Node's own bookkeeping, quirks kept: the
+    // "exactly .." test counts from startPart, so "/.." has the extension ".")
+    let preDotState = 0;
+    for (; i >= start; --i) {
+      const code = p.charCodeAt(i);
+      if (code === 47) {
+        if (!matchedSlash) {
+          startPart = i + 1;
+          break;
+        }
+        continue;
+      }
+      if (end === -1) {
+        matchedSlash = false;
+        end = i + 1;
+      }
+      if (code === 46) {
+        if (startDot === -1) startDot = i;
+        else if (preDotState !== 1) preDotState = 1;
+      } else if (startDot !== -1) preDotState = -1;
     }
-    r.base = base;
-    r.ext = extOf(base);
-    r.name = r.ext ? base.slice(0, base.length - r.ext.length) : base;
-    if (slash > 0) r.dir = p.slice(0, slash);
-    else if (abs) r.dir = "/";
-    return r;
+    if (end !== -1) {
+      const from = startPart === 0 && isAbs ? 1 : startPart;
+      if (startDot === -1 || preDotState === 0 || (preDotState === 1 && startDot === end - 1 && startDot === startPart + 1)) {
+        ret.base = ret.name = p.slice(from, end);
+      } else {
+        ret.name = p.slice(from, startDot);
+        ret.base = p.slice(from, end);
+        ret.ext = p.slice(startDot, end);
+      }
+    }
+    if (startPart > 0) ret.dir = p.slice(0, startPart - 1);
+    else if (isAbs) ret.dir = "/";
+    return ret;
   },
   matchesGlob(p: string, pattern: string): boolean {
     p = pstr(p, "path");
@@ -314,15 +343,57 @@ const win32: Path = {
     from = pstr(from, "from");
     to = pstr(to, "to");
     if (from === to) return "";
-    const f = win32.resolve(from), t = win32.resolve(to);
-    if (f === t || f.toLowerCase() === t.toLowerCase()) return "";
-    const fr = winRoot(f), tr = winRoot(t);
-    if (fr.device.toLowerCase() !== tr.device.toLowerCase()) return t;
-    const fs = fr.rest.split("\\").filter((x) => x !== "");
-    const ts = tr.rest.split("\\").filter((x) => x !== "");
+    const fromOrig = win32.resolve(from);
+    const toOrig = win32.resolve(to);
+    if (fromOrig === toOrig) return "";
+    from = fromOrig.toLowerCase();
+    to = toOrig.toLowerCase();
+    if (from === to) return "";
+    const BS = 92;
+    // leading backslashes trimmed, and trailing ones (UNC paths only)
+    let fromStart = 0;
+    while (fromStart < from.length && from.charCodeAt(fromStart) === BS) fromStart++;
+    let fromEnd = from.length;
+    while (fromEnd - 1 > fromStart && from.charCodeAt(fromEnd - 1) === BS) fromEnd--;
+    const fromLen = fromEnd - fromStart;
+    let toStart = 0;
+    while (toStart < to.length && to.charCodeAt(toStart) === BS) toStart++;
+    let toEnd = to.length;
+    while (toEnd - 1 > toStart && to.charCodeAt(toEnd - 1) === BS) toEnd--;
+    const toLen = toEnd - toStart;
+    // the longest common path from the root
+    const length = fromLen < toLen ? fromLen : toLen;
+    let lastCommonSep = -1;
     let i = 0;
-    while (i < fs.length && i < ts.length && fs[i].toLowerCase() === ts[i].toLowerCase()) i++;
-    return fs.slice(i).map(() => "..").concat(ts.slice(i)).join("\\");
+    for (; i < length; i++) {
+      const fromCode = from.charCodeAt(fromStart + i);
+      if (fromCode !== to.charCodeAt(toStart + i)) break;
+      else if (fromCode === BS) lastCommonSep = i;
+    }
+    if (i !== length) {
+      if (lastCommonSep === -1) return toOrig;
+    } else {
+      if (toLen > length) {
+        // from is the exact base path of to
+        if (to.charCodeAt(toStart + i) === BS) return toOrig.slice(toStart + i + 1);
+        // from is the device root
+        if (i === 2) return toOrig.slice(toStart + i);
+      }
+      if (fromLen > length) {
+        // to is the exact base path of from, or the device root
+        if (from.charCodeAt(fromStart + i) === BS) lastCommonSep = i;
+        else if (i === 2) lastCommonSep = 3;
+      }
+      if (lastCommonSep === -1) lastCommonSep = 0;
+    }
+    let out = "";
+    for (i = fromStart + lastCommonSep + 1; i <= fromEnd; ++i) {
+      if (i === fromEnd || from.charCodeAt(i) === BS) out += out.length === 0 ? ".." : "\\..";
+    }
+    toStart += lastCommonSep;
+    if (out.length > 0) return out + toOrig.slice(toStart, toEnd);
+    if (toOrig.charCodeAt(toStart) === BS) ++toStart;
+    return toOrig.slice(toStart, toEnd);
   },
   toNamespacedPath(p: string): string {
     if (typeof p !== "string" || p.length === 0) return p;
