@@ -167,3 +167,8 @@ _control/nodeurl-parse-escape own/bun-nodeurl layer-replace node/url.ts 39:%20"%
 _control/nodeurl-file-host own/bun-nodeurl layer-replace node/url.ts throw%20badHost(); void%200;
 _control/nodeurl-bun-pathtofileurl own/bun-nodeurl layer-replace bun/misc.ts if%20(q%20!==%20u.pathname)%20u.pathname%20=%20q; ;
 _check/nodeurl-self own/bun-nodeurl self
+# nodefs-position-nan, writev's position taken as a number when it is NaN (it must be the current offset); nodefs-readv-cap, readv
+# filling every buffer past IOV_MAX; nodefs-mkdtemp-len, mkdtemp's suffix of ten characters in place of six. Must fail.
+_control/nodefs-position-nan own/bun-nodefs layer-replace node/fs.ts typeof%20pos%20===%20"number"%20&&%20Number.isSafeInteger(pos) typeof%20pos%20===%20"number"
+_control/nodefs-readv-cap own/bun-nodefs layer-replace node/fs.ts i%20<%20IOV_MAX i%20<%209999
+_control/nodefs-mkdtemp-len own/bun-nodefs layer-replace node/fs.ts i%20<%206;%20i++)%20name i%20<%2010;%20i++)%20name

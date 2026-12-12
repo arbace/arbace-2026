@@ -88,4 +88,38 @@ console.log("cwd after the refusals:", process.cwd());
 process.chdir("/app");
 console.log("back:", process.cwd());
 
+// readv, writev and mkdtemp
+{
+  const vf = path.join(root, "v.bin");
+  const wfd = fs.openSync(vf, "w");
+  fs.writeSync(wfd, "AAAAAAAAAA");
+  console.log("writevSync:", fs.writevSync(wfd, [Buffer.from("XY"), Buffer.from("Z")]));
+  for (const pos of [NaN, Infinity, 1.5, 5n, "3", null, undefined, {}]) fs.writevSync(wfd, [Buffer.from("q")], pos as any);
+  fs.writevSync(wfd, [Buffer.from("__")], 2);
+  fs.closeSync(wfd);
+  console.log("file after writev:", fs.readFileSync(vf, "latin1"));
+  const rfd = fs.openSync(vf, "r");
+  fs.readSync(rfd, Buffer.alloc(3), 0, 3, null);
+  const a = Buffer.alloc(2), b = Buffer.alloc(2);
+  console.log("readvSync from the offset:", fs.readvSync(rfd, [a, b]), a.toString(), b.toString());
+  console.log("readvSync at a position:", fs.readvSync(rfd, [a], 1.5), a.toString(), fs.readvSync(rfd, [a, b], 0), a.toString(), b.toString());
+  fs.closeSync(rfd);
+  const many = Array.from({ length: 2000 }, () => Buffer.alloc(1));
+  const wf2 = fs.openSync(vf, "w");
+  console.log("writev of 2000 buffers:", fs.writevSync(wf2, many.map(() => Buffer.from("z"))));
+  fs.closeSync(wf2);
+  const rf2 = fs.openSync(vf, "r");
+  console.log("readv stops at IOV_MAX:", fs.readvSync(rf2, many));
+  fs.closeSync(rf2);
+  console.log("readv with a non-array:", code(() => fs.readvSync(0, "x" as any)));
+  await new Promise<void>(res => fs.writev(fs.openSync(vf, "r+"), [Buffer.from("cb")], (e, n) => (console.log("fs.writev callback:", e, n), res())));
+  const fh = await fs.promises.open(vf, "r+");
+  console.log("FileHandle.writev:", (await fh.writev([Buffer.from("1"), Buffer.from("2")], 0)).bytesWritten, (await fh.readv([Buffer.alloc(3)], 0)).bytesRead);
+  await fh.close();
+  const t1 = fs.mkdtempSync(path.join(root, "tmp-"));
+  console.log("mkdtemp: six characters", path.basename(t1).length === 10, "mode", (fs.statSync(t1).mode & 0o777).toString(8));
+  console.log("mkdtemp encodings:", Buffer.isBuffer(fs.mkdtempSync(path.join(root, "b-"), "buffer")), code(() => fs.mkdtempSync(path.join(root, "b-"), "nonsense" as any)), code(() => fs.mkdtempSync("")));
+  console.log("encoding checked before the path:", code(() => fs.readlinkSync(root, "nonsense" as any)), code(() => fs.realpathSync(root, "nonsense" as any)));
+}
+
 fs.rmSync(root, { recursive: true, force: true });

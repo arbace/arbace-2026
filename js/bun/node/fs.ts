@@ -439,13 +439,15 @@ export function cpSync(from: any, to: any, options?: any): void {
 
 export function realpathSync(p: any, options?: any): any {
   const o = optionsOf(options, { encoding: "utf8" });
-  return nameAs(n.realpath(pathOf(p)), encodingOf(o.encoding));
+  const enc = encodingOf(o.encoding);
+  return nameAs(n.realpath(pathOf(p)), enc);
 }
 realpathSync.native = realpathSync;
 
 export function readlinkSync(p: any, options?: any): any {
   const o = optionsOf(options, { encoding: "utf8" });
-  return nameAs(n.readlink(pathOf(p)), encodingOf(o.encoding));
+  const enc = encodingOf(o.encoding);
+  return nameAs(n.readlink(pathOf(p)), enc);
 }
 
 export function symlinkSync(target: any, p: any, _type?: any): void {
@@ -489,7 +491,34 @@ export function futimesSync(fd: number, atime: any, mtime: any): void {
 
 export function mkdtempSync(prefix: any, options?: any): any {
   const o = optionsOf(options, { encoding: "utf8" });
-  return nameAs(n.mkdtemp(pathOf(prefix, "prefix")), encodingOf(o.encoding));
+  const enc = encodingOf(o.encoding);
+  const pre = pathOf(prefix, "prefix");
+  if (pre === "") {
+    const e: any = new Error("EINVAL: invalid argument, mkdtemp");
+    e.errno = -22;
+    e.code = "EINVAL";
+    e.syscall = "mkdtemp";
+    throw e;
+  }
+  const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  for (let tries = 0; tries < 10000; tries++) {
+    let name = pre;
+    for (let i = 0; i < 6; i++) name += letters[Math.floor(Math.random() * 62)];
+    try {
+      n.mkdir(name, false, 0o700);
+      return nameAs(name, enc);
+    } catch (e: any) {
+      if (e?.code === "EEXIST") continue;
+      const shown = pre + "XXXXXX";
+      if (e && typeof e.message === "string") e.message = e.message.replace(", mkdir '" + name + "'", ", mkdtemp '" + shown + "'");
+      if (e) {
+        e.syscall = "mkdtemp";
+        e.path = shown;
+      }
+      throw e;
+    }
+  }
+  throw new Error("EEXIST: file already exists, mkdtemp '" + pre + "XXXXXX'");
 }
 
 export function statfsSync(p: any, options?: any): any {
@@ -562,6 +591,53 @@ export function readSync(fd: number, buffer: any, offsetOrOptions?: any, length?
   return n.read(fd, v, pos);
 }
 
+// Node's GetOffset: a position counts only when it is a safe non-negative integer Number; anything else is the current offset
+function positionOf(pos: any): number {
+  return typeof pos === "number" && Number.isSafeInteger(pos) && pos >= 0 ? pos : -1;
+}
+
+const IOV_MAX = 1024;
+
+function validateBuffers(buffers: any): void {
+  if (!Array.isArray(buffers)) throw argType("buffers", "an instance of ArrayBufferView[]", buffers);
+  for (const b of buffers) if (!ArrayBuffer.isView(b)) throw argType("buffers", "an instance of ArrayBufferView[]", buffers);
+}
+
+export function writevSync(fd: number, buffers: any, position?: any): number {
+  validFd(fd);
+  validateBuffers(buffers);
+  let pos = positionOf(position);
+  let total = 0;
+  for (const b of buffers) {
+    const u = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
+    let off = 0;
+    while (off < u.length) {
+      const k = n.write(fd, u.subarray(off), pos);
+      off += k;
+      if (pos >= 0) pos += k;
+    }
+    total += u.length;
+  }
+  return total;
+}
+
+// readv fills at most IOV_MAX buffers, in order, and stops at the first short read (libuv's cap on POSIX)
+export function readvSync(fd: number, buffers: any, position?: any): number {
+  validFd(fd);
+  validateBuffers(buffers);
+  let pos = positionOf(position);
+  let total = 0;
+  for (let i = 0; i < buffers.length && i < IOV_MAX; i++) {
+    const b = buffers[i];
+    const u = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
+    const k = n.read(fd, u, pos);
+    total += k;
+    if (pos >= 0) pos += k;
+    if (k < u.length) break;
+  }
+  return total;
+}
+
 export function writeSync(fd: number, data: any, a?: any, b?: any, c?: any): number {
   validFd(fd);
   let bytes: Uint8Array, pos: any;
@@ -581,7 +657,7 @@ export function writeSync(fd: number, data: any, a?: any, b?: any, c?: any): num
     if (length > data.byteLength - offset) throw outOfRange("length", "<= " + (data.byteLength - offset), length);
     bytes = new Uint8Array(data.buffer, data.byteOffset + offset, length);
   }
-  return n.write(fd, bytes, typeof pos === "number" ? pos : -1);
+  return n.write(fd, bytes, positionOf(pos));
 }
 
 export function fsyncSync(fd: number): void {
@@ -668,11 +744,13 @@ function refused(name: string): () => never {
     throw nodeError(Error, "ERR_METHOD_NOT_IMPLEMENTED", "The " + name + " method is not implemented (Arbace's Bun layer, JS10.4)");
   };
 }
-export const watch = refused("fs.watch");
+const watchRefused = refused("fs.watch");
+export function watch(p: any, options?: any, listener?: any): any {
+  encodingOf(optionsOf(options, {}).encoding);
+  return watchRefused(p, options, listener);
+}
 export const watchFile = refused("fs.watchFile");
 export const unwatchFile = refused("fs.unwatchFile");
-export const readvSync = refused("fs.readvSync");
-export const writevSync = refused("fs.writevSync");
 
 // The callback forms: the operation at once, its result to the callback at the loop's next turn.
 
@@ -795,8 +873,28 @@ export function write(fd: number, data: any, ...rest: any[]): void {
   later(() => cb(null, k, data));
 }
 
-export const readv = refused("fs.readv");
-export const writev = refused("fs.writev");
+function vectorForm(sync: (fd: number, buffers: any, position?: any) => number, name: string): any {
+  return function (fd: number, buffers: any, position?: any, cb?: any): void {
+    if (typeof position === "function") {
+      cb = position;
+      position = null;
+    }
+    validFd(fd);
+    validateBuffers(buffers);
+    validateFunction(cb, "cb");
+    let k: number;
+    try {
+      k = sync(fd, buffers, position);
+    } catch (e: any) {
+      if (e && e.syscall === "read" || e?.syscall === "write") e.syscall = name;
+      later(() => cb(e));
+      return;
+    }
+    later(() => cb(null, k, buffers));
+  };
+}
+export const readv = vectorForm(readvSync, "readv");
+export const writev = vectorForm(writevSync, "writev");
 
 // The promise forms (node:fs/promises).
 
@@ -849,6 +947,12 @@ export class FileHandle extends EventEmitter {
   async write(data: any, a?: any, b?: any, c?: any): Promise<any> {
     const bytesWritten = writeSync(this.fd, data, a, b, c);
     return { bytesWritten, buffer: data };
+  }
+  async readv(buffers: any, position?: any): Promise<any> {
+    return { bytesRead: readvSync(this.fd, buffers, position), buffers };
+  }
+  async writev(buffers: any, position?: any): Promise<any> {
+    return { bytesWritten: writevSync(this.fd, buffers, position), buffers };
   }
   async truncate(len = 0): Promise<void> {
     ftruncateSync(this.fd, len);
@@ -1168,6 +1272,7 @@ function stream(): any {
 
 export function createReadStream(p: any, options?: any): any {
   const o = optionsOf(options, {});
+  encodingOf(o.encoding);
   const { Readable } = stream();
   let fd: any = o.fd ?? null;
   const handle: any = fd instanceof FileHandle ? fd : null;
@@ -1234,6 +1339,7 @@ export function createReadStream(p: any, options?: any): any {
 
 export function createWriteStream(p: any, options?: any): any {
   const o = optionsOf(options, {});
+  if (o.encoding !== undefined && o.encoding !== null) encodingOf(o.encoding);
   const { Writable } = stream();
   let fd: any = o.fd ?? null;
   const handle: any = fd instanceof FileHandle ? fd : null;

@@ -41,6 +41,8 @@
 ["own/bun-conditions" :pass ""]
 ["own/bun-ext-order" :pass ""]
 ["own/bun-import-meta" :pass ""]
+["own/bun-nodefs" :pass ""]
+["own/bun-nodeurl" :pass ""]
 ["own/bun-refusals" :pass ""]
 ["own/bun-runtime-leftovers" :pass ""]
 ["own/bun-sandbox" :pass ""]
