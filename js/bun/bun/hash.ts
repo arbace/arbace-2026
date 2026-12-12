@@ -91,8 +91,6 @@ function updateBytes(v: any, enc: any): Uint8Array {
     if (le === "hex" && v.length % 2 !== 0) {
       throw typeError("ERR_INVALID_ARG_VALUE", "The argument 'encoding' is invalid for data of length " + v.length + ". Received '" + e + "'");
     }
-    // hex reads each code unit's low byte, as Node does (a two-byte string narrowed, not refused)
-    if (le === "hex" && /[^\x00-\xff]/.test(v)) v = String.fromCharCode(...(v as string).split("").map((c: string) => c.charCodeAt(0) & 0xff));
     return Buffer.from(v, encodings.has(le) ? (le as any) : "utf8");
   }
   if (v === undefined || v === null || (typeof v !== "object" && typeof v !== "string")) throw typeError("ERR_INVALID_ARG_TYPE", "input must be a string, ArrayBuffer, ArrayBufferView or Blob");

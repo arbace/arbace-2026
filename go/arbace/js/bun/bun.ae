@@ -111,7 +111,7 @@
 
   ^{:go/pos {:lparen [112 18] :rparen [112 27]}} (^{:go/pos {:dot [112 4] :name-pos [112 5] :x-pos [112 2]}} rt/SetModuleHost ^{:go/pos {:name-pos [112 19]}} ag ^{:go/pos {:dot [112 24] :name-pos [112 25]}} (.-ld ^{:go/pos {:name-pos [112 23]}} h))
   ^{:go/pos {:dot [113 3] :lparen [113 18] :name-pos [113 4] :rparen [113 19]}} (.installConsole ^{:go/pos {:name-pos [113 2]}} h)
-  ^{:go/pos {:dot [114 3] :lparen [114 17] :name-pos [114 4] :rparen [114 18]}} (.installTimers ^{:go/pos {:name-pos [114 2]}} h)
+  ^{:go/pos {:dot [114 3] :lparen [114 23] :name-pos [114 4] :rparen [114 24]}} (.installTimerHandles ^{:go/pos {:name-pos [114 2]}} h)
   ;; the WHATWG and W3C classes (JS10.6): arbace/js/whatwg's, with Bun's spellings where Bun's documented behaviour leaves
   ;; the standards (whatwg.Options.Bun)
   (let [^{:go/pos {:tok-pos [117 11]}} (values ^{:go/pos {:name-pos [117 2]}} web ^{:go/pos {:name-pos [117 7]}} err) ^{:go/pos {:lparen [117 28] :rparen [117 79]}} (^{:go/pos {:dot [117 20] :name-pos [117 21] :x-pos [117 14]}} whatwg/Install ^{:go/pos {:name-pos [117 29]}} ag ^{:go/pos {:name-pos [117 33]}} r ^{:go/acolon {2 [117 57] 4 [117 72]} :go/apos {2 [117 51] 4 [117 69] 5 [117 74]} :go/pos {:lbrace [117 50] :rbrace [117 78]}} (lit ^{:go/pos {:dot [117 42] :name-pos [117 43] :x-pos [117 36]}} whatwg/Options :Faults ^{:go/pos {:dot [117 60] :name-pos [117 61]}} (.-Faults ^{:go/pos {:name-pos [117 59]}} h) :Bun true))]

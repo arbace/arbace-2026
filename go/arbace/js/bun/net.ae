@@ -83,7 +83,7 @@
 
   (let [^{:go/pos {:name-pos [84 2] :tok-pos [84 4]}} t ^{:go/pos {:dot [84 8] :lparen [84 18] :name-pos [84 9] :rparen [84 19]}} (.nextTimer ^{:go/pos {:name-pos [84 7]}} h)]
     ^{:go/pos {:if [85 2] :lbrace [85 26] :rbrace [91 2]}} (when ^{:go/apos {2 [85 24]} :go/pos {:op-pos [85 21]}} (== ^{:go/pos {:lparen [85 8] :rparen [85 19]}} (^{:go/pos {:name-pos [85 5]}} len ^{:go/pos {:dot [85 14] :name-pos [85 15]}} (.-refs ^{:go/pos {:dot [85 10] :name-pos [85 11]}} (.-net ^{:go/pos {:name-pos [85 9]}} h))) 0)
-      ^{:go/pos {:if [86 3] :lbrace [86 15] :rbrace [88 3]}} (when ^{:go/apos {2 [86 11]} :go/pos {:op-pos [86 8]}} (== ^{:go/pos {:name-pos [86 6]}} t nil)
+      ^{:go/pos {:if [86 3] :lbrace [86 34] :rbrace [88 3]}} (when ^{:go/pos {:op-pos [86 15]}} (or ^{:go/apos {2 [86 11]} :go/pos {:op-pos [86 8]}} (== ^{:go/pos {:name-pos [86 6]}} t nil) ^{:go/pos {:op-pos [86 18]}} (not ^{:go/pos {:dot [86 20] :lparen [86 31] :name-pos [86 21] :rparen [86 32]}} (.timersHeld ^{:go/pos {:name-pos [86 19]}} h)))
         ^{:go/apos {1 [87 11]} :go/pos {:return [87 4]}} (return false))
 
       ^{:go/pos {:dot [89 4] :lparen [89 13] :name-pos [89 5] :rparen [89 15]}} (.runTimer ^{:go/pos {:name-pos [89 3]}} h ^{:go/pos {:name-pos [89 14]}} t)

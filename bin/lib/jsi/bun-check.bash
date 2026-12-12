@@ -74,13 +74,13 @@ bunc_plan() {
 }
 
 # bunc_one OUT PATH [OPTION...]: one test file (PATH under test/) run as `bun test` by the driver, from Bun's tree mounted read-only
-# at /bun (the working directory, as Bun's runner runs from the repository's root), /tmp a fresh read-write directory; OUT/{report,
+# at /bun (the working directory, as Bun's runner runs from the repository's root), /tmp and the home, /home/bun (os.homedir()'s, JS10.14), fresh read-write directories; OUT/{report,
 # out,err,status,time}; OPTION...: driver options more (a control's)
 bunc_one() {
   local o=$1 p=$2 st=0; shift 2
   rm -rf "$o"; mkdir -p "$o"
   ( ulimit -v 4194304; cd "$o" && GOMAXPROCS=1 exec /usr/bin/time -f '%e %M' -o "$o/time" timeout -k 5 130 "$BUNC_EXE" test \
-      --mount "/bun=$BUNC_TREE:ro" --mount /tmp=:tmp --cwd /bun --wall 120 --cpu 120 --child-wall 60 --child-cpu 60 "$@" \
+      --mount "/bun=$BUNC_TREE:ro" --mount /tmp=:tmp --mount /home/bun=:tmp --cwd /bun --wall 120 --cpu 120 --child-wall 60 --child-cpu 60 "$@" \
       --report "$o/report" "test/$p" ) > "$o/out" 2> "$o/err" < /dev/null || st=$?
   echo "$st" > "$o/status"
   [ -f "$o/report" ] || : > "$o/report"
