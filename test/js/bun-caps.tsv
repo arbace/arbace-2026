@@ -7,3 +7,4 @@ js/web/streams/streams.test.js	240	stopped at 120 s alone with 116 rows reported
 js/web/streams/compression.test.ts	180	112-114 s alone
 js/web/encoding/text-encoder.test.js	180	112 s alone (main's JS11.4 encoding)
 js/bun/util/zstd.test.ts	180	109 s alone
+js/bun/util/error-gc-test.test.js	180	142 s alone (errstack: test #3's 1,000 Bun.gc() calls, about 13 ms each)

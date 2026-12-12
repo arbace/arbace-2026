@@ -320,11 +320,6 @@
 
     ^{:go/pos {:return [321 2]}} (return ^{:go/pos {:name-pos [321 9]}} strs ^{:go/pos {:name-pos [321 15]}} syms)))
 
-;; NamedKeys is namedKeys for a caller outside the package: the own string keys and the own symbol keys, each in creation order
-;; (no array index among them, and none made for a long array or typed array: node:util's inspect asks it).
-(go/method NamedKeys "NamedKeys is the own string keys and the own symbol keys, each in creation order.\n" [^{:tag (* Ordinary)} o] :results [^{:tag (slice Key)} strs ^{:tag (slice Key)} syms]
-  (return (.namedKeys o)))
-
 
 
 
@@ -365,3 +360,7 @@
     ^{:go/apos {2 [360 27]} :go/pos {:return [360 3]}} (return ^{:go/pos {:lbrack [360 17] :rbrack [360 24]}} (aget ^{:go/pos {:dot [360 11] :name-pos [360 12]}} (.-slots ^{:go/pos {:name-pos [360 10]}} o) ^{:go/pos {:dot [360 19] :name-pos [360 20]}} (.-slot ^{:go/pos {:name-pos [360 18]}} n)) true))
 
   ^{:go/apos {1 [362 9] 2 [362 14]} :go/pos {:return [362 2]}} (return nil false))
+
+
+^{:go/pos {:func [365 1] :lbrace [365 51] :rbrace [367 1] :return [366 2]}} (go/method ^{:go/pos {:name-pos [365 20]}} NamedKeys ^{:go/pos {:closing [365 30] :opening [365 29] :recv-closing [365 18] :recv-opening [365 6]}} [^{:tag ^{:go/pos {:star [365 9]}} (* ^{:go/pos {:name-pos [365 10]}} Ordinary) :go/pos {:name-pos [365 7]}} o] :results ^{:go/pos {:closing [365 49] :opening [365 32]}} [^{:tag ^{:go/pos {:lbrack [365 44]}} (slice ^{:go/pos {:name-pos [365 46]}} Key) :go/pos {:name-pos [365 33]}} strs ^{:tag ^{:go/pos {:lbrack [365 44]}} (slice ^{:go/pos {:name-pos [365 46]}} Key) :go/pos {:name-pos [365 39]}} syms]
+  ^{:go/pos {:dot [366 10] :lparen [366 20] :name-pos [366 11] :rparen [366 21]}} (.namedKeys ^{:go/pos {:name-pos [366 9]}} o))

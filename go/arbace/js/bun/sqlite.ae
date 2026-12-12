@@ -5,7 +5,7 @@
   :path "arbace/js/bun/sqlite"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
   :files ["codes.go" "sqlite.go" "wrapper.go"]
-  :init-order [primaryCodes extendedCodes udfs accs valued hookSets]
+  :init-order [primaryCodes extendedCodes states udfs accs valued hookSets]
   :positions :full)
 
 (load "sqlite/codes")

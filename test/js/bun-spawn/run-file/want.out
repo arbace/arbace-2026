@@ -9,6 +9,6 @@ file: 1 4 lines; 5 | console.log("child args", JSON.stringify(args), "cwd", proc
 TypeError: thrown by the child
       at /app/child.ts:10:36
 
-Bun v1.4.5 (Linux x64)
+Bun v1.4.5 (Linux ARCH)
 cwd: 0 sub /app/sub function
 missing: 1 error: Module not found "/app/missing.ts" (ERR_MODULE_NOT_FOUND)
