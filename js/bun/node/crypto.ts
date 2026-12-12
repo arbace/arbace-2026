@@ -7,6 +7,7 @@
 import cn from "arbace:native/crypto";
 import { Buffer } from "node:buffer";
 import { StringDecoder } from "node:string_decoder";
+import { Transform } from "node:stream";
 import { argType, nodeError, outOfRange, validateFunction } from "arbace:layer/internal/errors";
 import { normalizeEncoding } from "arbace:layer/internal/encoding";
 
@@ -31,12 +32,13 @@ function concat(parts: Uint8Array[]): Uint8Array {
   return Buffer.concat(parts);
 }
 
-export class Hash {
+export class Hash extends (Transform as any) {
   #alg: string;
   #parts: Uint8Array[] = [];
   #done = false;
   #outLen: number;
   constructor(alg: string, options?: any) {
+    super(options);
     if (typeof alg !== "string") throw argType("algorithm", "of type string", alg);
     if (!cn.hasHash(alg)) throw new Error("Digest method not supported");
     this.#alg = alg;
@@ -70,12 +72,13 @@ export function hash(alg: string, data: any, outputEncoding: any = "hex"): any {
   return new Hash(alg).update(data).digest(outputEncoding);
 }
 
-export class Hmac {
+export class Hmac extends (Transform as any) {
   #alg: string;
   #key: Uint8Array;
   #parts: Uint8Array[] = [];
   #done = false;
   constructor(alg: string, key: any, options?: any) {
+    super(options);
     if (typeof alg !== "string") throw argType("hmac", "of type string", alg);
     if (!cn.hasHash(alg) || /^shake/i.test(alg)) throw new Error("Invalid digest: " + alg);
     this.#alg = alg;
@@ -91,6 +94,19 @@ export class Hmac {
     this.#done = true;
     return out(cn.hmac(this.#alg, this.#key, concat(this.#parts)), enc);
   }
+}
+
+// Hash and Hmac are Transforms (Node's documentation: a stream whose written data is hashed and whose readable side is the
+// digest at the end).
+for (const C of [Hash, Hmac] as any[]) {
+  C.prototype._transform = function (chunk: any, enc: any, cb: any) {
+    this.update(chunk, enc === "buffer" ? undefined : enc);
+    cb();
+  };
+  C.prototype._flush = function (cb: any) {
+    this.push(this.digest());
+    cb();
+  };
 }
 
 export function createHmac(alg: string, key: any, options?: any): Hmac {
