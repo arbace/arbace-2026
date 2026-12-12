@@ -36,6 +36,7 @@
 ["node/util" :pass ""]
 ["node/vm" :pass ""]
 ["node/zlib" :pass ""]
+["own/bun-assert-util" :pass ""]
 ["own/bun-builtins" :pass ""]
 ["own/bun-cjs" :pass ""]
 ["own/bun-conditions" :pass ""]
