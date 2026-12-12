@@ -52,6 +52,7 @@ const c1 = await import("./lib/conf.json?1"), c2 = await import("./lib/conf.json
 console.log("data queries:", c1 === c2, c1 === c3, c1.k, c3.k);
 console.log("text require:", JSON.stringify(require("./lib/note.txt")));
 console.log("paths skip .d.ts:", (await import("dt")).t, (await import("dts/dt")).t);
+try { import.meta.resolveSync("#foo", "file:/Users/chloe"); } catch (e) { console.log("URL referrer:", e.name, e.code); }
 
 process.on("unhandledRejection", (reason, promise) => {
   console.log("unhandledRejection:", reason.code, promise === pending);

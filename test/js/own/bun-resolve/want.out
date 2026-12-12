@@ -33,4 +33,5 @@ version: vpkg
 data queries: false false 1 1
 text require: {"default":"text\n"}
 paths skip .d.ts: src src
+URL referrer: ResolveMessage ERR_MODULE_NOT_FOUND
 unhandledRejection: ERR_MODULE_NOT_FOUND true

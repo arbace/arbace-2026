@@ -963,7 +963,7 @@
       ^{:go/pos {:if [963 3] :lbrace [963 37] :rbrace [965 3]}} (when ^{:go/apos {2 [963 22]} :go/pos {:op-pos [963 19]}} (!= ^{:go/pos {:lparen [963 15] :rparen [963 17]}} (^{:go/pos {:dot [963 10] :name-pos [963 11] :x-pos [963 6]}} path/Base ^{:go/pos {:name-pos [963 16]}} d) "node_modules")
         ^{:go/pos {:tok-pos [964 7]}} (set! ^{:go/pos {:name-pos [964 4]}} xs ^{:go/pos {:lparen [964 15] :rparen [964 62]}} (^{:go/pos {:name-pos [964 9]}} append ^{:go/pos {:name-pos [964 16]}} xs ^{:go/pos {:lparen [964 32] :rparen [964 61]}} (^{:go/pos {:dot [964 22] :name-pos [964 23] :x-pos [964 20]}} rt/NewString ^{:go/apos {2 [964 46]} :go/pos {:lparen [964 42] :rparen [964 60]}} (^{:go/pos {:dot [964 37] :name-pos [964 38] :x-pos [964 33]}} path/Join ^{:go/pos {:name-pos [964 43]}} d "node_modules")))))
 
-      ^{:go/pos {:if [966 3] :lbrace [966 15] :rbrace [968 3]}} (when ^{:go/apos {2 [966 11]} :go/pos {:op-pos [966 8]}} (== ^{:go/pos {:name-pos [966 6]}} d "/")
+      ^{:go/pos {:if [966 3] :lbrace [966 27] :rbrace [968 3]}} (when ^{:go/pos {:op-pos [966 15]}} (or ^{:go/apos {2 [966 11]} :go/pos {:op-pos [966 8]}} (== ^{:go/pos {:name-pos [966 6]}} d "/") ^{:go/apos {2 [966 23]} :go/pos {:op-pos [966 20]}} (== ^{:go/pos {:name-pos [966 18]}} d "."))
         ^{:go/pos {:tok-pos [967 4]}} (break)))
 
 
