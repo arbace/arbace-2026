@@ -92,6 +92,11 @@
 #   bin/jsi ucd gen|check [--work DIR]         String's Unicode data and RegExp's property tables from jdk26u's UCD 17.0.0 and the
 #                                              four files test/js/ucd.edn pins, made or checked (bin/lib/jsi/ucd.bash)
 #   bin/jsi ucd fetch|pins                     the four files fetched by their pins (the network), or checked against them
+#   bin/jsi chromium fetch|take|which          JSS34 (a): Chromium 159.0.8154.58's headless shell with SwiftShader's Vulkan, the host
+#                                              :browser of JS8.4's stream, at its pin tools/js/chromium-apks.sha256 (116 apks a
+#                                              machine, never installed): fetched into the main checkout's store (the network, once),
+#                                              extracted into its .tmp/chromium-159.0.8154.58/root with a wrapper, or the shell named with
+#                                              :browser's identity (bin/lib/jsi/chromium-pin.bash); run only under bin/gate --oracle
 #
 # Memory: build prints the forms (about 1 GB) and runs go build; selfcheck one jsi process (a few MB, under ulimit -v 4 GiB)
 # for the cases and one a shared intrinsic of the controls, then one stage-0 process (about 0.5 GB); lower-check JOBS shards
@@ -128,6 +133,15 @@ case $verb in
              . "$root/bin/lib/jsi/check.bash"; . "$root/bin/lib/jsi/aot.bash"; . "$root/bin/lib/jsi/program.bash"; . "$root/bin/lib/jsi/bun.bash"
              . "$root/bin/lib/jsi/program-bun.bash"; jsi_program_main "$@" ;;
   ucd) . "$root/bin/lib/repr-js/corpora.bash"; . "$root/bin/lib/repr-js/build.bash"; . "$root/bin/lib/tools.bash"; . "$root/bin/lib/jsi/ucd.bash" "$@" ;;
+  chromium) . "$root/bin/lib/jsi/chromium-pin.bash"
+            case ${1:-} in
+              fetch) chromium_pin_fetch ;;
+              take) chromium_pin_take ;;
+              which) chromium_pin_env
+                     if chromium_pin_have; then echo "chromium-headless-shell: $ARBACE_CHROMIUM ($(chromium_pin_version), the tree $ARBACE_CHROMIUM_ROOT), :browser $(chromium_pin_id)"
+                     else echo "chromium-headless-shell: none at the pin ($(chromium_pin_why))"; exit 1; fi ;;
+              *) echo "usage: bin/jsi chromium fetch|take|which" >&2; exit 2 ;;
+            esac ;;
   ""|-h|--help|help) usage; exit 2 ;;
   *) echo "jsi: unknown verb $verb" >&2; usage >&2; exit 2 ;;
 esac

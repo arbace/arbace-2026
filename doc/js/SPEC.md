@@ -3479,6 +3479,22 @@ never compiled), shift 1, drop-bytes, and a self check. The page check's host gr
 build information's vcs.time). The Mac's half is test/js/mac/engine-checklist.md, recorded in test/js/mac/engine-results.edn by
 hand. Since d5e407c1e jsi and jsi.wasm are built without Go's VCS stamping (`-buildvcs=false`): one key, one jsi.wasm.
 
+**As built: the browser's pin, for JS8.4** (queue 663, 2026-12-12; JSS34 (a), the user's ruling of 2026-12-10: each JS oracle
+fetched by its pin when first needed, run only under `bin/gate --oracle`). The main host has no Chromium, installed or pinned, so
+the pin was made on the Mac VM: `tools/js/chromium-apks.sha256`, `bin/lib/crops/apk-pin.bash`'s format, both architectures' lines.
+Alpine edge's `chromium-headless-shell` 159.0.8154.58-r0 depends on `chromium-swiftshader`
+(`usr/lib/chromium/libvk_swiftshader.so` with its ICD file: SwiftShader's Vulkan, Dawn's adapter for WebGPU without a GPU),
+`chromium-angle` and `chromium-common`, and the closure is what `apk add --simulate` adds for it beyond doc/ALPINE.md's world
+line, into an empty root: 116 packages, the same names and versions for x86_64 and aarch64 (70 from main, 46 from community; about
+246 MB a machine; `vulkan-loader` is the world's; mesa's lavapipe, `mesa-vulkan-swrast`, is not needed). Every apk was fetched
+from dl-cdn's edge, its signature checked by `apk verify`, and kept in the main checkout's `.tmp/pinned-apks`. `bin/jsi chromium
+fetch|take|which` (`bin/lib/jsi/chromium-pin.bash`): the tree in the main checkout's `.tmp/chromium-159.0.8154.58/root` (605 MB on
+aarch64) with the wrapper `bin/chromium-headless-shell` (the tree's libraries by `LD_LIBRARY_PATH`), `ARBACE_CHROMIUM` naming it
+(else `chromium-not-at-the-pin`: the host `:browser` absent) and `:browser`'s identity (the pin's lines and the shell's bytes);
+x86_64's apks taken under `ARBACE_APK_ARCH=x86_64` (extracted and hashed, no run). The shell was not run: whether WebGPU on
+SwiftShader runs headless is JS8.4's first step, on the oracle tier. The tree is a row of `test/gate/caches.edn`. Nothing of
+Chromium is vendored (an oracle host, as gcc is): no LICENSE.md entry.
+
 ## 17. JS10 and JS11: the Bun layer and Bun's tests (write-ahead)
 
 **Write-ahead** (queue 663, 2026-12-12, before any of JS10's or JS11's code): the survey's JS10 (the Bun layer: §10.1-§10.5) and
