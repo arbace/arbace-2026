@@ -742,7 +742,7 @@ function prepareKey(key: any, wantPrivate: boolean): AsymmetricKeyObject {
     return importAny(type, der, type === "pkcs8");
   }
   if (format !== "pem") throw argValue("key.format", format);
-  const text = typeof data === "string" ? data : Buffer.from(bytes(data)).toString("latin1");
+  const text = typeof data === "string" && (encoding === undefined || encoding === "utf8") ? data : Buffer.from(bytes(data, encoding)).toString("latin1");
   const { label, der } = pemBlock(text);
   if (label === "PUBLIC KEY") {
     if (wantPrivate) throw nodeError(Error, "ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported");
@@ -755,7 +755,10 @@ function prepareKey(key: any, wantPrivate: boolean): AsymmetricKeyObject {
     return importAny("spki", pkcs1ToSpki(der), false);
   }
   if (label === "EC PRIVATE KEY" && !/Proc-Type: 4,ENCRYPTED/.test(text)) return importAny("pkcs8", sec1ToPkcs8(der), true);
-  if (label === "CERTIFICATE") notProvidedKey("A certificate's key");
+  if (label === "CERTIFICATE" && !wantPrivate) {
+    // a certificate's subject public key (JS10.15's X509Certificate reads it)
+    return importAny("spki", Uint8Array.from(new X509(text).publicKey.export({ type: "spki", format: "der" })), false);
+  }
   if (label === "ENCRYPTED PRIVATE KEY" || /ENCRYPTED/.test(text)) notProvidedKey("An encrypted private key");
   notProvidedKey("The " + label + " PEM block");
 }
