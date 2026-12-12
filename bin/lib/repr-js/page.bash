@@ -30,6 +30,13 @@ USAGE
 
 page_abs() { (cd "$1" && pwd); }
 
+# page_engine DIR: true when the app's page.edn asks for the engine switch (JS8.3: `:engine true`)
+page_engine() { grep -qE '^[^;]*:engine +true' "$1/page.edn"; }
+
+# page_files OUT: the page's files, sorted, as the record holds them: all but the two the build names by jsi's key (JS8.3,
+# doc/js/SPEC.md §16.4: engine/jsi.wasm and engine/engine.edn, which would move the record with every jsi commit)
+page_files() { (cd "$1" && find . -type f | sed 's|^\./||' | grep -vxE 'engine/(jsi\.wasm|engine\.edn)' | LC_ALL=C sort); }
+
 # page_build DIR OUT WORK: the page of DIR into OUT (replaced); the summary on stdout
 page_build() {
   local dir work=$3 out=$2 exe list=$3/modules.tsv dumps=$3/dumps.list n=0 f goal panel=$root/bin/lib/repr-js/page/panel.ts
@@ -55,8 +62,29 @@ page_build() {
       return 1
     fi
   done < "$list"
+  # JS8.3: page.edn's `:engine true`, the page's two engines: the switch (js/web/boot.js), jsi's loader (js/web/loader.js) and
+  # Go's wasm_exec.js written by the build into engine/ with engine.json; then jsi.wasm (built at jsi's key) and engine.edn
+  # naming that key, which are neither in the manifest nor in the page's record (page_files)
+  local engine=
+  if page_engine "$dir"; then
+    jsi_wasm_build
+    engine=$work/engine-src; mkdir -p "$engine"
+    cp "$root/js/web/boot.js" "$root/js/web/loader.js" "$engine/"
+    cp "$(jscorp_goroot)/lib/wasm/wasm_exec.js" "$engine/"
+  fi
   GOMEMLIMIT=${REPR_JS_GOMEMLIMIT:-1200MiB} \
-    arbace_tool -m arbace.repr.js.page build "$dir" "$list" "$work/out" "$work" "$panel" "$work/dump/panel.dump" || return 1
+    arbace_tool -m arbace.repr.js.page build "$dir" "$list" "$work/out" "$work" "$panel" "$work/dump/panel.dump" \
+      ${engine:+"$engine"} || return 1
+  if [ -n "$engine" ]; then
+    local wasm key; wasm=$(readlink -f "$(jsi_wasm)"); key=$(jsi_key)
+    cp "$wasm" "$work/out/engine/jsi.wasm"
+    { echo ";; the page's engine (bin/js page, doc/js/SPEC.md §16.2, §16.4; JS8.3): jsi.wasm, Arbace's JavaScript engine for js/wasm,"
+      echo ";; named by jsi's key, which the loader passes to jsi.wasm (it refuses another). Neither this file nor jsi.wasm is in"
+      echo ";; the manifest or the page's record (expected.sha256). Read with the Clojure reader."
+      printf '{:key "%s"\n :wasm "jsi.wasm"\n :bytes %s\n :sha256 "%s"}\n' "$key" "$(stat -c %s "$wasm")" "$(sha256sum < "$wasm" | cut -c1-64)"
+    } > "$work/out/engine/engine.edn"
+    echo "page: the engine: jsi.wasm, $(stat -c %s "$wasm") bytes at jsi's key $(cut -c1-12 <<< "$key")"
+  fi
   rm -rf "$out"; mkdir -p "$(dirname "$out")"; mv "$work/out" "$out"
 }
 
@@ -64,7 +92,7 @@ page_build() {
 page_judge() {
   local out=$1 rec=$2
   [ -f "$rec" ] || { echo "no record $rec"; return 1; }
-  diff <(cd "$out" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | xargs -d '\n' sha256sum) "$rec" > "$out.judge" && return 0
+  diff <(cd "$out" && page_files . | xargs -d '\n' sha256sum) "$rec" > "$out.judge" && return 0
   head -5 "$out.judge"; return 1
 }
 
@@ -115,13 +143,15 @@ page_check_app() {
   else bad "the two builds differ: $(head -3 "$w/ab.diff" | tr '\n' ' ')"; fi
   # 2. nothing of the host: its paths, the user, the host's name, the day
   user=$(id -un); host=$(hostname); day=$(date -u +%Y-%m-%d); yday=$(date -u -d @$(( $(date -u +%s) - 86400 )) +%Y-%m-%d)
-  if grep -rlF -e "$root" -e "$main" -e "$w" -e "$HOME/" -e "$TMPDIR" -e "$day" -e "$yday" "$w/a" > "$w/host.hits" \
-     || grep -rlw -e "$user" -e "$host" "$w/a" >> "$w/host.hits"; then
+  # JS8.3: engine/jsi.wasm left out: jsi's build, named by jsi's key and in no record (Go's runtime says "root"; its build
+  # information, vcs.time, the commit's date)
+  if grep -rlF --exclude=jsi.wasm -e "$root" -e "$main" -e "$w" -e "$HOME/" -e "$TMPDIR" -e "$day" -e "$yday" "$w/a" > "$w/host.hits" \
+     || grep -rlw --exclude=jsi.wasm -e "$user" -e "$host" "$w/a" >> "$w/host.hits"; then
     bad "the output names the host: $(head -3 "$w/host.hits" | tr '\n' ' ')"
   else ok "no host path, user ($user), host name or date ($day) in the output"; fi
   # 3. the record
   if [ "$2" = 1 ]; then
-    (cd "$w/a" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | xargs -d '\n' sha256sum) > "$dir/expected.sha256"
+    (cd "$w/a" && page_files . | xargs -d '\n' sha256sum) > "$dir/expected.sha256"
     ok "recorded $(wc -l < "$dir/expected.sha256") files into ${dir#$root/}/expected.sha256"
   fi
   if d=$(page_judge "$w/a" "$dir/expected.sha256"); then ok "the build equals ${dir#$root/}/expected.sha256"

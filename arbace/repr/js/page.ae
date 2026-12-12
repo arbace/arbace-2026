@@ -469,6 +469,53 @@
              (str "page: manifest " (sha256-bytes (js/slurp-bytes (str out "/manifest.edn"))))])))
 
 ;; ---------------------------------------------------------------------------------------------------------------
+;; the engine switch (JS8.3, doc/js/SPEC.md §16.2): page.edn's `:engine true`
+
+(def ^:private engine-css
+  (str "  #engine { position: fixed; left: 8px; top: 8px; padding: 2px 8px; background: rgba(16, 16, 24, 0.75); }\n"
+       "  #engine a { color: #9a9ab8; }\n"
+       "  #engine a.on { color: #fff; font-weight: bold; text-decoration: none; }\n"))
+
+(def ^:private engine-nav
+  (str "<nav id=\"engine\">engine: <a id=\"engine-browser\" href=\"./\">browser</a> |"
+       " <a id=\"engine-arbace\" href=\"?engine=arbace\">Arbace</a></nav>\n"))
+
+(defn engine-html
+  "the page of index-html with the engine switch: its styles, the switch's markup (static: a page world that runs the app finds
+  no #engine and records nothing of it) and the switch's module, engine/boot.js, as the one script"
+  ^String [^String html ^String script]
+  (let [tag (str "<script type=\"module\" src=\"" (html-escape script) "\"></script>\n")]
+    (when-not (str/includes? html tag) (fail "index.html: no script tag for the engine switch to replace"))
+    (-> html
+        (.replace "</style>\n" (str engine-css "</style>\n"))
+        (.replace tag (str engine-nav "<script type=\"module\" src=\"engine/boot.js\"></script>\n")))))
+
+(defn build-engine
+  "build's page, then with page.edn's `:engine true` the engine switch: ENGINE a directory holding the switch's boot.js, jsi's
+  loader.js and Go's wasm_exec.js, written into OUT/engine/ with engine.json (the app's printed modules for jsi.wasm, its entry,
+  the browser's script and the key's file, engine.edn); index.html's script the switch's, the manifest written again. jsi.wasm
+  and engine.edn, named by jsi's key, are bin/js page's, written after this build: in neither the manifest nor the page's record"
+  [^String dir ^String list ^String out ^String work ^String panel-ts ^String panel-dump ^String engine]
+  (let [summary (vec (build dir list out work panel-ts panel-dump))
+        cfg (read-config dir)]
+    (if-not (:engine cfg)
+      summary
+      (let [entry (str "app/" (out-path (:entry cfg)))
+            script (if (:panel cfg) "panel.js" entry)
+            files (vec (for [p (files-under (str out "/app")) :when (= ".js" (ext p))] (str "../app/" p)))]
+        (doseq [n ["boot.js" "loader.js" "wasm_exec.js"]]
+          (spit-bytes (str out "/engine/" n) (js/slurp-bytes (str engine "/" n))))
+        (spit-bytes (str out "/engine/engine.json")
+                    (utf8 (str (json (obj :keyFile "engine.edn" :wasm "jsi.wasm" :browser (str "../" script)
+                                          :entry (str "../" entry) :files files))
+                               "\n")))
+        (spit-bytes (str out "/index.html") (utf8 (engine-html (js/slurp-text (str out "/index.html")) script)))
+        (spit-bytes (str out "/manifest.edn") (utf8 (manifest out)))
+        (conj (pop summary)
+              (str "page: the engine switch: engine/ (boot.js, loader.js, wasm_exec.js, engine.json), " (count files) " modules")
+              (str "page: manifest " (sha256-bytes (js/slurp-bytes (str out "/manifest.edn")))))))))
+
+;; ---------------------------------------------------------------------------------------------------------------
 ;; the check's halves: the printed modules read back by JS1, the app's strips against jsi's
 
 (defn readback
@@ -500,7 +547,7 @@
   [verb & args]
   (try
     (case verb
-      "build" (doseq [l (apply build args)] (println l))
+      "build" (doseq [l (apply (if (= 7 (count args)) build-engine build) args)] (println l)) ; JS8.3: ENGINE, the 7th
       ("readback" "strip-check")
       (let [bad ((if (= verb "readback") readback strip-check) (first args) (second args))]
         (doseq [l bad] (println (str "FAIL " l)))

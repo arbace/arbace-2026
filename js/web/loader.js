@@ -4,17 +4,18 @@
 //
 //   {"key": KEY, "wasm": "jsi.wasm", "files": [PATH, ...], "entry": PATH, "runs": [RUN, ...]}
 //
-// KEY is jsi's key the page was made for (jsi.wasm refuses another). The files (the app's) are fetched here, each by its URL
-// relative to this script, and served to jsi.wasm as a read-only file system, Node's fs as wasm_exec.js calls it, each at
-// its URL's path; with them one more file, the page file (key, origin, entry and runs, their paths made URL paths the same
-// way), whose path is jsi.wasm's one argument. jsi evaluates the app's modules (or a run's scripts), import.meta.url their
-// URLs; its standard output (print's and console's lines) is appended to the page's <pre id="console">, its standard error
-// goes to the browser's console. Without runs the entry is the app (JS8.2): jsi evaluates its module with the page's objects
-// reached through jsi's bridge, the import module "jsi" below (a handle table of the page's values, jsi's functions called
-// back through jsi.wasm's export jsi_callback), and jsi.wasm stays paused between the page's callbacks; the manifest's
-// "control": "drop-bytes" (a negative control's) makes the bridge drop a buffer's bytes on their way into the page. A
-// nonzero exit of jsi.wasm is this module's error. No file of the app is evaluated by the browser's engine: only this
-// loader and wasm_exec.js are.
+// KEY is jsi's key the page was made for (jsi.wasm refuses another); JS8.3: in its place "keyFile": PATH, a file (the
+// page build's engine.edn) whose `:key "KEY"` names it, so that the manifest holds nothing of jsi's key. The files (the
+// app's) are fetched here, each by its URL relative to this script, and served to jsi.wasm as a read-only file system,
+// Node's fs as wasm_exec.js calls it, each at its URL's path; with them one more file, the page file (key, origin,
+// entry and runs, their paths made URL paths the same way), whose path is jsi.wasm's one argument. jsi evaluates the
+// app's modules (or a run's scripts), import.meta.url their URLs; its standard output (print's and console's lines) is
+// appended to the page's <pre id="console">, its standard error goes to the browser's console. Without runs the entry
+// is the app (JS8.2): jsi evaluates its module with the page's objects reached through jsi's bridge, the import module
+// "jsi" below (a handle table of the page's values, jsi's functions called back through jsi.wasm's export jsi_callback),
+// and jsi.wasm stays paused between the page's callbacks; the manifest's "control": "drop-bytes" (a negative control's)
+// makes the bridge drop a buffer's bytes on their way into the page. A nonzero exit of jsi.wasm is this module's
+// error. No file of the app is evaluated by the browser's engine: only this loader and wasm_exec.js are.
 const base = new URL(".", import.meta.url);
 const get = async (path) => {
   const r = await fetch(new URL(path, base));
@@ -24,12 +25,13 @@ const get = async (path) => {
 const pathOf = (path) => new URL(path, base).pathname;
 
 const manifest = await (await get("engine.json")).json();
+const key = manifest.key ?? (await (await get(manifest.keyFile)).text()).match(/:key "([0-9a-f]+)"/)?.[1];
 const files = new Map();
 const encoder = new TextEncoder();
 for (const path of manifest.files ?? []) files.set(pathOf(path), new Uint8Array(await (await get(path)).arrayBuffer()));
 const pageFile = "/.jsi/page.json";
 files.set(pageFile, encoder.encode(JSON.stringify({
-  key: manifest.key,
+  key,
   origin: base.origin,
   entry: manifest.entry ? pathOf(manifest.entry) : "",
   runs: (manifest.runs ?? []).map((r) => ({ ...r, files: r.files.map(pathOf) })),
