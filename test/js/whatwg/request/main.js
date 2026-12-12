@@ -24,7 +24,8 @@ const rejects = async (name, p, want) => {
   throws("invalid method", () => new Request("http://h/", { method: "a b" }), "TypeError");
   throws("relative URL", () => new Request("/x"), "TypeError");
   throws("credentials in URL", () => new Request("http://u:p@h/"), "TypeError");
-  throws("GET with body", () => new Request("http://h/", { body: "x" }), "TypeError");
+  // on the Bun host Bun's Request takes a body on GET (JS11.4f: Bun's rule; its fetch refuses the request, the serve glue)
+  eq("GET with body, Bun's rule", await new Request("http://h/", { body: "x" }).text(), "x");
   throws("bad enum", () => new Request("http://h/", { mode: "sideways" }), "TypeError");
   const c = r.clone();
   eq("clone", [await c.text(), r.bodyUsed, c.bodyUsed], ["payload", false, true]);

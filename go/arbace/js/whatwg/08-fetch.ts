@@ -685,6 +685,19 @@ function responseOf(o: any): any {
   return r;
 }
 bodyMixin(Response, "Response", responseSlot);
+// Bun's Blob extensions (the Bun host's alone; JS11.4f, utf8-bom.test.ts' rows): json() and formData(), the blob's bytes read
+// as a Response's body whose Content-Type is the blob's type
+if (bunSpelling) {
+  const blobBody = (b: any) => new Response(b, { headers: { "content-type": blobOf(b).type } });
+  $defineProperty(Blob.prototype, "json", {
+    value: { json(this: any) { return blobBody(this).json(); } }.json,
+    writable: true, configurable: true,
+  });
+  $defineProperty(Blob.prototype, "formData", {
+    value: { formData(this: any) { return blobBody(this).formData(); } }.formData,
+    writable: true, configurable: true,
+  });
+}
 idlEnumerable(Response);
 setToStringTag(Response, "Response");
 
@@ -775,8 +788,9 @@ class Request {
     if (o.headers !== undefined) fillHeaders(r.headers, o.headers);
     else r.headers.list = req.headers;
     const initBody = o.body;
-    // Bun's Request of one object (JS11.4d): its body is taken whatever the method, as Bun takes it
-    if ((initBody !== undefined && initBody !== null || inputBody !== null) && (req.method === "GET" || req.method === "HEAD") && !fromOne) {
+    // Bun's Request takes a body on GET and HEAD, a Request of one object (JS11.4d) among them, and its fetch refuses one (the
+    // serve glue, JS11.4f); the standard's refuses it here
+    if (!bunSpelling && (initBody !== undefined && initBody !== null || inputBody !== null) && (req.method === "GET" || req.method === "HEAD")) {
       throw new $TypeError("Failed to construct 'Request': Request with GET/HEAD method cannot have body.");
     }
     let body = inputBody;
