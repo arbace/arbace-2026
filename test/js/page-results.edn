@@ -10,6 +10,7 @@
 ;; judged by its own statements as page/scene is. Read with the Clojure reader.
 ;; (verdict own)
 [
+["engine/scene" :pass ""]
 ["page/clock" :pass ""]
 ["page/heads" :pass ""]
 ["page/quad" :pass ""]

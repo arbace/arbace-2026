@@ -211,6 +211,68 @@
     (vec (for [^String l (str/split-lines (slurp-text path)) :when (not= "" l)] (vec (.split l "\t" -1))))
     []))
 
+;; JS8.3: the engine switch (bin/jsi wasm --check's engine/ rows, bin/lib/jsi/wasm.bash's jsi_wasm_engine)
+
+(defn- engine-row? [r] (.startsWith ^String (first r) "engine/"))
+
+(defn- engine-verdict
+  "an engine plan line's verdict [RESULT REASON]: [ID APP RUN MODE ARG], the page build's index.html run through the engine
+  switch (?engine=arbace) on the page world; first the run's evidence that jsi.wasm ran it, RUN/wasm.log (the shim's
+  --wasm-log: each module WebAssembly compiled, BYTES<TAB>SHA-256) holding WORK/engine.want's line (the page's jsi.wasm, its
+  engine.edn's :bytes and :sha256), else :fail (the app ran on the browser's engine); then the app's own statements as
+  plan-verdict's MODE judges them (self, shift K)"
+  [work record [id app run m arg :as p]]
+  (let [rd (str work "/" run)
+        want (str/trim (slurp-text (str work "/engine.want")))
+        log (str rd "/wasm.log")
+        ran (and (exists? log) (some #(= want %) (str/split-lines (slurp-text log))))]
+    (cond
+      (= m "BROKEN") [:none (str "broken: " arg)]
+      (not ran)
+      [:fail (str "jsi.wasm (" (str/replace want "\t" " ") ") never compiled: the app ran on the browser's engine")]
+      :else
+      (plan-verdict work record p))))
+
+(defn engine
+  "the engine switch's rows and controls: WORK/plan.tsv's lines [ID APP RUN MODE ARG] judged by engine-verdict, rows engine/APP,
+  the other lines the controls (a _check/ must pass, a _control/ fail), every one of CONTROLS planned; RESULTS' engine/ rows
+  compared (MODE record: written, the other verbs' rows kept)"
+  [work results-path classes-path controls-path mode]
+  (let [record (= mode "record")
+        plan (read-plan (str work "/plan.tsv"))
+        rows (vec (sort-by first (for [p plan :when (engine-row? p)] (into [(first p)] (engine-verdict work record p)))))
+        ctl (vec (for [p plan :when (not (engine-row? p))]
+                   (let [id (first p) want (if (.startsWith ^String id "_check/") :pass :fail) [v reason] (engine-verdict work record p)]
+                     [id (= v want) (str (nth p 1) " " (nth p 3) (when (seq (nth p 4)) (str " " (nth p 4))) " judged " (name v)
+                                         (when (seq reason) (str ": " reason)) ", must " (name want))])))
+        classes (classes-of classes-path)
+        unclassed (vec (for [r rows :when (and (not= :pass (second r)) (nil? (class-of classes r)))] r))
+        planned-ctl (count (lines-of controls-path))
+        ok (and (seq rows) (empty? unclassed) (every? second ctl) (some #(.startsWith ^String (first %) "_control/") ctl)
+                (= planned-ctl (count ctl)))
+        summary {:rows (count rows) :pass (count (filter #(= :pass (second %)) rows))
+                 :fail (count (filter #(= :fail (second %)) rows)) :controls (count ctl) :controls-held (count (filter second ctl))}]
+    (spit-text (str work "/results.edn") (results-text rows))
+    (doseq [r rows :when (not= :pass (second r))] (println (str "jsi engine: " (first r) " " (name (second r)) ": " (nth r 2))))
+    (doseq [r unclassed] (println (str "jsi engine: UNCLASSED " (first r))))
+    (doseq [[id held reason] ctl] (println (str "jsi engine: " (if held "held" "BROKEN") " " id ": " reason)))
+    (when (not= planned-ctl (count ctl)) (println (str "jsi engine: " planned-ctl " controls listed, " (count ctl) " judged")))
+    (println (str "jsi engine: " (pr-str summary)))
+    (cond
+      record (if ok
+               (do (spit-text results-path (merged-text results-path (complement engine-row?) rows))
+                   (println (str "jsi engine: recorded " results-path)))
+               (do (println "jsi engine: not recorded: the check fails") (System/exit 1)))
+      (not ok) (System/exit 1)
+      :else
+      (let [want (vec (filter engine-row? (record-rows results-path)))]
+        (when (not= want rows)
+          (let [w (into {} (map (juxt first identity) want)) g (into {} (map (juxt first identity) rows))]
+            (doseq [id (sort (distinct (concat (keys w) (keys g)))) :when (not= (w id) (g id))]
+              (println (str "jsi engine: differs from the record: " (pr-str (w id)) " now " (pr-str (g id))))))
+          (System/exit 1))))
+    (System/exit 0)))
+
 (defn- control-of
   "a control's plan line judged: [ID HELD REASON] (a _check/ must pass, a _control/ fail)"
   [work record p]
@@ -422,6 +484,7 @@
 
 (defn -main [verb & args]
   (case verb
+    "engine" (apply engine args) ; JS8.3
     "check" (apply check args)
     "wasm" (apply wasm args)
     "samples" (apply samples args)
