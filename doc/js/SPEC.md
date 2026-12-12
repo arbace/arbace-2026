@@ -3397,6 +3397,30 @@ extensions, buffer mapping with unmap recording the mapped bytes, the textures' 
 IDL does not define stays an UNKNOWN line of the stream (the user's ruling of 2026-12-12). Each verb of arbace.js.page keeps and
 compares only its own rows (page/, wasm/, sample/).
 
+**As built: JS7.8** (queue 663, 2026-12-12; js78-1212 at 9f7e7b408: cc69adf2c, 9f7e7b408; merged a15283238). JS7's exit. Every
+page row passes or is classed. The samples' five non-runs stay `:fail` with their classes, which now name their rows by `:ids` in
+goi's format (`:match` kept): `:page-2d-draws-nothing` for generateMipmap (`measureText`), resizeObserverHDDPI and stencilMask
+(`getImageData`), since the 2D context records and does not draw; `:page-worker` for worker; `:page-wgsl-template` for cornell,
+whose tonemapper.wgsl is a text template that JS7.6's WGSL check rejects. None was a small fix inside the page world. A fake
+ImageData or TextMetrics would make a stream that the oracle tier would contradict.
+
+Nothing passing is classed: arbace.js.page's check, samples, wasm and engine verbs, and arbace.js.shim, fail a check in which a
+class's `:ids` names a row that passes or is `:recorded`. The negative controls use the mode `classed` (the subject's row judged
+with a class naming it added, which must fail): controls-page.txt's scene-classed and controls-samples.txt's
+helloTriangle-classed.
+
+The essential subset is test/js/essential-page.txt: page/scene and js/hello, the cheapest shim row that instantiates a Go js/wasm
+module through WebAssembly's JS API over wai. `bin/jsi page --check --essential` runs the scene with its 9 controls, then
+`bin/jsi shim --check --essential LIST` runs hello with its 3. Each row is held to its record's row; it records nothing and judges
+no census.
+
+The records hold: page 5 of 5 with 18 controls; samples 22 `:recorded` and 5 classed with 6 controls; wasm 112 with 8 controls and
+engine 1 with 4; shim 45 of 45 with 12 controls; the censuses as recorded. No record moved and no key moved.
+
+§14.7's `jsi-page`, `jsi-shim` and `jsi-page-essential` rows were measured on the Mac VM with `GOMAXPROCS=4`, at 11:51-11:55 UTC:
+196.8 s at 1.21 GB (`:mem-gib` 1.5), 11.7 s at 0.42 GB (0.5), and 6.1 s at 1.87 GB (2, within the crops tier's 3 GiB).
+test/gate/crops/js.edn stays JS12's.
+
 **As built: JS8.1** (queue 663, 2026-12-12; bd74b1436; merged 6ebc9c09b). jsi in the page: `go/arbace/jsi/web` (package main),
 built for js/wasm from jsi's print by `bin/jsi build --wasm` (.tmp/repr-js/jsi/jsi.wasm, 13.2 MB, gzip 3.3 MB; kept by jsi's key,
 which covers it, the key linked in as main.key: a page naming another key is refused). It holds no syscall/js: repr/go has no

@@ -1776,11 +1776,14 @@ jsi-aot-own: ## JS9.2: jsi's own run cases and QuickJS's four tests built by js2
 	bin/jsi aot-own
 jsi-check-aot: ## JS9.3-JS9.4: the AOT level: the eval level's runs built by js2g and TamaGo's go, each function's Go its shape's, in 19 slices of 5,000 runs, one build at a time beside the runs, and run, each judged by eval's verdict and the AOT rule (no function of a unit known at build on the machine), with test/js/controls-aot.txt, against test/js/check-aot.edn; about 23 minutes on 8 cores, 24 on 4, the whole tree 5.6 GiB at most; RECORD=1 writes it, ONLY=LIST the runs of LIST's paths (bin/jsi check --aot)
 	bin/jsi check --aot $(if $(RECORD),--record) $(if $(ONLY),--only $(ONLY))
-jsi-page-check: ## JS7.1-JS7.2: the page world's apps of test/js/web run headless on jsi's page world (go/arbace/js/page), each judged by its own expected/ statements (console, frames, writes, digests), with test/js/controls-page.txt, against test/js/page-results.edn; seconds; RECORD=1 writes it (bin/jsi page --check)
+jsi-page-check: ## JS7.1-JS7.2: the page world's apps of test/js/web run headless on jsi's page world (go/arbace/js/page), each judged by its own expected/ statements (JS7.8: a non-pass classed by :ids in test/js/divergences-page.edn, nothing passing classed) (console, frames, writes, digests), with test/js/controls-page.txt, against test/js/page-results.edn; seconds; RECORD=1 writes it (bin/jsi page --check)
 	bin/jsi page --check $(if $(RECORD),--record)
 .PHONY: jsi-page-samples
 jsi-page-samples: ## JS7.7: webgpu-samples' own-code samples (test/js/web/samples.edn) run on the page world, each stream against its digests, with the controls; RECORD=1 records (bin/jsi page --samples)
 	bin/jsi page --samples $(if $(RECORD),--record) $(if $(ONLY),--only $(ONLY))
+.PHONY: jsi-page-essential
+jsi-page-essential: ## JS7.8: the page world's essential subset, test/js/essential-page.txt (the scene and the shim's hello), each row held to its record with its controls; seconds (bin/jsi page --check --essential)
+	bin/jsi page --check --essential
 jsi-shim-check: ## JS7.3: wai's 45 js/wasm runs on jsi's page world through the browser's own glue (WebAssembly's JS API over wai, go/arbace/js/page/wasm), judged by wai's statements, with test/wasm/controls-js.txt and test/js/controls-shim.txt, against test/js/shim-results.edn; about 25 s warm; RECORD=1 writes it and, since JS7.4, the scene's digests.edn (bin/jsi shim --check)
 	bin/jsi shim --check $(if $(RECORD),--record)
 jsi-check-aot-essential: ## JS9.6: the AOT level's essential subset, test/js/essential-aot.txt (1,037 runs) in one slice with every control of test/js/controls-aot.txt, each row equal to test/js/check-aot.edn's; about 40 s, 2.5 GiB (bin/jsi check --aot --essential)
