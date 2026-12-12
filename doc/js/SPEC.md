@@ -3430,6 +3430,22 @@ stack size exceeded (the WebAssembly stack)"). Memory: over 100 and 400 runs, js
 570 KB a run (wai's linear-memory copies and GOGC headroom). No fix was made in this slice. `bin/jsi wasm --check`: 112 rows pass,
 8 controls held. `bin/jsi wasm page APP|PAGE` runs a page build's app by hand.
 
+**As built: JS8.3** (queue 663, 2026-12-12; js83-1212 at 8896c2886, merged 23619618d). A page whose page.edn says `:engine true`
+(test/js/web/scene) runs on either of two engines. `bin/js page` writes `engine/` beside the app: the switch (js/web/boot.js),
+jsi's loader, Go's wasm_exec.js, and engine.json (the app's printed modules, its entry, the browser's script, and `keyFile`).
+index.html shows a static nav at the top left, "engine: browser | Arbace", and loads `engine/boot.js` as its one script
+(arbace.repr.js.page's `build-engine`, after `build`). page.bash then copies jsi.wasm in and writes `engine/engine.edn` (jsi's
+key, the bytes, the SHA-256). The loader reads the key from it through `keyFile`. These two files are in neither the manifest nor
+expected.sha256, so the page's record does not move with jsi's key. With no parameter, boot.js imports the build's own script (the
+page as before, byte for byte). With `?engine=arbace` it imports the loader, and jsi.wasm evaluates the app through the bridge.
+The check (`bin/jsi wasm --check`, rows `engine/APP` in test/js/page-results.edn) opens the page build as the browser does on the
+shim (`--entry engine/boot.js --search ?engine=arbace --wasm-log`). arbace.js.page's `engine` verb judges it: jsi.wasm's bytes and
+SHA-256 must be in the shim's compile log, then the app's own statements are judged as page/scene's. The controls are
+test/js/controls-engine.txt's: switch-ignored (a page whose switch runs the browser's engine; its statements pass, but jsi.wasm
+never compiled), shift 1, drop-bytes, and a self check. The page check's host grep leaves jsi.wasm out (Go's runtime strings; its
+build information's vcs.time). The Mac's half is test/js/mac/engine-checklist.md, recorded in test/js/mac/engine-results.edn by
+hand. Since d5e407c1e jsi and jsi.wasm are built without Go's VCS stamping (`-buildvcs=false`): one key, one jsi.wasm.
+
 ## 17. JS10 and JS11: the Bun layer and Bun's tests (write-ahead)
 
 **Write-ahead** (queue 663, 2026-12-12, before any of JS10's or JS11's code): the survey's JS10 (the Bun layer: §10.1-§10.5) and

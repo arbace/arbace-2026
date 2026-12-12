@@ -1738,8 +1738,11 @@ js-strip: ## JS2: a TypeScript file stripped to JavaScript, FILE=PATH, MIRROR=1 
 	bin/repr-js strip $(if $(MIRROR),--mirror) $(FILE)
 
 .PHONY: js-page js-check-page
-js-page: ## JS3: the page of the app in DIR=PATH (its page.edn) built by repr/js alone into OUT=PATH (default .tmp/repr-js/page/NAME): its TypeScript stripped, its imports resolved, printed, with index.html and manifest.edn; serve it with bin/wasm serve (bin/js page)
+js-page: ## JS3: the page of the app in DIR=PATH (its page.edn) built by repr/js alone into OUT=PATH (default .tmp/repr-js/page/NAME): its TypeScript stripped, its imports resolved, printed, with index.html and manifest.edn (JS8.3: a page.edn with :engine true adds engine/, the switch, jsi's loader and jsi.wasm, ?engine=arbace); serve it with bin/wasm serve (bin/js page)
 	bin/js page $(DIR) $(OUT)
+.PHONY: js-page-serve
+js-page-serve: ## JS8.3: the page of DIR=PATH built (bin/js page) and served on loopback, PORT=8080 by default (bin/wasm serve); on the Mac, forward the port and open http://localhost:PORT/ (test/js/mac/engine-checklist.md)
+	bin/js page $(DIR) && bin/wasm serve .tmp/repr-js/page/$(notdir $(DIR)) $(or $(PORT),8080)
 js-check-page: ## JS3: the page build's check over test/js/web/*: two builds equal, no host name or time, expected.sha256, two negative controls, the printed modules read back by JS1, jsi's strips equal to the mirror's; RECORD=1 writes the records (bin/repr-js check page)
 	bin/repr-js check page $(if $(RECORD),--record)
 
@@ -1796,7 +1799,7 @@ jsi-idl-gen: ## JS7.5: go/arbace/js/page/idl/webgpu.ae generated from gpuweb's p
 .PHONY: jsi-wasm-build jsi-wasm-check
 jsi-wasm-build: ## JS8.1: jsi.wasm, jsi in the page, built for js/wasm from jsi's print and kept by jsi's key (bin/jsi build --wasm)
 	bin/jsi build --wasm
-jsi-wasm-check: ## JS8.1, JS8.2: jsi.wasm in one page on jsi's page world against native jsi (the own run cases, test/js/essential-wasm.txt) and the scene on the page's objects, with the controls (bin/jsi wasm --check)
+jsi-wasm-check: ## JS8.1, JS8.2: jsi.wasm in one page on jsi's page world against native jsi (the own run cases, test/js/essential-wasm.txt) and the scene on the page's objects, with the controls; JS8.3: the engine/ rows, the page build opened with ?engine=arbace, test/js/controls-engine.txt (bin/jsi wasm --check)
 	bin/jsi wasm --check $(if $(RECORD),--record)
 .PHONY: jsi-wasm-page
 jsi-wasm-page: ## JS8.2: APP=NAME (or a page build) run by jsi.wasm on the page's objects through jsi's bridge, the console on stdout (bin/jsi wasm page)
