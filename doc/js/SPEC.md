@@ -3782,3 +3782,64 @@ MIT, BSD or Apache-2.0 subtree read in place, each named in the corpus entry's `
 (the scoreboard not asked for). And JS8.2's bridge (§16, the user the same day): kept as decided, jsi's own `//go:wasmimport jsi`
 functions over a handle table and `//go:wasmexport` callbacks, no `syscall/js`, `gate_key` unmoved; if the callbacks cannot work,
 the slice stops and reports.
+
+**As built: JS10.1** (queue 663, 2026-12-12; js101-1212 at 130e6df04, merged d895a826e).
+
+The host and the driver:
+- `go/arbace/js/bun` (package `bun`) is jsi's host for a Bun process as rt protocol objects, beside the page world. It
+  provides:
+  - the module host and the import.meta host;
+  - console;
+  - timers on a virtual clock with an event loop;
+  - the mounts.
+- Its driver `go/arbace/jsi/bun` (`bin/jsi bun run [--mount GUEST=HOST[:ro]]... [--cwd GUEST] [--conditions NAME]... FILE`,
+  `bin/lib/jsi/bun.bash`) is built apart under its own key (its forms, js's less `page/wasm`, Go's VERSION) into
+  `.tmp/jsi/bun`. jsi's key and print leave `js/bun` and `jsi/bun` out, and so does the shim's: jsi's key is unchanged.
+- Without `--mount`, FILE's directory is `/app`, read-only.
+- Nothing outside the mounts is read (JSS75 (a)). A path that leaves them is refused with `ERR_ACCESS_DENIED`, however it is
+  spelled, and so is a symlink whose target leaves its mount.
+- `run` is one verb of the driver's command line, so `bun FILE` and `-e` (JSS76 (c)) are one case more each.
+
+Resolution follows Bun's documented algorithm, with the data the docs leave open taken from Bun's
+`src/bundler/options.rs` for target bun:
+- the conditions `import`/`require`, `bun`, `node`, `node-addons`, `--conditions`, `default`;
+- four extension orders: import, require, and import and require inside `node_modules`.
+
+It covers:
+- relative and absolute paths and `file:` URLs;
+- a `.js` specifier naming a `.ts` file;
+- directories through `main`, index files and `module`;
+- `exports` and `imports` by Node's algorithm (condition objects in file order, arrays, null targets, patterns by the
+  longest prefix) and self-reference;
+- `node_modules` upward;
+- `tsconfig.json`/`jsconfig.json` read as JSONC with a relative `extends`, for `paths` and `baseUrl` (not inside
+  `node_modules`);
+- the builtins: Node's names bare and `node:`, the `node:`-only names, `bun`, `bun:*` and Bun's replaced packages. They go to
+  a registry of host modules in which JS10.1 provides `node:module` (`createRequire`, `isBuiltin`, `builtinModules`). Every
+  other builtin is refused naming it (`ERR_BUILTIN_NOT_PROVIDED`); an unknown `node:`/`bun:` name gives
+  `ERR_UNKNOWN_BUILTIN_MODULE`.
+
+Loading:
+- TypeScript is stripped as it loads by jsi's strip, with no stage 0. Legacy decorators are accepted only with tsconfig's
+  `experimentalDecorators`, and Arbace's own `__decorate`/`__param` are appended. A `.cts`'s `export =` is turned into
+  `module.exports`.
+- JSX is refused (JSS1).
+- CommonJS runs in Bun's wrapper and is evaluated at load. It has `module` (id, filename, paths, loaded), `require.resolve`
+  with `paths`, `require.cache` (a deletion evaluates again), `require.main`, and the free `__dirname`/`__filename`.
+- Interop goes both ways. An import of CommonJS gives `module.exports` as default and its keys as named exports. Bun's
+  `__esModule` rule applies, from `test/js/bun/resolve/esModule-annotation.test.js`'s fixtures: outside `"type": "module"`,
+  default is `exports.default` and `__esModule` is not exported. `require` of an ES module returns its namespace (top-level
+  await refused).
+- `import.meta` has `dir`, `dirname`, `file`, `filename`, `path`, `url`, `main`, `require` and `resolve`.
+- JSON, JSONC, TOML and text imports are chosen by extension or by the `type` attribute. TOML is Arbace's own reader of TOML
+  1.0.0, with date-times as `Temporal`'s and integers beyond ±(2^53-1) refused.
+- rt has no hook. The host's modules (CommonJS views, data files, builtins, the scope of an ES module's free `require`) are
+  module texts it writes, reading `import.meta.values`.
+
+Records:
+- Arbace's own samples `test/js/bun-apps/{modgraph,cjs-esm,ts-paths}` (rows `app/`) and jsi's own Bun cases
+  `test/js/own/bun-*` (8, rows `own/`; directories, so the `arbace-own` read corpus is unchanged). Each is judged by its
+  statement in `test/js/bun-results.edn`, 11 of 11 pass, by `arbace.js.bun`; classes `test/js/divergences-bun.edn`, none.
+- `test/js/controls-bun.txt`: 5 lines, held. They cover the exports conditions swapped in a copy (twice), the sandbox sample
+  with its directory mounted at `/`, and two `_check` lines.
+- None of Bun's tests is recorded (JS11.1).

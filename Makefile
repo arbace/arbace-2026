@@ -1795,3 +1795,9 @@ jsi-wasm-build: ## JS8.1: jsi.wasm, jsi in the page, built for js/wasm from jsi'
 	bin/jsi build --wasm
 jsi-wasm-check: ## JS8.1: jsi.wasm in one page on jsi's page world against native jsi: the own run cases and test/js/essential-wasm.txt, with the controls (bin/jsi wasm --check)
 	bin/jsi wasm --check $(if $(RECORD),--record)
+
+.PHONY: jsi-bun-run jsi-bun-check
+jsi-bun-run: ## JS10.1: FILE=PATH run as Bun runs it on jsi's Bun host (go/arbace/js/bun), files only through mounts; MOUNT=GUEST=HOST[:ro] (bin/jsi bun run)
+	bin/jsi bun run $(if $(MOUNT),--mount $(MOUNT)) $(FILE)
+jsi-bun-check: ## JS10.1: the Bun samples (test/js/bun-apps, test/js/own/bun-*) judged by their statements, with test/js/controls-bun.txt, against test/js/bun-results.edn (bin/jsi bun --check)
+	bin/jsi bun --check $(if $(RECORD),--record)
