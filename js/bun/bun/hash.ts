@@ -17,6 +17,8 @@ function typeError(code: string, message: string): any {
 }
 
 function copyView(buf: any, off: number, len: number): Uint8Array {
+  // a detached buffer (its byteLength 0) holds no bytes: the input is read as nothing
+  if (len === 0) return new Uint8Array(0);
   const out = new Uint8Array(len);
   out.set(new Uint8Array(buf, off, len));
   return out;
