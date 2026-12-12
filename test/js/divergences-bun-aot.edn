@@ -1,0 +1,6 @@
+;; The classes of Bun's tests at AOT (doc/js/SPEC.md §17.2's JS11.2; bin/jsi bun check --aot, arbace.js.buncheck-aot), in goi's
+;; format: a row of test/js/check-bun-aot.edn whose result is not eval's (test/js/check-bun.edn), or that eval has not, is in the
+;; first class that names it in :ids, else the first whose :match finds its REASON; a row of eval's result is in eval's class
+;; (test/js/divergences-bun.edn). Read with the Clojure reader.
+[
+]
