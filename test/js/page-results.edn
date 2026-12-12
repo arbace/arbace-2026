@@ -3,8 +3,10 @@
 ;; want.out, and frames.edn's stated writes and digests.edn's digests when the app has frames). Every row not :pass is in a
 ;; class of test/js/divergences-page.edn; the negative controls are test/js/controls-page.txt's. Written by
 ;; `bin/jsi page --check --record`. JS8.1: the rows [wasm/ID RESULT REASON], jsi.wasm in a page (bin/jsi wasm --check) judged
-;; run by run against native jsi's run of the same files, written by `bin/jsi wasm --check --record`; each verb keeps
-;; the other's rows. Read with the Clojure reader.
+;; run by run against native jsi's run of the same files, written by `bin/jsi wasm --check --record`. JS7.7: the rows
+;; [sample/NAME RESULT REASON], webgpu-samples' samples of test/js/web/samples.edn run on the page world, :recorded when
+;; their stream is test/js/web/samples/NAME/digests.edn's, written by `bin/jsi page --samples --record`. Each verb keeps
+;; the others' rows. Read with the Clojure reader.
 ;; (verdict own)
 [
 ["page/clock" :pass ""]
@@ -12,6 +14,33 @@
 ["page/quad" :pass ""]
 ["page/scene" :pass ""]
 ["page/tiny" :pass ""]
+["sample/a-buffer" :recorded ""]
+["sample/animometer" :recorded ""]
+["sample/bitonicSort" :recorded ""]
+["sample/blending" :recorded ""]
+["sample/computeBoids" :recorded ""]
+["sample/cornell" :fail "the build stopped: bin/js page: sample/cornell/tonemapper.wgsl: expected ';', found '<' at [198 199]"]
+["sample/fractalCube" :recorded ""]
+["sample/gameOfLife" :recorded ""]
+["sample/generateMipmap" :fail "status 1: first missing: UNKNOWN CanvasRenderingContext2D#1.measureText -> TextMetrics (a result the world does not model: the 2D context records, it does not draw); then Uncaught TypeError: Cannot read properties of undefined (reading 'actualBoundingBoxRight')"]
+["sample/helloTriangle" :recorded ""]
+["sample/helloTriangleMSAA" :recorded ""]
+["sample/instancedCube" :recorded ""]
+["sample/occlusionQuery" :recorded ""]
+["sample/packedIntegerDotProduct" :recorded ""]
+["sample/points" :recorded ""]
+["sample/primitivePicking" :recorded ""]
+["sample/resizeCanvas" :recorded ""]
+["sample/resizeObserverHDDPI" :fail "status 1: first missing: UNKNOWN CanvasRenderingContext2D#1.getImageData -> ImageData (a result the world does not model: the 2D context records, it does not draw); then Uncaught TypeError: Cannot read properties of undefined (reading 'data')"]
+["sample/reversedZ" :recorded ""]
+["sample/rotatingCube" :recorded ""]
+["sample/samplerParameters" :recorded ""]
+["sample/stencilMask" :fail "status 1: first missing: UNKNOWN CanvasRenderingContext2D#1.getImageData -> ImageData (a result the world does not model: the 2D context records, it does not draw); then Uncaught TypeError: Cannot read properties of undefined (reading 'data')"]
+["sample/timestampQuery" :recorded ""]
+["sample/transparentCanvas" :recorded ""]
+["sample/twoCubes" :recorded ""]
+["sample/wireframe" :recorded ""]
+["sample/worker" :fail "status 1: Uncaught ReferenceError: Worker is not defined"]
 ["wasm/own:call-depth" :pass ""]
 ["wasm/own:classes" :pass ""]
 ["wasm/own:closures" :pass ""]
