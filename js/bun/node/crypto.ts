@@ -1263,7 +1263,7 @@ class SignBase extends (Writable as any) {
   constructor(alg: any, options?: any) {
     super(options);
     if (typeof alg !== "string") throw argType("algorithm", "of type string", alg);
-    if (digestName(alg) === undefined) throw new Error("Invalid digest: " + alg);
+    if (digestName(alg) === undefined && !/^((md5|sha1|sha224|sha256|sha384|sha512)withrsaencryption|rsa-md5)$/i.test(alg)) throw new Error("Invalid digest: " + alg);
     this.#alg = alg;
   }
   _write(chunk: any, enc: any, cb: any) {
