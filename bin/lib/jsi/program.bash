@@ -11,6 +11,8 @@
 #                                        that lower refuses) does not build. Its run: the entry on test262's host (`print`,
 #                                        `$262`, setTimeout) with console.log, the program's output on stdout, an outcome
 #                                        other than completed on stderr with status 1
+#   program --bun DIR [--out FILE]       JS11.3: DIR's program on jsi's Bun host, Bun.serve and bun:sqlite linked in
+#                                        (bin/lib/jsi/program-bun.bash, its header)
 #   program --check [--record] [--work DIR]
 #                                        the samples of test/js/programs/ (each DIR/want.out its stated output) built and
 #                                        run, each run judged by its output and status 0 and by the AOT rule (no function of
@@ -18,13 +20,15 @@
 #                                        negative controls of test/js/controls-programs.txt (other NAME: a sample's run
 #                                        judged against another's want.out; build: the sample built, which must fail for
 #                                        bad-js; missing-shape: built without shapes, the AOT rule failing it), against test/js/programs-results.edn (--record: written, from a run that
-#                                        holds)
+#                                        holds); JS11.3: and the Bun programs of test/js/bun-apps/ (:bun true), each by its
+#                                        check, with the controls' modes bun-page-byte, bun-fresh-db, bun-external and
+#                                        bun-missing-shape (program-bun.bash)
 #
 # The programs are built in the AOT module (.tmp/jsi/aot/mod, p/prog-NAME) with its Go cache; the work .tmp/jsi/programs/.
 # Memory: js2g and a run under ulimit -v 4 GiB; a build about 1-2 GB. Out of every key: bin/lib/jsi/ is the crop's script
 # library.
 
-jsi_program_usage() { sed -n '5,21p' "$root/bin/lib/jsi/program.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+jsi_program_usage() { sed -n '5,26p' "$root/bin/lib/jsi/program.bash" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 jsi_program_dir=$root/.tmp/jsi/programs
 
@@ -108,6 +112,14 @@ jsi_program_check() {
       printf '%s\t%s\n' "$n" "$(jsi_program_run "$work/$n.prog" "$d")" >> "$work/rows.tsv"
     else printf '%s\tfail\tdid not build: %s\n' "$n" "$(head -1 "$work/$n.build" | cut -c1-100)" >> "$work/rows.tsv"; fi
   done
+  # the Bun programs (JS11.3, program-bun.bash): test/js/bun-apps/NAME whose program.edn has :bun true, each judged by its check
+  for d in "$root"/test/js/bun-apps/*/; do
+    n=$(basename "$d")
+    [ -f "$d/program.edn" ] && [ "$(jsi_program_edn "$d" bun)" = true ] || continue
+    if jsi_pbun_build "$d" "$work/$n.prog" 2> "$work/$n.build"; then
+      printf '%s\t%s\n' "$n" "$(jsi_pbun_run "$work/$n.prog" "${d%/}" "$work/runs/$n")" >> "$work/rows.tsv"
+    else printf '%s\tfail\tdid not build: %s\n' "$n" "$(head -1 "$work/$n.build" | cut -c1-100)" >> "$work/rows.tsv"; fi
+  done
   # the controls: other NAME (the subject's run against NAME's want.out), build (the subject built: bad-js must not build)
   : > "$work/controls.tsv"
   while read -r id subj mode arg <&3; do
@@ -120,6 +132,11 @@ jsi_program_check() {
                      else got=$(printf 'fail\tnot built'); fi ;;
       build) if jsi_program_build "$root/test/js/programs/$subj" "$work/ctl-$subj.prog" 2> "$work/ctl-$subj.build"; then got=$(printf 'pass\tbuilt')
              else got=$(printf 'fail\t%s' "$(head -1 "$work/ctl-$subj.build" | cut -c1-100)"); fi ;;
+      bun-page-byte|bun-fresh-db|bun-external)
+        [ -x "$work/$subj.prog" ] && got=$(jsi_pbun_run "$work/$subj.prog" "$root/test/js/bun-apps/$subj" "$work/runs/$id" "$mode") || got=$(printf 'fail\tnot built') ;;
+      bun-missing-shape) if JSI_PROGRAM_NO_SHAPES=1 jsi_pbun_build "$root/test/js/bun-apps/$subj" "$work/ctl-$subj-ms.prog" 2> "$work/ctl-$subj-ms.build"; then
+                           got=$(jsi_pbun_run "$work/ctl-$subj-ms.prog" "$root/test/js/bun-apps/$subj" "$work/runs/$id")
+                         else got=$(printf 'fail\tnot built'); fi ;;
       *) got=$(printf 'none\tunknown mode %s' "$mode") ;;
     esac
     held=no; [ "${got%%$'\t'*}" = "$want" ] && held=yes
@@ -131,7 +148,8 @@ jsi_program_check() {
   { echo ";; jsi's single executable's samples (doc/js/SPEC.md §14.1's JS9.5 row; JSS61 (b), queue 663): one row a sample of"
     echo ";; test/js/programs/, [NAME RESULT REASON], the program built by \`bin/jsi program\` (js2g's shapes, TamaGo's go) and run,"
     echo ";; judged by its stated output (want.out), its status and the AOT rule (no function of a unit known at build entered on"
-    echo ";; the machine). Written by \`bin/jsi program --check --record\`. Read with the Clojure reader."
+    echo ";; the machine); JS11.3: and a row a Bun program of test/js/bun-apps/ (\`bin/jsi program --bun\`), judged by its check's"
+    echo ";; two starts on one database. Written by \`bin/jsi program --check --record\`. Read with the Clojure reader."
     echo "["
     LC_ALL=C sort "$work/rows.tsv" | awk -F'\t' '{ r = $3; gsub(/\\/, "\\\\", r); gsub(/"/, "\\\"", r); printf "[\"%s\" :%s \"%s\"]\n", $1, $2, r }'
     echo "]"
@@ -154,7 +172,7 @@ jsi_program_check() {
 }
 
 jsi_program_main() {
-  local dir= out=
+  local dir= out= bun=0
   case ${1:-} in
     --check) jsi_program_check "$@"; return ;;
     ""|-h|--help) jsi_program_usage ;;
@@ -162,6 +180,7 @@ jsi_program_main() {
   while [ $# -gt 0 ]; do
     case $1 in
       --out) out=$2; shift ;;
+      --bun) bun=1 ;;
       -*) jsi_program_usage ;;
       *) dir=$1 ;;
     esac
@@ -173,7 +192,7 @@ jsi_program_main() {
   case $out in /*) ;; *) out=$PWD/$out ;; esac
   mkdir -p "$(dirname "$out")"
   local tmp=$out.building
-  jsi_program_build "$dir" "$tmp" || return 1
+  if [ $bun = 1 ]; then jsi_pbun_build "$dir" "$tmp" || return 1; else jsi_program_build "$dir" "$tmp" || return 1; fi
   mv "$tmp" "$out"
   echo "$out"
 }
