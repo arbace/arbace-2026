@@ -36,7 +36,8 @@
   ;; WA11, WA12 (doc/wasm/WAI.md §10, doc/wasm/WEB.md; "As built: WA11, WA12 (begun)"): the shim's import list and operation table
   ;; checked against Go's side alone, with their negative controls (test/wasm/controls-js.txt's static lines); until JS7.4 (doc/js/SPEC.md
   ;; §16.2, JSS66 (c), 2026-12-12) also Go's js/wasm programs on wai's headless world (bin/wai js --essential, and the --full step
-  ;; wai-js the whole corpus, now the static rows' step), retired with that world: the runs are bin/jsi shim --check's, on jsi's page world
+  ;; wai-js the whole corpus, then the static rows' step until JS12), retired with that world: the runs are bin/jsi shim --check's, on
+  ;; jsi's page world (test/gate/crops/js.edn's jsi-shim, which subsumes wai-js: main's ruling, 2026-12-12)
   ;; ---- --full: the chain wasm-full
   {:name wasm-roundtrip :mem-gib 2 :phase :full :chain wasm-full
    :cmd "bin/repr-wasm roundtrip"
@@ -76,16 +77,8 @@
    :hosts [:stage0 :go] :never-loads [arbace.j2g] :pins ["test/wasm/corpora.edn"]
    :inputs [:lib-tools :tools :wai-go]
    :summary ["^wai go|^control|^check|^FAIL" 8]}
-  ;; JS7.4 (doc/js/SPEC.md §16.2, JSS66 (c)): until then `bin/wai js`, Go's js/wasm programs on wai's headless world, retired with it; kept
-  ;; as the shim's static rows' --full step (bin/wai shim-check, seconds) until main rules on removing it: the maturity checklist's
-  ;; "gate steps" item lists the --full steps (its score, 100, counts the phases, not the steps)
-  {:name wai-js :mem-gib 1.5 :phase :full :chain wasm-full :needs [wai-go-aot]
-   :cmd "bin/wai shim-check"
-   :hosts [:stage0 :go] :never-loads [arbace.j2g]
-   :inputs [:lib-tools :tools :wasm-web]
-   :summary ["^wai shim-check|^control|^FAIL" 8]}
 ;;@ crops
-         :wasm [wasm-essential wasm-roundtrip wasm-wast wai-check wai-go wai-aot wai-go-aot wai-js]
+         :wasm [wasm-essential wasm-roundtrip wasm-wast wai-check wai-go wai-aot wai-go-aot]
 ;;@ controls
   wasm-essential ["test/wasm/controls-wast.txt" "test/wasm/controls-eval.txt" "test/wasm/controls-go.txt" "test/wasm/controls-aot.txt" "test/wasm/controls-js.txt"]
   wasm-roundtrip "test/wasm/controls.txt"
@@ -94,4 +87,3 @@
   wai-go "test/wasm/controls-go.txt"
   wai-aot "test/wasm/controls-aot.txt"
   wai-go-aot "test/wasm/controls-go.txt"
-  wai-js "test/wasm/controls-js.txt"

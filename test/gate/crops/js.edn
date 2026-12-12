@@ -1,7 +1,8 @@
-;; JS12 (doc/js/SPEC.md §14.7, "JS12's fragment as JS9 leaves it"; JSS62 (a), JSS25 (a)): JavaScript's steps, written ahead of JS12 and
-;; NOT SPLICED. JS12 splices it with gate.crops splice, with test/gate/steps.edn's :budgets (:js in :new-crops, a full share: :crops
-;; 13.5), :crop-paths :js, and the removal of wai-js from test/gate/crops/wasm.edn and steps.edn in the same commit (main's ruling:
-;; wai-js, bin/wai shim-check's --full step, is subsumed by jsi-shim; the static rows stay in wasm-essential's bin/wai shim-check).
+;; JS12 (doc/js/SPEC.md §14.7, "JS12's fragment as JS9 leaves it"; JSS62 (a), JSS25 (a)): JavaScript's steps, spliced into
+;; test/gate/steps.edn by gate.crops splice at the JS integration (2026-12-12), with steps.edn's :budgets (:js in :new-crops, a full
+;; share: :crops 14 after window3's :jvm), :crop-paths :js, :crop-pins :js, and wai-js removed from test/gate/crops/wasm.edn and
+;; steps.edn (main's ruling: wai-js, bin/wai shim-check's --full step, is subsumed by jsi-shim; the static rows stay in
+;; wasm-essential's bin/wai shim-check).
 ;; Every step on stage 0 and TamaGo's go (jsi, its Bun and shim drivers and the AOT programs built by TamaGo's go alone, the judges
 ;; arbace.js.* on stage 0): no JavaScript engine, every judge the cases' own (test262's metadata, the samples' statements, ECMA-262's
 ;; cases); the pins test/js/corpora.edn (test262, TypeScript's cases, typescript-go, gpuweb, webgpu-samples, fetched into the main
@@ -16,6 +17,8 @@
 ;; - JS9.4 (2026-12-12, 7c08a77df): jsi-aot 1,380 s on 8 cores, 1,442 s pinned to 4; a build 2.2 GiB, the whole process tree 5.58 GiB
 ;;   (one build beside one slice's runs, summed RSS sampled every 2 s).
 ;; - JS10.10 (2026-12-12, 13:36-13:39 UTC): jsi-bun 32-56 s, 47 s CPU, 0.42 GB; jsi-bun-essential 4.3-4.4 s, 7 s CPU, 0.42 GB.
+;; - JS11.1 (2026-12-12): jsi-bun-tests, whole runs 630-740 s, 2.97 GiB the largest file; JS11.2 (2026-12-12): jsi-bun-aot 31 min (18
+;;   with the trace cached), 5,596 s CPU, 2.94 GB; jsi-bun-aot-essential 54 s, 1.62 GB.
 ;; - JS12's fragment (2026-12-12, 13:43-13:47 UTC, 2d9f02d67), each command alone: js-essential's AOT part under GOMEMLIMIT=2GiB, three
 ;;   runs: 62.5 s, 127 s CPU, 1,377,044 KiB (a cold Go cache); 53.5 s, 121 s CPU, 1,393,448 KiB (cold); 33.7 s, 71 s CPU, 1,372,712 KiB
 ;;   (warm); the largest process a slice's build; 1,037 rows, 65 controls held each time. Its eval part 11.6 s, 14 s CPU, 643,224 KiB.
@@ -62,6 +65,15 @@
    :hosts [:stage0 :go] :never-loads [arbace.j2g] :pins ["test/js/corpora.edn"]
    :inputs [:lib-tools :tools :jsi-bun]
    :summary ["^jsi bun|^control|^FAIL" 12]}
+  ;; JS11.2: Bun's selection at AOT, its essential subset (test/js/essential-bun-aot.txt: 9 files, 74 rows, each held to eval's
+  ;; verdict and to test/js/check-bun-aot.edn; test/js/controls-bun-aot.txt's 11 controls), the units each file loads built by js2g
+  ;; into the Bun driver's own programs, the trace cached by key. 54 s, 1.62 GB (JS11.2): :mem-gib 2; the chain warm about 110 s
+  {:name jsi-bun-aot-essential :mem-gib 2 :phase :essential :chain js-essential :essential-when-changed :js
+   :needs [jsi-bun-essential]
+   :cmd "bin/jsi bun check --aot --only test/js/essential-bun-aot.txt"
+   :hosts [:stage0 :go] :never-loads [arbace.j2g] :pins ["test/js/corpora.edn"]
+   :inputs [:lib-tools :tools :jsi-bun]
+   :summary ["^jsi bun check|UNCLASSED|^FAIL" 12]}
   ;; (the row branch's js-reap-rows, bin/repr-js reap-rows --check beside reap, with test/js/controls-reap-rows.edn: the row's, not on
   ;; this branch; §14.7's last row)
   ;; ---- --full (nightly): the chain js-full
@@ -141,13 +153,22 @@
    :hosts [:stage0 :go] :never-loads [arbace.j2g] :pins ["test/js/corpora.edn"]
    :inputs [:lib-tools :tools :jsi-bun]
    :summary ["^jsi bun|^control|^FAIL" 12]}
-  ;; JS11.1 (not merged; branch js111-1212): Bun's own tests selected at eval (bin/jsi bun check), its record and controls JS11.1's.
-  ;; Its line, once JS11.1 measures it (wall, CPU and the largest process's peak under busybox time -v, GOMAXPROCS=4, alone, warm and
-  ;; with the Bun driver cold; its controls file; whether its essential subset fits the crops tier under 3 GiB and :chain-s 120 beside
-  ;; js-essential's 80 s; its pin, Bun's tree in test/js/corpora.edn):
-  ;; {:name jsi-bun-tests :mem-gib PEAK+10%,HALF :phase :full :chain js-full :needs [jsi-bun]
-  ;;  :cmd "bin/jsi bun check" :hosts [:stage0 :go] :never-loads [arbace.j2g] :pins ["test/js/corpora.edn"]
-  ;;  :inputs [:lib-tools :tools :jsi-bun] :summary ["^jsi bun|^control|^FAIL" 12]}
+  ;; ---- nightly: the chain js-bun, Bun's own tests (a chain of its own: each step under :night-concurrent's 4 GiB)
+  ;; JS11.1: Bun's own tests selected at eval (test/js/corpora.edn's :bun, :select :eval: 537 files), each file on the Bun driver
+  ;; under its caps, against test/js/check-bun.edn and test/js/divergences-bun.edn's classes; controls-bun.txt's corpus-* lines.
+  ;; Whole runs 630-740 s wall, about 2,800 s of files, 2.97 GiB the largest file (JS11.1): :mem-gib 3.5
+  {:name jsi-bun-tests :mem-gib 3.5 :phase :full :chain js-bun
+   :cmd "bin/jsi bun check"
+   :hosts [:stage0 :go] :never-loads [arbace.j2g] :pins ["test/js/corpora.edn"]
+   :inputs [:lib-tools :tools :jsi-bun]
+   :summary ["^jsi bun check|UNCLASSED|^FAIL" 12]}
+  ;; JS11.2: the same selection at AOT (test/js/check-bun-aot.edn, each row held to eval's verdict; test/js/controls-bun-aot.txt's 11
+  ;; controls). The whole run 31 min wall (18 with the trace cached), 5,596 s CPU, 2.94 GB the largest process (JS11.2): :mem-gib 3.5
+  {:name jsi-bun-aot :mem-gib 3.5 :phase :full :chain js-bun :needs [jsi-bun-tests]
+   :cmd "bin/jsi bun check --aot"
+   :hosts [:stage0 :go] :never-loads [arbace.j2g] :pins ["test/js/corpora.edn"]
+   :inputs [:lib-tools :tools :jsi-bun]
+   :summary ["^jsi bun check|UNCLASSED|^FAIL" 12]}
   ;; ---- weekly: the chain js-weekly
   ;; String's Unicode data and RegExp's property tables made again from jdk26u's UCD 17.0.0 and test/js/ucd.edn's four files and
   ;; compared byte for byte, then NormalizationTest. 4.3 s, 0.93 GB: :mem-gib 1
@@ -157,11 +178,13 @@
    :inputs [:lib-tools :tools :jsi "bin/lib/jdk26u.bash" "bin/jdk26u"]
    :summary ["^jsi ucd|^control|^FAIL" 12]}
 ;;@ crops
-         :js [js-essential jsi-page-essential jsi-bun-essential jsi-selfcheck jsi-lower jsi-check jsi-aot js-read js-ts js-page jsi-page jsi-shim jsi-programs jsi-bun jsi-ucd]
+         :js [js-essential jsi-page-essential jsi-bun-essential jsi-bun-aot-essential jsi-selfcheck jsi-lower jsi-check jsi-aot js-read js-ts
+              js-page jsi-page jsi-shim jsi-programs jsi-bun jsi-bun-tests jsi-bun-aot jsi-ucd]
 ;;@ controls
   js-essential ["test/js/controls-eval.txt" "test/js/controls-aot.txt"]
   jsi-page-essential ["test/js/controls-page.txt" "test/js/controls-shim.txt" "test/wasm/controls-js.txt"]
   jsi-bun-essential "test/js/controls-bun.txt"
+  jsi-bun-aot-essential "test/js/controls-bun-aot.txt"
   jsi-selfcheck "test/js/controls-selfcheck.txt"
   jsi-lower ["test/js/controls-lower.txt" "test/js/controls-cases.txt" "test/js/controls-gen.txt"]
   jsi-check "test/js/controls-eval.txt"
@@ -173,4 +196,6 @@
   jsi-shim ["test/js/controls-shim.txt" "test/wasm/controls-js.txt"]
   jsi-programs "test/js/controls-programs.txt"
   jsi-bun "test/js/controls-bun.txt"
+  jsi-bun-tests "test/js/controls-bun.txt"
+  jsi-bun-aot "test/js/controls-bun-aot.txt"
   jsi-ucd {:waived "its control is built in: the tables with U+00C0's decomposition changed must fail NormalizationTest"}
