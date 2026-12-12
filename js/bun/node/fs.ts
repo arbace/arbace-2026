@@ -7,7 +7,8 @@
 import n from "arbace:native/fs";
 import bn from "arbace:native/buffer";
 import { Buffer } from "node:buffer";
-import { argType, nodeError, validateFunction, outOfRange } from "arbace:layer/internal/errors";
+import { argType, argValue, nodeError, validateFunction, validateBoolean, validateInteger, outOfRange, AbortError } from "arbace:layer/internal/errors";
+import { EventEmitter } from "node:events";
 import { normalizeEncoding } from "arbace:layer/internal/encoding";
 import { Glob } from "arbace:layer/bun/glob";
 
@@ -67,7 +68,9 @@ function decodeAs(b: any, enc: string | null): any {
 }
 
 function nameAs(s: string, enc: string | null): any {
-  return enc === "buffer" ? Buffer.from(s) : s;
+  if (enc === "buffer") return Buffer.from(s);
+  if (enc === null || enc === "utf8") return s;
+  return Buffer.from(s, "utf8").toString(enc);
 }
 
 function bytesOf(data: any, enc?: any, name = "data"): Uint8Array {
@@ -92,60 +95,74 @@ function isFd(p: any): boolean {
 
 const S_IFMT = 61440;
 
-export class Stats {
-  dev!: number; mode!: number; nlink!: number; uid!: number; gid!: number; rdev!: number; blksize!: number;
-  ino!: number; size!: number; blocks!: number; atimeMs!: number; mtimeMs!: number; ctimeMs!: number;
-  birthtimeMs!: number; atime!: Date; mtime!: Date; ctime!: Date; birthtime!: Date;
-  constructor(o?: any) {
-    if (o) {
-      for (const k of ["dev", "mode", "nlink", "uid", "gid", "rdev", "blksize", "ino", "size", "blocks", "atimeMs", "mtimeMs", "ctimeMs", "birthtimeMs"]) {
-        (this as any)[k] = o[k];
-      }
-      this.atime = new Date(Math.floor(o.atimeMs));
-      this.mtime = new Date(Math.floor(o.mtimeMs));
-      this.ctime = new Date(Math.floor(o.ctimeMs));
-      this.birthtime = new Date(Math.floor(o.birthtimeMs));
-    }
-  }
-  isFile(): boolean {
-    return (this.mode & S_IFMT) === 32768;
-  }
-  isDirectory(): boolean {
-    return (this.mode & S_IFMT) === 16384;
-  }
-  isSymbolicLink(): boolean {
-    return (this.mode & S_IFMT) === 40960;
-  }
-  isFIFO(): boolean {
-    return (this.mode & S_IFMT) === 4096;
-  }
-  isSocket(): boolean {
-    return (this.mode & S_IFMT) === 49152;
-  }
-  isCharacterDevice(): boolean {
-    return (this.mode & S_IFMT) === 8192;
-  }
-  isBlockDevice(): boolean {
-    return (this.mode & S_IFMT) === 24576;
-  }
+// Stats as Node's documentation gives it (fs.md, DEP0180): callable with or without new, the dates lazy accessors of the
+// prototype (a set replaces them with an own value), the methods answering undefined for a receiver that is not an object.
+const statNumbers = ["dev", "mode", "nlink", "uid", "gid", "rdev", "blksize", "ino", "size", "blocks"];
+const statTimes = ["atime", "mtime", "ctime", "birthtime"];
+
+export function Stats(this: any, dev?: any, mode?: any, nlink?: any, uid?: any, gid?: any, rdev?: any, blksize?: any, ino?: any, size?: any, blocks?: any, atimeMs?: any, mtimeMs?: any, ctimeMs?: any, birthtimeMs?: any): any {
+  const self = this instanceof Stats ? this : Object.create(Stats.prototype);
+  self.dev = dev; self.mode = mode; self.nlink = nlink; self.uid = uid; self.gid = gid; self.rdev = rdev;
+  self.blksize = blksize; self.ino = ino; self.size = size; self.blocks = blocks;
+  self.atimeMs = atimeMs; self.mtimeMs = mtimeMs; self.ctimeMs = ctimeMs; self.birthtimeMs = birthtimeMs;
+  return self;
 }
 
-function bigStats(o: any): any {
-  const s: any = new Stats(o);
-  for (const k of ["dev", "mode", "nlink", "uid", "gid", "rdev", "blksize", "ino", "size", "blocks"]) s[k] = BigInt(o[k]);
-  for (const k of ["atime", "mtime", "ctime", "birthtime"]) {
-    s[k + "Ms"] = BigInt(Math.floor(o[k + "Ms"]));
-    s[k + "Ns"] = BigInt(Math.floor(o[k + "Ms"] * 1e6));
+function modeTest(proto: any, bits: number): (this: any) => boolean | undefined {
+  return function (this: any) {
+    if (this === null || (typeof this !== "object" && typeof this !== "function")) return undefined;
+    return (Number(this.mode) & S_IFMT) === bits;
+  };
+}
+for (const [name, bits] of [["isFile", 32768], ["isDirectory", 16384], ["isSymbolicLink", 40960], ["isFIFO", 4096], ["isSocket", 49152], ["isCharacterDevice", 8192], ["isBlockDevice", 24576]] as [string, number][]) {
+  Object.defineProperty(Stats.prototype, name, { value: modeTest(Stats.prototype, bits), writable: true, configurable: true, enumerable: false });
+}
+function dateAccessors(proto: any, fromMs: (ms: any) => Date) {
+  for (const t of statTimes) {
+    Object.defineProperty(proto, t, {
+      get(this: any) {
+        if (this === null || typeof this !== "object" || !(t + "Ms" in this)) return undefined;
+        const d = fromMs(this[t + "Ms"]);
+        Object.defineProperty(this, t, { value: d, writable: true, configurable: true, enumerable: true });
+        return d;
+      },
+      set(this: any, v: any) {
+        if (this === null || (typeof this !== "object" && typeof this !== "function")) throw nodeError(TypeError, "ERR_INVALID_THIS", "Value of \"this\" must be of type Stats");
+        Object.defineProperty(this, t, { value: v, writable: true, configurable: true, enumerable: true });
+      },
+      configurable: true,
+      enumerable: true,
+    });
   }
-  const mode = Number(s.mode);
-  for (const m of ["isFile", "isDirectory", "isSymbolicLink", "isFIFO", "isSocket", "isCharacterDevice", "isBlockDevice"]) {
-    s[m] = () => (Stats.prototype as any)[m].call({ mode });
+}
+dateAccessors(Stats.prototype, (ms: any) => new Date(Math.floor(Number(ms))));
+
+export class BigIntStats {
+  constructor(o?: any) {
+    if (o) {
+      for (const k of statNumbers) (this as any)[k] = BigInt(o[k]);
+      for (const k of statTimes) {
+        (this as any)[k + "Ms"] = BigInt(Math.floor(o[k + "Ms"]));
+        (this as any)[k + "Ns"] = BigInt(Math.floor(o[k + "Ms"] * 1e6));
+      }
+    }
   }
+}
+for (const name of ["isFile", "isDirectory", "isSymbolicLink", "isFIFO", "isSocket", "isCharacterDevice", "isBlockDevice"]) {
+  Object.defineProperty(BigIntStats.prototype, name, { value: (Stats.prototype as any)[name], writable: true, configurable: true, enumerable: false });
+}
+dateAccessors(BigIntStats.prototype, (ms: any) => new Date(Number(ms)));
+Object.setPrototypeOf(BigIntStats.prototype, Stats.prototype);
+
+function statsOf0(o: any): any {
+  const s: any = Object.create(Stats.prototype);
+  for (const k of statNumbers) s[k] = o[k];
+  s.atimeMs = o.atimeMs; s.mtimeMs = o.mtimeMs; s.ctimeMs = o.ctimeMs; s.birthtimeMs = o.birthtimeMs;
   return s;
 }
 
 function statsOf(o: any, opts?: any): any {
-  return opts?.bigint ? bigStats(o) : new Stats(o);
+  return opts?.bigint ? new BigIntStats(o) : statsOf0(o);
 }
 
 export class Dirent {
@@ -273,6 +290,7 @@ export function readdirSync(p: any, options?: any): any[] {
 
 export function mkdirSync(p: any, options?: any): any {
   const o = typeof options === "number" || typeof options === "string" ? { mode: options } : options ?? {};
+  if (o.recursive !== undefined) validateBoolean(o.recursive, "options.recursive");
   const r = n.mkdir(pathOf(p), !!o.recursive, modeOf(o.mode, 0o777));
   return o.recursive ? r : undefined;
 }
@@ -300,25 +318,112 @@ export function copyFileSync(from: any, to: any, mode = 0): void {
   n.copyFile(pathOf(from, "src"), pathOf(to, "dest"), (mode & 1) !== 0);
 }
 
-export function cpSync(from: any, to: any, options?: any): void {
-  const o = options ?? {};
-  const src = pathOf(from, "src"), dst = pathOf(to, "dest");
-  const st = lstatSync(src);
-  if (st.isDirectory()) {
-    if (!o.recursive) {
-      throw nodeError(Error, "ERR_FS_EISDIR", "Recursive option is required to copy a directory: " + src);
+// cp as Node's documentation states it (fs.md): dereference, errorOnExist, filter, force, mode, preserveTimestamps, recursive,
+// verbatimSymlinks. A symbolic link is copied as a link, its target an absolute path (a relative one resolved against the
+// directory of the source link) unless verbatimSymlinks; the destination of a file is created with the source's mode, a
+// directory made with the source's mode.
+function cpError(code: string, message: string, path: string, errno = 0, syscall = "cp"): any {
+  const e = nodeError(Error, code, message);
+  e.path = path;
+  e.syscall = syscall;
+  e.errno = errno;
+  return e;
+}
+
+function absPath(p: string): string {
+  if (p.startsWith("/")) return p;
+  const cwd = n.cwd();
+  return (cwd.endsWith("/") ? cwd : cwd + "/") + p;
+}
+
+function normPath(p: string): string {
+  const out: string[] = [];
+  for (const seg of absPath(p).split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") out.pop();
+    else out.push(seg);
+  }
+  return "/" + out.join("/");
+}
+
+function dirnameOf(p: string): string {
+  const i = p.lastIndexOf("/");
+  return i <= 0 ? "/" : p.slice(0, i);
+}
+
+function cpOptions(options: any): any {
+  if (options !== undefined && options !== null && typeof options !== "object") throw argType("options", "of type object", options);
+  const o = { dereference: false, errorOnExist: false, force: true, preserveTimestamps: false, recursive: false, verbatimSymlinks: false, ...(options ?? {}) };
+  for (const k of ["dereference", "errorOnExist", "force", "preserveTimestamps", "recursive", "verbatimSymlinks"]) validateBoolean((o as any)[k], "options." + k);
+  if (o.filter !== undefined) validateFunction(o.filter, "options.filter");
+  return o;
+}
+
+function cpEntry(srcArg: string, destArg: string, src: string, dest: string, o: any, top: boolean): void {
+  const srcStat = o.dereference ? statSync(src) : lstatSync(src);
+  const destStat = lstatSync(dest, { throwIfNoEntry: false });
+  const srcIsDir = srcStat.isDirectory();
+  if (destStat) {
+    if (normPath(src) === normPath(dest)) {
+      throw cpError("ERR_FS_CP_EINVAL", "src and dest cannot be the same " + (top ? destArg : dest), top ? destArg : dest, -22);
     }
-    mkdirSync(dst, { recursive: true });
-    for (const [name] of n.readdir(src) as [string, string][]) cpSync(src + "/" + name, dst + "/" + name, o);
+    if (srcIsDir && !destStat.isDirectory()) {
+      throw cpError("ERR_FS_CP_DIR_TO_NON_DIR", "Cannot overwrite non-directory " + dest + " with directory " + src, top ? destArg : dest, -21);
+    }
+    if (!srcIsDir && destStat.isDirectory()) {
+      throw cpError("ERR_FS_CP_NON_DIR_TO_DIR", "Cannot overwrite directory " + dest + " with non-directory " + src, top ? destArg : dest, -20);
+    }
+  }
+  if (srcIsDir) {
+    const ns = normPath(src) + "/", nd = normPath(dest) + "/";
+    if (nd.startsWith(ns)) {
+      throw cpError("ERR_FS_CP_EINVAL", "Cannot copy " + src + " to a subdirectory of self " + dest, top ? destArg : dest, -22);
+    }
+  }
+  if (o.filter && !o.filter(src, dest)) return;
+  mkdirSync(dirnameOf(normPath(dest)), { recursive: true });
+  if (srcIsDir) {
+    if (!o.recursive) {
+      throw cpError("ERR_FS_EISDIR", "Recursive option is not enabled, cannot copy a directory: " + (top ? srcArg : src), top ? srcArg : src, -21);
+    }
+    if (!destStat) mkdirSync(dest);
+    for (const [name] of n.readdir(src) as [string, string][]) cpEntry(srcArg, destArg, src + "/" + name, dest + "/" + name, o, false);
+    if (!destStat) chmodSync(dest, srcStat.mode & 0o7777);
     return;
   }
-  if (o.filter && !o.filter(src, dst)) return;
-  const exists = existsSync(dst);
-  if (exists && o.force === false) {
-    if (o.errorOnExist) throw nodeError(Error, "ERR_FS_CP_EEXIST", "Target already exists: cp returned EEXIST (" + dst + " already exists)");
+  if (srcStat.isSymbolicLink()) {
+    let t: string = n.readlink(src);
+    if (!o.verbatimSymlinks && !t.startsWith("/")) t = normPath(dirnameOf(normPath(src)) + "/" + t);
+    if (destStat) {
+      if (!o.force) {
+        if (o.errorOnExist) throw cpError("ERR_FS_CP_EEXIST", "Target already exists: cp returned EEXIST (" + dest + " already exists)", top ? destArg : dest, -17);
+        return;
+      }
+      n.rm(dest, false, false, "file");
+    }
+    n.symlink(t, dest);
     return;
   }
-  n.copyFile(src, dst, false);
+  if (!srcStat.isFile()) {
+    if (srcStat.isFIFO()) throw cpError("ERR_FS_CP_FIFO_PIPE", "Cannot copy a FIFO pipe: " + src, top ? srcArg : src, -22);
+    if (srcStat.isSocket()) throw cpError("ERR_FS_CP_SOCKET", "Cannot copy a socket file: " + src, top ? srcArg : src, -22);
+    throw cpError("ERR_FS_CP_UNKNOWN", "Cannot copy an unknown file type: " + src, top ? srcArg : src, -22);
+  }
+  if (destStat) {
+    if (!o.force) {
+      if (o.errorOnExist) throw cpError("ERR_FS_CP_EEXIST", "Target already exists: cp returned EEXIST (" + dest + " already exists)", top ? destArg : dest, -17);
+      return;
+    }
+    n.rm(dest, false, false, "file");
+  }
+  n.copyFile(src, dest, false);
+  if (o.preserveTimestamps) utimesSync(dest, srcStat.atimeMs / 1000, srcStat.mtimeMs / 1000);
+}
+
+export function cpSync(from: any, to: any, options?: any): void {
+  const o = cpOptions(options);
+  const srcArg = pathOf(from, "src"), destArg = pathOf(to, "dest");
+  cpEntry(srcArg, destArg, srcArg, destArg, o, true);
 }
 
 export function realpathSync(p: any, options?: any): any {
@@ -376,6 +481,21 @@ export function mkdtempSync(prefix: any, options?: any): any {
   return nameAs(n.mkdtemp(pathOf(prefix, "prefix")), encodingOf(o.encoding));
 }
 
+export function statfsSync(p: any, options?: any): any {
+  const o = n.statfs(pathOf(p));
+  const big = !!options?.bigint;
+  const r: any = {};
+  for (const k of ["type", "bsize", "blocks", "bfree", "bavail", "files", "ffree"]) r[k] = big ? BigInt(o[k]) : o[k];
+  return Object.setPrototypeOf(r, StatFs.prototype);
+}
+export class StatFs {}
+export const statfs = callbackForm(statfsSync, 2);
+
+export async function openAsBlob(p: any, options?: any): Promise<any> {
+  const b = readFileSync(p);
+  return new (globalThis as any).Blob([b], { type: options?.type ?? "" });
+}
+
 const numericFlags: any = { 0: "r", 2: "r+", 577: "w", 705: "wx", 578: "w+", 706: "wx+", 1089: "a", 1217: "ax", 1090: "a+", 1218: "ax+" };
 
 function flagsOf(f: any): string {
@@ -392,6 +512,10 @@ function flagsOf(f: any): string {
 }
 
 export function openSync(p: any, flags?: any, mode?: any): number {
+  if (typeof flags === "number") {
+    if (!Number.isInteger(flags)) throw nodeError(TypeError, "ERR_INVALID_ARG_VALUE", "The argument 'flags' is invalid. Received " + flags);
+    return n.open(pathOf(p), "r", modeOf(mode, 0o666), flags + 1);
+  }
   return n.open(pathOf(p), flagsOf(flags), modeOf(mode, 0o666));
 }
 
@@ -400,36 +524,53 @@ export function closeSync(fd: number): void {
   n.close(fd);
 }
 
+function validFd(fd: any): number {
+  validateInteger(fd, "fd", 0, 2147483647);
+  return fd;
+}
+
+function validateBuffer(buffer: any, name = "buffer"): void {
+  if (!ArrayBuffer.isView(buffer)) throw argType(name, "an instance of Buffer, TypedArray, or DataView", buffer);
+}
+
 export function readSync(fd: number, buffer: any, offsetOrOptions?: any, length?: number, position?: any): number {
-  if (!ArrayBuffer.isView(buffer)) throw argType("buffer", "an instance of Buffer, TypedArray, or DataView", buffer);
+  validFd(fd);
+  validateBuffer(buffer);
   let offset = offsetOrOptions;
   if (offsetOrOptions !== null && typeof offsetOrOptions === "object") {
-    ({ offset = 0, length = buffer.byteLength - offset, position = null } = offsetOrOptions);
+    ({ offset = 0, length, position = null } = offsetOrOptions);
   }
-  offset ??= 0;
+  if (offset === undefined) offset = 0;
+  else validateInteger(offset, "offset", 0);
   length ??= buffer.byteLength - offset;
-  if (offset < 0 || offset > buffer.byteLength) throw outOfRange("offset", ">= 0 && <= " + buffer.byteLength, offset);
-  if (length < 0 || offset + length > buffer.byteLength) throw outOfRange("length", ">= 0 && <= " + (buffer.byteLength - offset), length);
+  validateInteger(length, "length", 0);
+  if (offset > buffer.byteLength) throw outOfRange("offset", ">= 0 && <= " + buffer.byteLength, offset);
+  if (offset + length > buffer.byteLength) throw outOfRange("length", ">= 0 && <= " + (buffer.byteLength - offset), length);
   const v = new Uint8Array(buffer.buffer, buffer.byteOffset + offset, length);
   const pos = position === null || position === undefined || position === -1 ? -1 : Number(position);
   return n.read(fd, v, pos);
 }
 
 export function writeSync(fd: number, data: any, a?: any, b?: any, c?: any): number {
+  validFd(fd);
   let bytes: Uint8Array, pos: any;
   if (typeof data === "string") {
     pos = a;
     bytes = Buffer.from(data, b ?? "utf8");
   } else {
-    if (!ArrayBuffer.isView(data)) throw argType("buffer", "of type string or an instance of Buffer, TypedArray, or DataView", data);
+    validateBuffer(data, "buffer");
     let offset = a, length = b;
     pos = c;
-    if (a !== null && typeof a === "object") ({ offset = 0, length, position: pos = null } = a);
-    offset ??= 0;
-    length ??= data.byteLength - offset;
+    if (a !== null && typeof a === "object") ({ offset, length, position: pos = null } = a);
+    if (offset === undefined) offset = 0;
+    else validateInteger(offset, "offset", 0);
+    if (typeof length !== "number") length = data.byteLength - offset;
+    if (offset > data.byteLength) throw outOfRange("offset", "<= " + data.byteLength, offset);
+    if (length < 0) throw outOfRange("length", ">= 0", length);
+    if (length > data.byteLength - offset) throw outOfRange("length", "<= " + (data.byteLength - offset), length);
     bytes = new Uint8Array(data.buffer, data.byteOffset + offset, length);
   }
-  return n.write(fd, bytes, pos === null || pos === undefined ? -1 : Number(pos));
+  return n.write(fd, bytes, typeof pos === "number" ? pos : -1);
 }
 
 export function fsyncSync(fd: number): void {
@@ -438,8 +579,24 @@ export function fsyncSync(fd: number): void {
 export const fdatasyncSync = fsyncSync;
 
 export function opendirSync(p: any, options?: any): any {
-  return new Dir(pathOf(p), readdirSync(p, { ...options, withFileTypes: true }));
+  const o = optionsOf(options, { encoding: "utf8" });
+  validateInteger(o.bufferSize ?? 32, "options.bufferSize", 1, 2 ** 32 - 1);
+  const dir = pathOf(p);
+  let entries: any[];
+  try {
+    entries = readdirOf(dir, { encoding: o.encoding, withFileTypes: true });
+  } catch (e: any) {
+    if (e?.syscall === "scandir") {
+      e.syscall = "opendir";
+      e.message = e.message.replace(", scandir ", ", opendir ");
+    }
+    throw e;
+  }
+  return new Dir(dir, entries);
 }
+
+const symDispose: any = (Symbol as any).dispose ?? Symbol.for("Symbol.dispose");
+const symAsyncDispose: any = (Symbol as any).asyncDispose ?? Symbol.for("Symbol.asyncDispose");
 
 export class Dir {
   path: string;
@@ -449,27 +606,35 @@ export class Dir {
     this.path = p;
     this.#entries = entries;
   }
-  readSync(): any {
+  #check(): void {
     if (this.#closed) throw nodeError(Error, "ERR_DIR_CLOSED", "Directory handle was closed");
+  }
+  readSync(): any {
+    this.#check();
     return this.#entries.shift() ?? null;
   }
   read(cb?: any): any {
+    if (cb !== undefined) validateFunction(cb, "callback");
+    this.#check();
     if (cb) {
-      later(() => cb(null, this.readSync()));
+      later(() => cb(null, this.#entries.shift() ?? null));
       return;
     }
-    return Promise.resolve().then(() => this.readSync());
+    return Promise.resolve().then(() => this.#entries.shift() ?? null);
   }
   closeSync(): void {
-    if (this.#closed) throw nodeError(Error, "ERR_DIR_CLOSED", "Directory handle was closed");
+    this.#check();
     this.#closed = true;
   }
   close(cb?: any): any {
+    if (cb !== undefined) validateFunction(cb, "callback");
+    this.#check();
+    this.#closed = true;
     if (cb) {
-      later(() => cb(null, this.closeSync()));
+      later(() => cb(null));
       return;
     }
-    return Promise.resolve().then(() => this.closeSync());
+    return Promise.resolve();
   }
   async *[Symbol.asyncIterator](): AsyncGenerator<any> {
     try {
@@ -478,6 +643,12 @@ export class Dir {
     } finally {
       if (!this.#closed) this.closeSync();
     }
+  }
+  [symDispose](): void {
+    if (!this.#closed) this.closeSync();
+  }
+  async [symAsyncDispose](): Promise<void> {
+    if (!this.#closed) this.#closed = true;
   }
 }
 
@@ -498,16 +669,32 @@ function later(f: () => void): void {
   g.setImmediate(f);
 }
 
-function callbackForm(sync: (...a: any[]) => any, arity: number, map?: (r: any) => any[]): any {
+// The errors of argument validation are thrown by the call itself, as Node's are; the errors of the operation reach the callback.
+const syncCodes = new Set([
+  "ERR_INVALID_ARG_TYPE", "ERR_INVALID_ARG_VALUE", "ERR_OUT_OF_RANGE", "ERR_MISSING_ARGS", "ERR_INVALID_URL_SCHEME",
+  "ERR_INVALID_FILE_URL_PATH", "ERR_INVALID_FILE_URL_HOST", "ERR_UNKNOWN_ENCODING", "ERR_INVALID_URL", "ERR_INVALID_FD",
+  "ERR_INVALID_FD_TYPE",
+]);
+
+function abortOf(options: any): any {
+  const sig = options !== null && typeof options === "object" ? options.signal : undefined;
+  if (sig !== undefined && sig !== null && sig.aborted) return new AbortError(undefined, { cause: sig.reason });
+  return undefined;
+}
+
+function callbackForm(sync: (...a: any[]) => any, arity: number, map?: (r: any) => any[], cbName = "cb"): any {
   return function (...args: any[]) {
     let cb = args[args.length - 1];
-    if (typeof cb !== "function") throw argType("cb", "of type function", cb);
+    if (typeof cb !== "function") throw argType(cbName, "of type function", cb);
     args.pop();
     void arity;
     let r: any;
     try {
+      const ab = abortOf(args[args.length - 1]);
+      if (ab) throw ab;
       r = sync(...args);
-    } catch (e) {
+    } catch (e: any) {
+      if (syncCodes.has(e?.code)) throw e;
       later(() => cb(e));
       return;
     }
@@ -550,7 +737,7 @@ export const close = function (fd: number, cb?: any) {
 };
 export const fsync = callbackForm(fsyncSync, 1);
 export const fdatasync = fsync;
-export const opendir = callbackForm(opendirSync, 2);
+export const opendir = callbackForm(opendirSync, 2, undefined, "callback");
 
 export function exists(p: any, cb: any): void {
   validateFunction(cb, "cb");
@@ -560,11 +747,14 @@ export function exists(p: any, cb: any): void {
 
 export function read(fd: number, buffer: any, offset?: any, length?: any, position?: any, cb?: any): void {
   const args = [...arguments];
+  validFd(fd);
   cb = args.pop();
   validateFunction(cb, "cb");
   let buf = args[1];
-  if (buf === undefined || (buf !== null && typeof buf === "object" && !ArrayBuffer.isView(buf))) {
+  if (args.length <= 2 && !ArrayBuffer.isView(buf)) {
+    // read(fd, [options], callback)
     const o = buf ?? {};
+    if (typeof o !== "object") throw argType("options", "of type object", o);
     buf = o.buffer ?? Buffer.alloc(16384);
     args[1] = buf;
     args[2] = { offset: o.offset ?? 0, length: o.length ?? buf.byteLength - (o.offset ?? 0), position: o.position ?? null };
@@ -572,7 +762,8 @@ export function read(fd: number, buffer: any, offset?: any, length?: any, positi
   let k: number;
   try {
     k = (readSync as any)(...args);
-  } catch (e) {
+  } catch (e: any) {
+    if (syncCodes.has(e?.code)) throw e;
     later(() => cb(e));
     return;
   }
@@ -585,7 +776,8 @@ export function write(fd: number, data: any, ...rest: any[]): void {
   let k: number;
   try {
     k = writeSync(fd, data, ...rest);
-  } catch (e) {
+  } catch (e: any) {
+    if (syncCodes.has(e?.code)) throw e;
     later(() => cb(e));
     return;
   }
@@ -597,16 +789,26 @@ export const writev = refused("fs.writev");
 
 // The promise forms (node:fs/promises).
 
-export class FileHandle {
+function invalidState(what: string): any {
+  return nodeError(Error, "ERR_INVALID_STATE", "Invalid state: " + what);
+}
+
+export class FileHandle extends EventEmitter {
   fd: number;
-  #closed = false;
+  #closing: Promise<void> | null = null;
   constructor(fd: number) {
+    super();
     this.fd = fd;
   }
-  async close(): Promise<void> {
-    if (this.#closed) return;
-    this.#closed = true;
-    closeSync(this.fd);
+  close(): Promise<void> {
+    if (this.#closing) return this.#closing;
+    const fd = this.fd;
+    this.fd = -1;
+    this.#closing = Promise.resolve().then(() => {
+      if (fd >= 0) closeSync(fd);
+      this.emit("close");
+    });
+    return this.#closing;
   }
   async stat(options?: any): Promise<any> {
     return fstatSync(this.fd, options);
@@ -616,6 +818,7 @@ export class FileHandle {
   }
   async writeFile(data: any, options?: any): Promise<void> {
     const o = optionsOf(options, { encoding: "utf8" });
+    if (isIterable(data)) return writeIterable(this.fd, data, o);
     writeAll(this.fd, bytesOf(data, o.encoding));
   }
   async appendFile(data: any, options?: any): Promise<void> {
@@ -663,15 +866,143 @@ export class FileHandle {
   createWriteStream(options?: any): any {
     return createWriteStream(null, { ...options, fd: this });
   }
-  async [Symbol.asyncDispose ?? Symbol.for("Symbol.asyncDispose")](): Promise<void> {
+  // writer({ autoClose, start }): Bun's writer over the handle: write and writeSync of chunks, end (the bytes written in all),
+  // fail; a writer made before close() refuses the stale descriptor (ERR_INVALID_STATE); with autoClose, end and fail close
+  // the handle after the writes that are under way.
+  writer(options?: any): any {
+    const fh = this, fd0 = this.fd;
+    let pos: number = typeof options?.start === "number" ? options.start : -1;
+    const autoClose = !!options?.autoClose;
+    let total = 0, done = false, inflight = 0;
+    const live = () => {
+      if (fh.fd !== fd0 || fd0 < 0) throw invalidState("FileHandle is closed");
+      if (done) throw invalidState("the writer is closed");
+    };
+    const put = (chunk: any): number => {
+      const b = bytesOf(chunk, "utf8");
+      let off = 0;
+      while (off < b.length) {
+        const k = n.write(fd0, b.subarray(off), pos);
+        off += k;
+        if (pos >= 0) pos += k;
+      }
+      total += b.length;
+      return b.length;
+    };
+    const finish = async () => {
+      if (autoClose) {
+        while (inflight > 0) await Promise.resolve();
+        await fh.close();
+      }
+    };
+    return {
+      writeSync(chunk: any): number {
+        live();
+        return put(chunk);
+      },
+      async write(chunk: any): Promise<number> {
+        live();
+        inflight++;
+        try {
+          return put(chunk);
+        } finally {
+          inflight--;
+        }
+      },
+      async end(): Promise<number> {
+        done = true;
+        await finish();
+        return total;
+      },
+      endSync(): number {
+        done = true;
+        return total;
+      },
+      fail(_reason?: any): void {
+        done = true;
+        void finish();
+      },
+    };
+  }
+  // pull() and pullSync(): the file's bytes as an async or a synchronous iterable of chunks; made before close() they refuse
+  // the stale descriptor when iterated.
+  pull(options?: any): any {
+    const fh = this, fd0 = this.fd, size = options?.chunkSize ?? 65536;
+    return {
+      async *[Symbol.asyncIterator]() {
+        for (;;) {
+          if (fh.fd !== fd0) throw invalidState("FileHandle is closed");
+          const b = Buffer.alloc(size);
+          const k = n.read(fd0, b, -1);
+          if (k === 0) return;
+          yield b.subarray(0, k);
+        }
+      },
+    };
+  }
+  pullSync(options?: any): any {
+    const fh = this, fd0 = this.fd, size = options?.chunkSize ?? 65536;
+    return {
+      *[Symbol.iterator]() {
+        for (;;) {
+          if (fh.fd !== fd0) throw invalidState("FileHandle is closed");
+          const b = Buffer.alloc(size);
+          const k = n.read(fd0, b, -1);
+          if (k === 0) return;
+          yield b.subarray(0, k);
+        }
+      },
+    };
+  }
+  async [symAsyncDispose](): Promise<void> {
     return this.close();
   }
 }
 
-function promiseForm(sync: (...a: any[]) => any): any {
+function isIterable(d: any): boolean {
+  return d !== null && typeof d === "object" && !ArrayBuffer.isView(d) && (typeof d[Symbol.asyncIterator] === "function" || typeof d[Symbol.iterator] === "function");
+}
+
+async function writeIterable(fd: number, data: any, o: any): Promise<void> {
+  for await (const chunk of data) {
+    const ab = abortOf(o);
+    if (ab) throw ab;
+    writeAll(fd, bytesOf(chunk, o.encoding, "data"));
+  }
+}
+
+// The promise forms: the operation after the call has returned (a microtask), so that an abort signal raised at once is seen.
+function promiseForm(sync: (...a: any[]) => any, takesSignal = false): any {
   return async function (...args: any[]) {
+    if (takesSignal) {
+      const ab = abortOf(args[args.length - 1]);
+      if (ab) throw ab;
+      await null;
+      const ab2 = abortOf(args[args.length - 1]);
+      if (ab2) throw ab2;
+    }
     return sync(...args);
   };
+}
+
+async function writeFilePromise(p: any, data: any, options: any, flag: string): Promise<void> {
+  const o = optionsOf(options, { encoding: "utf8", mode: 0o666, flag });
+  const ab = abortOf(o);
+  if (ab) throw ab;
+  if (p instanceof FileHandle) return p.writeFile(data, o);
+  if (isIterable(data)) {
+    const fd = isFd(p) ? p : openSync(p, o.flag ?? flag, modeOf(o.mode, 0o666));
+    try {
+      await writeIterable(fd, data, o);
+    } finally {
+      if (!isFd(p)) closeSync(fd);
+    }
+    return;
+  }
+  await null;
+  const ab2 = abortOf(o);
+  if (ab2) throw ab2;
+  return flag === "a" ? appendFileSync(p, data, options) : writeFileSync(p, data, options);
 }
 
 // glob, globSync and promises.glob (JS10.13), as Node's documentation states them (fs.md): one pattern or an array of
@@ -779,9 +1110,17 @@ export const promises: any = {
   access: promiseForm(accessSync),
   stat: promiseForm(statSync),
   lstat: promiseForm(lstatSync),
-  readFile: async (p: any, options?: any) => (p instanceof FileHandle ? p.readFile(options) : readFileSync(p, options)),
-  writeFile: async (p: any, data: any, options?: any) => (p instanceof FileHandle ? p.writeFile(data, options) : writeFileSync(p, data, options)),
-  appendFile: async (p: any, data: any, options?: any) => (p instanceof FileHandle ? p.appendFile(data, options) : appendFileSync(p, data, options)),
+  readFile: async (p: any, options?: any) => {
+    if (p instanceof FileHandle) return p.readFile(options);
+    const ab = abortOf(options);
+    if (ab) throw ab;
+    await null;
+    const ab2 = abortOf(options);
+    if (ab2) throw ab2;
+    return readFileSync(p, options);
+  },
+  writeFile: (p: any, data: any, options?: any) => writeFilePromise(p, data, options, "w"),
+  appendFile: (p: any, data: any, options?: any) => (p instanceof FileHandle ? p.appendFile(data, options) : writeFilePromise(p, data, options, "a")),
   readdir: promiseForm(readdirSync),
   mkdir: promiseForm(mkdirSync),
   rm: promiseForm(rmSync),
@@ -802,6 +1141,7 @@ export const promises: any = {
   lutimes: promiseForm(utimesSync),
   mkdtemp: promiseForm(mkdtempSync),
   opendir: promiseForm(opendirSync),
+  statfs: promiseForm(statfsSync),
   open: async (p: any, flags?: any, mode?: any) => new FileHandle(openSync(p, flags, mode)),
   watch: refused("fs.promises.watch"),
   constants,
@@ -819,7 +1159,8 @@ export function createReadStream(p: any, options?: any): any {
   const o = optionsOf(options, {});
   const { Readable } = stream();
   let fd: any = o.fd ?? null;
-  if (fd instanceof FileHandle) fd = fd.fd;
+  const handle: any = fd instanceof FileHandle ? fd : null;
+  if (handle) fd = handle.fd;
   const start = o.start ?? 0;
   const end = o.end ?? Infinity;
   if (o.start !== undefined && typeof o.start !== "number") throw argType("start", "of type number", o.start);
@@ -858,16 +1199,21 @@ export function createReadStream(p: any, options?: any): any {
     },
     destroy(err: any, cb: any) {
       if (autoClose && fd !== null) {
-        try {
-          closeSync(fd);
-        } catch {}
-        later(() => r.emit("close"));
+        if (handle) {
+          handle.close().then(() => r.emit("close"));
+        } else {
+          try {
+            closeSync(fd);
+          } catch {}
+          later(() => r.emit("close"));
+        }
       }
       cb(err);
     },
     emitClose: false,
   });
   r.path = path;
+  r.autoClose = autoClose;
   r.fd = fd;
   r.bytesRead = 0;
   r.pending = fd === null;
@@ -879,7 +1225,8 @@ export function createWriteStream(p: any, options?: any): any {
   const o = optionsOf(options, {});
   const { Writable } = stream();
   let fd: any = o.fd ?? null;
-  if (fd instanceof FileHandle) fd = fd.fd;
+  const handle: any = fd instanceof FileHandle ? fd : null;
+  if (handle) fd = handle.fd;
   const path = fd === null ? pathOf(p) : undefined;
   let pos = o.start ?? -1;
   const autoClose = o.autoClose ?? true;
@@ -914,16 +1261,21 @@ export function createWriteStream(p: any, options?: any): any {
     },
     destroy(err: any, cb: any) {
       if (autoClose && fd !== null) {
-        try {
-          closeSync(fd);
-        } catch {}
-        later(() => w.emit("close"));
+        if (handle) {
+          handle.close().then(() => w.emit("close"));
+        } else {
+          try {
+            closeSync(fd);
+          } catch {}
+          later(() => w.emit("close"));
+        }
       }
       cb(err);
     },
     emitClose: false,
   });
   w.path = path;
+  w.autoClose = autoClose;
   w.fd = fd;
   w.bytesWritten = 0;
   w.pending = fd === null;
@@ -949,7 +1301,7 @@ const fs: any = {
   openSync, closeSync, readSync, writeSync, fsyncSync, fdatasyncSync, opendirSync, readvSync, writevSync,
   exists, access, stat, lstat, fstat, readFile, writeFile, appendFile, readdir, mkdir, rm, rmdir, unlink, rename,
   copyFile, cp, realpath, readlink, symlink, chmod, chown, lchown, truncate, ftruncate, utimes, lutimes, futimes,
-  mkdtemp, open, close, fsync, fdatasync, opendir, read, write, readv, writev, watch, watchFile, unwatchFile,
+  mkdtemp, open, close, fsync, fdatasync, opendir, read, write, readv, writev, watch, watchFile, unwatchFile, statfs, statfsSync, StatFs, openAsBlob,
   createReadStream, createWriteStream, promises, glob, globSync,
 };
 export default fs;

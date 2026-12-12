@@ -224,6 +224,25 @@
 
         ^{:go/pos {:lbrace [225 22] :rbrace [225 23]}} (lit ^{:go/pos {:dot [225 12] :name-pos [225 13] :x-pos [225 10]}} rt/Undefined)))
 
+    (.Method h n "cwd" 0 (fn ^{:tag rt/Value} [^{:tag (* rt/Agent)} ag ^{:tag rt/Value} this ^{:tag (slice rt/Value)} args]
+        (rt/NewString (.-Cwd h))))
+
+    (.Method h n "chdir" 1 (fn ^{:tag rt/Value} [^{:tag (* rt/Agent)} ag ^{:tag rt/Value} this ^{:tag (slice rt/Value)} args]
+        (let [g (.guestPath h (.str h (rt/Arg args 0)))
+            (values hp err) (.readPath h g)
+            ^{:tag os/FileInfo} fi (zero os/FileInfo)]
+          (when (== err nil)
+            (set! (values fi err) (os/Stat hp)))
+
+          (when (and (== err nil) (not (.IsDir fi)))
+            (set! err (addr (lit fsError :code "ENOTDIR"))))
+
+          (when (!= err nil)
+            (return (.throwFS h ag err "chdir" g "")))
+
+          (set! (.-Cwd h) g)
+          (lit rt/Undefined))))
+
     ^{:go/apos {3 [227 14] 4 [227 23]} :go/pos {:dot [227 3] :lparen [227 10] :name-pos [227 4] :rparen [229 3]}} (.Method ^{:go/pos {:name-pos [227 2]}} h ^{:go/pos {:name-pos [227 11]}} n "nanos" 0 ^{:go/pos {:func [227 26] :lbrace [227 86] :rbrace [229 2] :return [228 3]}} (fn ^{:tag ^{:go/pos {:dot [227 79] :name-pos [227 80] :x-pos [227 77]}} rt/Value :go/pos {:closing [227 75] :opening [227 30]}} [^{:tag ^{:go/pos {:star [227 34]}} (* ^{:go/pos {:dot [227 37] :name-pos [227 38] :x-pos [227 35]}} rt/Agent) :go/pos {:name-pos [227 31]}} ag ^{:tag ^{:go/pos {:dot [227 52] :name-pos [227 53] :x-pos [227 50]}} rt/Value :go/pos {:name-pos [227 45]}} this ^{:tag ^{:go/pos {:lbrack [227 65]}} (slice ^{:go/pos {:dot [227 69] :name-pos [227 70] :x-pos [227 67]}} rt/Value) :go/pos {:name-pos [227 60]}} args]
         ^{:go/pos {:dot [228 11] :lparen [228 17] :name-pos [228 12] :rparen [228 18]}} (.nanos ^{:go/pos {:name-pos [228 10]}} h)))
 

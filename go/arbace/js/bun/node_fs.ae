@@ -99,7 +99,54 @@
 
 
 
+(go/method guestOf "guestOf is the guest path of a host path inside a mount's directory (ok false outside every mount): a symbolic link's\nabsolute target is kept as the host's path, and read back as the guest's.\n" [^{:tag (* Host)} h ^{:tag string} p] :results [string bool]
+  (range [i (.-Mounts h)]
+    (let [m (addr (aget (.-Mounts h) i))]
+      (range [_ root (lit (slice string) (.-Host m) (.-real m))]
+        (when (within p root (conv string filepath/Separator))
+          (let [(values rel err) (filepath/Rel root p)]
+            (when (== err nil)
+              (return (path/Join (.-Guest m) (filepath/ToSlash rel)) true)))))))
+
+
+  (return "" false))
+
+
+
+(go/func unixMode "unixMode is a Unix mode's bits (permissions, setuid, setgid, sticky) as Go's file mode.\n" ^{:tag os/FileMode} [^{:tag int} m]
+  (let [fm (conv os/FileMode (bit-and m 0777))]
+    (when (!= (bit-and m 04000) 0)
+      (set! fm bit-or os/ModeSetuid))
+
+    (when (!= (bit-and m 02000) 0)
+      (set! fm bit-or os/ModeSetgid))
+
+    (when (!= (bit-and m 01000) 0)
+      (set! fm bit-or os/ModeSticky))
+
+    fm))
+
+
+
+(go/func pathTooLong "pathTooLong: the path is a PATH_MAX (4096) bytes or more, or a component of it is over 255 bytes: Linux's ENAMETOOLONG,\nanswered before any mount is looked at, as the kernel answers it before the file is.\n" ^{:tag bool} [^{:tag string} g]
+  (when (>= (len g) 4096)
+    (return true))
+
+  (range [_ c (strings/Split g "/")]
+    (when (> (len c) 255)
+      (return true)))
+
+  false)
+
+
+
 ^{:go/pos {:doc [101 1] :func [102 1] :lbrace [102 51] :rbrace [108 1]}} (go/method ^{:go/pos {:name-pos [102 16]}} readPath "readPath is the host path of a guest path to read (EACCES outside the mounts).\n" ^{:go/pos {:closing [102 33] :opening [102 24] :recv-closing [102 14] :recv-opening [102 6]}} [^{:tag ^{:go/pos {:star [102 9]}} (* ^{:go/pos {:name-pos [102 10]}} Host) :go/pos {:name-pos [102 7]}} h ^{:tag ^{:go/pos {:name-pos [102 27]}} string :go/pos {:name-pos [102 25]}} g] :results ^{:go/pos {:closing [102 49] :opening [102 35]}} [^{:go/pos {:name-pos [102 36]}} string ^{:go/pos {:name-pos [102 44]}} error]
+  (when (pathTooLong g)
+    (return "" (addr (lit fsError :code "ENAMETOOLONG"))))
+
+  (when (== g "/dev/null")
+    (return g nil))
+
   (let [^{:go/pos {:tok-pos [103 12]}} (values ^{:go/pos {:name-pos [103 2]}} hp ^{:go/pos {:name-pos [103 6]}} _ ^{:go/pos {:name-pos [103 9]}} ok) ^{:go/pos {:dot [103 16] :lparen [103 25] :name-pos [103 17] :rparen [103 27]}} (.hostPath ^{:go/pos {:name-pos [103 15]}} h ^{:go/pos {:name-pos [103 26]}} g)]
     ^{:go/pos {:if [104 2] :lbrace [104 9] :rbrace [106 2]}} (when ^{:go/pos {:op-pos [104 5]}} (not ^{:go/pos {:name-pos [104 6]}} ok)
       ^{:go/apos {1 [105 10]} :go/pos {:return [105 3]}} (return "" ^{:go/pos {:op-pos [105 14]}} (addr ^{:go/acolon {2 [105 27]} :go/apos {2 [105 23] 3 [105 29]} :go/pos {:lbrace [105 22] :rbrace [105 37]}} (lit ^{:go/pos {:name-pos [105 15]}} fsError :code "EACCES"))))
@@ -110,6 +157,12 @@
 
 
 ^{:go/pos {:doc [110 1] :func [112 1] :lbrace [112 52] :rbrace [126 1]}} (go/method ^{:go/pos {:name-pos [112 16]}} writePath "writePath is the host path of a guest path to write: inside a read-write mount (EROFS in a read-only one, EACCES\noutside), its directory a directory of the mount (a link out of it refused).\n" ^{:go/pos {:closing [112 34] :opening [112 25] :recv-closing [112 14] :recv-opening [112 6]}} [^{:tag ^{:go/pos {:star [112 9]}} (* ^{:go/pos {:name-pos [112 10]}} Host) :go/pos {:name-pos [112 7]}} h ^{:tag ^{:go/pos {:name-pos [112 28]}} string :go/pos {:name-pos [112 26]}} g] :results ^{:go/pos {:closing [112 50] :opening [112 36]}} [^{:go/pos {:name-pos [112 37]}} string ^{:go/pos {:name-pos [112 45]}} error]
+  (when (pathTooLong g)
+    (return "" (addr (lit fsError :code "ENAMETOOLONG"))))
+
+  (when (== g "/dev/null")
+    (return g nil))
+
   (let [^{:go/pos {:tok-pos [113 12]}} (values ^{:go/pos {:name-pos [113 2]}} hp ^{:go/pos {:name-pos [113 6]}} m ^{:go/pos {:name-pos [113 9]}} ok) ^{:go/pos {:dot [113 16] :lparen [113 25] :name-pos [113 17] :rparen [113 27]}} (.hostPath ^{:go/pos {:name-pos [113 15]}} h ^{:go/pos {:name-pos [113 26]}} g)]
     ^{:go/pos {:if [114 2] :lbrace [114 9] :rbrace [116 2]}} (when ^{:go/pos {:op-pos [114 5]}} (not ^{:go/pos {:name-pos [114 6]}} ok)
       ^{:go/apos {1 [115 10]} :go/pos {:return [115 3]}} (return "" ^{:go/pos {:op-pos [115 14]}} (addr ^{:go/acolon {2 [115 27]} :go/apos {2 [115 23] 3 [115 29]} :go/pos {:lbrace [115 22] :rbrace [115 37]}} (lit ^{:go/pos {:name-pos [115 15]}} fsError :code "EACCES"))))
@@ -146,6 +199,15 @@
 
             ^{:go/pos {:name-pos [147 3] :tok-pos [147 8]}} mode ^{:go/pos {:lparen [147 17] :rparen [147 34]}} (conv ^{:go/pos {:name-pos [147 11]}} uint32 ^{:go/pos {:dot [147 27] :lparen [147 32] :name-pos [147 28] :rparen [147 33]}} (.Perm ^{:go/pos {:dot [147 20] :lparen [147 25] :name-pos [147 21] :rparen [147 26]}} (.Mode ^{:go/pos {:name-pos [147 18]}} fi)))
             ^{:go/pos {:name-pos [148 3] :tok-pos [148 8]}} kind "file"]
+          (when (!= (bit-and (.Mode fi) os/ModeSticky) 0)
+            (set! mode bit-or 01000))
+
+          (when (!= (bit-and (.Mode fi) os/ModeSetgid) 0)
+            (set! mode bit-or 02000))
+
+          (when (!= (bit-and (.Mode fi) os/ModeSetuid) 0)
+            (set! mode bit-or 04000))
+
           ^{:go/pos {:lbrace [149 10] :rbrace [161 3] :switch [149 3]}} (switch
             ^{:go/pos {:case [150 3] :colon [150 18]}} (case [^{:go/pos {:dot [150 10] :lparen [150 16] :name-pos [150 11] :rparen [150 17]}} (.IsDir ^{:go/pos {:name-pos [150 8]}} fi)]
               ^{:go/pos {:tok-pos [151 9]}} (set! ^{:go/pos {:name-pos [151 4]}} mode bit-or ^{:go/pos {:dot [151 19] :name-pos [151 20] :x-pos [151 12]}} syscall/S_IFDIR)
@@ -214,7 +276,7 @@
               ^{:go/apos {1 [214 12]} :go/pos {:return [214 5]}} (return nil))
 
             (let [^{:go/pos {:name-pos [216 4] :tok-pos [216 9]}} flag ^{:go/pos {:dot [216 13] :lparen [216 17] :name-pos [216 14] :rparen [216 33]}} (.str ^{:go/pos {:name-pos [216 12]}} h ^{:go/apos {2 [216 31]} :go/pos {:lparen [216 24] :rparen [216 32]}} (^{:go/pos {:dot [216 20] :name-pos [216 21] :x-pos [216 18]}} rt/Arg ^{:go/pos {:name-pos [216 25]}} args 2))
-                ^{:go/pos {:name-pos [217 4] :tok-pos [217 9]}} mode ^{:go/pos {:lparen [217 23] :rparen [217 43]}} (conv ^{:go/pos {:dot [217 14] :name-pos [217 15] :x-pos [217 12]}} os/FileMode ^{:go/apos {3 [217 41]} :go/pos {:lparen [217 30] :rparen [217 42]}} (^{:go/pos {:name-pos [217 24]}} argInt ^{:go/pos {:name-pos [217 31]}} ag ^{:go/pos {:name-pos [217 35]}} args 3))]
+                ^{:go/pos {:name-pos [217 4] :tok-pos [217 9]}} mode ^{:go/pos {:lparen [217 23] :rparen [217 43]}} (unixMode ^{:go/apos {3 [217 41]} :go/pos {:lparen [217 30] :rparen [217 42]}} (^{:go/pos {:name-pos [217 24]}} argInt ^{:go/pos {:name-pos [217 31]}} ag ^{:go/pos {:name-pos [217 35]}} args 3))]
               ^{:go/pos {:if [218 4] :lbrace [218 17] :rbrace [220 4]}} (when ^{:go/apos {2 [218 15]} :go/pos {:op-pos [218 12]}} (== ^{:go/pos {:name-pos [218 7]}} mode 0)
                 ^{:go/apos {2 [219 12]} :go/atext {2 "0o666"} :go/pos {:tok-pos [219 10]}} (set! ^{:go/pos {:name-pos [219 5]}} mode 0666))
 
@@ -317,7 +379,7 @@
       ^{:go/apos {0 [317 3]} :go/pos {:colon [317 10]}} ["mkdir" ^{:go/pos {:func [317 12] :lbrace [317 72] :rbrace [355 3] :return [354 4]}} (fn ^{:tag ^{:go/pos {:dot [317 65] :name-pos [317 66] :x-pos [317 63]}} rt/Value :go/pos {:closing [317 61] :opening [317 16]}} [^{:tag ^{:go/pos {:star [317 20]}} (* ^{:go/pos {:dot [317 23] :name-pos [317 24] :x-pos [317 21]}} rt/Agent) :go/pos {:name-pos [317 17]}} ag ^{:tag ^{:go/pos {:dot [317 38] :name-pos [317 39] :x-pos [317 36]}} rt/Value :go/pos {:name-pos [317 31]}} this ^{:tag ^{:go/pos {:lbrack [317 51]}} (slice ^{:go/pos {:dot [317 55] :name-pos [317 56] :x-pos [317 53]}} rt/Value) :go/pos {:name-pos [317 46]}} args]
           (let [^{:go/pos {:name-pos [318 4] :tok-pos [318 6]}} g ^{:go/apos {3 [318 23]} :go/pos {:lparen [318 12] :rparen [318 24]}} (^{:go/pos {:name-pos [318 9]}} str ^{:go/pos {:name-pos [318 13]}} ag ^{:go/pos {:name-pos [318 17]}} args 0)
               ^{:go/pos {:name-pos [319 4] :tok-pos [319 8]}} rec ^{:go/pos {:lparen [319 23] :rparen [319 39]}} (^{:go/pos {:dot [319 13] :name-pos [319 14] :x-pos [319 11]}} rt/ToBoolean ^{:go/apos {2 [319 37]} :go/pos {:lparen [319 30] :rparen [319 38]}} (^{:go/pos {:dot [319 26] :name-pos [319 27] :x-pos [319 24]}} rt/Arg ^{:go/pos {:name-pos [319 31]}} args 1))
-              ^{:go/pos {:name-pos [320 4] :tok-pos [320 9]}} mode ^{:go/pos {:lparen [320 23] :rparen [320 43]}} (conv ^{:go/pos {:dot [320 14] :name-pos [320 15] :x-pos [320 12]}} os/FileMode ^{:go/apos {3 [320 41]} :go/pos {:lparen [320 30] :rparen [320 42]}} (^{:go/pos {:name-pos [320 24]}} argInt ^{:go/pos {:name-pos [320 31]}} ag ^{:go/pos {:name-pos [320 35]}} args 2))]
+              ^{:go/pos {:name-pos [320 4] :tok-pos [320 9]}} mode ^{:go/pos {:lparen [320 23] :rparen [320 43]}} (unixMode ^{:go/apos {3 [320 41]} :go/pos {:lparen [320 30] :rparen [320 42]}} (^{:go/pos {:name-pos [320 24]}} argInt ^{:go/pos {:name-pos [320 31]}} ag ^{:go/pos {:name-pos [320 35]}} args 2))]
             ^{:go/pos {:if [321 4] :lbrace [321 17] :rbrace [323 4]}} (when ^{:go/apos {2 [321 15]} :go/pos {:op-pos [321 12]}} (== ^{:go/pos {:name-pos [321 7]}} mode 0)
               ^{:go/apos {2 [322 12]} :go/atext {2 "0o777"} :go/pos {:tok-pos [322 10]}} (set! ^{:go/pos {:name-pos [322 5]}} mode 0777))
 
@@ -401,6 +463,8 @@
           (let [^{:go/pos {:tok-pos [401 9]}} (values ^{:go/pos {:name-pos [401 4]}} a ^{:go/pos {:name-pos [401 7]}} b) (values ^{:go/apos {3 [401 26]} :go/pos {:lparen [401 15] :rparen [401 27]}} (^{:go/pos {:name-pos [401 12]}} str ^{:go/pos {:name-pos [401 16]}} ag ^{:go/pos {:name-pos [401 20]}} args 0) ^{:go/apos {3 [401 44]} :go/pos {:lparen [401 33] :rparen [401 45]}} (^{:go/pos {:name-pos [401 30]}} str ^{:go/pos {:name-pos [401 34]}} ag ^{:go/pos {:name-pos [401 38]}} args 1))
               ^{:go/pos {:tok-pos [402 12]}} (values ^{:go/pos {:name-pos [402 4]}} ha ^{:go/pos {:name-pos [402 8]}} err) ^{:go/pos {:dot [402 16] :lparen [402 26] :name-pos [402 17] :rparen [402 28]}} (.writePath ^{:go/pos {:name-pos [402 15]}} h ^{:go/pos {:name-pos [402 27]}} a)
               ^{:tag ^{:go/pos {:name-pos [403 11]}} string :go/pos {:name-pos [403 8] :tok-pos [403 4]}} hb (zero ^{:go/pos {:name-pos [403 11]}} string)]
+            (when (or (pathTooLong a) (pathTooLong b)) (return (.throwFS h ag (addr (lit fsError :code "ENAMETOOLONG")) "rename" a b)))
+
             ^{:go/pos {:if [404 4] :lbrace [404 18] :rbrace [406 4]}} (when ^{:go/apos {2 [404 14]} :go/pos {:op-pos [404 11]}} (== ^{:go/pos {:name-pos [404 7]}} err nil)
               ^{:go/pos {:tok-pos [405 13]}} (set! (values ^{:go/pos {:name-pos [405 5]}} hb ^{:go/pos {:name-pos [405 9]}} err) ^{:go/pos {:dot [405 16] :lparen [405 26] :name-pos [405 17] :rparen [405 28]}} (.writePath ^{:go/pos {:name-pos [405 15]}} h ^{:go/pos {:name-pos [405 27]}} b)))
 
@@ -413,37 +477,48 @@
             ^{:go/pos {:lbrace [413 23] :rbrace [413 24]}} (lit ^{:go/pos {:dot [413 13] :name-pos [413 14] :x-pos [413 11]}} rt/Undefined)))]
 
       ;; copyFile(from, to, excl)
-      ^{:go/apos {0 [416 3]} :go/pos {:colon [416 13]}} ["copyFile" ^{:go/pos {:func [416 15] :lbrace [416 75] :rbrace [442 3] :return [441 4]}} (fn ^{:tag ^{:go/pos {:dot [416 68] :name-pos [416 69] :x-pos [416 66]}} rt/Value :go/pos {:closing [416 64] :opening [416 19]}} [^{:tag ^{:go/pos {:star [416 23]}} (* ^{:go/pos {:dot [416 26] :name-pos [416 27] :x-pos [416 24]}} rt/Agent) :go/pos {:name-pos [416 20]}} ag ^{:tag ^{:go/pos {:dot [416 41] :name-pos [416 42] :x-pos [416 39]}} rt/Value :go/pos {:name-pos [416 34]}} this ^{:tag ^{:go/pos {:lbrack [416 54]}} (slice ^{:go/pos {:dot [416 58] :name-pos [416 59] :x-pos [416 56]}} rt/Value) :go/pos {:name-pos [416 49]}} args]
-          (let [^{:go/pos {:tok-pos [417 9]}} (values ^{:go/pos {:name-pos [417 4]}} a ^{:go/pos {:name-pos [417 7]}} b) (values ^{:go/apos {3 [417 26]} :go/pos {:lparen [417 15] :rparen [417 27]}} (^{:go/pos {:name-pos [417 12]}} str ^{:go/pos {:name-pos [417 16]}} ag ^{:go/pos {:name-pos [417 20]}} args 0) ^{:go/apos {3 [417 44]} :go/pos {:lparen [417 33] :rparen [417 45]}} (^{:go/pos {:name-pos [417 30]}} str ^{:go/pos {:name-pos [417 34]}} ag ^{:go/pos {:name-pos [417 38]}} args 1))
-              ^{:go/pos {:tok-pos [418 12]}} (values ^{:go/pos {:name-pos [418 4]}} ha ^{:go/pos {:name-pos [418 8]}} err) ^{:go/pos {:dot [418 16] :lparen [418 25] :name-pos [418 17] :rparen [418 27]}} (.readPath ^{:go/pos {:name-pos [418 15]}} h ^{:go/pos {:name-pos [418 26]}} a)
-              ^{:tag ^{:go/pos {:name-pos [419 11]}} string :go/pos {:name-pos [419 8] :tok-pos [419 4]}} hb (zero ^{:go/pos {:name-pos [419 11]}} string)]
-            ^{:go/pos {:if [420 4] :lbrace [420 18] :rbrace [422 4]}} (when ^{:go/apos {2 [420 14]} :go/pos {:op-pos [420 11]}} (== ^{:go/pos {:name-pos [420 7]}} err nil)
-              ^{:go/pos {:tok-pos [421 13]}} (set! (values ^{:go/pos {:name-pos [421 5]}} hb ^{:go/pos {:name-pos [421 9]}} err) ^{:go/pos {:dot [421 16] :lparen [421 26] :name-pos [421 17] :rparen [421 28]}} (.writePath ^{:go/pos {:name-pos [421 15]}} h ^{:go/pos {:name-pos [421 27]}} b)))
+      ["copyFile" (fn ^{:tag rt/Value} [^{:tag (* rt/Agent)} ag ^{:tag rt/Value} this ^{:tag (slice rt/Value)} args]
+          (let [(values a b) (values (str ag args 0) (str ag args 1))
+              (values ha err) (.readPath h a)
+              ^{:tag string} hb (zero string)]
+            (when (== err nil)
+              (set! (values hb err) (.writePath h b)))
 
-            (let [^{:tag ^{:go/pos {:lbrack [423 13]}} (slice ^{:go/pos {:name-pos [423 15]}} byte) :go/pos {:name-pos [423 8] :tok-pos [423 4]}} data (zero ^{:go/pos {:lbrack [423 13]}} (slice ^{:go/pos {:name-pos [423 15]}} byte))]
-              ^{:go/pos {:if [424 4] :lbrace [424 18] :rbrace [426 4]}} (when ^{:go/apos {2 [424 14]} :go/pos {:op-pos [424 11]}} (== ^{:go/pos {:name-pos [424 7]}} err nil)
-                ^{:go/pos {:tok-pos [425 15]}} (set! (values ^{:go/pos {:name-pos [425 5]}} data ^{:go/pos {:name-pos [425 11]}} err) ^{:go/pos {:lparen [425 28] :rparen [425 31]}} (^{:go/pos {:dot [425 19] :name-pos [425 20] :x-pos [425 17]}} os/ReadFile ^{:go/pos {:name-pos [425 29]}} ha)))
-
-              ^{:go/pos {:if [427 4] :lbrace [427 18] :rbrace [437 4]}} (when ^{:go/apos {2 [427 14]} :go/pos {:op-pos [427 11]}} (== ^{:go/pos {:name-pos [427 7]}} err nil)
-                (let [^{:go/pos {:name-pos [428 5] :tok-pos [428 8]}} of ^{:go/ops [[428 23] [428 37]] :go/pos {:op-pos [428 37]}} (bit-or ^{:go/pos {:dot [428 13] :name-pos [428 14] :x-pos [428 11]}} os/O_WRONLY ^{:go/pos {:dot [428 27] :name-pos [428 28] :x-pos [428 25]}} os/O_CREATE ^{:go/pos {:dot [428 41] :name-pos [428 42] :x-pos [428 39]}} os/O_TRUNC)]
-                  ^{:go/pos {:if [429 5] :lbrace [429 38] :rbrace [431 5]}} (when ^{:go/pos {:lparen [429 20] :rparen [429 36]}} (^{:go/pos {:dot [429 10] :name-pos [429 11] :x-pos [429 8]}} rt/ToBoolean ^{:go/apos {2 [429 34]} :go/pos {:lparen [429 27] :rparen [429 35]}} (^{:go/pos {:dot [429 23] :name-pos [429 24] :x-pos [429 21]}} rt/Arg ^{:go/pos {:name-pos [429 28]}} args 2))
-                    ^{:go/pos {:tok-pos [430 9]}} (set! ^{:go/pos {:name-pos [430 6]}} of bit-or ^{:go/pos {:dot [430 14] :name-pos [430 15] :x-pos [430 12]}} os/O_EXCL))
-
-                  (let [^{:tag ^{:go/pos {:star [432 11]}} (* ^{:go/pos {:dot [432 14] :name-pos [432 15] :x-pos [432 12]}} os/File) :go/pos {:name-pos [432 9] :tok-pos [432 5]}} f (zero ^{:go/pos {:star [432 11]}} (* ^{:go/pos {:dot [432 14] :name-pos [432 15] :x-pos [432 12]}} os/File))]
-                    ^{:go/pos {:if [433 5] :lbrace [433 56] :rbrace [436 5]}} (when [^{:go/pos {:tok-pos [433 15]}} (set! (values ^{:go/pos {:name-pos [433 8]}} f ^{:go/pos {:name-pos [433 11]}} err) ^{:go/apos {3 [433 37]} :go/atext {3 "0o666"} :go/pos {:lparen [433 28] :rparen [433 42]}} (^{:go/pos {:dot [433 19] :name-pos [433 20] :x-pos [433 17]}} os/OpenFile ^{:go/pos {:name-pos [433 29]}} hb ^{:go/pos {:name-pos [433 33]}} of 0666))] ^{:go/apos {2 [433 52]} :go/pos {:op-pos [433 49]}} (== ^{:go/pos {:name-pos [433 45]}} err nil)
-                      ^{:go/pos {:tok-pos [434 13]}} (set! (values ^{:go/pos {:name-pos [434 6]}} _ ^{:go/pos {:name-pos [434 9]}} err) ^{:go/pos {:dot [434 16] :lparen [434 22] :name-pos [434 17] :rparen [434 27]}} (.Write ^{:go/pos {:name-pos [434 15]}} f ^{:go/pos {:name-pos [434 23]}} data))
-                      ^{:go/pos {:dot [435 7] :lparen [435 13] :name-pos [435 8] :rparen [435 14]}} (.Close ^{:go/pos {:name-pos [435 6]}} f)))))
+            (let [^{:tag (slice byte)} data (zero (slice byte))
+                ^{:tag os/FileMode} perm (zero os/FileMode)]
+              (when (== err nil)
+                (let [^{:tag os/FileInfo} si (zero os/FileInfo)]
+                  (when [(set! (values si err) (os/Stat ha))] (== err nil)
+                    (set! perm (.Perm (.Mode si)))
+                    (when (.IsDir si)
+                      (set! err (addr (lit fsError :code "EISDIR")))))))
 
 
-              ^{:go/pos {:if [438 4] :lbrace [438 18] :rbrace [440 4]}} (when ^{:go/apos {2 [438 14]} :go/pos {:op-pos [438 11]}} (!= ^{:go/pos {:name-pos [438 7]}} err nil)
-                ^{:go/pos {:return [439 5]}} (return ^{:go/apos {4 [439 31]} :go/pos {:dot [439 13] :lparen [439 21] :name-pos [439 14] :rparen [439 47]}} (.throwFS ^{:go/pos {:name-pos [439 12]}} h ^{:go/pos {:name-pos [439 22]}} ag ^{:go/pos {:name-pos [439 26]}} err "copyfile" ^{:go/pos {:name-pos [439 43]}} a ^{:go/pos {:name-pos [439 46]}} b)))
+              (when (== err nil)
+                (set! (values data err) (os/ReadFile ha)))
 
-              ^{:go/pos {:lbrace [441 23] :rbrace [441 24]}} (lit ^{:go/pos {:dot [441 13] :name-pos [441 14] :x-pos [441 11]}} rt/Undefined))))]
+              (when (== err nil)
+                (let [of (bit-or os/O_WRONLY os/O_CREATE os/O_TRUNC)]
+                  (when (rt/ToBoolean (rt/Arg args 2))
+                    (set! of bit-or os/O_EXCL))
+
+                  (let [^{:tag (* os/File)} f (zero (* os/File))]
+                    (when [(set! (values f err) (os/OpenFile hb of perm))] (== err nil)
+                      (set! (values _ err) (.Write f data))
+                      (.Close f)))))
+
+
+              (when (!= err nil)
+                (return (.throwFS h ag err "copyfile" a b)))
+
+              (lit rt/Undefined))))]
 
       ;; realpath(path): the guest path with the links in the mounts followed
       ^{:go/apos {0 [444 3]} :go/pos {:colon [444 13]}} ["realpath" ^{:go/pos {:func [444 15] :lbrace [444 75] :rbrace [459 3] :return [458 4]}} (fn ^{:tag ^{:go/pos {:dot [444 68] :name-pos [444 69] :x-pos [444 66]}} rt/Value :go/pos {:closing [444 64] :opening [444 19]}} [^{:tag ^{:go/pos {:star [444 23]}} (* ^{:go/pos {:dot [444 26] :name-pos [444 27] :x-pos [444 24]}} rt/Agent) :go/pos {:name-pos [444 20]}} ag ^{:tag ^{:go/pos {:dot [444 41] :name-pos [444 42] :x-pos [444 39]}} rt/Value :go/pos {:name-pos [444 34]}} this ^{:tag ^{:go/pos {:lbrack [444 54]}} (slice ^{:go/pos {:dot [444 58] :name-pos [444 59] :x-pos [444 56]}} rt/Value) :go/pos {:name-pos [444 49]}} args]
           (let [^{:go/pos {:name-pos [445 4] :tok-pos [445 6]}} g ^{:go/apos {3 [445 23]} :go/pos {:lparen [445 12] :rparen [445 24]}} (^{:go/pos {:name-pos [445 9]}} str ^{:go/pos {:name-pos [445 13]}} ag ^{:go/pos {:name-pos [445 17]}} args 0)
               ^{:go/pos {:tok-pos [446 14]}} (values ^{:go/pos {:name-pos [446 4]}} hp ^{:go/pos {:name-pos [446 8]}} m ^{:go/pos {:name-pos [446 11]}} ok) ^{:go/pos {:dot [446 18] :lparen [446 27] :name-pos [446 19] :rparen [446 29]}} (.hostPath ^{:go/pos {:name-pos [446 17]}} h ^{:go/pos {:name-pos [446 28]}} g)]
+            (when (pathTooLong g) (return (.throwFS h ag (addr (lit fsError :code "ENAMETOOLONG")) "realpath" g "")))
+
             ^{:go/pos {:if [447 4] :lbrace [447 11] :rbrace [449 4]}} (when ^{:go/pos {:op-pos [447 7]}} (not ^{:go/pos {:name-pos [447 8]}} ok)
               ^{:go/pos {:return [448 5]}} (return ^{:go/apos {4 [448 52] 6 [448 67]} :go/pos {:dot [448 13] :lparen [448 21] :name-pos [448 14] :rparen [448 69]}} (.throwFS ^{:go/pos {:name-pos [448 12]}} h ^{:go/pos {:name-pos [448 22]}} ag ^{:go/pos {:op-pos [448 26]}} (addr ^{:go/acolon {2 [448 39]} :go/apos {2 [448 35] 3 [448 41]} :go/pos {:lbrace [448 34] :rbrace [448 49]}} (lit ^{:go/pos {:name-pos [448 27]}} fsError :code "EACCES")) "realpath" ^{:go/pos {:name-pos [448 64]}} g "")))
 
@@ -458,40 +533,52 @@
                 ^{:go/pos {:lparen [458 23] :rparen [458 65]}} (^{:go/pos {:dot [458 13] :name-pos [458 14] :x-pos [458 11]}} rt/NewString ^{:go/pos {:lparen [458 33] :rparen [458 64]}} (^{:go/pos {:dot [458 28] :name-pos [458 29] :x-pos [458 24]}} path/Join ^{:go/pos {:dot [458 35] :name-pos [458 36]}} (.-Guest ^{:go/pos {:name-pos [458 34]}} m) ^{:go/pos {:lparen [458 59] :rparen [458 63]}} (^{:go/pos {:dot [458 51] :name-pos [458 52] :x-pos [458 43]}} filepath/ToSlash ^{:go/pos {:name-pos [458 60]}} rel)))))))]
 
       ;; readlink(path)
-      ^{:go/apos {0 [461 3]} :go/pos {:colon [461 13]}} ["readlink" ^{:go/pos {:func [461 15] :lbrace [461 75] :rbrace [472 3] :return [471 4]}} (fn ^{:tag ^{:go/pos {:dot [461 68] :name-pos [461 69] :x-pos [461 66]}} rt/Value :go/pos {:closing [461 64] :opening [461 19]}} [^{:tag ^{:go/pos {:star [461 23]}} (* ^{:go/pos {:dot [461 26] :name-pos [461 27] :x-pos [461 24]}} rt/Agent) :go/pos {:name-pos [461 20]}} ag ^{:tag ^{:go/pos {:dot [461 41] :name-pos [461 42] :x-pos [461 39]}} rt/Value :go/pos {:name-pos [461 34]}} this ^{:tag ^{:go/pos {:lbrack [461 54]}} (slice ^{:go/pos {:dot [461 58] :name-pos [461 59] :x-pos [461 56]}} rt/Value) :go/pos {:name-pos [461 49]}} args]
-          (let [^{:go/pos {:name-pos [462 4] :tok-pos [462 6]}} g ^{:go/apos {3 [462 23]} :go/pos {:lparen [462 12] :rparen [462 24]}} (^{:go/pos {:name-pos [462 9]}} str ^{:go/pos {:name-pos [462 13]}} ag ^{:go/pos {:name-pos [462 17]}} args 0)
-              ^{:go/pos {:tok-pos [463 12]}} (values ^{:go/pos {:name-pos [463 4]}} hp ^{:go/pos {:name-pos [463 8]}} err) ^{:go/pos {:dot [463 16] :lparen [463 25] :name-pos [463 17] :rparen [463 27]}} (.readPath ^{:go/pos {:name-pos [463 15]}} h ^{:go/pos {:name-pos [463 26]}} g)
-              ^{:tag ^{:go/pos {:name-pos [464 10]}} string :go/pos {:name-pos [464 8] :tok-pos [464 4]}} t (zero ^{:go/pos {:name-pos [464 10]}} string)]
-            ^{:go/pos {:if [465 4] :lbrace [465 18] :rbrace [467 4]}} (when ^{:go/apos {2 [465 14]} :go/pos {:op-pos [465 11]}} (== ^{:go/pos {:name-pos [465 7]}} err nil)
-              ^{:go/pos {:tok-pos [466 12]}} (set! (values ^{:go/pos {:name-pos [466 5]}} t ^{:go/pos {:name-pos [466 8]}} err) ^{:go/pos {:lparen [466 25] :rparen [466 28]}} (^{:go/pos {:dot [466 16] :name-pos [466 17] :x-pos [466 14]}} os/Readlink ^{:go/pos {:name-pos [466 26]}} hp)))
+      ["readlink" (fn ^{:tag rt/Value} [^{:tag (* rt/Agent)} ag ^{:tag rt/Value} this ^{:tag (slice rt/Value)} args]
+          (let [g (str ag args 0)
+              (values hp err) (.readPath h g)
+              ^{:tag string} t (zero string)]
+            (when (== err nil)
+              (set! (values t err) (os/Readlink hp)))
 
-            ^{:go/pos {:if [468 4] :lbrace [468 18] :rbrace [470 4]}} (when ^{:go/apos {2 [468 14]} :go/pos {:op-pos [468 11]}} (!= ^{:go/pos {:name-pos [468 7]}} err nil)
-              ^{:go/pos {:return [469 5]}} (return ^{:go/apos {4 [469 31] 6 [469 46]} :go/pos {:dot [469 13] :lparen [469 21] :name-pos [469 14] :rparen [469 48]}} (.throwFS ^{:go/pos {:name-pos [469 12]}} h ^{:go/pos {:name-pos [469 22]}} ag ^{:go/pos {:name-pos [469 26]}} err "readlink" ^{:go/pos {:name-pos [469 43]}} g "")))
+            (when (!= err nil)
+              (return (.throwFS h ag err "readlink" g "")))
 
-            ^{:go/pos {:lparen [471 23] :rparen [471 43]}} (^{:go/pos {:dot [471 13] :name-pos [471 14] :x-pos [471 11]}} rt/NewString ^{:go/pos {:lparen [471 40] :rparen [471 42]}} (^{:go/pos {:dot [471 32] :name-pos [471 33] :x-pos [471 24]}} filepath/ToSlash ^{:go/pos {:name-pos [471 41]}} t))))]
+            (when (filepath/IsAbs t)
+              (let [(values gp ok) (.guestOf h t)]
+                (when ok
+                  (return (rt/NewString gp)))))
+
+
+            (rt/NewString (filepath/ToSlash t))))]
 
       ;; symlink(target, path): a relative target only (an absolute one would name the host's)
-      ^{:go/apos {0 [474 3]} :go/pos {:colon [474 12]}} ["symlink" ^{:go/pos {:func [474 14] :lbrace [474 74] :rbrace [488 3] :return [487 4]}} (fn ^{:tag ^{:go/pos {:dot [474 67] :name-pos [474 68] :x-pos [474 65]}} rt/Value :go/pos {:closing [474 63] :opening [474 18]}} [^{:tag ^{:go/pos {:star [474 22]}} (* ^{:go/pos {:dot [474 25] :name-pos [474 26] :x-pos [474 23]}} rt/Agent) :go/pos {:name-pos [474 19]}} ag ^{:tag ^{:go/pos {:dot [474 40] :name-pos [474 41] :x-pos [474 38]}} rt/Value :go/pos {:name-pos [474 33]}} this ^{:tag ^{:go/pos {:lbrack [474 53]}} (slice ^{:go/pos {:dot [474 57] :name-pos [474 58] :x-pos [474 55]}} rt/Value) :go/pos {:name-pos [474 48]}} args]
-          (let [^{:go/pos {:name-pos [475 4] :tok-pos [475 6]}} t ^{:go/pos {:dot [475 10] :lparen [475 14] :name-pos [475 11] :rparen [475 30]}} (.str ^{:go/pos {:name-pos [475 9]}} h ^{:go/apos {2 [475 28]} :go/pos {:lparen [475 21] :rparen [475 29]}} (^{:go/pos {:dot [475 17] :name-pos [475 18] :x-pos [475 15]}} rt/Arg ^{:go/pos {:name-pos [475 22]}} args 0))
-              ^{:go/pos {:name-pos [476 4] :tok-pos [476 6]}} g ^{:go/apos {3 [476 23]} :go/pos {:lparen [476 12] :rparen [476 24]}} (^{:go/pos {:name-pos [476 9]}} str ^{:go/pos {:name-pos [476 13]}} ag ^{:go/pos {:name-pos [476 17]}} args 1)
-              ^{:go/pos {:tok-pos [477 12]}} (values ^{:go/pos {:name-pos [477 4]}} hp ^{:go/pos {:name-pos [477 8]}} err) ^{:go/pos {:dot [477 16] :lparen [477 26] :name-pos [477 17] :rparen [477 28]}} (.writePath ^{:go/pos {:name-pos [477 15]}} h ^{:go/pos {:name-pos [477 27]}} g)]
-            ^{:go/pos {:if [478 4] :lbrace [478 47] :rbrace [480 4]}} (when ^{:go/pos {:op-pos [478 18]}} (and ^{:go/apos {2 [478 14]} :go/pos {:op-pos [478 11]}} (== ^{:go/pos {:name-pos [478 7]}} err nil) ^{:go/apos {2 [478 42]} :go/pos {:lparen [478 38] :rparen [478 45]}} (^{:go/pos {:dot [478 28] :name-pos [478 29] :x-pos [478 21]}} strings/HasPrefix ^{:go/pos {:name-pos [478 39]}} t "/"))
-              ^{:go/pos {:tok-pos [479 9]}} (set! ^{:go/pos {:name-pos [479 5]}} err ^{:go/pos {:op-pos [479 11]}} (addr ^{:go/acolon {2 [479 24]} :go/apos {2 [479 20] 3 [479 26]} :go/pos {:lbrace [479 19] :rbrace [479 33]}} (lit ^{:go/pos {:name-pos [479 12]}} fsError :code "EPERM"))))
+      ["symlink" (fn ^{:tag rt/Value} [^{:tag (* rt/Agent)} ag ^{:tag rt/Value} this ^{:tag (slice rt/Value)} args]
+          (let [t (.str h (rt/Arg args 0))
+              g (str ag args 1)
+              (values hp err) (.writePath h g)
+              target (filepath/FromSlash t)]
+            (when (and (== err nil) (strings/HasPrefix t "/"))
+              (let [(values ht _ ok) (.hostPath h t)]
+                (if ok
+                  (set! target ht)
 
-            ^{:go/pos {:if [481 4] :lbrace [481 18] :rbrace [483 4]}} (when ^{:go/apos {2 [481 14]} :go/pos {:op-pos [481 11]}} (== ^{:go/pos {:name-pos [481 7]}} err nil)
-              ^{:go/pos {:tok-pos [482 9]}} (set! ^{:go/pos {:name-pos [482 5]}} err ^{:go/pos {:lparen [482 21] :rparen [482 47]}} (^{:go/pos {:dot [482 13] :name-pos [482 14] :x-pos [482 11]}} os/Symlink ^{:go/pos {:lparen [482 40] :rparen [482 42]}} (^{:go/pos {:dot [482 30] :name-pos [482 31] :x-pos [482 22]}} filepath/FromSlash ^{:go/pos {:name-pos [482 41]}} t) ^{:go/pos {:name-pos [482 45]}} hp)))
+                  (set! err (addr (lit fsError :code "EPERM"))))))
 
-            ^{:go/pos {:if [484 4] :lbrace [484 18] :rbrace [486 4]}} (when ^{:go/apos {2 [484 14]} :go/pos {:op-pos [484 11]}} (!= ^{:go/pos {:name-pos [484 7]}} err nil)
-              ^{:go/pos {:return [485 5]}} (return ^{:go/apos {4 [485 31]} :go/pos {:dot [485 13] :lparen [485 21] :name-pos [485 14] :rparen [485 46]}} (.throwFS ^{:go/pos {:name-pos [485 12]}} h ^{:go/pos {:name-pos [485 22]}} ag ^{:go/pos {:name-pos [485 26]}} err "symlink" ^{:go/pos {:name-pos [485 42]}} t ^{:go/pos {:name-pos [485 45]}} g)))
 
-            ^{:go/pos {:lbrace [487 23] :rbrace [487 24]}} (lit ^{:go/pos {:dot [487 13] :name-pos [487 14] :x-pos [487 11]}} rt/Undefined)))]
+            (when (== err nil)
+              (set! err (os/Symlink target hp)))
+
+            (when (!= err nil)
+              (return (.throwFS h ag err "symlink" t g)))
+
+            (lit rt/Undefined)))]
 
       ;; chmod(path, mode), truncate(path, len), utimes(path, atimeMs, mtimeMs)
       ^{:go/apos {0 [490 3]} :go/pos {:colon [490 10]}} ["chmod" ^{:go/pos {:func [490 12] :lbrace [490 72] :rbrace [500 3] :return [499 4]}} (fn ^{:tag ^{:go/pos {:dot [490 65] :name-pos [490 66] :x-pos [490 63]}} rt/Value :go/pos {:closing [490 61] :opening [490 16]}} [^{:tag ^{:go/pos {:star [490 20]}} (* ^{:go/pos {:dot [490 23] :name-pos [490 24] :x-pos [490 21]}} rt/Agent) :go/pos {:name-pos [490 17]}} ag ^{:tag ^{:go/pos {:dot [490 38] :name-pos [490 39] :x-pos [490 36]}} rt/Value :go/pos {:name-pos [490 31]}} this ^{:tag ^{:go/pos {:lbrack [490 51]}} (slice ^{:go/pos {:dot [490 55] :name-pos [490 56] :x-pos [490 53]}} rt/Value) :go/pos {:name-pos [490 46]}} args]
           (let [^{:go/pos {:name-pos [491 4] :tok-pos [491 6]}} g ^{:go/apos {3 [491 23]} :go/pos {:lparen [491 12] :rparen [491 24]}} (^{:go/pos {:name-pos [491 9]}} str ^{:go/pos {:name-pos [491 13]}} ag ^{:go/pos {:name-pos [491 17]}} args 0)
               ^{:go/pos {:tok-pos [492 12]}} (values ^{:go/pos {:name-pos [492 4]}} hp ^{:go/pos {:name-pos [492 8]}} err) ^{:go/pos {:dot [492 16] :lparen [492 26] :name-pos [492 17] :rparen [492 28]}} (.writePath ^{:go/pos {:name-pos [492 15]}} h ^{:go/pos {:name-pos [492 27]}} g)]
             ^{:go/pos {:if [493 4] :lbrace [493 18] :rbrace [495 4]}} (when ^{:go/apos {2 [493 14]} :go/pos {:op-pos [493 11]}} (== ^{:go/pos {:name-pos [493 7]}} err nil)
-              ^{:go/pos {:tok-pos [494 9]}} (set! ^{:go/pos {:name-pos [494 5]}} err ^{:go/pos {:lparen [494 19] :rparen [494 63]}} (^{:go/pos {:dot [494 13] :name-pos [494 14] :x-pos [494 11]}} os/Chmod ^{:go/pos {:name-pos [494 20]}} hp ^{:go/pos {:lparen [494 35] :rparen [494 62]}} (conv ^{:go/pos {:dot [494 26] :name-pos [494 27] :x-pos [494 24]}} os/FileMode ^{:go/apos {2 [494 56]} :go/atext {2 "0o7777"} :go/pos {:op-pos [494 55]}} (bit-and ^{:go/apos {3 [494 53]} :go/pos {:lparen [494 42] :rparen [494 54]}} (^{:go/pos {:name-pos [494 36]}} argInt ^{:go/pos {:name-pos [494 43]}} ag ^{:go/pos {:name-pos [494 47]}} args 1) 07777)))))
+              ^{:go/pos {:tok-pos [494 9]}} (set! ^{:go/pos {:name-pos [494 5]}} err ^{:go/pos {:lparen [494 19] :rparen [494 63]}} (^{:go/pos {:dot [494 13] :name-pos [494 14] :x-pos [494 11]}} os/Chmod ^{:go/pos {:name-pos [494 20]}} hp ^{:go/pos {:lparen [494 35] :rparen [494 62]}} (unixMode ^{:go/apos {2 [494 56]} :go/atext {2 "0o7777"} :go/pos {:op-pos [494 55]}} (bit-and ^{:go/apos {3 [494 53]} :go/pos {:lparen [494 42] :rparen [494 54]}} (^{:go/pos {:name-pos [494 36]}} argInt ^{:go/pos {:name-pos [494 43]}} ag ^{:go/pos {:name-pos [494 47]}} args 1) 07777)))))
 
             ^{:go/pos {:if [496 4] :lbrace [496 18] :rbrace [498 4]}} (when ^{:go/apos {2 [496 14]} :go/pos {:op-pos [496 11]}} (!= ^{:go/pos {:name-pos [496 7]}} err nil)
               ^{:go/pos {:return [497 5]}} (return ^{:go/apos {4 [497 31] 6 [497 43]} :go/pos {:dot [497 13] :lparen [497 21] :name-pos [497 14] :rparen [497 45]}} (.throwFS ^{:go/pos {:name-pos [497 12]}} h ^{:go/pos {:name-pos [497 22]}} ag ^{:go/pos {:name-pos [497 26]}} err "chmod" ^{:go/pos {:name-pos [497 40]}} g "")))
@@ -528,6 +615,8 @@
       ^{:go/apos {0 [528 3]} :go/pos {:colon [528 12]}} ["mkdtemp" ^{:go/pos {:func [528 14] :lbrace [528 74] :rbrace [547 3] :return [546 4]}} (fn ^{:tag ^{:go/pos {:dot [528 67] :name-pos [528 68] :x-pos [528 65]}} rt/Value :go/pos {:closing [528 63] :opening [528 18]}} [^{:tag ^{:go/pos {:star [528 22]}} (* ^{:go/pos {:dot [528 25] :name-pos [528 26] :x-pos [528 23]}} rt/Agent) :go/pos {:name-pos [528 19]}} ag ^{:tag ^{:go/pos {:dot [528 40] :name-pos [528 41] :x-pos [528 38]}} rt/Value :go/pos {:name-pos [528 33]}} this ^{:tag ^{:go/pos {:lbrack [528 53]}} (slice ^{:go/pos {:dot [528 57] :name-pos [528 58] :x-pos [528 55]}} rt/Value) :go/pos {:name-pos [528 48]}} args]
           (let [^{:go/pos {:name-pos [529 4] :tok-pos [529 8]}} pre ^{:go/pos {:dot [529 12] :lparen [529 16] :name-pos [529 13] :rparen [529 32]}} (.str ^{:go/pos {:name-pos [529 11]}} h ^{:go/apos {2 [529 30]} :go/pos {:lparen [529 23] :rparen [529 31]}} (^{:go/pos {:dot [529 19] :name-pos [529 20] :x-pos [529 17]}} rt/Arg ^{:go/pos {:name-pos [529 24]}} args 0))
               ^{:go/pos {:name-pos [530 4] :tok-pos [530 6]}} g ^{:go/pos {:dot [530 10] :lparen [530 20] :name-pos [530 11] :rparen [530 24]}} (.guestPath ^{:go/pos {:name-pos [530 9]}} h ^{:go/pos {:name-pos [530 21]}} pre)]
+            (when (pathTooLong g) (return (.throwFS h ag (addr (lit fsError :code "ENAMETOOLONG")) "mkdtemp" (+ pre "XXXXXX") "")))
+
             ^{:go/pos {:if [531 4] :lbrace [531 35] :rbrace [533 4]}} (when ^{:go/apos {2 [531 30]} :go/pos {:lparen [531 24] :rparen [531 33]}} (^{:go/pos {:dot [531 14] :name-pos [531 15] :x-pos [531 7]}} strings/HasSuffix ^{:go/pos {:name-pos [531 25]}} pre "/")
               ^{:go/apos {3 [532 10]} :go/pos {:tok-pos [532 7]}} (set! ^{:go/pos {:name-pos [532 5]}} g + "/"))
 
@@ -549,7 +638,7 @@
       ^{:go/apos {0 [549 3]} :go/pos {:colon [549 9]}} ["open" ^{:go/pos {:func [549 11] :lbrace [549 71] :rbrace [596 3] :return [595 4]}} (fn ^{:tag ^{:go/pos {:dot [549 64] :name-pos [549 65] :x-pos [549 62]}} rt/Value :go/pos {:closing [549 60] :opening [549 15]}} [^{:tag ^{:go/pos {:star [549 19]}} (* ^{:go/pos {:dot [549 22] :name-pos [549 23] :x-pos [549 20]}} rt/Agent) :go/pos {:name-pos [549 16]}} ag ^{:tag ^{:go/pos {:dot [549 37] :name-pos [549 38] :x-pos [549 35]}} rt/Value :go/pos {:name-pos [549 30]}} this ^{:tag ^{:go/pos {:lbrack [549 50]}} (slice ^{:go/pos {:dot [549 54] :name-pos [549 55] :x-pos [549 52]}} rt/Value) :go/pos {:name-pos [549 45]}} args]
           (let [^{:go/pos {:name-pos [550 4] :tok-pos [550 6]}} g ^{:go/apos {3 [550 23]} :go/pos {:lparen [550 12] :rparen [550 24]}} (^{:go/pos {:name-pos [550 9]}} str ^{:go/pos {:name-pos [550 13]}} ag ^{:go/pos {:name-pos [550 17]}} args 0)
               ^{:go/pos {:name-pos [551 4] :tok-pos [551 10]}} flags ^{:go/pos {:dot [551 14] :lparen [551 18] :name-pos [551 15] :rparen [551 34]}} (.str ^{:go/pos {:name-pos [551 13]}} h ^{:go/apos {2 [551 32]} :go/pos {:lparen [551 25] :rparen [551 33]}} (^{:go/pos {:dot [551 21] :name-pos [551 22] :x-pos [551 19]}} rt/Arg ^{:go/pos {:name-pos [551 26]}} args 1))
-              ^{:go/pos {:name-pos [552 4] :tok-pos [552 9]}} mode ^{:go/pos {:lparen [552 23] :rparen [552 43]}} (conv ^{:go/pos {:dot [552 14] :name-pos [552 15] :x-pos [552 12]}} os/FileMode ^{:go/apos {3 [552 41]} :go/pos {:lparen [552 30] :rparen [552 42]}} (^{:go/pos {:name-pos [552 24]}} argInt ^{:go/pos {:name-pos [552 31]}} ag ^{:go/pos {:name-pos [552 35]}} args 2))]
+              ^{:go/pos {:name-pos [552 4] :tok-pos [552 9]}} mode ^{:go/pos {:lparen [552 23] :rparen [552 43]}} (unixMode ^{:go/apos {3 [552 41]} :go/pos {:lparen [552 30] :rparen [552 42]}} (^{:go/pos {:name-pos [552 24]}} argInt ^{:go/pos {:name-pos [552 31]}} ag ^{:go/pos {:name-pos [552 35]}} args 2))]
             ^{:go/pos {:if [553 4] :lbrace [553 17] :rbrace [555 4]}} (when ^{:go/apos {2 [553 15]} :go/pos {:op-pos [553 12]}} (== ^{:go/pos {:name-pos [553 7]}} mode 0)
               ^{:go/apos {2 [554 12]} :go/atext {2 "0o666"} :go/pos {:tok-pos [554 10]}} (set! ^{:go/pos {:name-pos [554 5]}} mode 0666))
 
@@ -572,6 +661,10 @@
                   (let [^{:go/pos {:name-pos [572 5] :tok-pos [572 7]}} e ^{:go/apos {4 [572 95]} :go/pos {:dot [572 11] :lparen [572 21] :name-pos [572 12] :rparen [572 118]}} (.errorWith ^{:go/pos {:name-pos [572 10]}} h ^{:go/pos {:dot [572 24] :name-pos [572 25] :x-pos [572 22]}} rt/TypeError ^{:go/apos {1 [572 36] 3 [572 57]} :go/ops [[572 50] [572 56]] :go/pos {:op-pos [572 56]}} (+ "The value \"" ^{:go/pos {:name-pos [572 51]}} flags "\" is invalid for option \"flags\"") "ERR_INVALID_ARG_VALUE")]
                     ^{:go/pos {:return [573 5]}} (return ^{:go/pos {:dot [573 14] :lparen [573 25] :name-pos [573 15] :rparen [573 27]}} (.ThrowValue ^{:go/pos {:name-pos [573 12]}} ag ^{:go/pos {:name-pos [573 26]}} e)))))
 
+              (when (> (argInt ag args 3) 0)
+                (set! of (- (argInt ag args 3) 1))
+                (set! write (!= (bit-and of 3) 0)))
+
               ^{:go/pos {:if [575 4] :lbrace [575 36] :rbrace [577 4]}} (when ^{:go/apos {2 [575 31]} :go/pos {:lparen [575 23] :rparen [575 34]}} (^{:go/pos {:dot [575 14] :name-pos [575 15] :x-pos [575 7]}} strings/Contains ^{:go/pos {:name-pos [575 24]}} flags "x")
                 ^{:go/pos {:tok-pos [576 8]}} (set! ^{:go/pos {:name-pos [576 5]}} of bit-or ^{:go/pos {:dot [576 13] :name-pos [576 14] :x-pos [576 11]}} os/O_EXCL))
 
@@ -589,7 +682,9 @@
                   ^{:go/pos {:if [589 4] :lbrace [589 18] :rbrace [591 4]}} (when ^{:go/apos {2 [589 14]} :go/pos {:op-pos [589 11]}} (!= ^{:go/pos {:name-pos [589 7]}} err nil)
                     ^{:go/pos {:return [590 5]}} (return ^{:go/apos {4 [590 31] 6 [590 42]} :go/pos {:dot [590 13] :lparen [590 21] :name-pos [590 14] :rparen [590 44]}} (.throwFS ^{:go/pos {:name-pos [590 12]}} h ^{:go/pos {:name-pos [590 22]}} ag ^{:go/pos {:name-pos [590 26]}} err "open" ^{:go/pos {:name-pos [590 39]}} g "")))
 
-                  (let [^{:go/pos {:name-pos [592 4] :tok-pos [592 7]}} fd ^{:go/pos {:name-pos [592 10]}} next]
+                  (let [fd 3]
+                    (for [k 0] (and (>= k 0) (!= (aget fds fd) nil)) (inc! k)
+                      (inc! fd))
                     ^{:go/pos {:tok-pos [593 8]}} (inc! ^{:go/pos {:name-pos [593 4]}} next)
                     ^{:go/pos {:lbrack [594 7] :rbrack [594 10] :tok-pos [594 12]}} (aset ^{:go/pos {:name-pos [594 4]}} fds ^{:go/pos {:name-pos [594 8]}} fd ^{:go/pos {:op-pos [594 14]}} (addr ^{:go/acolon {2 [594 25] 4 [594 35] 6 [594 43]} :go/apos {2 [594 24] 4 [594 30] 6 [594 40]} :go/pos {:lbrace [594 23] :rbrace [594 64]}} (lit ^{:go/pos {:name-pos [594 15]}} openFile :f ^{:go/pos {:name-pos [594 27]}} f :guest ^{:go/pos {:name-pos [594 37]}} g :app ^{:go/apos {2 [594 63]} :go/pos {:op-pos [594 60]}} (!= ^{:go/pos {:op-pos [594 47]}} (bit-and ^{:go/pos {:name-pos [594 45]}} of ^{:go/pos {:dot [594 50] :name-pos [594 51] :x-pos [594 48]}} os/O_APPEND) 0))))
                     ^{:go/pos {:lparen [595 18] :rparen [595 21]}} (conv ^{:go/pos {:name-pos [595 11]}} float64 ^{:go/pos {:name-pos [595 19]}} fd)))))))]
@@ -684,5 +779,43 @@
             ^{:go/pos {:lparen [684 23] :rparen [684 31]}} (^{:go/pos {:dot [684 13] :name-pos [684 14] :x-pos [684 11]}} rt/NewString ^{:go/pos {:dot [684 25] :name-pos [684 26]}} (.-guest ^{:go/pos {:name-pos [684 24]}} f))))]
 
       ;; cwd(): the working directory
+      ["statfs" (fn ^{:tag rt/Value} [^{:tag (* rt/Agent)} ag ^{:tag rt/Value} this ^{:tag (slice rt/Value)} args]
+          (let [g (str ag args 0)
+              (values hp err) (.readPath h g)
+              ^{:tag syscall/Statfs_t} st (zero syscall/Statfs_t)]
+            (when (== err nil)
+              (set! err (syscall/Statfs hp (addr st))))
+
+            (when (!= err nil)
+              (return (.throwFS h ag err "statfs" g "")))
+
+            (let [o (.Object h)]
+              (range [_ kv (lit (slice (struct ^{:tag string} k ^{:tag float64} v))
+                    (lit _ "type" (conv float64 (.-Type st))) (lit _ "bsize" (conv float64 (.-Bsize st))) (lit _ "blocks" (conv float64 (.-Blocks st)))
+                    (lit _ "bfree" (conv float64 (.-Bfree st))) (lit _ "bavail" (conv float64 (.-Bavail st))) (lit _ "files" (conv float64 (.-Files st)))
+                    (lit _ "ffree" (conv float64 (.-Ffree st))))]
+                (rt/CreateDataProperty ag o (rt/KeyOf (.-k kv)) (.-v kv)))
+
+              o)))]
+
+      ["chdir" (fn ^{:tag rt/Value} [^{:tag (* rt/Agent)} ag ^{:tag rt/Value} this ^{:tag (slice rt/Value)} args]
+          (let [g (str ag args 0)
+              (values hp err) (.readPath h g)
+              ^{:tag os/FileInfo} fi (zero os/FileInfo)]
+            (when (== err nil)
+              (set! (values fi err) (os/Stat hp)))
+
+            (when (and (== err nil) (not (.IsDir fi)))
+              (set! err (addr (lit fsError :code "ENOTDIR"))))
+
+            (when (and (== err nil) (not (.inMounts h g)))
+              (set! err (addr (lit fsError :code "ENOENT"))))
+
+            (when (!= err nil)
+              (return (.throwFS h ag err "chdir" g "")))
+
+            (set! (.-Cwd h) g)
+            (lit rt/Undefined)))]
+
       ^{:go/apos {0 [687 3]} :go/pos {:colon [687 8]}} ["cwd" ^{:go/pos {:func [687 10] :lbrace [687 70] :rbrace [689 3] :return [688 4]}} (fn ^{:tag ^{:go/pos {:dot [687 63] :name-pos [687 64] :x-pos [687 61]}} rt/Value :go/pos {:closing [687 59] :opening [687 14]}} [^{:tag ^{:go/pos {:star [687 18]}} (* ^{:go/pos {:dot [687 21] :name-pos [687 22] :x-pos [687 19]}} rt/Agent) :go/pos {:name-pos [687 15]}} ag ^{:tag ^{:go/pos {:dot [687 36] :name-pos [687 37] :x-pos [687 34]}} rt/Value :go/pos {:name-pos [687 29]}} this ^{:tag ^{:go/pos {:lbrack [687 49]}} (slice ^{:go/pos {:dot [687 53] :name-pos [687 54] :x-pos [687 51]}} rt/Value) :go/pos {:name-pos [687 44]}} args]
           ^{:go/pos {:lparen [688 23] :rparen [688 29]}} (^{:go/pos {:dot [688 13] :name-pos [688 14] :x-pos [688 11]}} rt/NewString ^{:go/pos {:dot [688 25] :name-pos [688 26]}} (.-Cwd ^{:go/pos {:name-pos [688 24]}} h)))])))
