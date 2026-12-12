@@ -8,8 +8,9 @@
 #
 #   bun check [--record] [--only LIST] [--jobs N] [--work DIR] [--judge]
 #       every file of the selection (--only LIST: the files LIST names, a path under test/ a line, held to their rows alone), at most
-#       JOBS at a time (default 4), each under `ulimit -v` 4 GiB and the driver's caps --wall 120 --cpu 120 (a wall of 130 s
-#       around it), GOMAXPROCS=1; the rows against test/js/check-bun.edn (--record: written from a whole run whose every row
+#       JOBS at a time (default 4), each under `ulimit -v` 4 GiB and the driver's caps --wall 120 --cpu 120 (test/js/bun-caps.tsv's
+#       files their own; a wall 10 s more around it), GOMAXPROCS=1; the rows against test/js/check-bun.edn (--record: written from
+#       a whole run whose every row
 #       passes or is in a class of test/js/divergences-bun.edn and whose controls hold), the controls test/js/controls-bun.txt's
 #       corpus-* lines; --judge: the judgment alone, over the work directory's last run (no file run again but the controls')
 #
@@ -75,14 +76,20 @@ bunc_plan() {
     > "$work/files.tsv"
 }
 
+# the per-file caps: test/js/bun-caps.tsv (PATH, SECONDS, what it measured alone), read by bunc_one in the runs' subshells
+BUNC_CAPS=$root/test/js/bun-caps.tsv; export BUNC_CAPS
+
 # bunc_one OUT PATH [OPTION...]: one test file (PATH under test/) run as `bun test` by the driver, from Bun's tree mounted read-only
 # at /bun (the working directory, as Bun's runner runs from the repository's root), /tmp and the home, /home/bun (os.homedir()'s, JS10.14), fresh read-write directories; OUT/{report,
-# out,err,status,time}; OPTION...: driver options more (a control's)
+# out,err,status,time,cap}; OPTION...: driver options more (a control's). The wall and CPU caps are 120 s, or PATH's line of
+# test/js/bun-caps.tsv (OUT/cap the one used), the outer timeout 10 s more
 bunc_one() {
-  local o=$1 p=$2 st=0; shift 2
+  local o=$1 p=$2 st=0 c; shift 2
   rm -rf "$o"; mkdir -p "$o"
-  ( ulimit -v 4194304; cd "$o" && GOMAXPROCS=1 exec /usr/bin/time -f '%e %M' -o "$o/time" timeout -k 5 130 "$BUNC_EXE" test \
-      --mount "/bun=$BUNC_TREE:ro" --mount /tmp=:tmp --mount /home/bun=:tmp --cwd /bun --wall 120 --cpu 120 --child-wall 60 --child-cpu 60 "$@" \
+  c=$(awk -F'\t' -v p="$p" '!/^#/ && $1 == p { c = $2 } END { print (c ? c : 120) }' "${BUNC_CAPS:-/dev/null}")
+  echo "$c" > "$o/cap"
+  ( ulimit -v 4194304; cd "$o" && GOMAXPROCS=1 exec /usr/bin/time -f '%e %M' -o "$o/time" timeout -k 5 $((c + 10)) "$BUNC_EXE" test \
+      --mount "/bun=$BUNC_TREE:ro" --mount /tmp=:tmp --mount /home/bun=:tmp --cwd /bun --wall "$c" --cpu "$c" --child-wall 60 --child-cpu 60 "$@" \
       --report "$o/report" "test/$p" ) > "$o/out" 2> "$o/err" < /dev/null || st=$?
   echo "$st" > "$o/status"
   [ -f "$o/report" ] || : > "$o/report"
@@ -91,6 +98,19 @@ bunc_one() {
 }
 
 bunc_id() { echo "$1" | tr '/' '_'; }
+
+# bunc_caps_check WORK: the caps' control: every file run at its own cap (a listed file at its line's, every other at 120 s), so
+# the list widens its own files alone; a run at another cap, or none recorded, fails the check
+bunc_caps_check() {
+  local work=$1
+  awk -F'\t' 'FNR == NR { if (!/^#/ && NF >= 2) cap[$1] = $2; next }
+    $2 == "run" { id = $1; gsub("/", "_", id); f = w "/runs/" id "/cap"; c = "none"; if ((getline c < f) <= 0) c = "none"; close(f)
+      want = ($1 in cap) ? cap[$1] : 120
+      if (c != want) { print "jsi bun check: BROKEN cap: " $1 " ran at " c ", its cap is " want; bad = 1 }
+      if ($1 in cap) listed++; else dflt++ }
+    END { printf "jsi bun check: caps: %d files at 120 s, %d at their listed caps (test/js/bun-caps.tsv)\n", dflt, listed; exit bad }' \
+    "$BUNC_CAPS" w="$work" "$work/files.tsv"
+}
 
 # bunc_run WORK JOBS: every planned file run, JOBS at a time
 bunc_run() {
@@ -177,6 +197,7 @@ bun_corpus_main() {
     bunc_plan "$work" "$BUNC_TREE" "$only"
     echo "jsi bun check: $(grep -c . "$work/files.tsv") files planned, $(grep -vc $'\trun$' "$work/files.tsv") taken out by expectations.txt; $jobs at a time"
     bunc_run "$work" "$jobs"
+    bunc_caps_check "$work" || exit 1
   else
     [ -f "$work/files.tsv" ] || { echo "jsi bun check: no run in $work to judge" >&2; exit 2; }
   fi
