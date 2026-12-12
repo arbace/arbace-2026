@@ -29,7 +29,7 @@ failures.test.ts > failures > toHaveLength	fail	expect(received).toHaveLength(ex
 failures.test.ts > failures > toMatch	fail	expect(received).toMatch(expected)\n\nExpected pattern: /z/\nReceived string: "abc"\n
 failures.test.ts > failures > an Error thrown	fail	plain error
 failures.test.ts > failures > a TypeError thrown	fail	TypeError: Cannot read properties of null (reading 'x')
-failures.test.ts > failures > a value thrown	fail	thrown: "a string"
+failures.test.ts > failures > a value thrown	fail	a string
 failures.test.ts > failures > assertions counted	fail	expect.assertions(2)\n\nExpected 2 assertions to be called but received 1 assertion call.\n
 failures.test.ts > failures > hasAssertions	fail	expect.hasAssertions()\n\nExpected at least one assertion to be called but received none.\n
 failures.test.ts > failures > resolves on a rejection	fail	expect(received).resolves.toBe(expected)\n\nReceived promise rejected instead of resolved\nRejected to value: [Error: r]\n
@@ -125,3 +125,11 @@ hooks.test.ts > a scope's afterEach hooks in the order registered (JS11.4: Bun's
 hooks.test.ts > an error whose message throws as it is read > fails	fail	Error: (its message threw while it was read)
 hooks.test.ts > an error whose message throws as it is read > the next test still runs	pass	
 modifiers.test.ts > .only refused in CI (JS11.4: Bun's, ci-restrictions.test.ts)	pass	
+hooks.test.ts > its beforeAll and afterAll ran, no beforeEach	pass	
+concurrent.test.ts > (load)	pass	
+concurrent.test.ts > two concurrent tests that wait a second each > start	pass	
+concurrent.test.ts > two concurrent tests that wait a second each > the slower, first	pass	
+concurrent.test.ts > two concurrent tests that wait a second each > the faster, second	pass	
+concurrent.test.ts > two concurrent tests that wait a second each > take about a second together, not two	pass	
+concurrent.test.ts > a concurrent test that fails > fails after a wait	fail	late
+concurrent.test.ts > a concurrent test that fails > passes beside it	pass	

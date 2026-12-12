@@ -56,3 +56,14 @@ describe("an error whose message throws as it is read", () => {
   test("fails", () => { throw new Throwing(); });
   test("the next test still runs", () => { expect(1).toBe(1); });
 });
+
+// JS11.4: a scope with no test still runs its beforeAll and afterAll hooks (Bun's, test-test.test.ts)
+const emptyLog: string[] = [];
+describe("a describe without tests", () => {
+  beforeAll(() => { emptyLog.push("beforeAll"); });
+  beforeEach(() => { emptyLog.push("beforeEach"); });
+  afterAll(() => { emptyLog.push("afterAll"); });
+});
+test("its beforeAll and afterAll ran, no beforeEach", () => {
+  expect(emptyLog).toEqual(["beforeAll", "afterAll"]);
+});

@@ -2106,11 +2106,14 @@ class TimeoutError extends Error {
   }
 }
 
-let stopCurrent = null; // fails the running callback (an uncaught error, a stall)
+// the running callbacks' stops (an uncaught error, a stall): one at a time but for test.concurrent's groups; stopCurrent the
+// latest's
+const stoppers = [];
+let stopCurrent = null;
 
 // call runs fn (a test body or a hook) to its end: its returned promise, or its done callback when it takes one; bounded
 // by the timeout on the layer's clock (0 or Infinity: none); an error uncaught meanwhile fails it
-function call(fn, args, ms, what) {
+function call(fn, args, ms, what, park) {
   return new Promise((resolve, reject) => {
     let timer;
     let settled = false;
@@ -2118,11 +2121,15 @@ function call(fn, args, ms, what) {
       if (settled) return;
       settled = true;
       if (timer !== undefined) runnerClearTimeout(timer);
-      stopCurrent = null;
+      const i = stoppers.indexOf(stop);
+      if (i >= 0) stoppers.splice(i, 1);
+      stopCurrent = stoppers.length ? stoppers[stoppers.length - 1] : null;
       if (failed) reject(err);
       else resolve();
     };
-    stopCurrent = e => finish(e, true);
+    const stop = e => finish(e, true);
+    stoppers.push(stop);
+    stopCurrent = stop;
     if (ms > 0 && ms !== Infinity) timer = runnerSetTimeout(() => finish(new TimeoutError(ms, what), true), ms);
     try {
       if (fn.length > args.length) {
@@ -2131,9 +2138,11 @@ function call(fn, args, ms, what) {
           else finish(undefined, false);
         };
         const r = fn(...args, done);
+        if (park && !settled) park();
         if (isPromiseLike(r)) Promise.resolve(r).then(undefined, e => finish(e, true));
       } else {
         const r = fn(...args);
+        if (park && isPromiseLike(r) && !(r instanceof Promise && host.promiseState(r) !== "pending")) park();
         if (isPromiseLike(r)) Promise.resolve(r).then(() => finish(undefined, false), e => finish(e === undefined ? new Error("Promise rejected with undefined") : e, true));
         else finish(undefined, false);
       }
@@ -2166,6 +2175,8 @@ function reasonOf1(e) {
     if (typeof e.code === "string") s += " (" + e.code + ")";
     return s;
   }
+  // a thrown string is printed as itself, as Bun prints it (test-test.test.ts: "error: ##123##")
+  if (typeof e === "string") return e;
   try {
     return "thrown: " + pr(e);
   } catch {
@@ -2209,6 +2220,10 @@ function effective(t) {
   return { mode, failing };
 }
 
+function hasTests(scope) {
+  return scope.children.some(c => c.kind === "test" || hasTests(c));
+}
+
 function runsIn(scope) {
   for (const c of scope.children) {
     if (c.kind === "test" ? effective(c).mode === "run" : runsIn(c)) return true;
@@ -2224,13 +2239,15 @@ function allTests(scope, out = []) {
   return out;
 }
 
-async function runHooks(list, what) {
-  for (const h of list) await call(h.fn, [], h.timeout ?? defaultTimeout, what);
+async function runHooks(list, what, park) {
+  for (const h of list) await call(h.fn, [], h.timeout ?? defaultTimeout, what, park);
 }
 
 async function runScope(scope, failure) {
   if (scope.error && !failure) failure = "describe callback threw: " + reasonOf(scope.error);
-  const live = !failure && runsIn(scope);
+  // a scope with no test at all still runs its beforeAll and afterAll hooks (test-test.test.ts's "should run beforeAll() &
+  // afterAll() even without tests"); one whose tests are all skipped does not
+  const live = !failure && (runsIn(scope) || (!hasTests(scope) && !file.hasOnly));
   let afterAllNeeded = false;
   if (live && scope.hooks.beforeAll.length) {
     try {
@@ -2240,9 +2257,16 @@ async function runScope(scope, failure) {
       failure = "beforeAll hook failed: " + reasonOf(e);
     }
   } else if (live) afterAllNeeded = true;
-  for (const c of scope.children) {
+  const kids = scope.children;
+  for (let i = 0; i < kids.length; i++) {
+    const c = kids[i];
     if (c.kind === "describe") await runScope(c, failure);
-    else await runTest(c, failure);
+    else if (isConcurrent(c) && i + 1 < kids.length && kids[i + 1].kind === "test" && isConcurrent(kids[i + 1])) {
+      let j = i;
+      while (j < kids.length && kids[j].kind === "test" && isConcurrent(kids[j])) j++;
+      await runConcurrent(kids.slice(i, j), failure);
+      i = j - 1;
+    } else await runTest(c, failure);
   }
   if (afterAllNeeded && scope.hooks.afterAll.length) {
     try {
@@ -2267,48 +2291,87 @@ function eachHooks(t, kind) {
   return out;
 }
 
-async function runTest(t, failure) {
+async function runTest(t, failure, emit = report, park) {
   const path = namesOf(t.parent).concat([t.name]);
   const eff = effective(t);
-  if (eff.mode === "skip") return report(path, "skip", "");
-  if (eff.mode === "todo") return report(path, "todo", "");
-  if (failure) return report(path, "fail", failure);
+  if (eff.mode === "skip") return emit(path, "skip", "");
+  if (eff.mode === "todo") return emit(path, "todo", "");
+  if (failure) return emit(path, "fail", failure);
   const attempts = 1 + (t.retry || 0);
   const runs = 1 + (t.repeats || 0);
   let err;
   for (let r = 0; r < runs; r++) {
     for (let a = 0; a < attempts; a++) {
-      err = await runOnce(t, path);
+      err = await runOnce(t, path, park);
       if (err === undefined) break;
     }
     if (err !== undefined) break;
   }
   if (eff.failing) {
-    if (err === undefined) return report(path, "fail", "this test is marked as failing but it passed. Remove `.failing` if tested behavior now works");
-    return report(path, "pass", "");
+    if (err === undefined) return emit(path, "fail", "this test is marked as failing but it passed. Remove `.failing` if tested behavior now works");
+    return emit(path, "pass", "");
   }
-  if (err !== undefined) return report(path, "fail", reasonOf(err));
-  report(path, "pass", "");
+  if (err !== undefined) return emit(path, "fail", reasonOf(err));
+  emit(path, "pass", "");
+}
+
+// running: the tests running, test.concurrent's groups more than one; current is the latest begun of those that run (an
+// approximation: an await's continuation does not carry its test, so a concurrent test's expect after an await may count
+// toward another's assertions)
+const running = [];
+
+// MAX_CONCURRENCY: how many of a group of concurrent tests run at once, Bun's default (docs/test/index.mdx's
+// --max-concurrency, "The default value is 20")
+const MAX_CONCURRENCY = 20;
+
+// runConcurrent runs a group of consecutive concurrent tests at once (docs/test/index.mdx's test.concurrent: they run in
+// parallel with each other, a plain test after them alone), at most MAX_CONCURRENCY at a time: each begins once the one
+// before it waits (a hook or its body returned a pending promise or took a done callback) or ended, so that synchronous ones
+// run one after another, hooks and all (concurrent_immediate.test.ts); their rows reported in the order declared once the
+// group ends
+async function runConcurrent(group, failure) {
+  const out = group.map(() => []);
+  const active = new Set();
+  const all = [];
+  for (let i = 0; i < group.length; i++) {
+    while (active.size >= MAX_CONCURRENCY) await Promise.race(active);
+    let parked;
+    const waits = new Promise(r => (parked = r));
+    let once = false;
+    const park = () => {
+      if (!once) {
+        once = true;
+        parked();
+      }
+    };
+    const done = runTest(group[i], failure, (...a) => out[i].push(a), park).finally(() => active.delete(done));
+    active.add(done);
+    all.push(done);
+    await Promise.race([waits, done]);
+  }
+  await Promise.all(all);
+  for (const rows of out) for (const a of rows) report(...a);
 }
 
 // runOnce is one run of a test with its hooks: its first error, else undefined
-// isConcurrent: the test or its nearest scope that says so is concurrent (run in order all the same, on one agent)
+// isConcurrent: the test or its nearest scope that says so is concurrent
 function isConcurrent(t) {
   for (let n = t; n; n = n.parent) if (n.concurrent !== undefined) return n.concurrent;
   return false;
 }
 
-async function runOnce(t, path) {
+async function runOnce(t, path, park) {
   const rec = {
     fullName: path.join(" "), snapName: path.join(" "), assertions: 0, expectAssertions: undefined, hasAssertions: false,
     finished: [], afterBody: [], snapCounts: new Map(), errors: [], concurrent: isConcurrent(t),
   };
   current = rec;
+  running.push(rec);
   let err;
   const ms = t.timeout ?? defaultTimeout;
   try {
-    await runHooks(eachHooks(t, "beforeEach"), "beforeEach hook");
-    await call(t.fn, [], ms, "this test");
+    await runHooks(eachHooks(t, "beforeEach"), "beforeEach hook", park);
+    await call(t.fn, [], ms, "this test", park);
   } catch (e) {
     err = e;
   }
@@ -2320,7 +2383,7 @@ async function runOnce(t, path) {
     }
   }
   try {
-    await runHooks(eachHooks(t, "afterEach"), "afterEach hook");
+    await runHooks(eachHooks(t, "afterEach"), "afterEach hook", park);
   } catch (e) {
     if (err === undefined) err = e;
   }
@@ -2338,7 +2401,8 @@ async function runOnce(t, path) {
   if (err === undefined && rec.hasAssertions && rec.assertions === 0) {
     err = new AssertionError(msg("expect.hasAssertions()", "Expected at least one assertion to be called but received none."));
   }
-  current = null;
+  running.splice(running.indexOf(rec), 1);
+  current = running.length ? running[running.length - 1] : null;
   return err;
 }
 
@@ -2429,8 +2493,8 @@ host.register({
   },
   // stall(): the event loop has nothing left to run while a callback waits: it fails
   stall() {
-    if (stopCurrent) {
-      stopCurrent(new Error("the event loop has nothing left to run while this test waits (it can never finish)"));
+    if (stoppers.length) {
+      for (const stop of stoppers.slice()) stop(new Error("the event loop has nothing left to run while this test waits (it can never finish)"));
       return true;
     }
     return false;
