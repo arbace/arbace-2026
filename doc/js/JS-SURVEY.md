@@ -573,6 +573,11 @@ The Bun layer is jsi plus host objects in Go forms; most of its surface is someo
 `Bun.Transpiler` (beyond exposing the stripper), `HTMLRewriter`, `Bun.WebView`, `Bun.SQL`, `Bun.redis`, S3, `Worker` (until agents
 are solid), `bun install` and every package manager behaviour, JSX, `bun:jsc`, `Bun.plugin`.
 
+Parked too, for the tag (the user, 2026-12-12, JSS81 (a); revisited after the milestone): HTTP/2, HTTP/3 and QUIC, `node:http2`,
+`node:cluster`, `node:inspector`, `node:vm`, `Bun.password` and `worker_threads`, which doc/js/SPEC.md §17.4's "What stays out"
+had kept out as a design choice. Their rows are n/a as Bun's parked APIs (`test/js/divergences-bun.edn`'s `:parked`), only a row
+whose sole reason is one of them; a row that also fails for an in-scope reason stays pending.
+
 ### 10.3 The sandbox (JSS19 (a))
 
 The user called the server side "a dangerous scaffolding". A Bun app on Arbace runs with the page world's discipline: the file

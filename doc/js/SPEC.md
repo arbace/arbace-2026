@@ -4602,3 +4602,18 @@ backpressure contract (write promises, `flush(true)`, desiredSize, the 64 KiB bu
 (their children need near 2 GiB, beyond the run's cap), the GC and leak probes, the other web-stream classes' inspect output (a
 util.inspect slice) and node:stream's Uint8Array handling. The samples' `spawn/caps` failed once under load (a child's 3 s wall
 cap) and passed on the next three runs: a timing flake, not the slice's.
+
+**Ruled** (the user, 2026-12-12 evening, through main): **JSS80 (a)**: Bun's `test.failing` tests whose body passes on Arbace are
+n/a, each listed by row in a class of their own (`test/js/divergences-bun.edn`'s `:failing-passes`, 33 rows at the record of
+2026-12-12: 32 of `js/node/assert/deep-equal.test.ts`, 1 of `js/bun/resolve/require.test.ts`): the mark records a bug in Bun, not
+the specification. The class's `:programs` restrict its `:match`, the mark's own text, to the listed rows, so that a listed row
+failing for another reason stays pending (`arbace.js.buncheck`'s `class-of` takes `:programs` as `bin/reap`'s classify does); the
+samples keep the negative control, `modifiers.test.ts > failing that fails passes` (a throwing body passes) and
+`_control/test-failing-that-passes` (a passing body must not count as a pass). **JSS81 (a)**: §17.4's extras parked for the tag,
+revisited after the milestone: HTTP/2, HTTP/3 and QUIC, `node:http2`, `node:cluster`, `node:inspector`, `node:vm`, `Bun.password`
+and `worker_threads`, added to the survey's §10.2. Only a row whose sole reason is one of them is n/a (`:parked`'s matches:
+HTTP/3's refusal at the reason's start or a child server that refused it, a builtin module of theirs the registry refuses, the
+module `bun` without `password`): 4,233 rows at eval, 4,203 of `body-stream.test.ts`'s HTTP/3 variants; `bun-serve-args.test.ts`'s
+argument check, which Bun makes before any refusal, stays pending, and so do the rows of HTTP/2's files that time out rather than
+meet a refusal (`serve-http2-protocol.test.ts`'s 201, `fetch-http2-client.test.ts`'s 41): JS11.4 makes the layer refuse HTTP/2 by
+name first.
