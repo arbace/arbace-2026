@@ -268,3 +268,8 @@ _check/gc-self own/bun-gc self
 _control/errors-caret-off-by-one own/bun-errors fault caret-off-by-one
 _control/errors-drop-appended own/bun-errors fault drop-appended
 _check/errors-self own/bun-errors self
+# JS11.4m (Bun.FetchSession, wss:, a client's hang-up in Bun.serve, test/js/own/bun-fetch-session): fetch-session-shared, every
+# session's connections kept in plain fetch's pool (the Bun host's fault fetch-session-shared: two sessions and plain fetch share
+# one connection, close() closes none of a session's own). Must fail.
+_control/fetch-session-shared own/bun-fetch-session fault fetch-session-shared
+_check/fetch-session-self own/bun-fetch-session self
