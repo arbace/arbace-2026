@@ -23,7 +23,11 @@ export function pathToFileURL(p: any): any {
     e.code = "ERR_INVALID_ARG_TYPE";
     throw e;
   }
-  return url.pathToFileURL(p);
+  const u = url.pathToFileURL(p);
+  // Bun's own escaping goes beyond the URL standard's path set: [ ] ^ | ~ are escaped too
+  const q = u.pathname.replace(/[\[\]^|~]/g, (c: string) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+  if (q !== u.pathname) u.pathname = q;
+  return u;
 }
 
 export function fileURLToPath(u: any): string {

@@ -1,0 +1,27 @@
+name over 255: ENAMETOOLONG
+path over 4095: ENAMETOOLONG
+path over 4095, mkdir: ENAMETOOLONG
+name of 255: ENOENT
+sticky bit kept: true
+Stats without new: true
+statfs: number true
+dir: a.txt,b.txt
+dir closed twice: ERR_DIR_CLOSED
+readlink relative: a.txt
+readlink absolute: true
+symlink to a path outside every mount: EPERM
+cp copy: x 640
+cp symlink kept: true true
+cp into itself: ERR_FS_CP_EINVAL
+cp directory without recursive: ERR_FS_EISDIR
+O_WRONLY keeps the tail: ZZ23456789
+O_WRONLY on a missing file: ENOENT
+O_CREAT|O_EXCL on an existing file: EEXIST
+descriptor reused: true
+chdir: /tmp
+relative path after chdir: true
+chdir to a missing directory: ENOENT
+chdir to a file: ENOTDIR
+chdir outside every mount: EACCES
+cwd after the refusals: /tmp
+back: /app

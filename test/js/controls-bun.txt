@@ -150,3 +150,20 @@ _control/streams-compress-whole own/bun-streams fault compress-whole
 _control/streams-direct-per-write own/bun-streams fault direct-per-write
 _control/streams-web-never-disturbed own/bun-streams layer-replace node/stream.ts if%20(w)%20return%20w.disturbed; if%20(w)%20return%20false;
 _check/streams-self own/bun-streams self
+# JS11.4 (nodefs-url): own/bun-nodefs, node:fs's path limits (ENAMETOOLONG), numeric open flags, the Dir class, fs.cp's errors and
+# process.chdir; own/bun-nodeurl, the legacy url API and the WHATWG URL. nodefs-chdir-outside-a-mount, the sample asked to change to
+# a directory outside every mount (it must refuse, EACCES: the statement); nodefs-name-limit, a name of 255 bytes where 256 are
+# the limit; nodefs-open-flag-string, writeFileSync's numeric flag taken as a string (the file truncated); nodefs-dir-reopen,
+# a Dir closed twice not failing; nodefs-cp-into-itself, fs.cp's copy into a subdirectory of itself not refused; nodeurl-parse-escape,
+# url.parse's escaped single quote left raw; nodeurl-file-host, fileURLToPath accepting a host; nodeurl-bun-pathtofileurl, Bun's
+# own escaping of [ ] ^ | ~ left out. Must fail.
+_control/nodefs-chdir-outside-a-mount own/bun-nodefs replace app/main.ts process.chdir("/etc") process.chdir("/tmp")
+_control/nodefs-name-limit own/bun-nodefs replace app/main.ts "a".repeat(256) "a".repeat(255)
+_control/nodefs-open-flag-string own/bun-nodefs layer-replace node/fs.ts if%20(fl%20===%20"w"%20|| if%20(true%20||
+_control/nodefs-dir-reopen own/bun-nodefs layer-replace node/fs.ts if%20(this.#closed)%20throw%20nodeError(Error,%20"ERR_DIR_CLOSED" if%20(false)%20throw%20nodeError(Error,%20"ERR_DIR_CLOSED"
+_control/nodefs-cp-into-itself own/bun-nodefs layer-replace node/fs.ts cpError("ERR_FS_CP_EINVAL",%20"Cannot%20copy%20"%20+%20src cpError("ERR_FS_CP_EINVX",%20"Cannot%20copy%20"%20+%20src
+_check/nodefs-self own/bun-nodefs self
+_control/nodeurl-parse-escape own/bun-nodeurl layer-replace node/url.ts 39:%20"%27" 39:%20"%2X"
+_control/nodeurl-file-host own/bun-nodeurl layer-replace node/url.ts throw%20badHost(); void%200;
+_control/nodeurl-bun-pathtofileurl own/bun-nodeurl layer-replace bun/misc.ts if%20(q%20!==%20u.pathname)%20u.pathname%20=%20q; ;
+_check/nodeurl-self own/bun-nodeurl self

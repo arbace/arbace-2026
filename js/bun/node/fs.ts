@@ -261,7 +261,18 @@ export function writeFileSync(p: any, data: any, options?: any): void {
   const o = optionsOf(options, { encoding: "utf8", mode: 0o666, flag: "w" });
   const b = bytesOf(data, o.encoding);
   if (isFd(p)) return writeAll(p, b);
-  n.writeFile(pathOf(p), b, String(o.flag), modeOf(o.mode, 0o666));
+  const fl = o.flag;
+  if (fl === "w" || fl === "a" || fl === "wx" || fl === "xw" || fl === "ax" || fl === "xa") {
+    n.writeFile(pathOf(p), b, fl, modeOf(o.mode, 0o666));
+    return;
+  }
+  // any other flag (a number, r+, w+, rs+ ...): the file is opened as asked and the bytes written from its start (or its end)
+  const fd = openSync(p, fl, modeOf(o.mode, 0o666));
+  try {
+    writeAll(fd, b);
+  } finally {
+    closeSync(fd);
+  }
 }
 
 export function appendFileSync(p: any, data: any, options?: any): void {
