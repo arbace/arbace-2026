@@ -4422,3 +4422,38 @@ missing `Bun.file` body before the sandbox's refusal (998 rows of `fetch-file-up
 index tables (text-decoder-wpt's 217 rows); the TOML import loader's depth cap (JS10.1's reader); the resolver's and driver's own
 gaps (import defer, custom conditions, the yaml and xml loaders). `bin/jsi bun --check`: 184 rows, 48 controls; `--essential` 114,
 22.
+
+**As built: JS11.2** (queue 663, 2026-12-12; js112-1212 at 47999cf0b, merged 3709e9f17 with JS10.12). Bun's selection at AOT,
+`bin/jsi bun check --aot` (bin/lib/jsi/bun-aot.bash, `arbace.js.buncheck-aot`).
+
+The Bun host records the units it compiles from what is known at build: read-only directory mounts (the test file, harness.ts and
+the fixtures it loads), the layer's TypeScript, bun:test, the prelude, the glue and the WHATWG classes. Synthetic modules,
+writable mounts and `[eval]` are made at run time. In an AOT program the host marks the recorded units known, so a function of
+theirs entered on the machine counts as interp-static.
+
+A trace (an eval run of the plan and its controls, cached by key) gives each unit's exact text. The driver's `bun js2g` lowers
+each text as the host does and writes it with js2g's package writer (JS9.4). The programs are the Bun driver itself, its main a
+library, with a slice's units: 696 units, 1.10M ops, 32 of them shared by more than 8 files, 3 slices of at most 400k ops and the
+controls' slice. A file's children run as the same program.
+
+Each file is run as at eval and judged by its own expect calls. Then the AOT rule applies: a file that entered a function known at
+build on the machine passes nothing. Then each row is compared with eval's record, case for case.
+
+The record test/js/check-bun-aot.edn, from the whole run at 3a3a38873:
+- 18,458 rows (3,558 tests pass, 13,756 fail, 152 skip, 455 todo; 381 of 537 files load);
+- 18,456 rows with eval's verdict;
+- 2 :aot-timing rows (eval's TimeoutError, passing at AOT);
+- 225 of eval's rows :aot-capped, in two files the 120 s wall cap stopped at AOT, held to their presence;
+- 0 files interpreted; 8,415 functions made at run time (the host's synthetic modules) over 1,262 processes;
+- 11 of 11 controls held, eval's ten corpus-* lines run by the controls' program and as-interpreted refused (151 functions on the
+  machine).
+
+The whole run took 31m18s on 4 jobs: trace 755 s (skipped when cached), builds 294 s, runs 797 s. CPU was 5,596 s; the largest
+process was 2.94 GB, a file's run, as at eval.
+
+The essential subset test/js/essential-bun-aot.txt (9 files with the controls' subjects) took 54 s and peaked at 1.62 GB, within
+the crops tier's 3 GiB.
+
+An AOT program starts 18-36 ms after the eval driver. Most of that is the eager attach of every function of each loaded unit
+(shape hashes, statics), paid again by each child; about 8 ms is the 107-116 MB binary. Lazy attach in rt would remove it and is
+left undone (jsi's key).
