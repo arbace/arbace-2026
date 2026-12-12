@@ -19,7 +19,7 @@
       ^{:go/pos {:if [19 3] :lbrace [19 22] :rbrace [21 3]}} (when ^{:go/apos {2 [19 18]} :go/pos {:op-pos [19 15]}} (== ^{:go/pos {:dot [19 8] :name-pos [19 9]}} (.-Realm ^{:go/pos {:name-pos [19 6]}} ag) nil)
         ^{:go/pos {:lparen [20 9] :rparen [20 109]}} (^{:go/pos {:name-pos [20 4]}} panic ^{:go/pos {:op-pos [20 10]}} (addr ^{:go/acolon {2 [20 23]} :go/apos {2 [20 17]} :go/pos {:lbrace [20 16] :rbrace [20 108]}} (lit ^{:go/pos {:name-pos [20 11]}} Abort :Reason ^{:go/apos {1 [20 25] 3 [20 68]} :go/ops [[20 44] [20 66]] :go/pos {:op-pos [20 66]}} (+ "the call depth (" ^{:go/pos {:lparen [20 58] :rparen [20 64]}} (^{:go/pos {:dot [20 53] :name-pos [20 54] :x-pos [20 46]}} strconv/Itoa ^{:go/pos {:name-pos [20 59]}} limit) ") with no realm to make its RangeError")))))
 
-      ^{:go/apos {3 [22 24]} :go/pos {:dot [22 5] :lparen [22 11] :name-pos [22 6] :rparen [22 58]}} (.Throw ^{:go/pos {:name-pos [22 3]}} ag ^{:go/pos {:name-pos [22 12]}} RangeError "Maximum call stack size exceeded")
+      ^{:go/pos {:dot [22 5] :lparen [22 11] :name-pos [22 6] :rparen [22 41]}} (.Throw ^{:go/pos {:name-pos [22 3]}} ag ^{:go/pos {:name-pos [22 12]}} RangeError ^{:go/pos {:dot [22 26] :lparen [22 39] :name-pos [22 27] :rparen [22 40]}} (.depthMessage ^{:go/pos {:name-pos [22 24]}} ag))
       ^{:go/apos {1 [23 10]} :go/pos {:return [23 3]}} (return false))
 
     ^{:go/pos {:tok-pos [25 10]}} (inc! ^{:go/pos {:dot [25 4] :name-pos [25 5]}} (.-Depth ^{:go/pos {:name-pos [25 2]}} ag))
