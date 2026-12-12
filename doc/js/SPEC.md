@@ -4952,3 +4952,32 @@ Bun.serve (a body is read whole before the handler: maxRequestBodySize on a stre
 request, a streaming 413), a 204 or 304 Response with a stream body (the WHATWG constructor refuses it), Bun's return() after an
 async-iterable body's last chunk and on a refused chunk (03-streams.ts), and a WebAssembly GC object's refusal in getsockname (the
 engine's).
+
+**As built: JS11.4n** (queue 663, 2026-12-12; js114n-1212 at 5f87cac6c, from js5-1211's 1eca4f588). Bun's own tests run with Bun's
+repository preload, as Bun's runner runs them. The driver's `test` verb, the check's (`bunc_one` runs each file from the tree's
+root, `--cwd /bun`), reads the working directory's bunfig.toml's `[test]` table as `bun cli`'s `bun test` does (JS11.4j's
+`bunfigTest`). Bun's runner (`scripts/runner.node.ts`) runs `bun test test/PATH` from the repository's root, and Bun reads the
+working directory's bunfig.toml alone. That file has `root = "test"` and `preload = "./test/preload.ts"`, so each file of the
+check now runs after `test/preload.ts`: the harness's `expect.extend` matchers (`toThrowWithCode`, `toBeBinaryType`, ...) and
+`process.env` as the harness's `bunEnv` (CI=1, NO_COLOR=1, TZ=Etc/UTC, ...). The options reach bun:test as JSON, as on the command
+line, without `files`: the test verb is no `bun test` command line. CI is read when a test asks, after the preload set it, as the
+runner's GITHUB_ACTIONS=true makes it at Bun's start. Both paths share `runTests` (`cli.ae`): the preloads run first, as files of
+their own whose hooks are the run's. While they run, the main module is the test file the run loads first (`bun.TestOptions.Main`;
+runner.ae's `loadTestFile`), as Bun sets main before it loads the preloads (`reload_entry_point_for_test_runner`). So `Bun.main`
+in a preload, and the module `bun` the harness imports there, hold the test file's path. A preload that throws loads no test file,
+as in Bun's test command, which loads the preloads again before each file and fails the file's load with a rejected preload's.
+Each file's `(load)` fails with the preload's error (bun:test's `preloadFailedFile`), the status 1, and `bun test` prints each as
+a file that did not load. Before, the error was one error between tests and the files ran. `process.binding("uv")`: the host's
+errno table (`node_fs.ae`'s `errnos`, through the native `uvErrors`) as `UV_<NAME>`, Linux's errnos negated, and `errname(code)`
+("Unknown system error N" else); any other name throws "No such module: NAME". `process.getBuiltinModule(id)`: the builtin `id`
+names, as `node:module`'s `isBuiltin` takes it, as require gives it (the native `builtin`), else undefined; a non-string id throws
+ERR_INVALID_ARG_TYPE. **Approximations:** a missing preload fails the files as a throwing one does (Bun ends the run with "preload
+not found"). Every preload runs even after one threw (Bun stops at the first). The uv binding holds the errno table's 17 codes.
+Records: own/bun-preload (a bunfig preload's matcher and environment, Bun's repository's layout, a throwing preload, the uv
+binding and getBuiltinModule), with the control `_control/preload-failure-ignored` (the driver's fault `preload-failure-ignored`:
+the test files loaded after the preload threw) and `_check/preload-self`. Over 98 files of every directory of the selection,
+against the same head without the change: 8 rows go from fail to pass (fs.test.ts's 3 `UV_ENOENT` rows,
+url-fileurltopathbuffer.test.ts's 5 harness-matcher rows) and none from pass to fail but node-timers.test.ts's two "has reasonable
+performance when nested" rows, which fail as often without the change (a stack overflow in the nested-setImmediate child).
+Pending: `Listener.getsockname`, whose listener is made in serve.ae's JS (the address it needs is the third value `N.listen`
+returns already); builtin-esm-lazy-exports.test.ts's getBuiltinModule row, which fails earlier on bun:jsc's `describe`.
