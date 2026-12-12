@@ -150,3 +150,9 @@ _control/streams-compress-whole own/bun-streams fault compress-whole
 _control/streams-direct-per-write own/bun-streams fault direct-per-write
 _control/streams-web-never-disturbed own/bun-streams layer-replace node/stream.ts if%20(w)%20return%20w.disturbed; if%20(w)%20return%20false;
 _check/streams-self own/bun-streams self
+# JS11.4a (node:crypto's keys and signatures, test/js/own/bun-crypto-keys): crypto-keys-ecdsa-raw, ECDSA's signature left in
+# IEEE P1363's r||s where Node's default is DER (the first byte not 48); crypto-keys-md4-as-md5, MD4's digest by MD5's (RFC
+# 1320's vector changes).
+_control/crypto-keys-ecdsa-raw own/bun-crypto-keys layer-replace node/crypto.ts ?%20sig%20:%20p1363ToDer(sig)) ?%20sig%20:%20sig)
+_control/crypto-keys-md4-as-md5 own/bun-crypto-keys layer-replace node/crypto.ts return%20md4(data); return%20new%20Uint8Array(cn.hash("md5",%20data,%200));
+_check/crypto-keys-self own/bun-crypto-keys self
