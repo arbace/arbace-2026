@@ -7,3 +7,4 @@ esModule [null,true,true,true,true,1,false]
 SyntaxError: Export named 'dup' cannot be resolved due to ambiguous multiple bindings in module '/app/star/root.mjs'.
 ts {"import":{"f":{"x":1}},"require":{"f":{"x":1}},"same":true}
 SyntaxError /app/ts/bad-await.ts: "await" can only be used inside an "async" function (at offset 32)
+ts top-level await 3

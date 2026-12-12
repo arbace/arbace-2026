@@ -55,3 +55,6 @@ await import("./star/named.mjs").catch((e) => log(String(e)));
 // module.exports leave it CommonJS; await in a function that is not async is a SyntaxError.
 log("ts", JSON.stringify((await import("./ts/main.ts")).default));
 await import("./ts/bad-await.ts").catch((e) => log(e.name, e.message));
+// A TypeScript module with neither import nor export still has its top level in the await context: `await (...)` in an
+// unbraced for-of or while body is an await, not a call of a variable named await.
+await import("./ts/tla.ts");
