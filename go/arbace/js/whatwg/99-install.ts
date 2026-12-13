@@ -19,6 +19,92 @@ if (host.bun) {
     writable: true, configurable: true,
   });
 }
+// Bun's inspection of a Response and a Blob (the Bun host's alone, JS11.4 slice G: Bun's test/js/web/fetch/response.test.ts, "print
+// size", test/js/bun/util/inspect.test.js, "Blob inspect"): the size as bun.fmt.size writes it (a count under 512 in bytes, else
+// the 1000-based unit of the integer log2 divided by 9, one decimal when the value is within 0.1 of a whole number, else two), a
+// Blob as "Blob (SIZE)" (and its type), a file's as "FileRef (PATH)" with its type, a Response as its fields and its body.
+if (host.bun) {
+  const sizeText = (n: number): string => {
+    if (n === 0) return "0 KB";
+    if (n < 512) return n + " bytes";
+    let log2 = 0;
+    for (let m = n; m >= 2; m = Math.floor(m / 2)) log2++;
+    const mag = Math.min(Math.floor(log2 / 9), 8);
+    const v = n / Math.pow(1000, mag);
+    return v.toFixed(Math.abs(v - Math.trunc(v)) <= 0.1 ? 1 : 2) + " " + " KMGTPEZY"[mag] + "B";
+  };
+  // the file a body or a Blob stands for, as FileRef shows it: (PATH) or (fd: N); undefined for a Blob of bytes
+  const fileRefOf = (b: any): string | undefined => {
+    const rec = isObject(b) ? blobSlot.get(b) : undefined;
+    if (!rec || !rec.file) return undefined;
+    const name = b.name;
+    return typeof name === "number" ? "(fd: " + name + ")" : "(" + JSON.stringify(String(name)) + ")";
+  };
+  const typeBlock = (type: string, ind: string): string => (type === "" ? "" : " {\n" + ind + "  type: " + JSON.stringify(type) + "\n" + ind + "}");
+  const blobText = (b: any, ind: string): string => {
+    const ref = fileRefOf(b);
+    const type = String(b.type);
+    if (ref !== undefined) return "FileRef " + ref + " {\n" + ind + "  type: " + JSON.stringify(type) + "\n" + ind + "}";
+    return (blobSlot.get(b).name !== undefined ? "File" : "Blob") + " (" + sizeText(blobSlot.get(b).bytes.length) + ")" + typeBlock(type, ind);
+  };
+  const custom = $Symbol.for("nodejs.util.inspect.custom");
+  $defineProperty(Blob.prototype, custom, {
+    value: function (this: any, depth: any, options: any, inspect: any) {
+      if (!isBlob(this)) return this;
+      return blobText(this, "");
+    },
+    writable: true, configurable: true,
+  });
+  // a file body keeps the Blob it was made of (extractBody and cloneBody are 08-fetch.ts's: wrapped here, the source Blob noted
+  // on the body record), for FileRef's path and the file's size as it is now
+  const extractBodyOf = extractBody;
+  extractBody = function (init: any, keepalive: any = false) {
+    const out = extractBodyOf(init, keepalive);
+    if (out[0] !== null && isBlob(init) && blobOf(init).file) out[0].src = init;
+    return out;
+  };
+  const cloneBodyOf = cloneBody;
+  cloneBody = function (b: any) {
+    const c = cloneBodyOf(b);
+    if (c !== null && b !== null && b.src !== undefined) c.src = b.src;
+    return c;
+  };
+  const bodySize = (b: any): number | undefined => {
+    if (b === null) return undefined;
+    if (b.src !== undefined) return Number(b.src.size);
+    if (b.stream === null) return b.bytes.length;
+    return undefined;
+  };
+  $defineProperty(Response.prototype, custom, {
+    value: function (this: any, depth: any, options: any, inspect: any) {
+      const r = responseSlot.get(this);
+      const bunInspect = (globalThis as any).Bun && (globalThis as any).Bun.inspect;
+      if (!r || typeof bunInspect !== "function") return this;
+      const body = r.body;
+      let size = bodySize(body);
+      if (size === undefined && body !== null) {
+        const n = Number(headerListGet(r.headers.list, "content-length"));
+        if (Number.isInteger(n) && n >= 0) size = n;
+      }
+      const used = bodyUsed(body);
+      const indent = (text: string) => text.split("\n").join("\n  ");
+      const lines: string[] = [
+        "ok: " + (r.status >= 200 && r.status <= 299) + ",",
+        "url: " + bunInspect(this.url) + ",",
+        "status: " + r.status + ",",
+        "statusText: " + bunInspect(r.statusText) + ",",
+        "headers: " + indent(bunInspect(r.headersObj)) + ",",
+        "redirected: " + this.redirected + ",",
+        "bodyUsed: " + used + (body === null || used ? "" : ","),
+      ];
+      if (body !== null && !used) {
+        lines.push(body.src !== undefined ? indent(blobText(body.src, "")) : "Blob (" + sizeText(size === undefined ? 0 : size) + ")");
+      }
+      return "Response" + (size === undefined ? "" : " (" + sizeText(size) + ")") + " {\n  " + lines.join("\n  ") + "\n}";
+    },
+    writable: true, configurable: true,
+  });
+}
 // Bun's globalThis is an EventTarget: addEventListener, removeEventListener and dispatchEvent as globals (the realm's global the
 // target; EventTarget's methods take an undefined `this` as the global)
 if (host.bun) {
