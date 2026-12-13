@@ -10,6 +10,7 @@ import * as pathMod from "node:path";
 import { Buffer } from "node:buffer";
 import web from "arbace:native/web";
 import io from "arbace:native/bunio";
+import fsn from "arbace:native/fs";
 
 const $blob = web.get("$blob");
 const BlobC = web.get("Blob");
@@ -155,65 +156,421 @@ function utf8(b: Uint8Array): string {
   return new TextDecoder().decode(b);
 }
 
-class FileSink {
-  #rec: Rec;
-  #fd = -1;
-  #parts: Uint8Array[] = [];
-  #pending = 0;
-  #hwm: number;
-  #closed = false;
-  constructor(rec: Rec, opts: any) {
-    this.#rec = rec;
-    this.#hwm = opts && typeof opts.highWaterMark === "number" ? opts.highWaterMark : 64 * 1024;
-  }
-  #open() {
-    if (this.#fd >= 0 || this.#rec.kind === "fd") return;
-    fs.mkdirSync(pathMod.dirname(this.#rec.path), { recursive: true });
-    this.#fd = fs.openSync(this.#rec.path, "w");
-  }
-  write(chunk: any): number {
-    if (this.#closed) throw new Error("FileSink is closed");
-    const b = typeof chunk === "string" ? Buffer.from(chunk) : chunk instanceof ArrayBuffer ? new Uint8Array(chunk.slice(0)) : ArrayBuffer.isView(chunk) ? new Uint8Array(chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength)) : null;
-    if (b === null) throw new TypeError("write() expects a string, ArrayBufferView, or ArrayBuffer");
-    this.#open();
-    this.#parts.push(b);
-    this.#pending += b.length;
-    if (this.#pending >= this.#hwm) this.flush();
-    return b.length;
-  }
-  flush(): number {
-    const n = this.#pending;
-    if (n === 0) return 0;
-    const all = Buffer.concat(this.#parts);
-    this.#parts = [];
-    this.#pending = 0;
-    if (this.#rec.kind === "fd") {
-      if (this.#rec.fd === 1 || this.#rec.fd === 2) io.write(this.#rec.fd, all);
-      else fs.writeSync(this.#rec.fd, all);
-    } else {
-      this.#open();
-      fs.writeSync(this.#fd, all);
+// FileSink (Bun.file(...).writer(), docs/runtime/file-io.mdx's "Incremental writing with FileSink"; JS11.4 QA): the bytes written
+// are held until flush(), until they reach the high water mark (64 KiB by default) or until the end of the tick (Bun's
+// auto-flush), and what is still held when the process exits is written then (after the "exit" listeners; bunio's atExit). A
+// sink of a path opens its file at writer() (made with its directories) and closes it at end(); a sink of a descriptor leaves
+// it open. end() and close() detach the sink: write() and flush() then throw "This FileSink has already been closed", end()
+// answers undefined. A write the descriptor refuses fails the sink: flush() and end() throw that error once, and the sink is
+// done (write() answers true, flush() 0, end() the bytes that reached the file). start({ path | fd | highWaterMark })
+// re-points an open sink (what it holds goes to the new destination), its options checked as writer()'s: a path that is no
+// path is EINVAL, a descriptor that is no number EBADF (syscall write). The class is not constructible from JS
+// (ERR_ILLEGAL_CONSTRUCTOR). Arbace's own, from Bun's documentation and tests (test/js/bun/util/filesink.test.ts).
+type SinkState = {
+  rec: Rec; fd: number; owns: boolean; path: string; parts: Uint8Array[]; pending: number; hwm: number;
+  detached: boolean; failed: any; done: boolean; written: number; scheduled: boolean; live: boolean;
+  // a socket's sink (bun:internal-for-testing's createSocketPair): its writes never wait; what the socket does not take is
+  // held, write() then answers the sink's one outstanding promise (wait) until a later writable turn drains it
+  sock: boolean; wait: { promise: Promise<number>; resolve: (n: number) => void; reject: (e: any) => void; bytes: number } | null;
+  polling: boolean; ending: boolean;
+};
+const sinkStates = new WeakMap<object, SinkState>();
+// the sinks whose resources are held (not yet ended or closed): bun:internal-for-testing's fileSinkInternals.liveCount
+let liveSinkCount = 0;
+export function liveSinks(): number {
+  return liveSinkCount;
+}
+// the sinks holding bytes, written at the process's exit; once it exits, every write goes to the file at once
+const holding = new Set<SinkState>();
+let exiting = false;
+let exitHooked = false;
+function hookExit() {
+  if (exitHooked) return;
+  exitHooked = true;
+  io.atExit(() => {
+    exiting = true;
+    for (const st of [...holding]) {
+      try {
+        sinkFlush(st);
+      } catch {}
     }
-    return n;
+  });
+}
+
+function illegalConstructor(): any {
+  const e: any = new TypeError("Illegal constructor");
+  e.code = "ERR_ILLEGAL_CONSTRUCTOR";
+  return e;
+}
+function sinkClosed(): any {
+  return new TypeError('This FileSink has already been closed. A "direct" ReadableStream terminates its underlying socket once `async pull()` returns.');
+}
+function sysError(code: string, syscall: string): any {
+  const desc: Record<string, string> = { EINVAL: "invalid argument", EBADF: "bad file descriptor" };
+  const e: any = new Error(code + ": " + desc[code] + ", " + syscall);
+  e.code = code;
+  e.errno = -({ EINVAL: 22, EBADF: 9 } as any)[code];
+  e.syscall = syscall;
+  return e;
+}
+
+// sinkOptions: writer()'s and start()'s options, read once each (a getter's throw is the call's): the path (a string, a URL
+// or a path's bytes; else EINVAL), the descriptor (a number; else EBADF) and the high water mark
+function sinkOptions(opts: any): { path?: string; fd?: number; hwm?: number } {
+  const out: { path?: string; fd?: number; hwm?: number } = {};
+  if (opts === null || typeof opts !== "object") return out;
+  const hwm = opts.highWaterMark;
+  if (typeof hwm === "number" && hwm >= 0) out.hwm = hwm;
+  const p = opts.path;
+  if (p !== undefined && p !== null) {
+    if (typeof p !== "string" && !(p instanceof URL) && !ArrayBuffer.isView(p)) throw sysError("EINVAL", "write");
+    out.path = toPath(p);
   }
-  end(error?: any): number {
-    if (this.#closed) return 0;
-    if (this.#fd < 0 && this.#rec.kind === "path") this.#open();
-    const n = this.flush();
-    this.#closed = true;
-    if (this.#fd >= 0) fs.closeSync(this.#fd);
-    this.#fd = -1;
-    return n;
+  if (out.path === undefined) {
+    const fd = opts.fd;
+    if (fd !== undefined && fd !== null) {
+      if (typeof fd !== "number") throw sysError("EBADF", "write");
+      out.fd = fd;
+    }
   }
-  start(opts?: any): void {
-    if (opts && typeof opts.highWaterMark === "number") this.#hwm = opts.highWaterMark;
+  return out;
+}
+
+function openSinkPath(p: string): number {
+  fs.mkdirSync(pathMod.dirname(p), { recursive: true });
+  return fs.openSync(p, "w");
+}
+
+function sinkWriteAll(st: SinkState, all: Uint8Array) {
+  if (st.fd === 1 || st.fd === 2) io.write(st.fd, all);
+  else {
+    let off = 0;
+    while (off < all.length) {
+      const n = fs.writeSync(st.fd, all, off, all.length - off);
+      if (n <= 0) break;
+      off += n;
+      st.written += n;
+    }
+    return;
   }
-  ref(): void {}
-  unref(): void {}
-  get [Symbol.toStringTag]() {
-    return "FileSink";
+  st.written += all.length;
+}
+
+// sinkFlush: what the sink holds to its descriptor; the bytes; a refused write fails the sink and is thrown
+function sinkFlush(st: SinkState): number {
+  const n = st.pending;
+  holding.delete(st);
+  if (n === 0 || st.done) return 0;
+  if (st.sock) {
+    // a socket takes what it can; the rest waits for a writable turn
+    const before = st.written;
+    try {
+      if (!sockDrain(st)) armPoll(st);
+    } catch (e) {
+      sinkFail(st, e);
+      throw e;
+    }
+    return st.written - before;
+  }
+  const all = st.parts.length === 1 ? st.parts[0] : Buffer.concat(st.parts);
+  st.parts = [];
+  st.pending = 0;
+  try {
+    sinkWriteAll(st, all);
+  } catch (e) {
+    sinkFail(st, e);
+    throw e;
+  }
+  return n;
+}
+
+function sinkFail(st: SinkState, e: any) {
+  st.failed = e;
+  st.done = true;
+  st.parts = [];
+  st.pending = 0;
+  holding.delete(st);
+  sinkLetGo(st);
+}
+
+// sinkLetGo: the sink's file closed (a path's) and its resources counted free
+function sinkLetGo(st: SinkState) {
+  holding.delete(st);
+  if (st.owns && st.fd >= 0) {
+    try {
+      fs.closeSync(st.fd);
+    } catch {}
+  }
+  st.owns = false;
+  st.fd = -1;
+  if (st.live) {
+    st.live = false;
+    liveSinkCount--;
   }
 }
+
+function sinkRelease(st: SinkState) {
+  if (st.detached) return;
+  st.detached = true;
+  sinkLetGo(st);
+}
+
+// sockDrain: the held bytes written to the socket as far as it takes them; true when it took them all (a write that would
+// wait, EAGAIN, leaves the rest held; any other error is thrown)
+function sockDrain(st: SinkState): boolean {
+  while (st.pending > 0) {
+    const all = st.parts.length === 1 ? st.parts[0] : Buffer.concat(st.parts);
+    let n: number;
+    try {
+      n = fsn.write(st.fd, all, -1);
+    } catch (e: any) {
+      if (e && e.code === "EAGAIN") {
+        st.parts = [all];
+        return false;
+      }
+      throw e;
+    }
+    st.written += n;
+    st.pending -= n;
+    st.parts = st.pending > 0 ? [all.subarray(n)] : [];
+  }
+  return true;
+}
+
+// armPoll: the sink's next writable turn (once at a time), which drains it and settles its promise
+function armPoll(st: SinkState) {
+  if (st.polling || st.fd < 0) return;
+  st.polling = true;
+  fsn.waitFd(st.fd, true, () => {
+    st.polling = false;
+    if (st.done || st.fd < 0) return;
+    let all: boolean;
+    try {
+      all = sockDrain(st);
+    } catch (e) {
+      failWait(st, e);
+      return;
+    }
+    if (!all) {
+      armPoll(st);
+      return;
+    }
+    const w = st.wait;
+    st.wait = null;
+    if (w !== null) w.resolve(w.bytes);
+    if (st.ending) sinkRelease(st);
+  });
+}
+
+// failWait: a socket's write failed (EPIPE: the reader left): the sink fails, its outstanding promise rejects with the error
+// (once: the error is that promise's, no later call reports it again)
+function failWait(st: SinkState, e: any) {
+  const w = st.wait;
+  st.wait = null;
+  sinkFail(st, e);
+  if (w !== null) {
+    st.failed = undefined;
+    w.reject(e);
+  }
+}
+
+function stateOf(o: any): SinkState {
+  const st = o !== null && typeof o === "object" ? sinkStates.get(o) : undefined;
+  if (st === undefined) throw new TypeError("Expected FileSink");
+  return st;
+}
+
+function FileSink(this: any): never {
+  throw illegalConstructor();
+}
+
+function newFileSink(rec: Rec, opts: any): any {
+  const o = sinkOptions(opts);
+  const st: SinkState = {
+    rec, fd: -1, owns: false, path: "", parts: [], pending: 0, hwm: o.hwm ?? 64 * 1024,
+    detached: false, failed: undefined, done: false, written: 0, scheduled: false, live: true,
+    sock: false, wait: null, polling: false, ending: false,
+  };
+  if (o.path !== undefined) {
+    st.fd = openSinkPath(o.path);
+    st.owns = true;
+    st.path = o.path;
+  } else if (o.fd !== undefined) st.fd = o.fd;
+  else if (rec.kind === "fd") st.fd = rec.fd;
+  else {
+    st.fd = openSinkPath(rec.path);
+    st.owns = true;
+    st.path = rec.path;
+  }
+  st.sock = st.fd > 2 && fsn.isSocket(st.fd);
+  const sink = Object.create(FileSink.prototype);
+  sinkStates.set(sink, st);
+  liveSinkCount++;
+  return sink;
+}
+
+function sinkMethod(name: string, fn: Function) {
+  Object.defineProperty(fn, "name", { value: name });
+  Object.defineProperty(FileSink.prototype, name, { value: fn, writable: true, enumerable: false, configurable: true });
+}
+
+sinkMethod("write", function (this: any, chunk: any) {
+  const st = stateOf(this);
+  if (st.detached) throw sinkClosed();
+  const b = typeof chunk === "string" ? Buffer.from(chunk) : chunk instanceof ArrayBuffer ? new Uint8Array(chunk.slice(0)) : ArrayBuffer.isView(chunk) ? new Uint8Array(chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength)) : null;
+  if (b === null) throw new TypeError("write() expects a string, ArrayBufferView, or ArrayBuffer");
+  if (st.done) return true;
+  if (b.length === 0) return 0;
+  if (st.wait !== null) {
+    // the sink is backed up: the chunk joins what it holds, and the answer is the outstanding promise
+    st.parts.push(b);
+    st.pending += b.length;
+    st.wait.bytes += b.length;
+    return st.wait.promise;
+  }
+  st.parts.push(b);
+  st.pending += b.length;
+  if (st.sock && st.pending >= st.hwm) {
+    let all: boolean;
+    try {
+      all = sockDrain(st);
+    } catch (e) {
+      // a write that fails at once (the reader gone): the sink is done, the error the write's
+      sinkFail(st, e);
+      st.failed = undefined;
+      return Promise.reject(e);
+    }
+    if (all) return b.length;
+    let resolve!: (n: number) => void, reject!: (e: any) => void;
+    const promise = new Promise<number>((y, n) => ((resolve = y), (reject = n)));
+    st.wait = { promise, resolve, reject, bytes: b.length };
+    armPoll(st);
+    return promise;
+  }
+  holding.add(st);
+  hookExit();
+  if (st.pending >= st.hwm || exiting) {
+    sinkFlush(st);
+  } else if (!st.scheduled) {
+    // the auto-flush at the end of the tick (Bun's deferred task); its error fails the sink, reported at end()
+    st.scheduled = true;
+    queueMicrotask(() => {
+      st.scheduled = false;
+      if (st.detached || st.done) return;
+      try {
+        sinkFlush(st);
+      } catch {}
+    });
+  }
+  return b.length;
+});
+sinkMethod("flush", function (this: any) {
+  const st = stateOf(this);
+  if (st.detached) throw sinkClosed();
+  if (st.done) return 0;
+  try {
+    return sinkFlush(st);
+  } catch (e) {
+    st.failed = undefined;
+    throw e;
+  }
+});
+sinkMethod("end", function (this: any, _error?: any) {
+  const st = stateOf(this);
+  if (st.detached) return undefined;
+  if (st.wait !== null) {
+    // a backed-up socket's end answers the outstanding promise: settled once the held bytes are written (then the sink is
+    // let go), or rejected with the write's error (EPIPE), which no later call reports again
+    const w = st.wait;
+    let all: boolean;
+    try {
+      all = sockDrain(st);
+    } catch (e) {
+      failWait(st, e);
+      return w.promise;
+    }
+    if (all) {
+      st.wait = null;
+      w.resolve(w.bytes);
+      sinkRelease(st);
+    } else {
+      st.ending = true;
+      armPoll(st);
+    }
+    return w.promise;
+  }
+  if (st.done) {
+    // a failure no call reported yet (the auto-flush's) is end()'s, once
+    const failed = st.failed;
+    st.failed = undefined;
+    sinkRelease(st);
+    if (failed !== undefined) throw failed;
+    return st.written;
+  }
+  let n: number;
+  try {
+    n = sinkFlush(st);
+  } catch (e) {
+    // the failed sink stays attached and done (sinkFail let its file go): later calls behave as on a closed sink
+    st.failed = undefined;
+    throw e;
+  }
+  sinkRelease(st);
+  return n;
+});
+sinkMethod("close", function (this: any, _error?: any) {
+  const st = stateOf(this);
+  if (st.detached) return undefined;
+  if (st.wait !== null) {
+    // close() settles a backed-up socket's promise: rejected with the write's error, else with the bytes it was for
+    const w = st.wait;
+    try {
+      sockDrain(st);
+      st.wait = null;
+      w.resolve(w.bytes);
+    } catch (e) {
+      failWait(st, e);
+    }
+    sinkRelease(st);
+    return undefined;
+  }
+  try {
+    if (!st.done) sinkFlush(st);
+  } catch {}
+  sinkRelease(st);
+  return undefined;
+});
+sinkMethod("start", function (this: any, opts?: any) {
+  const st = stateOf(this);
+  if (st.detached) throw sinkClosed();
+  const o = sinkOptions(opts);
+  // an option's getter may have closed the sink
+  if (st.detached) throw sinkClosed();
+  if (o.hwm !== undefined) st.hwm = o.hwm;
+  if (st.done) return undefined;
+  if (o.path !== undefined) {
+    // start() opens the new path as it is (no directories made: a missing one is the open's ENOENT)
+    const fd = fs.openSync(o.path, "w");
+    if (st.owns && st.fd >= 0) fs.closeSync(st.fd);
+    st.fd = fd;
+    st.owns = true;
+    st.path = o.path;
+  } else if (o.fd !== undefined) {
+    if (st.owns && st.fd >= 0) fs.closeSync(st.fd);
+    st.fd = o.fd;
+    st.owns = false;
+    st.path = "";
+    st.sock = st.fd > 2 && fsn.isSocket(st.fd);
+  }
+  return undefined;
+});
+sinkMethod("ref", function (this: any) {
+  stateOf(this);
+});
+sinkMethod("unref", function (this: any) {
+  stateOf(this);
+});
+Object.defineProperty(FileSink.prototype, Symbol.toStringTag, { value: "FileSink", configurable: true });
 
 const BunFileProto: any = Object.create(BlobC.prototype);
 
@@ -297,6 +654,29 @@ method("arrayBuffer", function (this: any) {
 method("stream", function (this: any) {
   const r = recOf(this);
   if (r.kind === "fd" && r.fd === 0) return (globalThis as any).Bun.stdin.stream();
+  // a socket's stream reads it as its bytes arrive, to its end (a read that would wait waits for a readable turn)
+  if (r.kind === "fd" && r.fd > 2 && fsn.isSocket(r.fd)) {
+    const buf = new Uint8Array(64 * 1024);
+    return new ReadableStreamC({
+      pull(c: any) {
+        return new Promise<void>((resolve, reject) => {
+          const tryRead = () => {
+            let n: number;
+            try {
+              n = fsn.read(r.fd, buf, -1);
+            } catch (e: any) {
+              if (e && e.code === "EAGAIN") return void fsn.waitFd(r.fd, false, tryRead);
+              return void reject(e);
+            }
+            if (n === 0) c.close();
+            else c.enqueue(buf.slice(0, n));
+            resolve();
+          };
+          tryRead();
+        });
+      },
+    });
+  }
   let bytes: Uint8Array | null = null;
   let off = 0;
   const out = new ReadableStreamC({
@@ -341,7 +721,7 @@ method("delete", function (this: any) {
 });
 method("unlink", BunFileProto.delete);
 method("writer", function (this: any, opts?: any) {
-  return new FileSink(recOf(this), opts);
+  return newFileSink(recOf(this), opts);
 });
 method("write", function (this: any, data: any, opts?: any) {
   // JS11.4o: options.type, a string, becomes the file's type lowercased (one with a character outside printable ASCII ignored)
@@ -618,19 +998,34 @@ export function write(dest: any, data: any, options?: any): Promise<number> {
     return Promise.reject(e);
   }
   const createPath = !(options && options.createPath === false);
+  // a descriptor has no directory to make (Blob.rs's write_file refuses createPath: true for one)
+  if (rec.kind === "fd" && options && options.createPath === true) {
+    return rejectAsync(new TypeError("Cannot create a directory for a file descriptor"));
+  }
+  const mode = options && options.mode !== undefined ? options.mode : undefined;
+  // JS11.4 QA: a sliced destination takes at most its window's bytes, at its start: a descriptor's other bytes stay (pwrite),
+  // a path's file ends where the write ends (Bun.file(p).slice(0, n) as a destination)
+  const limit = rec.end === Infinity ? Infinity : Math.max(0, rec.end - rec.start);
   const put = (b: Uint8Array) => {
+    if (b.length > limit) b = b.subarray(0, limit);
     if (rec.kind === "fd") {
       if (rec.fd === 1 || rec.fd === 2) io.write(rec.fd, b);
+      else if (rec.start > 0 || limit !== Infinity) fs.writeSync(rec.fd, b, 0, b.length, rec.start);
       else fs.writeSync(rec.fd, b);
       return b.length;
     }
-    if (createPath) {
-      const dir = pathMod.dirname(rec.path);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    } else if (!fs.existsSync(pathMod.dirname(rec.path))) {
-      throw fileError("ENOENT", "open", rec.path);
+    destDir(rec.path, createPath);
+    if (rec.start > 0) {
+      const fd = fs.openSync(rec.path, fs.existsSync(rec.path) ? "r+" : "w", mode);
+      try {
+        fs.writeSync(fd, b, 0, b.length, rec.start);
+        fs.ftruncateSync(fd, rec.start + b.length);
+      } finally {
+        fs.closeSync(fd);
+      }
+      return b.length;
     }
-    fs.writeFileSync(rec.path, b, options && options.mode !== undefined ? { mode: options.mode } : undefined);
+    fs.writeFileSync(rec.path, b, mode !== undefined ? { mode } : undefined);
     return b.length;
   };
   // JS11.4o: bytes at hand (a string, a buffer, a Blob, a file) are written at once, so a read right after the call sees them,
@@ -642,8 +1037,164 @@ export function write(dest: any, data: any, options?: any): Promise<number> {
   } catch (e) {
     return rejectAsync(e);
   }
+  // JS11.4 QA: a body (a Response's, a Request's) or a ReadableStream is written to the file as it arrives (Bun's
+  // FileSink pump): a body already used or locked is refused (ERR_BODY_ALREADY_USED) before the file is opened, a destination
+  // that does not open leaves the body unread, a write the file refuses cancels the body (an async iterable closed by its
+  // return()) and is the rejection
+  if (data instanceof ResponseC || data instanceof RequestC || data instanceof ReadableStreamC) {
+    try {
+      return pumpBody(rec, data, createPath, mode, limit);
+    } catch (e) {
+      return rejectAsync(e);
+    }
+  }
   return bytesOfInput(data).then(put);
 }
+
+// destDir: the directory of a path to write, made when createPath (unless the path already is there: a device as /dev/full),
+// else its absence the open's ENOENT
+function destDir(p: string, createPath: boolean) {
+  if (fs.existsSync(p)) return;
+  const dir = pathMod.dirname(p);
+  if (createPath) {
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  } else if (!fs.existsSync(dir)) {
+    throw fileError("ENOENT", "open", p);
+  }
+}
+
+function bodyUsed(): any {
+  const e: any = new TypeError("Body already used");
+  e.code = "ERR_BODY_ALREADY_USED";
+  return e;
+}
+
+const directSink = web.get("$directSink");
+
+// pumpBody: data's body written to rec's file as it arrives; the bytes written
+function pumpBody(rec: Rec, data: any, createPath: boolean, mode: any, limit: number): Promise<number> {
+  let stream: any = null;
+  if (data instanceof ReadableStreamC) {
+    if (data.locked) throw bodyUsed();
+    stream = data;
+  } else {
+    if (data.bodyUsed) throw bodyUsed();
+    stream = data.body;
+    if (stream !== null && stream.locked) throw bodyUsed();
+  }
+  // the pump holds the stream alone: a Response nothing else refers to may be collected while its body is written
+  data = undefined;
+  // the destination opened first: a path's file (made with its directory), a descriptor as it is
+  let fd: number;
+  let owns = false;
+  if (rec.kind === "fd") fd = rec.fd;
+  else {
+    destDir(rec.path, createPath);
+    fd = fs.openSync(rec.path, rec.start > 0 && fs.existsSync(rec.path) ? "r+" : "w", mode);
+    owns = true;
+  }
+  let pos = rec.start;
+  let n = 0;
+  const writeOut = (b: Uint8Array) => {
+    if (n + b.length > limit) b = b.subarray(0, Math.max(0, limit - n));
+    if (b.length === 0) return;
+    if (fd === 1 || fd === 2) io.write(fd, b);
+    else {
+      let off = 0;
+      while (off < b.length) {
+        const k = rec.kind === "fd" && limit === Infinity && rec.start === 0
+          ? fs.writeSync(fd, b, off, b.length - off)
+          : fs.writeSync(fd, b, off, b.length - off, pos);
+        if (k <= 0) break;
+        off += k;
+        pos += k;
+      }
+    }
+    n += b.length;
+  };
+  const finish = () => {
+    if (owns) {
+      owns = false;
+      if (rec.kind === "path" && rec.start > 0) fs.ftruncateSync(fd, pos);
+      fs.closeSync(fd);
+    }
+  };
+  if (stream === null) {
+    finish();
+    return Promise.resolve(0);
+  }
+  // a direct stream's controller is the file's sink (Bun's FileSink): its writes go to the file, a write after it ended throws
+  let failed: any = undefined;
+  if (typeof directSink === "function") {
+    const detach = directSink(stream, "FileSink", {
+      write(b: Uint8Array) {
+        if (failed === undefined) {
+          try {
+            writeOut(b);
+          } catch (e) {
+            failed = e;
+          }
+        }
+        return true;
+      },
+      drain(cb: () => void) {
+        cb();
+      },
+      end(b: Uint8Array | null) {
+        if (b !== null && failed === undefined) {
+          try {
+            writeOut(b);
+          } catch (e) {
+            failed = e;
+          }
+        }
+        return true;
+      },
+    });
+    if (detach !== undefined && detach.sink) {
+      return (async () => {
+        try {
+          const reader = stream.getReader();
+          for (;;) {
+            const r = await reader.read();
+            if (r.done) break;
+            if (failed === undefined) writeOut(chunkBytes(r.value));
+          }
+          if (failed !== undefined) throw failed;
+          return n;
+        } finally {
+          finish();
+        }
+      })();
+    }
+  }
+  const reader = stream.getReader();
+  return (async () => {
+    try {
+      for (;;) {
+        const r = await reader.read();
+        if (r.done) break;
+        try {
+          writeOut(chunkBytes(r.value));
+        } catch (e) {
+          reader.cancel(e).catch(() => {});
+          throw e;
+        }
+      }
+      return n;
+    } finally {
+      finish();
+    }
+  })();
+}
+
+function chunkBytes(v: any): Uint8Array {
+  if (typeof v === "string") return Buffer.from(v);
+  if (v instanceof ArrayBuffer) return new Uint8Array(v);
+  if (ArrayBuffer.isView(v)) return new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  throw new TypeError("Expected a string, an ArrayBuffer or an ArrayBufferView chunk");
+}
+
 function bytesAtHand(data: any): Uint8Array | undefined {
   if (typeof data === "string" || data instanceof ArrayBuffer || ArrayBuffer.isView(data)) return syncBytes(data);
   if (data !== null && typeof data === "object" && (recs.get(data) || $blob.record(data) || Array.isArray(data))) return syncBytes(data);
