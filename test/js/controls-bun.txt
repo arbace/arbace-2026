@@ -535,3 +535,12 @@ _control/test-concurrent-groups-not-across-describes	replace-text	concurrent.tes
 _check/test-concurrent-groups-self	self	concurrent.test.ts > concurrent tests of describes beside each other run as one group > all three started before any ended
 _control/own-test-colors-plain own/bun-test-colors replace app/main.ts {%20FORCE_COLOR:%20"1"%20} {%20FORCE_COLOR:%20"0"%20}
 _check/own-test-colors-self own/bun-test-colors self
+# JS11.4 U (unix-domain sockets inside the sandbox's read-write mounts, the user's JSS87 (a); test/js/own/bun-unix-u):
+# unix-outside-mounts, the driver's fault that takes a socket path outside every mount into the first read-write mount (a
+# sandbox that lets unix sockets out of its mounts: the servers outside listen, the clients outside connect): must fail
+_control/unix-outside-mounts own/bun-unix-u fault unix-outside-mounts
+# unix-ro-mount-writable, /app mounted read-write: the server in it listens, the client's EACCES there a refusal: must fail
+_control/unix-ro-mount-writable own/bun-unix-u replace args /app=app:ro /app=app
+# unix-net-address-object, node:net's address() of a unix server an object, not its path: must fail
+_control/unix-net-address-object own/bun-unix-u layer-replace node/net.ts this._addr%20=%20p; this._addr%20=%20{%20address:%20p%20};
+_check/unix-u-self own/bun-unix-u self

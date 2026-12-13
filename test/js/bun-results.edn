@@ -92,6 +92,7 @@
 ["own/bun-tty-wrap" :pass ""]
 ["own/bun-uncaught" :pass ""]
 ["own/bun-unhandled" :pass ""]
+["own/bun-unix-u" :pass ""]
 ["own/bun-utils" :pass ""]
 ["own/bun-wasm" :pass ""]
 ["own/bun-zlib" :pass ""]
