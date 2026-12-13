@@ -61,6 +61,7 @@
 ["own/bun-import-meta" :pass ""]
 ["own/bun-js114-c2" :pass ""]
 ["own/bun-js114-util" :pass ""]
+["own/bun-lastm" :pass ""]
 ["own/bun-lazy-esm" :pass ""]
 ["own/bun-leftover-g" :pass ""]
 ["own/bun-loaders" :pass ""]
