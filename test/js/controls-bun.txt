@@ -718,6 +718,22 @@ _control/f1-stop-closes own/bun-fetch-framing statement want.out mid-request%20a
 _control/f1-plain-count own/bun-fetch-framing replace app/main.ts "Content-Length":%20"+5" "Content-Length":%20"5"
 _control/f1-file-chunked own/bun-fetch-framing statement want.out file%20body:%20Content-Length:%2020000000000 file%20body:%20Transfer-Encoding:%20chunked
 _check/f1-self own/bun-fetch-framing self
+# JS11.4 QA (own/bun-filesink-qa; filesink.test.ts, bun-write.test.js): the guest's /proc/self/fd and /dev/full (JSS99 (a)), FileSink,
+# Bun.write's sliced destinations. filesink-qa-no-proc, the driver's --fault no-proc-fd: the view taken away (/proc absent): must fail;
+# filesink-qa-environ-seen, the sample asking for /proc/self/fd where it asks for /proc/self/environ: the view's entry is seen where
+# the rest of /proc must be absent: must fail; filesink-qa-no-exit-flush, the layer's exit hook never registered: the held bytes
+# never reach standard output: must fail. corpus-filesink-no-proc-fd: filesink.test.ts with the view taken away: its leak checker's
+# rows fail (scandir '/proc/self/fd'); no _check/ self twin: the file spawns some 27 children whose AOT counts vary run to run
+_control/filesink-qa-no-proc own/bun-filesink-qa fault no-proc-fd
+_control/filesink-qa-environ-seen own/bun-filesink-qa replace app/main.js "/proc/self/environ", "/proc/self/fd",
+_control/filesink-qa-no-exit-flush own/bun-filesink-qa layer-replace bun/io.ts io.atExit(()%20=>%20{ ((f:%20any)%20=>%20f)(()%20=>%20{
+# filesink-qa-socket-never-waits: a socket's write that the socket did not take whole answers its byte count as if it had (no
+# outstanding promise, the rest never written): must fail
+_control/filesink-qa-socket-never-waits own/bun-filesink-qa layer-replace bun/io.ts if%20(all)%20return%20b.length; if%20(true)%20return%20b.length;
+# filesink-qa-body-not-cancelled: a body whose write the file refused is not cancelled (the async iterable never closed): must fail
+_control/filesink-qa-body-not-cancelled own/bun-filesink-qa layer-replace bun/io.ts reader.cancel(e).catch(()%20=>%20{}); void%200;
+_check/filesink-qa-self own/bun-filesink-qa self
+_control/corpus-filesink-no-proc-fd js/bun/util/filesink.test.ts options --fault no-proc-fd
 # JS11.4 QD (own/bun-fetch-collect): a fetched Response nothing references is collectable while its body streams (the fetch's
 # resolving functions dropped once it settles). A Response kept by the sample is not collected, and the statement's
 # collected line judged against "false" must fail.
@@ -740,6 +756,17 @@ _control/decode-corrupt-socket own/bun-fetch-decode statement want.out corrupt:%
 _control/decode-lying-window own/bun-fetch-decode statement want.out its%20matches:%20error%20ZlibError its%20matches:%20ok
 _control/decode-garbage-member own/bun-fetch-decode statement want.out trailing%20garbage:%20ok%20ONE trailing%20garbage:%20error%20ZlibError
 _check/decode-self own/bun-fetch-decode self
+# JS11.4 DESC (test/js/own/bun-describe-throw): a describe whose callback throws is an error between tests (printed, counted, the
+# exit status 1, its scope's tests never run); the sample with the throw swallowed (a describe that no longer throws) must fail.
+_control/describe-throw-swallowed own/bun-describe-throw replace app/fx/throws.test.js throw%20new%20Error("##%20the%20outer%20one%20##"); void%200;
+_check/describe-throw-self own/bun-describe-throw self
+# JS11.4 DESC (test/js/bun-apps/tests/describethrow.test.ts): a describe that throws is a failing row; swallowed, the row is not there: must fail.
+_control/test-describe-throw-swallowed	replace-text	describethrow.test.ts	throw new Error("describe boom");	void 0;	describethrow.test.ts > (unhandled error between tests)
+# JS11.4 (test/js/bun-apps/tests/asyncdescribe.test.ts): the describe callbacks queued and run one at a time once the file has loaded (Bun's
+# collection.rs), an async one's declarations after an await its own. The order of a runner that calls them at once, taken for the
+# right one, must fail; and a hook declared after the await must reach its describe's tests (counted as if it did not: must fail).
+_control/test-describe-called-at-once	replace-text	asyncdescribe.test.ts	["top level", "async", "async, later"	["async", "top level", "async, later"	asyncdescribe.test.ts > the order
+_control/test-describe-hook-at-root	replace-text	asyncdescribe.test.ts	expect(hooked).toBe(2)	expect(hooked).toBe(1)	asyncdescribe.test.ts > async > after the await
 # JS11.4br: concurrent bodies of br and zstd (the C libraries' steps take turns), and text() in pieces by the host's decoder: a
 # server's body a byte short and a sequence's byte changed must each fail.
 _control/br-body-short own/bun-decode-concurrent replace app/main.js Buffer.alloc(size,%20c); Buffer.alloc(c%20===%20"C"%20?%20size%20-%201%20:%20size,%20c);
@@ -788,3 +815,9 @@ _control/qc-sni-zone-dropped own/bun-tls-names statement want.out ["fe80::1%br_l
 # client): must fail.
 _control/qc-nc-off own/bun-tls-names fault tls-nc-off
 _check/qc-self own/bun-tls-names self
+# JS11.4 BLOB (a Blob's stream holds its bytes, not the Blob, test/js/own/bun-blob-collected): blob-stream-keeps-blob, the stream
+# keeping its Blob (the WHATWG layer's fault blob-stream-keeps-blob: Blob.stream()'s Blobs never collected); blob-collected-kept,
+# the sample keeping every Blob it tracks (none collected). Each must fail.
+_control/blob-stream-keeps-blob own/bun-blob-collected fault blob-stream-keeps-blob
+_control/blob-collected-kept own/bun-blob-collected replace app/main.ts let%20keep:%20Blob[]%20|%20null%20=%20null; let%20keep:%20Blob[]%20|%20null%20=%20[];
+_check/blob-collected-self own/bun-blob-collected self

@@ -246,7 +246,7 @@ bun_aot_main() {
     echo "jsi bun check --aot: $(grep -c . "$work/files.tsv") files planned, $(grep -vc $'\trun$' "$work/files.tsv") taken out by expectations.txt; $jobs at a time"
     t=$(date -u +%s); bunaot_trace "$work" "$jobs" || exit 1; bunaot_phase trace "$t"
     t=$(date -u +%s); bunaot_slices "$work" || exit 1; bunaot_build "$work" || exit 1; bunaot_phase build "$t"
-    t=$(date -u +%s); bunaot_run "$work" "$jobs"; bunc_caps_check "$work" || exit 1; bunaot_controls "$work"; bunaot_phase run "$t"
+    t=$(date -u +%s); bunaot_run "$work" "$jobs"; bunc_caps_check "$work" || exit 1; bunc_early "$work"; bunaot_controls "$work"; bunaot_phase run "$t"
     [ -n "${JSI_BUN_AOT_KEEP:-}" ] || rm -rf "$work/progs"
   else
     [ -f "$work/files.tsv" ] || { echo "jsi bun check --aot: no run in $work to judge" >&2; exit 2; }

@@ -237,10 +237,12 @@ function inspect(v, depth = 0, top = true, seen = []) {
 // entries in any order, typed arrays and buffers by their elements, other objects by their own enumerable keys (toEqual: a
 // key whose value is undefined equals a missing one; toStrictEqual: the prototypes too).
 function equals(a, b, strict = false, testers = customTesters, aStack = [], bStack = []) {
+  // two primitives, the values most comparisons end in: no matcher, no tag
+  if (testers.length === 0 && !isObj(a) && !isObj(b)) return Object.is(a, b);
   if (isAsym(a) && !isAsym(b)) return a.asymmetricMatch(b);
   if (isAsym(b) && !isAsym(a)) return b.asymmetricMatch(a);
-  for (const t of testers) {
-    const r = t.call(testerContext, a, b, testers);
+  for (let i = 0; i < testers.length; i++) {
+    const r = testers[i].call(testerContext, a, b, testers);
     if (r !== undefined) return !!r;
   }
   if (Object.is(a, b)) return true;
@@ -248,7 +250,9 @@ function equals(a, b, strict = false, testers = customTesters, aStack = [], bSta
   if (typeof a === "function" || typeof b === "function") return false;
   // a module namespace object (toStringTag "Module", a null prototype) is compared as an ordinary object by toEqual, by its own
   // enumerable string keys, as Bun does (an empty module equals {}); toStrictEqual keeps the tag and the prototype apart
-  const ta = !strict && tagOf(a) === "Module" ? "Object" : tagOf(a), tb = !strict && tagOf(b) === "Module" ? "Object" : tagOf(b);
+  let ta = tagOf(a), tb = tagOf(b);
+  if (!strict && ta === "Module") ta = "Object";
+  if (!strict && tb === "Module") tb = "Object";
   if (ta !== tb) return false;
   if (strict && Object.getPrototypeOf(a) !== Object.getPrototypeOf(b) && !bufferAndBytes(a, b)) return false;
   switch (ta) {
@@ -263,7 +267,7 @@ function equals(a, b, strict = false, testers = customTesters, aStack = [], bSta
     case "RegExp":
       return a.source === b.source && a.flags === b.flags;
   }
-  if (isError(a) && isError(b)) {
+  if ((ta === "Error" || a instanceof Error) && (tb === "Error" || b instanceof Error)) {
     if (a.name !== b.name || a.message !== b.message) return false;
     if (strict && !equals(a.cause, b.cause, strict, testers, aStack, bStack)) return false;
   }
@@ -294,9 +298,11 @@ function equalsObjects(a, b, tag, strict, testers, aStack, bStack) {
   const eq = (x, y) => equals(x, y, strict, testers, aStack, bStack);
   if (Array.isArray(a)) {
     if (!Array.isArray(b) || a.length !== b.length) return false;
+    const plain = testers.length === 0;
     for (let i = 0; i < a.length; i++) {
       if (strict && (i in a) !== (i in b)) return false;
-      if (!eq(a[i], b[i])) return false;
+      const x = a[i], y = b[i];
+      if (plain && typeof x === "string" && typeof y === "string" ? x !== y : !eq(x, y)) return false;
     }
     return true;
   }
@@ -347,38 +353,45 @@ function equalsObjects(a, b, tag, strict, testers, aStack, bStack) {
   }
   if (tag === "WeakMap" || tag === "WeakSet" || tag === "Promise") return false;
   // each property read once (Bun's deepEquals: a getter runs once a comparison, toHaveReturnedWith.test.ts)
-  const [ka, va] = ownEntries(a, strict), [kb, vb] = ownEntries(b, strict);
-  if (ka.length !== kb.length) return false;
+  const ea = ownEntries(a, strict), eb = ownEntries(b, strict);
+  if (ea.length !== eb.length) return false;
+  // the same keys in the same order, as two objects made alike have: value by value
+  const plain = testers.length === 0;
+  let alike = true;
+  for (let i = 0; alike && i < ea.length; i += 2) alike = ea[i] === eb[i];
+  if (alike) {
+    for (let i = 1; i < ea.length; i += 2) {
+      const x = ea[i], y = eb[i];
+      if (plain && typeof x === "string" && typeof y === "string" ? x !== y : !eq(x, y)) return false;
+    }
+    return true;
+  }
   const bm = new Map();
-  for (let i = 0; i < kb.length; i++) bm.set(kb[i], vb[i]);
-  for (let i = 0; i < ka.length; i++) {
-    const k = ka[i];
+  for (let i = 0; i < eb.length; i += 2) bm.set(eb[i], eb[i + 1]);
+  for (let i = 0; i < ea.length; i += 2) {
+    const k = ea[i], v = ea[i + 1];
     if (bm.has(k)) {
-      if (!eq(va[i], bm.get(k))) return false;
+      if (!eq(v, bm.get(k))) return false;
       continue;
     }
-    if (!hasOwn(b, k) && !(strict ? false : b[k] === undefined && va[i] === undefined)) return false;
-    if (!eq(va[i], b[k])) return false;
+    if (!hasOwn(b, k) && !(strict ? false : b[k] === undefined && v === undefined)) return false;
+    if (!eq(v, b[k])) return false;
   }
   return true;
 }
 
-// ownEntries: ownKeys' keys and their values, each value read once (toEqual: the keys whose value is undefined left out)
+// ownEntries: ownKeys' keys, each followed by its value, read once (toEqual: the keys whose value is undefined left out)
 function ownEntries(o, strict) {
-  const ks = Object.keys(o);
-  for (const s of Object.getOwnPropertySymbols(o)) {
-    if (Object.getOwnPropertyDescriptor(o, s).enumerable) ks.push(s);
+  const ks = Object.keys(o), syms = Object.getOwnPropertySymbols(o);
+  for (let i = 0; i < syms.length; i++) {
+    if (Object.getOwnPropertyDescriptor(o, syms[i]).enumerable) ks.push(syms[i]);
   }
-  const vs = ks.map(k => o[k]);
-  if (strict) return [ks, vs];
-  const k2 = [], v2 = [];
+  const out = [];
   for (let i = 0; i < ks.length; i++) {
-    if (vs[i] !== undefined) {
-      k2.push(ks[i]);
-      v2.push(vs[i]);
-    }
+    const v = o[ks[i]];
+    if (strict || v !== undefined) out.push(ks[i], v);
   }
-  return [k2, v2];
+  return out;
 }
 
 // ownKeys: the own enumerable string and symbol keys (toEqual: those whose value is undefined left out)
@@ -3405,19 +3418,31 @@ function addDescribe(mods, label, fn) {
     if (s.mode === "run") s.mode = "todo";
     return;
   }
-  const prev = collecting;
-  collecting = s;
-  try {
-    const r = mods.args ? fn(...mods.args) : fn();
-    if (isPromiseLike(r)) {
-      file.pending.push(Promise.resolve(r).finally(() => {}).catch(e => {
-        s.error = e;
-      }));
+  // Bun runs no describe callback here: it queues them (collection.rs), and collectDescribes runs them once the file has loaded
+  file.queued.push({ scope: s, parent, fn, args: mods.args });
+}
+
+// collectDescribes: the describe callbacks run as Bun runs them (collection.rs's step): one at a time, each scope's in the order
+// they were declared and after its parent's callback has ended, an async one waited for with its scope still the one that tests,
+// hooks and describes are added to, so what it declares after an await is its own. A callback that throws (or rejects) fails its
+// scope, and the callbacks queued in it are not run
+async function collectDescribes() {
+  const stack = [];
+  const take = () => { while (file.queued.length) stack.push(file.queued.pop()); };
+  take();
+  while (stack.length) {
+    const d = stack.pop();
+    if (d.parent.failed) continue;
+    collecting = d.scope;
+    try {
+      const r = d.args ? d.fn(...d.args) : d.fn();
+      if (isPromiseLike(r)) await new Promise((ok, bad) => { runnerWait(r, ok, bad); });
+    } catch (e) {
+      d.scope.failed = true;
+      d.scope.error = e;
     }
-  } catch (e) {
-    s.error = e;
-  } finally {
-    collecting = prev;
+    collecting = null;
+    take();
   }
 }
 
@@ -3804,8 +3829,21 @@ async function runHooks(list, what, park) {
   for (const h of list) await call(h.fn, [], h.timeout ?? defaultTimeout, what, park);
 }
 
+// reportDescribeErrors: a describe whose callback threw is, in Bun, an error between tests (collection.rs's
+// handle_uncaught_exception: the scope `failed`, the error printed under "# Unhandled error between tests", counted in the
+// summary's `N error(s)`, the exit status 1), and nothing of the scope runs or is reported: not the tests and hooks it
+// registered before the throw, not the describes nested in it (their callbacks are not even called, in Bun; order.rs's
+// enter_describe skips a failed scope). One row an error, in the order the scopes were declared: the outermost scope's alone
+function reportDescribeErrors(scope) {
+  for (const c of scope.children) {
+    if (c.kind !== "describe") continue;
+    if (c.failed) report(["(unhandled error between tests)"], "fail", reasonOf(c.error), c.error);
+    else reportDescribeErrors(c);
+  }
+}
+
 async function runScope(scope, failure) {
-  if (scope.error && !failure) failure = "describe callback threw: " + reasonOf(scope.error);
+  if (scope.failed) return;
   // a scope with no test at all still runs its beforeAll and afterAll hooks (test-test.test.ts's "should run beforeAll() &
   // afterAll() even without tests"); one whose tests are all skipped does not
   if (bailed) return;
@@ -4070,7 +4108,7 @@ const api = {
     let snaps;
     file = {
       preload: (runOpts.preload || []).includes(guest),
-      display, guest, root: newScope("", null, "run"), hasOnly: false, pending: [], ids: new Map(),
+      display, guest, root: newScope("", null, "run"), hasOnly: false, queued: [], ids: new Map(),
       counts: { pass: 0, fail: 0, skip: 0, todo: 0 }, snapPath: dir + "/__snapshots__/" + base + ".snap", added: new Map(),
       used: new Map(), snapStats: { added: 0, updated: 0, matched: 0 }, inlineCalls: 0, inline: null,
       snapshots: () => {
@@ -4101,14 +4139,17 @@ const api = {
       if (bailed) return file.counts;
       if (!loaded) {
         report(["(load)"], "fail", reasonOf(loadError));
+        // the tests it had declared by then, those of its describes too, each a failing row (Bun names none of them)
+        await collectDescribes();
         for (const t of allTests(file.root)) report(namesOf(t.parent).concat([t.name]), "fail", "the file did not load: " + reasonOf(loadError));
         return file.counts;
       }
       report(["(load)"], "pass", "");
-      for (const p of file.pending) await p;
       // the file's top-level mock.module calls whose factories are pending: its tests start once each has patched, failed or
       // been replaced (docs/test/mocks.mdx)
       for (const p of host.mockWaits()) await p;
+      await collectDescribes();
+      reportDescribeErrors(file.root);
       if (!runStarted) {
         runStarted = true;
         try {

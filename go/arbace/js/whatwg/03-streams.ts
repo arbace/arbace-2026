@@ -869,8 +869,9 @@ function setUpDirectStream(s: any, src: any, hwm: number, sinkHwm: number) {
   const finish = (failed: boolean, e: any) => {
     if (d.ended) return;
     d.ended = true;
-    // a host's sink the source ended (end(), close(), its pull settled) is closed: a later write throws (Bun's sinks)
-    if (!failed) d.closed = true;
+    // a host's sink the source ended (end(), close(), its pull settled) is closed: a later write throws (Bun's sinks); Bun.write's
+    // FileSink is released when the pump fails too (JS11.4 QA: bun-write.test.ts's "survives a GC after a direct stream ... fails")
+    if (!failed || d.sink === "FileSink") d.closed = true;
     release();
     if (d.out !== null) {
       // the sink's end: what is held to the transport behind what it holds, then the response's end
@@ -986,6 +987,8 @@ function setUpDirectStream(s: any, src: any, hwm: number, sinkHwm: number) {
       return u.length;
     },
     flush(wait: any = undefined) {
+      // Bun.write's FileSink refuses a flush once it closed, as its write (JS11.4 QA)
+      if (d.sink === "FileSink" && d.closed) throw new $TypeError("This " + d.sink + " has already been closed. A \"direct\" ReadableStream terminates its underlying socket once `async pull()` returns.");
       if (d.ended) return undefined;
       if (d.out !== null) {
         deliver();
