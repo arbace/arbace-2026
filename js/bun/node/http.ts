@@ -620,10 +620,19 @@ function serveConnection(server: any, socket: any): void {
     conn.req = null;
     conn.res = null;
     conn.idle = true;
-    // a closed server keeps a busy connection for the requests already sent on it (Node delivers a pipelined request's
-    // response after close(): bun-server.test.ts, "late keep-alive request"), then ends it
-    if ((server._closing || !server.listening) && conn.buf.length === 0) socket.end();
-    else nextTick(step);
+    // a connection busy at close() stays a keep-alive one, as in Node (close() swept the idle ones once): a request sent on it
+    // later is still answered (bun-server.test.ts, "late keep-alive request", "surviving graceful stop()"); it ends once idle
+    // for the server's keepAliveTimeout (0: never)
+    if ((server._closing || !server.listening) && conn.buf.length === 0) {
+      const ms = Number(server.keepAliveTimeout);
+      if (ms > 0) {
+        clearTimeout(conn.idleTimer);
+        conn.idleTimer = setTimeout(() => {
+          if (conn.idle && conn.queue.length === 0) socket.end();
+        }, ms);
+        conn.idleTimer.unref?.();
+      }
+    } else nextTick(step);
   };
   server._httpConns.add(conn);
   socket.setNoDelay?.(true);
@@ -706,6 +715,7 @@ function serveConnection(server: any, socket: any): void {
       if (typeof f === "string") return fail(f);
       const res = new (ServerResponse as any)(req);
       res.socket = socket;
+      clearTimeout(conn.idleTimer);
       const entry: any = { req, res, pending: [] as any[], finished: false, waiting: false };
       conn.queue.push(entry);
       conn.req = req;
