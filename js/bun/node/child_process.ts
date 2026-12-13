@@ -73,8 +73,11 @@ function stdioOf(options: any): any[] {
     if (v === undefined || v === null || v === "pipe" || v === "overlapped") return "pipe";
     if (v === "ignore" || v === "inherit") return v;
     if (v === "ipc") throw nodeError(Error, "ERR_BUILTIN_NOT_PROVIDED", "Arbace's Bun layer does not provide an IPC channel (JS10.9)");
-    if (v === process.stdin || v === process.stdout || v === process.stderr || v === i) return "inherit";
-    throw nodeError(Error, "ERR_BUILTIN_NOT_PROVIDED", "Arbace's Bun layer gives a child pipes, inherit and ignore (JS10.9)");
+    // a descriptor of the process's, its number or a stream over it (process.stderr, an fs stream that is open)
+    const fd = typeof v === "number" ? v : v !== null && typeof v === "object" ? v.fd : undefined;
+    if (fd === i) return "inherit";
+    if (typeof fd === "number" && Number.isInteger(fd) && fd >= 0) return fd;
+    throw nodeError(Error, "ERR_BUILTIN_NOT_PROVIDED", "Arbace's Bun layer gives a child pipes, inherit, ignore and open descriptors (JS10.9)");
   });
 }
 

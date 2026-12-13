@@ -284,6 +284,15 @@ function sinkFlush(st: SinkState): number {
   return n;
 }
 
+// sinkWait: the sink's outstanding promise opened for BYTES, its held bytes written at the next writable turns
+function sinkWait(st: SinkState, bytes: number): Promise<number> {
+  let resolve!: (n: number) => void, reject!: (e: any) => void;
+  const promise = new Promise<number>((y, n) => ((resolve = y), (reject = n)));
+  st.wait = { promise, resolve, reject, bytes };
+  armPoll(st);
+  return promise;
+}
+
 function sinkFail(st: SinkState, e: any) {
   st.failed = e;
   st.done = true;
@@ -402,7 +411,7 @@ function newFileSink(rec: Rec, opts: any): any {
     st.owns = true;
     st.path = rec.path;
   }
-  st.sock = st.fd > 2 && fsn.isSocket(st.fd);
+  st.sock = fsn.isSocket(st.fd);
   const sink = Object.create(FileSink.prototype);
   sinkStates.set(sink, st);
   liveSinkCount++;
@@ -441,11 +450,7 @@ sinkMethod("write", function (this: any, chunk: any) {
       return Promise.reject(e);
     }
     if (all) return b.length;
-    let resolve!: (n: number) => void, reject!: (e: any) => void;
-    const promise = new Promise<number>((y, n) => ((resolve = y), (reject = n)));
-    st.wait = { promise, resolve, reject, bytes: b.length };
-    armPoll(st);
-    return promise;
+    return sinkWait(st, b.length);
   }
   holding.add(st);
   hookExit();
@@ -468,12 +473,16 @@ sinkMethod("flush", function (this: any) {
   const st = stateOf(this);
   if (st.detached) throw sinkClosed();
   if (st.done) return 0;
+  if (st.wait !== null) return st.wait.promise;
+  let n: number;
   try {
-    return sinkFlush(st);
+    n = sinkFlush(st);
   } catch (e) {
     st.failed = undefined;
     throw e;
   }
+  // a socket that did not take it all: the promise of the rest's writing, with the bytes this call pushed out
+  return st.pending > 0 ? sinkWait(st, n) : n;
 });
 sinkMethod("end", function (this: any, _error?: any) {
   const st = stateOf(this);
@@ -514,6 +523,11 @@ sinkMethod("end", function (this: any, _error?: any) {
     // the failed sink stays attached and done (sinkFail let its file go): later calls behave as on a closed sink
     st.failed = undefined;
     throw e;
+  }
+  if (st.pending > 0) {
+    // a socket that did not take it all: the sink ends once it has
+    st.ending = true;
+    return sinkWait(st, n);
   }
   sinkRelease(st);
   return n;
@@ -560,7 +574,7 @@ sinkMethod("start", function (this: any, opts?: any) {
     st.fd = o.fd;
     st.owns = false;
     st.path = "";
-    st.sock = st.fd > 2 && fsn.isSocket(st.fd);
+    st.sock = fsn.isSocket(st.fd);
   }
   return undefined;
 });
@@ -581,6 +595,23 @@ function method(name: string, fn: Function) {
 
 function getter(name: string, fn: Function) {
   Object.defineProperty(BunFileProto, name, { get: fn as any, enumerable: false, configurable: true });
+}
+
+// socketAll: a socket's bytes to its end, when REC is one of the guest's descriptors that is a socket (as its stream reads it),
+// else undefined
+function socketAll(rec: Rec, file: any): Promise<Uint8Array> | undefined {
+  if (rec.kind !== "fd" || rec.fd <= 2 || !fsn.isSocket(rec.fd)) return undefined;
+  return (async () => {
+    const parts: Uint8Array[] = [];
+    const reader = file.stream().getReader();
+    for (;;) {
+      const r = await reader.read();
+      if (r.done) break;
+      parts.push(r.value);
+    }
+    const all = Buffer.concat(parts);
+    return new Uint8Array(all.buffer, all.byteOffset, all.byteLength);
+  })();
 }
 
 function makeFile(rec: Rec): any {
@@ -628,28 +659,33 @@ getter("lastModified", function (this: any) {
 method("text", function (this: any) {
   const r = recOf(this);
   if (r.kind === "fd" && r.fd === 0) return (globalThis as any).Bun.stdin.text();
+  const sock = socketAll(r, this);
+  if (sock !== undefined) return sock.then(b => utf8(checkLimit(b, "text")));
   return settle(() => utf8(checkLimit(readWhole(r), "text")));
 });
 method("json", function (this: any) {
   const r = recOf(this);
   if (r.kind === "fd" && r.fd === 0) return (globalThis as any).Bun.stdin.json();
-  return settle(() => {
-    let s = utf8(checkLimit(readWhole(r), "json"));
+  const parse = (b: Uint8Array) => {
+    let s = utf8(checkLimit(b, "json"));
     if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
     // an empty file (or a BOM alone) is no JSON, in Bun's words (bun-file.test.ts)
     if (s === "") throw new SyntaxError("Unexpected end of JSON input");
     return JSON.parse(s);
-  });
+  };
+  const sock = socketAll(r, this);
+  return sock !== undefined ? sock.then(parse) : settle(() => parse(readWhole(r)));
 });
 method("bytes", function (this: any) {
   const r = recOf(this);
   if (r.kind === "fd" && r.fd === 0) return (globalThis as any).Bun.stdin.bytes();
-  return settle(() => checkLimit(readWhole(r), "bytes"));
+  return socketAll(r, this) ?? settle(() => checkLimit(readWhole(r), "bytes"));
 });
 method("arrayBuffer", function (this: any) {
   const r = recOf(this);
   if (r.kind === "fd" && r.fd === 0) return (globalThis as any).Bun.stdin.arrayBuffer();
-  return settle(() => readWhole(r).buffer);
+  const sock = socketAll(r, this);
+  return sock !== undefined ? sock.then(b => b.slice().buffer) : settle(() => readWhole(r).buffer);
 });
 method("stream", function (this: any) {
   const r = recOf(this);
@@ -1071,6 +1107,23 @@ function bodyUsed(): any {
 
 const directSink = web.get("$directSink");
 
+// socketPut: BYTES written to the socket FD, a write that would wait resumed at its next writable turn
+function socketPut(fd: number, bytes: Uint8Array): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let off = 0;
+    const turn = () => {
+      try {
+        while (off < bytes.length) off += fsn.write(fd, off === 0 ? bytes : bytes.subarray(off), -1);
+      } catch (e: any) {
+        if (e && e.code === "EAGAIN") return void fsn.waitFd(fd, true, turn);
+        return void reject(e);
+      }
+      resolve();
+    };
+    turn();
+  });
+}
+
 // pumpBody: data's body written to rec's file as it arrives; the bytes written
 function pumpBody(rec: Rec, data: any, createPath: boolean, mode: any, limit: number): Promise<number> {
   let stream: any = null;
@@ -1095,9 +1148,18 @@ function pumpBody(rec: Rec, data: any, createPath: boolean, mode: any, limit: nu
   }
   let pos = rec.start;
   let n = 0;
-  const writeOut = (b: Uint8Array) => {
+  // a socket's writes follow one another: the last one's end (the promise an async writeOut answers)
+  const sock = rec.kind === "fd" && fsn.isSocket(fd);
+  let tail: Promise<void> | undefined;
+  const writeOut = (b: Uint8Array): Promise<void> | undefined => {
     if (n + b.length > limit) b = b.subarray(0, Math.max(0, limit - n));
-    if (b.length === 0) return;
+    if (b.length === 0) return tail;
+    if (sock) {
+      n += b.length;
+      tail = tail === undefined ? socketPut(fd, b) : tail.then(() => socketPut(fd, b));
+      tail.catch(() => {});
+      return tail;
+    }
     if (fd === 1 || fd === 2) io.write(fd, b);
     else {
       let off = 0;
@@ -1158,8 +1220,12 @@ function pumpBody(rec: Rec, data: any, createPath: boolean, mode: any, limit: nu
           for (;;) {
             const r = await reader.read();
             if (r.done) break;
-            if (failed === undefined) writeOut(chunkBytes(r.value));
+            if (failed === undefined) {
+              const w = writeOut(chunkBytes(r.value));
+              if (w !== undefined) await w;
+            }
           }
+          if (tail !== undefined) await tail;
           if (failed !== undefined) throw failed;
           return n;
         } finally {
@@ -1175,7 +1241,8 @@ function pumpBody(rec: Rec, data: any, createPath: boolean, mode: any, limit: nu
         const r = await reader.read();
         if (r.done) break;
         try {
-          writeOut(chunkBytes(r.value));
+          const w = writeOut(chunkBytes(r.value));
+          if (w !== undefined) await w;
         } catch (e) {
           reader.cancel(e).catch(() => {});
           throw e;

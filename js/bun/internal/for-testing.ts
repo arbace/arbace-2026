@@ -7,6 +7,7 @@
 import { highlightJavaScript, highlightJavaScriptRedacted } from "arbace:layer/bun/highlight";
 import { liveSinks } from "arbace:layer/bun/io";
 import fsn from "arbace:native/fs";
+import sub from "arbace:native/subprocess";
 import un from "arbace:native/util";
 import sq from "arbace:native/sqlite";
 import web from "arbace:native/web";
@@ -154,6 +155,12 @@ export const socketFaultInjection = {
 // fileSinkInternals.liveCount(): the FileSinks holding their resources (Bun's native FileSinks alive): the layer's sinks not yet
 // ended, closed or failed (bun/io.ts)
 export const fileSinkInternals = { liveCount: (): number => liveSinks() };
+// subprocessInternals.closeStdinWriter(PROC): the pipe to a Bun.spawn child's stdin closed, as its end() would, whether the script
+// read proc.stdin or not (false when there is none open); injectStdioReadError breaks Bun's native pipe reader: refused
+export const subprocessInternals = {
+  closeStdinWriter: (p: any): boolean => sub.closeStdinWriter(p),
+  injectStdioReadError: notProvided("subprocessInternals.injectStdioReadError"),
+};
 // createSocketPair(): a connected pair of non-blocking Unix stream sockets, two descriptors of the guest's own ([a, b])
 export const createSocketPair = (): [number, number] => fsn.socketPair();
 
@@ -310,7 +317,7 @@ export default {
   stringsInternals,
   socketFaultInjection,
   fileSinkInternals,
-  createSocketPair,
+  createSocketPair, subprocessInternals,
   highwayStringsForTesting,
   highlightJavaScript,
   highlightJavaScriptRedacted,
