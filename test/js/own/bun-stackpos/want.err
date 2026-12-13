@@ -1,0 +1,21 @@
+16 | console.log(named().stack);
+17 | console.log(new Implicit("implicit").stack);
+18 | console.log(new Deeper("deeper").stack);
+19 | console.log(tsError().stack);
+20 | console.log(tsNamed().stack);
+21 | console.error(new NamedError("printed"));
+                   ^
+NamedError: printed
+      at /app/main.js:21:15
+
+2 |   constructor(message: string) {
+3 |     super(message);
+4 |     this.name = "TSError";
+5 |   }
+6 | }
+7 | export function tsError(): Error { return new Error("in typescript"); }
+                                                                       ^
+error: in typescript
+      at tsError (/app/pos.ts:7:68)
+      at /app/main.js:22:15
+
