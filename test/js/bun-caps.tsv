@@ -13,3 +13,5 @@ js/web/fetch/body-stream.test.ts	240	80 s alone at eval (the VM, 2026-12-13, js5
 js/web/fetch/body.test.ts	240	115-120 s alone at eval (this host, 2026-12-13, js114-flakyqd-1213 at 183a7d6b9, GOMAXPROCS=1), 779 rows; at 120 s under a run's load the last 300 rows not reached (JS11.4 QD)
 js/web/fetch/fetch-leak.test.ts	480	292 s alone at eval, a 2.9 GB peak (the VM, 2026-12-13, js5-1211 at 659e1012d), 32 rows against 18 at 120 s
 js/web/fetch/fetch.test.ts	2000	1157 s alone at eval, 1155 s in the AOT trace and 1077 s at AOT (this host, 2026-12-13, js114-fetchf1-1213 at 077715cdd, GOMAXPROCS=1), 399 rows; 1304 s at 2fcf7cede; mostly its (with gc) rows, Bun.gc(true) three times a test (slice F1)
+js/node/fs/fs.test.ts	1200	843 s alone at eval (the VM, 2026-12-13, js5-1211 at 32b28a493, GOMAXPROCS=1, before equals was made cheaper), its 637 rows: 1,200 recursive listings of 6,789 entries since /proc/self/fd (JSS99 (a))
+js/bun/io/bun-write.test.js	180	100-108 s under load (main's QA, 2026-12-13)
