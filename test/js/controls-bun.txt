@@ -525,6 +525,58 @@ _check/serve-d2-self own/bun-serve-d2 self
 _control/lastr-json-valid own/bun-lastr-1213 replace app/node_modules/badjson/package.json "main": "main":%20"x.js"}
 _control/lastr-blob-valid own/bun-lastr-1213 replace app/main.js /BADD~!!!!; 1;
 _check/lastr-self own/bun-lastr-1213 self
+# JS11.4 K2 (the fetch client's last round, test/js/own/bun-fetch-lastk): each family judged against its statement with one line changed
+# (`statement FILE FROM TO`); a body over a Bun.file's stream, a file read when its body is, what it cannot read, the label, a stream
+# listed while pending, s3:'s refusals, node-fetch and undici, TLS sessions by (host, port), SNI, ciphers, the name mismatch's message and
+# the evicted context's idle connection: each must fail.
+_control/lastk-stream-type own/bun-fetch-lastk statement want.out stream%20type:%20text/html;charset=utf-8%20text/html;charset=utf-8 stream%20type:%20text/html;charset=utf-8%20
+_control/lastk-served-type own/bun-fetch-lastk statement want.out served%20type:%20text/html;charset=utf-8%20<p>hi</p> served%20type:%20null%20<p>hi</p>
+_control/lastk-file-grew own/bun-fetch-lastk statement want.out grew:%20123456789%20123456789 grew:%2012345%2012345
+_control/lastk-directory own/bun-fetch-lastk statement want.out directory:%20EISDIR,EISDIR directory:%20fulfilled,fulfilled
+_control/lastk-bad-fd own/bun-fetch-lastk statement want.out bad%20fd:%20EBADF,EBADF bad%20fd:%20fulfilled,fulfilled
+_control/lastk-fd-teed own/bun-fetch-lastk statement want.out fd%20teed:%20fulfilled,fulfilled fd%20teed:%20fulfilled,rejected
+_control/lastk-label-gone own/bun-fetch-lastk statement want.out label:%20Response%20(9%20bytes)%20{%20|%20Response%20{ label:%20Response%20(9%20bytes)%20{%20|%20Response%20(0%20KB)%20{
+_control/lastk-stream-listed own/bun-fetch-lastk statement want.out pending%20stream%20listed:%20true pending%20stream%20listed:%20false
+_control/lastk-s3-method own/bun-fetch-lastk statement want.out s3%20method:%20Method%20must%20be%20GET,%20PUT,%20DELETE%20or%20HEAD%20when%20using%20s3://%20protocol s3%20method:%20protocol%20must%20be%20http:,%20https:%20or%20s3:
+_control/lastk-modules own/bun-fetch-lastk statement want.out modules:%20function%20true%20ok%20ok%20200%20b%20ok modules:%20function%20false%20ok%20ok%20200%20b%20ok
+_control/lastk-sessions own/bun-fetch-lastk statement want.out TLSv1.3%20sessions:%20[false,true,false]%20[false] TLSv1.3%20sessions:%20[false,false,false]%20[false]
+_control/lastk-session-port own/bun-fetch-lastk statement want.out TLSv1.2%20sessions:%20[false,true,false]%20[false] TLSv1.2%20sessions:%20[false,true,true]%20[false]
+_control/lastk-csi-cache own/bun-fetch-lastk statement want.out checkServerIdentity%20not%20cached:%20[false,false] checkServerIdentity%20not%20cached:%20[false,true]
+_control/lastk-mismatch own/bun-fetch-lastk statement want.out mismatch:%20ERR_TLS_CERT_ALTNAME_INVALID%20ERR_TLS_CERT_ALTNAME_INVALID mismatch:%20ERR_TLS_CERT_ALTNAME_INVALID%20Hostname/IP%20does%20not%20match
+_control/lastk-sni own/bun-fetch-lastk statement want.out sni:%20["localhost",null] sni:%20["localhost","127.0.0.1"]
+_control/lastk-ciphers own/bun-fetch-lastk statement want.out ciphers:%20ok%20true%201 ciphers:%20ok%20false%202
+_control/lastk-evicted own/bun-fetch-lastk statement want.out evicted,%20freed:%20true evicted,%20freed:%20false
+_check/lastk-self own/bun-fetch-lastk self
+_control/lastk-no-stream-source own/bun-fetch-lastk layer-replace bun/io.ts $blob.fromStream(out,%20this); void%200;
+_control/lastk-undici-status own/bun-fetch-lastk layer-replace thirdparty/undici.ts statusCode:%20res.status, statusCode:%200,
+_control/lastk-session-reuse-hidden own/bun-fetch-lastk layer-replace node/tls.ts reused:%20reused%20===%20true reused:%20false
+# JS11.4 slice last-M (own/bun-lastm: util.inspect's column grouping and typed array tags, realpath's variants, addAbortSignal on
+# WHATWG streams, a parked compression chunk given up when the writable starts erroring): lastm-no-grouping, long arrays left one
+# entry a line; lastm-no-subclass-tag, a typed array subclass without its base tag; lastm-hidden-key-raw, a non-enumerable key
+# unescaped; lastm-realpath-native-lexical, the native variants served as path.resolve's; lastm-realpath-no-lstat, JS realpath's
+# failure not an lstat's; lastm-abort-signal-web-writable, addAbortSignal not reaching a WritableStream's controller;
+# lastm-compress-no-abandon (fault), the parked chunk kept when the writable errors (the write never settles)
+_control/lastm-no-grouping own/bun-lastm layer-replace internal/inspect.ts entries%20>%206 entries%20>%206000
+_control/lastm-no-subclass-tag own/bun-lastm layer-replace internal/inspect.ts prefix%20=%20label(typedName(o)!,%20taLenGetter.call(o)); prefix%20=%20(name%20??%20typedName(o))%20+%20"("%20+%20taLenGetter.call(o)%20+%20")%20";
+_control/lastm-hidden-key-raw own/bun-lastm layer-replace internal/inspect.ts :%20quote(k))%20+%20"]" :%20k)%20+%20"]"
+_control/lastm-realpath-native-lexical own/bun-lastm layer-replace node/fs.ts if%20(!parts.includes("..")%20&&%20!given.endsWith("/"))%20return%20n.realpath(given); return%20n.realpath(given);
+_control/lastm-realpath-no-lstat own/bun-lastm layer-replace node/fs.ts throw%20asSyscall(e2,%20"lstat",%20prefix); throw%20asSyscall(e2,%20"realpath",%20prefix);
+_control/lastm-abort-signal-web-writable own/bun-lastm layer-replace node/stream.ts ||%20webWritableError(stream, ||%20false%20&&%20webWritableError(stream,
+_control/lastm-compress-no-abandon own/bun-lastm fault compress-no-abandon
+# lastm-colors-no-alias, inspect.colors without its grey alias; lastm-sorted-unsorted, the array's named entries left unsorted;
+# lastm-proto-key-bare, "__proto__" printed as a plain key; lastm-ctor-label-plain, an object with no constructor in its chain
+# named Object; lastm-stack-not-colored, a colored error's stack as it is; lastm-proto-props-not-faint, a prototype's properties
+# without the faint style; lastm-max-string-null-ignored, maxStringLength null cutting the text; lastm-tracing-not-enabled, enable()
+# leaving getEnabledCategories empty
+_control/lastm-colors-no-alias own/bun-lastm layer-replace internal/inspect.ts alias("gray",%20"grey"); void%200;
+_control/lastm-sorted-unsorted own/bun-lastm layer-replace internal/inspect.ts if%20(ctx.sorted)%20lines.sort( if%20(false)%20lines.sort(
+_control/lastm-proto-key-bare own/bun-lastm layer-replace internal/inspect.ts if%20(k%20===%20"__proto__")%20return if%20(false)%20return
+_control/lastm-ctor-label-plain own/bun-lastm layer-replace internal/inspect.ts const%20name%20=%20ctorLabel(ctx,%20o,%20depth); const%20name%20=%20ctorName(o);
+_control/lastm-stack-not-colored own/bun-lastm layer-replace internal/inspect.ts if%20(ctx.colors)%20base%20=%20colorStack if%20(false)%20base%20=%20colorStack
+_control/lastm-proto-props-not-faint own/bun-lastm layer-replace internal/inspect.ts out.push(ctx.colors%20? out.push(false%20?
+_control/lastm-max-string-null-ignored own/bun-lastm layer-replace internal/inspect.ts if%20(ctx.maxStringLength%20===%20null) if%20(false)
+_control/lastm-tracing-not-enabled own/bun-lastm layer-replace node/trace_events.ts enabledBy.set(this,%20this[kCategories]); void%200;
+_check/lastm-self own/bun-lastm self
 # JS11.4 H (test/js/own/bun-stackpos, JSC's frame positions as Bun prints them): stackpos-derived-as-builtin, the sample's
 # derived class Implicit made Error itself (its frame then at the callee, not the new keyword); stackpos-ts-call, the TypeScript
 # unit's new expression made a call (its frame then at the callee, not the closing parenthesis). Each must fail.
@@ -548,7 +600,34 @@ _control/unix-outside-mounts own/bun-unix-u fault unix-outside-mounts
 _control/unix-ro-mount-writable own/bun-unix-u replace args /app=app:ro /app=app
 # unix-net-address-object, node:net's address() of a unix server an object, not its path: must fail
 _control/unix-net-address-object own/bun-unix-u layer-replace node/net.ts this._addr%20=%20p; this._addr%20=%20{%20address:%20p%20};
+# JSS92 (a), the abstract namespace the run's own: unix-host-abstract-unreachable, the sample run while the driver itself, outside
+# the guest, listens on the host's abstract name "arbace-host-probe" (the fault unix-host-probe: a socket of the host's); the
+# guest's "\0arbace-host-probe" stays refused: must pass
+_check/unix-host-abstract-unreachable own/bun-unix-u fault unix-host-probe
+# unix-abstract-host, the guest's abstract names taken as the host's (no namespace of the run's own), the host's probe listening:
+# the guest reaches it: must fail
+_control/unix-abstract-host own/bun-unix-u fault unix-abstract-host
 _check/unix-u-self own/bun-unix-u self
+# JS11.4 last-S (Bun.serve's response sink and TLS sockets; test/js/own/bun-serve-lasts): direct-sink-off, a direct stream's
+# response without its transport (every body chunked, end() never parked, a pull that throws answered with a head): must fail
+_control/serve-lasts-direct-sink-off own/bun-serve-lasts fault direct-sink-off
+# direct-close-falsy-errors, close(0) and close("") failing the stream as close(error) does: must fail
+_control/serve-lasts-close-falsy-errors own/bun-serve-lasts fault direct-close-falsy-errors
+# duplex-not-served, node:tls's Server destroying a Duplex emitted as its 'connection' instead of serving TLS over it (as before
+# last-S, no TLS server over it): must fail
+_control/serve-lasts-duplex-not-served own/bun-serve-lasts layer-replace node/tls.ts wrapParent(sock,%20raw,%20this._ctxId,%20"",%20alpnList(this._tlsOpts.ALPNProtocols)); raw.destroy();
+# the glue's and the server's families judged against a statement whose line is the behaviour before last-S: the cancel's and
+# the signal's reason, requestIP() after the response, one tick's writes as two chunks, joined Content-Length fields sent as
+# they are, the request target's repeated slash, a graceful stop resolved while the paused client holds the response, upgradeTLS
+# unable to name its peer: each must fail
+_control/serve-lasts-cancel-reason own/bun-serve-lasts statement want.out cancel%20reason:%20AbortError%20The%20connection%20was%20closed. cancel%20reason:%20AbortError%20The%20operation%20was%20aborted.
+_control/serve-lasts-requestip-after own/bun-serve-lasts statement want.out requestIP%20after%20the%20response:%20null requestIP%20after%20the%20response:%20{"address":"127.0.0.1"}
+_control/serve-lasts-chunks-apart own/bun-serve-lasts statement want.out chunks:%20["one\ntwo\n","three\n"] chunks:%20["one\n","two\n","three\n"]
+_control/serve-lasts-joined-cl own/bun-serve-lasts statement want.out joined%20Content-Length:%200 joined%20Content-Length:%201,%202
+_control/serve-lasts-target-slashes own/bun-serve-lasts statement want.out /p:%20/p /p:%20//p
+_control/serve-lasts-stop-early own/bun-serve-lasts statement want.out resolved%20early%20false resolved%20early%20true
+_control/serve-lasts-upgrade-peer own/bun-serve-lasts statement want.out upgradeTLS%20tls:%20anonymous%20|%20arbace-sample upgradeTLS%20tls:%20anonymous%20|%20anonymous
+_check/serve-lasts-self own/bun-serve-lasts self
 # JS11.4 H round 2 (test/js/own/bun-buildmessage, a module that does not parse loaded by running code: a BuildMessage in Bun's
 # parser's words with its note): buildmessage-parses, the second declaration renamed so that the module parses (no BuildMessage),
 # must fail.

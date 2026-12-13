@@ -98,7 +98,8 @@ export function convertALPNProtocols(protocols: any, out: any): void {
 export function SecureContext(this: any, options?: any): any {
   if (!(this instanceof SecureContext)) return new (SecureContext as any)(options);
   this._opts = options || {};
-  this.context = {};
+  // the handle Bun's upgradeTLS takes as its secureContext (JS11.4 last-S): it leads back to this context
+  this.context = { [Symbol.for("arbace.tls.secureContext")]: this };
   this._serverIds = new Map();
 }
 
@@ -292,8 +293,8 @@ function wrapParent(sock: any, parent: any, ctx: number, servername: string, alp
 }
 
 function onSecure(sock: any, info: any[]): void {
-  const [authorized, code, msg, alpn, proto, cipher, servername, chain] = info;
-  sock._secure = { proto, cipher, chain };
+  const [authorized, code, msg, alpn, proto, cipher, servername, chain, reused] = info;
+  sock._secure = { proto, cipher, chain, reused: reused === true };
   sock.alpnProtocol = alpn;
   const o = sock._tlsOptions;
   if (sock._isServer) {
@@ -422,8 +423,8 @@ TP.getSession = function () {
 TP.getTLSTicket = function () {
   return undefined;
 };
-TP.isSessionReused = function () {
-  return false;
+TP.isSessionReused = function (this: any) {
+  return this._secure?.reused === true;
 };
 TP.setSession = function () {};
 TP.getFinished = function () {
@@ -529,6 +530,19 @@ export function Server(this: any, options?: any, listener?: any): any {
   this._sniFn = (name: string, done: (id: number) => void) => sniLookup(this, name, done);
   this._ctxId = makeServerCtx(this);
   if (listener) this.on("secureConnection", listener);
+  // a 'connection' that is not one of its own TLS sockets (a socket or any Duplex the program emits, as Node's tls.Server
+  // wraps whatever its 'connection' gives it: tls-client-cert-policy-fixture.mjs) is served over that stream
+  this.on("connection", (raw: any) => {
+    if (raw instanceof TLSSocket || raw == null || typeof raw.on !== "function") return;
+    const sock = new (TLSSocket as any)(null, {
+      isServer: true, allowHalfOpen: !!options.allowHalfOpen, requestCert: !!this._tlsOpts.requestCert,
+      rejectUnauthorized: this._tlsOpts.rejectUnauthorized,
+    });
+    sock.server = this;
+    sock._server = this;
+    sock._tlsServer = this;
+    wrapParent(sock, raw, this._ctxId, "", alpnList(this._tlsOpts.ALPNProtocols));
+  });
 }
 Object.setPrototypeOf(Server.prototype, net.Server.prototype);
 Object.setPrototypeOf(Server, net.Server);

@@ -81,7 +81,9 @@ selftest() {
   c=$(git -C "$t/repo" rev-parse HEAD~1); tr=$(git -C "$t/repo" rev-parse 'HEAD~1^{tree}'); c2=$(git -C "$t/repo" rev-parse HEAD)
   # the pins replaced in a copy of the library (its functions read arbace2026_pins)
   mkdir -p "$t/root/bin/lib"
-  cp "$root/bin/arbace-2026" "$t/root/bin/" && cp "$root/bin/lib/tmpdir.bash" "$t/root/bin/lib/"
+  cp "$root/bin/arbace-2026" "$t/root/bin/" && cp "$root/bin/lib/tmpdir.bash" "$root/bin/lib/root-guard.bash" "$t/root/bin/lib/"
+  # the guard of $root (queue 638) loads only in a checkout: the fake root is marked as a git archive's (VERSION)
+  echo fake > "$t/root/VERSION"
   awk -v c="$c" -v tr="$tr" '/^arbace-for-java-26-v1 /{print "fake-v1 " c " " tr; print "fake-wrong " c " " sprintf("%040d", 0); next} NF == 3 && length($2) == 40 && $2 ~ /^[0-9a-f]+$/ {next} {print}' \
     "$root/bin/lib/arbace2026.bash" > "$t/root/bin/lib/arbace2026.bash"
   run() { env ARBACE2026_STORE="$t/store.git" TMPDIR="$t/tmp" "$@"; }
