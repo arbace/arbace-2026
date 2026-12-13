@@ -1,5 +1,5 @@
 // HTTP/2 refused by name (doc/js/SPEC.md §17.4, JS11.4c; the user parked HTTP/2, HTTP/3 and QUIC, JSS81 (a)): Bun.serve's
-// http2 and fetch's protocol "http2" refuse at once (ERR_BUILTIN_NOT_PROVIDED, "(parked: §17.4, HTTP/2)");
+// http2 and fetch's protocol "http2" over http: refuse at once (ERR_BUILTIN_NOT_PROVIDED, "(parked: §17.4, HTTP/2)"); over https it connects once and the answer is the refusal (HTTP2Unsupported for a server that takes http/1.1; JS11.4 K3);
 // BUN_FEATURE_FLAG_EXPERIMENTAL_HTTP2_CLIENT offers h2 by ALPN: a server that takes it meets the refusal, a server that takes
 // http/1.1 (Bun.serve's TLS) and a plain http: URL are spoken to over HTTP/1.1, and protocol "http1.1" pins HTTP/1.1.
 // The certificate: the TLS sample's (test/js/bun-serve/tls), self-signed ECDSA P-256 for localhost, 127.0.0.1 and ::1.

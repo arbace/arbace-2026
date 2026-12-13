@@ -1,6 +1,6 @@
 serve http2: threw ERR_BUILTIN_NOT_PROVIDED true
 protocol http2: rejected ERR_BUILTIN_NOT_PROVIDED true
-protocol h2: rejected ERR_BUILTIN_NOT_PROVIDED true
+protocol h2: rejected HTTP2Unsupported false
 protocol http1.1: ok 200 h1
 no flag, tls: ok 200 h1 over tls
 flag, plain http: ok 200 h1
