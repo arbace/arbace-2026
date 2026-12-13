@@ -55,11 +55,34 @@ bun_usage() { sed -n '7,38p' "$root/bin/lib/jsi/bun.bash" | sed 's/^# \{0,1\}//'
 # and the Node layer's (JS10.4)
 bun_key() {
   local goroot; goroot=$(jscorp_goroot)
-  { (cd "$root" && find go/arbace/js.ae go/arbace/js go/arbace/jsi/bun.ae go/arbace/jsi/bun js/bun go/arbace/wai.ae go/arbace/wai \
+  { (cd "$root" && find go/arbace/js.ae go/arbace/js go/arbace/jsi/bun.ae go/arbace/jsi/bun js/bun go/arbace/wai.ae go/arbace/wai bin/lib/jsi/go-overlay \
        -type f | LC_ALL=C sort | xargs sha256sum)
     (cd "$root" && find $bun_sqlite_links -type f | LC_ALL=C sort | xargs sha256sum)
     (cd "$root" && find $bun_tls_links -type f | LC_ALL=C sort | xargs sha256sum)
     head -1 "$goroot/VERSION"; } | sha256sum | cut -c1-64
+}
+
+# bun_go_overlay: the -overlay option of the Bun driver's go builds (the driver, its AOT programs, a Bun program's): bin/lib/jsi
+# go-overlay's files over TamaGo's GOROOT/src (JSS93 (a), the user, 2026-12-13: crypto/tls's ClientHello offering the signature
+# algorithms node:tls's sigalgs names, a one-file patch of go1.27.1's handshake_client.go), each file applied only over the
+# GOROOT file its .base.sha256 names (else a refusal); the JSON in .tmp/jsi/bun/overlay.json. No other build takes it (never
+# overlay/go, never anything in gate_key: bin/lib/jsi is among arbace_crop_paths' libraries)
+bun_go_overlay() {
+  local goroot ov=$root/bin/lib/jsi/go-overlay f rel want have json=$bun_dir/overlay.json first=1
+  goroot=$(jscorp_goroot) || return 1
+  mkdir -p "$bun_dir"
+  { printf '{"Replace":{'
+    while IFS= read -r f; do
+      rel=${f#"$ov/"}
+      want=$(cat "$f.base.sha256" 2>/dev/null) have=$(sha256sum "$goroot/src/$rel" 2>/dev/null | cut -c1-64)
+      [ -n "$want" ] && [ "$want" = "$have" ] || { echo "jsi bun: the go overlay's $rel is a patch of another GOROOT/src/$rel (want $want, have $have)" >&2; return 1; }
+      [ $first = 1 ] || printf ','
+      first=0
+      printf '"%s":"%s"' "$goroot/src/$rel" "$f"
+    done < <(cd "$ov" && find . -name '*.go' | LC_ALL=C sort | sed "s|^\\.|$ov|")
+    printf '}}\n'; } > "$json.new" || return 1
+  mv -f "$json.new" "$json"
+  echo "-overlay=$json"
 }
 
 # bun_sqlite_links (JS10.8): what bun:sqlite's glue (go/arbace/js/bun/sqlite) links beside js's: ci's back end, crt and
@@ -76,7 +99,7 @@ bun_tls_links="x509roots/go/arbace/x509roots/fallback/bundle.ae x509roots/go/arb
 # bun_build: the driver built when its key changed ($JSI_BUN_EXE: that executable instead); prints nothing
 bun_build() {
   [ -z "${JSI_BUN_EXE:-}" ] || return 0
-  local key goroot out=$bun_dir/print src=$bun_dir/print-root exe=$bun_dir/bun
+  local key goroot out=$bun_dir/print src=$bun_dir/print-root exe=$bun_dir/bun ovl
   goroot=$(jscorp_goroot)
   key=$(bun_key)
   if [ -x "$exe" ] && [ "$(cat "$bun_dir/key" 2>/dev/null)" = "$key" ]; then return 0; fi
@@ -90,6 +113,7 @@ bun_build() {
   for f in $bun_sqlite_links; do ln -s "$root/$f" "$src/$(dirname "$f")/"; done
   mkdir -p "$src/go/arbace/x509roots/fallback"
   for f in $bun_tls_links; do ln -s "$root/$f" "$src/go/arbace/x509roots/fallback/"; done
+  ovl=$(bun_go_overlay) || return 1
   ARBACE_PRINT_GOMEMLIMIT=${ARBACE_PRINT_GOMEMLIMIT:-1500MiB} "$root/bin/build-go" --print-only --module arbace --work "$out" "$src" >&2
   # the Node layer (JS10.4): js/bun embedded as the package arbace/js/bunts, made here (not forms: go:embed's files)
   mkdir -p "$out/mod/js/bunts" && cp -r "$root/js/bun" "$out/mod/js/bunts/src"
@@ -98,7 +122,7 @@ bun_build() {
     "// Sources is js/bun's tree." "func Sources() fs.FS { s, _ := fs.Sub(src, \"src\"); return s }" > "$out/mod/js/bunts/bunts.go"
   (cd "$out/mod" && export GOROOT="$goroot" GOTOOLCHAIN=local GOFLAGS= GOWORK=off GO111MODULE=on GOPROXY=off CGO_ENABLED=0 \
      GOCACHE="${JSI_BUN_GOCACHE:-${GOCACHE:-$bun_dir/gocache}}" GOMAXPROCS=${GOMAXPROCS:-4} &&
-     "$goroot/bin/go" build -p 2 -trimpath -o "$exe.new" ./jsi/bun/)
+     "$goroot/bin/go" build -p 2 -trimpath "$ovl" -o "$exe.new" ./jsi/bun/)
   mv -f "$exe.new" "$exe"
   echo "$key" > "$bun_dir/key"
 }

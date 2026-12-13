@@ -101,6 +101,33 @@ if (host.bun) {
     },
     writable: true, configurable: true,
   });
+  // a Request as Bun's write_format prints it (JS11.4 last-S): its size when known (no body, bytes, a file), method, url and
+  // headers, then its body: a stream while it is pending, and no more once it holds an error (a server's request whose client
+  // went away: bun-server.test.ts waits on that), else its Blob or file
+  $defineProperty(Request.prototype, custom, {
+    value: function (this: any, depth: any, options: any, inspect: any) {
+      const r = requestSlot.get(this);
+      const bunInspect = (globalThis as any).Bun && (globalThis as any).Bun.inspect;
+      if (!r || typeof bunInspect !== "function") return this;
+      const body = r.body;
+      let size = body === null ? 0 : bodySize(body);
+      if (size === null) size = undefined;
+      const indent = (text: string) => text.split("\n").join("\n  ");
+      const lines: string[] = [
+        "method: " + JSON.stringify(String(r.req.method)) + ",",
+        "url: " + JSON.stringify(String(this.url)) + ",",
+        "headers: " + indent(bunInspect(r.headersObj)),
+      ];
+      if (body !== null && !bodyUsed(body)) {
+        if (body.src !== undefined) lines.push(indent(blobText(body.src, "")));
+        else if (body.stream !== null) {
+          if (body.stream.state !== "errored") lines.push(indent(bunInspect(body.stream.obj)));
+        } else lines.push("Blob (" + sizeText(size === undefined ? 0 : size) + ")");
+      }
+      return "Request" + (size === undefined ? "" : " (" + sizeText(size) + ")") + " {\n  " + lines.join("\n  ") + "\n}";
+    },
+    writable: true, configurable: true,
+  });
 }
 // Bun's globalThis is an EventTarget: addEventListener, removeEventListener and dispatchEvent as globals (the realm's global the
 // target; EventTarget's methods take an undefined `this` as the global)

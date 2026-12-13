@@ -40,11 +40,11 @@ bunaot_usage() { sed -n '11,16p' "$root/bin/lib/jsi/bun-aot.bash" | sed 's/^# \{
 # bunaot_go OUT SLICE: a slice's program built by TamaGo's go in the programs' module (the Bun driver's Go cache: its packages are
 # built there), at most JSI_BUN_AOT_P packages at once (2), under ulimit -v 8 GiB; its wall and peak in WORK/slices/SLICE.build-time
 bunaot_go() {
-  local goroot; goroot=$(jscorp_goroot)
+  local goroot ovl; goroot=$(jscorp_goroot); ovl=$(bun_go_overlay) || return 1
   ( ulimit -v 8388608; cd "$bunaot_mod" && export GOROOT="$goroot" GOTOOLCHAIN=local GOFLAGS= GOWORK=off GO111MODULE=on GOPROXY=off \
       CGO_ENABLED=0 GOCACHE="${JSI_BUN_GOCACHE:-${GOCACHE:-$bun_dir/gocache}}" GOMAXPROCS=${GOMAXPROCS:-4} &&
     exec /usr/bin/time -f '%e %M' -o "$work/slices/$2.build-time" "$goroot/bin/go" build -p "${JSI_BUN_AOT_P:-2}" -trimpath \
-      -buildvcs=false -o "$1" "./p/bun-$2/main" )
+      -buildvcs=false "$ovl" -o "$1" "./p/bun-$2/main" )
 }
 
 # bunaot_module: the programs' module made again over the Bun driver's print: its packages linked, the driver's package main as

@@ -30,6 +30,57 @@ ZM6BJPlu/hRdk7gFjjY0KTr+Vr5XpAV/rNNcq/ILRjnFV0jLkcF257fD
 -----END PRIVATE KEY-----
 `;
 
+// a second identity, RSA (CN=arbace-sample-rsa, self-signed, made for this sample), beside the ECDSA one above
+const rsaCert = `-----BEGIN CERTIFICATE-----
+MIIDCDCCAfCgAwIBAgIBAjANBgkqhkiG9w0BAQsFADAcMRowGAYDVQQDDBFhcmJh
+Y2Utc2FtcGxlLXJzYTAgFw0yNjEyMTMwOTQ2NDhaGA8yMTI2MTExOTA5NDY0OFow
+HDEaMBgGA1UEAwwRYXJiYWNlLXNhbXBsZS1yc2EwggEiMA0GCSqGSIb3DQEBAQUA
+A4IBDwAwggEKAoIBAQDYB/7BbXxE3WKdz1OQtxGxuCGaVNC3rgUewdOx3ej+jBj2
+XtNHFiVIR3vTiMA1VDc17rS6NLcFeuhJCR+51D/xnylJ7l2enS4yJScgXlATDkYr
+C70hl5Y7YktKpDhJxcuoEOWxtR+rKcaWTlmIckvnYKsrs5/B5W0B+oZ9tNWRnsF8
++bYarOtqznjNBcLiN/K7a4sCPHH+C2bDVrNPS4FbN+UzRuf2m5JMwukcOs1sQmh8
+NjEfrVbf9Dzh/Plm+rLTCYUPgUybi+txeL38aKOabSugf8C+Lh0LyGmEHEVnbz+T
+/le1rv2ZWoqp1fdBU/Amoulo29nguFI6ByxjWOV5AgMBAAGjUzBRMB0GA1UdDgQW
+BBQcbzu7z/FlQvVNejnzGUlj+Ip4QjAfBgNVHSMEGDAWgBQcbzu7z/FlQvVNejnz
+GUlj+Ip4QjAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBAQAEOcV6
+L+nNZ/jcpqDk0+CdqpXBBvh4NtOloUNohXspr1SrpKdwZhzB+ndV92Es6n1YPE5M
+vW+OJW/8oPvwVEd1kEzMUfYDnEHdoipuljKIOYWrNExq36q2MkfqBrIBiwUu4axF
+a6SBfkG6JIMx2eJrmghvhCH6AzwNtttAIecwRvxc5t15f3mA/b43dsSPbVqX0j1Z
+cfDoXjJN2HvEO+4DF2ZTRQnSUy3ZrwBnqahUvxSecE5BHfsg+tTbCklv1Wg12bbL
+2RThza528HHDpOeZhHnbAfUfIaX2CKM3xKv/extaL4cZekUAbhsNr+AHMXYhiDEa
+HCGkkq1QRq7ddGNX
+-----END CERTIFICATE-----
+`;
+const rsaKey = `-----BEGIN PRIVATE KEY-----
+MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDYB/7BbXxE3WKd
+z1OQtxGxuCGaVNC3rgUewdOx3ej+jBj2XtNHFiVIR3vTiMA1VDc17rS6NLcFeuhJ
+CR+51D/xnylJ7l2enS4yJScgXlATDkYrC70hl5Y7YktKpDhJxcuoEOWxtR+rKcaW
+TlmIckvnYKsrs5/B5W0B+oZ9tNWRnsF8+bYarOtqznjNBcLiN/K7a4sCPHH+C2bD
+VrNPS4FbN+UzRuf2m5JMwukcOs1sQmh8NjEfrVbf9Dzh/Plm+rLTCYUPgUybi+tx
+eL38aKOabSugf8C+Lh0LyGmEHEVnbz+T/le1rv2ZWoqp1fdBU/Amoulo29nguFI6
+ByxjWOV5AgMBAAECggEABF9mdMBissTXSpawJcznN0I0L7ekn5OOn+yTYuVytX4W
+mykFWYPG6cKk2XdwtyIFecQQK8TMot6ioQ5sJX9yP/5yEC1afxvTG/mt/bA1andT
+eTeHYqy0iKHtrUNFVOZWv/sZYFDh8ddAzhkxChhQwnLA8DVJiBvc1zY8q4KoWbMz
+7iNs9t066SGN2qKBObSGNy+h+WaCt8x7eYPD7H8AYGExbuoBivJBpdXJKR+G6fUH
+ah6cRZLkM4RBEFVWPFDs5Hyoov7Kgdp+zwESp5/OHirI5Jto3MfmmqqV949aYQCW
+8k4onizVicB+StZoQkG4Y4ZEWA4klzMOoL81awxZ8QKBgQDzcA//YvjmhQsUVo4P
+NZEIK9rvW5Tr9Bz/22e627LF3RS57VlFKEbnrYcJz/E0GL9Z/s64+cCDo2jE9x/F
+aIzWH1F+Q7aOA2abeASPXptSejeR7sp2FJo9K/OJ1s490TvxdoYYy5poMpGqlOQ0
+foIvzX66/4WQJeIhGqLARrsN8QKBgQDjLeDog74xvsNLQtFyoHNYtwLs/2MfBXfp
+/yqBAEJBjvsxxn9KV0wm8x4/8/mUfD9qdRTpbcaebKtkWeNyhUQVfFE7rZlPkOdK
+FC0eSRvDHjYjhqSZdwvyt0+1FMFup4WoNhpyDwM6EarN8eN+ux+N5x/a2DC/kXYG
+26gvrVPoCQKBgFBwC+kwM9w/w9xxiTk/Uu/nRc1nbnrUy6xDPDBDHfxBQ/L3mVK/
+r0YoUYGNgz7amofLKVV3uQQGP70thwL8u+SYrp3RFAYy23mtm5wf/6SuG6SNybpg
+rmJeHnfCUZ2dgHgV2NNim1+orfc2gX1S/AN9nE1/1ws9aU3U9kggVviRAoGAQGAA
+yoKCg8AlwQ7nIQ88gFgj2RqpcOHwz/sBhVqYa9FjdwBjk6JXLvZXjRHKmHv40Gbr
+DRaRYNU0YBRksk/3MgtvTXTs67IJCGHdQya+WjUWbEy8Gcy1Mwsk6BBAm+WWp0rl
+hYqhhHP7La6so33M/D4RNcdrUO2cP2dBKnl4PFkCgYEA1p8cahzisN4SBT7rzJib
+sGKmHRHy+aP27K29Q6u3B6tj4OmzWKeiWWSFhoAOKegsTCcFG4XnckX+pJT6R9UA
+zzpspEw9fnl8u6Tq88bE5FWZzt/wNPOxq84zsyMTJcUTdTcbjnkbYLg+PkPB39Gb
+waD8CPOtHhGLXw89/qQEyb0=
+-----END PRIVATE KEY-----
+`;
+
 const out: string[] = [];
 const say = (...a: any[]) => out.push(a.join(" "));
 const later = () => new Promise<void>(r => setImmediate(r));
@@ -81,7 +132,7 @@ for (const arg of [0, "", new Error("source failed")]) {
 
 // end() on a stalled client: a promise; the request pending until the body is sent, its framing a Content-Length
 {
-  const payload = Buffer.alloc(8 << 20, "x");
+  const payload = Buffer.alloc(64 << 20, "x");
   let parked: any;
   const ended = Promise.withResolvers<void>();
   using server = Bun.serve({
@@ -153,17 +204,18 @@ for (const arg of [0, "", new Error("source failed")]) {
   say("the target of the server's URL and /p:", await (await fetch(server.url + "/p")).text());
 }
 
-// a whole response written beside the program: a graceful stop waits for it while the client is paused
+// a whole response written beside the program: a graceful stop waits for it while the client is paused (the client paused before
+// it asks, the stop once the handler has the request; 64 MiB, more than the loopback's socket buffers can hold, Linux's at most
+// 32 MiB to read and 4 MiB to write: the response is in flight whatever the load)
 {
-  writeFileSync("/tmp/big.bin", Buffer.alloc(4 << 20, "x"));
-  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 255, fetch: () => new Response(Bun.file("/tmp/big.bin")) });
+  writeFileSync("/tmp/big.bin", Buffer.alloc(64 << 20, "x"));
+  const handled = Promise.withResolvers<void>();
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 255, fetch: () => { handled.resolve(); return new Response(Bun.file("/tmp/big.bin")); } });
   let bytes = 0, closed = false;
-  const first = Promise.withResolvers<void>();
-  const c = connect(server.port, "127.0.0.1", () => c.write("GET / HTTP/1.1\r\nHost: x\r\n\r\n"));
-  c.on("data", d => { bytes += d.length; first.resolve(); });
+  const c = connect(server.port, "127.0.0.1", () => { c.pause(); c.write("GET / HTTP/1.1\r\nHost: x\r\n\r\n"); });
+  c.on("data", d => { bytes += d.length; });
   c.on("close", () => (closed = true));
-  await first.promise;
-  c.pause();
+  await handled.promise;
   let resolved = false;
   const stopped = server.stop(false).then(() => (resolved = true));
   await later();
@@ -171,7 +223,7 @@ for (const arg of [0, "", new Error("source failed")]) {
   c.resume();
   while (!closed) await later();
   await stopped;
-  say("graceful stop:", "resolved early", early, "then", resolved, "all bytes", bytes > 4 << 20);
+  say("graceful stop:", "resolved early", early, "then", resolved, "all bytes", bytes > 64 << 20);
 }
 
 // TLS: the peer's certificate, upgradeTLS, node:tls over a Duplex
@@ -213,4 +265,83 @@ for (const arg of [0, "", new Error("source failed")]) {
   overDuplex.close();
 }
 
+
+// round 2: TLS's graceful stop, a TLS socket over a socket, sessions, sigalgs
+{
+  // ten TLS clients, every handshake done before any asks; the first's request stops the server, the others ask after the stop:
+  // each connection still to answer a request is answered once, then closed (sequenced on signals, no timing)
+  let stopped: any;
+  const stopCalled = Promise.withResolvers<void>();
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", tls: { key: validKey, cert: validCert }, idleTimeout: 255,
+    fetch() { if (!stopped) { stopped = server.stop(); stopCalled.resolve(); } return new Response("ok"); } });
+  const answers: number[] = Array(10).fill(0);
+  const shaken: PromiseWithResolvers<any>[] = Array.from({ length: 10 }, () => Promise.withResolvers<any>());
+  const closed = Array.from({ length: 10 }, (_, i) => new Promise<void>(done => {
+    let buf = "";
+    Bun.connect({ hostname: "127.0.0.1", port: server.port, tls: { rejectUnauthorized: false }, socket: {
+      handshake: s => shaken[i].resolve(s),
+      data(s, d) { buf += d.toString("latin1"); while (buf.includes("\r\n\r\nok")) { buf = buf.slice(buf.indexOf("\r\n\r\nok") + 6); if (++answers[i] < 3) s.write("GET / HTTP/1.1\r\nHost: x\r\n\r\n"); else s.end(); } },
+      close: () => done(), error() {}, connectError: () => done() } }).catch(() => done());
+  }));
+  const sockets = await Promise.all(shaken.map(p => p.promise));
+  sockets[0].write("GET / HTTP/1.1\r\nHost: x\r\n\r\n");
+  await stopCalled.promise;
+  for (const s of sockets.slice(1)) s.write("GET / HTTP/1.1\r\nHost: x\r\n\r\n");
+  await Promise.all(closed);
+  await stopped;
+  say("graceful stop of TLS connections:", answers.join(""));
+}
+{
+  // a server that asks for a certificate the clients do not have: each client's TLS socket over a socket closes (sixteen at once)
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", tls: { key: validKey, cert: validCert, ca: validCert, requestCert: true, rejectUnauthorized: true }, fetch: () => new Response("ok") });
+  const raws = Array.from({ length: 16 }, () => connect(server.port, "127.0.0.1"));
+  for (const raw of raws) raw.on("error", () => {});
+  await Promise.all(raws.map(raw => new Promise(r => raw.once("connect", r))));
+  const outcomes = await Promise.all(raws.map(raw => new Promise<string>(resolve => {
+    // the first handshake stops the server (gracefully: the others finish theirs), so the sockets alone hold the loop
+    const t = tls.connect({ socket: raw, rejectUnauthorized: false, maxVersion: "TLSv1.3", minVersion: "TLSv1.3" }, () => {
+      server.stop();
+      t.write("GET / HTTP/1.1\r\nHost: x\r\n\r\n");
+    });
+    t.on("error", () => {});
+    // a timer the loop could go to while a socket's last records wait to be read
+    const timer = setTimeout(() => resolve("open"), 5000);
+    t.on("close", () => { clearTimeout(timer); resolve("closed"); });
+  })));
+  say("TLS sockets over sockets after their peer's alert:", outcomes.filter(o => o === "closed").length, "of 16 closed");
+}
+{
+  // two identities: the client's sigalgs picks; a session resumed
+  using server = Bun.serve({ port: 0, hostname: "127.0.0.1", tls: { key: [rsaKey, validKey], cert: [rsaCert, validCert] }, fetch: () => new Response("ok") });
+  const hello = (o: any) => new Promise<any>(resolve => {
+    let session: any;
+    const t = tls.connect({ port: server.port, host: "127.0.0.1", rejectUnauthorized: false, ...o }, () => {
+      const cn = t.getPeerCertificate().subject.CN;
+      t.write("GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+      t.on("close", () => resolve({ cn, session, reused: t.isSessionReused() }));
+    });
+    t.on("session", (b: any) => (session ??= b));
+    t.on("data", () => {});
+    t.on("error", (e: any) => resolve({ cn: e.code }));
+  });
+  say("sigalgs rsa_pss_rsae_sha256:", (await hello({ sigalgs: "rsa_pss_rsae_sha256" })).cn);
+  say("sigalgs ecdsa_secp256r1_sha256:", (await hello({ sigalgs: "ecdsa_secp256r1_sha256" })).cn);
+  const first = await hello({});
+  say("session:", Buffer.isBuffer(first.session), "resumed:", (await hello({ session: first.session })).reused);
+}
+{
+  const u = process.cpuUsage(), d = process.cpuUsage(u);
+  let thrown = "";
+  try { process.cpuUsage(1 as any); } catch (e: any) { thrown = e.code + ": " + e.message; }
+  let range = "";
+  try { process.cpuUsage({ user: -1, system: 0 }); } catch (e: any) { range = e.code + ": " + e.message; }
+  say("cpuUsage:", typeof u.user, typeof u.system, d.user >= 0 && d.system >= 0, "|", thrown, "|", range);
+  const s = new ReadableStream({ pull() {} });
+  const r = new Request("http://x/", { method: "POST", body: s, duplex: "half" } as any);
+  say("inspect(Request):", Bun.inspect(r).replace(/\n/g, " "));
+}
+
 console.log(out.join("\n"));
+// a control's fault can leave a socket open (a graceful stop closing TLS connections mid-handshake): the statement is out, the
+// run is over
+process.exit(0);
