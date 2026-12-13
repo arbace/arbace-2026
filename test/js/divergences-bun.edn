@@ -432,7 +432,6 @@
               "js/bun/http/serve-http2-protocol.test.ts > websocket upgrade over HTTP/1.1 still works alongside h2"
               "js/web/fetch/fetch-http2-client.test.ts > fetch() over HTTP/2 (BUN_FEATURE_FLAG_EXPERIMENTAL_HTTP2_CLIENT) > fetch rejects when a TLS 1.3 server sends a fatal alert after the handshake"
               "js/web/fetch/fetch-http2-client.test.ts > fetch() over HTTP/2 (BUN_FEATURE_FLAG_EXPERIMENTAL_HTTP2_CLIENT) > protocol: \"http2\" on a plain http:// URL fails with HTTP2Unsupported"
-              "js/web/fetch/fetch-http2-client.test.ts > fetch() over HTTP/2 (BUN_FEATURE_FLAG_EXPERIMENTAL_HTTP2_CLIENT) > protocol:'http2' against an h1-only server fails with HTTP2Unsupported"
               "js/web/fetch/fetch-http2-client.test.ts > fetch() over HTTP/2 (BUN_FEATURE_FLAG_EXPERIMENTAL_HTTP2_CLIENT) > raw frame server > 1xx HEADERS with END_STREAM is a stream PROTOCOL_ERROR (RFC 9113 §8.1)"
               "js/web/fetch/fetch-http2-client.test.ts > fetch() over HTTP/2 (BUN_FEATURE_FLAG_EXPERIMENTAL_HTTP2_CLIENT) > raw frame server > Content-Length / DATA mismatch rejects"
               "js/web/fetch/fetch-http2-client.test.ts > fetch() over HTTP/2 (BUN_FEATURE_FLAG_EXPERIMENTAL_HTTP2_CLIENT) > raw frame server > Content-Length satisfied before END_STREAM doesn't dereference a freed client"
@@ -803,7 +802,8 @@
               "js/bun/resolve/builtin-esm-lazy-exports.test.ts > node:process: a user-defined accessor is read when the module loads, builtins stay lazy"
               "js/bun/resolve/builtin-esm-lazy-exports.test.ts > node:process: linking constructs the linked bindings, not the stdio streams"
               "js/bun/test/stack.test.ts > err.line and err.column are set"
-              "js/bun/test/test-error-code-done-callback.test.ts > verify we print error messages passed to done callbacks"]
+              "js/bun/test/test-error-code-done-callback.test.ts > verify we print error messages passed to done callbacks"
+              "js/bun/util/inspect-error.test.js > AggregateError whose errors cannot be walked > the error a second load of a module that failed to build rejects with"]
   :reasons {"js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 16-bit to 8-bit" "asserts isStringOneByteRepresentation() (bun:internal-for-testing) after .replace: JavaScriptCore's 8-bit or 16-bit string storage, which no specification defines (JSS84 (a), named there)"
             "js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 8-bit to 16-bit" "asserts isStringOneByteRepresentation() (bun:internal-for-testing) after .replace: JavaScriptCore's 8-bit or 16-bit string storage, which no specification defines (JSS84 (a), named there)"
             "js/node/timers/node-timers.test.ts > _idleStart > reschedules the timer when written (Next.js pattern)" "collateral of \"clear > accepts UTF-16 strings\" (in :parked: bun:jsc's jscDescribe): that test throws at jscDescribe before its clearTimeout, so its 1 ms timer fires \"timeout not cleared\" inside this test (JSS84 (a))"
@@ -901,7 +901,9 @@
             "js/bun/test/stack.test.ts > err.line and err.column are set"
             "JSS84: JSC error properties line/column and Bun transpiler originalLine/originalColumn (T)"
             "js/bun/test/test-error-code-done-callback.test.ts > verify we print error messages passed to done callbacks"
-            "JSS84: JSC async-context frames in the expected stderr (T)"}
+            "JSS84: JSC async-context frames in the expected stderr (T)"
+            "js/bun/util/inspect-error.test.js > AggregateError whose errors cannot be walked > the error a second load of a module that failed to build rejects with"
+            "JSS95 (a): Bun's transpiler recovers past a syntax error and logs two or more for {b: {},),r,} (src/js_parser/lexer.rs, parse_property.rs), which VirtualMachine.rs's process_fetch_log makes an AggregateError, re-thrown on the second load by JavaScriptCore's JSModuleLoader::duplicateError; Arbace's parser stops at its first error (Bun read for its behaviour alone)"}
   :match [#""]}
  {:id :alloc-2gib :scope :check-bun :kind :budget
   :title "a test that allocates 2 GiB or more, beyond the sandbox's 4 GiB cap and jsi's 2^28-byte ArrayBuffer bound"
