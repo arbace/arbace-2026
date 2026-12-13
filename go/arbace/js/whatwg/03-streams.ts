@@ -557,6 +557,16 @@ function controllerOf(o: any, kind: string, name: string): any {
   return c;
 }
 
+// controllerClosedError: close() or enqueue() on a default controller that can do neither: the standard's TypeError, worded as
+// Bun words it on the Bun host (JS11.4s: ERR_INVALID_STATE, "Invalid state: Controller is already closed";
+// serve-async-stream-client-abort.test.ts's late close; the deliberate fault controller-closed-standard: the standard's words)
+function controllerClosedError(what: string): any {
+  if (!host.bun || faults.has("controller-closed-standard")) return new $TypeError("The stream is not in a state that permits " + what);
+  const e: any = new $TypeError("Invalid state: Controller is already closed");
+  e.code = "ERR_INVALID_STATE";
+  return e;
+}
+
 class ReadableStreamDefaultController {
   constructor() {
     throw new $TypeError("Illegal constructor");
@@ -566,12 +576,12 @@ class ReadableStreamDefaultController {
   }
   close() {
     const c = controllerOf(this, "default", "ReadableStreamDefaultController");
-    if (!readableStreamDefaultControllerCanCloseOrEnqueue(c)) throw new $TypeError("The stream is not in a state that permits close");
+    if (!readableStreamDefaultControllerCanCloseOrEnqueue(c)) throw controllerClosedError("close");
     readableStreamDefaultControllerClose(c);
   }
   enqueue(chunk: any = undefined) {
     const c = controllerOf(this, "default", "ReadableStreamDefaultController");
-    if (!readableStreamDefaultControllerCanCloseOrEnqueue(c)) throw new $TypeError("The stream is not in a state that permits enqueue");
+    if (!readableStreamDefaultControllerCanCloseOrEnqueue(c)) throw controllerClosedError("enqueue");
     readableStreamDefaultControllerEnqueue(c, chunk);
   }
   error(e: any = undefined) {
@@ -761,12 +771,19 @@ function directChunkError(chunk: any): any {
 }
 
 function setUpDirectStream(s: any, src: any, hwm: number) {
-  const pullM = getMethod(src, "pull");
-  const cancelM = getMethod(src, "cancel");
-  const closeM = getMethod(src, "close");
+  // the source and its methods are held by the record alone (the closures below read them there), let go once the stream is
+  // terminal (JS11.4s: a canceled or ended direct stream that stays reachable keeps its source no longer, as Bun's releases its
+  // WriteBarriers once terminal; readable-stream-terminal-barrier-release.test.ts)
   const d: any = {
-    src, pull: pullM, mode: "", ended: false, writes: 0, wake: null, c: null, pending: [] as Uint8Array[], pendingBytes: 0,
-    scheduled: false, hwm: hwm, park: null, parkBytes: 0, pullBusy: false, answered: true, inPull: false,
+    src, pull: getMethod(src, "pull"), cancelM: getMethod(src, "cancel"), closeM: getMethod(src, "close"), mode: "", ended: false,
+    writes: 0, wake: null, c: null, pending: [] as Uint8Array[], pendingBytes: 0, scheduled: false, hwm: hwm, park: null, parkBytes: 0,
+    pullBusy: false, answered: true, inPull: false,
+  };
+  src = undefined;
+  // the deliberate fault direct-keeps-source: never let go
+  const release = () => {
+    if (faults.has("direct-keeps-source")) return;
+    d.src = d.pull = d.cancelM = d.closeM = undefined;
   };
   const wakeUp = () => {
     if (d.wake !== null) {
@@ -802,6 +819,7 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
   const finish = (failed: boolean, e: any) => {
     if (d.ended) return;
     d.ended = true;
+    release();
     if (!failed && d.pending.length > 0) enqueueHeld();
     d.pending = [];
     d.pendingBytes = 0;
@@ -818,9 +836,9 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
   const closeHook = () => {
     if (hooked || d.ended) return;
     hooked = true;
-    if (closeM === undefined) return;
+    if (d.closeM === undefined) return;
     try {
-      $apply(closeM, src, []);
+      $apply(d.closeM, d.src, []);
     } catch (e) {
       // inside pull it fails the pull (the stream errors); outside, the stream still closes and the closer gets it
       if (d.inPull) finish(true, e);
@@ -895,7 +913,7 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
     let p: any;
     d.inPull = true;
     try {
-      p = promiseCall(d.pull, src, [ctl]);
+      p = promiseCall(d.pull, d.src, [ctl]);
     } finally {
       d.inPull = false;
     }
@@ -931,6 +949,8 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
       d.pendingBytes = 0;
       unpark(false);
       wakeUp();
+      const cancelM = d.cancelM, src = d.src;
+      release();
       if (sawEnd) return resolvedWith(undefined);
       return promiseCall(cancelM, src, [r]);
     }, 0, () => 1);
