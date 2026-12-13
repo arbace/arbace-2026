@@ -204,17 +204,17 @@ for (const arg of [0, "", new Error("source failed")]) {
   say("the target of the server's URL and /p:", await (await fetch(server.url + "/p")).text());
 }
 
-// a whole response written beside the program: a graceful stop waits for it while the client is paused
+// a whole response written beside the program: a graceful stop waits for it while the client is paused (the client paused before
+// it asks, the stop once the handler has the request: the response is in flight whatever the load)
 {
   writeFileSync("/tmp/big.bin", Buffer.alloc(16 << 20, "x"));
-  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 255, fetch: () => new Response(Bun.file("/tmp/big.bin")) });
+  const handled = Promise.withResolvers<void>();
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 255, fetch: () => { handled.resolve(); return new Response(Bun.file("/tmp/big.bin")); } });
   let bytes = 0, closed = false;
-  const first = Promise.withResolvers<void>();
-  const c = connect(server.port, "127.0.0.1", () => c.write("GET / HTTP/1.1\r\nHost: x\r\n\r\n"));
-  c.on("data", d => { bytes += d.length; first.resolve(); });
+  const c = connect(server.port, "127.0.0.1", () => { c.pause(); c.write("GET / HTTP/1.1\r\nHost: x\r\n\r\n"); });
+  c.on("data", d => { bytes += d.length; });
   c.on("close", () => (closed = true));
-  await first.promise;
-  c.pause();
+  await handled.promise;
   let resolved = false;
   const stopped = server.stop(false).then(() => (resolved = true));
   await later();
@@ -334,3 +334,6 @@ for (const arg of [0, "", new Error("source failed")]) {
 }
 
 console.log(out.join("\n"));
+// a control's fault can leave a socket open (a graceful stop closing TLS connections mid-handshake): the statement is out, the
+// run is over
+process.exit(0);
