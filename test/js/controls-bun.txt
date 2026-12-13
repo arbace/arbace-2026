@@ -633,3 +633,7 @@ _control/serve-lasts-target-slashes own/bun-serve-lasts statement want.out /p:%2
 _control/serve-lasts-stop-early own/bun-serve-lasts statement want.out resolved%20early%20false resolved%20early%20true
 _control/serve-lasts-upgrade-peer own/bun-serve-lasts statement want.out upgradeTLS%20tls:%20anonymous%20|%20arbace-sample upgradeTLS%20tls:%20anonymous%20|%20anonymous
 _check/serve-lasts-self own/bun-serve-lasts self
+# JS11.4 U round 3 (test/js/own/bun-jsonc-limit: Bun.JSONC.parse's "Unexpected WORD" and the fallback message past the synthetic
+# allocation limit): jsonc-limit-unset, the limit set to Infinity in place of a megabyte (the messages then whole): must fail
+_control/jsonc-limit-unset own/bun-jsonc-limit replace app/main.ts setSyntheticAllocationLimitForTesting(1024%20*%201024); setSyntheticAllocationLimitForTesting(Infinity);
+_check/jsonc-limit-self own/bun-jsonc-limit self
