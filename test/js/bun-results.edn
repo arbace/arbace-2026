@@ -46,6 +46,7 @@
 ["own/bun-console-request" :pass ""]
 ["own/bun-crypto-kdf" :pass ""]
 ["own/bun-crypto-keys" :pass ""]
+["own/bun-crypto-t" :pass ""]
 ["own/bun-encoding" :pass ""]
 ["own/bun-errors" :pass ""]
 ["own/bun-ext-order" :pass ""]
