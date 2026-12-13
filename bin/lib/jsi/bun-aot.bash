@@ -18,7 +18,8 @@
 # the layer and its glue: go/arbace/js/bun's aotunits.go):
 #   1. the trace: each planned file (and each control) run at eval by the Bun driver as bun check runs it, the host recording
 #      every such unit as it compiles it (JSI_BUN_UNITS_LOG, JSI_BUN_UNITS_STORE: its text, goal and language); kept in
-#      WORK/trace by its key (the driver's key, the tree, the plan, the controls) and reused while the key holds (--retrace: not);
+#      WORK/trace by its key (the driver's key, the tree, the plan, the controls, the eval record) and reused while the key holds
+#      (--retrace: not); a file whose trace fails or misses a row the eval record passes (the host's load) is traced once more;
 #   2. the slices: the units more than JSI_BUN_AOT_SHARED files (default 8) load into one shared package, built once; the files
 #      in plan order into slices of at most JSI_BUN_AOT_SLICE_OPS ops of their own units (default 400,000), the controls a slice
 #      of their own; each slice's units written by `bun js2g` (packages of at most 12,000 emitted ops) and built with the shared
@@ -77,11 +78,27 @@ bunaot_main_go() {
 
 bunaot_phase() { printf '%s\t%s\n' "$1" "$(( $(date -u +%s) - $2 ))" >> "$work/times.tsv"; }
 
+# bunaot_trace_again WORK JOBS: the traced files the host's load cut short (a row the eval record passes failed or not reached: a cap,
+# a timer's race) traced once more, few at a time, their units added to the first trace's; WORK/trace/short.txt the files short again,
+# which the judge names
+bunaot_trace_again() {
+  local work=$1 tr=$1/trace j=$(( ($2 + 3) / 4 )) p id
+  (cd "$root" && arbace_tool -m arbace.js.buncheck-aot short-traces "$work/files.tsv" "$tr/runs" test/js/check-bun.edn) > "$tr/again.txt" || return 1
+  : > "$tr/short.txt"; [ -s "$tr/again.txt" ] || return 0
+  echo "jsi bun check --aot: the trace: $(grep -c . "$tr/again.txt") files cut short, traced again $j at a time: $(head -5 "$tr/again.txt" | tr '\n' ' ')"
+  export BUNC_EXE BUNC_TREE; export -f bunc_one
+  awk '{ id = $0; gsub("/", "_", id); print w "/again/" id "\t" $0 }' w="$tr" "$tr/again.txt" | bunc_longest |
+    xargs -d '\n' -P "$j" -n 1 bash -c 'IFS=$'"'"'\t'"'"' read -r o p <<< "$1"; bunc_one "$o" "$p"' bunc-one
+  while read -r p; do id=${p//\//_}; [ -f "$tr/again/$id/units.tsv" ] && cat "$tr/again/$id/units.tsv" >> "$tr/runs/$id/units.tsv"; done < "$tr/again.txt"
+  (cd "$root" && arbace_tool -m arbace.js.buncheck-aot short-traces "$work/files.tsv" "$tr/again" test/js/check-bun.edn) > "$tr/short.txt" || return 1
+  [ ! -s "$tr/short.txt" ] || echo "jsi bun check --aot: the trace: $(grep -c . "$tr/short.txt") files short again (named by the judge): $(head -5 "$tr/short.txt" | tr '\n' ' ')"
+}
+
 # bunaot_trace WORK JOBS: step 1, the units each planned file's processes (and each control's) compile from what is known at
 # build; reused while its key holds
 bunaot_trace() {
   local work=$1 jobs=$2 tr=$1/trace key
-  key=$( { bun_key; echo "$BUNC_TREE"; echo "$BUN_TREE_AT"; echo "${BUNC_ENV-FORCE_COLOR=1}"; cat "$work/files.tsv"; grep -h '^_[a-z]*/corpus-' "$root/test/js/controls-bun.txt"; } | sha256sum | cut -c1-64)
+  key=$( { bun_key; echo "$BUNC_TREE"; echo "$BUN_TREE_AT"; echo "${BUNC_ENV-FORCE_COLOR=1}"; cat "$work/files.tsv"; sha256sum < "$root/test/js/check-bun.edn"; grep -h '^_[a-z]*/corpus-' "$root/test/js/controls-bun.txt"; } | sha256sum | cut -c1-64)
   if [ -z "$retrace" ] && [ -f "$tr/done" ] && [ "$(cat "$tr/key" 2>/dev/null)" = "$key" ]; then
     echo "jsi bun check --aot: the trace at its key reused ($tr)"; return 0
   fi
@@ -90,7 +107,8 @@ bunaot_trace() {
   ( export JSI_BUN_UNITS_STORE=$tr/store JSI_BUN_UNITS_LOG=units.tsv
     cp "$work/files.tsv" "$tr/files.tsv"; cp "$work/expectations.tsv" "$tr/expectations.tsv"
     bunc_run "$tr" "$jobs"
-    bunc_controls "$tr" )
+    bunaot_trace_again "$work" "$jobs" || exit 1
+    bunc_controls "$tr"; true ) || return 1
   echo "$key" > "$tr/key"; : > "$tr/done"
 }
 

@@ -601,6 +601,9 @@ timer's race), each listed with its measured time and cap (JSS89 (a): eval's `:u
 Bun's own list of flaky files, test/flaky-tests.txt, is honoured as its expectations.txt is (JSS72 (c)): a failing row of a listed
 file is n/a, each row listed (the user, 2026-12-13, JSS91 (a); `:bun-flaky`).
 
+Narrowed (the user, 2026-12-13, JSS98 (a)): only a row that varies here, with a passing and a failing run measured, is n/a as
+flaky; a row of a listed file that fails every time is fixed, or classed with its evidence under the other rulings.
+
 ### 10.3 The sandbox (JSS19 (a))
 
 The user called the server side "a dangerous scaffolding". A Bun app on Arbace runs with the page world's discipline: the file
@@ -626,6 +629,13 @@ The sandbox emulates owner mode bits (the user, 2026-12-13, JSS94 (a)): every fi
 and gid 1000, as the prelude reports), and the sandbox applies the owner's bits itself on open, access, readdir, traversal,
 create, unlink, rename and exec, whatever the host's uid; EROFS still wins in a read-only mount. A verdict is so the same on a
 host that runs as root and on one that does not; it amends JSS83 (a)'s n/a for mode bits that refuse (main's slice P).
+
+Two parts of the guest's own are in the sandbox though no mount holds them (the user, 2026-12-13, JSS99 (a), amending JSS83 (a)):
+`/proc/self/fd`, the guest's virtual descriptors with the guest's paths and nothing of the host, no other `/proc` existing; and
+`/dev/full` beside `/dev/null`, a write to it failing with ENOSPC.
+
+A certificate BoringSSL loads and Go's crypto/x509 refuses for its iPAddress names (an IPv4-mapped IPv6, 5 bytes) loads in the
+Bun driver (the user, 2026-12-13, JSS100 (a)): a patch of Go's crypto/x509 in the Bun driver's build alone, as JSS93 (a)'s.
 
 ### 10.4 `bun:test`
 

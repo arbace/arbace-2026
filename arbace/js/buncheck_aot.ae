@@ -63,10 +63,10 @@
           (filter #(re-find #"^\d+\t\d+\t\d+\t" %) (lines (str dir "/counts")))))
 
 (defn- aot-rule
-  "a file's rows under the AOT rule"
-  [rows c]
+  "a file's rows under the AOT rule; SHORT: its trace was cut short twice (WORK/trace/short.txt)"
+  [rows c short]
   (let [why (cond (pos? (:static c)) (str "interpreted: " (:static c) " functions of " (or (:unit c) "a unit known at build")
-                                          " on the machine (the AOT rule)")
+                                          " on the machine (the AOT rule" (when short "; its trace was cut short") ")")
                   (zero? (:procs c)) "aot: no counts (the file's process ended without them)")]
     (if why
       (mapv (fn [[i r s :as row]] (if (= :pass r) [i :fail why] row)) rows)
@@ -114,6 +114,24 @@
        "[\n" (apply str (for [[i r s] rows] (str "[" (pr-str i) " " r " " (pr-str s) "]\n"))) "]\n"))
 
 ;; ---------------------------------------------------------------------------------------------------------------
+;; the trace
+
+(defn short-traces
+  "the paths of FILES-TSV whose run in RUNS (a trace's, RUNS/ID) the host's load cut short, printed a line each: a row EVAL-RECORD
+  passes fails there or is not reached, so units its process loads after that are not in the trace and the AOT rule would refuse
+  the file for `a unit not registered` (serve.test.ts stopped at its cap and setImmediate.test.js's 500 ms race, 2026-12-13)"
+  [files-tsv runs eval-record-path]
+  (let [want (reduce (fn [m [id r]] (if (= :pass r) (update m (first (.split ^String id " > ")) (fnil conj []) id) m)) {}
+                     (if (exists? eval-record-path) (read-string (slurp-text eval-record-path)) []))]
+    (doseq [[p state] (map tsv (lines files-tsv))
+            :let [dir (str runs "/" (file-id p))]
+            :when (and (= state "run") (exists? dir))]
+      (let [pass (set (for [[id r] (bc/file-rows p dir) :when (= :pass r)] id))]
+        (when-not (every? pass (want p)) (println p))))
+    (flush)
+    (System/exit 0)))
+
+;; ---------------------------------------------------------------------------------------------------------------
 ;; the judge
 
 (defn judge [work tree record-path classes-path eval-record-path eval-classes-path mode & [only0]]
@@ -122,10 +140,11 @@
         files (map tsv (lines (str work "/files.tsv")))
         deps (npm-deps tree)
         flakes (flaky tree)
+        short (set (lines (str work "/trace/short.txt")))
         rows-of (fn [path dir]
                   (aot-rule (vec (for [[id res reason] (bc/file-rows path dir)]
                                    [id res (classify deps flakes path res reason)]))
-                            (counts-of dir)))
+                            (counts-of dir) (short path)))
         counts (into {} (for [[p state] files :when (= state "run")] [p (counts-of (str work "/runs/" (file-id p)))]))
         by-file (into {} (for [[p state] files]
                            [p (if (= state "run")
@@ -263,4 +282,4 @@
           (System/exit 1))))
     (System/exit 0)))
 
-(defn -main [& args] (apply judge args))
+(defn -main [& args] (if (= "short-traces" (first args)) (apply short-traces (rest args)) (apply judge args)))

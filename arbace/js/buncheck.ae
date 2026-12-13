@@ -49,6 +49,12 @@
   ^String [^String s]
   (str/replace s #"[\x00-\x08\x0b-\x1f\x7f]" (fn [^String c] (format "\\x%02x" (int (.charAt c 0))))))
 
+(defn- id-norm
+  "a test's name as its row's ID has it: an ephemeral loopback port masked (five digits, the run's own: fetch.test.ts names its
+  servers' URLs), a port the file itself names (:80, :3000) kept"
+  ^String [^String s]
+  (str/replace s #"(127\.0\.0\.1|localhost|\[::1\]|0\.0\.0\.0):[1-6]\d{4}\b" "$1:PORT"))
+
 (defn- cap ^String [^String s] (if (> (count s) 240) (str (subs s 0 240) "...") s))
 
 (defn norm
@@ -132,7 +138,7 @@
         rs (vec (for [l (lines (str dir "/report"))
                       :let [[nm res reason] (tsv l)]
                       :when (and res (.startsWith ^String nm prefix))]
-                  (let [k (vis (subs nm (count prefix)))
+                  (let [k (id-norm (vis (subs nm (count prefix))))
                         n (inc (or (.get seen k) 0))]
                     (.put seen k n)
                     [(str path " > " k (when (> n 1) (str " #" n))) (keyword res) (or reason "")])))
