@@ -17,7 +17,8 @@
             from its own run's, a _check/ when they do not; other-report: another file's report as the subject's;
             expectations-ignored: the file expectations.txt takes out, run, must fail; expectations-honoured: it must be
             planned out). WORK/rows.tsv, WORK/summary.edn; MODE record: RECORD written from a whole run that holds; check: held
-            to RECORD (with only: the rows of the files run alone).
+            to RECORD (with only: the rows of the files run alone; a row one side has not, in a file a cap stopped now or in
+            the recorded run, not held: how far a capped file gets depends on the load).
 
   No engine and no Bun: the verdicts are the tests' own expect calls; Bun's runner's rules (scripts/runner.node.ts at the pin)
   read for expectations.txt and flaky-tests.txt alone."
@@ -243,8 +244,24 @@
             held (fn [[i r s :as row]] (if (unstable i) [i] [i r (when (not= :pass r) (class-of classes row))]))
             w (into {} (map (juxt first identity) want)) g (into {} (map (juxt first identity) got))
             ids (sort (distinct (concat (keys w) (keys g))))
-            ds (for [id ids :when (not= (some-> (w id) held) (some-> (g id) held))] id)
+            ;; a row one side has not, in a file a cap stopped (now: this run's wall, CPU or memory cap; or then: the record
+            ;; holds fewer of the file's rows, each of them this run's too), is not held: how far a capped file gets depends on
+            ;; the host's load (the re-record of 2026-12-13 at 10 jobs: body-stream.test.ts's 2,650 rows, 4,854 at 2 jobs), as
+            ;; at AOT (arbace.js.buncheck-aot's capped-gap)
+            capped-now (memoize (fn [p] (let [d (str work "/runs/" (file-id p))]
+                                          (or (#{"124" "152"} (run-status d))
+                                              (some #(.contains ^String % "fatal error: out of memory") (lines (str d "/err")))))))
+            w-by (group-by file-of (keys w)) g-by (group-by file-of (keys g))
+            capped-then (fn [p] (let [rs (w-by p)] (and (seq rs) (every? g rs) (< (count rs) (count (g-by p))))))
+            capped-gap (fn [id] (let [p (file-of id)]
+                                  (or (and (w id) (not (g id)) (capped-now p))
+                                      (and (g id) (not (w id)) (or (capped-now p) (capped-then p))))))
+            gaps (filter #(and (not (and (w %) (g %))) (capped-gap %)) ids)
+            ds (for [id ids :when (and (not= (some-> (w id) held) (some-> (g id) held)) (not (capped-gap id)))] id)
             rs (for [id ids :when (and (w id) (g id) (not (some #{id} ds)) (not= (w id) (g id)))] id)]
+        (when (seq gaps)
+          (println (str "jsi bun check: " (count gaps) " rows of capped files one side has not (not held: how far a capped file "
+                        "gets depends on the load), in " (str/join ", " (sort (distinct (map file-of gaps)))))))
         (when (seq rs)
           (println (str "jsi bun check: " (count rs) " rows' reasons differ from the record (not held), e.g. " (pr-str (g (first rs))))))
         (when (seq ds)
