@@ -478,7 +478,7 @@ SR.writeHead = function (this: any, code: number, msg?: any, headers?: any) {
   code |= 0;
   if (code < 100 || code > 999) throw nodeError(RangeError, "ERR_HTTP_INVALID_STATUS_CODE", `Invalid status code: ${code}`);
   if (typeof msg === "string") this.statusMessage = msg;
-  else headers = msg;
+  else headers ??= msg;
   this.statusCode = code;
   if (Array.isArray(headers)) {
     if (headers.length && Array.isArray(headers[0])) for (const [k, v] of headers) this.appendHeader(k, v);

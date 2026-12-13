@@ -196,11 +196,25 @@ function fillHeaders(h: any, init: any) {
   const it = init[$Symbol.iterator];
   if (it !== undefined && it !== null) {
     if (typeof it !== "function") throw new $TypeError("Failed to construct 'Headers': The object must have a callable @@iterator property.");
-    for (const pair of init) {
-      if (!isObject(pair) || typeof pair[$Symbol.iterator] !== "function") throw new $TypeError("Failed to construct 'Headers': The provided value cannot be converted to a sequence.");
-      const xs = [...pair];
-      if (xs.length !== 2) throw new $TypeError("Failed to construct 'Headers': Invalid value");
-      headersAppend(h, xs[0], xs[1]);
+    // the iterator method is read once (headers.undici.test.ts): the object's own iterator is called with it, not asked for again
+    const iter = $apply(it, init, []);
+    if (!isObject(iter)) throw new $TypeError("Failed to construct 'Headers': The provided value cannot be converted to a sequence.");
+    const next = iter.next;
+    for (;;) {
+      const step = $apply(next, iter, []);
+      if (!isObject(step)) throw new $TypeError("Failed to construct 'Headers': The provided value cannot be converted to a sequence.");
+      if (step.done) break;
+      const pair = step.value;
+      try {
+        if (!isObject(pair) || typeof pair[$Symbol.iterator] !== "function") throw new $TypeError("Failed to construct 'Headers': The provided value cannot be converted to a sequence.");
+        const xs = [...pair];
+        if (xs.length !== 2) throw new $TypeError("Failed to construct 'Headers': Invalid value");
+        headersAppend(h, xs[0], xs[1]);
+      } catch (e) {
+        const ret = iter.return;
+        if (ret !== undefined && ret !== null) { try { $apply(ret, iter, []); } catch {} }
+        throw e;
+      }
     }
     return;
   }
@@ -437,7 +451,8 @@ function extractBody(init: any, keepalive = false): [any, string | null] {
   }
   if (isBufferSource(init)) return [bodyFromBytes(bytesCopy(init)), null];
   if (isObject(init) && formDataSlot.has(init)) {
-    const boundary = "----ArbaceFormBoundary" + Array.from(native.random(8), (x: number) => (x < 16 ? "0" : "") + x.toString(16)).join("");
+    // Bun (WebKit) writes "----WebKitFormBoundary" and 16 random bytes in 32 lowercase hex digits (form-data-set-append.test.js)
+    const boundary = (bunSpelling ? "----WebKitFormBoundary" : "----ArbaceFormBoundary") + Array.from(native.random(bunSpelling ? 16 : 8), (x: number) => (x < 16 ? "0" : "") + x.toString(16)).join("");
     return [bodyFromBytes(serializeMultipart(formDataSlot.get(init).list, boundary)), "multipart/form-data; boundary=" + boundary];
   }
   if (isObject(init) && paramsSlot.has(init)) {
@@ -984,6 +999,10 @@ class Request {
     }
     if (init !== undefined && init !== null && !isObject(init)) throw new $TypeError("Failed to construct 'Request': The provided value is not of type 'RequestInit'.");
     const o = init || {};
+    // the init's signal converted first (WebIDL converts the RequestInit before the algorithm; Bun's leaks-test.test.ts builds a
+    // thousand requests with a Symbol for signal, each over a 35 KB URL and a 16 MiB body, that must fail before any of that is read)
+    const sigv = o.signal;
+    if (sigv !== undefined && sigv !== null && !isAbortSignal(sigv)) throw new $TypeError("Failed to construct 'Request': member signal is not of type AbortSignal.");
     let req: any;
     let signal: any = null;
     let inputBody: any = null;
@@ -1045,11 +1064,8 @@ class Request {
       req.method = ["DELETE", "GET", "HEAD", "OPTIONS", "POST", "PUT"].includes(up) ? up : m;
     }
     // the standard's step 27: a present signal replaces the input's, null among them (a request of no signal of its own)
-    if (o.signal === null) signal = null;
-    else if (o.signal !== undefined) {
-      if (!isAbortSignal(o.signal)) throw new $TypeError("Failed to construct 'Request': member signal is not of type AbortSignal.");
-      signal = o.signal;
-    }
+    if (sigv === null) signal = null;
+    else if (sigv !== undefined) signal = sigv;
     const r = { req, headers: null as any, headersObj: null as any, body: null as any, signalObj: null as any };
     requestSlot.set(this, r);
     r.signalObj = signal === null ? newSignal() : AbortSignal.any([signal]);
