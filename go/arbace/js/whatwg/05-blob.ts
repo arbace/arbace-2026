@@ -2,6 +2,42 @@
 
 const blobSlot = new WeakMap<object, any>();
 
+// The synthetic allocation limit (the Bun host's alone, JS11.4p): Bun's hook for its allocation failures in tests, in bytes,
+// set by bun:internal-for-testing's setSyntheticAllocationLimitForTesting (the seam $syntheticAllocationLimit, which returns the
+// limit it replaces) or, when unset, by the environment's BUN_FEATURE_FLAG_SYNTHETIC_MEMORY_LIMIT; none by default. What would
+// allocate more fails as at the real limits (Bun's blob-oom.test.ts and headers.test.ts): a body's or a Blob's text() with
+// ERR_STRING_TOO_LONG, its json() in JSON's words, its bytes() with RangeError "Out of memory" (arrayBuffer() has no such limit);
+// a header value joined past it, or a Set-Cookie list of more than a limit's worth of 8-byte entries, with "Out of memory".
+let syntheticLimit: number | undefined;
+function allocationLimit(): number {
+  if (!host.bun) return Infinity;
+  if (syntheticLimit !== undefined) return syntheticLimit;
+  const p = (globalThis as any).process;
+  if (!isObject(p)) return Infinity;
+  const v = isObject(p.env) ? p.env.BUN_FEATURE_FLAG_SYNTHETIC_MEMORY_LIMIT : undefined;
+  const n = Number(v);
+  syntheticLimit = typeof v === "string" && v !== "" && n > 0 ? n : Infinity;
+  return syntheticLimit;
+}
+exported("$syntheticAllocationLimit", (n: any) => {
+  const old = allocationLimit();
+  if (n !== undefined) syntheticLimit = Number(n) > 0 ? Number(n) : Infinity;
+  return old;
+});
+function stringTooLong(json: boolean): any {
+  const e: any = new Error(json ? "Cannot parse a JSON string longer than 2147483647 characters" : "Cannot create a string longer than 2147483647 characters");
+  e.code = "ERR_STRING_TOO_LONG";
+  return e;
+}
+// overLimit: the bytes a reader asks for as what reading them must refuse (undefined: within the limit)
+function overLimit(n: number, what: string): any {
+  if (n <= allocationLimit() || what === "arrayBuffer") return undefined;
+  if (what === "text") return stringTooLong(false);
+  if (what === "json") return stringTooLong(true);
+  if (what === "bytes") return new $RangeError("Out of memory");
+  return undefined;
+}
+
 function blobOf(o: any): any {
   const b = blobSlot.get(o);
   if (!b) illegal("Blob");
@@ -103,6 +139,8 @@ class Blob {
   text() {
     const b = blobSlot.get(this);
     if (!b) return rejectedWith(new $TypeError("Illegal invocation: not a Blob"));
+    const over = overLimit(b.bytes.length, "text");
+    if (over !== undefined) return rejectedWith(over);
     return resolvedWith(utf8Decode(b.bytes));
   }
   arrayBuffer() {
@@ -113,6 +151,8 @@ class Blob {
   bytes() {
     const b = blobSlot.get(this);
     if (!b) return rejectedWith(new $TypeError("Illegal invocation: not a Blob"));
+    const over = overLimit(b.bytes.length, "bytes");
+    if (over !== undefined) return rejectedWith(over);
     return resolvedWith(b.bytes.slice());
   }
 }

@@ -391,3 +391,10 @@ _control/test-namespace-equal	replace-text	matchers.test.ts	expect(ns).toEqual({
 # JS11.4 (the util sweep): test-runner-then, the count of then calls the test expects made 0 where the patched then is called once by
 # the test's own await. Must fail.
 _control/test-runner-then	replace-text	async.test.ts	expect(calls).toBe(0);	expect(calls).toBe(99);	async.test.ts > async > the runner does not call a patched Promise.prototype.then (JS11.4)
+# JS11.4p (Headers as Bun has them, bun:internal-for-testing's decodeURIComponentSIMD, Bun.file's empty JSON, Bun.serve's static
+# preconditions and wire, test/js/own/bun-headers-serve): decode-cursor-by-one, an escape's cursor moved by one unit where Bun's
+# moves three (the digits after "%" read again as text: its test's "cursor advancement bug"); empty-json-parsed, the empty file's
+# check dropped (JSON.parse's own message in Bun's place): each must fail.
+_control/decode-cursor-by-one own/bun-headers-serve layer-replace internal/for-testing.ts i%20+=%203; i%20+=%201;
+_control/empty-json-parsed own/bun-headers-serve layer-replace bun/io.ts if%20(s%20===%20"")%20throw if%20(s%20===%20"\0")%20throw
+_check/headers-serve-self own/bun-headers-serve self

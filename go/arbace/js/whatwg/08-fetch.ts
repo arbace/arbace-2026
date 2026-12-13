@@ -15,13 +15,76 @@ const jsonType = bunSpelling ? "application/json;charset=utf-8" : "application/j
 
 const headerNameRe = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 
-function normalizeHeaderValue(v: any): string {
-  return toByteString(v).replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "");
+// isHeaderName: a token (RFC 9110 §5.6.2), checked a code unit at a time (no RegExp: a page's RegExp.prototype.exec is not
+// the Headers' business; Deno's headerInitWithPrototypePollution)
+function isHeaderName(n: string): boolean {
+  if (n.length === 0) return false;
+  for (let i = 0; i < n.length; i++) {
+    const c = n.charCodeAt(i);
+    if ((c >= 0x61 && c <= 0x7a) || (c >= 0x41 && c <= 0x5a) || (c >= 0x30 && c <= 0x39)) continue;
+    if (c > 0x7e || "!#$%&'*+-.^_`|~".indexOf(n[i]) < 0) return false;
+  }
+  return true;
 }
 
+// trimHTTPWhitespace: the value without its leading and trailing HTTP whitespace (tab, LF, CR, space)
+function trimHTTPWhitespace(s: string): string {
+  const ws = (c: number) => c === 9 || c === 10 || c === 13 || c === 32;
+  let a = 0, b = s.length;
+  while (a < b && ws(s.charCodeAt(a))) a++;
+  while (b > a && ws(s.charCodeAt(b - 1))) b--;
+  return a === 0 && b === s.length ? s : s.slice(a, b);
+}
+
+// a name or a value as given: a ByteString, or on the Bun host any string, which the checks below refuse in Bun's words when a
+// code unit is above 255
+function headerName(v: any): string {
+  return bunSpelling ? toDOMString(v) : toByteString(v);
+}
+
+function normalizeHeaderValue(v: any): string {
+  return trimHTTPWhitespace(bunSpelling ? toDOMString(v) : toByteString(v));
+}
+
+// The header names Bun knows by name (WebCore's HTTPHeaderName, as Bun's test/js/web/fetch/headers.test.ts lists them, and
+// Set-Cookie), each spelled as an error names it ("Header 'Location' has invalid value"); a name it does not know is named as given
+const knownHeaderNames = bunSpelling ? new Map<string, string>([
+  "Accept", "Accept-Charset", "Accept-Encoding", "Accept-Language", "Accept-Ranges", "Access-Control-Allow-Credentials",
+  "Access-Control-Allow-Headers", "Access-Control-Allow-Methods", "Access-Control-Allow-Origin", "Access-Control-Expose-Headers",
+  "Access-Control-Max-Age", "Access-Control-Request-Headers", "Access-Control-Request-Method", "Age", "Authorization",
+  "Cache-Control", "Connection", "Content-Disposition", "Content-Encoding", "Content-Language", "Content-Length",
+  "Content-Location", "Content-Range", "Content-Security-Policy", "Content-Security-Policy-Report-Only", "Content-Type", "Cookie",
+  "Cookie2", "Cross-Origin-Embedder-Policy", "Cross-Origin-Embedder-Policy-Report-Only", "Cross-Origin-Opener-Policy",
+  "Cross-Origin-Opener-Policy-Report-Only", "Cross-Origin-Resource-Policy", "DNT", "Date", "Default-Style", "ETag", "Expect",
+  "Expires", "Host", "Icy-MetaInt", "Icy-Metadata", "If-Match", "If-Modified-Since", "If-None-Match", "If-Range",
+  "If-Unmodified-Since", "Keep-Alive", "Last-Event-ID", "Last-Modified", "Link", "Location", "Origin", "Ping-From", "Ping-To",
+  "Pragma", "Proxy-Authorization", "Proxy-Connection", "Purpose", "Range", "Referer", "Referrer-Policy", "Refresh", "Report-To",
+  "Sec-Fetch-Dest", "Sec-Fetch-Mode", "Sec-WebSocket-Accept", "Sec-WebSocket-Extensions", "Sec-WebSocket-Key",
+  "Sec-WebSocket-Protocol", "Sec-WebSocket-Version", "Server-Timing", "Service-Worker", "Service-Worker-Allowed",
+  "Service-Worker-Navigation-Preload", "Set-Cookie", "Set-Cookie2", "SourceMap", "Strict-Transport-Security", "TE",
+  "Timing-Allow-Origin", "Trailer", "Transfer-Encoding", "Upgrade", "Upgrade-Insecure-Requests", "User-Agent", "Vary", "Via",
+  "X-Content-Type-Options", "X-DNS-Prefetch-Control", "X-Frame-Options", "X-SourceMap", "X-Temp-Tablet", "X-XSS-Protection",
+].map((n) => [n.toLowerCase(), n])) : null;
+
+function checkHeaderName(n: string) {
+  if (!isHeaderName(n)) throw new $TypeError(bunSpelling ? "Invalid header name: '" + n + "'" : "Invalid header name: \"" + n + "\"");
+}
+
+// validateHeader: the name a token, the value without NUL, CR or LF (on the Bun host none above 255 either); Bun's error names
+// the header, never the value, which is often a credential (fetch_headers.test.js)
 function validateHeader(name: string, value: string) {
-  if (!headerNameRe.test(name)) throw new $TypeError("Invalid header name: \"" + name + "\"");
-  if (/[\0\r\n]/.test(value)) throw new $TypeError("Invalid header value for \"" + name + "\"");
+  checkHeaderName(name);
+  for (let i = 0; i < value.length; i++) {
+    const c = value.charCodeAt(i);
+    if (c === 0 || c === 10 || c === 13 || (bunSpelling && c > 255)) {
+      if (bunSpelling) throw new $TypeError("Header '" + (knownHeaderNames!.get(name.toLowerCase()) ?? name) + "' has invalid value");
+      throw new $TypeError("Invalid header value for \"" + name + "\"");
+    }
+  }
+}
+
+function argsRequired(method: string, n: number, given: number) {
+  if (given < n) throw new $TypeError("Failed to execute '" + method + "' on 'Headers': " + n + " argument" + (n === 1 ? "" : "s") + " required, but only " + given + " present.");
 }
 
 const headersSlot = new WeakMap<object, any>();
@@ -54,32 +117,80 @@ function headerListDelete(list: [string, string][], name: string) {
   for (let j = list.length - 1; j >= 0; j--) if (list[j][0].toLowerCase() === n) list.splice(j, 1);
 }
 
-// sortAndCombine: the header list sorted by lowercased name, values combined (set-cookie kept apart)
+function byCodeUnit(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+// sortAndCombine: the header list sorted by lowercased name, values combined (set-cookie kept apart, one entry a value; on the
+// Bun host after every other name, as Bun iterates them); one pass over the list, the names grouped
 function sortAndCombine(list: [string, string][]): [string, string][] {
-  const names = [...new Set(list.map(([k]) => k.toLowerCase()))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const groups = new Map<string, string[]>();
+  const cookies: string[] = [];
+  for (const [k, v] of list) {
+    const n = k.toLowerCase();
+    if (n === "set-cookie") {
+      cookies.push(v);
+      continue;
+    }
+    const g = groups.get(n);
+    if (g === undefined) groups.set(n, [v]);
+    else g.push(v);
+  }
+  const names = [...groups.keys()];
+  if (!bunSpelling && cookies.length > 0) names.push("set-cookie");
+  names.sort(byCodeUnit);
   const out: [string, string][] = [];
   for (const n of names) {
-    if (n === "set-cookie") {
-      for (const [k, v] of list) if (k.toLowerCase() === n) out.push([n, v]);
-    } else {
-      out.push([n, headerListGet(list, n) as string]);
-    }
+    if (n === "set-cookie") for (const v of cookies) out.push([n, v]);
+    else out.push([n, (groups.get(n) as string[]).join(", ")]);
   }
+  if (bunSpelling) for (const v of cookies) out.push(["set-cookie", v]);
   return out;
 }
 
+// a script's change to a Headers (append, set, delete) moves its version, which its iterators read (headersIterator)
+function headersChanged(h: any) {
+  h.version = (h.version || 0) + 1;
+}
+
+// tooLong (the Bun host's synthetic allocation limit, 05-blob.ts): what a joined value or a longer Set-Cookie list would allocate
+// past it refused as Bun refuses it
+function tooLong(): any {
+  return new $RangeError("Out of memory");
+}
+
 function headersAppend(h: any, name: any, value: any) {
-  const n = toByteString(name);
+  const n = headerName(name);
   const v = normalizeHeaderValue(value);
   validateHeader(n, v);
   if (h.guard === "immutable") throw new $TypeError("Headers are immutable");
+  const limit = allocationLimit();
+  if (limit !== Infinity) {
+    const ln = n.toLowerCase();
+    if (ln === "set-cookie") {
+      // the count after the last append kept while the list is unchanged since (else counted again)
+      let count = 1;
+      if (h.cookies !== undefined && h.cookies.list === h.list && h.cookies.length === h.list.length && h.cookies.version === h.version) count += h.cookies.count;
+      else for (const [k] of h.list) if (k.toLowerCase() === ln) count++;
+      if (count * 8 > limit) throw tooLong();
+      h.list.push([n, v]);
+      headersChanged(h);
+      h.cookies = { list: h.list, length: h.list.length, version: h.version, count };
+      return;
+    } else {
+      const joined = headerListGet(h.list, n);
+      if (joined !== null && joined.length + 2 + v.length > limit) throw tooLong();
+    }
+  }
   h.list.push([n, v]);
+  headersChanged(h);
 }
 
 function fillHeaders(h: any, init: any) {
   if (!isObject(init)) throw new $TypeError("Failed to construct 'Headers': The provided value is not of type '(record<ByteString, ByteString> or sequence<sequence<ByteString>>)'.");
   if (headersSlot.has(init)) {
     for (const [k, v] of headersSlot.get(init).list) h.list.push([k, v]);
+    headersChanged(h);
     return;
   }
   const it = init[$Symbol.iterator];
@@ -108,6 +219,71 @@ function newHeaders(list: [string, string][], guard: string): any {
   return o;
 }
 
+// headersDropNative: a name the host removes from a Headers it takes (Bun's server drops a response's Content-Length, which it
+// frames itself): not a script's change, so an iterator not moved since by a script's goes on from the name it stood on
+function headersDropNative(o: any, name: string) {
+  const h = headersSlot.get(o);
+  if (!h || headerListGet(h.list, name) === null) return;
+  headerListDelete(h.list, name);
+  h.native = (h.native || 0) + 1;
+}
+
+// headersIterator (the Bun host's): an iterator over the current sorted list by index, as WebIDL's; done once, it stays done;
+// a name the host removed (headersDropNative) since its last step, with no change by script in between, leaves it on the
+// first name after the one it stood on (Bun's headers.test.ts, "a name that native code removes")
+function headersIterator(self: any, kind: string): any {
+  const h = headersOf(self);
+  const it = pairIterator(self, h, kind, "Headers Iterator");
+  const st = pairIterSlot.get(it);
+  let done = false, last: string | undefined, version = h.version || 0, native = h.native || 0;
+  // the sorted list, made again only when the headers changed
+  let cached: any = null, cachedKey = "", cachedList: any = null;
+  st.listOf = () => {
+    if (done) return [];
+    const key = (h.version || 0) + "/" + (h.native || 0) + "/" + h.list.length;
+    if (cached === null || key !== cachedKey || cachedList !== h.list) {
+      cached = sortAndCombine(h.list);
+      cachedKey = key;
+      cachedList = h.list;
+    }
+    const list = cached;
+    if (last !== undefined && last !== "set-cookie" && version === (h.version || 0) && native !== (h.native || 0)) {
+      let i = 0;
+      while (i < list.length && list[i][0] !== "set-cookie" && byCodeUnit(list[i][0], last) <= 0) i++;
+      st.index = i;
+    }
+    version = h.version || 0;
+    native = h.native || 0;
+    if (st.index >= list.length) {
+      done = true;
+      return [];
+    }
+    last = list[st.index][0];
+    return list;
+  };
+  return it;
+}
+
+// headersJSON: the combined headers as an object (set-cookie an array); on the Bun host the names it knows first, then the
+// others, each in the order it was first given, as Bun's toJSON and Bun.inspect give them
+function headersJSON(h: any): any {
+  const out: any = {};
+  let pairs = sortAndCombine(h.list);
+  if (bunSpelling) {
+    const first = new Map<string, number>();
+    h.list.forEach(([k]: [string, string], i: number) => {
+      const n = k.toLowerCase();
+      if (!first.has(n)) first.set(n, i + (knownHeaderNames!.has(n) ? 0 : h.list.length));
+    });
+    pairs = pairs.slice().sort((a, b) => (first.get(a[0]) as number) - (first.get(b[0]) as number));
+  }
+  for (const [k, v] of pairs) {
+    if (k === "set-cookie") (out[k] ||= []).push(v);
+    else out[k] = v;
+  }
+  return out;
+}
+
 class Headers {
   constructor(init: any = undefined) {
     const h = { list: [] as [string, string][], guard: "none" };
@@ -115,63 +291,88 @@ class Headers {
     if (init !== undefined) fillHeaders(h, init);
   }
   append(name: any, value: any) {
-    if (arguments.length < 2) throw new $TypeError("Failed to execute 'append' on 'Headers': 2 arguments required, but only " + arguments.length + " present.");
+    argsRequired("append", 2, arguments.length);
     headersAppend(headersOf(this), name, value);
   }
   delete(name: any) {
+    argsRequired("delete", 1, arguments.length);
     const h = headersOf(this);
-    const n = toByteString(name);
-    if (!headerNameRe.test(n)) throw new $TypeError("Invalid header name: \"" + n + "\"");
+    const n = headerName(name);
+    checkHeaderName(n);
     if (h.guard === "immutable") throw new $TypeError("Headers are immutable");
     headerListDelete(h.list, n);
+    headersChanged(h);
   }
   get(name: any) {
+    argsRequired("get", 1, arguments.length);
     const h = headersOf(this);
-    const n = toByteString(name);
-    if (!headerNameRe.test(n)) throw new $TypeError("Invalid header name: \"" + n + "\"");
-    return headerListGet(h.list, n);
+    const n = headerName(name);
+    checkHeaderName(n);
+    const v = headerListGet(h.list, n);
+    if (v !== null && v.length > allocationLimit()) throw tooLong();
+    return v;
   }
   getSetCookie() {
     return headersOf(this).list.filter(([k]: [string, string]) => k.toLowerCase() === "set-cookie").map(([, v]: [string, string]) => v);
   }
   has(name: any) {
+    argsRequired("has", 1, arguments.length);
     const h = headersOf(this);
-    const n = toByteString(name);
-    if (!headerNameRe.test(n)) throw new $TypeError("Invalid header name: \"" + n + "\"");
+    const n = headerName(name);
+    checkHeaderName(n);
     return headerListGet(h.list, n) !== null;
   }
   set(name: any, value: any) {
-    if (arguments.length < 2) throw new $TypeError("Failed to execute 'set' on 'Headers': 2 arguments required, but only " + arguments.length + " present.");
+    argsRequired("set", 2, arguments.length);
     const h = headersOf(this);
-    const n = toByteString(name);
+    const n = headerName(name);
     const v = normalizeHeaderValue(value);
     validateHeader(n, v);
     if (h.guard === "immutable") throw new $TypeError("Headers are immutable");
     headerListSet(h.list, n, v);
+    headersChanged(h);
   }
+  // forEach: WebIDL's, the list read again at each step, so the callback's changes are seen; Bun refuses what it cannot call
+  // in Node's words
   forEach(callback: any, thisArg: any = undefined) {
     const h = headersOf(this);
-    if (typeof callback !== "function") throw new $TypeError("Failed to execute 'forEach' on 'Headers': parameter 1 is not of type 'Function'.");
-    const pairs = sortAndCombine(h.list);
-    for (const [k, v] of pairs) $apply(callback, thisArg, [v, k, this]);
+    if (typeof callback !== "function") {
+      if (bunSpelling) {
+        const shown = callback === undefined || callback === null ? String(callback) : typeof callback === "object" ? "an instance of " + (Object.getPrototypeOf(callback)?.constructor?.name || "Object") : "type " + typeof callback + " (" + String(callback) + ")";
+        const e: any = new $TypeError("The \"callback\" argument must be of type function. Received " + shown);
+        e.code = "ERR_INVALID_ARG_TYPE";
+        throw e;
+      }
+      throw new $TypeError("Failed to execute 'forEach' on 'Headers': parameter 1 is not of type 'Function'.");
+    }
+    // the sorted list made again only when the headers changed
+    let pairs = sortAndCombine(h.list), version = h.version, list = h.list, length = list.length;
+    for (let i = 0; ; i++) {
+      if (version !== h.version || list !== h.list || length !== h.list.length) {
+        pairs = sortAndCombine(h.list);
+        version = h.version;
+        list = h.list;
+        length = list.length;
+      }
+      if (i >= pairs.length) break;
+      $apply(callback, thisArg, [pairs[i][1], pairs[i][0], this]);
+    }
   }
   entries() {
+    if (bunSpelling) return headersIterator(this, "entries");
     return pairIterator(this, headersOf(this), "entries", "Headers Iterator", (r: any) => sortAndCombine(r.list));
   }
   keys() {
+    if (bunSpelling) return headersIterator(this, "keys");
     return pairIterator(this, headersOf(this), "keys", "Headers Iterator", (r: any) => sortAndCombine(r.list));
   }
   values() {
+    if (bunSpelling) return headersIterator(this, "values");
     return pairIterator(this, headersOf(this), "values", "Headers Iterator", (r: any) => sortAndCombine(r.list));
   }
   // Bun's and Node's extensions: toJSON (an object of the combined headers, set-cookie an array) and count
   toJSON() {
-    const out: any = {};
-    for (const [k, v] of sortAndCombine(headersOf(this).list)) {
-      if (k === "set-cookie") (out[k] ||= []).push(v);
-      else out[k] = v;
-    }
-    return out;
+    return headersJSON(headersOf(this));
   }
   get count() {
     return sortAndCombine(headersOf(this).list).length;
@@ -229,7 +430,10 @@ function extractBody(init: any, keepalive = false): [any, string | null] {
   if (typeof init === "string") return [bodyFromBytes(utf8Encode(init.toWellFormed())), textPlainType];
   if (isBlob(init)) {
     const b = blobOf(init);
-    return [bodyFromBytes(b.bytes), b.type === "" ? null : b.type];
+    // a host's file-backed Blob (Bun.file) marks the body as a file's (a server's static route makes it no ETag)
+    const body = bodyFromBytes(b.bytes);
+    if (b.file) body.file = true;
+    return [body, b.type === "" ? null : b.type];
   }
   if (isBufferSource(init)) return [bodyFromBytes(bytesCopy(init)), null];
   if (isObject(init) && formDataSlot.has(init)) {
@@ -276,7 +480,11 @@ function consumeBody(b: any, what: string): any {
 
 function cloneBody(b: any): any {
   if (b === null) return null;
-  if (b.stream === null) return bodyFromBytes(b.bytes);
+  if (b.stream === null) {
+    const c = bodyFromBytes(b.bytes);
+    if (b.file) c.file = true;
+    return c;
+  }
   const [s1, s2] = readableStreamTee(b.stream, true);
   b.stream = s1;
   return bodyFromStream(s2);
@@ -375,7 +583,11 @@ function bodyMixin(C: any, name: string, slot: WeakMap<object, any>) {
   const consume = (self: any, what: string, f: (bytes: Uint8Array, r: any) => any) => {
     const r = slot.get(self);
     if (!r) return rejectedWith(new $TypeError("Illegal invocation: not a " + name));
-    return then(consumeBody(r.body, what), (bytes: Uint8Array) => f(bytes, r));
+    return then(consumeBody(r.body, what), (bytes: Uint8Array) => {
+      const over = overLimit(bytes.length, what);
+      if (over !== undefined) throw over;
+      return f(bytes, r);
+    });
   };
   const methods: Record<string, any> = {
     arrayBuffer() {
@@ -453,6 +665,13 @@ function indexOfBytes(h: Uint8Array, n: Uint8Array, from: number): number {
   return -1;
 }
 
+// formDataError: a body that is no form's, a TypeError (Bun's code ERR_FORMDATA_PARSE_ERROR on it)
+function formDataError(msg: string): any {
+  const e: any = new $TypeError(msg);
+  if (bunSpelling) e.code = "ERR_FORMDATA_PARSE_ERROR";
+  return e;
+}
+
 function parseFormData(b: Uint8Array, type: string | null): any {
   const essence = mimeEssence(type);
   const fd = new FormData();
@@ -461,23 +680,23 @@ function parseFormData(b: Uint8Array, type: string | null): any {
     for (const [k, v] of formURLEncodedParse(utf8Decode(b))) list.push([k, v]);
     return fd;
   }
-  if (essence !== "multipart/form-data") throw new $TypeError("Failed to parse body as FormData.");
+  if (essence !== "multipart/form-data") throw formDataError("Failed to parse body as FormData.");
   const m = /;\s*boundary=("([^"]*)"|[^;]*)/i.exec(type as string);
-  if (!m) throw new $TypeError("Failed to parse body as FormData: no boundary");
+  if (!m) throw formDataError("Failed to parse body as FormData: no boundary");
   const boundary = utf8Encode("--" + (m[2] !== undefined ? m[2] : m[1].trim()));
   let pos = indexOfBytes(b, boundary, 0);
-  if (pos < 0) throw new $TypeError("Failed to parse body as FormData.");
+  if (pos < 0) throw formDataError("Failed to parse body as FormData.");
   const crlf2 = new $Uint8Array([13, 10, 13, 10]);
   for (;;) {
     pos += boundary.length;
     if (b[pos] === 45 && b[pos + 1] === 45) break;
     if (b[pos] === 13 && b[pos + 1] === 10) pos += 2;
-    else throw new $TypeError("Failed to parse body as FormData.");
+    else throw formDataError("Failed to parse body as FormData.");
     const he = indexOfBytes(b, crlf2, pos);
-    if (he < 0) throw new $TypeError("Failed to parse body as FormData.");
+    if (he < 0) throw formDataError("Failed to parse body as FormData.");
     const head = utf8Decode(b.subarray(pos, he));
     const next = indexOfBytes(b, concatBytes([new $Uint8Array([13, 10]), boundary]), he + 4);
-    if (next < 0) throw new $TypeError("Failed to parse body as FormData.");
+    if (next < 0) throw formDataError("Failed to parse body as FormData.");
     const content = b.slice(he + 4, next);
     let name: string | null = null, filename: string | null = null, ctype = "";
     for (const line of head.split("\r\n")) {
@@ -493,7 +712,7 @@ function parseFormData(b: Uint8Array, type: string | null): any {
         ctype = v;
       }
     }
-    if (name === null) throw new $TypeError("Failed to parse body as FormData: a part has no name");
+    if (name === null) throw formDataError("Failed to parse body as FormData: a part has no name");
     const unescape = (s: string) => s.replace(/%0A/gi, "\n").replace(/%0D/gi, "\r").replace(/%22/g, "\"");
     if (filename !== null) list.push([unescape(name), newFile(content, unescape(filename), normalizeBlobType(ctype), Date.now())]);
     else list.push([unescape(name), utf8Decode(content)]);
@@ -632,7 +851,9 @@ function initializeResponse(r: any, init: any, body: [any, string | null] | null
   r.statusText = statusText;
   if (init.headers !== undefined) fillHeaders(r.headers, init.headers);
   if (body !== null) {
-    if (nullBodyStatus.includes(status)) throw new $TypeError("Response with null body status cannot have body");
+    // Bun takes a body with a null body status (204, 205, 304), which its server never writes (serve.test.ts's "does not write
+    // body bytes for null body statuses"); the standard refuses it
+    if (nullBodyStatus.includes(status) && !bunSpelling) throw new $TypeError("Response with null body status cannot have body");
     r.body = body[0];
     if (body[1] !== null && headerListGet(r.headers.list, "content-type") === null) r.headers.list.push(["content-type", body[1]]);
   }
@@ -973,7 +1194,7 @@ const fetchSeam = {
     const b = r.body;
     const used = bodyUsed(b);
     if (b !== null && b.stream === null && !used) b.used = true;
-    return { status: r.status, statusText: r.statusText, headers: r.headers.list.map((x: any) => x.slice()), body: b === null ? null : b.stream === null ? b.bytes : b.stream.obj, used };
+    return { status: r.status, statusText: r.statusText, headers: r.headers.list.map((x: any) => x.slice()), body: b === null ? null : b.stream === null ? b.bytes : b.stream.obj, used, file: b !== null && !!b.file };
   },
   // a stream a destination takes whole (Bun's direct ReadableStream: its pull called once, directWhole); any other unchanged
   direct(stream: any) {
@@ -982,6 +1203,12 @@ const fetchSeam = {
   // a Headers' list as stored: [name, value] pairs, names as given
   headerList(h: any) {
     return headersOf(h).list.map((x: any) => x.slice());
+  },
+  // a name a server drops from a response it takes (Bun's Content-Length, which the server frames itself), as no script's change
+  // (headersDropNative: the response's Headers' iterators stay on their names)
+  dropHeader(res: any, name: string) {
+    const r = responseSlot.get(res);
+    if (r) headersDropNative(r.headersObj, name);
   },
   // a response a server's own fetch answered (Bun's server.fetch): its URL the request's when it has none
   setURL(res: any, url: string) {
