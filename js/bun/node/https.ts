@@ -88,7 +88,7 @@ export function Server(this: any, options?: any, listener?: any): any {
   this.requestTimeout = 300000;
   this.maxHeadersCount = null;
   this.maxRequestsPerSocket = 0;
-  this._conns = new Set<any>();
+  this._httpConns = new Set<any>();
   this._options = options;
   if (listener) this.on("request", listener);
   this.on("secureConnection", (s: any) => H.serveConnection(this, s));

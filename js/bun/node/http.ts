@@ -523,7 +523,7 @@ export function Server(this: any, options?: any, listener?: any): any {
   this.requestTimeout = 300000;
   this.maxHeadersCount = null;
   this.maxRequestsPerSocket = 0;
-  this._conns = new Set<any>();
+  this._httpConns = new Set<any>();
   this._options = options;
   if (listener) this.on("request", listener);
   this.on("connection", (s: any) => serveConnection(this, s));
@@ -536,10 +536,10 @@ Server.prototype.setTimeout = function (this: any, ms: number, cb?: any) {
   return this;
 };
 Server.prototype.closeAllConnections = function (this: any) {
-  for (const c of this._conns) c.socket.destroy();
+  for (const c of this._httpConns) c.socket.destroy();
 };
 Server.prototype.closeIdleConnections = function (this: any) {
-  for (const c of this._conns) if (c.idle) c.socket.destroy();
+  for (const c of this._httpConns) if (c.idle) c.socket.destroy();
 };
 const netClose = (net.Server as any).prototype.close;
 Server.prototype.close = function (this: any, cb?: any) {
@@ -554,7 +554,7 @@ export function createServer(options?: any, listener?: any): any {
 
 function serveConnection(server: any, socket: any): void {
   const conn: any = { socket, idle: true, buf: Buffer.alloc(0), body: null, req: null, res: null, upgraded: false, closed: false };
-  server._conns.add(conn);
+  server._httpConns.add(conn);
   socket.setNoDelay?.(true);
   if (server.timeout) socket.setTimeout(server.timeout, () => {
     if (!server.emit("timeout", socket)) socket.destroy();
@@ -626,7 +626,7 @@ function serveConnection(server: any, socket: any): void {
           socket.removeListener("data", onData);
           const rest = conn.buf;
           conn.buf = Buffer.alloc(0);
-          server._conns.delete(conn);
+          server._httpConns.delete(conn);
           server.emit(ev, req, socket, rest);
           return;
         }
@@ -706,7 +706,7 @@ function serveConnection(server: any, socket: any): void {
     else socket.destroy();
   });
   socket.on("close", () => {
-    server._conns.delete(conn);
+    server._httpConns.delete(conn);
     if (conn.upgraded) return;
     const req = conn.req, res = conn.res;
     if (req && !req.complete) {

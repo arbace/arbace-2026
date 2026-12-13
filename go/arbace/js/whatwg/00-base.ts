@@ -225,35 +225,8 @@ function concatBytes(parts: Uint8Array[]): Uint8Array {
 
 // the UTF-8 encoder and decoder the classes share (the Encoding standard's)
 function utf8Encode(s: string): Uint8Array {
-  s = s.toWellFormed();
-  const out = new $Uint8Array(s.length * 3);
-  let o = 0;
-  for (let i = 0; i < s.length; i++) {
-    let c = s.charCodeAt(i);
-    if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
-      const d = s.charCodeAt(i + 1);
-      if (d >= 0xdc00 && d <= 0xdfff) {
-        c = 0x10000 + ((c - 0xd800) << 10) + (d - 0xdc00);
-        i++;
-      }
-    }
-    if (c < 0x80) {
-      out[o++] = c;
-    } else if (c < 0x800) {
-      out[o++] = 0xc0 | (c >> 6);
-      out[o++] = 0x80 | (c & 63);
-    } else if (c < 0x10000) {
-      out[o++] = 0xe0 | (c >> 12);
-      out[o++] = 0x80 | ((c >> 6) & 63);
-      out[o++] = 0x80 | (c & 63);
-    } else {
-      out[o++] = 0xf0 | (c >> 18);
-      out[o++] = 0x80 | ((c >> 12) & 63);
-      out[o++] = 0x80 | ((c >> 6) & 63);
-      out[o++] = 0x80 | (c & 63);
-    }
-  }
-  return out.slice(0, o);
+  // the host's encoder (TextEncoder's), its lone surrogates replaced first as a USVString's are
+  return host.encoding.encode(s.toWellFormed());
 }
 
 // utf8Decoder: the Encoding standard's UTF-8 decoder as a state; decode(bytes, flush) is the text (U+FFFD for errors,
