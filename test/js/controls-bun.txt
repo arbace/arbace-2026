@@ -623,3 +623,10 @@ _control/serve-lasts-target-slashes own/bun-serve-lasts statement want.out /p:%2
 _control/serve-lasts-stop-early own/bun-serve-lasts statement want.out resolved%20early%20false resolved%20early%20true
 _control/serve-lasts-upgrade-peer own/bun-serve-lasts statement want.out upgradeTLS%20tls:%20anonymous%20|%20arbace-sample upgradeTLS%20tls:%20anonymous%20|%20anonymous
 _check/serve-lasts-self own/bun-serve-lasts self
+# JS11.4 P (the owner's mode bits, the user's JSS94 (a); test/js/own/bun-mode-bits): mode-bits-off, the driver's fault that lets
+# the owner's bits never refuse (a sandbox that leaves them to a host running as root): the chmod 000 reads, writes, listings and
+# walks succeed: must fail
+_control/mode-bits-off own/bun-mode-bits fault mode-bits-off
+# mode-bits-ro-writable, /app mounted read-write: the read-only mount's EROFS lines succeed: must fail
+_control/mode-bits-ro-writable own/bun-mode-bits replace args /app=app:ro /app=app
+_check/mode-bits-self own/bun-mode-bits self
