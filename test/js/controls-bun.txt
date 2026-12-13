@@ -746,3 +746,14 @@ _control/qb1-reload-keeps own/bun-serve-routes statement want.out the%20function
 _control/qb1-status-102 own/bun-serve-routes statement want.out 102%20RangeError 102%20accepted
 _check/qb1-files-self own/bun-serve-files self
 _check/qb1-routes-self own/bun-serve-routes self
+# JS11.4 QC (test/js/own/bun-tls-names: the TLS client's name check, fetch's, checkServerIdentity's and X509Certificate#checkHost's,
+# both directions): qc-names-go, fetch's check as Go's VerifyHostname (as before: "*.test" covers foo.test, "a..b.test" matches, no
+# CN fallback, no partial wildcard); qc-names-any-byte, fetch's check over a host of any bytes ("*" covering "localhost/");
+# qc-csi-any-byte and qc-checkhost-span-any, checkServerIdentity's and checkHost's same loosening in the layer; qc-nul-accepted, the
+# statement that a NUL in serverName connects: each must fail.
+_control/qc-names-go own/bun-tls-names fault tls-names-go
+_control/qc-names-any-byte own/bun-tls-names fault tls-names-any-byte
+_control/qc-csi-any-byte own/bun-tls-names layer-replace node/tls.ts /^[A-Za-z0-9._-]*$/.test(ascii) /^/.test(ascii)
+_control/qc-checkhost-span-any own/bun-tls-names layer-replace internal/x509.ts /^[A-Za-z0-9-]*$/).test(span) /^/).test(span)
+_control/qc-nul-accepted own/bun-tls-names statement want.out nul%20"exact.test\u0000"%20"serverName"%20must%20not%20contain%20null%20bytes nul%20"exact.test\u0000"%20ok
+_check/qc-self own/bun-tls-names self

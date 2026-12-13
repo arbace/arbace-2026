@@ -106,6 +106,7 @@
 ["own/bun-test-synth" :pass ""]
 ["own/bun-text-pieces" :pass ""]
 ["own/bun-timer-release" :pass ""]
+["own/bun-tls-names" :pass ""]
 ["own/bun-toml" :pass ""]
 ["own/bun-tty-wrap" :pass ""]
 ["own/bun-uncaught" :pass ""]
