@@ -6,7 +6,7 @@ error: Cannot find package 'badjson' from '/app/entry.js'
 note: Unexpected end of file
    at /app/node_modules/badjson/package.json:1:29
 
-Bun v1.4.5 (Linux x64)
+Bun v1.4.5 (Linux ARCH)
 
 ResolveMessage MODULE_NOT_FOUND Cannot find module 'badjson'
 good 42

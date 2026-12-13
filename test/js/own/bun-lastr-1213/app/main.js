@@ -4,7 +4,8 @@ const bun = process.execPath;
 // 1. a package.json that does not parse is a note of the resolution that fails (the line, a caret, the note, its place)
 const child = Bun.spawnSync({ cmd: [bun, "/app/entry.js"], cwd: "/app", stdout: "pipe", stderr: "pipe" });
 console.log("child status", child.exitCode);
-console.log(child.stderr.toString());
+// the version note names the platform's own architecture (process.arch): stated as ARCH, so the statement holds on amd64 and arm64
+console.log(child.stderr.toString().replace(` (Linux ${process.arch})`, " (Linux ARCH)"));
 
 // 2. the same failure caught: a ResolveMessage whose message is Node's text, with the notes only in the report
 try {
