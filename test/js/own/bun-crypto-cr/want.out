@@ -1,0 +1,24 @@
+pss salt 0 deterministic true salt 32 random true
+pss verify salt 0 sig 0 true
+pss verify salt 0 sig 32 false
+pss verify salt 32 sig 0 false
+pss verify salt 32 sig 32 true
+pss verify salt 0 other data false
+pss verify salt 0 flipped false
+pss sign salt 4294967295 rejected OperationError
+pss sign salt 4294967294 rejected OperationError
+pss sign salt 2147483648 rejected OperationError
+pss sign salt 2147483647 rejected OperationError
+pss sign salt 95 rejected OperationError
+pss sign salt 94 signed
+pss verify salt 4294967295 rejected OperationError
+pss verify salt 2147483648 rejected OperationError
+pss verify salt 95 false
+pss verify salt 20 false
+node salt 0 equals web's true
+node verify salt 0 sig 0 true
+node verify salt 0 sig 32 false
+node verify auto sig 0 true
+node verify auto sig 32 true
+node verify default sig 32 true
+node verify digest sig 32 true

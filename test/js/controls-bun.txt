@@ -779,3 +779,9 @@ _control/qc-csi-any-byte own/bun-tls-names layer-replace node/tls.ts /^[A-Za-z0-
 _control/qc-checkhost-span-any own/bun-tls-names layer-replace internal/x509.ts /^[A-Za-z0-9-]*$/).test(span) /^/).test(span)
 _control/qc-nul-accepted own/bun-tls-names statement want.out nul%20"exact.test\u0000"%20"serverName"%20must%20not%20contain%20null%20bytes nul%20"exact.test\u0000"%20ok
 _check/qc-self own/bun-tls-names self
+# JS11.4 CR (RSA-PSS's salt lengths, test/js/own/bun-crypto-cr): crypto-cr-pss-zero-any, Web Cryptography's saltLength 0 verified
+# as "any salt" (the fault pss-salt-zero-any; a signature with a 32-byte salt verifies under 0); crypto-cr-node-pss-zero-any,
+# node:crypto's saltLength 0 likewise (the natives' -2).
+_control/crypto-cr-pss-zero-any own/bun-crypto-cr fault pss-salt-zero-any
+_control/crypto-cr-node-pss-zero-any own/bun-crypto-cr layer-replace node/crypto.ts ck.verify("RSA-PSS",%20s.h,%20hash,%20salt, ck.verify("RSA-PSS",%20s.h,%20hash,%20salt%20||%20-2,
+_check/crypto-cr-self own/bun-crypto-cr self

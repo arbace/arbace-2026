@@ -560,12 +560,20 @@ function overBufferLimit(): any {
   return domException("The output is larger than the buffer limit", "OperationError");
 }
 
+// checkSaltLength (JS11.4 CR): RSA-PSS's saltLength is an unsigned long, but one beyond an int's range is no salt length a key
+// can hold (Bun's: OpenSSL's setter takes an int, whose negative values would select a length); the natives check the rest
+// against the key, and take 0 as an empty salt (RFC 8017 §9.1), not "any length"
+function checkSaltLength(a: any) {
+  if (a.name === "RSA-PSS" && a.saltLength > 0x7fffffff) throw domException("The salt length does not fit the key", "OperationError");
+}
+
 function signNow(a: any, key: any, data: Uint8Array): ArrayBuffer {
   requireUsage(key, "sign", a.name);
   const s = keyOf(key);
   if (a.name === "HMAC") return native.hmac(s.algorithm.hash, s.material, data).buffer;
   if (s.type !== "private") throw domException("The key is not a private key", "InvalidAccessError");
   const hash = a.name === "ECDSA" ? a.hash : s.algorithm.hash || "";
+  checkSaltLength(a);
   return nativeResult(native.sign(a.name, s.material, hash, a.saltLength || 0, data)).buffer;
 }
 
@@ -581,7 +589,11 @@ function verifyNow(a: any, key: any, sig: Uint8Array, data: Uint8Array): boolean
   }
   if (s.type !== "public") throw domException("The key is not a public key", "InvalidAccessError");
   const hash = a.name === "ECDSA" ? a.hash : s.algorithm.hash || "";
-  return nativeResult(native.verify(a.name, s.material, hash, a.saltLength || 0, sig, data));
+  checkSaltLength(a);
+  // the deliberate fault pss-salt-zero-any (the driver's --fault, a control's): saltLength 0 verified as "any salt" (the natives'
+  // -2), the defect JS11.4 CR fixed
+  const salt = a.saltLength === 0 && faults.has("pss-salt-zero-any") ? -2 : a.saltLength || 0;
+  return nativeResult(native.verify(a.name, s.material, hash, salt, sig, data));
 }
 
 function deriveBitsNow(a: any, key: any, length: number | null, usage: string): Uint8Array {

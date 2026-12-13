@@ -1556,7 +1556,7 @@ function verifyWith(alg: any, data: Uint8Array, key: any, sig: Uint8Array): bool
   if (o.padding === constants.RSA_PKCS1_PSS_PADDING) {
     let salt = o.saltLength ?? constants.RSA_PSS_SALTLEN_AUTO;
     if (salt === constants.RSA_PSS_SALTLEN_DIGEST) salt = hashLen[hash];
-    else if (salt === constants.RSA_PSS_SALTLEN_AUTO) salt = 0;
+    // JS11.4 CR: the natives' -2 accepts any salt length (RSA_PSS_SALTLEN_AUTO); 0 is an empty salt, as Node's saltLength 0 is
     return native(() => ck.verify("RSA-PSS", s.h, hash, salt, sig, data));
   }
   return native(() => ck.verify("RSASSA-PKCS1-v1_5", s.h, hash, 0, sig, data));
