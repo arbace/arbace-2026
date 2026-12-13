@@ -38,6 +38,27 @@ function overLimit(n: number, what: string): any {
   return undefined;
 }
 
+// bunBlobText: a Blob's text as Bun's Blob.text() gives it (the Bun host's alone, JS11.4s): a UTF-16LE byte order mark (FF FE)
+// makes the rest UTF-16LE code units, a trailing odd byte dropped, each unit as it is; else UTF-8 with its mark dropped, by the
+// host's decoder (the Encoding standard's, encoding.go's); the deliberate fault blob-text-utf8-only: no UTF-16LE
+const $Uint16Array = Uint16Array;
+let bunUtf8: any;
+function bunBlobText(b: Uint8Array): string {
+  if (b.length >= 2 && b[0] === 0xff && b[1] === 0xfe && !faults.has("blob-text-utf8-only")) {
+    let out = "";
+    const n = (b.length - 2) & ~1;
+    for (let i = 0; i < n; i += 16384) {
+      const units = new $Uint16Array(Math.min(8192, (n - i) >> 1));
+      for (let j = 0; j < units.length; j++) units[j] = b[2 + i + 2 * j] | (b[3 + i + 2 * j] << 8);
+      out += $String.fromCharCode.apply(null, units);
+    }
+    return out;
+  }
+  if (b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) b = b.subarray(3);
+  if (bunUtf8 === undefined) bunUtf8 = host.encoding.decoder("utf-8", false, false);
+  return bunUtf8(viewBuffer(b), viewByteOffset(b), viewByteLength(b), true, true);
+}
+
 function blobOf(o: any): any {
   const b = blobSlot.get(o);
   if (!b) illegal("Blob");
@@ -69,15 +90,21 @@ function blobPartsBytes(parts: any, endings: string): Uint8Array {
     throw new $TypeError("Failed to construct 'Blob': The provided value cannot be converted to a sequence.");
   }
   const out: Uint8Array[] = [];
+  // each part's bytes defined on the list, not set (JS11.4s): an indexed accessor a script put on Array.prototype is not
+  // called for the list's own elements (Bun's blob-array-fast-path.test.ts; the deliberate fault blob-parts-set sets them)
+  const add = (b: Uint8Array) => {
+    if (faults.has("blob-parts-set")) out.push(b);
+    else $defineProperty(out, out.length, { value: b, writable: true, enumerable: true, configurable: true });
+  };
   for (const p of parts) {
     // Bun's host skips an undefined part (a hole of a sparse array; JS11.4o), where the standard writes "undefined"
     if (p === undefined && host.bun) continue;
-    if (isBufferSource(p)) out.push(bytesCopy(p));
-    else if (isBlob(p)) out.push(blobBytes(p));
+    if (isBufferSource(p)) add(bytesCopy(p));
+    else if (isBlob(p)) add(blobBytes(p));
     else {
       let s = toUSVString(p);
       if (endings === "native") s = s.replace(/\r\n|\r|\n/g, "\n");
-      out.push(utf8Encode(s));
+      add(utf8Encode(s));
     }
   }
   return concatBytes(out);
@@ -91,9 +118,10 @@ function newBlob(bytes: Uint8Array, type: string): any {
 
 function cloneBlob(v: any): any {
   const b = blobOf(v);
-  // a host's file-backed Blob (Bun.file, its slices) clones as a Blob of its bytes as they are now (JS11.4o)
+  // a host's file-backed Blob (Bun.file, its slices) clones as a Blob of its bytes as they are now (JS11.4o), Bun's name kept
+  // (JS11.4s: a Bun.file's its path, the record's bunName)
   const out = Object.create(b.file ? (b.name !== undefined ? File.prototype : Blob.prototype) : Object.getPrototypeOf(v));
-  blobSlot.set(out, { bytes: b.bytes, type: b.type, name: b.name, lastModified: b.lastModified });
+  blobSlot.set(out, { bytes: b.bytes, type: b.type, name: b.name, lastModified: b.lastModified, bunName: b.bunName });
   return out;
 }
 
@@ -141,7 +169,7 @@ class Blob {
     if (!b) return rejectedWith(new $TypeError("Illegal invocation: not a Blob"));
     const over = overLimit(b.bytes.length, "text");
     if (over !== undefined) return rejectedWith(over);
-    return resolvedWith(utf8Decode(b.bytes));
+    return resolvedWith(host.bun ? bunBlobText(b.bytes) : utf8Decode(b.bytes));
   }
   arrayBuffer() {
     const b = blobSlot.get(this);
@@ -264,4 +292,7 @@ exported("$blob", {
   define(o: any, rec: any) { blobSlot.set(o, rec); },
   bytes(b: any) { return blobBytes(b); },
   record(b: any) { return isObject(b) ? blobSlot.get(b) : undefined; },
+  // clone(B): B as structured clone makes it (JS11.4s: the Bun host's structuredClone, its prelude's, asks it for a Blob;
+  // the deliberate fault blob-clone-plain: a plain object)
+  clone(b: any) { return faults.has("blob-clone-plain") ? {} : cloneBlob(b); },
 });
