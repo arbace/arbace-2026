@@ -5137,11 +5137,11 @@ type, 2,300 names); Bun.connect's socket pause()/resume() (compression's stalled
 row :sandbox (JSS83 (a): no /proc), the four slice().type rows :bun-bug (JSS84 (a): the File API gives the empty type when
 contentType is omitted, as Node does), the ten deep chains :speed (pending the ruling on speed).
 
-**As built: JS11.4t** (queue 663, 2026-12-13; js114t-1213 at 12e4b28f6 (dd378a408 and its record), main's slice T2, from slice
-C1's aaa0e675c). The pending rows of crypto.test.ts, crypto.key-objects.test.ts and web-crypto.test.ts. The console (prelude.ae's
-arrayLayout): an array's closing "]" goes on a line of its own only when the array broke (a comma past 80, a multi-line item, more
-than ten items or an object first), not when its last item alone runs past 80; Bun's crypto.test.ts states `[ 1, "<128 hex
-digits>" ]` on one line, and no Bun test states the other layout. node:crypto's EC keys on P-224 (secp224r1):
+**As built: JS11.4t** (queue 663, 2026-12-13; js114t-1213 at 12e4b28f6 (dd378a408 and its record), the VM's slice, from main's
+slice C1's aaa0e675c). The pending rows of crypto.test.ts, crypto.key-objects.test.ts and web-crypto.test.ts. The console
+(prelude.ae's arrayLayout): an array's closing "]" goes on a line of its own only when the array broke (a comma past 80, a
+multi-line item, more than ten items or an object first), not when its last item alone runs past 80; Bun's crypto.test.ts states
+`[ 1, "<128 hex digits>" ]` on one line, and no Bun test states the other layout. node:crypto's EC keys on P-224 (secp224r1):
 generateKeyPair(Sync) makes them (the natives' generate takes P-224 for ECDSA; Web Crypto's generateKey still asks only P-256,
 P-384 and P-521), asymmetricKeyDetails names secp224r1, spki and pkcs8 export and read back (importAny tries P-224 last), ECDSA
 signs in DER and ieee-p1363 (28-byte halves), and a JWK export is refused as Node refuses it, ERR_CRYPTO_JWK_UNSUPPORTED_CURVE
