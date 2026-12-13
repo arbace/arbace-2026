@@ -2744,6 +2744,11 @@ function runMatcher(name, fn, ctx, received, args, customMessage) {
       let m = typeof r.message === "function" ? r.message() : r.message;
       if (m === undefined) m = "No message was specified for this matcher.";
       if (customMessage !== undefined) m = String(customMessage);
+      // a message that cannot be allocated under the synthetic allocation limit (bun:internal-for-testing's
+      // setSyntheticAllocationLimitForTesting, the global's symbol; the string's own bytes and its 16-byte header at least the
+      // limit) is Bun's fallback, an Error (error-message-string-length-limit.test.ts)
+      const limit = globalThis[Symbol.for("arbace.syntheticAllocationLimit")];
+      if (typeof limit === "number" && m.length + 16 >= limit) throw new Error("The error message exceeds the maximum string length");
       throw new AssertionError(m);
     }
   };

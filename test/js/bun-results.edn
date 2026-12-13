@@ -88,6 +88,7 @@
 ["own/bun-sweepw" :pass ""]
 ["own/bun-test-colors" :pass ""]
 ["own/bun-test-diff" :pass ""]
+["own/bun-test-synth" :pass ""]
 ["own/bun-toml" :pass ""]
 ["own/bun-tty-wrap" :pass ""]
 ["own/bun-uncaught" :pass ""]

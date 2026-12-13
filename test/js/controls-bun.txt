@@ -537,3 +537,5 @@ _check/own-test-diff-self own/bun-test-diff self
 _control/test-pending-assert-passes	replace-text	pendingasserts.test.ts	expect(async () => { await wait(20); }).toThrow("never thrown");	expect(async () => { await wait(20); throw new Error("never thrown"); }).toThrow("never thrown");	pendingasserts.test.ts > an async function that does not throw fails its own test
 _control/test-pending-assert-count	replace-text	pendingasserts.test.ts	expect(ended).toBe(2);	expect(ended).toBe(3);	pendingasserts.test.ts > the next test is not blamed
 _check/test-pending-assert-self	self	pendingasserts.test.ts > an async function that does not throw fails its own test
+_control/own-test-synth-limit-ignored own/bun-test-synth replace app/main.ts setSyntheticAllocationLimitForTesting(1024%20*%201024); setSyntheticAllocationLimitForTesting(64%20*%201024%20*%201024);
+_check/own-test-synth-self own/bun-test-synth self
