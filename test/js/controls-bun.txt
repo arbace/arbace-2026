@@ -249,6 +249,12 @@ _check/sqlite-hooks-self own/bun-sqlite-hooks self
 # false). Must fail.
 _control/sqlite-transform-uncached own/bun-sqlite-rows sqlite-fault transform-uncached
 _check/sqlite-rows-self own/bun-sqlite-rows self
+# JS11.4 exit (bun:sqlite at the end of the process, test/js/own/bun-sqlite-exit): sqlite-exit-no-close, the end of the process
+# closing no connection (the WAL stays, the stepped INSERT is lost); sqlite-hook-no-exit, a hook's exception that no listener
+# took leaving the process running (the timer runs). Each must fail.
+_control/sqlite-exit-no-close own/bun-sqlite-exit sqlite-fault exit-no-close
+_control/sqlite-hook-no-exit own/bun-sqlite-exit sqlite-fault hook-no-exit
+_check/sqlite-exit-self own/bun-sqlite-exit self
 # JS11.4i (WebAssembly on the Bun host, test/js/own/bun-wasm): wasm-status-unchecked, the layer's source reader without the
 # Web API's status check (a 404 response compiled): must fail.
 _control/wasm-status-unchecked own/bun-wasm layer-replace internal/wasm.ts if%20(!response.ok)%20throw if%20(false)%20throw
@@ -445,6 +451,37 @@ _control/direct-keeps-source own/bun-blob-js114s fault direct-keeps-source
 _control/controller-closed-standard own/bun-blob-js114s fault controller-closed-standard
 _control/blob-url-scan own/bun-blob-js114s fault blob-url-scan
 _check/blob-js114s-self own/bun-blob-js114s self
+# JS11.4 slice C1 (own/bun-c1: node/fs, util, stream, crypto, io leftovers): closed-handle-libuv-text, a closed FileHandle's error in
+# libuv's text where Bun's "Bad file descriptor" is; dns-no-localhost, localhost not a loopback name; class-tag-dropped, a class's
+# toStringTag not shown; stream-whole-read, read() giving everything buffered; argon2-no-limit, the synthetic limit ignored;
+# io-error-sync-stack, an error of Bun.file rejected with its stack from the call; iskeyobject-false, KeyObject unknown to util.types;
+# iterator-no-preview, a Map or Set Iterator shown without its entries: each must fail.
+_control/c1-closed-handle-libuv-text own/bun-c1 layer-replace node/fs.ts new%20Error("Bad%20file%20descriptor") new%20Error("EBADF:%20bad%20file%20descriptor,%20"%20+%20sys)
+_control/c1-dns-no-localhost own/bun-c1 layer-replace node/dns.ts h%20===%20"localhost" h%20===%20"nolocalhost"
+_control/c1-class-tag-dropped own/bun-c1 layer-replace internal/inspect.ts if%20(ctag%20!==%20""%20&&%20cctor%20!==%20ctag) if%20(false)
+_control/c1-stream-whole-read own/bun-c1 layer-replace node/stream.ts if%20(state.length%20&&%20!state.decoder)%20return if%20(false)%20return
+_control/c1-argon2-no-limit own/bun-c1 layer-replace node/crypto.ts const%20failed%20=%20memory%20*%201024%20>%20limit%20||%20tagLength%20>%20limit; const%20failed%20=%20false;
+_control/c1-io-error-sync-stack own/bun-c1 layer-replace bun/io.ts (Error%20as%20any).captureStackTrace(e); void%20e;
+_control/c1-iskeyobject-false own/bun-c1 layer-replace node/util.ts typeof%20K%20===%20"function"%20&&%20v%20instanceof%20K false
+_control/c1-iterator-no-preview own/bun-c1 layer-replace internal/inspect.ts &&%20un.iterRemaining(o)%20!==%20undefined &&%20false
+_check/c1-self own/bun-c1 self
+# c1's Go-backed lines (node_fs.go, node_buffer.go; the driver's natives, no layer to mutate): the sample's own input changed, so that
+# its statement no longer holds: a copy of a regular file in place of a directory's (ENOTSUP), another text for the base64 decode;
+# each must fail.
+_control/c1-copyfile-not-a-directory own/bun-c1 replace app/main.ts fs.copyFileSync("/tmp/c1-dir",%20"/tmp/c1-dir-copy") fs.copyFileSync("/tmp/c1-target",%20"/tmp/c1-dir-copy")
+_control/c1-base64-other-text own/bun-c1 replace app/main.ts utf16%20\u{1F347}\u{1F348} utf16%20ab
+# JS11.4t (the console's array layout, node:crypto's P-224 keys, Web Crypto's ChaCha20-Poly1305, AES-CFB-8 and output limit,
+# test/js/own/bun-crypto-t): cryptot-p224-jwk-exported, a P-224 key's JWK export not refused (the layer's check gone);
+# cryptot-limit-unset, the sample's synthetic allocation limit never set (its outputs over the limit then pass); cryptot-chacha-
+# other-nonce, the RFC 8439 vector's nonce changed by one bit (its tag no longer the RFC's); cryptot-cfb8-other-key, the SP
+# 800-38A key changed by one bit; cryptot-array-broken, a third item that breaks the array (its "]" then on a line of its own):
+# each must fail.
+_control/cryptot-p224-jwk-exported own/bun-crypto-t layer-replace node/crypto.ts if%20(k.kind%20===%20"ECDSA"%20&&%20k.curve%20===%20"P-224")%20{ if%20(false)%20{
+_control/cryptot-limit-unset own/bun-crypto-t replace app/main.ts setSyntheticAllocationLimitForTesting(limit); void%20limit;
+_control/cryptot-chacha-other-nonce own/bun-crypto-t replace app/main.ts "070000004041424344454647" "070000004041424344454646"
+_control/cryptot-cfb8-other-key own/bun-crypto-t replace app/main.ts "2b7e151628aed2a6abf7158809cf4f3c" "2b7e151628aed2a6abf7158809cf4f3d"
+_control/cryptot-array-broken own/bun-crypto-t replace app/main.ts console.log([1,%20"d".repeat(128)]); console.log([1,%20"d".repeat(128),%202]);
+_check/cryptot-self own/bun-crypto-t self
 # JS11.4 H (test/js/own/bun-stackpos, JSC's frame positions as Bun prints them): stackpos-derived-as-builtin, the sample's
 # derived class Implicit made Error itself (its frame then at the callee, not the new keyword); stackpos-ts-call, the TypeScript
 # unit's new expression made a call (its frame then at the callee, not the closing parenthesis). Each must fail.

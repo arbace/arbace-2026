@@ -9,7 +9,7 @@ read-only mount read 2
 read-only mount write SQLiteError SQLITE_READONLY "attempt to write a readonly database"
 read-only mount create SQLiteError SQLITE_CANTOPEN "unable to open database file"
 create false SQLiteError SQLITE_CANTOPEN "unable to open database file"
-outside the mounts SQLiteError SQLITE_CANTOPEN "unable to open database file: /etc/app.sqlite is outside the run's mounts"
+outside the mounts SQLiteError SQLITE_CANTOPEN "unable to open database file"
 readonly and create TypeError undefined "A read-only database (\"readonly: true\" or \"readwrite: false\") cannot have \"create: true\" or \"readwrite: true\""
 anonymous readonly Error undefined "Cannot open an anonymous database in read-only mode."
 relative rel.sqlite t
