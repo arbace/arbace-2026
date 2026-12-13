@@ -710,10 +710,11 @@ _check/f2-self own/bun-fetch-f2 self
 # parked on the upload's backpressure, a graceful stop sparing a connection mid-request): f1-te-forwarded, the statement that a
 # string's caller Transfer-Encoding goes out beside its Content-Length; f1-count-ignored, a too-long stream body sent; f1-307-resent,
 # the 307 followed; f1-stop-closes, the mid-request connection closed by the stop; f1-plain-count, the sample's "+5" a count
-# (then sent): each must fail.
+# (then sent); f1-file-chunked, the 20 GB file body sent chunked: each must fail.
 _control/f1-te-forwarded own/bun-fetch-framing statement want.out [Content-Length:%205]%20"hello" [Transfer-Encoding:%20chunked;%20Content-Length:%205]%20"hello"
 _control/f1-count-ignored own/bun-fetch-framing statement want.out too%20long:%20Error%20ERR_HTTP_CONTENT_LENGTH_MISMATCH too%20long:%20OK
 _control/f1-307-resent own/bun-fetch-framing statement want.out 307:%20TypeError 307:%20OK
 _control/f1-stop-closes own/bun-fetch-framing statement want.out mid-request%20at%20stop:%20spared mid-request%20at%20stop:%20closed
 _control/f1-plain-count own/bun-fetch-framing replace app/main.ts "Content-Length":%20"+5" "Content-Length":%20"5"
+_control/f1-file-chunked own/bun-fetch-framing statement want.out file%20body:%20Content-Length:%2020000000000 file%20body:%20Transfer-Encoding:%20chunked
 _check/f1-self own/bun-fetch-framing self

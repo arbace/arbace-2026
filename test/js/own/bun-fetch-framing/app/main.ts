@@ -8,6 +8,7 @@
 // - a 307 with a stream body refuses as not replayable, a 303 follows with a bodyless GET;
 // - a reader of a locked stream is refused with Bun's ERR_INVALID_STATE;
 // - a direct stream's write parks while the upload's socket is backpressured;
+// - a file body past 16 MiB is read as it is sent, behind the file's size (never read whole);
 // - a graceful stop spares a connection whose next request's bytes have arrived, unread.
 import net from "node:net";
 
@@ -60,6 +61,29 @@ console.log("too short:", await post("", { "Content-Length": "50" }, stream()), 
 console.log("307:", await outcome(fetch(url + "307", { method: "POST", body: stream(), duplex: "half" } as any).catch(e => { throw Object.assign(e, { code: e.message }); })), (await wait(), last()));
 const r303 = await fetch(url + "303", { method: "POST", headers: { "Content-Length": "7" }, body: stream(), duplex: "half" } as any);
 console.log("303:", r303.status, r303.redirected, await r303.text(), (await wait(), last()), "|", (await wait(), last()));
+
+// a file body past memory's comfort is sent as it is read, behind the file's size (a sparse 20 GB file: never read whole)
+{
+  const { openSync, ftruncateSync, closeSync, mkdtempSync } = await import("node:fs");
+  const p = mkdtempSync("/tmp/f1-") + "/big.bin";
+  const fd = openSync(p, "w");
+  ftruncateSync(fd, 20_000_000_000);
+  closeSync(fd);
+  let head = "";
+  const got = Promise.withResolvers<string>();
+  const sink = net.createServer(sock => {
+    sock.on("error", () => {});
+    sock.on("data", d => { head += d.toString("latin1"); const i = head.indexOf("\r\n\r\n"); if (i >= 0) { got.resolve(head.slice(0, i)); sock.destroy(); } });
+  });
+  await new Promise<void>(r => sink.listen(0, "127.0.0.1", () => r()));
+  const ac = new AbortController();
+  const done = fetch(`http://127.0.0.1:${(sink.address() as any).port}/`, { method: "PUT", body: Bun.file(p), signal: ac.signal }).catch(e => e);
+  const h = await got.promise;
+  ac.abort();
+  await done;
+  console.log("file body:", h.split("\r\n").filter(l => /^(content-length|transfer-encoding):/i.test(l)).join("; "));
+  sink.close();
+}
 
 // a locked stream's reader
 {
