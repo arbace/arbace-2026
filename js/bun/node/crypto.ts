@@ -636,6 +636,18 @@ export class KeyObject {
   get type(): string {
     return this.#type;
   }
+  // toCryptoKey (JS11.4 CR; crypto.md's keyObject.toCryptoKey): the key as a Web Cryptography CryptoKey, imported by the WHATWG
+  // layer's SubtleCrypto checks (its $cryptoKey seam): a secret key's bytes as raw-secret, an asymmetric key's DER as spki or
+  // pkcs8. Node's webcrypto has no AES-CFB (Bun's subtle takes AES-CFB-8 as its own extension): refused as Node refuses it.
+  toCryptoKey(algorithm: any, extractable: any, keyUsages: any): any {
+    const seam = web.get("$cryptoKey");
+    if (seam === undefined) throw refused("KeyObject.prototype.toCryptoKey", "the Web Crypto API is JS10.6's")();
+    const name = typeof algorithm === "string" ? algorithm : algorithm !== null && typeof algorithm === "object" ? algorithm.name : undefined;
+    if (typeof name === "string" && name.toUpperCase().startsWith("AES-CFB")) throw new DOMException("Unrecognized algorithm name", "NotSupportedError");
+    if (this.#type === "secret") return seam.importKey("raw-secret", secretOf.get(this), algorithm, extractable, keyUsages);
+    const format = this.#type === "public" ? "spki" : "pkcs8";
+    return seam.importKey(format, (this as any).export({ format: "der", type: format }), algorithm, extractable, keyUsages);
+  }
   equals(other: any): boolean {
     if (!(other instanceof KeyObject)) throw argType("otherKeyObject", "an instance of KeyObject", other);
     if (other.type !== this.#type) return false;

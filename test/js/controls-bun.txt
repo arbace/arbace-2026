@@ -784,4 +784,11 @@ _check/qc-self own/bun-tls-names self
 # node:crypto's saltLength 0 likewise (the natives' -2).
 _control/crypto-cr-pss-zero-any own/bun-crypto-cr fault pss-salt-zero-any
 _control/crypto-cr-node-pss-zero-any own/bun-crypto-cr layer-replace node/crypto.ts ck.verify("RSA-PSS",%20s.h,%20hash,%20salt, ck.verify("RSA-PSS",%20s.h,%20hash,%20salt%20||%20-2,
+# crypto-cr-kw-jwk-no-pad, a JWK wrapped by AES-KW without its padding (RFC 3394 refuses 117 bytes); crypto-cr-kem-bits-order,
+# encapsulateBits' result enumerated ciphertext first; crypto-cr-clone-key-plain, structuredClone making a CryptoKey a plain
+# object; crypto-cr-tocryptokey-cfb8, toCryptoKey taking Bun's AES-CFB-8 extension that Node's webcrypto has not.
+_control/crypto-cr-kw-jwk-no-pad own/bun-crypto-cr fault kw-jwk-no-pad
+_control/crypto-cr-kem-bits-order own/bun-crypto-cr fault kem-bits-order
+_control/crypto-cr-clone-key-plain own/bun-crypto-cr fault clone-key-plain
+_control/crypto-cr-tocryptokey-cfb8 own/bun-crypto-cr layer-replace node/crypto.ts name.toUpperCase().startsWith("AES-CFB") name.toUpperCase().startsWith("AES-CFB-X")
 _check/crypto-cr-self own/bun-crypto-cr self
