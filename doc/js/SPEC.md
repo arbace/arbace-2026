@@ -5136,3 +5136,27 @@ type, 2,300 names); Bun.connect's socket pause()/resume() (compression's stalled
 1.8 to 2.8 GB each, alone); and the fd row, which reads /proc/self/fd. At the merge (bf5911de6) the leftovers were classed: the fd
 row :sandbox (JSS83 (a): no /proc), the four slice().type rows :bun-bug (JSS84 (a): the File API gives the empty type when
 contentType is omitted, as Node does), the ten deep chains :speed (pending the ruling on speed).
+
+**As built: JS11.4t** (queue 663, 2026-12-13; js114t-1213 at 12e4b28f6 (dd378a408 and its record), main's slice T2, from slice
+C1's aaa0e675c). The pending rows of crypto.test.ts, crypto.key-objects.test.ts and web-crypto.test.ts. The console (prelude.ae's
+arrayLayout): an array's closing "]" goes on a line of its own only when the array broke (a comma past 80, a multi-line item, more
+than ten items or an object first), not when its last item alone runs past 80; Bun's crypto.test.ts states `[ 1, "<128 hex
+digits>" ]` on one line, and no Bun test states the other layout. node:crypto's EC keys on P-224 (secp224r1):
+generateKeyPair(Sync) makes them (the natives' generate takes P-224 for ECDSA; Web Crypto's generateKey still asks only P-256,
+P-384 and P-521), asymmetricKeyDetails names secp224r1, spki and pkcs8 export and read back (importAny tries P-224 last), ECDSA
+signs in DER and ieee-p1363 (28-byte halves), and a JWK export is refused as Node refuses it, ERR_CRYPTO_JWK_UNSUPPORTED_CURVE
+"Unsupported JWK EC curve: secp224r1." (RFC 7518 names no such curve), the error passed to generateKeyPair's callback. Web Crypto
+(`10-crypto.ts`, `natives.ae`'s aesOp): ChaCha20-Poly1305 as the Modern Algorithms draft has it (a 256-bit key imported or
+exported as raw-secret or jwk, alg C20P, never raw; generateKey; a 12-byte iv, additionalData, tagLength 128 alone, a wrong tag an
+OperationError), written from RFC 8439 §2.3-§2.8 (the ChaCha20 block and Poly1305 over math/big; Go's std has no exported
+ChaCha20-Poly1305); AES-CFB-8, the Bun host's alone as Bun's Web Crypto has it (a 16-byte iv, JWK alg A<bits>CFB8), SP 800-38A
+§6.3 with s = 8 over crypto/aes; the format raw-secret for every secret key (raw kept beside it but for ChaCha20-Poly1305;
+deriveKey imports its bits as raw-secret); and the synthetic allocation limit (05-blob.ts's, set by bun:internal-for-testing): a
+ciphertext or plaintext, a wrapped key's bytes, a JWK's k past it fail with OperationError, as Bun's output buffer limit does. A
+JWK's base64url is the engine's Uint8Array.prototype.toBase64 (a byte at a time in script took 7 s for the test's 768 KiB keys and
+timed it out). Own case `own/bun-crypto-t` (RFC 8439 §2.8.2's AEAD vector, tag 1ae10b594f09e26a7e902ecbd0600691; SP 800-38A
+F.3.7's CFB8-AES128; P-224's SPKI header; the limit at 4 KiB), controls `cryptot-p224-jwk-exported`, `cryptot-limit-unset`,
+`cryptot-chacha-other-nonce`, `cryptot-cfb8-other-key` and `cryptot-array-broken` (each must fail) and `cryptot-self`. Rows at
+aaa0e675c → now: crypto.test.ts, crypto.key-objects.test.ts and web-crypto.test.ts 499 → 502 passing of 540, the 41 files of
+node/web/deno crypto, the console and util.inspect 1,359 → 1,362, none lost. Left: key-objects' worker.terminate() row (a
+Worker, parked) and crypto.test.ts's shake128 2^31 row (Bun.spawn's ipc, parked).
