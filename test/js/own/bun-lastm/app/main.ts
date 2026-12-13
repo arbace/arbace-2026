@@ -27,6 +27,43 @@ const hidden = {};
 Object.defineProperty(hidden, "Non\nenumerable\tkey", { value: true });
 say("hidden key", util.inspect(hidden, { showHidden: true }));
 
+// inspect.colors: Node's table and its non-enumerable aliases
+{
+  const colors = util.inspect.colors;
+  say("colors", [Object.keys(colors).includes("grey"), Object.keys(colors).includes("gray"), colors.grey === colors.gray,
+    JSON.stringify(colors.blackBright), JSON.stringify(colors.bgRedBright), JSON.stringify(colors.faint)].join(" "));
+}
+// inspect: null limits, the sorted option over entries, the "__proto__" key, an object whose chain holds no constructor
+say("maxStringLength null", util.inspect("a".repeat(200), { maxStringLength: null }).length);
+say("sorted with symbols", util.inspect(Object.assign([3, 2, 1], { b: 2, a: 1, [Symbol("s")]: true }), { sorted: true }));
+say("__proto__ key", util.inspect(JSON.parse('{"__proto__": {"a": 1}}')));
+{
+  const obj: any = { a: true };
+  Object.setPrototypeOf(obj, Object.setPrototypeOf(function () {}, null));
+  say("chain without constructor", util.inspect(obj));
+  const arr: any = [1, 2];
+  Object.setPrototypeOf(arr, Number.prototype);
+  say("array with another prototype", util.inspect(arr));
+}
+// a colored stack: node_modules underlined, a core module's frame and the working directory faint
+{
+  const err = new Error("e");
+  err.stack = "Error: e\n    at A.<anonymous> (/t/node_modules/foo/x.js:2:7)\n    at Module._compile (node:internal/modules/cjs/loader:827:30)";
+  say("colored stack", JSON.stringify(util.inspect(err, { colors: true })));
+}
+// a prototype's properties are faint when colored
+say("faint proto props", JSON.stringify(util.inspect({ __proto__: { abc: true } }, { showHidden: true, colors: true })));
+// node:trace_events
+{
+  const te = await import("node:trace_events");
+  const t = te.createTracing({ categories: ["fo", "ba"] });
+  say("tracing", util.inspect({ t }, { depth: 0 }) + " " + util.inspect({ t }, { depth: 1 }) + " " + te.getEnabledCategories());
+  t.enable();
+  say("tracing enabled", te.getEnabledCategories() + " " + t.enabled);
+  t.disable();
+  say("tracing disabled", te.getEnabledCategories() + " " + t.enabled);
+}
+
 // realpath
 const base = "/tmp/lastm-" + process.pid;
 for (const [k, v] of Object.entries({ file: "", y: "", "dir/y": "", "dir/sub/x": "", "a\\b": "" })) {

@@ -532,6 +532,19 @@ _control/lastm-realpath-native-lexical own/bun-lastm layer-replace node/fs.ts if
 _control/lastm-realpath-no-lstat own/bun-lastm layer-replace node/fs.ts throw%20asSyscall(e2,%20"lstat",%20prefix); throw%20asSyscall(e2,%20"realpath",%20prefix);
 _control/lastm-abort-signal-web-writable own/bun-lastm layer-replace node/stream.ts ||%20webWritableError(stream, ||%20false%20&&%20webWritableError(stream,
 _control/lastm-compress-no-abandon own/bun-lastm fault compress-no-abandon
+# lastm-colors-no-alias, inspect.colors without its grey alias; lastm-sorted-unsorted, the array's named entries left unsorted;
+# lastm-proto-key-bare, "__proto__" printed as a plain key; lastm-ctor-label-plain, an object with no constructor in its chain
+# named Object; lastm-stack-not-colored, a colored error's stack as it is; lastm-proto-props-not-faint, a prototype's properties
+# without the faint style; lastm-max-string-null-ignored, maxStringLength null cutting the text; lastm-tracing-not-enabled, enable()
+# leaving getEnabledCategories empty
+_control/lastm-colors-no-alias own/bun-lastm layer-replace internal/inspect.ts alias("gray",%20"grey"); void%200;
+_control/lastm-sorted-unsorted own/bun-lastm layer-replace internal/inspect.ts if%20(ctx.sorted)%20lines.sort( if%20(false)%20lines.sort(
+_control/lastm-proto-key-bare own/bun-lastm layer-replace internal/inspect.ts if%20(k%20===%20"__proto__")%20return if%20(false)%20return
+_control/lastm-ctor-label-plain own/bun-lastm layer-replace internal/inspect.ts const%20name%20=%20ctorLabel(ctx,%20o,%20depth); const%20name%20=%20ctorName(o);
+_control/lastm-stack-not-colored own/bun-lastm layer-replace internal/inspect.ts if%20(ctx.colors)%20base%20=%20colorStack if%20(false)%20base%20=%20colorStack
+_control/lastm-proto-props-not-faint own/bun-lastm layer-replace internal/inspect.ts out.push(ctx.colors%20? out.push(false%20?
+_control/lastm-max-string-null-ignored own/bun-lastm layer-replace internal/inspect.ts if%20(ctx.maxStringLength%20===%20null) if%20(false)
+_control/lastm-tracing-not-enabled own/bun-lastm layer-replace node/trace_events.ts enabledBy.set(this,%20this[kCategories]); void%200;
 _check/lastm-self own/bun-lastm self
 # JS11.4 H (test/js/own/bun-stackpos, JSC's frame positions as Bun prints them): stackpos-derived-as-builtin, the sample's
 # derived class Implicit made Error itself (its frame then at the callee, not the new keyword); stackpos-ts-call, the TypeScript

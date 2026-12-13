@@ -63,6 +63,17 @@ compact false:
   7
 ]
 hidden key: { ['Non\nenumerable\tkey']: true }
+colors: false true true [90,39] [101,49] [2,22]
+maxStringLength null: 202
+sorted with symbols: [ 3, 2, 1, Symbol(s): true, a: 1, b: 2 ]
+__proto__ key: { ['__proto__']: { a: 1 } }
+chain without constructor: Object <[Function (null prototype) (anonymous)]> { a: true }
+array with another prototype: Number { '0': 1, '1': 2 }
+colored stack: "Error: e\n    at A.<anonymous> (/t/node_modules/\u001b[4mfoo\u001b[24m/x.js:2:7)\n\u001b[90m    at Module._compile (node:internal/modules/cjs/loader:827:30)\u001b[39m"
+faint proto props: "{ \u001b[2mabc: \u001b[33mtrue\u001b[39m\u001b[22m }"
+tracing: { t: [Tracing] } { t: Tracing { enabled: false, categories: 'fo,ba' } } undefined
+tracing enabled: fo,ba true
+tracing disabled: undefined false
 realpath "a\\b": sync=/a\b native=/a\b promise=/a\b
 realpath "w\\d/../file": sync=/file native=ENOENT realpath promise=ENOENT realpath
 realpath "a\\..\\file": sync=ENOENT lstat native=ENOENT realpath promise=ENOENT realpath

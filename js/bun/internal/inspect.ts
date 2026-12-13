@@ -109,6 +109,7 @@ function isIdent(k: string): boolean {
 
 function keyText(ctx: any, k: any): string {
   if (typeof k === "symbol") return stylize(ctx, symText(k), "symbol");
+  if (k === "__proto__") return "['__proto__']";
   if (isIdent(k)) return k;
   return stylize(ctx, quote(k), "string");
 }
@@ -175,6 +176,23 @@ function ctorName(o: any): string | null {
     p = Object.getPrototypeOf(p);
   }
   return null;
+}
+
+// Node's getConstructorName beyond ctorName: an object with no constructor of its class in its chain is named by its kind and
+// what its prototype is, "Object <[Object: null prototype] {}>" (a prototype chain of objects of a kind, "Object <Foo>"; deeper
+// than the depth option, "Object <Complex prototype>"); null when the chain ends in null at once
+function ctorLabel(ctx: any, o: any, depth: number): string | null {
+  const name = ctorName(o);
+  if (name !== null) return name;
+  const firstProto = Object.getPrototypeOf(o);
+  if (firstProto === null) return null;
+  const res = typeof o === "function" ? "Function" : Array.isArray(o) ? "Array" : kindOf(o);
+  if (depth > ctx.depth) return res + " <Complex prototype>";
+  const protoConstr = ctorLabel(ctx, firstProto, depth + 1);
+  if (protoConstr === null) {
+    return res + " <" + inspect(firstProto, { colors: ctx.colors, showHidden: ctx.showHidden, breakLength: ctx.breakLength, compact: ctx.compact, customInspect: false, depth: -1 }) + ">";
+  }
+  return res + " <" + protoConstr + ">";
 }
 
 // Node's check that a function's source is a class: it starts with "class" and ends with "}", and what is before the first "{"
@@ -277,6 +295,57 @@ function errText(e: any, nullProto = false): string {
   return "[" + head + "]";
 }
 
+// Node's colored stack (formatError with colors): a frame of a core module grayed, a node_modules package underlined and the
+// working directory (and its file: URL form) grayed; the header and the extra properties as they are
+function colorStack(ctx: any, stack: string): string {
+  const at = stack.indexOf("\n    at");
+  if (at === -1) return stack;
+  let cwd: string | undefined;
+  try {
+    cwd = (globalThis as any).process.cwd();
+  } catch {}
+  const markNodeModules = (line: string): string => {
+    let temp = "";
+    let pos = 0;
+    const re = /[/\\]node_modules[/\\]([^/\\]+)/g;
+    for (let m = re.exec(line); m !== null; m = re.exec(line)) {
+      temp += line.slice(pos, m.index + 14);
+      temp += stylize(ctx, m[1], "module");
+      pos = m.index + m[0].length;
+    }
+    return pos !== 0 ? temp + line.slice(pos) : line;
+  };
+  const markCwd = (line: string, dir: string): string => {
+    let cwdStartPos = line.indexOf(dir);
+    if (cwdStartPos === -1) return line;
+    let cwdLength = dir.length;
+    if (line.slice(cwdStartPos - 7, cwdStartPos) === "file://") {
+      cwdLength += 7;
+      cwdStartPos -= 7;
+    }
+    const start = line[cwdStartPos - 1] === "(" ? cwdStartPos - 1 : cwdStartPos;
+    const end = start !== cwdStartPos && line.endsWith(")") ? -1 : line.length;
+    const endPos = cwdStartPos + cwdLength + 1;
+    let temp = line.slice(0, start) + stylize(ctx, line.slice(start, endPos), "undefined") + line.slice(endPos, end);
+    if (end === -1) temp += stylize(ctx, ")", "undefined");
+    return temp;
+  };
+  const out: string[] = [];
+  for (let line of stack.slice(at + 1).split("\n")) {
+    if (/^ {4}at (?:[^/\\(]+ \(|)node:(.+):\d+:\d+\)?$/.test(line)) {
+      out.push(stylize(ctx, line, "undefined"));
+      continue;
+    }
+    line = markNodeModules(line);
+    if (cwd !== undefined) {
+      const m = markCwd(line, cwd);
+      line = m !== line ? m : markCwd(line, "file://" + encodeURI(cwd));
+    }
+    out.push(line);
+  }
+  return stack.slice(0, at + 1) + out.join("\n");
+}
+
 // an error's own cause and errors, which are not enumerable and shown as [cause] and [errors] all the same
 function errorHidden(e: any): string[] {
   const out: string[] = [];
@@ -343,6 +412,9 @@ export function inspect(v: any, opts?: any): string {
   if (arguments.length > 2 && arguments[2] !== undefined) ctx.depth = arguments[2];
   if (arguments.length > 3 && arguments[3] !== undefined) ctx.colors = arguments[3];
   if (ctx.depth === null) ctx.depth = Infinity;
+  // null is no limit (Node's maxArrayLength and maxStringLength)
+  if (ctx.maxArrayLength === null) ctx.maxArrayLength = Infinity;
+  if (ctx.maxStringLength === null) ctx.maxStringLength = Infinity;
   ctx.seen = [];
   ctx.circular = new Map();
   ctx.indent = "";
@@ -380,9 +452,32 @@ function fmt(ctx: any, v: any, depth: number, top = false): string {
       isProto = v.constructor !== undefined && v.constructor !== null && v.constructor.prototype === v;
     } catch {}
     if (typeof f === "function" && f !== inspect && !isProto) {
-      const opts = Object.assign({}, ctx, { stylize: (s: string, k: string) => stylize(ctx, s, k) });
+      let opts = Object.assign({}, ctx, { stylize: (s: string, k: string) => stylize(ctx, s, k) });
       delete opts.seen;
       delete opts.circular;
+      let cross = false;
+      try {
+        cross = !(receiver instanceof Object);
+      } catch {}
+      if (cross) {
+        // an object of another realm gets none of this realm's objects (Node's getUserOptions): a null-prototype record of
+        // the plain options and a stylize that passes a string alone
+        const plain: any = { stylize: undefined, showHidden: ctx.showHidden, depth: ctx.depth, colors: ctx.colors, customInspect: ctx.customInspect,
+          showProxy: ctx.showProxy, maxArrayLength: ctx.maxArrayLength, maxStringLength: ctx.maxStringLength, breakLength: ctx.breakLength,
+          compact: ctx.compact, sorted: ctx.sorted, getters: ctx.getters, numericSeparator: ctx.numericSeparator };
+        Object.setPrototypeOf(plain, null);
+        for (const key of Object.keys(plain)) {
+          if ((typeof plain[key] === "object" || typeof plain[key] === "function") && plain[key] !== null) delete plain[key];
+        }
+        plain.stylize = Object.setPrototypeOf((value: any, flavour: string) => {
+          let stylized: any;
+          try {
+            stylized = `${stylize(ctx, value, flavour)}`;
+          } catch {}
+          return typeof stylized === "string" ? stylized : value;
+        }, null);
+        opts = plain;
+      }
       const r = f.call(receiver, ctx.depth - depth, opts, inspect);
       if (r !== v && r !== receiver) return typeof r === "string" ? r.split("\n").join("\n" + ctx.indent) : fmt(ctx, r, depth);
     }
@@ -406,14 +501,16 @@ function entriesOf(ctx: any, o: any, skip: (k: any) => boolean, depth: number, a
   const named = arrayLike ? un.nonIndexKeys(o) : undefined;
   if (named !== undefined) {
     const ks = (Array.isArray(o) && ctx.showHidden ? ["length"] : []).concat(named).filter((k) => !skip(k) && (ctx.showHidden || Object.prototype.propertyIsEnumerable.call(o, k)));
-    if (ctx.sorted) ks.sort(typeof ctx.sorted === "function" ? ctx.sorted : undefined);
-    return ks.map((k) => prop(ctx, o, k, depth, arrayLike));
+    // Node sorts the entries' text (a symbol key among them), the comparator gets two entries
+    const lines = ks.map((k) => prop(ctx, o, k, depth, arrayLike));
+    if (ctx.sorted) lines.sort(typeof ctx.sorted === "function" ? ctx.sorted : undefined);
+    return lines;
   }
   let keys: any[] = ctx.showHidden ? Reflect.ownKeys(o) : Object.keys(o).concat(Object.getOwnPropertySymbols(o).filter((s) => Object.prototype.propertyIsEnumerable.call(o, s)));
   keys = keys.filter((k) => !skip(k));
-  if (ctx.sorted) keys.sort(typeof ctx.sorted === "function" ? ctx.sorted : undefined);
   const out: string[] = [];
   for (const k of keys) out.push(prop(ctx, o, k, depth, arrayLike));
+  if (ctx.sorted) out.sort(typeof ctx.sorted === "function" ? ctx.sorted : undefined);
   return out;
 }
 
@@ -429,12 +526,14 @@ function prop(ctx: any, o: any, k: any, depth: number, arrayLike = false, desc?:
     if (ctx.getters && (ctx.getters === true || (ctx.getters === "get" && !d.set) || (ctx.getters === "set" && d.set))) {
       try {
         const tmp = d.get.call(receiver);
+        // Node's: the indentation is raised for the value and lowered after it, a throw in between (formatPrimitive's, on a
+        // function, SymbolPrototypeToString's) leaves it raised for the rest of the output
+        ctx.indent += "  ";
         if (tmp === null) val = stylize(ctx, "[" + label + ":", "special") + " " + stylize(ctx, "null", "null") + stylize(ctx, "]", "special");
-        else if (typeof tmp === "object") {
-          ctx.indent += "  ";
-          val = stylize(ctx, "[" + label + "]", "special") + " " + fmt(ctx, tmp, depth + 1);
-          ctx.indent = ctx.indent.slice(2);
-        } else val = stylize(ctx, "[" + label + ":", "special") + " " + prim(ctx, tmp) + stylize(ctx, "]", "special");
+        else if (typeof tmp === "object") val = stylize(ctx, "[" + label + "]", "special") + " " + fmt(ctx, tmp, depth + 1);
+        else if (typeof tmp === "function") throw new TypeError("Symbol.prototype.toString requires that |this| be a symbol or a symbol object"); // JSC's words
+        else val = stylize(ctx, "[" + label + ":", "special") + " " + prim(ctx, tmp) + stylize(ctx, "]", "special");
+        ctx.indent = ctx.indent.slice(2);
       } catch (e: any) {
         val = stylize(ctx, "[" + label + ":", "special") + " <Inspection threw (" + (e && e.message) + ")>" + stylize(ctx, "]", "special");
       }
@@ -492,7 +591,9 @@ function addProtoProps(ctx: any, main: any, obj: any, depth: number, out: string
       if (key === "constructor" || Object.prototype.hasOwnProperty.call(main, key) || (level !== 0 && keySet.has(key))) continue;
       const desc = Object.getOwnPropertyDescriptor(obj, key)!;
       if (typeof desc.value === "function") continue;
-      out.push(prop(ctx, obj, key, depth, false, desc, main));
+      const text = prop(ctx, obj, key, depth, false, desc, main);
+      // a property of a prototype is faint when colored
+      out.push(ctx.colors ? "\x1b[2m" + text + "\x1b[22m" : text);
     }
     ctx.seen.pop();
   } while (++level !== 3);
@@ -528,7 +629,7 @@ function isBare(o: any, skip: (k: any) => boolean, arrayLike: boolean): boolean 
 }
 
 function fmtObjectIn(ctx: any, o: any, depth: number): string {
-  const name = ctorName(o);
+  const name = ctorLabel(ctx, o, depth);
   const tag = kindOf(o);
   let prefix = "";
   let braces = ["{", "}"];
@@ -545,7 +646,7 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     if (typeof t === "string" && t !== "" && t !== (name ?? fallback) && !nullProto) n += " [" + t + "]";
     return n + " ";
   };
-  if (Array.isArray(o)) {
+  if (Array.isArray(o) && (nullProto || o instanceof Array)) {
     braces = ["[", "]"];
     if (name !== "Array" || nullProto) prefix = label("Array", o.length);
     arrayLike = true;
@@ -567,10 +668,11 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     if (shownKeys(o).length === 0) return base;
   } else if (isErr(o)) {
     base = errText(o, nullProto);
+    if (ctx.colors) base = colorStack(ctx, base);
     skip = (k) => k === "stack" || k === "message";
     const ks = shownKeys(o).filter((k) => !skip(k));
     if (ks.length === 0 && errorHidden(o).length === 0) return base;
-  } else if (o instanceof Map || tag === "Map") {
+  } else if (brandOf(o) === "Map") {
     prefix = label("Map", mapSizeGetter.call(o));
     if (depth > ctx.depth) {
       ctx.leaf = true;
@@ -583,7 +685,7 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
       ctx.indent = ctx.indent.slice(2);
     }
     ctx.seen.pop();
-  } else if (o instanceof Set || tag === "Set") {
+  } else if (brandOf(o) === "Set") {
     prefix = label("Set", setSizeGetter.call(o));
     if (depth > ctx.depth) {
       ctx.leaf = true;
@@ -734,6 +836,32 @@ function stripColors(s: string): string {
   return s.replace(/\u001b\[\d\d?m/g, "");
 }
 
+// Node's getStringWidth (its fallback without ICU): the columns a text takes, a wide code point two, a combining or control one none
+function isFullWidthCodePoint(code: number): boolean {
+  return code >= 0x1100 && (
+    code <= 0x115f || code === 0x2329 || code === 0x232a ||
+    (code >= 0x2e80 && code <= 0x3247 && code !== 0x303f) || (code >= 0x3250 && code <= 0x4dbf) ||
+    (code >= 0x4e00 && code <= 0xa4c6) || (code >= 0xa960 && code <= 0xa97c) || (code >= 0xac00 && code <= 0xd7a3) ||
+    (code >= 0xf900 && code <= 0xfaff) || (code >= 0xfe10 && code <= 0xfe19) || (code >= 0xfe30 && code <= 0xfe6b) ||
+    (code >= 0xff01 && code <= 0xff60) || (code >= 0xffe0 && code <= 0xffe6) || (code >= 0x1b000 && code <= 0x1b001) ||
+    (code >= 0x1f200 && code <= 0x1f251) || (code >= 0x1f300 && code <= 0x1f64f) || (code >= 0x20000 && code <= 0x3fffd));
+}
+function isZeroWidthCodePoint(code: number): boolean {
+  return code <= 0x1f || (code >= 0x7f && code <= 0x9f) || (code >= 0x300 && code <= 0x36f) || (code >= 0x200b && code <= 0x200f) ||
+    (code >= 0x20d0 && code <= 0x20ff) || (code >= 0xfe00 && code <= 0xfe0f) || (code >= 0xfe20 && code <= 0xfe2f) || (code >= 0xe0100 && code <= 0xe01ef);
+}
+function stringWidth(str: string, removeColors: boolean): number {
+  let width = 0;
+  if (removeColors) str = stripColors(str);
+  str = str.normalize("NFC");
+  for (const ch of str) {
+    const code = ch.codePointAt(0)!;
+    if (isFullWidthCodePoint(code)) width += 2;
+    else if (!isZeroWidthCodePoint(code)) width++;
+  }
+  return width;
+}
+
 // Node's groupArrayElements: the entries of an array of more than six are set in columns (numbers and bigints right-aligned)
 function groupArrayElements(ctx: any, output: string[], value: any): string[] {
   let totalLength = 0;
@@ -743,7 +871,7 @@ function groupArrayElements(ctx: any, output: string[], value: any): string[] {
   const separatorSpace = 2; // a space and the separator
   const dataLen: number[] = new Array(outputLength);
   for (let i = 0; i < outputLength; i++) {
-    const len = ctx.colors ? stripColors(output[i]).length : output[i].length;
+    const len = stringWidth(output[i], ctx.colors);
     dataLen[i] = len;
     totalLength += len + separatorSpace;
     if (maxLength < len) maxLength = len;
@@ -810,7 +938,7 @@ function reduce(ctx: any, start: string, items: string[], end: string, levels: n
       const ind = "\n" + ctx.indent + "  ";
       return start + ind + items.join("," + ind) + "\n" + ctx.indent + end;
     }
-    const total = items.reduce((n, s) => n + s.length, 0) + 2 * items.length + ctx.indent.length + start.length + 10;
+    const total = items.reduce((n, s) => n + (ctx.colors ? stripColors(s) : s).length, 0) + 2 * items.length + ctx.indent.length + start.length + 10;
     if (!items.some((s) => s.includes("\n")) && total <= ctx.breakLength && (compact === true || levels <= compact)) {
       return start + " " + items.join(", ") + " " + end;
     }
