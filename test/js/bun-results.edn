@@ -52,6 +52,7 @@
 ["own/bun-ext-order" :pass ""]
 ["own/bun-fetch-client" :pass ""]
 ["own/bun-fetch-lastk" :pass ""]
+["own/bun-fetch-lastk3" :pass ""]
 ["own/bun-fetch-leftd" :pass ""]
 ["own/bun-fetch-misc" :pass ""]
 ["own/bun-fetch-proxy" :pass ""]
