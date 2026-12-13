@@ -494,6 +494,16 @@ _control/cryptot-chacha-other-nonce own/bun-crypto-t replace app/main.ts "070000
 _control/cryptot-cfb8-other-key own/bun-crypto-t replace app/main.ts "2b7e151628aed2a6abf7158809cf4f3c" "2b7e151628aed2a6abf7158809cf4f3d"
 _control/cryptot-array-broken own/bun-crypto-t replace app/main.ts console.log([1,%20"d".repeat(128)]); console.log([1,%20"d".repeat(128),%202]);
 _check/cryptot-self own/bun-crypto-t self
+# JS11.4 D2 (Bun.serve's server half, Bun.listen and Bun.connect over TLS, node:http's writeHead; test/js/own/bun-serve-d2):
+# writehead-reason-replaces-headers, writeHead(code, undefined, headers) taking the undefined reason for the headers (the
+# Location lost) as before D2: must fail
+_control/writehead-reason-replaces-headers own/bun-serve-d2 layer-replace node/http.ts else%20headers%20??=%20msg; else%20headers%20=%20msg;
+# pipelined-writes-not-held, a pipelined response's writes sent at once instead of held until it is the first (its callbacks
+# then succeed): must fail
+_control/pipelined-writes-not-held own/bun-serve-d2 layer-replace node/http.ts if%20(conn.queue[0]%20===%20entry%20||%20socket.destroyed)%20return%20writeSock(b,%20cb); return%20writeSock(b,%20cb);
+# sink-client-not-paused, the stalled client's pause() left out (the response then runs to its end while "stalled"): must fail
+_control/sink-client-not-paused own/bun-serve-d2 replace app/main.ts s.pause();%20s.write( s.write(
+_check/serve-d2-self own/bun-serve-d2 self
 # JS11.4 H (test/js/own/bun-stackpos, JSC's frame positions as Bun prints them): stackpos-derived-as-builtin, the sample's
 # derived class Implicit made Error itself (its frame then at the callee, not the new keyword); stackpos-ts-call, the TypeScript
 # unit's new expression made a call (its frame then at the callee, not the closing parenthesis). Each must fail.

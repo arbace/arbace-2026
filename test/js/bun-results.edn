@@ -75,6 +75,7 @@
 ["own/bun-resolve" :pass ""]
 ["own/bun-runtime-leftovers" :pass ""]
 ["own/bun-sandbox" :pass ""]
+["own/bun-serve-d2" :pass ""]
 ["own/bun-serve-upload" :pass ""]
 ["own/bun-sqlite-exit" :pass ""]
 ["own/bun-sqlite-functions" :pass ""]

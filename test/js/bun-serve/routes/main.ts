@@ -55,6 +55,7 @@ const r = await fetch(new URL("/old", server.url), { redirect: "manual" });
 console.log("/old", r.status, r.headers.get("location"));
 const s = await fetch(new URL("/static", server.url));
 console.log("static header", s.headers.get("x-ready"), await s.text());
+// server.fetch reaches the fetch handler alone, the routes being the network's (Bun's doFetch, server_body.rs's on_fetch; JS11.4 D2)
 console.log("server.fetch", await (await server.fetch(new Request("http://example.invalid/api/users/7"))).text());
 server.reload({
   routes: { "/version": () => new Response("v2") },
