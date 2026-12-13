@@ -416,3 +416,13 @@ _check/upload-self own/bun-serve-upload self
 _control/decode-cursor-by-one own/bun-headers-serve layer-replace internal/for-testing.ts i%20+=%203; i%20+=%201;
 _control/empty-json-parsed own/bun-headers-serve layer-replace bun/io.ts if%20(s%20===%20"")%20throw if%20(s%20===%20"\0")%20throw
 _check/headers-serve-self own/bun-headers-serve self
+# JS11.4 leftover slice G (own/bun-leftover-g): leftg-warn-as-error, console.warn's Error printed as console.error prints one (a source
+# excerpt, no "warn:"); leftg-gc-writable, getsockname given a plain object, not the GC object that rejects the write; leftg-no-preconnect, the child
+# without --fetch-preconnect (no connection made); leftg-no-listener, the timeout signal's listener never added (nothing pins it:
+# its abort not seen); leftg-size-near-whole, a body of 8,100 bytes, not 8,026 (8.1 KB, not 8.0 KB). Each must fail.
+_control/leftg-warn-as-error own/bun-leftover-g replace app/main.ts console.warn(new%20Error("warned")); console.error(new%20Error("warned"));
+_control/leftg-gc-writable own/bun-leftover-g replace app/main.ts getsockname(struct) getsockname({})
+_control/leftg-no-preconnect own/bun-leftover-g replace app/main.ts `--fetch-preconnect=http://127.0.0.1:${listener.port}` "--silent"
+_control/leftg-no-listener own/bun-leftover-g replace app/main.ts .addEventListener("abort",%20()%20=>%20fired.push("listener")) .toString()
+_control/leftg-size-near-whole own/bun-leftover-g replace app/main.ts "x".repeat(8026) "x".repeat(8100)
+_check/leftg-self own/bun-leftover-g self
