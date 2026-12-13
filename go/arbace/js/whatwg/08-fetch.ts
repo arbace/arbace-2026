@@ -439,6 +439,12 @@ function bunIterable(init: any): any {
   };
 }
 
+// bunMimeType: Bun's table names a few types with their charset (MimeType.json, .html, .text, .css, .javascript), and a Blob made
+// from a response's Content-Type of one of them has it (client-fetch.test.ts); other types as they are
+function bunMimeType(t: string): string {
+  return bunSpelling && (t === "application/json" || t === "text/html" || t === "text/plain" || t === "text/css" || t === "text/javascript") ? t + ";charset=utf-8" : t;
+}
+
 // extractBody: BodyInit's body and its Content-Type (null: none)
 function extractBody(init: any, keepalive = false): [any, string | null] {
   if (typeof init === "string") return [bodyFromBytes(utf8Encode(init.toWellFormed())), textPlainType];
@@ -609,7 +615,7 @@ function bodyMixin(C: any, name: string, slot: WeakMap<object, any>) {
       return consume(this, "arrayBuffer", (b) => (b.byteOffset === 0 && b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer));
     },
     blob() {
-      return consume(this, "blob", (b, r) => newBlob(b, normalizeBlobType(headerListGet(r.headers.list, "content-type") || "")));
+      return consume(this, "blob", (b, r) => newBlob(b, bunMimeType(normalizeBlobType(headerListGet(r.headers.list, "content-type") || ""))));
     },
     bytes() {
       return consume(this, "bytes", (b) => b);
@@ -1073,19 +1079,31 @@ class Request {
     r.headers = headersSlot.get(r.headersObj);
     if (o.headers !== undefined) fillHeaders(r.headers, o.headers);
     else r.headers.list = req.headers;
-    const initBody = o.body;
+    let initBody = o.body;
+    // Bun accepts a Response (or a Request) as the init: its body is copied (teed), the source left readable (body-clone.test.ts)
+    let initCopy: any = null;
+    if (bunSpelling && isObject(o) && (responseSlot.has(o) || requestSlot.has(o))) {
+      const rec = responseSlot.has(o) ? responseOf(o) : requestOf(o);
+      initBody = undefined;
+      if (rec.body !== null) {
+        if (bodyUsed(rec.body) || (rec.body.stream && isReadableStreamLocked(rec.body.stream))) throw new $TypeError("Failed to construct 'Request': Cannot construct a Request with a Request object that has already been used.");
+        initCopy = cloneBody(rec.body);
+      }
+    }
     // Bun's Request takes a body on GET and HEAD, a Request of one object (JS11.4d) among them, and its fetch refuses one (the
     // serve glue, JS11.4f); the standard's refuses it here
     if (!bunSpelling && (initBody !== undefined && initBody !== null || inputBody !== null) && (req.method === "GET" || req.method === "HEAD")) {
       throw new $TypeError("Failed to construct 'Request': Request with GET/HEAD method cannot have body.");
     }
-    let body = inputBody;
+    let body = initCopy !== null ? initCopy : inputBody;
     if (initBody !== undefined && initBody !== null) {
       const [b, type] = extractBody(initBody, req.keepalive);
       body = b;
       if (type !== null && headerListGet(r.headers.list, "content-type") === null) r.headers.list.push(["content-type", type]);
     }
-    if (inputBody !== null && (initBody === undefined || initBody === null)) {
+    if (inputBody !== null && initCopy === null && (initBody === undefined || initBody === null)) {
+      // Bun's tee of a body whose stream is locked, undisturbed: "Invalid state: ReadableStream is locked" (body-clone.test.ts)
+      if (bunSpelling && inputBody.stream && !bodyUsed(inputBody) && isReadableStreamLocked(inputBody.stream)) throw new $TypeError("Invalid state: ReadableStream is locked");
       if (bodyUsed(inputBody) || (inputBody.stream && isReadableStreamLocked(inputBody.stream))) throw new $TypeError("Failed to construct 'Request': Cannot construct a Request with a Request object that has already been used.");
       // the input's body moves to the new request: the input is used; Bun's copies it, the input left readable (JS11.4k; Bun's
       // test/js/web/request/request.test.ts, "request can receive undefined signal")
@@ -1155,7 +1173,9 @@ function dataURLResponse(url: URLRecord): any {
     mime = mime.replace(/;[ ]*base64$/i, "");
   }
   if (mime.startsWith(";")) mime = "text/plain" + mime;
-  if (mime === "") mime = "text/plain;charset=US-ASCII";
+  if (mime === "") mime = bunSpelling ? "text/plain;charset=utf-8" : "text/plain;charset=US-ASCII";
+  // Bun's: a text type or application/json without a charset is utf-8 (fetch.test.ts, "fetch data urls")
+  else if (bunSpelling && /^(text\/[^;]*|application\/json)[ ]*$/i.test(mime)) mime = mime.replace(/[ ]+$/, "") + ";charset=utf-8";
   return makeResponse(200, "OK", [["content-type", mime]], bodyFromBytes(body), [serializeURL(url)]);
 }
 
