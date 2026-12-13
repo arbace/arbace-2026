@@ -549,3 +549,8 @@ _control/unix-ro-mount-writable own/bun-unix-u replace args /app=app:ro /app=app
 # unix-net-address-object, node:net's address() of a unix server an object, not its path: must fail
 _control/unix-net-address-object own/bun-unix-u layer-replace node/net.ts this._addr%20=%20p; this._addr%20=%20{%20address:%20p%20};
 _check/unix-u-self own/bun-unix-u self
+# JS11.4 H round 2 (test/js/own/bun-buildmessage, a module that does not parse loaded by running code: a BuildMessage in Bun's
+# parser's words with its note): buildmessage-parses, the second declaration renamed so that the module parses (no BuildMessage),
+# must fail.
+_control/buildmessage-parses own/bun-buildmessage replace app/bad.js const%20duplicated%20=%20456; const%20another%20=%20456;
+_check/buildmessage-self own/bun-buildmessage self
