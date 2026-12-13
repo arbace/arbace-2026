@@ -145,6 +145,10 @@ for (const [label, tail] of [["cut off", "X-T: partial\r\n"], ["too large", "X-L
   let n = 0;
   new Headers(new Proxy({}, { get() { n++; return function* () {}; } }) as any);
   console.log("@@iterator reads:", n);
+  // Blob.json() reads a UTF-16LE byte order mark as the rest in UTF-16LE (a trailing odd byte dropped)
+  const u16 = new Uint8Array([0xff, 0xfe, ...[..."{\"a\":1}"].flatMap(c => [c.charCodeAt(0), 0]), 0x7a]);
+  console.log("utf-16le json:", JSON.stringify(await new Blob([u16]).json()), JSON.stringify(await new Blob(['{"b":2}']).json()));
   const big = crypto.getRandomValues(new Uint8Array(200000));
   console.log("random 200000:", big.length);
 }
+process.exit(0);

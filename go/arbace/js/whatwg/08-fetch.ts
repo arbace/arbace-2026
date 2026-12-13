@@ -456,6 +456,8 @@ function extractBody(init: any, keepalive = false): [any, string | null] {
     return [body, b.type === "" ? null : b.type];
   }
   if (isBufferSource(init)) return [bodyFromBytes(bytesCopy(init)), null];
+  // Bun's: a SharedArrayBuffer is a body of its bytes (body.test.ts, "SharedArrayBuffer")
+  if (bunSpelling && typeof SharedArrayBuffer === "function" && init instanceof SharedArrayBuffer) return [bodyFromBytes(new $Uint8Array(new $Uint8Array(init))), null];
   if (isObject(init) && formDataSlot.has(init)) {
     // Bun (WebKit) writes "----WebKitFormBoundary" and 16 random bytes in 32 lowercase hex digits (form-data-set-append.test.js)
     const boundary = (bunSpelling ? "----WebKitFormBoundary" : "----ArbaceFormBoundary") + Array.from(native.random(bunSpelling ? 16 : 8), (x: number) => (x < 16 ? "0" : "") + x.toString(16)).join("");
@@ -961,7 +963,26 @@ bodyMixin(Response, "Response", responseSlot);
 if (bunSpelling) {
   const blobBody = (b: any) => new Response(b, { headers: { "content-type": blobOf(b).type } });
   $defineProperty(Blob.prototype, "json", {
-    value: { json(this: any) { return blobBody(this).json(); } }.json,
+    value: { json(this: any) {
+      // a UTF-16LE byte order mark (FF FE): the rest is read as UTF-16LE code units, a trailing odd byte dropped, as Bun's text() reads
+      // it (a byte at a time: the blob's bytes may sit at an odd offset of their buffer)
+      const bytes = blobOf(this).bytes;
+      if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+        try {
+          let text = "";
+          for (let i = 2; i + 1 < bytes.length; i += 4096) {
+            const end = Math.min(i + 4096, bytes.length - 1);
+            const units: number[] = [];
+            for (let j = i; j + 1 <= end; j += 2) units.push(bytes[j] | (bytes[j + 1] << 8));
+            text += $String.fromCharCode(...units);
+          }
+          return resolvedWith(JSON.parse(text));
+        } catch (e) {
+          return rejectedWith(e);
+        }
+      }
+      return blobBody(this).json();
+    } }.json,
     writable: true, configurable: true,
   });
   $defineProperty(Blob.prototype, "formData", {
@@ -1080,10 +1101,10 @@ class Request {
     if (o.headers !== undefined) fillHeaders(r.headers, o.headers);
     else r.headers.list = req.headers;
     let initBody = o.body;
-    // Bun accepts a Response (or a Request) as the init: its body is copied (teed), the source left readable (body-clone.test.ts)
+    // Bun accepts a Response as the init (a Request's body is moved to the new one, as the standard has it): its body is copied (teed), the source left readable (body-clone.test.ts)
     let initCopy: any = null;
-    if (bunSpelling && isObject(o) && (responseSlot.has(o) || requestSlot.has(o))) {
-      const rec = responseSlot.has(o) ? responseOf(o) : requestOf(o);
+    if (bunSpelling && isObject(o) && responseSlot.has(o)) {
+      const rec = responseOf(o);
       initBody = undefined;
       if (rec.body !== null) {
         if (bodyUsed(rec.body) || (rec.body.stream && isReadableStreamLocked(rec.body.stream))) throw new $TypeError("Failed to construct 'Request': Cannot construct a Request with a Request object that has already been used.");
