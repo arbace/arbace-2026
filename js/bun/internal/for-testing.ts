@@ -7,6 +7,7 @@
 import { highlightJavaScript, highlightJavaScriptRedacted } from "arbace:layer/bun/highlight";
 import un from "arbace:native/util";
 import sq from "arbace:native/sqlite";
+import web from "arbace:native/web";
 
 function notProvided(name: string): any {
   const f = function (..._args: any[]): never {
@@ -75,16 +76,51 @@ export function BunString_makeThreadShareableRefCountDelta(): number {
   return 0;
 }
 
-export function decodeURIComponentSIMD(s: any): string {
-  return decodeURIComponent(String(s));
+// decodeURIComponentSIMD(input): Bun's percent-decoder of a URL's parts (bun:internal-for-testing; the tests' statements in
+// decodeURIComponentSIMD.test.ts): the input's UTF-8 bytes (a string encoded, a view's bytes as they are), each "%HH" the byte
+// it names and a "%" not followed by two hex digits one U+FFFD that takes the "%" and the two code units after it; the bytes
+// then decoded as UTF-8, each bad sequence a U+FFFD. Never throws on its input.
+export function decodeURIComponentSIMD(input: any): string {
+  const src: Uint8Array = ArrayBuffer.isView(input)
+    ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
+    : input instanceof ArrayBuffer
+      ? new Uint8Array(input)
+      : new TextEncoder().encode(String(input));
+  const out = new Uint8Array(src.length * 3);
+  let n = 0;
+  const hex = (c: number) => (c >= 0x30 && c <= 0x39 ? c - 0x30 : c >= 0x41 && c <= 0x46 ? c - 0x37 : c >= 0x61 && c <= 0x66 ? c - 0x57 : -1);
+  for (let i = 0; i < src.length; ) {
+    const c = src[i];
+    if (c !== 0x25) {
+      out[n++] = c;
+      i++;
+      continue;
+    }
+    const hi = i + 1 < src.length ? hex(src[i + 1]) : -1;
+    const lo = i + 2 < src.length ? hex(src[i + 2]) : -1;
+    if (hi >= 0 && lo >= 0) out[n++] = (hi << 4) | lo;
+    else {
+      out[n++] = 0xef;
+      out[n++] = 0xbf;
+      out[n++] = 0xbd;
+    }
+    i += 3;
+  }
+  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(out.subarray(0, n));
 }
 
-export function setSyntheticAllocationLimitForTesting(n: any): number {
-  const old = syntheticLimit;
-  syntheticLimit = Number(n);
-  return old;
+// lowercaseHeaderNameSIMD(name): a header name lowercased as Headers stores it, ASCII A-Z alone (every other code unit,
+// Latin-1's and beyond, as it is)
+export function lowercaseHeaderNameSIMD(name: any): string {
+  return String(name).replace(/[A-Z]+/g, (m: string) => m.toLowerCase());
 }
-let syntheticLimit = 2 ** 32 - 1;
+
+// setSyntheticAllocationLimitForTesting(n): the limit in bytes past which an allocation fails as at the real limits (the WHATWG
+// layer's, JS11.4p: bodies' and Blobs' text, json and bytes, Bun.file's, a Headers' joined values), the one it replaces returned
+const syntheticLimit = web.get("$syntheticAllocationLimit");
+export function setSyntheticAllocationLimitForTesting(n: any): number {
+  return syntheticLimit(n === undefined ? Infinity : n);
+}
 
 export const stringsInternals = {
   // bun.strings.toUTF16AllocForReal(..., sentinel = true): UTF-8 read as UTF-16, each bad sequence one U+FFFD
@@ -257,6 +293,7 @@ export default {
   BunString_threadIsolatedCopyRefCountDelta,
   BunString_makeThreadShareableRefCountDelta,
   decodeURIComponentSIMD,
+  lowercaseHeaderNameSIMD,
   setSyntheticAllocationLimitForTesting,
   stringsInternals,
   socketFaultInjection,
