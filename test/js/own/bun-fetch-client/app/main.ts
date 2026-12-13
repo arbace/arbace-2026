@@ -125,7 +125,9 @@ for (const [label, bytes] of [["stray CRLF", "\r\n"], ["an unsolicited response"
   const bad: string[] = [];
   for (let i = 0; i < 4; i++) {
     const warm = await (await fetch(`http://127.0.0.1:${s.port}/warm`)).text();
-    idle!.write(bytes);
+    // the bytes reach the client before the next request (on the loopback a flushed write lands within the delay): what is
+    // checked is the pool's look at an idle connection, not a race with the server's write
+    await new Promise<void>(r => idle!.write(bytes, () => setTimeout(r, 50)));
     const next = await (await fetch(`http://127.0.0.1:${s.port}/next`)).text();
     if (next === warm || !/^c\d+$/.test(next)) bad.push(`${i}: ${warm} ${next}`);
   }
