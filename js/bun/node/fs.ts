@@ -548,12 +548,108 @@ export function cpSync(from: any, to: any, options?: any): void {
   cpEntry(srcArg, destArg, srcArg, destArg, o, true);
 }
 
+// an error of one syscall given as another's, at the path the caller gave (Node's realpath: lstat in JS, realpath in the native)
+function asSyscall(e: any, syscall: string, given: string): any {
+  if (e && typeof e.message === "string") {
+    e.message = e.message.replace(/, \w+ '[^']*'$/, ", " + syscall + " '" + given + "'");
+    e.syscall = syscall;
+    e.path = given;
+  }
+  return e;
+}
+
+// Node's fs.realpathSync: from path.resolve(path), a component at a time by lstat; the host resolves it whole, and only a path
+// it refuses is walked to name the component (and the lstat) that failed
+function realpathJs(given: string): string {
+  const abs = resolveGiven(given);
+  try {
+    return n.realpath(abs);
+  } catch (e: any) {
+    if (e?.code !== "ENOENT" && e?.code !== "ENOTDIR") throw e;
+    let prefix = "";
+    for (const c of abs.split("/").slice(1)) {
+      prefix += "/" + c;
+      try {
+        n.stat(prefix, false);
+      } catch (e2: any) {
+        throw asSyscall(e2, "lstat", prefix);
+      }
+    }
+    throw e;
+  }
+}
+
+// realpath(3), the native variants' (fs.realpathSync.native, fs.realpath.native, fs.promises.realpath): the path is the system's
+// to read, not path.resolve's: "dir/../x" goes through dir (a link's target), "file/" and "file/.." are ENOTDIR, "" is ENOENT
+function realpathNative(given: string): string {
+  const fail = (code: string, desc: string, errno: number): never => {
+    const e: any = new Error(code + ": " + desc + ", realpath '" + given + "'");
+    e.errno = errno; e.code = code; e.syscall = "realpath"; e.path = given;
+    throw e;
+  };
+  if (given === "") return fail("ENOENT", "no such file or directory", -2);
+  const parts = given.split("/");
+  if (!parts.includes("..") && !given.endsWith("/")) return n.realpath(given);
+  let cur = "/";
+  let lexical = false; // a working directory that is gone: ".." is its name's parent, and what is left must still exist
+  if (!given.startsWith("/")) {
+    try {
+      cur = n.realpath(n0.cwd());
+    } catch {
+      cur = n0.cwd();
+      lexical = true;
+    }
+  }
+  let comps = parts.filter((c) => c !== "" && c !== ".");
+  const needDir = given.endsWith("/") || parts[parts.length - 1] === ".." || parts[parts.length - 1] === ".";
+  let isDir = true;
+  let links = 0;
+  while (comps.length > 0) {
+    const c = comps.shift()!;
+    if (!isDir) fail("ENOTDIR", "not a directory", -20);
+    if (c === "..") {
+      cur = cur.slice(0, Math.max(cur.lastIndexOf("/"), 0)) || "/";
+      continue;
+    }
+    const next = cur === "/" ? "/" + c : cur + "/" + c;
+    let st: any;
+    try {
+      st = lstatSync(next);
+    } catch (e: any) {
+      throw asSyscall(e, "realpath", given);
+    }
+    if (st.isSymbolicLink()) {
+      if (++links > 40) fail("ELOOP", "too many symbolic links encountered", -40);
+      const target: string = n.readlink(next);
+      if (target.startsWith("/")) cur = "/";
+      comps = target.split("/").filter((x) => x !== "" && x !== ".").concat(comps);
+      continue;
+    }
+    cur = next;
+    isDir = st.isDirectory();
+  }
+  if (needDir && !isDir) fail("ENOTDIR", "not a directory", -20);
+  if (lexical) {
+    try {
+      n.stat(cur, false);
+    } catch (e: any) {
+      throw asSyscall(e, "realpath", given);
+    }
+  }
+  return cur;
+}
+
 export function realpathSync(p: any, options?: any): any {
   const o = optionsOf(options, { encoding: "utf8" });
   const enc = encodingOf(o.encoding);
-  return nameAs(n.realpath(pathOf(p)), enc);
+  return nameAs(realpathJs(pathOf(p)), enc);
 }
-realpathSync.native = realpathSync;
+function realpathNativeSync(p: any, options?: any): any {
+  const o = optionsOf(options, { encoding: "utf8" });
+  const enc = encodingOf(o.encoding);
+  return nameAs(realpathNative(pathOf(p)), enc);
+}
+realpathSync.native = realpathNativeSync;
 
 export function readlinkSync(p: any, options?: any): any {
   const o = optionsOf(options, { encoding: "utf8" });
@@ -1119,7 +1215,7 @@ export const rename = callbackForm(renameSync, 2);
 export const copyFile = callbackForm(copyFileSync, 3);
 export const cp = callbackForm(cpSync, 3);
 export const realpath: any = callbackForm(realpathSync, 2);
-realpath.native = realpath;
+realpath.native = callbackForm(realpathNativeSync, 2);
 export const readlink = callbackForm(readlinkSync, 2);
 const symlinkCb = callbackForm(symlinkSync, 3);
 // symlink(target, path[, type], callback): the 3-argument form's callback is validated; with a fourth argument Node validates
@@ -1633,7 +1729,7 @@ export const promises: any = {
   rename: promiseForm(renameSync),
   copyFile: promiseForm(copyFileSync),
   cp: promiseForm(cpSync),
-  realpath: promiseForm(realpathSync),
+  realpath: promiseForm(realpathNativeSync),
   readlink: promiseForm(readlinkSync),
   symlink: promiseForm(symlinkSync),
   link: promiseForm(linkSync),

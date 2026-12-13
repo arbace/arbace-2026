@@ -1,6 +1,6 @@
 // JS11.4 last-T: bun:test's matcher messages as Bun's `Output.enable_ansi_colors_stderr` makes them: with FORCE_COLOR=1 the
 // signature (`expect(` and the parentheses dim, the received red, the expected parameter green) and a "Matcher error" label
-// bold, with no colour (FORCE_COLOR=0, NO_COLOR) the plain text. Each case is a
+// bold, with no colour (FORCE_COLOR=0, none) the plain text; NO_COLOR does not beat FORCE_COLOR. Each case is a
 // child of the driver run in /tmp, its standard output (the messages as JSON) printed.
 import { mkdirSync, writeFileSync } from "node:fs";
 const bun = process.execPath;
@@ -26,4 +26,4 @@ async function run(label: string, env: Record<string, string>) {
 await run("FORCE_COLOR=1", { FORCE_COLOR: "1" });
 await run("FORCE_COLOR=0", { FORCE_COLOR: "0" });
 await run("no colour variable", {});
-await run("NO_COLOR beside FORCE_COLOR", { FORCE_COLOR: "1", NO_COLOR: "1" });
+await run("NO_COLOR beside FORCE_COLOR (the forced colour wins, as in Bun)", { FORCE_COLOR: "1", NO_COLOR: "1" });
