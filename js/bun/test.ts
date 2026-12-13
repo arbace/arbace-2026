@@ -3,7 +3,9 @@
 // (go/arbace/js/bun) serves it, embedded into the Bun driver at its build. Written from Bun's documentation at bun-v1.4.5
 // (docs/test/writing-tests.mdx, lifecycle.mdx, mocks.mdx, snapshots.mdx, runtime-behavior.mdx), the API's declarations
 // (packages/bun-types/test.d.ts: names and signatures only) and Jest's documented behaviour where Bun's docs defer to it
-// (pretty-format's snapshot layout, the equality of toEqual and toStrictEqual, the asymmetric matchers, the each names); no
+// (pretty-format's snapshot layout, the equality of toEqual and toStrictEqual, the asymmetric matchers, the each names). The
+// file is Arbace's own but for the line and character diff and toEqual's failure printer (the section "text diff"), which is
+// ported from Bun (MIT) with diff-match-patch's cleanup passes (Apache License 2.0), as that section's comment says; no other
 // code of Bun, Jest, Vitest or any other runner.
 //
 // The host gives one object, import.meta.values[0]: report(line) writes a line of the report, readFile(path) a guest file's
