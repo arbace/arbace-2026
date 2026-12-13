@@ -1335,9 +1335,10 @@ function fetch(input: any, init: any = undefined) {
 
 // the seam: a host's network client reads a request's parts and makes a Response from its parts
 const fetchSeam = {
+  // a body of a host's file-backed Blob is that Blob (its bytes read when the client sends them: a file past memory is streamed)
   request(req: any) {
     const r = requestOf(req);
-    return { method: r.req.method, url: r.req.url, headers: r.headers.list.map((x: any) => x.slice()), redirect: r.req.redirect, signal: r.signalObj, body: r.body === null ? null : r.body.stream === null ? r.body.bytes : r.body.stream.obj };
+    return { method: r.req.method, url: r.req.url, headers: r.headers.list.map((x: any) => x.slice()), redirect: r.req.redirect, signal: r.signalObj, body: r.body === null ? null : r.body.stream === null ? (r.body.file ? r.body.src : r.body.bytes) : r.body.stream.obj };
   },
   // a response's parts as a server writes them: the header list as stored (names as given, in order), the body's bytes when
   // it has no stream yet (its length known) else its ReadableStream, and whether it was used; taking the bytes uses the body
