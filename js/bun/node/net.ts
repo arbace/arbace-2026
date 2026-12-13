@@ -5,7 +5,8 @@
 // on a port with its host, backlog and callback, 'listening', 'connection', 'close', address, close with its callback,
 // getConnections, maxConnections, ref and unref), createServer, connect and createConnection, isIP, isIPv4, isIPv6,
 // SocketAddress, BlockList, the auto-select-family defaults. Over the natives of node_net.go (arbace:native/nodenet): TCP on
-// the loopback alone (JSS75 (a)); a host beyond it is ERR_ACCESS_DENIED, an IPC path ENOENT-like refusal. Arbace's own, from
+// the loopback alone (JSS75 (a)); a host beyond it is ERR_ACCESS_DENIED; a path a unix socket inside the sandbox's mounts (JS11.4 U,
+// JSS87 (a): a server's in a read-write mount, a client's resolving inside the mounts, ENOENT outside). Arbace's own, from
 // the documentation.
 import EventEmitter from "node:events";
 import { Buffer } from "node:buffer";
@@ -418,8 +419,13 @@ SP.connect = function (this: any, ...args: any[]) {
     this._readableState.destroyed = this._writableState.destroyed = false;
     (this as any)._undestroy?.();
   }
+  // a path: a unix socket (JS11.4 U, the user's JSS87 (a)), reached when it resolves inside the sandbox's mounts (ENOENT outside)
   if (opts.path != null) {
-    nextTick(() => this.destroy(nodeError(Error, "ENOENT", "connect ENOENT " + opts.path + " (Arbace's Bun layer: no IPC sockets, the sandbox's loopback alone)")));
+    const p = String(opts.path);
+    if (opts.timeout) this.setTimeout(opts.timeout);
+    this._path = p;
+    this.connecting = true;
+    this[kId] = nn.connect("", 0, this[kOnEvent], p);
     return this;
   }
   if (opts.port === undefined || opts.port === null) {
@@ -591,8 +597,21 @@ VP.listen = function (this: any, ...args: any[]) {
   }
   if (cb) this.once("listening", cb);
   if (this._ids.length) throw nodeError(Error, "ERR_SERVER_ALREADY_LISTEN", "Listen method has been called more than once without closing.");
+  // a path: a unix socket inside one of the sandbox's read-write mounts (JS11.4 U, the user's JSS87 (a)); EROFS in a read-only one,
+  // ENOENT outside them; address() the path, as Node's
   if (path !== undefined) {
-    nextTick(() => this.emit("error", nodeError(Error, "EACCES", "listen EACCES " + path + " (Arbace's Bun layer: no IPC sockets, the sandbox's loopback alone)")));
+    const p = String(path);
+    let r: any;
+    try {
+      r = nn.listen("", 0, (id: number) => this._accept(id), p);
+    } catch (e: any) {
+      nextTick(() => this.emit("error", e));
+      return this;
+    }
+    this._ids.push(r[0]);
+    this._addr = p;
+    if (this._unref) nn.refServer(r[0], false);
+    nextTick(() => this.emit("listening"));
     return this;
   }
   const p = port === undefined || port === null ? 0 : validPort(port);
@@ -685,7 +704,8 @@ VP[Symbol.asyncDispose] = function (this: any) {
 };
 
 VP.address = function (this: any) {
-  return this._ids.length ? Object.assign({}, this._addr) : null;
+  if (!this._ids.length) return null;
+  return typeof this._addr === "string" ? this._addr : Object.assign({}, this._addr);
 };
 
 VP.getConnections = function (this: any, cb: any) {
