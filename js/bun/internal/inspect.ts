@@ -167,11 +167,35 @@ export function fnIsGenerator(src: string): boolean {
   return /^(async\s+)?function\s*\*/.test(src) || /^(async\s*)?\*/.test(src);
 }
 
-function errText(e: any): string {
-  const stack = typeof e.stack === "string" && e.stack ? e.stack : "";
-  const name = e.name ?? "Error";
+// an object with [[ErrorData]], whatever its prototype (Error.isError)
+function isErr(v: any): boolean {
+  return (Error as any).isError(v);
+}
+
+function errText(e: any, nullProto = false): string {
+  let stack = typeof e.stack === "string" && e.stack ? e.stack : "";
+  // JSC makes the stack's header when the stack is first read, from the error as it is then: no prototype, no name, "Error"
+  if (stack && nullProto && e.name == null) stack = stack.replace(/^[A-Za-z_$][\w$]*Error(?=: |\n|$)/, "Error");
+  const name = e.name != null ? String(e.name) : "Error";
   const msg = e.message ?? "";
   let head = msg ? String(name) + ": " + msg : String(name);
+  if (stack && nullProto) {
+    // Node's improveStack for an error without a constructor: "[Error: null prototype]" (and its toStringTag) names it
+    let tag: any;
+    try {
+      tag = e[Symbol.toStringTag];
+    } catch {}
+    if (typeof tag !== "string" || (tag !== "" && Object.prototype.propertyIsEnumerable.call(e, Symbol.toStringTag))) tag = "";
+    const m = /^([A-Z][a-z_ A-Z0-9[\]()-]+)(?::|\n\s+at)/.exec(stack) || /^([a-z_A-Z0-9-]*Error)$/.exec(stack);
+    const fallback = (m && m[1]) || "";
+    const len = fallback.length;
+    const label = fallback || "Error";
+    const prefix = "[" + label + ": null prototype]" + (tag !== "" && label !== tag ? " [" + tag + "]" : "");
+    if (name !== prefix) {
+      if (prefix.includes(name)) stack = len === 0 ? prefix + ": " + stack : prefix + stack.slice(len);
+      else stack = prefix + " [" + name + "]" + stack.slice(len);
+    }
+  }
   if (stack) return stack.includes("\n    at") ? stack : "[" + stack + "]";
   return "[" + head + "]";
 }
@@ -418,8 +442,8 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     const t = o.getTime();
     base = stylize(ctx, Number.isNaN(t) ? "Invalid Date" : o.toISOString(), "date");
     if (Object.keys(o).length === 0) return base;
-  } else if (o instanceof Error) {
-    base = errText(o);
+  } else if (isErr(o)) {
+    base = errText(o, nullProto);
     skip = (k) => k === "stack" || k === "message";
     const ks = Object.keys(o).filter((k) => !skip(k));
     if (ks.length === 0 && errorHidden(o).length === 0) return base;
@@ -456,10 +480,12 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     skip = (k) => typeof k === "string" && /^(0|[1-9]\d*)$/.test(k);
   } else if ((tag === "ArrayBuffer" || tag === "SharedArrayBuffer") && o.detached === true) {
     prefix = (name ?? tag) + " ";
-    items.push("(detached)", "byteLength: " + fmt(ctx, 0, depth + 1));
+    items.push("(detached)", "[byteLength]: " + fmt(ctx, 0, depth + 1));
   } else if (tag === "ArrayBuffer" || tag === "SharedArrayBuffer") {
     const b = new Uint8Array(o);
-    const hex = Array.from(b.slice(0, 50), (x) => x.toString(16).padStart(2, "0")).join(" ") + (b.length > 50 ? " ... " + (b.length - 50) + " more byte" + (b.length - 50 > 1 ? "s" : "") : "");
+    // Bun shows 50 bytes where Node's default maxArrayLength shows 100; an option set to another number is the limit
+    const lim = ctx.maxArrayLength === 100 ? 50 : Math.max(0, Number(ctx.maxArrayLength));
+    const hex = Array.from(b.slice(0, lim), (x) => x.toString(16).padStart(2, "0")).join(" ") + (b.length > lim ? " ... " + (b.length - lim) + " more byte" + (b.length - lim > 1 ? "s" : "") : "");
     prefix = (name ?? tag) + " ";
     items.push("[Uint8Contents]: <" + hex + ">", "[byteLength]: " + fmt(ctx, o.byteLength, depth + 1));
   } else if (tag === "DataView") {
@@ -545,7 +571,7 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     }
   }
   items = items.concat(entriesOf(ctx, o, skip, depth, arrayLike));
-  if (o instanceof Error && !ctx.showHidden) for (const k of errorHidden(o)) items.push(prop(ctx, o, k, depth));
+  if (isErr(o) && !ctx.showHidden) for (const k of errorHidden(o)) items.push(prop(ctx, o, k, depth));
   ctx.seen.pop();
   if (ctx.showHidden && depth <= ctx.depth) items = items.concat(protoEntries(ctx, o, depth));
   if (base) {
