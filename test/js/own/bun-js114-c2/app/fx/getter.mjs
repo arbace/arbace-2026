@@ -12,3 +12,5 @@ try {
 } catch (e) {
   console.log(e.message.startsWith("Cannot find module") ? "Cannot find module" : e.message);
 }
+const css = await import("./style.css", { with: { type: "css" } });
+console.log("css", JSON.stringify(css.default));

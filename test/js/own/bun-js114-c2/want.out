@@ -89,7 +89,7 @@ Ran 3 tests across 1 file. [TIME]
 == bun a.mjs: status 0
 stdout: "b evaluated\n{\"fromB\":\"h:before\",\"selfBefore\":\"before\",\"later\":\"ReferenceError\"}\n"
 == bun getter.mjs: status 0
-stdout: "getter throws\ngetter throws\nCannot find module\n"
+stdout: "getter throws\ngetter throws\nCannot find module\ncss {}\n"
 == bun run hi.js: status 0
 stdout: "ran\n"
 1 | logLevel = 3 # not a string
