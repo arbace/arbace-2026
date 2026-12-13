@@ -4,7 +4,7 @@
 // stream cancelled, stop(true) aborting a request in flight before it returns, the HTTPResponseSink of a direct stream, the
 // request parser's 400s (Transfer-Encoding with Content-Length, a target of no form) and 413's "Payload Too Large" for a
 // chunked body past maxRequestBodySize while its handler waits, keyFile's refusals, Bun.listen and Bun.connect over TLS
-// (handshake, authorized, the certificates as X509Certificate), node:http's writeHead(code, undefined, headers) and its pipelined responses, the response sink's backpressure on a paused client. The certificate: the TLS sample's (test/js/bun-serve/tls).
+// (handshake, authorized, the certificates as X509Certificate), node:http's writeHead(code, undefined, headers) and its pipelined responses, the response sink's backpressure on a paused client (its request pending until the body is sent). The certificate: the TLS sample's (test/js/bun-serve/tls).
 import { connect } from "node:net";
 import http from "node:http";
 import { writeFileSync } from "node:fs";
@@ -201,11 +201,12 @@ for (const tls of [{ keyFile: "/tmp/key.pem\0x", certFile: "/tmp/cert.pem" }, { 
     if (pulls === last) stable++;
     else { stable = 0; last = pulls; }
   }
-  say("stalled:", pulls > 0 && pulls < closeAt ? "pulls bounded" : "pulls " + pulls);
+  say("stalled:", pulls > 0 && pulls < closeAt ? "pulls bounded" : "pulls " + pulls, "pending requests", server.pendingRequests);
   closeAt = pulls + 4;
   sock.resume();
   await closed.promise;
-  say("resumed: pulls", pulls === closeAt ? "ran to the end" : pulls, "body bytes at least", bytes >= closeAt * block.length);
+  for (let i = 0; i < 50 && server.pendingRequests > 0; i++) await Bun.sleep(10);
+  say("resumed: pulls", pulls === closeAt ? "ran to the end" : pulls, "body bytes at least", bytes >= closeAt * block.length, "pending requests", server.pendingRequests);
 }
 
 // node:http's writeHead with a reason that is no string: the headers stay the third argument's

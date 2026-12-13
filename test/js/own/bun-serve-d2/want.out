@@ -33,7 +33,7 @@ keyFile served: by file
 connect with ca: true true  localhost
 connect without: false false DEPTH_ZERO_SELF_SIGNED_CERT localhost
 listen's own certificate: "CN=arbace-sample"
-stalled: pulls bounded
-resumed: pulls ran to the end body bytes at least true
+stalled: pulls bounded pending requests 1
+resumed: pulls ran to the end body bytes at least true pending requests 0
 writeHead(302, undefined, headers): 302 /there
 pipelined: b continue ERR_STREAM_DESTROYED, b write ERR_STREAM_DESTROYED, b end ERR_STREAM_DESTROYED, b close, c continue ERR_STREAM_DESTROYED, c write ERR_STREAM_DESTROYED, c end ERR_STREAM_DESTROYED, c close errors 1
