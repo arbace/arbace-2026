@@ -140,6 +140,11 @@ for (const development of [true, false]) {
   const early = await raw(server.port, get("/failed"));
   say("proxied body failed before", statusOf(early), bodyOf(early), seen);
   const late = await raw(server.port, get("/"));
+  // a short body its origin sent whole keeps its length
+  using short = Bun.serve({ port: 0, fetch: () => new Response("Hello World") });
+  using before = Bun.serve({ port: 0, fetch: () => fetch(short.url) });
+  const whole = await raw(before.port, get("/"));
+  say("proxied whole", statusOf(whole), /content-length: \d+/i.exec(whole)?.[0] ?? "no length", bodyOf(whole));
   say("proxied HEAD", /content-length: \d+/i.exec(await raw(server.port, get("/").replace("GET", "HEAD")))?.[0] ?? "no length");
   say("proxied body fails", statusOf(late), [bodyOf(late)], "length kept", /content-length/i.test(late), seen.length);
   origin.close();

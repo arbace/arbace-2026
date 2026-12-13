@@ -13,6 +13,7 @@ stream fails early [""] error() calls 0
 stream fails late HTTP/1.1 200 OK ["7\r\nchunk-a\r\n"] error() calls 0
 then ok
 proxied body failed before HTTP/1.1 502 Bad Gateway handled ["ECONNRESET"]
+proxied whole HTTP/1.1 200 OK Content-Length: 11 Hello World
 proxied HEAD Content-Length: 100
 proxied body fails HTTP/1.1 200 OK ["7\r\nchunk-a\r\n"] length kept false 1
 uploads cut short no body true errors reported 0

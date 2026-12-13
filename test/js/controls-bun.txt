@@ -750,7 +750,7 @@ _control/qb2-toweb-error own/bun-serve-qb2 layer-replace node/stream.ts if%20(!o
 _control/qb2-net-end own/bun-serve-qb2 layer-replace node/net.ts sock.read(0); void%200;
 # The sample as it is against its statement with one line changed, each must fail: the JSON error's words, the answer to a value that
 # is no Response in production, an error handler's own network error, an object chunk's text, the HTML import, a TLS client of a server
-# that speaks none, node:http's "connection" events after a reload
+# that speaks none, node:http's "connection" events after a reload, a short proxied body's length
 _control/qb2-json-words own/bun-serve-qb2 statement want.out Unexpected%20EOF unexpected%20end
 _control/qb2-no-response own/bun-serve-qb2 statement want.out development%20false%20HTTP/1.1%20204 development%20false%20HTTP/1.1%20500
 _control/qb2-unsendable own/bun-serve-qb2 statement want.out unsendable%20HTTP/1.1%20500 unsendable%20HTTP/1.1%20200
@@ -758,6 +758,7 @@ _control/qb2-object-chunk own/bun-serve-qb2 statement want.out payload7 7
 _control/qb2-html-import own/bun-serve-qb2 statement want.out [object%20HTMLBundle] [object%20Object]
 _control/qb2-tls-plain own/bun-serve-qb2 statement want.out "open","handshake%20false "handshake%20false
 _control/qb2-reload-connections own/bun-serve-qb2 statement want.out "request%20/1","connection"] "request%20/1"]
+_control/qb2-proxied-whole own/bun-serve-qb2 statement want.out 200%20OK%20Content-Length:%2011 200%20OK%20no%20length
 _check/qb2-self own/bun-serve-qb2 self
 # JS11.4 QB2: test-throwpos-no-throw, the test file's throw made a plain new expression (its place then the constructor's name): must fail
 _control/test-throwpos-no-throw	replace-text	throwpos.test.ts	try { throw new Error("here"); }	try { return new Error("here"); }	throwpos.test.ts > a throw in a TypeScript test file is placed at its closing parenthesis
