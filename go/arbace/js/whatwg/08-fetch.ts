@@ -459,8 +459,14 @@ function bunIterable(init: any): any {
 
 // bunMimeType: Bun's table names a few types with their charset (MimeType.json, .html, .text, .css, .javascript), and a Blob made
 // from a response's Content-Type of one of them has it (client-fetch.test.ts); other types as they are
+// JS11.4 F2: the table goes by the essence alone, the parameters dropped (fetch.test.ts, "should have expected content type": a
+// Content-Type of text/html; charset=utf-8 is text/html;charset=utf-8, multipart/form-data;boundary=boundary as it is), and
+// application/geo+json is the table's json
 function bunMimeType(t: string): string {
-  return bunSpelling && (t === "application/json" || t === "text/html" || t === "text/plain" || t === "text/css" || t === "text/javascript") ? t + ";charset=utf-8" : t;
+  if (!bunSpelling) return t;
+  const m = /^(application\/(?:json|geo\+json)|text\/(?:html|plain|css|javascript))(?:;|$)/.exec(t);
+  if (m === null) return t;
+  return (m[1] === "application/geo+json" ? "application/json" : m[1]) + ";charset=utf-8";
 }
 
 // extractBody: BodyInit's body and its Content-Type (null: none)
@@ -966,18 +972,37 @@ class Response {
     const o = Object.create(Response.prototype);
     const r = newResponseRecord(o);
     r.status = st;
-    r.headersObj = newHeaders([["location", parsed === null ? given : serializeURL(parsed)]], "immutable");
+    const loc = parsed === null ? given : serializeURL(parsed);
+    r.headersObj = newHeaders([["location", loc]], "immutable");
     r.headers = headersSlot.get(r.headersObj);
+    // Bun's ResponseInit (JS11.4 F2; fetch.test.ts, "Response.redirect supports headers"): its headers and statusText kept, the
+    // Location the URL's whatever the headers name
+    if (bunSpelling && isObject(status)) {
+      r.headers.list.length = 0;
+      r.headers.guard = "response";
+      if (status.headers !== undefined) fillHeaders(r.headers, status.headers);
+      r.headers.guard = "immutable";
+      headerListSet(r.headers.list, "location", loc);
+      if (status.statusText !== undefined) r.statusText = toByteString(status.statusText);
+    }
     return o;
   }
   static json(data: any, init: any = undefined) {
-    const text = JSON.stringify(data);
+    // Bun's (JS11.4 F2; fetch.test.ts, "Response.json"): no argument is an empty body; undefined, a symbol or a function at the top
+    // refused by name and a BigInt with Node's message (JSON.stringify would give undefined or JSC's words); a number for init is
+    // the status, unchecked (an int32 clamped to 0..65535)
+    if (bunSpelling && arguments.length > 0) {
+      if (data === undefined || typeof data === "symbol" || typeof data === "function") throw new $TypeError("Value is not JSON serializable");
+      if (typeof data === "bigint") throw new $TypeError("Do not know how to serialize a BigInt");
+    }
+    const text = bunSpelling && arguments.length === 0 ? "" : JSON.stringify(data);
     if (text === undefined) throw new $TypeError("Failed to execute 'json' on 'Response': The data is not JSON-serializable");
     const o = Object.create(Response.prototype);
     const r = newResponseRecord(o);
     r.headersObj = newHeaders([], "response");
     r.headers = headersSlot.get(r.headersObj);
     initializeResponse(r, isObject(init) ? init : {}, [bodyFromBytes(utf8Encode(text)), jsonType]);
+    if (bunSpelling && typeof init === "number") r.status = Math.max(0, Math.min(65535, init | 0));
     return o;
   }
   get type() { return responseOf(this).type; }
@@ -1094,7 +1119,9 @@ class Request {
       const s = toUSVString(input);
       const parsed = parseURL(s, host.baseURL ? host.baseURL() : null);
       if (parsed === null) throw new $TypeError("Failed to construct 'Request': Invalid URL \"" + s + "\"");
-      if (parsed.username !== "" || parsed.password !== "") throw new $TypeError("Failed to construct 'Request': Request cannot be constructed from a URL that includes credentials: " + s);
+      // Bun's Request takes a URL with credentials (JS11.4 F2; fetch.test.ts, "URL userinfo is sent as Basic credentials"): its
+      // fetch sends them as Basic and never on the request line
+      if ((parsed.username !== "" || parsed.password !== "") && !bunSpelling) throw new $TypeError("Failed to construct 'Request': Request cannot be constructed from a URL that includes credentials: " + s);
       req = { method: "GET", url: serializeURL(parsed), headers: [], mode: "cors", credentials: "same-origin", cache: "default", redirect: "follow", referrer: "about:client", referrerPolicy: "", integrity: "", keepalive: false, destination: "", priority: "auto", duplex: "half" };
     } else {
       req = { ...inputRec.req, headers: inputRec.headers.list.map((x: any) => x.slice()) };
@@ -1308,9 +1335,10 @@ function fetch(input: any, init: any = undefined) {
 
 // the seam: a host's network client reads a request's parts and makes a Response from its parts
 const fetchSeam = {
+  // a body of a host's file-backed Blob is that Blob (its bytes read when the client sends them: a file past memory is streamed)
   request(req: any) {
     const r = requestOf(req);
-    return { method: r.req.method, url: r.req.url, headers: r.headers.list.map((x: any) => x.slice()), redirect: r.req.redirect, signal: r.signalObj, body: r.body === null ? null : r.body.stream === null ? r.body.bytes : r.body.stream.obj };
+    return { method: r.req.method, url: r.req.url, headers: r.headers.list.map((x: any) => x.slice()), redirect: r.req.redirect, signal: r.signalObj, body: r.body === null ? null : r.body.stream === null ? (r.body.file ? r.body.src : r.body.bytes) : r.body.stream.obj };
   },
   // a response's parts as a server writes them: the header list as stored (names as given, in order), the body's bytes when
   // it has no stream yet (its length known) else its ReadableStream, and whether it was used; taking the bytes uses the body
@@ -1324,6 +1352,12 @@ const fetchSeam = {
     const st = bodyStreamType(b);
     if (st !== "" && headerListGet(r.headers.list, "content-type") === null) headers.push(["content-type", st]);
     return { status: r.status, statusText: r.statusText, headers, body: b === null ? null : b.stream === null ? b.bytes : b.stream.obj, used, file: b !== null && !!b.file };
+  },
+  // a stream a Blob's bytes stand behind, not yet read (a Response's body of bytes, Blob.stream()): its bytes, taken (the stream
+  // left closed and disturbed, as a read to its end leaves it), so that a client sends it as a body of a known size (Bun's
+  // blob-backed stream, JS11.4 F1); undefined for any other stream
+  streamBytes(stream: any) {
+    return blobStreamTake(stream);
   },
   // a stream a destination takes whole (Bun's direct ReadableStream: its pull called once, directWhole); any other unchanged
   direct(stream: any) {

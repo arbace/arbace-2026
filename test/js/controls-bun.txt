@@ -694,3 +694,27 @@ _control/lastz-stat-instants-apart own/bun-lastz replace app/main.ts utimesSync(
 _control/lastz-abort-unheard own/bun-lastz replace app/main.ts req.signal.addEventListener("abort",%20()%20=>%20(aborted%20=%20true)); void%200;
 _control/lastz-no-overflow own/bun-lastz replace app/main.ts a1(a1); void%20a1;
 _check/lastz-self own/bun-lastz self
+# JS11.4 slice F2 (test/js/own/bun-fetch-f2: a Blob's type by Bun's table, Response.json's and Response.redirect's Bun forms, a URL's
+# userinfo as Basic credentials across redirects, the fields a redirect drops, maxRedirects, the idle limit over the response head,
+# fetch of file: URLs): f2-cross-origin-keeps-auth, the statement that the other origin saw the credentials; f2-max-short, a
+# maxRedirects one short of the chain; f2-idle-off, the dripped head fetched with no idle limit; f2-file-localhost, the refused host
+# made localhost; f2-307-keeps-fields, the 303 made a 307 (the method and its Content-Language kept): each must fail.
+_control/f2-cross-origin-keeps-auth own/bun-fetch-f2 statement want.out other%20/landed%20auth=null other%20/landed%20auth=Basic%20dXNlcjpwYXNz
+_control/f2-max-short own/bun-fetch-f2 replace app/main.ts {%20maxRedirects:%203%20} {%20maxRedirects:%202%20}
+_control/f2-idle-off own/bun-fetch-f2 replace app/main.ts settle("/head",%20{%20timeout:%201000%20}) settle("/head",%20{%20timeout:%200%20})
+_control/f2-file-localhost own/bun-fetch-f2 replace app/main.ts file://any.host file://localhost
+_control/f2-307-keeps-fields own/bun-fetch-f2 replace app/main.ts status:%20303 status:%20307
+_check/f2-self own/bun-fetch-f2 self
+# JS11.4 slice F1 (test/js/own/bun-fetch-framing: a request's framing fields as Bun's client takes them, a stream body's
+# Content-Length counted, a 307 refusing a stream body, a locked stream's reader refused by Bun's code, a direct body's write
+# parked on the upload's backpressure, a graceful stop sparing a connection mid-request): f1-te-forwarded, the statement that a
+# string's caller Transfer-Encoding goes out beside its Content-Length; f1-count-ignored, a too-long stream body sent; f1-307-resent,
+# the 307 followed; f1-stop-closes, the mid-request connection closed by the stop; f1-plain-count, the sample's "+5" a count
+# (then sent); f1-file-chunked, the 20 GB file body sent chunked: each must fail.
+_control/f1-te-forwarded own/bun-fetch-framing statement want.out [Content-Length:%205]%20"hello" [Transfer-Encoding:%20chunked;%20Content-Length:%205]%20"hello"
+_control/f1-count-ignored own/bun-fetch-framing statement want.out too%20long:%20Error%20ERR_HTTP_CONTENT_LENGTH_MISMATCH too%20long:%20OK
+_control/f1-307-resent own/bun-fetch-framing statement want.out 307:%20TypeError 307:%20OK
+_control/f1-stop-closes own/bun-fetch-framing statement want.out mid-request%20at%20stop:%20spared mid-request%20at%20stop:%20closed
+_control/f1-plain-count own/bun-fetch-framing replace app/main.ts "Content-Length":%20"+5" "Content-Length":%20"5"
+_control/f1-file-chunked own/bun-fetch-framing statement want.out file%20body:%20Content-Length:%2020000000000 file%20body:%20Transfer-Encoding:%20chunked
+_check/f1-self own/bun-fetch-framing self

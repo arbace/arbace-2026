@@ -23,7 +23,10 @@ const rejects = async (name, p, want) => {
   throws("forbidden method", () => new Request("http://h/", { method: "CONNECT" }), "TypeError");
   throws("invalid method", () => new Request("http://h/", { method: "a b" }), "TypeError");
   throws("relative URL", () => new Request("/x"), "TypeError");
-  throws("credentials in URL", () => new Request("http://u:p@h/"), "TypeError");
+  // on the Bun host Bun's Request takes a URL with credentials, kept in its url (JS11.4 F2: its fetch sends them as Basic credentials,
+  // never on the request line); the standard refuses it
+  if (typeof Bun === "undefined") throws("credentials in URL", () => new Request("http://u:p@h/"), "TypeError");
+  else eq("credentials in URL", new Request("http://u:p@h/").url, "http://u:p@h/");
   // on the Bun host Bun's Request takes a body on GET (JS11.4f: Bun's rule; its fetch refuses the request, the serve glue)
   eq("GET with body, Bun's rule", await new Request("http://h/", { body: "x" }).text(), "x");
   throws("bad enum", () => new Request("http://h/", { mode: "sideways" }), "TypeError");
