@@ -94,7 +94,8 @@ function pfList(open, close, items, indent, min) {
   if (items.length === 0) return open + close;
   if (min) return open + items.join(", ") + close;
   const inner = indent + "  ";
-  return open + "\n" + items.map(s => inner + s + ",\n").join("") + indent + close;
+  for (let i = 0; i < items.length; i++) items[i] = inner + items[i] + ",\n";
+  return open + "\n" + items.join("") + indent + close;
 }
 
 function pfv(v, indent, stack, min) {
@@ -137,12 +138,14 @@ function pfv(v, indent, stack, min) {
     const pre = (name, basic) => (basic ? "" : name + " ");
     if (Array.isArray(v)) {
       const items = [];
-      for (let i = 0; i < v.length; i++) items.push(sub(v[i]));
+      for (let i = 0; i < v.length; i++) items.push(typeof v[i] === "number" ? pfNum(v[i]) : sub(v[i]));
       const name = ctorName(v);
       return pre(name, name === "Array") + pfList("[", "]", items, indent, min);
     }
     if (isTyped(v)) {
-      return tag + " " + pfList("[", "]", Array.from(v, sub), indent, min);
+      const items = [];
+      for (let i = 0; i < v.length; i++) items.push(typeof v[i] === "number" ? pfNum(v[i]) : sub(v[i]));
+      return tag + " " + pfList("[", "]", items, indent, min);
     }
     if (tag === "ArrayBuffer" || tag === "SharedArrayBuffer") {
       return tag + " " + pfList("[", "]", Array.from(new Uint8Array(v), sub), indent, min);
@@ -572,10 +575,12 @@ class AssertionError extends Error {
 // parentheses dim, the received red, the expected parameter green, a "Matcher error" label bold (snapshot.test.ts's "error
 // snapshots"). The reporter's lines are the plain text (reasonOf's plain)
 const COLORS = (() => {
+  // Output.enable_ansi_colors_stderr: FORCE_COLOR forces them unless "0" (or false), beating NO_COLOR; else standard error is no
+  // terminal here (output.rs's set_init)
   const env = globalThis.process && globalThis.process.env;
   if (!env) return false;
   const f = env.FORCE_COLOR;
-  return f !== undefined && f !== "" && f !== "0" && f !== "false" && (env.NO_COLOR === undefined || env.NO_COLOR === "");
+  return f !== undefined && f !== "0" && f !== "false";
 })();
 
 const ANSI = /\x1b\[[0-9;]*m/g;
@@ -598,34 +603,1024 @@ function msg(h, ...lines) {
   return h + "\n\n" + lines.join("\n") + "\n";
 }
 
-// diff is the line diff of two values' pretty-formats, as Bun's and Jest's toEqual print it: lines of the expected only
-// with "- ", of the received only with "+ ", common ones with "  "; then the counts
-function diff(expected, received) {
-  const ea = pf(expected), rb = pf(received);
-  // two values that print on one line each: the two lines, as Bun's printDiff prints them (print_diff_main's single-line case)
-  if (!ea.includes("\n") && !rb.includes("\n")) return "Expected: " + ea + "\nReceived: " + rb;
-  const a = ea.split("\n"), b = rb.split("\n");
-  const n = a.length, m = b.length;
-  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+// ------------------------------------------------------------------------------------------------------- text diff
+
+// The line and character diff and the printer of `toEqual`'s failure message, ported from Bun (bun-v1.4.5, a7733435): the
+// Myers' O(ND) middle-snake search of src/text_diff/lib.rs with its cleanup passes, which are
+// diff-match-patch's (Copyright 2018 The diff-match-patch Authors, Apache License 2.0), and src/runtime/test_runner/diff/
+// printDiff.rs (the hunk headers, the chunking, the colours and the character highlighting). Bun is MIT-licensed (oven-sh/bun,
+// LICENSE.md: "Bun itself is MIT-licensed"; the permission notice of the MIT License applies to this port). The unique-line anchor split
+// and fast-diff's half-match, which only bound the work of enormous inputs, are left out; a box past the work bound is cut
+// greedily as Bun's is. Offsets of the line level are UTF-16 indices of the strings, those of the character level bytes of
+// UTF-8 (the lengths Bun's cleanup and its truncation reason about).
+
+const NONE = -1073741824; // i32::MIN / 2
+
+interface Hunk { aLo: number; aHi: number; bLo: number; bHi: number }
+
+// the interpreter runs a loop of a million steps in seconds, so strings are compared by the native slice equality, bisected
+function commonPrefix(a, b, ai, ae, bi, be) {
+  const n = Math.min(ae - ai, be - bi);
+  if (typeof a === "string") {
+    if (n <= 0) return 0;
+    if (a.substr(ai, n) === b.substr(bi, n)) return n;
+    let lo = 0, hi = n; // a.substr(ai, lo) === b.substr(bi, lo), not at hi
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (a.substr(ai, mid) === b.substr(bi, mid)) lo = mid;
+      else hi = mid;
+    }
+    return lo;
   }
-  const out = [];
-  let i = 0, j = 0, minus = 0, plus = 0;
-  while (i < n || j < m) {
-    if (i < n && j < m && a[i] === b[j]) {
-      out.push("  " + a[i]);
-      i++;
-      j++;
-    } else if (j >= m || (i < n && dp[i + 1][j] >= dp[i][j + 1])) {
-      out.push("- " + a[i++]);
-      minus++;
-    } else {
-      out.push("+ " + b[j++]);
-      plus++;
+  let i = 0;
+  if (n > 16384) {
+    // a long run of bytes: chunks compared as strings, natively
+    while (i + 8192 <= n && String.fromCharCode.apply(null, a.subarray(ai + i, ai + i + 8192)) === String.fromCharCode.apply(null, b.subarray(bi + i, bi + i + 8192))) i += 8192;
+  }
+  while (i < n && a[ai + i] === b[bi + i]) i++;
+  return i;
+}
+
+function commonSuffix(a, b, ai, ae, bi, be) {
+  const n = Math.min(ae - ai, be - bi);
+  if (typeof a === "string") {
+    if (n <= 0) return 0;
+    if (a.substr(ae - n, n) === b.substr(be - n, n)) return n;
+    let lo = 0, hi = n;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (a.substr(ae - mid, mid) === b.substr(be - mid, mid)) lo = mid;
+      else hi = mid;
+    }
+    return lo;
+  }
+  let i = 0;
+  if (n > 16384) {
+    while (i + 8192 <= n && String.fromCharCode.apply(null, a.subarray(ae - i - 8192, ae - i)) === String.fromCharCode.apply(null, b.subarray(be - i - 8192, be - i))) i += 8192;
+  }
+  while (i < n && a[ae - 1 - i] === b[be - 1 - i]) i++;
+  return i;
+}
+
+const LINES_POLICY = { probe: 512, exhaustiveMax: 4096, exhaustivePerElem: 2048, exhaustiveQuota: 60000000, work: 24000000 };
+const CHARS_POLICY = { probe: 256, exhaustiveMax: 2048, exhaustivePerElem: 1024, exhaustiveQuota: 40000000, work: 4000000 };
+const MIN_PROBE = 64;
+
+function isqrt(n) {
+  return Math.floor(Math.sqrt(n));
+}
+
+function diagRange(d, n, m) {
+  let lo = -d;
+  if (lo < -m) lo = -m + ((d - m) & 1);
+  let hi = d;
+  if (hi > n) hi = n - ((d - n) & 1);
+  return [lo, hi];
+}
+
+// Myers: marks every element of a[0..) and b[0..) that is not on a longest common subsequence as changed
+class Myers {
+  a; b; policy; workLeft; vf = new Int32Array(0); vb = new Int32Array(0);
+  constructor(a, b, policy, work) {
+    this.a = a;
+    this.b = b;
+    this.policy = policy;
+    this.workLeft = work;
+  }
+
+  run(aLo, aHi, bLo, bHi, changedA, changedB) {
+    const a = this.a, b = this.b;
+    const stack = [[aLo, aHi, bLo, bHi, this.policy.probe, true]];
+    while (stack.length) {
+      let [alo, ahi, blo, bhi, probe, exhaustive] = stack.pop();
+      const p = commonPrefix(a, b, alo, ahi, blo, bhi);
+      alo += p;
+      blo += p;
+      const s = commonSuffix(a, b, alo, ahi, blo, bhi);
+      ahi -= s;
+      bhi -= s;
+      if (alo === ahi) {
+        changedB.fill(1, blo, bhi);
+        continue;
+      }
+      if (blo === bhi) {
+        changedA.fill(1, alo, ahi);
+        continue;
+      }
+      if (ahi - alo === 1) {
+        const x = a[alo];
+        changedB.fill(1, blo, bhi);
+        let j = -1;
+        for (let t = blo; t < bhi; t++) if (b[t] === x) { j = t; break; }
+        if (j >= 0) changedB[j] = 0;
+        else changedA[alo] = 1;
+        continue;
+      }
+      if (bhi - blo === 1) {
+        const y = b[blo];
+        changedA.fill(1, alo, ahi);
+        let i = -1;
+        for (let t = alo; t < ahi; t++) if (a[t] === y) { i = t; break; }
+        if (i >= 0) changedA[i] = 0;
+        else changedB[blo] = 1;
+        continue;
+      }
+      if (this.workLeft <= 0) {
+        changedA.fill(1, alo, ahi);
+        changedB.fill(1, blo, bhi);
+        continue;
+      }
+      let r = this.tryExact(alo, ahi, blo, bhi, probe, probe, exhaustive, stack);
+      if (r === null) continue;
+      let [f, rv] = r;
+      if (exhaustive) {
+        const n = ahi - alo + (bhi - blo);
+        const pol = this.policy;
+        const depth = Math.min(Math.min(pol.exhaustiveMax, isqrt(n * pol.exhaustivePerElem)), Math.floor(pol.exhaustiveQuota / Math.max(n, 1)), isqrt(Math.floor(Math.max(this.workLeft, 0) / 2)));
+        if (depth > probe) {
+          r = this.tryExact(alo, ahi, blo, bhi, depth, probe, true, stack);
+          if (r === null) continue;
+          [f, rv] = r;
+        }
+      }
+      const inside = pt => !(pt[0] === alo && pt[1] === blo) && !(pt[0] === ahi && pt[1] === bhi);
+      const cuts = [[alo, blo]];
+      if (inside(f)) cuts.push(f);
+      if (inside(rv) && (cuts.length === 1 || (f[0] <= rv[0] && f[1] <= rv[1] && !(f[0] === rv[0] && f[1] === rv[1])))) cuts.push(rv);
+      if (cuts.length === 1) {
+        changedA.fill(1, alo, ahi);
+        changedB.fill(1, blo, bhi);
+        continue;
+      }
+      cuts.push([ahi, bhi]);
+      const pr = Math.max(Math.floor(probe / 2), MIN_PROBE);
+      for (let c = 0; c + 1 < cuts.length; c++) stack.push([cuts[c][0], cuts[c + 1][0], cuts[c][1], cuts[c + 1][1], pr, false]);
     }
   }
-  return out.join("\n") + "\n\n- Expected  - " + minus + "\n+ Received  + " + plus;
+
+  tryExact(alo, ahi, blo, bhi, depth, probe, exhaustive, stack) {
+    const r = this.middle(alo, ahi, blo, bhi, depth);
+    if (r.exact) {
+      const [x, y] = r.at;
+      if (!(x === alo && y === blo) && !(x === ahi && y === bhi)) {
+        stack.push([alo, x, blo, y, probe, exhaustive]);
+        stack.push([x, ahi, y, bhi, probe, exhaustive]);
+        return null;
+      }
+      return [[alo, blo], [alo, blo]];
+    }
+    return [r.f, r.r];
+  }
+
+  // a bidirectional search for a point on an optimal edit path of the box, giving up after depth steps from each end
+  middle(alo, ahi, blo, bhi, depth) {
+    const A = this.a, B = this.b;
+    const n = ahi - alo, m = bhi - blo;
+    const delta = n - m;
+    const dmax = Math.floor((n + m + 1) / 2);
+    const bmax = Math.min(dmax, depth);
+    const off = bmax + 1;
+    const size = 2 * bmax + 3;
+    if (this.vf.length < size) {
+      this.vf = new Int32Array(size);
+      this.vb = new Int32Array(size);
+    }
+    const vf = this.vf, vb = this.vb;
+    vf.fill(NONE, 0, size);
+    vb.fill(NONE, 0, size);
+    vf[off + 1] = 0;
+    vb[off + 1] = 0;
+    const front = (delta & 1) !== 0;
+    // one walk of a phase: rev = on the mirrored sequences; returns the meeting [x, k] of this phase's x and diagonal, or null
+    const walk = (v, other, d, rev, check, cd) => {
+      let [k, kmax] = diagRange(d, n, m);
+      const clo = delta - cd, chi = delta + cd;
+      let lim = n < m + k ? n : m + k;
+      let i = k + off;
+      let lo = v[i - 1];
+      while (k <= kmax) {
+        const hi = v[i + 1];
+        let x = lo + 1 > hi ? lo + 1 : hi;
+        if (x > lim) {
+          x = lo + 1 < hi ? lo + 1 : hi;
+          if (x < 0 || x > lim) x = v[i];
+        }
+        if (x >= 0) {
+          const y = x - k;
+          if (x < n && y < m) {
+            if (rev) {
+              if (A[ahi - 1 - x] === B[bhi - 1 - y]) {
+                let t = 1;
+                while (x + t < n && y + t < m && A[ahi - 1 - x - t] === B[bhi - 1 - y - t]) t++;
+                x += t;
+              }
+            } else if (A[alo + x] === B[blo + y]) {
+              let t = 1;
+              while (x + t < n && y + t < m && A[alo + x + t] === B[blo + y + t]) t++;
+              x += t;
+            }
+          }
+          v[i] = x;
+          if (check && k >= clo && k <= chi) {
+            const x2 = other[delta - k + off];
+            if (x2 >= 0 && x + x2 >= n) return [x, k];
+          }
+        }
+        lo = hi;
+        k += 2;
+        i += 2;
+        lim = lim + 2 < n ? lim + 2 : n;
+      }
+      return null;
+    };
+    let d = 0;
+    while (d <= bmax) {
+      const fr = walk(vf, vb, d, false, front, d - 1);
+      if (fr !== null) {
+        this.workLeft -= (d + 1) * (d + 1);
+        return { exact: true, at: [alo + fr[0], blo + (fr[0] - fr[1])] };
+      }
+      const rr = walk(vb, vf, d, true, !front, d);
+      if (rr !== null) {
+        const k = delta - rr[1];
+        const x = vf[k + off];
+        this.workLeft -= (d + 1) * (d + 2);
+        return { exact: true, at: [alo + x, blo + (x - k)] };
+      }
+      d++;
+    }
+    this.workLeft -= (bmax + 1) * (bmax + 2);
+    const best = v => {
+      let bs = -1, bx = 0, by = 0;
+      for (let k = -bmax; k <= bmax; k++) {
+        const x = v[k + off];
+        if (x >= 0 && x - k <= m && 2 * x - k > bs) {
+          bs = 2 * x - k;
+          bx = x;
+          by = x - k;
+        }
+      }
+      return [bx, by];
+    };
+    const [fx, fy] = best(vf);
+    const [rx, ry] = best(vb);
+    return { exact: false, f: [alo + fx, blo + fy], r: [alo + (n - rx), blo + (m - ry)] };
+  }
+}
+
+function hunksFromChanged(a, b, changedA, changedB, out) {
+  const n = changedA.length, m = changedB.length;
+  let i = 0, j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && !changedA[i] && !changedB[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    const aLo = i, bLo = j;
+    while (i < n && changedA[i]) i++;
+    while (j < m && changedB[j]) j++;
+    pushTrimmed(a, b, { aLo, aHi: i, bLo, bHi: j }, out);
+  }
+}
+
+function pushTrimmed(a, b, h, out) {
+  const p = commonPrefix(a, b, h.aLo, h.aHi, h.bLo, h.bHi);
+  h.aLo += p;
+  h.bLo += p;
+  const s = commonSuffix(a, b, h.aLo, h.aHi, h.bLo, h.bHi);
+  h.aHi -= s;
+  h.bHi -= s;
+  if (h.aLo < h.aHi || h.bLo < h.bHi) out.push(h);
+}
+
+// whether seq[i..i+len) and seq[j..j+len) are the same
+function sameRange(seq, i, j, len) {
+  if (typeof seq === "string") return seq.substr(i, len) === seq.substr(j, len);
+  for (let t = 0; t < len; t++) if (seq[i + t] !== seq[j + t]) return false;
+  return true;
+}
+
+// diff-match-patch's diff_cleanupMerge, second half: a pure insertion or deletion that ends with the equality before it (or
+// starts with the one after it) is slid over it; wholeLines: only slides that keep the hunk on line boundaries
+function slideSingleEdits(hunks, a, b, wholeLines) {
+  let changed = false;
+  for (let i = 0; i < hunks.length; i++) {
+    const h = hunks[i];
+    const del = h.aHi - h.aLo, ins = h.bHi - h.bLo;
+    if (del > 0 && ins > 0) continue;
+    const prevA = i === 0 ? 0 : hunks[i - 1].aHi;
+    const nextA = i + 1 === hunks.length ? a.length : hunks[i + 1].aLo;
+    const before = h.aLo - prevA, after = nextA - h.aHi;
+    if (before === 0 || after === 0) continue;
+    const seq = del > 0 ? a : b;
+    const lo = del > 0 ? h.aLo : h.bLo, hi = del > 0 ? h.aHi : h.bHi;
+    const len = hi - lo;
+    const str = typeof seq === "string";
+    const boundary = at => !wholeLines || at === lo || at === hi || (str ? seq.charCodeAt(at - 1) : seq[at - 1]) === 10;
+    let by;
+    if (len >= before && sameRange(seq, lo - before, hi - before, before) && boundary(hi - before)) by = -before;
+    else if (len >= after && sameRange(seq, hi, lo, after) && boundary(lo + after)) by = after;
+    else continue;
+    hunks[i] = { aLo: h.aLo + by, aHi: h.aHi + by, bLo: h.bLo + by, bHi: h.bHi + by };
+    changed = true;
+  }
+  return changed;
+}
+
+function cleanupMerge(hunks, a, b) {
+  for (;;) {
+    let w = 0;
+    for (let r = 0; r < hunks.length; r++) {
+      const h = { ...hunks[r] };
+      if (h.aLo < h.aHi && h.bLo < h.bHi) {
+        const p = commonPrefix(a, b, h.aLo, h.aHi, h.bLo, h.bHi);
+        h.aLo += p;
+        h.bLo += p;
+        const s = commonSuffix(a, b, h.aLo, h.aHi, h.bLo, h.bHi);
+        h.aHi -= s;
+        h.bHi -= s;
+        if (h.aLo === h.aHi && h.bLo === h.bHi) continue;
+      }
+      if (w > 0 && hunks[w - 1].aHi === h.aLo && hunks[w - 1].bHi === h.bLo) {
+        hunks[w - 1].aHi = h.aHi;
+        hunks[w - 1].bHi = h.bHi;
+      } else {
+        hunks[w++] = h;
+      }
+    }
+    hunks.length = w;
+    if (!slideSingleEdits(hunks, a, b, false)) return;
+  }
+}
+
+function slideLineHunks(hunks, a, b) {
+  while (slideSingleEdits(hunks, a, b, true)) {
+    let w = 1;
+    for (let r = 1; r < hunks.length; r++) {
+      const h = hunks[r];
+      if (hunks[w - 1].aHi === h.aLo && hunks[w - 1].bHi === h.bLo) {
+        hunks[w - 1].aHi = h.aHi;
+        hunks[w - 1].bHi = h.bHi;
+      } else {
+        hunks[w++] = h;
+      }
+    }
+    hunks.length = w;
+  }
+}
+
+// Line-level diff of two texts (UTF-16 strings): hunks as indices of a and b on line boundaries
+function textDiffLines(as, bs) {
+  const a = as, b = bs;
+  const p = commonPrefix(a, b, 0, a.length, 0, b.length);
+  if (p === a.length && p === b.length) return [];
+  const head = p > 0 && a.charCodeAt(p - 1) === 10 ? p : p === 0 ? 0 : as.lastIndexOf("\n", p - 1) + 1;
+  const s = commonSuffix(a, b, head, a.length, head, b.length);
+  let aEnd = a.length - s, bEnd = b.length - s;
+  const aAtStart = aEnd === head || a.charCodeAt(aEnd - 1) === 10;
+  const bAtStart = bEnd === head || b.charCodeAt(bEnd - 1) === 10;
+  if (!(aAtStart && bAtStart)) {
+    const i = as.indexOf("\n", aEnd);
+    if (i >= 0) {
+      const d = i - aEnd + 1;
+      aEnd += d;
+      bEnd += d;
+    } else {
+      aEnd = a.length;
+      bEnd = b.length;
+    }
+  }
+  const ma = as.slice(head, aEnd), mb = bs.slice(head, bEnd);
+  if (ma.length === 0 || mb.length === 0) {
+    const hunks = [{ aLo: head, aHi: aEnd, bLo: head, bHi: bEnd }];
+    slideLineHunks(hunks, a, b);
+    return hunks;
+  }
+  const single = m => {
+    const i = m.indexOf("\n");
+    return i < 0 || i + 1 === m.length;
+  };
+  if (single(ma) || single(mb)) {
+    const hunks = single(ma) ? oneVsLines(ma, mb, head, false) : oneVsLines(mb, ma, head, true);
+    slideLineHunks(hunks, a, b);
+    return hunks;
+  }
+  const ids = new Map();
+  const tokenize = (text, base) => {
+    const parts = text.split("\n");
+    const last = parts.pop(); // "" when the text ends with a newline, else its last line
+    const nl = last.length > 0 ? 1 : 0;
+    const ntok = parts.length + nl;
+    const tok = new Int32Array(ntok), offs = new Int32Array(ntok + 1);
+    let pos = base;
+    offs[0] = pos;
+    for (let i = 0; i < parts.length; i++) {
+      const line = parts[i];
+      let id = ids.get(line);
+      if (id === undefined) ids.set(line, (id = ids.size));
+      tok[i] = id;
+      pos += line.length + 1;
+      offs[i + 1] = pos;
+    }
+    if (nl) {
+      const key = "\n" + last; // a line that has no newline, apart from those that have
+      let id = ids.get(key);
+      if (id === undefined) ids.set(key, (id = ids.size));
+      tok[ntok - 1] = id;
+      offs[ntok] = pos + last.length;
+    }
+    return [tok, offs];
+  };
+  const [ta, offsA] = tokenize(ma, head);
+  const [tb, offsB] = tokenize(mb, head);
+  const na = ta.length, nb = tb.length;
+  const uniq = ids.size;
+  const occA = new Uint8Array(uniq), occB = new Uint8Array(uniq);
+  for (let i = 0; i < na; i++) occA[ta[i]] = 1;
+  for (let j = 0; j < nb; j++) occB[tb[j]] = 1;
+  const changedA = new Uint8Array(na), changedB = new Uint8Array(nb);
+  // a line that never occurs on the other side cannot be on a common subsequence: marked changed, left out of the search
+  let dropA = 0, dropB = 0;
+  for (let i = 0; i < na; i++) if (!occB[ta[i]]) { changedA[i] = 1; dropA++; }
+  for (let j = 0; j < nb; j++) if (!occA[tb[j]]) { changedB[j] = 1; dropB++; }
+  const A = dropA === 0 ? ta : new Int32Array(na - dropA), B = dropB === 0 ? tb : new Int32Array(nb - dropB);
+  const mapA = dropA === 0 ? null : new Int32Array(A.length), mapB = dropB === 0 ? null : new Int32Array(B.length);
+  if (dropA > 0) for (let i = 0, k = 0; i < na; i++) if (!changedA[i]) { A[k] = ta[i]; mapA[k++] = i; }
+  if (dropB > 0) for (let j = 0, k = 0; j < nb; j++) if (!changedB[j]) { B[k] = tb[j]; mapB[k++] = j; }
+  if (A.length && B.length) {
+    const rca = new Uint8Array(A.length), rcb = new Uint8Array(B.length);
+    const myers = new Myers(A, B, LINES_POLICY, LINES_POLICY.work + (A.length + B.length) * 32);
+    myers.run(0, A.length, 0, B.length, rca, rcb);
+    for (let i = 0; i < rca.length; i++) if (rca[i]) changedA[mapA === null ? i : mapA[i]] = 1;
+    for (let j = 0; j < rcb.length; j++) if (rcb[j]) changedB[mapB === null ? j : mapB[j]] = 1;
+  } else {
+    changedA.fill(1);
+    changedB.fill(1);
+  }
+  const hunks = [];
+  hunksFromChanged(ta, tb, changedA, changedB, hunks);
+  for (const h of hunks) {
+    h.aLo = offsA[h.aLo];
+    h.aHi = offsA[h.aHi];
+    h.bLo = offsB[h.bLo];
+    h.bHi = offsB[h.bHi];
+  }
+  slideLineHunks(hunks, a, b);
+  return hunks;
+}
+
+function oneVsLines(one, many, base, swapped) {
+  const mk = (oLo, oHi, mLo, mHi) =>
+    swapped ? { aLo: base + mLo, aHi: base + mHi, bLo: base + oLo, bHi: base + oHi } : { aLo: base + oLo, aHi: base + oHi, bLo: base + mLo, bHi: base + mHi };
+  let start = 0;
+  while (start < many.length) {
+    let end = many.indexOf("\n", start);
+    end = end < 0 ? many.length : end + 1;
+    if (many.slice(start, end) === one) {
+      const hunks = [];
+      if (start > 0) hunks.push(mk(0, 0, 0, start));
+      if (end < many.length) hunks.push(mk(one.length, one.length, end, many.length));
+      return hunks;
+    }
+    start = end;
+  }
+  return [mk(0, one.length, 0, many.length)];
+}
+
+// ---- character level (bytes of UTF-8)
+
+function indexOfBytes(hay, needle) {
+  const n = needle.length;
+  if (n === 0) return 0;
+  const last = hay.length - n;
+  const first = needle[0];
+  for (let i = 0; i <= last; i++) {
+    if (hay[i] !== first) continue;
+    let j = 1;
+    while (j < n && hay[i + j] === needle[j]) j++;
+    if (j === n) return i;
+  }
+  return -1;
+}
+
+const isCont = (s, i) => i < s.length && (s[i] & 0xc0) === 0x80;
+
+function semanticScore(one, two) {
+  if (one.length === 0 || two.length === 0) return 6;
+  const c1 = one[one.length - 1], c2 = two[0];
+  const alnum = c => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+  const ws = c => c === 32 || c === 9 || c === 10 || c === 12 || c === 13;
+  const ctl = c => c < 32 || c === 127;
+  const na1 = !alnum(c1), na2 = !alnum(c2);
+  const ws1 = na1 && ws(c1), ws2 = na2 && ws(c2);
+  const lb1 = ws1 && ctl(c1), lb2 = ws2 && ctl(c2);
+  const endsWith = (s, ...cs) => s.length >= cs.length && cs.every((c, i) => s[s.length - cs.length + i] === c);
+  const startsWith = (s, ...cs) => s.length >= cs.length && cs.every((c, i) => s[i] === c);
+  const blank1 = lb1 && (endsWith(one, 10, 10) || endsWith(one, 10, 13, 10));
+  const blank2 = lb2 && (startsWith(two, 10, 10) || startsWith(two, 13, 10, 10) || startsWith(two, 10, 13, 10) || startsWith(two, 13, 10, 13, 10));
+  if (blank1 || blank2) return 5;
+  if (lb1 || lb2) return 4;
+  if (na1 && !ws1 && ws2) return 3;
+  if (ws1 || ws2) return 2;
+  if (na1 || na2) return 1;
+  return 0;
+}
+
+// the length of the longest suffix of x that is a prefix of y
+function commonOverlap(x, y) {
+  const n = Math.min(x.length, y.length, 65536);
+  if (n === 0) return 0;
+  x = x.subarray(x.length - n);
+  y = y.subarray(0, n);
+  let same = true;
+  for (let i = 0; i < n; i++) if (x[i] !== y[i]) { same = false; break; }
+  if (same) return n;
+  if (n <= 16) {
+    for (let k = n - 1; k >= 1; k--) {
+      let ok = true;
+      for (let t = 0; t < k; t++) if (x[n - k + t] !== y[t]) { ok = false; break; }
+      if (ok) return k;
+    }
+    return 0;
+  }
+  const fail = new Uint32Array(n);
+  let k = 0;
+  for (let i = 1; i < n; i++) {
+    while (k > 0 && y[i] !== y[k]) k = fail[k - 1];
+    if (y[i] === y[k]) k++;
+    fail[i] = k;
+  }
+  k = 0;
+  for (let i = 0; i < n; i++) {
+    const c = x[i];
+    while (k > 0 && c !== y[k]) k = fail[k - 1];
+    if (c === y[k]) k++;
+    if (k === n) k = fail[k - 1];
+  }
+  return k;
+}
+
+function pushNonEmpty(hunks, h) {
+  if (h.aLo < h.aHi || h.bLo < h.bHi) hunks.push(h);
+}
+
+function cleanupSemanticLossless(hunks, a, b) {
+  let w = 0;
+  for (let r = 0; r < hunks.length; r++) {
+    let h = hunks[r];
+    const prevA = w === 0 ? 0 : hunks[w - 1].aHi;
+    const nextA = r + 1 === hunks.length ? a.length : hunks[r + 1].aLo;
+    const before = h.aLo - prevA;
+    const after = nextA - h.aHi;
+    const del = h.aHi - h.aLo, ins = h.bHi - h.bLo;
+    if (before === 0 || after === 0 || (del > 0 && ins > 0)) {
+      hunks[w++] = h;
+      continue;
+    }
+    const seq = del > 0 ? a : b;
+    let lo = del > 0 ? h.aLo : h.bLo, hi = del > 0 ? h.aHi : h.bHi;
+    const origLo = lo;
+    const eq1Start = lo - before;
+    const eq2End = hi + after;
+    let shift = commonSuffix(seq, seq, eq1Start, lo, lo, hi);
+    while (shift > 0 && isCont(seq, lo - shift)) shift--;
+    lo -= shift;
+    hi -= shift;
+    const score = () => semanticScore(seq.subarray(eq1Start, lo), seq.subarray(lo, hi)) + semanticScore(seq.subarray(lo, hi), seq.subarray(hi, eq2End));
+    let best = lo, bestScore = score();
+    while (hi < eq2End && seq[lo] === seq[hi]) {
+      lo++;
+      hi++;
+      if (isCont(seq, lo)) continue;
+      const sc = score();
+      if (sc >= bestScore) {
+        best = lo;
+        bestScore = sc;
+      }
+    }
+    const delta = best - origLo;
+    h = { aLo: h.aLo + delta, aHi: h.aHi + delta, bLo: h.bLo + delta, bHi: h.bHi + delta };
+    if (r + 1 < hunks.length && h.aHi === hunks[r + 1].aLo && h.bHi === hunks[r + 1].bLo) {
+      hunks[r + 1] = { ...hunks[r + 1], aLo: h.aLo, bLo: h.bLo };
+    } else if (w > 0 && hunks[w - 1].aHi === h.aLo && hunks[w - 1].bHi === h.bLo) {
+      hunks[w - 1].aHi = h.aHi;
+      hunks[w - 1].bHi = h.bHi;
+    } else {
+      hunks[w++] = h;
+    }
+  }
+  hunks.length = w;
+}
+
+function cleanupSemantic(hunks, a, b) {
+  let changed = false;
+  let w = 0;
+  for (let r = 0; r < hunks.length; r++) {
+    let cur = hunks[r];
+    while (w > 0) {
+      const l = hunks[w - 1];
+      const gap = cur.aLo - l.aHi;
+      if (gap <= Math.max(l.aHi - l.aLo, l.bHi - l.bLo) && gap <= Math.max(cur.aHi - cur.aLo, cur.bHi - cur.bLo)) {
+        cur = { aLo: l.aLo, aHi: cur.aHi, bLo: l.bLo, bHi: cur.bHi };
+        w--;
+        changed = true;
+      } else break;
+    }
+    hunks[w++] = cur;
+  }
+  hunks.length = w;
+  if (changed) cleanupMerge(hunks, a, b);
+  cleanupSemanticLossless(hunks, a, b);
+  const out = [];
+  for (const h of hunks) {
+    const del = a.subarray(h.aLo, h.aHi), ins = b.subarray(h.bLo, h.bHi);
+    if (del.length === 0 || ins.length === 0) {
+      out.push(h);
+      continue;
+    }
+    const fwd = commonOverlap(del, ins), rev = commonOverlap(ins, del);
+    if (fwd >= rev) {
+      if (fwd > 0 && (fwd * 2 >= del.length || fwd * 2 >= ins.length)) {
+        pushNonEmpty(out, { aLo: h.aLo, aHi: h.aHi - fwd, bLo: h.bLo, bHi: h.bLo });
+        pushNonEmpty(out, { aLo: h.aHi, aHi: h.aHi, bLo: h.bLo + fwd, bHi: h.bHi });
+        continue;
+      }
+    } else if (rev * 2 >= del.length || rev * 2 >= ins.length) {
+      pushNonEmpty(out, { aLo: h.aLo, aHi: h.aLo, bLo: h.bLo, bHi: h.bHi - rev });
+      pushNonEmpty(out, { aLo: h.aLo + rev, aHi: h.aHi, bLo: h.bHi, bHi: h.bHi });
+      continue;
+    }
+    out.push(h);
+  }
+  hunks.length = 0;
+  hunks.push(...out);
+}
+
+// widens each hunk so that no edge falls inside a UTF-8 sequence; hunks whose separating equality is consumed merge
+function alignToCharacters(hunks, a) {
+  let w = 0, r = 0;
+  while (r < hunks.length) {
+    const h = { ...hunks[r] };
+    r++;
+    const floor = w === 0 ? 0 : hunks[w - 1].aHi;
+    while (h.aLo > floor && isCont(a, h.aLo)) {
+      h.aLo--;
+      h.bLo--;
+    }
+    for (;;) {
+      const ceil = r < hunks.length ? hunks[r].aLo : a.length;
+      while (h.aHi < ceil && isCont(a, h.aHi)) {
+        h.aHi++;
+        h.bHi++;
+      }
+      if (r < hunks.length && h.aHi === hunks[r].aLo) {
+        h.aHi = hunks[r].aHi;
+        h.bHi = hunks[r].bHi;
+        r++;
+        continue;
+      }
+      break;
+    }
+    hunks[w++] = h;
+  }
+  hunks.length = w;
+}
+
+// the character-level diff of two byte arrays with diff-match-patch's semantic cleanup, for highlighting
+function diffChars(a, b) {
+  const hunks = [];
+  const p = commonPrefix(a, b, 0, a.length, 0, b.length);
+  if (!(p === a.length && p === b.length)) {
+    const s = commonSuffix(a, b, p, a.length, p, b.length);
+    const ma = a.subarray(p, a.length - s), mb = b.subarray(p, b.length - s);
+    const whole = { aLo: 0, aHi: ma.length, bLo: 0, bHi: mb.length };
+    let found;
+    if (ma.length === 0 || mb.length === 0) hunks.push(whole);
+    else if ((found = ma.length >= mb.length ? [true, indexOfBytes(ma, mb)] : [false, indexOfBytes(mb, ma)])[1] >= 0) {
+      const [longIsA, at] = found;
+      const [ga, gb] = longIsA ? [at, 0] : [0, at];
+      const common = Math.min(ma.length, mb.length);
+      pushNonEmpty(hunks, { aLo: 0, aHi: ga, bLo: 0, bHi: gb });
+      pushNonEmpty(hunks, { aLo: ga + common, aHi: ma.length, bLo: gb + common, bHi: mb.length });
+    } else if (ma.length === 1 || mb.length === 1) hunks.push(whole);
+    else {
+      const changedA = new Uint8Array(ma.length), changedB = new Uint8Array(mb.length);
+      new Myers(ma, mb, CHARS_POLICY, CHARS_POLICY.work + (ma.length + mb.length) * 2).run(0, ma.length, 0, mb.length, changedA, changedB);
+      hunksFromChanged(ma, mb, changedA, changedB, hunks);
+    }
+    for (const h of hunks) {
+      h.aLo += p;
+      h.aHi += p;
+      h.bLo += p;
+      h.bHi += p;
+    }
+  }
+  cleanupMerge(hunks, a, b);
+  alignToCharacters(hunks, a);
+  cleanupSemantic(hunks, a, b);
+  alignToCharacters(hunks, a);
+  return hunks;
+}
+
+// ---- the printer (printDiff.rs)
+
+const TD_RESET = "\x1b[0m", TD_DIM = "\x1b[2m", TD_INVERT = "\x1b[7m", TD_RED = "\x1b[31m", TD_GREEN = "\x1b[32m", TD_YELLOW = "\x1b[33m", TD_BRIGHT_WHITE = "\x1b[97m";
+const ST_INSERTED = { prefix: "+ ", prefixColor: TD_RED, textColor: TD_RED };
+const ST_REMOVED = { prefix: "- ", prefixColor: TD_GREEN, textColor: TD_GREEN };
+const ST_INSERTED_WS = { ...ST_INSERTED, textColor: TD_RED + TD_INVERT };
+const ST_REMOVED_WS = { ...ST_REMOVED, textColor: TD_GREEN + TD_INVERT };
+const ST_EQUAL = { prefix: "  ", prefixColor: "", textColor: TD_DIM };
+const ST_SINGLE_INSERTED = { ...ST_INSERTED, prefix: "Received: ", prefixColor: "" };
+const ST_SINGLE_REMOVED = { ...ST_REMOVED, prefix: "Expected: ", prefixColor: "" };
+
+const tdEncoder = new TextEncoder();
+const tdDecoder = new TextDecoder();
+
+function utf8Length(s) {
+  if (s.length > 512) return tdEncoder.encode(s).length;
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) n++;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c < 0xdc00 && i + 1 < s.length && (s.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
+      n += 4;
+      i++;
+    } else n += 3;
+  }
+  return n;
+}
+
+function maxLineLength(text) {
+  let max = 0, start = 0;
+  for (;;) {
+    let end = text.indexOf("\n", start);
+    if (end < 0) end = text.length;
+    const len = end - start;
+    max = Math.max(max, len * 3 <= 8192 ? len : utf8Length(text.slice(start, end)));
+    if (end === text.length) return max;
+    start = end + 1;
+  }
+}
+
+const countLines = s => s.split("\n").length;
+
+class DiffPrinter {
+  out = [];
+  colors;
+  limit = Math.max(2048, 100 * 2);
+  ctx = 5;
+  constructor(colors) {
+    this.colors = colors;
+  }
+  color(c) {
+    if (this.colors) this.out.push(c);
+  }
+  s(t) {
+    this.out.push(t);
+  }
+  endRow() {
+    this.out.push("\n");
+  }
+  prefix(style) {
+    this.color(style.prefixColor);
+    this.out.push(style.prefix);
+    this.color(TD_RESET);
+  }
+  rows(text, style) {
+    this.prefix(style);
+    this.segment(text, style);
+    this.endRow();
+  }
+  segment(text, style) {
+    this.color(style.textColor);
+    let start = 0;
+    for (;;) {
+      let end = text.indexOf("\n", start);
+      if (end < 0) end = text.length;
+      const line = text.slice(start, end);
+      if (line.length * 3 <= this.limit || utf8Length(line) <= this.limit) this.out.push(line);
+      else this.truncatedLine(line, style);
+      if (end === text.length) break;
+      this.color(TD_RESET);
+      this.out.push("\n");
+      this.prefix(style);
+      this.color(style.textColor);
+      start = end + 1;
+    }
+    this.color(TD_RESET);
+  }
+  truncatedLine(line, style) {
+    const bytes = tdEncoder.encode(line);
+    let head = 100, tail = bytes.length - 100;
+    while (head > 0 && isCont(bytes, head)) head--;
+    while (isCont(bytes, tail)) tail++;
+    this.out.push(tdDecoder.decode(bytes.subarray(0, head)));
+    this.color(TD_RESET);
+    this.color(TD_BRIGHT_WHITE);
+    this.out.push("... (" + (tail - head) + " bytes truncated) ...");
+    this.color(TD_RESET);
+    this.color(style.textColor);
+    this.out.push(tdDecoder.decode(bytes.subarray(tail)));
+  }
+  modifiedWithoutHighlight(removed, inserted, rs, is, singleLine) {
+    this.prefix(rs);
+    this.segment(removed, ST_REMOVED);
+    this.out.push("\n");
+    this.prefix(is);
+    this.segment(inserted, ST_INSERTED);
+    if (!singleLine) this.endRow();
+  }
+  modified(removed, inserted, singleLine) {
+    const [rs, is] = singleLine ? [ST_SINGLE_REMOVED, ST_SINGLE_INSERTED] : [ST_REMOVED, ST_INSERTED];
+    const rb = tdEncoder.encode(removed), ib = tdEncoder.encode(inserted);
+    const larger = Math.max(rb.length, ib.length), smaller = Math.min(rb.length, ib.length);
+    if (larger > 30 && smaller * 3 < larger) return this.modifiedWithoutHighlight(removed, inserted, rs, is, singleLine);
+    if (!this.colors && maxLineLength(removed) <= this.limit && maxLineLength(inserted) <= this.limit) {
+      return this.modifiedWithoutHighlight(removed, inserted, rs, is, singleLine);
+    }
+    const hunks = diffChars(rb, ib);
+    let delHl = 0, insHl = 0;
+    for (const h of hunks) {
+      delHl += h.aHi - h.aLo;
+      insHl += h.bHi - h.bLo;
+    }
+    const singlePair = removed.indexOf("\n") < 0 && inserted.indexOf("\n") < 0;
+    if (
+      (delHl > 10 && delHl > Math.floor(rb.length / 3) * 2) ||
+      (insHl > 10 && insHl > Math.floor(ib.length / 3) * 2) ||
+      (singlePair && hunks.length > 32 && hunks.length * 16 > Math.min(rb.length, ib.length))
+    ) {
+      return this.modifiedWithoutHighlight(removed, inserted, rs, is, singleLine);
+    }
+    if (hunks.some(h => isCont(rb, h.aLo) || isCont(rb, h.aHi) || isCont(ib, h.bLo) || isCont(ib, h.bHi))) {
+      return this.modifiedWithoutHighlight(removed, inserted, rs, is, singleLine);
+    }
+    const dec = (bytes, lo, hi) => tdDecoder.decode(bytes.subarray(lo, hi));
+    this.prefix(rs);
+    let prev = 0;
+    for (const h of hunks) {
+      this.nonEmptySegment(dec(rb, prev, h.aLo), ST_REMOVED);
+      this.highlighted(rb, h.aLo, h.aHi, ST_REMOVED, ST_REMOVED_WS);
+      prev = h.aHi;
+    }
+    this.nonEmptySegment(dec(rb, prev, rb.length), ST_REMOVED);
+    this.out.push("\n");
+    this.prefix(is);
+    prev = 0;
+    for (const h of hunks) {
+      this.nonEmptySegment(dec(ib, prev, h.bLo), ST_INSERTED);
+      this.highlighted(ib, h.bLo, h.bHi, ST_INSERTED, ST_INSERTED_WS);
+      prev = h.bHi;
+    }
+    this.nonEmptySegment(dec(ib, prev, ib.length), ST_INSERTED);
+    if (!singleLine) this.endRow();
+  }
+  nonEmptySegment(text, style) {
+    if (text.length > 0) this.segment(text, style);
+  }
+  highlighted(bytes, lo, hi, style, wsStyle) {
+    if (lo === hi) return;
+    let ws = true;
+    for (let i = lo; i < hi; i++) if (!(bytes[i] <= 0x20 || bytes[i] === 0x7f)) { ws = false; break; }
+    this.segment(tdDecoder.decode(bytes.subarray(lo, hi)), ws ? wsStyle : style);
+  }
+  hunkHeader(ol, oc, cl, cc) {
+    this.color(TD_YELLOW);
+    this.out.push("@@ -" + ol + "," + oc + " +" + cl + "," + cc + " @@");
+    this.color(TD_RESET);
+    this.endRow();
+  }
+  diff(expected, received, hunks) {
+    const end = expected.length;
+    const seg = (text, last) => {
+      const shown = last ? text : text.endsWith("\n") ? text.slice(0, -1) : text;
+      return [shown, countLines(shown)];
+    };
+    let segments = [];
+    let prevA = 0;
+    hunks.forEach((h, i) => {
+      if (h.aLo > prevA) {
+        const [text, lines] = seg(expected.slice(prevA, h.aLo), false);
+        segments.push({ k: "equal", text, lines });
+      }
+      const last = i + 1 === hunks.length && h.aHi === end;
+      const [removed, removedLines] = seg(expected.slice(h.aLo, h.aHi), last);
+      const [inserted, insertedLines] = seg(received.slice(h.bLo, h.bHi), last);
+      const del = h.aHi - h.aLo > 0, ins = h.bHi - h.bLo > 0;
+      if (del && ins) segments.push({ k: "modified", removed, inserted, removedLines, insertedLines });
+      else if (del) segments.push({ k: "removed", text: removed, lines: removedLines });
+      else segments.push({ k: "inserted", text: inserted, lines: insertedLines });
+      prevA = h.aHi;
+    });
+    if (prevA < end) {
+      const [text, lines] = seg(expected.slice(prevA), true);
+      segments.push({ k: "equal", text, lines });
+    }
+    if (utf8Length(expected) > 2048 || utf8Length(received) > 2048) {
+      const ctx = this.ctx;
+      const out = [];
+      const n = segments.length;
+      segments.forEach((sg, i) => {
+        if (sg.k !== "equal") {
+          out.push(sg);
+          return;
+        }
+        const keepHead = i > 0 ? ctx : 0, keepTail = i + 1 < n ? ctx : 0;
+        if (sg.lines <= keepHead + keepTail) {
+          out.push(sg);
+          return;
+        }
+        const text = sg.text;
+        if (keepHead > 0) {
+          let at = 0;
+          for (let t = 0; t < keepHead; t++) at = text.indexOf("\n", at) + 1;
+          out.push({ k: "equal", text: text.slice(0, at - 1), lines: keepHead });
+        }
+        out.push({ k: "skipped", lines: sg.lines - keepHead - keepTail });
+        if (keepTail > 0) {
+          let at = text.length;
+          for (let t = 0; t < keepTail; t++) at = text.lastIndexOf("\n", at - 1);
+          out.push({ k: "equal", text: text.slice(at + 1), lines: keepTail });
+        }
+      });
+      segments = out;
+    }
+    this.segments(segments);
+  }
+  segments(segments) {
+    let rn = 1, inn = 1, rd = 0, id = 0;
+    let wasSkipped = segments.some(s => s.k === "skipped");
+    segments.forEach((sg, i) => {
+      if (sg.k === "skipped") {
+        wasSkipped = true;
+        rn += sg.lines;
+        inn += sg.lines;
+        return;
+      }
+      if (wasSkipped) {
+        wasSkipped = false;
+        let original = 0, changed = 0;
+        for (let t = i; t < segments.length; t++) {
+          const s = segments[t];
+          if (s.k === "skipped") break;
+          if (s.k === "equal") {
+            original += s.lines;
+            changed += s.lines;
+          } else if (s.k === "removed") original += s.lines;
+          else if (s.k === "inserted") changed += s.lines;
+          else {
+            original += s.removedLines;
+            changed += s.insertedLines;
+          }
+        }
+        this.hunkHeader(rn, original, inn, changed);
+      }
+      if (sg.k === "equal") {
+        this.rows(sg.text, ST_EQUAL);
+        rn += sg.lines;
+        inn += sg.lines;
+      } else if (sg.k === "removed") {
+        this.rows(sg.text, ST_REMOVED);
+        rn += sg.lines;
+        rd += sg.lines;
+      } else if (sg.k === "inserted") {
+        this.rows(sg.text, ST_INSERTED);
+        inn += sg.lines;
+        id += sg.lines;
+      } else {
+        this.modified(sg.removed, sg.inserted, false);
+        rn += sg.removedLines;
+        inn += sg.insertedLines;
+        rd += sg.removedLines;
+        id += sg.insertedLines;
+      }
+    });
+    this.endRow();
+    this.color(ST_REMOVED.prefixColor);
+    this.s("- Expected  - " + rd);
+    this.color(TD_RESET);
+    this.s("\n");
+    this.color(ST_INSERTED.prefixColor);
+    this.s("+ Received  + " + id);
+    this.color(TD_RESET);
+  }
+}
+
+// printDiffMain without its `not` case (the matchers print that one): the diff of the two formatted values as Bun prints it
+function printDiffText(expected, received, colors) {
+  const p = new DiffPrinter(colors);
+  if (expected.indexOf("\n") < 0 && received.indexOf("\n") < 0) p.modified(expected, received, true);
+  else p.diff(expected, received, textDiffLines(expected, received));
+  return p.out.join("");
+}
+
+// diff is the failure message's diff of two values' pretty-formats, as Bun's and Jest's toEqual print it: lines of the
+// expected only with "- ", of the received only with "+ ", common ones with "  ", long runs of common lines cut into hunks of
+// `@@ -a,b +c,d @@` (a text over 2 KiB), then the counts; coloured when Bun's standard error is
+function diff(expected, received) {
+  return printDiffText(pf(expected), pf(received), COLORS);
 }
 
 const pr = v => pf(v, true);
@@ -1738,6 +2733,7 @@ const matcherProtoCache = new Map();
 
 function runMatcher(name, fn, ctx, received, args, customMessage) {
   assertionCount++;
+  const rec = current;
   if (current) current.assertions++;
   const res = fn.call(ctx, received, ...args);
   const finish = r => {
@@ -1751,7 +2747,16 @@ function runMatcher(name, fn, ctx, received, args, customMessage) {
       throw new AssertionError(m);
     }
   };
-  if (isPromiseLike(res)) return res.then(finish);
+  if (isPromiseLike(res)) {
+    const p = res.then(finish);
+    // Bun's toThrow of a function that returns a promise waits for it (waitForPromise) and judges it at the call, inside its
+    // own test: an assertion not awaited is judged by its test's end, before its afterEach hooks (fetch.test.ts's AbortError)
+    if (!ctx.promise && rec) {
+      (rec.pendingAsserts ??= []).push(p);
+      p.catch(() => {});
+    }
+    return p;
+  }
   finish(res);
   return undefined;
 }
@@ -2958,6 +3963,28 @@ async function runOnce(t, path, park) {
     await call(t.fn, [], ms, "this test", park);
   } catch (e) {
     err = e;
+  }
+  if (rec.pendingAsserts !== undefined && err === undefined) {
+    // the assertions on promises that the test did not await: each judged here, the first failure the test's
+    for (const p of rec.pendingAsserts) {
+      try {
+        await new Promise((resolve, reject) => {
+          const timer = ms > 0 && ms !== Infinity ? runnerSetTimeout(() => reject(new TimeoutError(ms, "this test")), ms) : undefined;
+          p.then(
+            v => {
+              if (timer !== undefined) runnerClearTimeout(timer);
+              resolve(v);
+            },
+            e => {
+              if (timer !== undefined) runnerClearTimeout(timer);
+              reject(e);
+            },
+          );
+        });
+      } catch (e) {
+        if (err === undefined) err = e;
+      }
+    }
   }
   for (const f of rec.afterBody) {
     try {

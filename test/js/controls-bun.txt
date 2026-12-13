@@ -529,3 +529,11 @@ _control/test-concurrent-groups-not-across-describes	replace-text	concurrent.tes
 _check/test-concurrent-groups-self	self	concurrent.test.ts > concurrent tests of describes beside each other run as one group > all three started before any ended
 _control/own-test-colors-plain own/bun-test-colors replace app/main.ts {%20FORCE_COLOR:%20"1"%20} {%20FORCE_COLOR:%20"0"%20}
 _check/own-test-colors-self own/bun-test-colors self
+# JS11.4 last-T round 2: toEqual's diff as Bun prints it (own/bun-test-diff), and an assertion on a promise not awaited judged by its own test
+_control/own-test-diff-no-hunks own/bun-test-diff replace app/main.ts length:%201000 length:%20100
+_control/own-test-diff-plain-colour own/bun-test-diff replace app/main.ts {%20FORCE_COLOR:%20"1"%20} {%20FORCE_COLOR:%20"0"%20}
+_control/own-test-diff-too-slow own/bun-test-diff replace app/main.ts took%20<%2020000 took%20<%201
+_check/own-test-diff-self own/bun-test-diff self
+_control/test-pending-assert-passes	replace-text	pendingasserts.test.ts	expect(async () => { await wait(20); }).toThrow("never thrown");	expect(async () => { await wait(20); throw new Error("never thrown"); }).toThrow("never thrown");	pendingasserts.test.ts > an async function that does not throw fails its own test
+_control/test-pending-assert-count	replace-text	pendingasserts.test.ts	expect(ended).toBe(2);	expect(ended).toBe(3);	pendingasserts.test.ts > the next test is not blamed
+_check/test-pending-assert-self	self	pendingasserts.test.ts > an async function that does not throw fails its own test

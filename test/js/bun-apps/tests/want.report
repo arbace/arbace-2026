@@ -140,3 +140,7 @@ concurrent.test.ts > concurrent tests of describes beside each other run as one 
 concurrent.test.ts > concurrent tests of describes beside each other run as one group > c	pass	
 concurrent.test.ts > concurrent tests of describes beside each other run as one group > all three started before any ended	pass	
 modifiers.test.ts > it.failing is test.failing, and needs a function (JS11.4: Bun's, test-failing.test.ts)	pass	
+pendingasserts.test.ts > (load)	pass	
+pendingasserts.test.ts > an async function that rejects late satisfies toThrow	pass	
+pendingasserts.test.ts > an async function that does not throw fails its own test	fail	expect(received).toThrow(expected)\n\nExpected substring: "never thrown"\n\nReceived function did not throw\n
+pendingasserts.test.ts > the next test is not blamed	pass	
