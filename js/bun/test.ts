@@ -70,6 +70,14 @@ function isFormData(v) {
   }
 }
 
+// pfMultiline: a nested string as Bun's pretty-format writes it (pretty_format.rs, quote_strings): one holding a line end on
+// lines of its own, a line end before its opening quote and after its closing one (a CR LF as LF, a lone CR as LF), at the
+// left margin (bun_test.test.ts's and dots.test.ts's inline snapshots: "stderr": then the output from column 0, a "," below)
+function pfMultiline(v) {
+  if (!/[\r\n]/.test(v)) return '"' + v + '"';
+  return '\n"' + v.replace(/\r\n?/g, "\n") + '"\n';
+}
+
 function pf(v, min = false) {
   return pfv(v, "", [], min);
 }
@@ -95,7 +103,7 @@ function pfv(v, indent, stack, min) {
     case "boolean": return String(v);
     case "number": return pfNum(v);
     case "bigint": return v + "n";
-    case "string": return '"' + v + '"';
+    case "string": return indent !== "" && !min ? pfMultiline(v) : '"' + v + '"';
     case "symbol": return String(v);
   }
   if (v === null) return "null";
