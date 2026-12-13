@@ -80,6 +80,7 @@ sni ["ok","ok","ok","ERR_TLS_CERT_ALTNAME_INVALID","ERR_TLS_CERT_ALTNAME_INVALID
 nc-excl-all mapped EXCLUDED_VIOLATION malformed EXCLUDED_VIOLATION db8 CERT_UNTRUSTED dns ok
 nc-excl-v4 mapped EXCLUDED_VIOLATION malformed EXCLUDED_VIOLATION db8 ok dns ok
 nc-perm-db8 mapped CERT_UNTRUSTED malformed CERT_UNTRUSTED db8 ok dns ok
+nc-perm-v4 mapped CERT_UNTRUSTED malformed CERT_UNTRUSTED db8 CERT_UNTRUSTED dns ok
 nc-none mapped ok malformed ok db8 ok dns ok
 client cert nc-excl-all refused refused ok
 client cert nc-none ok ok ok

@@ -194,6 +194,8 @@ for (const [label, ca] of [
   ["nc-excl-all", constrainedCA("nc excludes every address", [], [any6, any4])],
   ["nc-excl-v4", constrainedCA("nc excludes IPv4", [], [any4])],
   ["nc-perm-db8", constrainedCA("nc permits 2001:db8::/32", [db8], [])],
+  // an IPv4 range never permits a mapped address (BoringSSL's reading; Go's net.IPNet lets it)
+  ["nc-perm-v4", constrainedCA("nc permits 1.2.3.0/24", [[1, 2, 3, 0, 255, 255, 255, 0]], [])],
   ["nc-none", constrainedCA("no constraints", [], [])],
 ] as [string, any][]) {
   console.log(label, "mapped", await viaCA(ca, issued(ca, [mappedSan]), "::ffff:1.2.3.4"),
