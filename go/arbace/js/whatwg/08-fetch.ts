@@ -936,6 +936,18 @@ function makeResponse(status: number, statusText: string, headers: [string, stri
 }
 
 function fetch(input: any, init: any = undefined) {
+  // Bun's fetch resolves a blob: URL of its own before it reads any option or body (fetch-args.test.ts: a POST of a 4 MiB string
+  // to a registered one is a 200, to an unregistered one a refusal): no request is made for it, the body never encoded
+  if (bunSpelling && typeof input === "string" && /^blob:/i.test(input)) {
+    const bu = parseURL(input);
+    if (bu !== null && bu.scheme === "blob") {
+      const key = serializeURL(bu, true);
+      const bo = blobURLStore.get(key);
+      if (!bo) return rejectedWith(new $TypeError("Failed to resolve " + key));
+      const bb = blobOf(bo);
+      return resolvedWith(makeResponse(200, "OK", [["content-type", bb.type], ["content-length", $String(bb.bytes.length)]], bodyFromBytes(bb.bytes), [serializeURL(bu)]));
+    }
+  }
   let req: any;
   try {
     req = new Request(input, init);
