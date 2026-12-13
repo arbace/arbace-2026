@@ -37,6 +37,7 @@
 ["node/vm" :pass ""]
 ["node/zlib" :pass ""]
 ["own/bun-assert-util" :pass ""]
+["own/bun-blob-collected" :pass ""]
 ["own/bun-blob-js114s" :pass ""]
 ["own/bun-buildmessage" :pass ""]
 ["own/bun-builtins" :pass ""]
