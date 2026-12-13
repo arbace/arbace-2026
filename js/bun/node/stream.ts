@@ -345,7 +345,8 @@ function howMuchToRead(n: number, state: any): number {
   if (n <= 0 || (state.length === 0 && state.ended)) return 0;
   if (state.objectMode) return 1;
   if (Number.isNaN(n)) {
-    if (state.flowing && state.length) return chunkLen(state, state.buffer[0]);
+    // one buffered chunk a read() (nodejs/node#60441), flowing or not; a decoder's buffer is one string
+    if (state.length && !state.decoder) return chunkLen(state, state.buffer[0]);
     return state.length;
   }
   if (n <= state.length) return n;

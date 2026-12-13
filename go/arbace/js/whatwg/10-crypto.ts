@@ -283,6 +283,10 @@ function jwkAlgOf(name: string, a: any): string | undefined {
 
 function checkJwk(jwk: any, kty: string, alg: any, usages: string[], extractable: boolean) {
   if (!isObject(jwk)) throw new $TypeError("Failed to execute 'importKey': the key data is not a JsonWebKey.");
+  // the JsonWebKey dictionary's conversion: key_ops is a sequence of KeyUsage, an entry beyond the enumeration a TypeError
+  if (Array.isArray(jwk.key_ops)) {
+    for (const u of jwk.key_ops) if (typeof u !== "string" || !allUsages.includes(u)) throw new $TypeError("value must be enumeration (string)");
+  }
   if (jwk.kty !== kty) throw domException("The JWK's kty is not " + kty, "DataError");
   if (usages.length > 0 && jwk.use !== undefined && jwk.use !== (usages.some((u) => u === "sign" || u === "verify") ? "sig" : "enc")) {
     throw domException("The JWK's use does not allow the usages", "DataError");
@@ -696,6 +700,8 @@ class Crypto {
     if (!(this instanceof Crypto)) illegal("Crypto");
     return subtle;
   }
+  // [SameObject] and read-only, yet an assignment is ignored, not a TypeError (Bun's)
+  set subtle(_v: any) {}
   getRandomValues(array: any) {
     if (!isTypedArray(array) || !integerArrayTags.includes($apply($taTag, array, []))) {
       throw domException("Failed to execute 'getRandomValues' on 'Crypto': The provided ArrayBufferView is not an integer array type.", "TypeMismatchError");

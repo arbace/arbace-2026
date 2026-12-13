@@ -5107,3 +5107,32 @@ SNI (GetConfigForClient), names folded in A-Z alone and without a trailing dot, 
 winning; every entry after the first that has a key or a cert needs a serverName; key and cert arrays as OpenSSL takes them. The
 serve glue also gives Bun.connect's Socket [Symbol.dispose] and registers the natives bodyStreams, bodyRead and bodyLimit. Own
 case own/bun-serve-upload, with the controls upload-read-whole and upload-no-limit.
+
+**As built: JS11.4s** (queue 663, 2026-12-13; js114s-1213 at 2c1614bab, from js5-1211's 20e48b93c). Bun's Blob and web streams
+leftovers. In `05-blob.ts`, a Blob's parts are put on their list by definition, not by assignment, so an indexed accessor on
+Array.prototype is read for a hole (the iterator's Get) but never called for the list itself (blob-array-fast-path.test.ts). On
+the Bun host, Blob.text() follows Bun's Blob.toString: when the bytes begin with a UTF-16LE byte order mark (FF FE), the rest is
+read as UTF-16LE code units, a trailing odd byte dropped and lone surrogates kept; otherwise the text is UTF-8 with its mark
+dropped, decoded by the host's Encoding-standard decoder (encoding.go's), not the script decoder. structuredClone, which is the
+prelude's (JS10.3), clones a Blob, a File or a Bun.file through the Blob seam's new `clone`: the prelude reaches the WHATWG
+exports by the new native `N.web(NAME)` (process.go). A Bun.file's record carries its path as `bunName`, so its clone keeps the
+path as its name, and a slice clones as the bytes of the slice. A blob: URL that URL.createObjectURL registered is a URL module,
+as a data: URL is (resolve.go's target, load.go's blobModule): its Blob's bytes are the source, compiled as TypeScript when the
+Blob's type names TypeScript, and the stack excerpts read the module's text. Once revoked, the URL resolves as any other specifier
+and fails. In `03-streams.ts`, a direct stream's source and its pull, cancel and close are held by the stream's record alone and
+dropped once the stream is terminal (canceled or ended), so a canceled direct stream that stays reachable lets its source be
+collected (readable-stream-terminal-barrier-release.test.ts). On the Bun host, close() and enqueue() on a default controller that
+can do neither throw Bun's ERR_INVALID_STATE TypeError, "Invalid state: Controller is already closed"
+(serve-async-stream-client-abort.test.ts's render_missing row). The host's revokeObjectURL and resolveObjectURL (bunurl.go) check
+"blob:" on the first five code units before converting the string, so 16M-unit strings cost O(k) (url.test.ts's object URL row).
+The Go changes (bunurl, load, prelude, process, resolve) were edited as Go text and read back; every other file of the package is
+byte for byte. Own case `own/bun-blob-js114s`, with the controls `blob-parts-set`, `blob-text-utf8-only`, `blob-clone-plain`,
+`blob-import-as-js`, `direct-keeps-source`, `controller-closed-standard` and `blob-url-scan` (deliberate faults of the layer and
+the host, and a replace), and the check `blob-js114s-self`. Rows: blob 129 to 134 of 148, blob-array-fast-path 11 to 12 of 12,
+blob-file-name-ownership 1 to 2 of 2, readable-stream-terminal-barrier-release 2 to 3 of 3, url 27 to 28 of 28,
+serve-async-stream-client-abort 2 to 3 of 5; streams 104, compression 31 and streams-leak 2 unchanged; none lost. Still open:
+Blob.json() of a UTF-16LE mark, which goes through 08-fetch.ts's Response; Bun's interned MIME list (slice() keeping a registered
+type, 2,300 names); Bun.connect's socket pause()/resume() (compression's stalled client); the 50,000-deep chains (about 10 s and
+1.8 to 2.8 GB each, alone); and the fd row, which reads /proc/self/fd. At the merge (bf5911de6) the leftovers were classed: the fd
+row :sandbox (JSS83 (a): no /proc), the four slice().type rows :bun-bug (JSS84 (a): the File API gives the empty type when
+contentType is omitted, as Node does), the ten deep chains :speed (pending the ruling on speed).
