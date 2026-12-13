@@ -8,7 +8,8 @@ meant as the first step's material, not as a plan to start.
 
 Updated 2026-12-12 for the eighteen crops (the user's request): the section "Update, 2026-12-12: eighteen crops" after the summary,
 the four new rows of §1.1's table, and the word "crop" below. The rest of the survey is as of 2026-12-08, and its counts are as of
-`24aeb29ac`.
+`24aeb29ac`. Added 2026-12-13 (the user's request): the section "Values immutable, places explicit" at the end, an input to
+CRS2, CRS3 and CRS6; nothing in it is decided.
 
 Base: branch `core-survey-1208` from `main` `24aeb29ac`. The work was reading and light counting (`wc -l`, `grep`):
 
@@ -1195,3 +1196,77 @@ point.
   managed view of a flat region; objects, collection, closures and dynamic types have no MLIR counterpart.
 - **The boundary keeps CRS6's rule.** Handles across the worlds (CRS6 (a)) already have pyi's precedent: the C API's reference
   counts are C's alone, with a proxy per live object (`test/python/divergences.edn`, 244-3 (a), the user 2026-11-09).
+
+## Values immutable, places explicit (input to CRS2, CRS3 and CRS6, the user's question, 2026-12-13)
+
+The user, reading CRS6: Clojure's immutable values with atoms as the only mutable places, and SSA, where every variable is
+assigned once, suggest immutable data as the core's baseline, with mutability a controlled exception and an optimisation. This
+section records the answer as input. Nothing is decided and nothing was measured for it; what is expected rather than measured
+says so.
+
+### The principle
+
+Not "everything immutable", which the crops' semantics would contradict (C, Java, Python and Go mutate), but **values immutable,
+places explicit**:
+
+1. **Values.** SSA values and persistent aggregates (records, vectors, maps, tensors as values): never mutated. A pass reasons
+   about them without alias analysis, and they hash, print and compare as data.
+2. **Places.** Mutable state is a distinct kind of thing in the core: a cell (Clojure's atom, ref, volatile; a Java field slot; an
+   array; a flat memory region), read and written only by effect operations (load, store, swap, compare-and-set), each declaring
+   its effect and its ordering under the crop's memory model (the JMM, Go's, C11's). A crop's mutable variable, field or attribute
+   lowers to a cell; mutation never hides in what a name means.
+3. **Optimisations erase places where it is proved safe**, the "controlled exception" made cheap:
+   - scalar replacement: a cell that no one else can see becomes SSA values (LLVM's `mem2reg` and SROA turn a C local into SSA);
+   - escape analysis: a cell that does not escape lives on the stack (Go's compiler does this for its values);
+   - uniqueness with in-place reuse: an "update" of a persistent value that nothing else holds is done in place (Koka's Perceus,
+     Reinking, Xie, de Moura and Leijen, PLDI 2021, "functional but in-place"; Lean 4's counting with reuse, Ullrich and de Moura,
+     "Counting Immutable Beans", IFL 2019; Clojure's transients as the programmer's version of the same contract).
+
+### Precedents
+
+- **SSA** already makes every variable immutable; the principle extends the same discipline to memory.
+- **Clojure** is the model at the language level: values by default, every mutable place a reference type with its own semantics
+  (atom: compare-and-set; ref: transactions; agent: asynchronous; volatile: unsynchronised), never an implicit assignment.
+- **MLIR** built the split as dialects: `tensor` has value semantics (an insert yields a new tensor), `memref` is a place (a
+  buffer with loads and stores), and **bufferization** (One-Shot Bufferize) turns tensor programs into in-place buffer updates
+  where its analysis proves the old value unobserved. That is "immutability as the baseline, mutation as an optimisation",
+  engineered in the IR this core borrows its shape from (CRS1 (c), CRS2 (b)).
+- **Threaded state as a value**: Haskell's `State# RealWorld` token and the ST monad (Launchbury and Peyton Jones, "Lazy
+  functional state threads", PLDI 1994), and the memory edges of the sea of nodes (Click, 1995): state is a value used exactly
+  once, so it is updated in place physically while every operation stays a function of its inputs.
+
+### The flat world fits, formally
+
+CRS3 (b)'s flat world keeps its addresses and layouts (the records need gcc's and clang's), but its memory can be one more value:
+a memory state threaded through the program, each store yielding a new version, used linearly, so updated in place. C's semantics
+stay exact; the core's reasoning about them stays value-based, and the passes that reorder or remove memory operations read their
+legality off the threading instead of a separate alias analysis (expected, not measured).
+
+### What stays explicit
+
+- **Identity and sharing**: Java's `==` on objects, a structure shared by two threads, Go's channels. These are cells with a
+  memory model; the core does not pretend them away.
+- **Where the proof fails, the place stays.** Precise aliasing is the hard part of proving uniqueness; a cell the analysis cannot
+  clear is kept, and the program is still correct, only slower.
+
+### The cost, against the post-milestone challenge
+
+The user's challenge (2026-12-13) is expressivity for every crop within bounded time and space. Under this principle the
+mutation-heavy crops (C's loops, Java's fields, Python's attributes) recover their speed only through the optimisations above, so
+the measure is per crop: a crop lowered through a value-baseline core and then bufferized, scalar-replaced and reused in place
+must reach its present evaluator's speed (for C, ci's node program; for Python, pyi). Until measured, this is the principle's open
+risk.
+
+### What it suggests
+
+- **CRS2 (the kernel's shape):** every kernel op declares its effects (MLIR's memory-effect interfaces), and the kernel has two
+  families: value ops (pure) and place ops (effects with an ordering). The printers keep what the crop wrote: a lowering records
+  which cells came from the source's variables, so a value-baseline core still prints back a C loop as a loop over `i`.
+- **CRS3 (the memory worlds):** places are what the two worlds contain: managed cells on Go's heap, flat regions as threaded
+  memory state. The worlds' split is about addresses; this one is about values and places, and the two are orthogonal.
+- **CRS6 (the boundary):** a handle is a cell in the boundary's table; crossing the boundary with a value copies nothing it need
+  not, since an immutable value can be shared by both sides.
+- **CRS21 and the definition-hash survey:** immutable units hash cleanly and cache by content; a place's identity, not its
+  contents, is what a unit refers to.
+- **The purpose (the user, 2026-12-13; the fresh repository's README, drafted for GG4):** values that hash, print and compare are
+  what make the representation precise and reproducible; explicit places make every mutation visible to a tool, human or agent.
