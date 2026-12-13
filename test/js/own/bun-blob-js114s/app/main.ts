@@ -67,8 +67,9 @@ new ReadableStream({
 });
 console.log("closed", closedWords);
 
-// a string that is not a blob URL is judged by its first five code units: 400 revocations of a 16M-unit string are quick
-const huge = "x".repeat(1 << 24);
+// a string that is not a blob URL is judged by its first five code units: 100 revocations of a 16M-unit two-byte string take
+// well under a second (converted each time, they take tens)
+const huge = "\u0100".repeat(1 << 24);
 const t0 = performance.now();
-for (let i = 0; i < 400; i++) URL.revokeObjectURL(huge);
-console.log("huge revoked", performance.now() - t0 < 3000);
+for (let i = 0; i < 100; i++) URL.revokeObjectURL(huge);
+console.log("huge revoked", performance.now() - t0 < 1000);
