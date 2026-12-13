@@ -12,7 +12,9 @@
             class; any other row (another result, or a row eval has not) is a divergence, in a class of CLASSES
             (test/js/divergences-bun-aot.edn, goi's format: :ids, else :match on REASON), else unclassed. A row of eval's the AOT run
             has not is a divergence too (WORK/missing.tsv lists every one): in a file a cap stopped (status 124 or 152, out of
-            memory) its REASON is `capped at AOT: not reached: CAP; ...` with eval's time (the trace's); a row eval failed by its
+            memory) its REASON is `capped at AOT: not reached: CAP; ...` with eval's time (the trace's); a row the AOT run has
+            and the record has not, in a file a cap stopped (eval's run of it, the trace's, or the AOT run's), `capped at eval:
+            the record has not the row, ...: CAP` (the recorded run stopped sooner); a row eval failed by its
             timeout that passes at AOT is `timing: eval's run timed out (...)`. The controls of
             WORK/controls.tsv as eval judges them (arbace.js.buncheck), the subjects' rows under the AOT rule: eval's corpus-* lines
             run by the controls' program, and as-interpreted (the subject run with its units left on the machine, must differ: the
@@ -71,13 +73,14 @@
       rows)))
 
 (defn- capped
-  "the cap that stopped a run (the sandbox's wall or CPU cap, the memory cap), or nil"
-  [dir]
+  "the cap that stopped a run (the sandbox's wall or CPU cap, the memory cap), or nil; LEVEL names the run (AOT, or eval for the
+  trace's run of the file)"
+  [dir level]
   (let [st (str/trim (if (exists? (str dir "/status")) (slurp-text (str dir "/status")) "none"))]
-    (cond (= st "124") "the sandbox's wall cap (120 s) stopped the file at AOT (status 124)"
-          (= st "152") "the sandbox's CPU cap (120 s) stopped the file at AOT (status 152)"
+    (cond (= st "124") (str "the sandbox's wall cap (120 s) stopped the file at " level " (status 124)")
+          (= st "152") (str "the sandbox's CPU cap (120 s) stopped the file at " level " (status 152)")
           (some #(.contains ^String % "fatal error: out of memory") (lines (str dir "/err")))
-          "the memory cap (ulimit -v 4 GiB) stopped the file at AOT")))
+          (str "the memory cap (ulimit -v 4 GiB) stopped the file at " level))))
 
 (defn- wall-of
   "a run's wall (its time file's last line, busybox's `%e %M`)"
@@ -87,11 +90,15 @@
     "has no time"))
 
 (defn- divergence-reason
-  "the REASON a divergence is classed by: eval's timeout that passes at AOT a timing; else its own"
-  [[i r s] e]
+  "the REASON a divergence is classed by: eval's timeout that passes at AOT a timing; a row the record has not, in a file a cap
+  stopped (CAP: at AOT, or eval's run of it, the trace's), `capped at eval: ...` (the AOT run got further than the recorded
+  run: how far a capped file gets depends on the host's load); else its own"
+  [[i r s] e cap]
   (cond
     (and e (= :fail (second e)) (= :pass r) (re-find #"TimeoutError: this test timed out" (str (nth e 2))))
     (str "timing: eval's run timed out (" (nth e 2) "), the AOT run passes")
+    (and (nil? e) cap)
+    (str "capped at eval: the record has not the row, the AOT run reached it: " cap)
     :else s))
 
 (defn- record-text [rows]
@@ -131,15 +138,21 @@
         unstable (set (mapcat :ids (filter :unstable eclasses)))
         erows (into {} (map (juxt first identity) (read-file eval-record-path)))
         ;; each row: eval's verdict (its class eval's) or a divergence (its class the AOT classes')
-        caps (into {} (for [[p state] files :when (= state "run") :let [c (capped (str work "/runs/" (file-id p)))] :when c]
+        caps (into {} (for [[p state] files :when (= state "run") :let [c (capped (str work "/runs/" (file-id p)) "AOT")] :when c]
                         [p (str c "; eval's run of the file (the trace's) " (wall-of (str work "/trace/runs/" (file-id p))))]))
+        ;; the cap that stopped eval's run of a file (the trace's), for a row the record has not
+        eval-caps (into {} (for [[p state] files :when (= state "run")
+                                 :let [d (str work "/trace/runs/" (file-id p)) c (capped d "eval")] :when c]
+                             [p (str c " (the trace's run " (wall-of d) ")")]))
+        id-file (fn [^String id] (subs id 0 (.indexOf id " > ")))
         judged (vec (for [[i r s :as row] rows
                           :let [e (erows i)
                                 same (and e (or (unstable i) (= r (second e))))]]
                       {:row row :eval (some-> e second) :same (boolean same)
                        :class (if same
                                 (when (not= :pass r) (or (class-of eclasses row) (class-of eclasses e)))
-                                (class-of classes [i r (divergence-reason row e)]))}))
+                                (class-of classes [i r (divergence-reason row e (when (nil? e)
+                                                                                  (or (eval-caps (id-file i)) (caps (id-file i)))))]))}))
         cls (into {} (for [j judged :when (:class j)] [(first (:row j)) (:class j)]))
         unclassed (vec (for [j judged :when (and (nil? (:class j)) (or (not (:same j)) (not= :pass (second (:row j)))))] j))
         run-files (set (keys by-file))

@@ -1,11 +1,11 @@
-11 | try {
-12 |   await import("./data.json", { with: { type: "yaml" } });
-13 | } catch (e) {
-14 |   console.log("type yaml: " + (e as Error).name + " " + ((e as any).code ?? "") + ": " + (e as Error).message);
-15 | }
-16 | await import("./decorated.ts");
+14 |     await import("./data.json", { with: { type } });
+15 |   } catch (e) {
+16 |     console.log("type " + type + ": " + (e as Error).name + " " + ((e as any).code ?? "") + ": " + (e as Error).message);
+17 |   }
+18 | }
+19 | await import("./decorated.ts");
            ^
 SyntaxError: /app/decorated.ts: decorators need tsconfig.json's "experimentalDecorators": true (TC39's decorators are not supported yet)
-      at /app/main.ts:16:7
+      at /app/main.ts:19:7
 
-Bun v1.4.5 (Linux x64)
+Bun v1.4.5 (Linux arm64)

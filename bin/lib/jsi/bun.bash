@@ -160,6 +160,10 @@ bun_sqlite_row() {
 # bun_subject ID: a row's directory
 # bun_tree is Bun's tree at the pin bun-v1.4.5 (a7733435cf40), read in place: $JSI_BUN_TREE, else the store's (JS10.3's harness sample)
 bun_tree() { echo "${JSI_BUN_TREE:-$(jscorp_store)/bun/a7733435cf40429e3b35c36072769df2052b80f1}"; }
+# BUN_TREE_AT: where the sandbox mounts Bun's tree, the runs' working directory: a path no test path holds, since Bun's
+# harness (normalizeBunSnapshot) replaces the working directory in its output, and /bun is inside test/js/bun/... (C2's finding,
+# 2026-12-13; Bun's CI runs from a checkout whose path no test path holds)
+BUN_TREE_AT=/work/bun; export BUN_TREE_AT
 bun_subject() {
   case $1 in
     app/*) echo "$root/test/js/bun-apps/${1#app/}" ;;
@@ -309,9 +313,9 @@ bun_check() {
   for d in "$root"/test/js/bun-serve/*/; do
     n=$(basename "$d"); bun_row "serve/$n" "${d%/}" >> "$work/rows.tsv"
   done
-  # JS10.3's process and Bun samples, rows proc/NAME; a sample with a bun-tree file has Bun's pinned tree mounted read-only at /bun
+  # JS10.3's process and Bun samples, rows proc/NAME; a sample with a bun-tree file has Bun's pinned tree mounted read-only at $BUN_TREE_AT
   for d in "$root"/test/js/bun-proc/*/; do
-    n=$(basename "$d"); bun_row "proc/$n" "${d%/}" "${d%/}" $([ -f "$d/bun-tree" ] && echo --mount "/bun=$(bun_tree):ro") >> "$work/rows.tsv"
+    n=$(basename "$d"); bun_row "proc/$n" "${d%/}" "${d%/}" $([ -f "$d/bun-tree" ] && echo --mount "$BUN_TREE_AT=$(bun_tree):ro") >> "$work/rows.tsv"
   done
   # JS10.4's Node module samples, rows node/NAME
   for d in "$root"/test/js/bun-node/*/; do
