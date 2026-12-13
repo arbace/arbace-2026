@@ -519,3 +519,17 @@ _control/pipelined-writes-not-held own/bun-serve-d2 layer-replace node/http.ts i
 # sink-client-not-paused, the stalled client's pause() left out (the response then runs to its end while "stalled"): must fail
 _control/sink-client-not-paused own/bun-serve-d2 replace app/main.ts s.pause();%20s.write( s.write(
 _check/serve-d2-self own/bun-serve-d2 self
+# JS11.4 slice last-M (own/bun-lastm: util.inspect's column grouping and typed array tags, realpath's variants, addAbortSignal on
+# WHATWG streams, a parked compression chunk given up when the writable starts erroring): lastm-no-grouping, long arrays left one
+# entry a line; lastm-no-subclass-tag, a typed array subclass without its base tag; lastm-hidden-key-raw, a non-enumerable key
+# unescaped; lastm-realpath-native-lexical, the native variants served as path.resolve's; lastm-realpath-no-lstat, JS realpath's
+# failure not an lstat's; lastm-abort-signal-web-writable, addAbortSignal not reaching a WritableStream's controller;
+# lastm-compress-no-abandon (fault), the parked chunk kept when the writable errors (the write never settles)
+_control/lastm-no-grouping own/bun-lastm layer-replace internal/inspect.ts entries%20>%206 entries%20>%206000
+_control/lastm-no-subclass-tag own/bun-lastm layer-replace internal/inspect.ts prefix%20=%20label(typedName(o)!,%20taLenGetter.call(o)); prefix%20=%20(name%20??%20typedName(o))%20+%20"("%20+%20taLenGetter.call(o)%20+%20")%20";
+_control/lastm-hidden-key-raw own/bun-lastm layer-replace internal/inspect.ts :%20quote(k))%20+%20"]" :%20k)%20+%20"]"
+_control/lastm-realpath-native-lexical own/bun-lastm layer-replace node/fs.ts if%20(!parts.includes("..")%20&&%20!given.endsWith("/"))%20return%20n.realpath(given); return%20n.realpath(given);
+_control/lastm-realpath-no-lstat own/bun-lastm layer-replace node/fs.ts throw%20asSyscall(e2,%20"lstat",%20prefix); throw%20asSyscall(e2,%20"realpath",%20prefix);
+_control/lastm-abort-signal-web-writable own/bun-lastm layer-replace node/stream.ts ||%20webWritableError(stream, ||%20false%20&&%20webWritableError(stream,
+_control/lastm-compress-no-abandon own/bun-lastm fault compress-no-abandon
+_check/lastm-self own/bun-lastm self

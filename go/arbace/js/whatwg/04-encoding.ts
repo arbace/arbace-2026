@@ -604,6 +604,8 @@ function compressionStream(self: any, format: any, options: any, compress: boole
   if (!(compressionLevels[f] !== undefined)) throw new $TypeError("Unsupported compression format: '" + f + "'");
   const coder = compressionCoder(f, compress, level);
   let done = false;
+  const parked: (() => void)[] = [];
+  const abandoned = () => !faults.has("compress-no-abandon") && ts.writable.state !== "writable" && ts.writable.inFlightCloseRequest === undefined;
   // emit: the output in steps of at most the high water mark (or the input chunk's size if larger), each step after the
   // first waiting until the readable side asks for more; a readable that goes away settles the write
   const emit = (out: Uint8Array, inLen: number): any => {
@@ -627,7 +629,10 @@ function compressionStream(self: any, format: any, options: any, compress: boole
         const rs = ts.readable;
         if (rs.state !== "readable") w.resolve(undefined);
         else (rs.watchers ??= []).push(() => w.resolve(undefined));
-        return then(w.promise, next);
+        // a writable that starts erroring (writer.abort(), node:stream's addAbortSignal) gives the parked chunk up, the abort
+        // waits for this write; a close in flight wins, its flush goes on
+        parked.push(() => w.resolve(undefined));
+        return then(w.promise, () => (abandoned() ? undefined : next()));
       }
       return next();
     };
@@ -673,7 +678,24 @@ function compressionStream(self: any, format: any, options: any, compress: boole
     } catch (e) {
       return rejectedWith(e);
     }
-  }, undefined, 1);
+  }, () => {
+    // an errored or canceled stream gives its host coder's context back at once, not at its end (which never comes)
+    try {
+      (coder as any).release?.();
+    } catch {}
+    return resolvedWith(undefined);
+  }, 1);
+  // the writable's state, watched: leaving "writable" releases a parked chunk (writableStreamStartErroring's assignment)
+  const wrec = ts.writable;
+  let wstate = wrec.state;
+  $defineProperty(wrec, "state", {
+    get: () => wstate,
+    set: (v: any) => {
+      wstate = v;
+      if (v !== "writable" && wrec.inFlightCloseRequest === undefined) for (const r of parked.splice(0)) r();
+    },
+    configurable: true, enumerable: true,
+  });
   encodeStreamSlot.set(self, { ts });
 }
 
@@ -696,6 +718,23 @@ class DecompressionStream {
 genericTransformAccessors(DecompressionStream, "DecompressionStream");
 idlEnumerable(DecompressionStream);
 setToStringTag(DecompressionStream, "DecompressionStream");
+
+// the Bun host's seam (node:stream's addAbortSignal on a WritableStream, Node's kControllerErrorFunction): the stream errored
+// through its controller; false for anything else or a stream no longer writable
+exported("$writableStreamError", (o: any, e: any) => {
+  const s = isObject(o) ? wsSlot.get(o) : undefined;
+  if (!s || s.state !== "writable") return false;
+  writableStreamDefaultControllerError(s.controller, e);
+  return true;
+});
+
+exported("$readableStreamError", (o: any, e: any) => {
+  const s = isObject(o) ? rsSlot.get(o) : undefined;
+  if (!s || s.state !== "readable" || s.controller === undefined) return false;
+  if (s.controller.kind === "byte") readableByteStreamControllerError(s.controller, e);
+  else readableStreamDefaultControllerError(s.controller, e);
+  return true;
+});
 
 exported("TextEncoder", TextEncoder);
 exported("TextDecoder", TextDecoder);

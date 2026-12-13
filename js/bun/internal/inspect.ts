@@ -1,9 +1,33 @@
+// the column grouping of long arrays below (groupArrayElements) is derived from Node's lib/internal/util/inspect.js (nodejs/node), whose notice follows (LICENSE.md, "Node.js").
+/*
+ * Copyright Joyent, Inc. and other Node contributors.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sublicense, and/or sell copies of the Software, and to permit
+ * persons to whom the Software is furnished to do so, subject to the
+ * following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included
+ * in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+ * NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+ * USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
 // util.inspect and util.format (doc/js/SPEC.md §17.2's JS10.4) as Node's util documentation states them (util.md:
 // util.inspect's options depth, colors, showHidden, breakLength, compact, sorted, maxArrayLength, maxStringLength,
 // getters, numericSeparator; util.inspect.custom; util.format's %s %d %i %f %j %o %O %c %%): the walk is Arbace's own.
 // A value's text follows Node's documented shapes ("{ a: 1 }", "[ 1, 2 ]", "Map(1) { 'a' => 1 }", "[Function: f]",
-// "<ref *1>" and "[Circular *1]"); the layout is the one-line-or-one-entry-a-line rule (breakLength 80, compact 3), without
-// Node's column grouping of long arrays.
+// "<ref *1>" and "[Circular *1]"); the layout is the one-line-or-one-entry-a-line rule (breakLength 80, compact 3), and, for
+// arrays of more than six entries, Node's column grouping (groupArrayElements below, after lib/internal/util/inspect.js of
+// nodejs/node; its notice is the one this file starts with).
 import un from "arbace:native/util";
 import { validateObject } from "arbace:layer/internal/errors";
 
@@ -18,10 +42,34 @@ const styles: any = {
   special: "cyan", number: "yellow", bigint: "yellow", boolean: "yellow", undefined: "grey", null: "bold",
   string: "green", symbol: "green", date: "magenta", regexp: "red", module: "underline",
 };
-const colorCodes: any = {
-  bold: [1, 22], italic: [3, 23], underline: [4, 24], inverse: [7, 27], white: [37, 39], grey: [90, 39], gray: [90, 39],
-  black: [30, 39], blue: [34, 39], cyan: [36, 39], green: [32, 39], magenta: [35, 39], red: [31, 39], yellow: [33, 39],
-};
+// Node's inspect.colors: the codes of the styles, the colors and their backgrounds, the aliases (grey, blackBright, faint, ...)
+// accessors that Object.keys does not list
+const colorCodes: any = Object.create(null);
+{
+  const base: [string, number, number][] = [
+    ["reset", 0, 0], ["bold", 1, 22], ["dim", 2, 22], ["italic", 3, 23], ["underline", 4, 24], ["blink", 5, 25], ["inverse", 7, 27],
+    ["hidden", 8, 28], ["strikethrough", 9, 29], ["doubleunderline", 21, 24],
+  ];
+  for (const [k, a, b] of base) colorCodes[k] = [a, b];
+  const names = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
+  names.forEach((c, i) => (colorCodes[c] = [30 + i, 39]));
+  names.forEach((c, i) => (colorCodes["bg" + c[0].toUpperCase() + c.slice(1)] = [40 + i, 49]));
+  colorCodes.framed = [51, 54];
+  colorCodes.overlined = [53, 55];
+  colorCodes.gray = [90, 39];
+  names.slice(1).forEach((c, i) => (colorCodes[c + "Bright"] = [91 + i, 39]));
+  colorCodes.bgGray = [100, 49];
+  names.slice(1).forEach((c, i) => (colorCodes["bg" + c[0].toUpperCase() + c.slice(1) + "Bright"] = [101 + i, 49]));
+  const alias = (to: string, from: string) =>
+    Object.defineProperty(colorCodes, from, {
+      get() { return this[to]; },
+      set(v: any) { this[to] = v; },
+      configurable: true, enumerable: false,
+    });
+  alias("gray", "grey"); alias("gray", "blackBright"); alias("bgGray", "bgGrey"); alias("bgGray", "bgBlackBright");
+  alias("dim", "faint"); alias("strikethrough", "crossedout"); alias("strikethrough", "strikeThrough"); alias("strikethrough", "crossedOut");
+  alias("hidden", "conceal"); alias("inverse", "swapColors"); alias("inverse", "swapcolors"); alias("doubleunderline", "doubleUnderline");
+}
 
 function stylize(ctx: any, s: string, kind: string): string {
   if (!ctx.colors) return s;
@@ -392,7 +440,7 @@ function prop(ctx: any, o: any, k: any, depth: number, arrayLike = false, desc?:
       }
     } else val = stylize(ctx, "[" + label + "]", "special");
   } else val = stylize(ctx, d.set ? "[Setter]" : "undefined", d.set ? "special" : "undefined");
-  const name = d.enumerable === false ? "[" + (typeof k === "symbol" ? symText(k) : k) + "]" : keyText(ctx, k);
+  const name = d.enumerable === false ? "[" + (typeof k === "symbol" ? symText(k) : /^[^\x00-\x1f\x7f'\\]*$/.test(k) ? k : quote(k)) + "]" : keyText(ctx, k);
   return name + ": " + val;
 }
 
@@ -550,7 +598,8 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     ctx.seen.pop();
   } else if (typedName(o)) {
     braces = ["[", "]"];
-    prefix = nullProto ? label(typedName(o)!, taLenGetter.call(o)) : (name ?? typedName(o)) + "(" + taLenGetter.call(o) + ") ";
+    // Node's getPrefix(constructor, tag, fallback, "(size)"): a subclass shows the base's tag, Foo(10) [BigInt64Array] [...]
+    prefix = label(typedName(o)!, taLenGetter.call(o));
     arrayLike = true;
     skip = (k) => typeof k === "string" && /^(0|[1-9]\d*)$/.test(k);
   } else if ((tag === "ArrayBuffer" || tag === "SharedArrayBuffer") && o.detached === true) {
@@ -678,12 +727,89 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     if (prefix && braces[0] === "{" && !arrayLike) return prefix + "{}";
     return prefix + braces[0] + braces[1];
   }
-  return reduce(ctx, prefix + braces[0], items, braces[1], ctx.nest + 1);
+  return reduce(ctx, prefix + braces[0], items, braces[1], ctx.nest + 1, arrayLike ? o : undefined);
 }
 
-function reduce(ctx: any, start: string, items: string[], end: string, levels: number): string {
+function stripColors(s: string): string {
+  return s.replace(/\u001b\[\d\d?m/g, "");
+}
+
+// Node's groupArrayElements: the entries of an array of more than six are set in columns (numbers and bigints right-aligned)
+function groupArrayElements(ctx: any, output: string[], value: any): string[] {
+  let totalLength = 0;
+  let maxLength = 0;
+  let outputLength = output.length;
+  if (ctx.maxArrayLength < output.length) outputLength--; // the "... n more items" entry is no column
+  const separatorSpace = 2; // a space and the separator
+  const dataLen: number[] = new Array(outputLength);
+  for (let i = 0; i < outputLength; i++) {
+    const len = ctx.colors ? stripColors(output[i]).length : output[i].length;
+    dataLen[i] = len;
+    totalLength += len + separatorSpace;
+    if (maxLength < len) maxLength = len;
+  }
+  const actualMax = maxLength + separatorSpace;
+  const indentationLvl = ctx.indent.length;
+  if (actualMax * 3 + indentationLvl < ctx.breakLength && (totalLength / actualMax > 5 || maxLength <= 6)) {
+    const approxCharHeights = 2.5;
+    const averageBias = Math.sqrt(actualMax - totalLength / output.length);
+    const biasedMax = Math.max(actualMax - 3 - averageBias, 1);
+    const columns = Math.min(
+      Math.round(Math.sqrt(approxCharHeights * biasedMax * outputLength) / biasedMax),
+      Math.floor((ctx.breakLength - indentationLvl) / actualMax),
+      ctx.compact * 4,
+      15,
+    );
+    if (columns <= 1) return output;
+    const tmp: string[] = [];
+    const maxLineLength: number[] = [];
+    for (let i = 0; i < columns; i++) {
+      let lineLength = 0;
+      for (let j = i; j < output.length; j += columns) {
+        if (dataLen[j] > lineLength) lineLength = dataLen[j];
+      }
+      maxLineLength.push(lineLength + separatorSpace);
+    }
+    let padStart = true;
+    if (value !== undefined) {
+      for (let i = 0; i < output.length; i++) {
+        if (typeof value[i] !== "number" && typeof value[i] !== "bigint") {
+          padStart = false;
+          break;
+        }
+      }
+    }
+    const order = (str: string, width: number) => (padStart ? str.padStart(width, " ") : str.padEnd(width, " "));
+    for (let i = 0; i < outputLength; i += columns) {
+      const max = Math.min(i + columns, outputLength);
+      let str = "";
+      let j = i;
+      for (; j < max - 1; j++) {
+        const padding = maxLineLength[j - i] + output[j].length - dataLen[j];
+        str += order(output[j] + ", ", padding);
+      }
+      if (padStart) {
+        const padding = maxLineLength[j - i] + output[j].length - dataLen[j] - separatorSpace;
+        str += output[j].padStart(padding, " ");
+      } else str += output[j];
+      tmp.push(str);
+    }
+    if (ctx.maxArrayLength < output.length) tmp.push(output[outputLength]);
+    output = tmp;
+  }
+  return output;
+}
+
+function reduce(ctx: any, start: string, items: string[], end: string, levels: number, value?: any): string {
   const compact = ctx.compact;
   if (compact !== false) {
+    const entries = items.length;
+    if (value !== undefined && typeof compact === "number" && compact >= 1 && entries > 6) items = groupArrayElements(ctx, items, value);
+    if (entries !== items.length) {
+      // grouped: never lined up on one line
+      const ind = "\n" + ctx.indent + "  ";
+      return start + ind + items.join("," + ind) + "\n" + ctx.indent + end;
+    }
     const total = items.reduce((n, s) => n + s.length, 0) + 2 * items.length + ctx.indent.length + start.length + 10;
     if (!items.some((s) => s.includes("\n")) && total <= ctx.breakLength && (compact === true || levels <= compact)) {
       return start + " " + items.join(", ") + " " + end;
