@@ -1,0 +1,3 @@
+long custom message: Error: The error message exceeds the maximum string length
+short custom message: AssertionError: short
+long message under a larger limit: AssertionError: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (1048560 characters)
