@@ -299,7 +299,7 @@ method("stream", function (this: any) {
   if (r.kind === "fd" && r.fd === 0) return (globalThis as any).Bun.stdin.stream();
   let bytes: Uint8Array | null = null;
   let off = 0;
-  return new ReadableStreamC({
+  const out = new ReadableStreamC({
     type: "bytes",
     pull(c: any) {
       if (bytes === null) bytes = readWhole(r);
@@ -312,6 +312,9 @@ method("stream", function (this: any) {
       off += n;
     },
   });
+  // the stream is this file's: a body over it keeps the file's type (fetch's bodies, the server's Content-Type)
+  $blob.fromStream(out, this);
+  return out;
 });
 method("exists", function (this: any) {
   const r = recOf(this);
@@ -403,6 +406,17 @@ Object.defineProperty(BunFileProto, Symbol.for("arbace.bunfile.check"), {
     } catch (e: any) {
       return e && e.code === "ENOENT" ? fileError("ENOENT", "open", r.path) : null;
     }
+  },
+  configurable: true,
+});
+
+// JS11.4 K2: fetch's body over a BunFile reads the file when the body is read (arbace.bunfile.read): its bytes, an error for what
+// it cannot read (a directory, a descriptor not open), null for a standard stream (which the body reads as it does)
+Object.defineProperty(BunFileProto, Symbol.for("arbace.bunfile.read"), {
+  value: function (this: any) {
+    const r = recs.get(this);
+    if (!r || (r.kind === "fd" && r.fd >= 0 && r.fd <= 2)) return null;
+    return readWhole(r);
   },
   configurable: true,
 });
