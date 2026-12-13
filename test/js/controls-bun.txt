@@ -762,6 +762,11 @@ _control/describe-throw-swallowed own/bun-describe-throw replace app/fx/throws.t
 _check/describe-throw-self own/bun-describe-throw self
 # JS11.4 DESC (test/js/bun-apps/tests/describethrow.test.ts): a describe that throws is a failing row; swallowed, the row is not there: must fail.
 _control/test-describe-throw-swallowed	replace-text	describethrow.test.ts	throw new Error("describe boom");	void 0;	describethrow.test.ts > (unhandled error between tests)
+# JS11.4 (test/js/bun-apps/tests/asyncdescribe.test.ts): the describe callbacks queued and run one at a time once the file has loaded (Bun's
+# collection.rs), an async one's declarations after an await its own. The order of a runner that calls them at once, taken for the
+# right one, must fail; and a hook declared after the await must reach its describe's tests (counted as if it did not: must fail).
+_control/test-describe-called-at-once	replace-text	asyncdescribe.test.ts	["top level", "async", "async, later"	["async", "top level", "async, later"	asyncdescribe.test.ts > the order
+_control/test-describe-hook-at-root	replace-text	asyncdescribe.test.ts	expect(hooked).toBe(2)	expect(hooked).toBe(1)	asyncdescribe.test.ts > async > after the await
 # JS11.4br: concurrent bodies of br and zstd (the C libraries' steps take turns), and text() in pieces by the host's decoder: a
 # server's body a byte short and a sequence's byte changed must each fail.
 _control/br-body-short own/bun-decode-concurrent replace app/main.js Buffer.alloc(size,%20c); Buffer.alloc(c%20===%20"C"%20?%20size%20-%201%20:%20size,%20c);
@@ -820,3 +825,24 @@ _control/qe-preload-not-awaited own/bun-main-preload fault preload-not-awaited
 _control/qe-preload-missing-passes own/bun-main-preload statement want.out error:%20preload%20not%20found note:%20preload%20not%20found
 _check/qe-spawn-fd-self own/bun-spawn-fd self
 _check/qe-main-preload-self own/bun-main-preload self
+# JS11.4 BLOB (a Blob's stream holds its bytes, not the Blob, test/js/own/bun-blob-collected): blob-stream-keeps-blob, the stream
+# keeping its Blob (the WHATWG layer's fault blob-stream-keeps-blob: Blob.stream()'s Blobs never collected); blob-collected-kept,
+# the sample keeping every Blob it tracks (none collected). Each must fail.
+_control/blob-stream-keeps-blob own/bun-blob-collected fault blob-stream-keeps-blob
+_control/blob-collected-kept own/bun-blob-collected replace app/main.ts let%20keep:%20Blob[]%20|%20null%20=%20null; let%20keep:%20Blob[]%20|%20null%20=%20[];
+_check/blob-collected-self own/bun-blob-collected self
+# JS11.4 QD (own/bun-fetch-peak): a fetched body of a known length read whole (arrayBuffer, bytes) into one buffer of its length,
+# the child's resident set growing by under 1.5x the body (fetch-leak.test.ts, "peaks at ~1x the payload"). With the fault
+# fetch-body-whole-off (the chunks collected and joined as any stream's) the peak lines must fail.
+_control/peak-whole-off own/bun-fetch-peak fault fetch-body-whole-off
+_check/peak-self own/bun-fetch-peak self
+# JS11.4 (test/js/own/bun-url-runs: the URL parser's runs against the output of the parser a code point at a time): an opaque path's run
+# that takes its ? along (the WHATWG layer's fault url-run-past-query), and another seed's URLs, must each fail.
+_control/url-run-past-query own/bun-url-runs fault url-run-past-query
+_control/url-runs-other-seed own/bun-url-runs replace app/main.js seed%20=%2012345 seed%20=%2054321
+_check/url-runs-self own/bun-url-runs self
+# JS11.4 QA round 2 (own/bun-sigpipe): SIGPIPE ignored as Bun's driver ignores it, a write to a reader that left EPIPE.
+# sigpipe-default, the driver's --fault sigpipe-default (passed to the child): the default disposition kept, the child is ended by
+# SIGPIPE at its first write after the reader left: must fail
+_control/sigpipe-default own/bun-sigpipe fault sigpipe-default
+_check/sigpipe-self own/bun-sigpipe self

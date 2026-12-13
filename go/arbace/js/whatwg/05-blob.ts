@@ -162,8 +162,9 @@ class Blob {
     return newBlob(b.bytes.slice(s, Math.max(s, e)), contentType === undefined ? "" : normalizeBlobType(contentType));
   }
   stream() {
-    const out = blobStream(blobOf(this).bytes);
-    streamSources.set(out, this);
+    const b = blobOf(this);
+    const out = blobStream(b.bytes);
+    streamSources.set(out, streamSource(this, b));
     return out;
   }
   text() {
@@ -217,9 +218,18 @@ if (host.bun) {
 // blobStream: a byte stream of the bytes, a chunk of at most 64 KiB a pull; each kept with its position for the Bun host's
 // whole read ($blobStreamBytes)
 const blobStreams = new WeakMap<object, { bytes: Uint8Array; off: number }>();
-// streamSources: the Blob a stream was made from (Blob.stream(), a Bun.file's, through $blob.fromStream); a body over such a
-// stream keeps the Blob's type for its blob() and a server's Content-Type (JS11.4 K2: body-clone.test.ts)
+// streamSources: what a stream keeps of the Blob it was made from (Blob.stream(), a Bun.file's, through $blob.fromStream); a body
+// over such a stream keeps the Blob's type for its blob() and a server's Content-Type (JS11.4 K2: body-clone.test.ts), and a
+// file-backed Blob itself (a body of a file's unread stream is the file's, fetch's bodyPathFile)
 const streamSources = new WeakMap<object, any>();
+// streamSource(B, REC): what a stream of the Blob B (its record REC) keeps of it: a host's file-backed Blob itself (its file is
+// the store), else a record of its type alone, so the stream holds the bytes and not the Blob, as Bun's stream holds the Blob's
+// store and not the Blob: a Blob nothing else references is collected while its stream is read (Bun's blob.test.ts,
+// "consuming a slice's stream after the Blobs were collected"; the deliberate fault blob-stream-keeps-blob keeps the Blob)
+function streamSource(o: any, b: any): any {
+  if (b.file || faults.has("blob-stream-keeps-blob")) return o;
+  return { type: b.type };
+}
 function blobStream(bytes: Uint8Array): any {
   const st = { bytes, off: 0 };
   let s: any;
@@ -299,7 +309,7 @@ exported("$blob", {
   bytes(b: any) { return blobBytes(b); },
   record(b: any) { return isObject(b) ? blobSlot.get(b) : undefined; },
   // fromStream(S, B): the stream S is B's (a host's file stream)
-  fromStream(s: any, b: any) { if (isObject(s) && isBlob(b)) streamSources.set(s, b); },
+  fromStream(s: any, b: any) { if (isObject(s) && isBlob(b)) streamSources.set(s, streamSource(b, blobOf(b))); },
   // clone(B): B as structured clone makes it (JS11.4s: the Bun host's structuredClone, its prelude's, asks it for a Blob;
   // the deliberate fault blob-clone-plain: a plain object)
   clone(b: any) { return faults.has("blob-clone-plain") ? {} : cloneBlob(b); },

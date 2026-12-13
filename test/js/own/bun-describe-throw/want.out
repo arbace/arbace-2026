@@ -14,7 +14,6 @@ throws.test.js:
                  ^
 error: ## the outer one ##
       at <anonymous> (/tmp/w/throws.test.js:15:13)
-      at /tmp/w/throws.test.js:7:1
 -------------------------------
 
 
@@ -29,7 +28,6 @@ error: ## the outer one ##
                  ^
 error: ## no test at all ##
       at <anonymous> (/tmp/w/throws.test.js:19:13)
-      at /tmp/w/throws.test.js:18:1
 -------------------------------
 
 (pass) before

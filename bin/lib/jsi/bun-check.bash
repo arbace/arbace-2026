@@ -78,6 +78,9 @@ bunc_plan() {
 
 # the per-file caps: test/js/bun-caps.tsv (PATH, SECONDS, what it measured alone), read by bunc_one in the runs' subshells
 BUNC_CAPS=$root/test/js/bun-caps.tsv; export BUNC_CAPS
+# Go's soft memory limit for every run (and its children's: spawn.go hands it on): a collection before the heap reaches the 4 GiB of
+# address space the run has, where GOGC alone lets a live 1.5 GB grow to 3 (fs.test.ts's recursive readdirs, JS11.4)
+BUNC_GOMEMLIMIT=2560MiB; export BUNC_GOMEMLIMIT
 
 # bunc_one OUT PATH [OPTION...]: one test file (PATH under test/) run as `bun test` by the driver, from Bun's tree mounted read-only
 # at $BUN_TREE_AT (bun.bash's /work/bun: the working directory, as Bun's runner runs from the repository's root), /tmp and the home, /home/bun (os.homedir()'s, JS10.14), fresh read-write directories; OUT/{report,
@@ -93,7 +96,7 @@ bunc_one() {
   rm -rf "$o"; mkdir -p "$o"
   c=$(awk -F'\t' -v p="$p" '!/^#/ && $1 == p { c = $2 } END { print (c ? c : 120) }' "${BUNC_CAPS:-/dev/null}")
   echo "$c" > "$o/cap"
-  ( ulimit -v 4194304; cd "$o" && GOMAXPROCS=1 exec /usr/bin/time -f '%e %M' -o "$o/time" timeout -k 5 $((c + 10)) "$BUNC_EXE" test \
+  ( ulimit -v 4194304; cd "$o" && GOMAXPROCS=1 GOMEMLIMIT="$BUNC_GOMEMLIMIT" exec /usr/bin/time -f '%e %M' -o "$o/time" timeout -k 5 $((c + 10)) "$BUNC_EXE" test \
       --mount "$BUN_TREE_AT=$BUNC_TREE:ro" --mount /tmp=:tmp --mount /home/bun=:tmp --cwd "$BUN_TREE_AT" --wall "$c" --cpu "$c" --child-wall 60 --child-cpu 60 "${envs[@]}" "$@" \
       --report "$o/report" "test/$p" ) > "$o/out" 2> "$o/err" < /dev/null || st=$?
   echo "$st" > "$o/status"
@@ -115,6 +118,26 @@ bunc_caps_check() {
       if ($1 in cap) listed++; else dflt++ }
     END { printf "jsi bun check: caps: %d files at 120 s, %d at their listed caps (test/js/bun-caps.tsv)\n", dflt, listed; exit bad }' \
     "$BUNC_CAPS" w="$work" "$work/files.tsv"
+}
+
+# bunc_early WORK: the files whose run ended before its end, at its cap (status 124, or 137 killed) or in a crash of the driver (Go's
+# "fatal error" or panic), into WORK/early.tsv (PATH, STATUS, WHY, the rows reached) and named: the rows they had not reached are in no
+# row, only fewer (JS11.4: fs.test.ts's 185 of 637 gone with an "out of memory", zstd.test.ts's 44 never recorded past its cap)
+bunc_early() {
+  local work=$1 p d s why n=0
+  : > "$work/early.tsv"
+  while read -r p; do
+    d=$work/runs/$(bunc_id "$p"); s=$(cat "$d/status" 2>/dev/null || echo none); why=
+    case $s in
+      0|1) continue ;;
+      124|137) why="its cap, $(cat "$d/cap") s" ;;
+      *) why=$(grep -a -m1 -oE '^(fatal error|panic): .{1,80}' "$d/err" || true) ;;
+    esac
+    printf '%s\t%s\t%s\t%s\n' "$p" "$s" "${why:-exit status $s}" "$(grep -c . "$d/report" || true)" >> "$work/early.tsv"
+  done < <(awk -F'\t' '$2 == "run" { print $1 }' "$work/files.tsv")
+  n=$(grep -c . "$work/early.tsv" || true)
+  echo "jsi bun check: $n files ended early, the rows they did not reach in no count"
+  awk -F'\t' '{ printf "jsi bun check: ended early: %s: %s; %d rows reached\n", $1, $3, $4 }' "$work/early.tsv"
 }
 
 # bunc_longest: lines OUT<TAB>PATH[<TAB>...] with the files of the longest caps first (test/js/bun-caps.tsv, else 120 s; ties as
@@ -172,7 +195,7 @@ bunc_controls() {
         # Bun's runner runs a test file by `bun test`, any other file by `bun FILE` (spawnBunTest's isReallyTest)
         case $subj in
           *.test.*|*_test.*|*.spec.*|*_spec.*) bunc_one "$o" "$subj" ;;
-          *) mkdir -p "$o"; ( ulimit -v 4194304; cd "$o" && GOMAXPROCS=1 exec timeout -k 5 130 "$BUNC_EXE" run \
+          *) mkdir -p "$o"; ( ulimit -v 4194304; cd "$o" && GOMAXPROCS=1 GOMEMLIMIT="$BUNC_GOMEMLIMIT" exec timeout -k 5 130 "$BUNC_EXE" run \
                --mount "$BUN_TREE_AT=$BUNC_TREE:ro" --mount /tmp=:tmp --cwd "$BUN_TREE_AT" --wall 120 --cpu 120 $(for e in ${BUNC_ENV-FORCE_COLOR=1}; do printf -- '--env %s ' "$e"; done) "test/$subj" ) \
                > "$o/out" 2> "$o/err" < /dev/null && echo 0 > "$o/status" || echo $? > "$o/status"; : > "$o/report" ;;
         esac
@@ -211,6 +234,7 @@ bun_corpus_main() {
     echo "jsi bun check: $(grep -c . "$work/files.tsv") files planned, $(grep -vc $'\trun$' "$work/files.tsv") taken out by expectations.txt; $jobs at a time"
     bunc_run "$work" "$jobs"
     bunc_caps_check "$work" || exit 1
+    bunc_early "$work"
   else
     [ -f "$work/files.tsv" ] || { echo "jsi bun check: no run in $work to judge" >&2; exit 2; }
   fi

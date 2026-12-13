@@ -580,6 +580,8 @@ function verifyNow(a: any, key: any, sig: Uint8Array, data: Uint8Array): boolean
     return diff === 0;
   }
   if (s.type !== "public") throw domException("The key is not a public key", "InvalidAccessError");
+  // an unsigned long past an int is refused, as Bun refuses it; one that only does not fit the signature is a failed verification
+  if (a.name === "RSA-PSS" && a.saltLength > 0x7fffffff) throw domException("The salt length is too large", "OperationError");
   const hash = a.name === "ECDSA" ? a.hash : s.algorithm.hash || "";
   return nativeResult(native.verify(a.name, s.material, hash, a.saltLength || 0, sig, data));
 }

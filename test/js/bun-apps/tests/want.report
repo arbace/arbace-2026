@@ -11,6 +11,12 @@ async.test.ts > async > an unhandled rejection fails the test	fail	nobody caught
 async.test.ts > async > a promise that never settles	fail	TimeoutError: this test timed out after 5000ms
 async.test.ts > the clock > setSystemTime	pass	
 async.test.ts > the clock > jest.setSystemTime	pass	
+asyncdescribe.test.ts > (load)	pass	
+asyncdescribe.test.ts > async > before the await	pass	
+asyncdescribe.test.ts > async > after the await	pass	
+asyncdescribe.test.ts > async > nested > inner	pass	
+asyncdescribe.test.ts > next > runs without the hook	pass	
+asyncdescribe.test.ts > the order	pass	
 describethrow.test.ts > (load)	pass	
 describethrow.test.ts > (unhandled error between tests)	fail	describe boom
 describethrow.test.ts > before	pass	

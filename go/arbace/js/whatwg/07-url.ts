@@ -54,10 +54,26 @@ function percentEncodeCodePoint(cp: string, inSet: (c: number) => boolean, space
   return out;
 }
 
+// setRuns: a percent-encode set's runs as a pattern, made from the set's own function once (each set holds every code point past
+// U+007E), so that what needs no encoding, most of a long URL, is passed over by the matcher and not a code point at a time
+const setRuns = new Map<(c: number) => boolean, RegExp>();
+function runsIn(inSet: (c: number) => boolean): RegExp {
+  let r = setRuns.get(inSet);
+  if (!r) {
+    let keep = "";
+    for (let c = 0; c < 0x7f; c++) if (!inSet(c)) keep += "\\u{" + c.toString(16) + "}";
+    r = new RegExp("[^" + keep + "]+", "gu");
+    setRuns.set(inSet, r);
+  }
+  return r;
+}
+
 function percentEncodeString(s: string, inSet: (c: number) => boolean, spaceAsPlus = false): string {
-  let out = "";
-  for (const cp of s.toWellFormed()) out += percentEncodeCodePoint(cp, inSet, spaceAsPlus);
-  return out;
+  return s.toWellFormed().replace(runsIn(inSet), (run) => {
+    let out = "";
+    for (const cp of run) out += percentEncodeCodePoint(cp, inSet, spaceAsPlus);
+    return out;
+  });
 }
 
 function percentDecodeBytes(b: Uint8Array): Uint8Array {
@@ -74,8 +90,16 @@ function percentDecodeBytes(b: Uint8Array): Uint8Array {
   return new $Uint8Array(out);
 }
 
+const $decodeURIComponent = decodeURIComponent;
 function percentDecodeString(s: string): Uint8Array {
-  return percentDecodeBytes(utf8Encode(s));
+  if (!s.includes("%")) return utf8Encode(s);
+  // escapes that are UTF-8 throughout, as nearly all are, by the engine's decoder; a malformed one (kept as it is written) or a byte
+  // that is not UTF-8's, one at a time
+  try {
+    return utf8Encode($decodeURIComponent(s));
+  } catch {
+    return percentDecodeBytes(utf8Encode(s));
+  }
 }
 
 // ---- hosts
@@ -423,6 +447,15 @@ function isDoubleDot(s: string) {
   return l === ".." || l === ".%2e" || l === "%2e." || l === "%2e%2e";
 }
 
+// the parser's runs, in an ASCII input: code points its state only appends, taken at once (what ends a run goes through the state; the
+// deliberate fault url-run-past-query, a control's: an opaque path's run over its ?)
+const pathRun = /[^/\\?#]+/y, opaqueRun = faults.has("url-run-past-query") ? /[^# ]+/y : /[^?# ]+/y;
+function runAt(re: RegExp, s: string, p: number): string {
+  re.lastIndex = p;
+  const m = re.exec(s);
+  return m === null ? "" : m[0];
+}
+
 function basicURLParse(input: string, base: URLRecord | null, url?: URLRecord, stateOverride?: string): URLRecord | null | "unchanged" {
   if (!url) {
     url = { scheme: "", username: "", password: "", host: null, port: null, path: [], query: null, fragment: null };
@@ -432,7 +465,9 @@ function basicURLParse(input: string, base: URLRecord | null, url?: URLRecord, s
   let state = stateOverride || "scheme start";
   let buffer = "";
   let atSignSeen = false, insideBrackets = false, passwordTokenSeen = false;
-  const cps = [...input];
+  // the input's code points: an ASCII string's are its own characters
+  const ascii = !/[^\x00-\x7f]/.test(input);
+  const cps: any = ascii ? input : [...input];
   for (let p = 0; ; p++) {
     const c = cps[p];
     const EOF = c === undefined;
@@ -737,7 +772,11 @@ function basicURLParse(input: string, base: URLRecord | null, url?: URLRecord, s
             state = "fragment";
           }
         } else {
-          buffer += percentEncodeCodePoint(c, inPathSet);
+          const run = ascii ? runAt(pathRun, input, p) : "";
+          if (run !== "") {
+            buffer += percentEncodeString(run, inPathSet);
+            p += run.length - 1;
+          } else buffer += percentEncodeCodePoint(c, inPathSet);
         }
         break;
       case "opaque path":
@@ -752,7 +791,11 @@ function basicURLParse(input: string, base: URLRecord | null, url?: URLRecord, s
           if (n === "?" || n === "#") url.path += "%20";
           else url.path += " ";
         } else if (!EOF) {
-          url.path += percentEncodeCodePoint(c, inC0ControlSet);
+          const run = ascii ? runAt(opaqueRun, input, p) : "";
+          if (run !== "") {
+            url.path += percentEncodeString(run, inC0ControlSet);
+            p += run.length - 1;
+          } else url.path += percentEncodeCodePoint(c, inC0ControlSet);
         }
         break;
       case "query":
@@ -765,11 +808,17 @@ function basicURLParse(input: string, base: URLRecord | null, url?: URLRecord, s
             state = "fragment";
           }
         } else if (!EOF) {
-          buffer += c;
+          const end = ascii ? (stateOverride ? -1 : input.indexOf("#", p)) : p + 1;
+          const run = ascii ? input.slice(p, end < 0 ? input.length : end) : c;
+          buffer += run;
+          if (ascii) p += run.length - 1;
         }
         break;
       case "fragment":
-        if (!EOF) url.fragment = (url.fragment || "") + percentEncodeCodePoint(c, inFragmentSet);
+        if (!EOF && ascii) {
+          url.fragment = (url.fragment || "") + percentEncodeString(input.slice(p), inFragmentSet);
+          p = input.length - 1;
+        } else if (!EOF) url.fragment = (url.fragment || "") + percentEncodeCodePoint(c, inFragmentSet);
         break;
     }
     if (EOF && p >= cps.length) break;
