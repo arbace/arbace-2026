@@ -268,19 +268,26 @@ for (const arg of [0, "", new Error("source failed")]) {
 
 // round 2: TLS's graceful stop, a TLS socket over a socket, sessions, sigalgs
 {
-  // ten TLS clients at once; the first request stops the server: each connection is answered once, then closed
+  // ten TLS clients, every handshake done before any asks; the first's request stops the server, the others ask after the stop:
+  // each connection still to answer a request is answered once, then closed (sequenced on signals, no timing)
   let stopped: any;
+  const stopCalled = Promise.withResolvers<void>();
   const server = Bun.serve({ port: 0, hostname: "127.0.0.1", tls: { key: validKey, cert: validCert }, idleTimeout: 255,
-    fetch() { stopped ??= server.stop(); return new Response("ok"); } });
-  const answers: number[] = [];
-  await Promise.all(Array.from({ length: 10 }, (_, i) => new Promise<void>(done => {
-    answers[i] = 0;
+    fetch() { if (!stopped) { stopped = server.stop(); stopCalled.resolve(); } return new Response("ok"); } });
+  const answers: number[] = Array(10).fill(0);
+  const shaken: PromiseWithResolvers<any>[] = Array.from({ length: 10 }, () => Promise.withResolvers<any>());
+  const closed = Array.from({ length: 10 }, (_, i) => new Promise<void>(done => {
     let buf = "";
     Bun.connect({ hostname: "127.0.0.1", port: server.port, tls: { rejectUnauthorized: false }, socket: {
-      handshake: s => void s.write("GET / HTTP/1.1\r\nHost: x\r\n\r\n"),
+      handshake: s => shaken[i].resolve(s),
       data(s, d) { buf += d.toString("latin1"); while (buf.includes("\r\n\r\nok")) { buf = buf.slice(buf.indexOf("\r\n\r\nok") + 6); if (++answers[i] < 3) s.write("GET / HTTP/1.1\r\nHost: x\r\n\r\n"); else s.end(); } },
       close: () => done(), error() {}, connectError: () => done() } }).catch(() => done());
-  })));
+  }));
+  const sockets = await Promise.all(shaken.map(p => p.promise));
+  sockets[0].write("GET / HTTP/1.1\r\nHost: x\r\n\r\n");
+  await stopCalled.promise;
+  for (const s of sockets.slice(1)) s.write("GET / HTTP/1.1\r\nHost: x\r\n\r\n");
+  await Promise.all(closed);
   await stopped;
   say("graceful stop of TLS connections:", answers.join(""));
 }
