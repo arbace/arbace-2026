@@ -587,6 +587,16 @@ _control/test-concurrent-groups-not-across-describes	replace-text	concurrent.tes
 _check/test-concurrent-groups-self	self	concurrent.test.ts > concurrent tests of describes beside each other run as one group > all three started before any ended
 _control/own-test-colors-plain own/bun-test-colors replace app/main.ts {%20FORCE_COLOR:%20"1"%20} {%20FORCE_COLOR:%20"0"%20}
 _check/own-test-colors-self own/bun-test-colors self
+# JS11.4 last-T round 2: toEqual's diff as Bun prints it (own/bun-test-diff), and an assertion on a promise not awaited judged by its own test
+_control/own-test-diff-no-hunks own/bun-test-diff replace app/main.ts length:%201000 length:%20100
+_control/own-test-diff-plain-colour own/bun-test-diff replace app/main.ts {%20FORCE_COLOR:%20"1"%20} {%20FORCE_COLOR:%20"0"%20}
+_control/own-test-diff-too-slow own/bun-test-diff replace app/main.ts took%20<%2020000 took%20<%201
+_check/own-test-diff-self own/bun-test-diff self
+_control/test-pending-assert-passes	replace-text	pendingasserts.test.ts	expect(async () => { await wait(20); }).toThrow("never thrown");	expect(async () => { await wait(20); throw new Error("never thrown"); }).toThrow("never thrown");	pendingasserts.test.ts > an async function that does not throw fails its own test
+_control/test-pending-assert-count	replace-text	pendingasserts.test.ts	expect(ended).toBe(2);	expect(ended).toBe(3);	pendingasserts.test.ts > the next test is not blamed
+_check/test-pending-assert-self	self	pendingasserts.test.ts > an async function that does not throw fails its own test
+_control/own-test-synth-limit-ignored own/bun-test-synth replace app/main.ts setSyntheticAllocationLimitForTesting(1024%20*%201024); setSyntheticAllocationLimitForTesting(64%20*%201024%20*%201024);
+_check/own-test-synth-self own/bun-test-synth self
 # JS11.4 U (unix-domain sockets inside the sandbox's read-write mounts, the user's JSS87 (a); test/js/own/bun-unix-u):
 # unix-outside-mounts, the driver's fault that takes a socket path outside every mount into the first read-write mount (a
 # sandbox that lets unix sockets out of its mounts: the servers outside listen, the clients outside connect): must fail
@@ -623,6 +633,10 @@ _control/serve-lasts-target-slashes own/bun-serve-lasts statement want.out /p:%2
 _control/serve-lasts-stop-early own/bun-serve-lasts statement want.out resolved%20early%20false resolved%20early%20true
 _control/serve-lasts-upgrade-peer own/bun-serve-lasts statement want.out upgradeTLS%20tls:%20anonymous%20|%20arbace-sample upgradeTLS%20tls:%20anonymous%20|%20anonymous
 _check/serve-lasts-self own/bun-serve-lasts self
+# JS11.4 U round 3 (test/js/own/bun-jsonc-limit: Bun.JSONC.parse's "Unexpected WORD" and the fallback message past the synthetic
+# allocation limit): jsonc-limit-unset, the limit set to Infinity in place of a megabyte (the messages then whole): must fail
+_control/jsonc-limit-unset own/bun-jsonc-limit replace app/main.ts setSyntheticAllocationLimitForTesting(1024%20*%201024); setSyntheticAllocationLimitForTesting(Infinity);
+_check/jsonc-limit-self own/bun-jsonc-limit self
 # JS11.4 P (the owner's mode bits, the user's JSS94 (a); test/js/own/bun-mode-bits): mode-bits-off, the driver's fault that lets
 # the owner's bits never refuse (a sandbox that leaves them to a host running as root): the chmod 000 reads, writes, listings and
 # walks succeed: must fail

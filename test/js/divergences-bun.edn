@@ -700,7 +700,8 @@
               "js/web/fetch/blob.test.ts > new Blob([], { type: \"application/x-www-form-urlencoded\" }).slice().type"
               "js/web/fetch/blob.test.ts > new Blob([], { type: \"image/tiff\" }).slice().type"
               "js/web/fetch/blob.test.ts > new Blob([], { type: \"text/plain;charset=utf-8\" }).slice().type"
-              "js/node/zlib/zlib.test.js > zlib > memLevel and strategy > an output longer than deflateBound() is whole"]
+              "js/node/zlib/zlib.test.js > zlib > memLevel and strategy > an output longer than deflateBound() is whole"
+              "js/bun/test/bun_test.test.ts > describe/test"]
   :reasons {"js/web/fetch/client-fetch.test.ts > should set type of blob object to the value of the `Content-Type` header from response" "expects (await response.blob()).type to be \"application/json;charset=utf-8\" for a response whose Content-Type is \"application/json\": the Fetch standard's blob() gives a Blob whose type is the body's MIME type, \"application/json\" (Body mixin, blob(); extract a MIME type), which Node's fetch (undici) gives, and which Arbace gives; the charset is Bun's addition (JSS84 (a))"
             "js/bun/http/bun-serve-static.test.ts > static route Content-Type > does not depend on whether .headers was read first" "expects a static route serving new Response(new Blob([...], { type: \"text/html\" })) to answer Content-Type \"text/html;charset=utf-8\": the Fetch standard's extract a body sets the Content-Type to a Blob's type unchanged, \"text/html\", which Node's Response gives, and which Arbace serves; the charset is Bun's addition (the file's string-body row, \"text/plain;charset=utf-8\", the standard's own, passes) (JSS84 (a))"
             "js/bun/http/bun-serve-static.test.ts > static route Content-Type > is stable across registrations: typed Blob body" "expects \"text/html;charset=utf-8\" for a Blob of type \"text/html\": the Fetch standard's extract a body gives the Blob's type unchanged, \"text/html\", which Node gives and Arbace serves (the same Bun addition as the row above) (JSS84 (a))"
@@ -720,12 +721,15 @@
             "js/web/fetch/blob.test.ts > new Blob([], { type: \"text/plain;charset=utf-8\" }).slice().type"
             "the File API's Blob.slice(start, end, contentType): with contentType omitted the new Blob's type is the empty string, as Node's slice() and Arbace give it; Bun keeps the parent's type when its interned MIME list (mime-db's names) holds it"
             "js/node/zlib/zlib.test.js > zlib > memLevel and strategy > an output longer than deflateBound() is whole"
-            "Bun expects an output past 189,112,323 bytes, its own zlib's; reference zlib 1.3, Arbace's port of it, gives 168,182,779 for the same input and settings, as Python's zlib module does (main's measurement, 2026-12-13): the bound is the library's, Node's zlib is reference zlib's"}
+            "Bun expects an output past 189,112,323 bytes, its own zlib's; reference zlib 1.3, Arbace's port of it, gives 168,182,779 for the same input and settings, as Python's zlib module does (main's measurement, 2026-12-13): the bound is the library's, Node's zlib is reference zlib's"
+            "js/bun/test/bun_test.test.ts > describe/test"
+            "its fixture asserts Bun's own misattribution of an error to the next test, which the fixture's comment marks as Bun's bug (\"timing failure case. if this is fixed in the future, update the test\"); Node's test runner and the specification of a test's own failure attribute it to the test that threw"}
   :match [#"Float32Array\(2\) \[ 0n, 0n \]"
           #"^expect\(received\)\.toMatchObject\(expected\)"
           #"Module not found \"/bun/test/js/web/timers/setInterval-cancel-fixture\.js\""
           #"^expect\(received\)\.(toBe|toEqual)\(expected\) "
-          #"^expect\(received\)\.toBeGreaterThan\(expected\) \| Expected: > 189112323 \| Received: 168182779"]}
+          #"^expect\(received\)\.toBeGreaterThan\(expected\) \| Expected: > 189112323 \| Received: 168182779"
+          #"^expect\(received\)\.toMatchInlineSnapshot\(\) \| \{ \| \"exitCode\": 1, \| \"stderr\":"]}
  {:id :jsc-internal :scope :check-bun :kind :na
   :title "a test whose expectation is JavaScriptCore's internal representation: its heap API, its cells, its string storage"
   :why "bun:jsc's heapStats (objectTypeCounts, protectedObjectTypeCounts, extraMemorySize), heapSize, estimateShallowMemoryUsageOf, jscDescribe, the heap snapshot's cells and isStringOneByteRepresentation describe JavaScriptCore's heap and strings, which no specification defines and Arbace's engine does not have (bun:jsc is parked by the survey's §10.2; the layer's stubs answer 0); each row listed with what it reads (:reasons); a row that reads the heap API and also checks the resident memory is this class's (JSS86 (a)). Its :match takes any failure of a listed row: the expectation itself is the representation"
