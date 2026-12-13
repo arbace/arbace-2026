@@ -5070,3 +5070,40 @@ bun-serve-propagate-errors 7 → 17 of 17, bun-serve-headers 3 → 10 of 10, fet
 js/web/request and js/bun/io. Still out: the direct stream's controller and its socket lifecycle (`03-streams.ts`); Bun's MIME
 table for a Blob's served type; Bun.S3Client; the codes error-code-mirror wants beyond formData's; heapStats' string counts; and
 headers totalling 4 GiB.
+
+**As built: JS11.4q** (queue 663, 2026-12-13; js114-fetcha-1212 at af09059e2, main's slice A, from js5-1211's a183a46a9). fetch's
+client in the Bun layer: over fetch-args, client-fetch, fetch-redirect and fetch-keepalive, 63 rows failed at the head and 14 fail
+now. Errors by name: `http.ReadResponse` returns `*http.ResponseError{Code, Err}`, Malformed_HTTP_Response for a status line or a
+field line that is not one and InvalidContentLength for a bad or conflicting Content-Length, which the fetch maps to its
+rejection's code; a TLS record error in the middle of an exchange is EPROTO; a name with a label over 63 bytes gets getaddrinfo's
+ENOTFOUND; redirect "error" rejects with UnexpectedRedirect on any 3xx. Refusals before a request, in the serve glue's fetchWith,
+before the Request is built: a blank or invalid URL, a scheme other than http, https, data or blob, blob: behind another scheme,
+the redirect values, header names, tls options for an http: URL, a body on GET or HEAD, a proxy beside unix, a Bun.file() body
+that is a directory (EISDIR); 08-fetch.ts gives Bun's messages for data: and blob: and for formData's missing final boundary, and
+resolves a blob: string before any Request is built. The wire: response field values are read as bytes; the upload runs on its own
+goroutine while the response is read, and an upload still going after a 20 ms grace closes its connection, which is never pooled;
+a stream body under the caller's Content-Length goes out unframed; a stale connection's retry is made only for a request with no
+stream or body that is not POST or PATCH. The pool: at most 64 idle connections, the one idle longest closed with a FIN; at
+checkout a MSG_PEEK drops a connection that holds unread bytes or an end. Own case own/bun-fetch-client, with the faults
+fetch-codes-lost, fetch-pool-unbounded, fetch-pending-ignored, fetch-early-pooled and fetch-stream-framed.
+
+**As built: JS11.4r** (queue 663, 2026-12-13; js114-serveb-1212 at 2506ca2e7, main's slice B, from js5-1211's a183a46a9). The
+request body as it arrives: Bun.serve hands the handler a request as soon as its head arrives, its body a stream fed while the
+client sends it. http/server.go reads a body before the handler only when it is already all in the reader's buffer (a
+Content-Length body, or a chunked body whose whole framing is buffered or fails there); such a body that fails is answered 400, or
+413 past the limit, without calling the handler, and a chunk size past the limit streams instead, so that the handler's read
+fails. Any other body streams: an Exchange pump reads it off the connection at most one chunk (64 KiB) ahead of the program, the
+rest waiting in the connection (backpressure), and the serve glue makes the request's body a ReadableStream (highWaterMark 0)
+whose pull() makes one native read. maxRequestBodySize is the server's limit (SetBodyLimit): a Content-Length past it is answered
+413 before the handler; a chunked body that outgrows it fails the reader with Bun's "Request body exceeded maxRequestBodySize" and
+is answered 413 with Connection: close when the response has not started. When a body ends badly: a late malformed chunk is
+answered 400; a client gone mid-body, or a response that ends ahead of the body, fails the reader with an AbortError ("The
+connection was closed."), and a disconnect also aborts req.signal; after the response, an unread rest is read and dropped within
+the idle time, else the connection is closed. Stopping: a connection whose next request has begun to arrive counts as busy for a
+graceful stop; stop(true) after stop(false) escalates; server.port reads 0 once the stop has completed. Upgrades: upgrade()
+refuses a request another server received, and answers the client's first subprotocol when the handler names none. The request's
+URL reads its Host bytes as UTF-8, else the server's own host. TLS: each tls entry is its own crypto/tls configuration, chosen by
+SNI (GetConfigForClient), names folded in A-Z alone and without a trailing dot, "*.x" one label down, the last entry for a name
+winning; every entry after the first that has a key or a cert needs a serverName; key and cert arrays as OpenSSL takes them. The
+serve glue also gives Bun.connect's Socket [Symbol.dispose] and registers the natives bodyStreams, bodyRead and bodyLimit. Own
+case own/bun-serve-upload, with the controls upload-read-whole and upload-no-limit.
