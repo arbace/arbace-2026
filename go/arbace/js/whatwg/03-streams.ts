@@ -1794,6 +1794,7 @@ $defineProperty(rsIteratorProto, "return", {
 });
 $defineProperty(rsIteratorProto, $Symbol.toStringTag, { value: "ReadableStream AsyncIterator", configurable: true });
 
+let iterableSinks = 0;
 function readableStreamFromIterable(asyncIterable: any, asBytes = false): any {
   let method = asyncIterable == null ? undefined : asyncIterable[$Symbol.asyncIterator];
   let sync = false;
@@ -1806,10 +1807,23 @@ function readableStreamFromIterable(asyncIterable: any, asBytes = false): any {
   if (!isObject(iterator)) throw new $TypeError("The iterator is not an object");
   const nextMethod = iterator.next;
   let s: any;
+  // a Bun body (asBytes) hands each next() the body's sink, as Bun's direct stream does (sinkId, write, flush, end; the value of
+  // a generator's yield: async-iterator-stream.test.ts), one object for the stream (JS11.4 D2)
+  const sink: any = asBytes ? {
+    sinkId: ++iterableSinks,
+    write(chunk: any) {
+      if (!readableStreamDefaultControllerCanCloseOrEnqueue(s.controller)) return 0;
+      const u = typeof chunk === "string" ? utf8Encode(chunk) : bytesCopy(chunk);
+      readableStreamDefaultControllerEnqueue(s.controller, u);
+      return u.length;
+    },
+    flush() { return 0; },
+    end() { if (readableStreamDefaultControllerCanCloseOrEnqueue(s.controller)) readableStreamDefaultControllerClose(s.controller); },
+  } : undefined;
   const pull = () => {
     let r: any;
     try {
-      r = $apply(nextMethod, iterator, []);
+      r = $apply(nextMethod, iterator, asBytes ? [sink] : []);
     } catch (e) {
       return rejectedWith(e);
     }
@@ -1822,7 +1836,18 @@ function readableStreamFromIterable(asyncIterable: any, asBytes = false): any {
     }
     return then(p, (res: any) => {
       if (!isObject(res)) throw new $TypeError("The iterator result is not an object");
-      if (res.done) readableStreamDefaultControllerClose(s.controller);
+      // a Bun body (asBytes) closes its iterator at its end too, and awaits what return() gives back (a thenable whose work
+      // starts in then(): async-iterator-stream.test.ts) before the stream closes (JS11.4 D2)
+      const close = () => {
+        if (readableStreamDefaultControllerCanCloseOrEnqueue(s.controller)) readableStreamDefaultControllerClose(s.controller);
+      };
+      if (res.done && asBytes) {
+        const ret = iterator.return;
+        if (typeof ret === "function") return then(resolvedWith($apply(ret, iterator, [])), close, close);
+      }
+      if (res.done) close();
+      // a chunk after the sink's end() is dropped
+      else if (asBytes && !readableStreamDefaultControllerCanCloseOrEnqueue(s.controller)) return;
       // asBytes (a Bun body of an async iterable, JS10.16): a string yielded as its UTF-8, a buffer source as a Uint8Array
       else if (asBytes && typeof res.value === "string") readableStreamDefaultControllerEnqueue(s.controller, utf8Encode(res.value));
       else if (asBytes && isBufferSource(res.value) && !(res.value instanceof $Uint8Array)) readableStreamDefaultControllerEnqueue(s.controller, bytesCopy(res.value));
@@ -1842,6 +1867,7 @@ function readableStreamFromIterable(asyncIterable: any, asBytes = false): any {
       // a Bun body (asBytes) closes its iterator as for await leaves one: return() with no argument (JS11.4o)
       r = $apply(ret, iterator, asBytes ? [] : [reason]);
     } catch (e) {
+      if (asBytes) s.cancelThrew = { e };
       return rejectedWith(e);
     }
     return then(resolvedWith(r), (x: any) => {
@@ -2846,8 +2872,12 @@ function readAllBytes(s: any, asText = false): any {
         }
         if (!(chunk instanceof $Uint8Array)) {
           const e = new $TypeError("Received non-Uint8Array chunk");
-          readableStreamCancel(s, e);
-          c.reject(e);
+          // the source's cancel settles on its own (a rejection of it is no unhandled one); a Bun body of an async iterable
+          // whose return() throws has that error replace the consumer's, as for await's does (JS11.4 D2,
+          // async-iterator-stream.test.ts)
+          s.cancelThrew = undefined;
+          markHandled(readableStreamCancel(s, e));
+          c.reject(host.bun && s.cancelThrew !== undefined ? s.cancelThrew.e : e);
           return;
         }
         parts.push(new $Uint8Array(chunk));
