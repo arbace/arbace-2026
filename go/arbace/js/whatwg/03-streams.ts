@@ -446,7 +446,7 @@ idlEnumerable(ReadableStreamDefaultReader);
 setToStringTag(ReadableStreamDefaultReader, "ReadableStreamDefaultReader");
 
 function setUpReadableStreamDefaultReader(obj: any, s: any): any {
-  if (isReadableStreamLocked(s)) throw new $TypeError("ReadableStreamDefaultReader constructor can only accept readable streams that are not yet locked to a reader");
+  if (isReadableStreamLocked(s)) throw lockedReaderError("ReadableStreamDefaultReader");
   const r = { kind: "default", stream: undefined, closed: undefined as any, readRequests: [] as any[], obj };
   readerSlot.set(obj, r);
   readableStreamReaderGenericInitialize(r, s);
@@ -532,7 +532,7 @@ idlEnumerable(ReadableStreamBYOBReader);
 setToStringTag(ReadableStreamBYOBReader, "ReadableStreamBYOBReader");
 
 function setUpReadableStreamBYOBReader(obj: any, s: any): any {
-  if (isReadableStreamLocked(s)) throw new $TypeError("ReadableStreamBYOBReader constructor can only accept readable streams that are not yet locked to a reader");
+  if (isReadableStreamLocked(s)) throw lockedReaderError("ReadableStreamBYOBReader");
   if (s.controller.kind !== "byte") throw new $TypeError("Cannot construct a ReadableStreamBYOBReader for a stream not constructed with a byte source");
   const r = { kind: "byob", stream: undefined, closed: undefined as any, readIntoRequests: [] as any[], obj };
   readerSlot.set(obj, r);
@@ -570,6 +570,15 @@ function controllerOf(o: any, kind: string, name: string): any {
 }
 
 // controllerClosedError: close() or enqueue() on a default controller that can do neither: the standard's TypeError, worded as
+// lockedReaderError: a reader of a locked stream refused; the Bun host's is Bun's own (ReadableStreamOperations.cpp's
+// setUpReadableStreamDefaultReader: ERR_INVALID_STATE, "Invalid state: ReadableStream is locked"; JS11.4 F1)
+function lockedReaderError(kind: string): any {
+  if (!host.bun) return new $TypeError(kind + " constructor can only accept readable streams that are not yet locked to a reader");
+  const e: any = new $TypeError("Invalid state: ReadableStream is locked");
+  e.code = "ERR_INVALID_STATE";
+  return e;
+}
+
 // Bun words it on the Bun host (JS11.4s: ERR_INVALID_STATE, "Invalid state: Controller is already closed";
 // serve-async-stream-client-abort.test.ts's late close; the deliberate fault controller-closed-standard: the standard's words)
 function controllerClosedError(what: string): any {

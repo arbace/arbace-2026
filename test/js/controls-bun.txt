@@ -705,3 +705,15 @@ _control/f2-idle-off own/bun-fetch-f2 replace app/main.ts settle("/head",%20{%20
 _control/f2-file-localhost own/bun-fetch-f2 replace app/main.ts file://any.host file://localhost
 _control/f2-307-keeps-fields own/bun-fetch-f2 replace app/main.ts status:%20303 status:%20307
 _check/f2-self own/bun-fetch-f2 self
+# JS11.4 slice F1 (test/js/own/bun-fetch-framing: a request's framing fields as Bun's client takes them, a stream body's
+# Content-Length counted, a 307 refusing a stream body, a locked stream's reader refused by Bun's code, a direct body's write
+# parked on the upload's backpressure, a graceful stop sparing a connection mid-request): f1-te-forwarded, the statement that a
+# string's caller Transfer-Encoding goes out beside its Content-Length; f1-count-ignored, a too-long stream body sent; f1-307-resent,
+# the 307 followed; f1-stop-closes, the mid-request connection closed by the stop; f1-plain-count, the sample's "+5" a count
+# (then sent): each must fail.
+_control/f1-te-forwarded own/bun-fetch-framing statement want.out [Content-Length:%205]%20"hello" [Transfer-Encoding:%20chunked;%20Content-Length:%205]%20"hello"
+_control/f1-count-ignored own/bun-fetch-framing statement want.out too%20long:%20Error%20ERR_HTTP_CONTENT_LENGTH_MISMATCH too%20long:%20OK
+_control/f1-307-resent own/bun-fetch-framing statement want.out 307:%20TypeError 307:%20OK
+_control/f1-stop-closes own/bun-fetch-framing statement want.out mid-request%20at%20stop:%20spared mid-request%20at%20stop:%20closed
+_control/f1-plain-count own/bun-fetch-framing replace app/main.ts "Content-Length":%20"+5" "Content-Length":%20"5"
+_check/f1-self own/bun-fetch-framing self

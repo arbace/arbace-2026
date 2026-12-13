@@ -241,7 +241,8 @@ function blobStream(bytes: Uint8Array): any {
 // $blobStreamBytes (the Bun host's seam, JS11.4o: Bun's ByteBlobLoader): a Blob's stream not yet read, locked or disturbed
 // gives its bytes whole at once, a copy, and is left closed and disturbed as a read to its end leaves it; undefined for
 // any other stream, which the caller reads as it would
-exported("$blobStreamBytes", (o: any) => {
+exported("$blobStreamBytes", (o: any) => blobStreamTake(o));
+function blobStreamTake(o: any): any {
   const st = isObject(o) ? blobStreams.get(o) : undefined;
   const s = st !== undefined ? rsSlot.get(o) : undefined;
   if (!s || s.state !== "readable" || s.disturbed || s.reader !== undefined || st!.off !== 0) return undefined;
@@ -250,7 +251,7 @@ exported("$blobStreamBytes", (o: any) => {
   s.disturbed = true;
   readableByteStreamControllerClose(s.controller);
   return st!.bytes.slice();
-});
+}
 
 class File extends Blob {
   constructor(fileBits: any, fileName: any, options: any = undefined) {

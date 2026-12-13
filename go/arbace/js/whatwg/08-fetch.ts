@@ -1352,6 +1352,12 @@ const fetchSeam = {
     if (st !== "" && headerListGet(r.headers.list, "content-type") === null) headers.push(["content-type", st]);
     return { status: r.status, statusText: r.statusText, headers, body: b === null ? null : b.stream === null ? b.bytes : b.stream.obj, used, file: b !== null && !!b.file };
   },
+  // a stream a Blob's bytes stand behind, not yet read (a Response's body of bytes, Blob.stream()): its bytes, taken (the stream
+  // left closed and disturbed, as a read to its end leaves it), so that a client sends it as a body of a known size (Bun's
+  // blob-backed stream, JS11.4 F1); undefined for any other stream
+  streamBytes(stream: any) {
+    return blobStreamTake(stream);
+  },
   // a stream a destination takes whole (Bun's direct ReadableStream: its pull called once, directWhole); any other unchanged
   direct(stream: any) {
     if (isObject(stream) && rsSlot.has(stream)) directWhole(rsSlot.get(stream));
