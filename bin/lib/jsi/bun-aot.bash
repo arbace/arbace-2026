@@ -81,7 +81,7 @@ bunaot_phase() { printf '%s\t%s\n' "$1" "$(( $(date -u +%s) - $2 ))" >> "$work/t
 # build; reused while its key holds
 bunaot_trace() {
   local work=$1 jobs=$2 tr=$1/trace key
-  key=$( { bun_key; echo "$BUNC_TREE"; cat "$work/files.tsv"; grep -h '^_[a-z]*/corpus-' "$root/test/js/controls-bun.txt"; } | sha256sum | cut -c1-64)
+  key=$( { bun_key; echo "$BUNC_TREE"; echo "$BUN_TREE_AT"; cat "$work/files.tsv"; grep -h '^_[a-z]*/corpus-' "$root/test/js/controls-bun.txt"; } | sha256sum | cut -c1-64)
   if [ -z "$retrace" ] && [ -f "$tr/done" ] && [ "$(cat "$tr/key" 2>/dev/null)" = "$key" ]; then
     echo "jsi bun check --aot: the trace at its key reused ($tr)"; return 0
   fi
