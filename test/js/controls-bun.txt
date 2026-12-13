@@ -530,9 +530,9 @@ _check/stackpos-self own/bun-stackpos self
 _control/serve-lasts-direct-sink-off own/bun-serve-lasts fault direct-sink-off
 # direct-close-falsy-errors, close(0) and close("") failing the stream as close(error) does: must fail
 _control/serve-lasts-close-falsy-errors own/bun-serve-lasts fault direct-close-falsy-errors
-# duplex-no-request-cert, node:tls's Server over a Duplex emitted as its 'connection' not asking for the client's certificate:
-# must fail
-_control/serve-lasts-duplex-no-request-cert own/bun-serve-lasts layer-replace node/tls.ts requestCert:%20!!this._tlsOpts.requestCert, requestCert:%20false,
+# duplex-not-served, node:tls's Server destroying a Duplex emitted as its 'connection' instead of serving TLS over it (as before
+# last-S, no TLS server over it): must fail
+_control/serve-lasts-duplex-not-served own/bun-serve-lasts layer-replace node/tls.ts wrapParent(sock,%20raw,%20this._ctxId,%20"",%20alpnList(this._tlsOpts.ALPNProtocols)); raw.destroy();
 # the glue's and the server's families judged against a statement whose line is the behaviour before last-S: the cancel's and
 # the signal's reason, requestIP() after the response, one tick's writes as two chunks, joined Content-Length fields sent as
 # they are, the request target's repeated slash, a graceful stop resolved while the paused client holds the response, upgradeTLS
