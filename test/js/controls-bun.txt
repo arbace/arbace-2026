@@ -576,3 +576,7 @@ _check/unix-host-abstract-unreachable own/bun-unix-u fault unix-host-probe
 # the guest reaches it: must fail
 _control/unix-abstract-host own/bun-unix-u fault unix-abstract-host
 _check/unix-u-self own/bun-unix-u self
+# JS11.4 U round 3 (test/js/own/bun-jsonc-limit: Bun.JSONC.parse's "Unexpected WORD" and the fallback message past the synthetic
+# allocation limit): jsonc-limit-unset, the limit set to Infinity in place of a megabyte (the messages then whole): must fail
+_control/jsonc-limit-unset own/bun-jsonc-limit replace app/main.ts setSyntheticAllocationLimitForTesting(1024%20*%201024); setSyntheticAllocationLimitForTesting(Infinity);
+_check/jsonc-limit-self own/bun-jsonc-limit self
