@@ -141,6 +141,7 @@ function parseHead(text: string, response: boolean): Parsed | string {
 // framing of a parsed message's body: ["length", n], ["chunked"], ["close"] (a response's to the end), or an error's text
 function framing(p: Parsed, response: boolean, noBody: boolean): any[] | string {
   if (noBody) return ["length", 0];
+  if (!response) return requestFraming(p);
   const te = p.headers["transfer-encoding"];
   const cls: string[] = [];
   for (let i = 0; i < p.raw.length; i += 2) if (p.raw[i].toLowerCase() === "content-length") cls.push(p.raw[i + 1]);
@@ -159,6 +160,50 @@ function framing(p: Parsed, response: boolean, noBody: boolean): any[] | string 
     return ["length", +v];
   }
   return response ? ["close"] : ["length", 0];
+}
+
+// requestFraming: a request's body framing as Bun's node:http decides it (llhttp's verdicts, JS11.4 QD): Content-Length's fields
+// the same bytes, the first not empty, digits alone; Transfer-Encoding's codings the non-empty items of every field's list, in
+// order, chunked only when "chunked" is the last and nothing follows it (a coding after it, in its field or a later one, an empty
+// later field too: llhttp's te_chunked_last, "Invalid `Transfer-Encoding` header value"); a coding list before chunked taken
+// (llhttp does not refuse an unimplemented coding); fields of the name whose values are all empty or whitespace are as absent
+// unless one follows Content-Length (llhttp refuses that field by its name); Transfer-Encoding beside Content-Length refused
+function requestFraming(p: Parsed): any[] | string {
+  let cl: string | null = null;
+  let has = false, chunked = false, invalid = false, nonEmpty = false, afterCL = false;
+  for (let i = 0; i < p.raw.length; i += 2) {
+    const name = p.raw[i].toLowerCase(), v = p.raw[i + 1];
+    if (name === "content-length") {
+      if (cl === null) {
+        if (v === "") return "Parse Error: Invalid character in Content-Length";
+        cl = v;
+      } else if (v !== cl) return "Parse Error: Duplicate Content-Length";
+      continue;
+    }
+    if (name !== "transfer-encoding") continue;
+    if (cl !== null) afterCL = true;
+    has = true;
+    if (chunked) invalid = true;
+    if (/[^ \t]/.test(v)) nonEmpty = true;
+    for (const item of v.split(",")) {
+      const t = item.replace(/^[ \t]+|[ \t]+$/g, "");
+      if (t === "") continue;
+      if (chunked) invalid = true;
+      chunked = t.toLowerCase() === "chunked";
+    }
+  }
+  if (has && !nonEmpty && !afterCL) has = false;
+  if (has) {
+    if (cl !== null) return "Parse Error: Transfer-Encoding can't be present with Content-Length";
+    if (invalid) return "Parse Error: Invalid `Transfer-Encoding` header value";
+    if (!chunked) return "Parse Error: Request has invalid `Transfer-Encoding`";
+    return ["chunked"];
+  }
+  if (cl !== null) {
+    if (!/^\d{1,18}$/.test(cl)) return "Parse Error: Invalid character in Content-Length";
+    return ["length", +cl];
+  }
+  return ["length", 0];
 }
 
 // BodyReader takes a body's bytes by its framing: feed(buf) -> [consumed, done], the data passed to push

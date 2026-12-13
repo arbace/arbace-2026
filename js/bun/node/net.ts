@@ -612,7 +612,7 @@ VP.listen = function (this: any, ...args: any[]) {
     this._ids.push(r[0]);
     this._addr = p;
     if (this._unref) nn.refServer(r[0], false);
-    nextTick(() => this.emit("listening"));
+    nextTick(() => this._emitListening());
     return this;
   }
   const p = port === undefined || port === null ? 0 : validPort(port);
@@ -646,8 +646,14 @@ VP.listen = function (this: any, ...args: any[]) {
   else if (h === "0.0.0.0") this._addr = { address: "0.0.0.0", family: "IPv4", port: r[1] };
   else this._addr = { address: r[2], family: r[3], port: r[1] };
   if (this._unref) for (const id of this._ids) nn.refServer(id, false);
-  nextTick(() => this.emit("listening"));
+  nextTick(() => this._emitListening());
   return this;
+};
+
+// _emitListening: 'listening', unless close() ran before it was announced (Node's emitListeningNT and Bun's: nothing to
+// announce for a server already closed; JS11.4 QD, fetch-leak.test.ts's "do not leak", whose callback reads address())
+VP._emitListening = function (this: any) {
+  if (this._ids.length) this.emit("listening");
 };
 
 VP._accept = function (this: any, id: number) {

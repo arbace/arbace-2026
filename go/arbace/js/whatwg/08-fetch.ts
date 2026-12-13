@@ -427,6 +427,15 @@ function bodyStreamType(b: any): string {
 }
 
 function bodyStream(b: any): any {
+  if (b.stream === null && b.used) {
+    // a body consumed before its stream was asked for: the stream as its consumer left it, read to its end (closed and
+    // disturbed) and locked by the consumer's reader, as the standard's body always reads its stream (JS11.4 QD; Bun's
+    // body.test.ts, "a consumed body's stream is closed" and "stays locked")
+    const o = blobStream(new $Uint8Array(0));
+    blobStreamTake(o);
+    b.stream = rsOf(o);
+    acquireReadableStreamDefaultReader(b.stream);
+  }
   if (b.stream === null) {
     b.stream = rsOf(blobStream(b.bytes));
   }
@@ -555,6 +564,17 @@ function consumeBody(b: any, what: string): any {
 
 function cloneBody(b: any): any {
   if (b === null) return null;
+  // Bun's: a clone takes an unread stream its bytes stand behind (a body's own, made when .body was asked) by its bytes, the
+  // stream left as a consumer leaves it (closed, disturbed, locked) and both bodies their bytes again (JS11.4 QD; body.test.ts,
+  // "clone() takes an unread native stream's content")
+  if (bunSpelling && b.stream !== null && !b.file) {
+    const taken = blobStreamTake(b.stream.obj);
+    if (taken !== undefined) {
+      acquireReadableStreamDefaultReader(b.stream);
+      b.stream = null;
+      b.bytes = taken;
+    }
+  }
   if (b.stream === null) {
     // a file's body stays the file's: the clone reads the file when it is read, as the original does
     if (b.file && b.src !== undefined && typeof b.src.name !== "number") return fileBody(blobOf(b.src), b.src);
@@ -1396,6 +1416,11 @@ const fetchSeam = {
   setURL(res: any, url: string) {
     const r = responseOf(res);
     if (r.urlList.length === 0) r.urlList = [url];
+  },
+  // a request a server made: its url as the server gives it (Bun's request.url, the request-target's path alone when the Host
+  // field holds no valid authority: a relative URL no Request constructor takes; JS11.4 QD)
+  setRequestURL(req: any, url: string) {
+    requestOf(req).req.url = url;
   },
   response(status: number, statusText: string, headers: [string, string][], body: any, urlList: string[]) {
     let b: any = null;
