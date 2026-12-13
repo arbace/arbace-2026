@@ -676,3 +676,14 @@ _check/jsonc-limit-self own/bun-jsonc-limit self
 # must fail.
 _control/buildmessage-parses own/bun-buildmessage replace app/bad.js const%20duplicated%20=%20456; const%20another%20=%20456;
 _check/buildmessage-self own/bun-buildmessage self
+# JS11.4 slice last-Z (test/js/own/bun-lastz: a direct stream served ends disturbed, a unix server's url one URL, a stat's
+# milliseconds one formula, a fetch body cancelled unread aborts its request, a body read at the stack's limit throws):
+# lastz-disturbed-false, the statement that the served direct stream is not disturbed; lastz-unix-url-fresh, the second read
+# a fresh URL; lastz-stat-instants-apart, atime and mtime set a millisecond apart; lastz-abort-unheard, the server's request
+# signal not listened to (its abort never seen); lastz-no-overflow, the recursion stopped (nothing thrown): each must fail.
+_control/lastz-disturbed-false own/bun-lastz statement want.out disturbed%20true disturbed%20false
+_control/lastz-unix-url-fresh own/bun-lastz replace app/main.ts u%20===%20server.url u%20===%20new%20URL(server.url.href)
+_control/lastz-stat-instants-apart own/bun-lastz replace app/main.ts utimesSync(p,%20t,%20t); utimesSync(p,%20t,%20t%20+%200.001);
+_control/lastz-abort-unheard own/bun-lastz replace app/main.ts req.signal.addEventListener("abort",%20()%20=>%20(aborted%20=%20true)); void%200;
+_control/lastz-no-overflow own/bun-lastz replace app/main.ts a1(a1); void%20a1;
+_check/lastz-self own/bun-lastz self
