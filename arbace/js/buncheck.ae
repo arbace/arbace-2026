@@ -10,8 +10,8 @@
             report has none, a crash or a cap, fails it with the status). A file taken out by expectations.txt (Bun's own rule)
             is one (load) row :skip, its line the reason. REASON normalized (the report's lines joined by ` | `, times, ports and
             temporary paths masked, at most 200 characters); a failure whose missing package is one of TREE/test/package.json's
-            dependencies is `npm: NAME` (JSS77 (a)); a failure of a file of TREE/test/flaky-tests.txt is `bun-flaky: ...`
-            (Bun's own list); a skip or a todo is `bun: skip`/`bun: todo` (the file's own condition). Every row not :pass in a
+            dependencies is `npm: NAME` (JSS77 (a)); a skip or a todo is `bun: skip`/`bun: todo` (the file's own
+            condition); a file of Bun's own flaky list is judged as any other (JSS98 (a)). Every row not :pass in a
             class of CLASSES (goi's format, the entries whose :scope is :check-bun: :ids, else :match on REASON); the controls
             of WORK/controls.tsv (CID SUBJECT MODE DIR: the subject's rows from DIR's report, a _control/ held when they differ
             from its own run's, a _check/ when they do not; other-report: another file's report as the subject's;
@@ -21,7 +21,7 @@
             the recorded run, not held: how far a capped file gets depends on the load).
 
   No engine and no Bun: the verdicts are the tests' own expect calls; Bun's runner's rules (scripts/runner.node.ts at the pin)
-  read for expectations.txt and flaky-tests.txt alone."
+  read for expectations.txt alone."
   (:require [arbace.string :as str]))
 
 (set! *warn-on-reflection* true)
@@ -85,31 +85,20 @@
   (let [ps (vec (.split spec "/"))]
     (if (.startsWith spec "@") (str/join "/" (take 2 ps)) (first ps))))
 
-(defn- flaky
-  "test/flaky-tests.txt as Bun's runner reads it: a path a line (relative to the repository's root), its reason after #"
-  [tree]
-  (into {} (for [^String l (lines (str tree "/test/flaky-tests.txt"))
-                 :let [i (.indexOf l "#")
-                       p (str/trim (if (>= i 0) (subs l 0 i) l))]
-                 :when (seq p)]
-             [p (if (>= i 0) (str/trim (subs l (inc i))) "")])))
-
 (defn- missing-package [^String reason]
   (when-let [[_ s] (re-find #"Cannot find (?:module|package) '([^']+)'" reason)]
     s))
 
 (defn- classify
-  "a row's REASON as recorded: npm and Bun's flaky files named; a skip or todo the file's own"
-  [deps flakes path result ^String reason]
+  "a row's REASON as recorded: a missing npm package named; a skip or todo the file's own"
+  [deps result ^String reason]
   (case result
     :pass ""
     (:skip :todo) (str "bun: " (name result) (when (seq reason) (str " (" reason ")")))
     (let [r (norm reason)
-          m (missing-package r)
-          fl (flakes (str "test/" path))]
-      (cond fl (cap (str "bun-flaky: " (if (> (count fl) 80) (str (subs fl 0 80) "...") fl) " | " r))
-            (and m (deps (package-of m))) (cap (str "npm: " (package-of m) " (JSS77 (a)): " r))
-            :else r))))
+          m (missing-package r)]
+      (if (and m (deps (package-of m))) (cap (str "npm: " (package-of m) " (JSS77 (a)): " r))
+        r))))
 
 ;; ---------------------------------------------------------------------------------------------------------------
 ;; a file's rows
@@ -177,9 +166,8 @@
         record (= mode "record")
         files (map tsv (lines (str work "/files.tsv")))
         deps (npm-deps tree)
-        flakes (flaky tree)
         rows-of (fn [path dir] (vec (for [[id res reason] (file-rows path dir)]
-                                      [id res (classify deps flakes path res reason)])))
+                                      [id res (classify deps res reason)])))
         by-file (into {} (for [[p state] files]
                            [p (if (= state "run")
                                 (rows-of p (str work "/runs/" (file-id p)))

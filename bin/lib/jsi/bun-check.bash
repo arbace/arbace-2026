@@ -3,8 +3,8 @@
 # fresh process of the Bun driver in its sandbox as `bun test FILE` (bin/lib/jsi/bun.bash's build), its tests judged by their own
 # expect calls through bun:test's report (Arbace's own bun:test, js/bun/test.ts), by arbace.js.check bun (arbace/js/buncheck.ae).
 # Bun's own runner's rules (scripts/runner.node.ts at the pin, read for them alone): test/expectations.txt's entries that apply to
-# a Linux release build take their files out of the run (their rows skip, the line the reason); test/flaky-tests.txt's files that
-# fail are classed :bun-flaky. Sourced by bin/jsi after bun.bash, with its root and the verb's arguments.
+# a Linux release build take their files out of the run (their rows skip, the line the reason). Sourced by bin/jsi after bun.bash,
+# with its root and the verb's arguments.
 #
 #   bun check [--record] [--only LIST] [--jobs N] [--work DIR] [--judge]
 #       every file of the selection (--only LIST: the files LIST names, a path under test/ a line, held to their rows alone), at most
