@@ -47,6 +47,7 @@
 ["own/bun-encoding" :pass ""]
 ["own/bun-errors" :pass ""]
 ["own/bun-ext-order" :pass ""]
+["own/bun-fetch-client" :pass ""]
 ["own/bun-fetch-misc" :pass ""]
 ["own/bun-fetch-proxy" :pass ""]
 ["own/bun-fetch-session" :pass ""]
