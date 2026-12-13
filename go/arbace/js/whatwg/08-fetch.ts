@@ -1313,14 +1313,9 @@ function dataURLResponse(url: URLRecord): any {
   let mime = s.slice(0, comma).replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "");
   let body = percentDecodeString(s.slice(comma + 1));
   if (/;[ ]*base64$/i.test(mime)) {
-    const text = utf8Decode(body);
-    try {
-      const bin = atob(text);
-      body = new $Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) body[i] = bin.charCodeAt(i);
-    } catch {
-      return null;
-    }
+    const bytes = forgivingBase64(utf8Decode(body));
+    if (bytes === null) return null;
+    body = bytes;
     mime = mime.replace(/;[ ]*base64$/i, "");
   }
   if (mime.startsWith(";")) mime = "text/plain" + mime;

@@ -817,3 +817,8 @@ _check/blob-collected-self own/bun-blob-collected self
 # fetch-body-whole-off (the chunks collected and joined as any stream's) the peak lines must fail.
 _control/peak-whole-off own/bun-fetch-peak fault fetch-body-whole-off
 _check/peak-self own/bun-fetch-peak self
+# JS11.4 (test/js/own/bun-url-runs: the URL parser's runs against the output of the parser a code point at a time): an opaque path's run
+# that takes its ? along (the WHATWG layer's fault url-run-past-query), and another seed's URLs, must each fail.
+_control/url-run-past-query own/bun-url-runs fault url-run-past-query
+_control/url-runs-other-seed own/bun-url-runs replace app/main.js seed%20=%2012345 seed%20=%2054321
+_check/url-runs-self own/bun-url-runs self
