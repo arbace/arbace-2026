@@ -58,6 +58,18 @@ const isTyped = v => isObj(v) && ArrayBuffer.isView(v) && !(v instanceof DataVie
 
 // pf is a value as Jest's pretty-format prints it with the snapshot options (indent 2, no basic prototypes, keys sorted,
 // strings quoted and not escaped); min: on one line, as the matchers' messages print a value.
+// isFormData: v is a FormData by its brand (FormData.prototype.has as the layer loaded it accepts it), its prototype whatever
+const fdHas = typeof FormData === "function" ? FormData.prototype.has : null;
+function isFormData(v) {
+  if (fdHas === null) return false;
+  try {
+    fdHas.call(v, "");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function pf(v, min = false) {
   return pfv(v, "", [], min);
 }
@@ -144,6 +156,14 @@ function pfv(v, indent, stack, min) {
       const items = [];
       for (let i = 0; i < v.length; i++) items.push(sub(v[i]));
       return "Arguments " + pfList("[", "]", items, indent, min);
+    }
+    // a FormData whose toJSON is no function (shadowed, or its prototype gone): an object of its own properties, as Bun's
+    // pretty-format prints the DOM object (expect-formdata-tojson-crash.test.ts); with one, its entries
+    if (isFormData(v)) {
+      const tj = v.toJSON;
+      if (typeof tj === "function") return "FormData (entries) " + pfv(tj.call(v), indent, stack, min);
+      const items = Object.getOwnPropertyNames(v).sort().map(k => pfKey(k) + ": " + sub(v[k]));
+      return "FormData " + pfList("{", "}", items, indent, min);
     }
     const keys = Object.keys(v).sort();
     const syms = Object.getOwnPropertySymbols(v).filter(s => Object.getOwnPropertyDescriptor(v, s).enumerable);
@@ -313,13 +333,39 @@ function equalsObjects(a, b, tag, strict, testers, aStack, bStack) {
     return true;
   }
   if (tag === "WeakMap" || tag === "WeakSet" || tag === "Promise") return false;
-  const ka = ownKeys(a, strict), kb = ownKeys(b, strict);
+  // each property read once (Bun's deepEquals: a getter runs once a comparison, toHaveReturnedWith.test.ts)
+  const [ka, va] = ownEntries(a, strict), [kb, vb] = ownEntries(b, strict);
   if (ka.length !== kb.length) return false;
-  for (const k of ka) {
-    if (!hasOwn(b, k) && !(strict ? false : b[k] === undefined && a[k] === undefined)) return false;
-    if (!eq(a[k], b[k])) return false;
+  const bm = new Map();
+  for (let i = 0; i < kb.length; i++) bm.set(kb[i], vb[i]);
+  for (let i = 0; i < ka.length; i++) {
+    const k = ka[i];
+    if (bm.has(k)) {
+      if (!eq(va[i], bm.get(k))) return false;
+      continue;
+    }
+    if (!hasOwn(b, k) && !(strict ? false : b[k] === undefined && va[i] === undefined)) return false;
+    if (!eq(va[i], b[k])) return false;
   }
   return true;
+}
+
+// ownEntries: ownKeys' keys and their values, each value read once (toEqual: the keys whose value is undefined left out)
+function ownEntries(o, strict) {
+  const ks = Object.keys(o);
+  for (const s of Object.getOwnPropertySymbols(o)) {
+    if (Object.getOwnPropertyDescriptor(o, s).enumerable) ks.push(s);
+  }
+  const vs = ks.map(k => o[k]);
+  if (strict) return [ks, vs];
+  const k2 = [], v2 = [];
+  for (let i = 0; i < ks.length; i++) {
+    if (vs[i] !== undefined) {
+      k2.push(ks[i]);
+      v2.push(vs[i]);
+    }
+  }
+  return [k2, v2];
 }
 
 // ownKeys: the own enumerable string and symbol keys (toEqual: those whose value is undefined left out)
@@ -525,7 +571,10 @@ function msg(h, ...lines) {
 // diff is the line diff of two values' pretty-formats, as Bun's and Jest's toEqual print it: lines of the expected only
 // with "- ", of the received only with "+ ", common ones with "  "; then the counts
 function diff(expected, received) {
-  const a = pf(expected).split("\n"), b = pf(received).split("\n");
+  const ea = pf(expected), rb = pf(received);
+  // two values that print on one line each: the two lines, as Bun's printDiff prints them (print_diff_main's single-line case)
+  if (!ea.includes("\n") && !rb.includes("\n")) return "Expected: " + ea + "\nReceived: " + rb;
+  const a = ea.split("\n"), b = rb.split("\n");
   const n = a.length, m = b.length;
   const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
   for (let i = n - 1; i >= 0; i--) {
@@ -590,10 +639,25 @@ function matcherContext(isNot, promise) {
   };
 }
 
+// prUser: a value as the matcher utils print it: its custom inspect method (nodejs.util.inspect.custom) called first when it
+// has one, so that what it throws reaches the matcher (Bun's formatter runs it: expect-extend-matcher-utils-throw.test.ts)
+const inspectCustom = Symbol.for("nodejs.util.inspect.custom");
+function prUser(v) {
+  if (v !== null && (typeof v === "object" || typeof v === "function")) {
+    const f = v[inspectCustom];
+    if (typeof f === "function") {
+      const r = f.call(v, 2, {}, undefined);
+      if (typeof r === "string") return r;
+      if (r !== v) return pr(r);
+    }
+  }
+  return pr(v);
+}
+
 const matcherUtils = {
-  stringify: v => pr(v),
-  printReceived: v => pr(v),
-  printExpected: v => pr(v),
+  stringify: v => prUser(v),
+  printReceived: v => prUser(v),
+  printExpected: v => prUser(v),
   matcherHint: (name, received = "received", expected = "expected", opts = {}) =>
     hdr(name.replace(/^\./, ""), !!opts.isNot, opts.promise || "", expected, received),
   diff: (a, b) => diff(a, b),
@@ -784,8 +848,14 @@ matchers.toBeWithin = function (received, start, end) {
   return { pass, message: () => msg(hdr("toBeWithin", this.isNot, this.promise, "start, end"), "Expected: " + (this.isNot ? "not " : "") + "between " + pr(start) + " and " + pr(end), "Received: " + pr(received)) };
 };
 
+// lengthOf: the length toHaveLength compares, as Bun's getLengthIfPropertyExistsInternal reads it: a Map's, Set's size, an
+// ArrayBuffer's byteLength, a Blob's size and a Headers' entry count by their kind, else the length property
 function lengthOf(r) {
   if (r === null || r === undefined) return undefined;
+  if (r instanceof Map || r instanceof Set) return r.size;
+  if (r instanceof ArrayBuffer || (typeof SharedArrayBuffer === "function" && r instanceof SharedArrayBuffer)) return r.byteLength;
+  if (typeof Blob === "function" && r instanceof Blob) return r.size;
+  if (typeof Headers === "function" && r instanceof Headers) return [...r.keys()].length;
   const n = r.length;
   return typeof n === "number" ? n : undefined;
 }
@@ -1109,7 +1179,7 @@ function returnedWith(name, pick) {
     const rs = m.results;
     const v = args[0];
     let pass;
-    if (pick === "any") pass = rs.some(r => r.type === "return" && equals(r.value, v));
+    if (pick === "any") return returnedWithAny.call(this, name, m, v);
     else if (pick === "last") pass = rs.length > 0 && rs[rs.length - 1].type === "return" && equals(rs[rs.length - 1].value, v);
     else pass = rs.length >= n && rs[n - 1].type === "return" && equals(rs[n - 1].value, v);
     return {
@@ -1118,6 +1188,45 @@ function returnedWith(name, pick) {
         "Received:\n" + rs.map((r, i) => "  " + (i + 1) + ": " + (r.type === "return" ? pr(r.value) : "function call threw an error")).join("\n"), "", "Number of returns: " + rs.length),
     };
   };
+}
+// returnedWithAny: toHaveReturnedWith as Bun's to_have_returned_with: mock.results' length taken once, each result read by
+// index as the comparison goes (a comparison that empties mock.results leaves the rest unread), the successful returns kept
+// for the message, which prints the values as Bun.inspect does (its console formatter)
+function returnedWithAny(name, m, v) {
+  const rs = m.results;
+  const n = rs.length;
+  const values = [];
+  let pass = false, errored = false;
+  for (let i = 0; i < n; i++) {
+    const r = rs[i];
+    if (r === null || typeof r !== "object") continue;
+    if (r.type === "return") {
+      values.push(r.value);
+      if (!pass && equals(r.value, v)) pass = true;
+    } else if (r.type === "throw") errored = true;
+  }
+  const ins = x => (typeof Bun === "object" && typeof Bun.inspect === "function" ? Bun.inspect(x) : pr(x));
+  const h = hdr(name, this.isNot, this.promise);
+  const message = () => {
+    if (this.isNot) return h + "\n\nExpected mock function not to have returned: " + ins(v) + "\n";
+    if (n === 1 && values.length === 1) {
+      if (typeof v === "string" && typeof values[0] === "string") return h + "\n\n" + diff(v, values[0]) + "\n";
+      return h + "\n\nExpected: " + ins(v) + "\nReceived: " + ins(values[0]);
+    }
+    if (errored) {
+      const lines = [];
+      for (let i = 0; i < Math.min(n, rs.length); i++) {
+        const r = rs[i];
+        const k = String(i + 1).padStart(2);
+        lines.push("           " + k + ": " + (r && r.type === "throw" ? "function call threw an error: " + ins(r.value) : ins(r && r.value)));
+      }
+      return h + "\n\nSome calls errored:\n\n    Expected: " + ins(v) + "\n    Received:\n" + lines.join("\n") +
+        "\n\n    Number of returns: " + values.length + "\n    Number of calls:   " + n + "\n";
+    }
+    const lines = values.map((x, i) => "           " + String(i + 1).padStart(4) + ": " + ins(x));
+    return h + "\n\n    Expected: " + ins(v) + "\n    Received:\n" + lines.join("\n") + "\n\n    Number of returns: " + values.length + "\n";
+  };
+  return { pass, message };
 }
 returnedWith("toHaveReturnedWith", "any");
 returnedWith("toHaveLastReturnedWith", "last");
@@ -1528,7 +1637,7 @@ async function writeInline(f) {
     }
   } catch (e) {
     f.snapStats.added = 0;
-    report(["(unhandled error between tests)"], "fail", reasonOf(e));
+    report(["(unhandled error between tests)"], "fail", reasonOf(e), e);
   }
 }
 
@@ -2093,6 +2202,7 @@ const fakeTimersApi = {
   getTimerCount: () => (fake ? fake.timers.size : 0),
   clearAllTimers() {
     if (fake) fake.timers.clear();
+    return this;
   },
   isFakeTimers: () => fake !== null,
 };
@@ -2114,7 +2224,11 @@ const jest = {
   setTimeout: ms => {
     defaultTimeout = ms;
   },
-  setSystemTime: t => setSystemTime(t),
+  // the chainable calls return their receiver: jest called as a method, undefined called bare (a module's strict this)
+  setSystemTime(t) {
+    setSystemTime(t);
+    return this;
+  },
   now: () => (fake ? Math.floor(fake.start + fake.off) : Date.now()),
   ...fakeTimersApi,
   requireActual: notProvided("jest.requireActual"),
@@ -2142,6 +2256,8 @@ const vi = {
 
 function setSystemTime(t) {
   if (fake) {
+    // no time: the real clock's present (Date's own clock while no system time is set)
+    if (t === undefined || t === null) host.setSystemTime(undefined);
     fake.start = (t === undefined || t === null ? Date.now() : t instanceof Date ? t.getTime() : Number(t)) - fake.off;
     fakeSyncClock();
     return;
@@ -2457,6 +2573,14 @@ function killSpawned(list) {
   }
 }
 
+// runTicksNow: the next-tick queue drained as the callback returns to the runner (Bun calls a test or a hook from native code,
+// and the end of that call drains process.nextTick's queue before the microtasks), each callback's exception uncaught (the
+// running test's failure: test-test.test.ts, "test async exceptions fail tests")
+function runTicksNow() {
+  if (typeof host.runTicks !== "function") return;
+  for (const e of host.runTicks()) api.uncaught(e);
+}
+
 // call runs fn (a test body or a hook) to its end: its returned promise, or its done callback when it takes one; bounded
 // by the timeout on the layer's clock (0 or Infinity: none); an error uncaught meanwhile fails it
 function call(fn, args, ms, what, park) {
@@ -2478,6 +2602,9 @@ function call(fn, args, ms, what, park) {
       else resolve();
     };
     const stop = e => finish(e, true);
+    // a hook's: an error uncaught while it runs is not the hook's (Bun reports it as an error between tests and the hook
+    // goes on: test-test.test.ts, "unhandled errors between tests are reported")
+    stop.hook = what !== "this test";
     stoppers.push(stop);
     stopCurrent = stop;
     if (ms > 0 && ms !== Infinity) timer = runnerSetTimeout(() => finish(new TimeoutError(ms, what), true), ms);
@@ -2488,10 +2615,12 @@ function call(fn, args, ms, what, park) {
           else finish(undefined, false);
         };
         const r = fn(...args, done);
+        runTicksNow();
         if (park && !settled) park();
         if (isPromiseLike(r)) runnerWait(r, undefined, e => finish(e, true));
       } else {
         const r = fn(...args);
+        runTicksNow();
         if (park && isPromiseLike(r) && !(r instanceof Promise && host.promiseState(r) !== "pending")) park();
         if (isPromiseLike(r)) runnerWait(r, () => finish(undefined, false), e => finish(e === undefined ? new Error("Promise rejected with undefined") : e, true));
         else finish(undefined, false);
@@ -2500,6 +2629,19 @@ function call(fn, args, ms, what, park) {
       finish(e, true);
     }
   });
+}
+
+// printOf: an error as Bun's test reporter prints it (the host's error printer: the source lines around its first frame, a
+// caret, "error: " and the message, the frames); an expect() failure printed as an Error with its message, "" when the error
+// has no frame to show or the host prints none
+function printOf(e) {
+  if (typeof host.errorPrint !== "function" || !isError(e)) return "";
+  try {
+    const s = e instanceof AssertionError ? host.errorPrint(e, "Error", typeof e.message === "string" ? e.message : "") : host.errorPrint(e);
+    return typeof s === "string" ? s : "";
+  } catch {
+    return "";
+  }
 }
 
 // reasonOf: an error's line in the report; an error whose properties throw as they are read is reported by what can be read
@@ -2540,14 +2682,17 @@ function esc(s) {
 
 const MAX_REASON = 1000;
 
-function report(path, verdict, reason) {
+// report writes a row of the report; for a `bun test` command line's reporter, a failure's error (err) also as Bun prints it
+// (its source lines, its message and its stack: printOf) in a fourth field, which the corpus check's report never has
+function report(path, verdict, reason, err) {
   let id = file.display + path.map(p => " > " + esc(p)).join("");
   const n = (file.ids.get(id) || 0) + 1;
   file.ids.set(id, n);
   if (n > 1) id += " #" + n;
   let r = esc(reason || "");
   if (r.length > MAX_REASON) r = r.slice(0, MAX_REASON) + "...";
-  host.report(id + "\t" + verdict + "\t" + r);
+  const printed = verdict === "fail" && arguments.length > 3 && runOpts.files !== undefined ? printOf(err) : "";
+  host.report(id + "\t" + verdict + "\t" + r + (printed ? "\t" + esc(printed) : ""));
   file.counts[verdict]++;
   // --bail: the run stops at its Nth failure (a test's, a file's load), the reporter told by the row PATH > (bail)
   if (verdict === "fail" && runOpts.bail > 0 && !bailed && path[0] !== "(unhandled error between tests)" && ++failures >= runOpts.bail) {
@@ -2647,7 +2792,7 @@ async function runScope(scope, failure) {
     try {
       await runHooks(scope.hooks.afterAll, "afterAll hook");
     } catch (e) {
-      report(namesOf(scope).concat(["(afterAll)"]), "fail", reasonOf(e));
+      report(namesOf(scope).concat(["(afterAll)"]), "fail", reasonOf(e), e);
     }
   }
 }
@@ -2695,7 +2840,7 @@ async function runTest(t, failure, emit = report, park) {
     if (err === undefined) return emit(path, "fail", "this test is marked as failing but it passed. Remove `.failing` if tested behavior now works");
     return emit(path, "pass", "");
   }
-  if (err !== undefined) return emit(path, "fail", reasonOf(err));
+  if (err !== undefined) return emit(path, "fail", reasonOf(err), err);
   // a pass after retries: its attempt for the reporter of a `bun test` command line (Bun's "(attempt N)")
   emit(path, "pass", tries > 1 && runOpts.files !== undefined ? "(attempt " + tries + ")" : "");
 }
@@ -2882,7 +3027,7 @@ const api = {
         try {
           await runHooks(runHooks0.beforeAll, "beforeAll hook");
         } catch (e) {
-          report(["(unhandled error between tests)"], "fail", reasonOf(e));
+          report(["(unhandled error between tests)"], "fail", reasonOf(e), e);
         }
       }
       await runScope(file.root, undefined);
@@ -2898,7 +3043,7 @@ const api = {
         try {
           await runHooks(runHooks0.afterAll, "afterAll hook");
         } catch (e) {
-          report(["(unhandled error between tests)"], "fail", reasonOf(e));
+          report(["(unhandled error between tests)"], "fail", reasonOf(e), e);
         }
       }
     }
@@ -2906,6 +3051,10 @@ const api = {
   // uncaught(err): an error no one caught (a timer's callback, a rejection no one handled) fails the running test, else
   // the file's line for errors between tests
   uncaught(err) {
+    if (stopCurrent && stopCurrent.hook) {
+      if (file) report(["(unhandled error between tests)"], "fail", reasonOf(err), err);
+      return;
+    }
     if (stopCurrent) {
       stopCurrent(err);
       return;
@@ -2914,7 +3063,7 @@ const api = {
       current.errors.push(err);
       return;
     }
-    if (file) report(["(unhandled error between tests)"], "fail", reasonOf(err));
+    if (file) report(["(unhandled error between tests)"], "fail", reasonOf(err), err);
   },
   // stall(): the event loop has nothing left to run while a callback waits: it fails
   stall() {

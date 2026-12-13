@@ -224,6 +224,15 @@ _control/js114-csrf-algorithm-accepted own/bun-js114-util layer-replace bun/csrf
 _control/js114-zstd-corruption-message own/bun-js114-util layer-replace internal/zstd.ts Data%20corruption%20detected Data%20is%20corrupt
 _control/js114-indexofline-message own/bun-js114-util layer-replace bun/sys.ts buffer%20must%20be%20an%20ArrayBuffer buffer%20must%20be%20a%20buffer
 _check/js114-util-self own/bun-js114-util self
+# JS11.4 C2 (test/js/own/bun-js114-c2): bun:test's reporter (an error printed with its source lines and frames, a hook's stray
+# error between tests), the next-tick queue drained as a test returns, the fake timers' system time, node:module's ES module
+# read when it loads, bunfig.toml's logLevel; each sample changed so that the behaviour its statement holds is not exercised:
+# must fail.
+_control/c2-tick-after-the-test own/bun-js114-c2 replace app/fx/hooks.test.js process.nextTick setImmediate
+_control/c2-system-time-kept own/bun-js114-c2 replace app/fx/matchers.test.js jest.setSystemTime(); jest.setSystemTime(-2);
+_control/c2-module-getter-elsewhere own/bun-js114-c2 replace app/fx/getter.mjs "globalPaths" "builtinModules"
+_control/c2-bunfig-loglevel-string own/bun-js114-c2 replace app/fx/cfg/bunfig.toml =%203 =%20"debug"
+_check/c2-self own/bun-js114-c2 self
 # JS11.4b (bun:sqlite's user-defined functions, test/js/own/bun-sqlite-functions): sqlite-udf-throw-lost, what a function
 # throws lost and SQLite's error thrown in its place (the glue's fault udf-throw-lost: "comes out unchanged" turns false).
 # Must fail.
