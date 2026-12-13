@@ -718,3 +718,8 @@ _control/f1-stop-closes own/bun-fetch-framing statement want.out mid-request%20a
 _control/f1-plain-count own/bun-fetch-framing replace app/main.ts "Content-Length":%20"+5" "Content-Length":%20"5"
 _control/f1-file-chunked own/bun-fetch-framing statement want.out file%20body:%20Content-Length:%2020000000000 file%20body:%20Transfer-Encoding:%20chunked
 _check/f1-self own/bun-fetch-framing self
+# JS11.4br: concurrent bodies of br and zstd (the C libraries' steps take turns), and text() in pieces by the host's decoder: a
+# server's body a byte short and a sequence's byte changed must each fail.
+_control/br-body-short own/bun-decode-concurrent replace app/main.js Buffer.alloc(size,%20c); Buffer.alloc(c%20===%20"C"%20?%20size%20-%201%20:%20size,%20c);
+_control/br-text-byte own/bun-text-pieces replace app/main.js [0xe2,0x28,0xa1] [0xe2,0x82,0xa1]
+_check/br-self own/bun-decode-concurrent self

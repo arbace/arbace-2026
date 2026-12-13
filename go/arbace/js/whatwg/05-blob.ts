@@ -42,7 +42,6 @@ function overLimit(n: number, what: string): any {
 // makes the rest UTF-16LE code units, a trailing odd byte dropped, each unit as it is; else UTF-8 with its mark dropped, by the
 // host's decoder (the Encoding standard's, encoding.go's); the deliberate fault blob-text-utf8-only: no UTF-16LE
 const $Uint16Array = Uint16Array;
-let bunUtf8: any;
 function bunBlobText(b: Uint8Array): string {
   if (b.length >= 2 && b[0] === 0xff && b[1] === 0xfe && !faults.has("blob-text-utf8-only")) {
     let out = "";
@@ -55,8 +54,7 @@ function bunBlobText(b: Uint8Array): string {
     return out;
   }
   if (b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) b = b.subarray(3);
-  if (bunUtf8 === undefined) bunUtf8 = host.encoding.decoder("utf-8", false, false);
-  return bunUtf8(viewBuffer(b), viewByteOffset(b), viewByteLength(b), true, true);
+  return hostUtf8Decode(b);
 }
 
 function blobOf(o: any): any {
