@@ -377,3 +377,9 @@ _control/test-namespace-equal	replace-text	matchers.test.ts	expect(ns).toEqual({
 # JS11.4 (the util sweep): test-runner-then, the count of then calls the test expects made 0 where the patched then is called once by
 # the test's own await. Must fail.
 _control/test-runner-then	replace-text	async.test.ts	expect(calls).toBe(0);	expect(calls).toBe(99);	async.test.ts > async > the runner does not call a patched Promise.prototype.then (JS11.4)
+# JS11.4r (a request's streaming body, test/js/own/bun-serve-upload): upload-read-whole, the handler reading the body whole
+# (arrayBuffer) in place of its stream, so its first part never comes before the rest; upload-no-limit, maxRequestBodySize
+# raised past every body, so neither the 413s nor the reader's failure come. Must fail.
+_control/upload-read-whole own/bun-serve-upload replace main.js for%20await%20(const%20c%20of%20req.body)%20{ for%20(const%20c%20of%20[new%20Uint8Array(await%20req.arrayBuffer())])%20{
+_control/upload-no-limit own/bun-serve-upload replace main.js maxRequestBodySize:%2064, maxRequestBodySize:%201%20<<%2020,
+_check/upload-self own/bun-serve-upload self
