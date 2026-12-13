@@ -27,9 +27,12 @@
   :match [#"^bun-flaky: "]}
  {:id :npm :scope :check-bun :kind :na
   :title "a test or file that needs an npm package of test/package.json, or bun's package installer"
-  :why "test/package.json's packages are not in the tree and nothing is fetched (no node_modules, no --install)"
+  :why "test/package.json's packages are not in the tree and nothing is fetched (no node_modules, no --install); by :ids the rows of bun's auto-install, which asks the registry for a missing package (resolve-autoinstall-invalid-name.test.ts, slice C2 of 2026-12-13): bun's package installer"
   :decided "JSS77 (a) (the user, 2026-12-12)"
-  :match [#"^npm: " #"driver does not provide bun's --install"]}
+  :match [#"^npm: " #"driver does not provide bun's --install"]
+  :ids ["js/bun/resolve/resolve-autoinstall-invalid-name.test.ts > auto-install does not ask the registry for the rest of a literal bun: specifier that is not a builtin, by default in a directory without node_modules"
+        "js/bun/resolve/resolve-autoinstall-invalid-name.test.ts > auto-install does not ask the registry for the rest of a literal bun: specifier that is not a builtin, with --install=force"
+        "js/bun/resolve/resolve-autoinstall-invalid-name.test.ts > resolver still attempts auto-install for valid npm package names"]}
  {:id :network :scope :check-bun :kind :na
   :title "a host outside the machine"
   :why "the sandbox's network is the loopback alone (127.0.0.1, ::1, localhost). :ids: fetch-abort-slow-connect.test.ts's two rows fetch http://192.0.2.1:80/ (RFC 5737's TEST-NET-1) with AbortSignal.timeout(50) and (1) and expect the TimeoutError of a connect that never completes; the sandbox refuses the address at once (http/client.ae's ErrNotLoopback, a TypeError) before the timer fires, so the REASON is the assertion's (Expected: \"TimeoutError\", Received: \"TypeError\"), not the refusal's text"
@@ -79,7 +82,19 @@
         "js/bun/sqlite/sqlite.test.js > db.onInsert, db.onUpdate and db.onDelete > an INSERT that iterate() only stepped to its first row > is committed when a Worker exits"
         "js/bun/sqlite/sqlite.test.js > keeps database handles working when many Workers open databases concurrently"
         "js/bun/sqlite/sqlite.test.js > db.function() > process.exit() in a transform callback exits"
-        "js/bun/sqlite/sqlite.test.js > internal SQL helpers reject what is not a database handle"]}
+        "js/bun/sqlite/sqlite.test.js > internal SQL helpers reject what is not a database handle"
+        "js/bun/resolve/build-error.test.ts > BuildError is modifiable"
+        "js/bun/resolve/build-error.test.ts > a lexer error on the first token rejects import() and require()"
+        "js/bun/resolve/build-error.test.ts > import whose transpile log holds a resolve error rejects with a ResolveMessage next to the BuildMessage"
+        "js/bun/resolve/build-error.test.ts > import with many build errors keeps AggregateError entries alive across GC"
+        "js/bun/resolve/build-error.test.ts > import() of a file that mixes import with module.exports rejects with the parser's error"
+        "js/bun/resolve/build-error.test.ts > unhandled import() of a file that mixes import with module.exports prints the parser's notes"
+        "js/bun/resolve/import-query.test.ts > import of an extension mapped to the napi loader throws instead of crashing"
+        "js/bun/util/bun-stdin-slice.test.ts > Bun.stdin.slice(0, N) over a pipe that stays open leaves the bytes after the window in the pipe > HTMLRewriter.transform(new Response(slice)) > a write larger than the window"
+        "js/bun/util/bun-stdin-slice.test.ts > Bun.stdin.slice(0, N) over a pipe that stays open leaves the bytes after the window in the pipe > HTMLRewriter.transform(new Response(slice)) > an empty window ends without waiting for any input"
+        "js/bun/util/bun-isMainThread.test.js > Bun.isMainThread"
+        "js/bun/util/BunObject.test.ts > a lazy property whose builtin fails to load throws from the read"
+        "js/bun/util/error-code-mirror.test.ts > Rust-thrown error codes round-trip through Bun__createErrorWithCode"]}
  {:id :failing-passes :scope :check-bun :kind :na
   :title "a test.failing whose body passes on Arbace (JSS80 (a))"
   :why "bun:test reports a test marked .failing whose body passes as a failure; the mark records a bug in Bun, not the specification. Each row listed (:programs, which restrict :match to them: a listed row that fails for another reason stays pending); the samples hold the mark's semantics, modifiers.test.ts > failing that fails passes (a throwing body passes) and _control/test-failing-that-passes (a passing body must not count as a pass)"
@@ -490,7 +505,13 @@
               "js/node/fs/fs.test.ts > fs/promises > readdir(path, {recursive: true}) reports entries whose relative path reaches MAX_PATH_BYTES"
               "js/node/fs/fs.test.ts > readFileSync on a FIFO larger than the stat size > does not balloon the read buffer"
               "js/bun/sqlite/sqlite.test.js > query should work if the cached statement was finalized"
-              "js/bun/sqlite/sqlite.test.js > statements should be disposable"]
+              "js/bun/sqlite/sqlite.test.js > statements should be disposable"
+              "js/bun/util/which.test.ts > which ignores options that are not an object, and Object.prototype"
+              "js/bun/util/open-in-editor-gc.test.ts > Bun.openInEditor converts its arguments to strings"
+              "js/bun/util/open-in-editor-gc.test.ts > Bun.openInEditor does not break GC signal handling"
+              "js/bun/util/open-in-editor-gc.test.ts > Bun.openInEditor finds the editor's binary on PATH"
+              "js/bun/util/open-in-editor-gc.test.ts > Bun.openInEditor survives re-entrant calls from option getters"
+              "js/bun/util/open-in-editor-gc.test.ts > signal handlers installed before a burst of Bun.openInEditor calls still work"]
   :reasons {"js/bun/glob/stress.test.ts > Glob.match stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/bun/glob/stress.test.ts > Glob.scan stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/bun/resolve/resolve.test.ts > spawn test file" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
@@ -556,7 +577,19 @@
             "js/bun/sqlite/sqlite.test.js > query should work if the cached statement was finalized"
             "JSS83: creates mydb.sqlite in the cwd, the read-only corpus mount /work/bun; SQLite answers CANTOPEN (E)"
             "js/bun/sqlite/sqlite.test.js > statements should be disposable"
-            "JSS83: creates mydb.sqlite in the cwd, the read-only corpus mount /work/bun; SQLite answers CANTOPEN (E)"}
+            "JSS83: creates mydb.sqlite in the cwd, the read-only corpus mount /work/bun; SQLite answers CANTOPEN (E)"
+            "js/bun/util/which.test.ts > which ignores options that are not an object, and Object.prototype"
+            "JSS83: which(\"sh\"): no /bin/sh in the sandbox (C2)"
+            "js/bun/util/open-in-editor-gc.test.ts > Bun.openInEditor converts its arguments to strings"
+            "JSS83: spawns editor binaries on PATH (C2)"
+            "js/bun/util/open-in-editor-gc.test.ts > Bun.openInEditor does not break GC signal handling"
+            "JSS83: spawns editor binaries on PATH (C2)"
+            "js/bun/util/open-in-editor-gc.test.ts > Bun.openInEditor finds the editor's binary on PATH"
+            "JSS83: spawns editor binaries on PATH (C2)"
+            "js/bun/util/open-in-editor-gc.test.ts > Bun.openInEditor survives re-entrant calls from option getters"
+            "JSS83: spawns editor binaries on PATH (C2)"
+            "js/bun/util/open-in-editor-gc.test.ts > signal handlers installed before a burst of Bun.openInEditor calls still work"
+            "JSS83: spawns editor binaries on PATH (C2)"}
   :match [#"/proc/"
           #"posix_spawn '/(bin/sh)?'"
           #"EROFS: read-only file system"
@@ -570,7 +603,9 @@
           #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"1 \| \| 2 \|     import fs from \"node:fs\";"
           #"^SyntaxError: JSON\.parse: unexpected end of the text at position 0$"
           #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"10 \| const dir = process\.argv\[2\];"
-          #"^SQLiteError: unable to open database file \(SQLITE_CANTOPEN\)$"]}
+          #"^SQLiteError: unable to open database file \(SQLITE_CANTOPEN\)$"
+          #"^expect\(received\)\.toBeString\(\) \| Expected: type of \"string\" \| Received: null$"
+          #"^expect\(received\)\.toBeDefined\(\) \| Received: undefined$"]}
  {:id :bun-bug :scope :check-bun :kind :na
   :title "a test whose expectation is Bun's own bug, against Node's or the specification's behaviour"
   :why "each row listed with its evidence (:reasons): what Node or ECMA-262 gives, which Arbace gives; :programs restrict :match to the listed rows"
@@ -665,7 +700,16 @@
               "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > WAL is checkpointed at exit for a dropped Database whose prepare() statement is live"
               "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > no native handle is left once the Database is collected, closed or not"
               "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > the collector knows the size of a deserialized image and of a statement"
-              "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > the graph's Databases are closed and the WAL is checkpointed after other Databases were collected"]
+              "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > the graph's Databases are closed and the WAL is checkpointed after other Databases were collected"
+              "js/bun/util/v8-heap-snapshot.test.ts > v8 heap snapshot"
+              "js/bun/util/v8-heap-snapshot.test.ts > v8 heap snapshot arraybuffer"
+              "js/bun/util/v8-heap-snapshot.test.ts > v8 heap snapshot arraybuffer matches string output"
+              "js/bun/util/v8-heap-snapshot.test.ts > v8 heap snapshot labels Web Streams internal edges"
+              "js/bun/util/v8-heap-snapshot.test.ts > v8.getHeapSnapshot()"
+              "js/bun/util/v8-heap-snapshot.test.ts > v8.writeHeapSnapshot()"
+              "js/bun/util/v8-heap-snapshot.test.ts > v8.writeHeapSnapshot() with path"
+              "js/bun/util/BunObject.test.ts > hasNonReifiedStatic"
+              "js/bun/util/sleepSync.test.ts > sleepSync lets mimalloc release this thread's free memory"]
   :reasons {"js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 16-bit to 8-bit" "asserts isStringOneByteRepresentation() (bun:internal-for-testing) after .replace: JavaScriptCore's 8-bit or 16-bit string storage, which no specification defines (JSS84 (a), named there)"
             "js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 8-bit to 16-bit" "asserts isStringOneByteRepresentation() (bun:internal-for-testing) after .replace: JavaScriptCore's 8-bit or 16-bit string storage, which no specification defines (JSS84 (a), named there)"
             "js/node/timers/node-timers.test.ts > _idleStart > reschedules the timer when written (Next.js pattern)" "collateral of \"clear > accepts UTF-16 strings\" (in :parked: bun:jsc's jscDescribe): that test throws at jscDescribe before its clearTimeout, so its 1 ms timer fires \"timeout not cleared\" inside this test (JSS84 (a))"
@@ -725,7 +769,25 @@
             "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > the collector knows the size of a deserialized image and of a statement"
             "JSS84: reads JSC heap APIs (heapStats().mimalloc, objectTypeCounts Glob/SQLDatabase, Structures, extraMemorySize) (E)"
             "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > the graph's Databases are closed and the WAL is checkpointed after other Databases were collected"
-            "JSS84: reads JSC heap APIs (heapStats().mimalloc, objectTypeCounts Glob/SQLDatabase, Structures, extraMemorySize) (E)"}
+            "JSS84: reads JSC heap APIs (heapStats().mimalloc, objectTypeCounts Glob/SQLDatabase, Structures, extraMemorySize) (E)"
+            "js/bun/util/v8-heap-snapshot.test.ts > v8 heap snapshot"
+            "JSS84: V8/JSC heap snapshots (C2)"
+            "js/bun/util/v8-heap-snapshot.test.ts > v8 heap snapshot arraybuffer"
+            "JSS84: V8/JSC heap snapshots (C2)"
+            "js/bun/util/v8-heap-snapshot.test.ts > v8 heap snapshot arraybuffer matches string output"
+            "JSS84: V8/JSC heap snapshots (C2)"
+            "js/bun/util/v8-heap-snapshot.test.ts > v8 heap snapshot labels Web Streams internal edges"
+            "JSS84: V8/JSC heap snapshots (C2)"
+            "js/bun/util/v8-heap-snapshot.test.ts > v8.getHeapSnapshot()"
+            "JSS84: V8/JSC heap snapshots (C2)"
+            "js/bun/util/v8-heap-snapshot.test.ts > v8.writeHeapSnapshot()"
+            "JSS84: V8/JSC heap snapshots (C2)"
+            "js/bun/util/v8-heap-snapshot.test.ts > v8.writeHeapSnapshot() with path"
+            "JSS84: V8/JSC heap snapshots (C2)"
+            "js/bun/util/BunObject.test.ts > hasNonReifiedStatic"
+            "JSS84: JSC reified-static internals (C2)"
+            "js/bun/util/sleepSync.test.ts > sleepSync lets mimalloc release this thread's free memory"
+            "JSS84: heapStats().mimalloc purge_calls (C2)"}
   :match [#""]}
  {:id :alloc-2gib :scope :check-bun :kind :budget
   :title "a test that allocates 2 GiB or more, beyond the sandbox's 4 GiB cap and jsi's 2^28-byte ArrayBuffer bound"
@@ -744,7 +806,8 @@
               "js/web/streams/streams-string-limit.test.ts > text() rejects string chunks that sum to a 16-bit string of 2,147,483,636 characters"
               "js/web/fetch/headers.test.ts > Headers > fetch() and Bun.serve() reject headers that total 4 GiB or more"
               "js/bun/util/utf8-conversion-limit.test.ts > a string whose UTF-8 form does not fit in a buffer is an error instead of an abort"
-              "js/node/zlib/zlib-handle-bounds-check.test.ts > zlib native handle driven outside the zlib.ts lifecycle > zlib: a 2**32-byte dictionary throws instead of overflowing a u32"]
+              "js/node/zlib/zlib-handle-bounds-check.test.ts > zlib native handle driven outside the zlib.ts lifecycle > zlib: a 2**32-byte dictionary throws instead of overflowing a u32"
+              "js/bun/util/mmap.test.js > mmap of more than 2^32 bytes throws a RangeError instead of aborting"]
   ;; js/node/string_decoder/string-decoder.test.js > write() with a buffer larger than String::MaxLength throws instead of crashing: 0.4 s, Buffer.allocUnsafe(2 ** 31) in a child: 2 GiB, past jsi's 2^28-byte ArrayBuffer bound
   ;; js/node/string_decoder/string-decoder.test.js > text() with a negative offset on a 2 GiB buffer returns an empty string: 0.36 s, a 2 GiB buffer
   ;; js/web/streams/streams-string-limit.test.ts > TextDecoderStream rejects a chunk too long to join with the carried bytes: 0.33 s, a chunk past 2^31-1 bytes with the carried bytes
@@ -771,7 +834,8 @@
             "js/web/streams/streams-string-limit.test.ts > text() rejects string chunks that sum to a 16-bit string of 2,147,483,636 characters" 0.62
             "js/web/fetch/headers.test.ts > Headers > fetch() and Bun.serve() reject headers that total 4 GiB or more" 57.4
             "js/bun/util/utf8-conversion-limit.test.ts > a string whose UTF-8 form does not fit in a buffer is an error instead of an abort" 3.3
-             "js/node/zlib/zlib-handle-bounds-check.test.ts > zlib native handle driven outside the zlib.ts lifecycle > zlib: a 2**32-byte dictionary throws instead of overflowing a u32" 0.4}
+             "js/node/zlib/zlib-handle-bounds-check.test.ts > zlib native handle driven outside the zlib.ts lifecycle > zlib: a 2**32-byte dictionary throws instead of overflowing a u32" 0.4
+             "js/bun/util/mmap.test.js > mmap of more than 2^32 bytes throws a RangeError instead of aborting" 0.51}
   :match [#"^expect\(received\)\.(toBe|toEqual)\(expected\) "
           #"^TimeoutError: this test timed out"]}
  {:id :million :scope :check-bun :kind :budget
@@ -882,7 +946,8 @@
          "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the source closes"
          "js/node/zlib/zlib-reset-race.test.ts > brotli: reset() while an async write is in flight does not use-after-free"
          "js/node/zlib/zlib-reset-race.test.ts > zstd: reset() while an async write is in flight does not use-after-free"
-         "js/bun/sqlite/sqlite.test.js > fileControl without storage from the caller > frees the string that SQLite writes to the storage of bun"]}
+         "js/bun/sqlite/sqlite.test.js > fileControl without storage from the caller > frees the string that SQLite writes to the storage of bun"
+         "js/bun/util/sliceAnsi.test.ts > Bun.sliceAnsi > throws a RangeError when the result exceeds the string length limit"]}
 
  {:id :pending-js11.4 :scope :check-bun :kind :pending
   :title "JS11.4: every other gap a test reaches in the layer, the driver or the engine"

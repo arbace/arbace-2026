@@ -254,6 +254,8 @@ _check/sqlite-rows-self own/bun-sqlite-rows self
 # took leaving the process running (the timer runs). Each must fail.
 _control/sqlite-exit-no-close own/bun-sqlite-exit sqlite-fault exit-no-close
 _control/sqlite-hook-no-exit own/bun-sqlite-exit sqlite-fault hook-no-exit
+# sqlite-gc-no-finalize, a collected Statement or Database never released. Must fail.
+_control/sqlite-gc-no-finalize own/bun-sqlite-exit sqlite-fault gc-no-finalize
 _check/sqlite-exit-self own/bun-sqlite-exit self
 # JS11.4i (WebAssembly on the Bun host, test/js/own/bun-wasm): wasm-status-unchecked, the layer's source reader without the
 # Web API's status check (a 404 response compiled): must fail.
@@ -433,6 +435,16 @@ _check/upload-self own/bun-serve-upload self
 _control/decode-cursor-by-one own/bun-headers-serve layer-replace internal/for-testing.ts i%20+=%203; i%20+=%201;
 _control/empty-json-parsed own/bun-headers-serve layer-replace bun/io.ts if%20(s%20===%20"")%20throw if%20(s%20===%20"\0")%20throw
 _check/headers-serve-self own/bun-headers-serve self
+# JS11.4 leftover slice G (own/bun-leftover-g): leftg-warn-as-error, console.warn's Error printed as console.error prints one (a source
+# excerpt, no "warn:"); leftg-gc-writable, getsockname given a plain object, not the GC object that rejects the write; leftg-no-preconnect, the child
+# without --fetch-preconnect (no connection made); leftg-no-listener, the timeout signal's listener never added (nothing pins it:
+# its abort not seen); leftg-size-near-whole, a body of 8,100 bytes, not 8,026 (8.1 KB, not 8.0 KB). Each must fail.
+_control/leftg-warn-as-error own/bun-leftover-g replace app/main.ts console.warn(new%20Error("warned")); console.error(new%20Error("warned"));
+_control/leftg-gc-writable own/bun-leftover-g replace app/main.ts getsockname(struct) getsockname({})
+_control/leftg-no-preconnect own/bun-leftover-g replace app/main.ts `--fetch-preconnect=http://127.0.0.1:${listener.port}` "--silent"
+_control/leftg-no-listener own/bun-leftover-g replace app/main.ts .addEventListener("abort",%20()%20=>%20fired.push("listener")) .toString()
+_control/leftg-size-near-whole own/bun-leftover-g replace app/main.ts "x".repeat(8026) "x".repeat(8100)
+_check/leftg-self own/bun-leftover-g self
 # JS11.4s (Bun's Blob and its streams' leftovers, test/js/own/bun-blob-js114s): blob-parts-set, a Blob's parts set on its list
 # (the WHATWG layer's fault blob-parts-set: Array.prototype's accessor without a setter refuses the second part); blob-text-utf8-only,
 # Blob.text() blind to a UTF-16LE byte order mark (fault blob-text-utf8-only); blob-clone-plain, the Blob seam's clone a plain object

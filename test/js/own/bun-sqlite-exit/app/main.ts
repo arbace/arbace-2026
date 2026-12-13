@@ -6,7 +6,10 @@
 // after the "exit" listeners (a WAL checkpointed and removed, a write stepped once finished and committed, a connection
 // closed with close(false) while a prepare() statement is live included); and what an update hook throws, which ends a
 // process that no "uncaughtException" listener holds with status 1 once the task is over, and goes on when one does; the
-// Databases a ModuleGraph's code opened, closed when the graph is disposed; and node:sqlite's DatabaseSync over the same connection.
+// Databases a ModuleGraph's code opened, closed when the graph is disposed; node:sqlite's DatabaseSync over the same connection;
+// and what the collector finishes: a Statement abandoned after a write was stepped once is finalized at the next call on
+// its connection (its hook called then, not in the collection), a closed Database's file released when the last of its
+// statements is collected, and a Database collected with its statement closed (the write committed, no hook called).
 import { constants, Database, Statement } from "bun:sqlite";
 import { existsSync, statSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -155,4 +158,50 @@ for (const [label, body] of [
   show("node:sqlite open", err(() => new DatabaseSync("/data/nowhere/x.sqlite")));
   db.close();
   show("node:sqlite closed", [db.isOpen, err(() => db.exec("SELECT 1"))]);
+}
+
+// the collector's finalizers
+{
+  const calls: string[] = [];
+  const open = (file = ":memory:") => {
+    const db = new Database(file);
+    db.run("CREATE VIRTUAL TABLE ft USING fts5(x)");
+    db.onInsert = (_, name) => void calls.push(name);
+    return db;
+  };
+  const abandon = (db: Database) => {
+    db.prepare("INSERT INTO ft VALUES ('a') RETURNING 1").iterate().next();
+    calls.length = 0;
+  };
+  {
+    using db = open();
+    abandon(db);
+    Bun.gc(true);
+    const inGc = [...calls];
+    const inTransaction = db.inTransaction;
+    show("statement collected", [inGc, inTransaction, calls.includes("ft_data")]);
+  }
+  {
+    calls.length = 0;
+    using db = open("/data/gc1.sqlite");
+    abandon(db);
+    db.close();
+    Bun.gc(true);
+    const inGc = [...calls];
+    using other = new Database("/data/gc1.sqlite");
+    show("file released", [inGc, err(() => other.run("CREATE TABLE t (a)"))]);
+  }
+  {
+    calls.length = 0;
+    (() => {
+      const db = open("/data/gc2.sqlite");
+      db.function("lower2", (t: string) => t.toLowerCase());
+      db.onInsert = () => void calls.push("hook");
+      db.prepare("INSERT INTO ft VALUES ('b') RETURNING 1").iterate().next();
+    })();
+    calls.length = 0;
+    Bun.gc(true);
+    using db = new Database("/data/gc2.sqlite");
+    show("database collected", [db.query("SELECT x FROM ft WHERE ft MATCH 'b'").all(), calls]);
+  }
 }

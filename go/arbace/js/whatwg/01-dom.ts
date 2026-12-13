@@ -210,6 +210,7 @@ class EventTarget {
     }
     const l = { type, callback, capture: o.capture, passive: o.passive === null ? false : o.passive, once: o.once, removed: false, resist: o.resist };
     ls.push(l);
+    if (this !== undefined && isObject(this) && signalState.has(this)) pinSignal(this);
     if (o.signal) {
       addAbortAlgorithm(o.signal, () => removeListener(ls, l));
     }
@@ -355,14 +356,26 @@ function newSignal(): any {
   }
 }
 
+// pinSignal: a signal made by AbortSignal.timeout that something observes (an abort listener or algorithm, a dependent signal) is
+// held by its timer until it fires; one nothing observes is held weakly there (the DOM standard's garbage collection of
+// signals: it can be collected, and its timer freed with it)
+function pinSignal(signal: any) {
+  const s = signalState.get(signal);
+  if (s && s.timer) s.timer.strong = signal;
+}
+
 function addAbortAlgorithm(signal: any, f: () => void) {
   const s = signalOf(signal);
-  if (!s.aborted) s.algorithms.add(f);
+  if (!s.aborted) {
+    (s.algorithms ||= new Set()).add(f);
+    pinSignal(signal);
+  }
   return f;
 }
 
 function removeAbortAlgorithm(signal: any, f: () => void) {
-  signalOf(signal).algorithms.delete(f);
+  const algorithms = signalOf(signal).algorithms;
+  if (algorithms) algorithms.delete(f);
 }
 
 function abortReason(reason: any): any {
@@ -375,7 +388,7 @@ function signalAbort(signal: any, reason: any) {
   s.aborted = true;
   s.reason = abortReason(reason);
   const deps: any[] = [];
-  for (const ref of s.dependents) {
+  for (const ref of s.dependents || []) {
     const d = ref.deref();
     if (d && !signalOf(d).aborted) {
       const ds = signalOf(d);
@@ -390,17 +403,19 @@ function signalAbort(signal: any, reason: any) {
 
 function runAbortSteps(signal: any) {
   const s = signalOf(signal);
-  const algs = [...s.algorithms];
-  s.algorithms.clear();
+  const algs = s.algorithms ? [...s.algorithms] : [];
+  if (s.algorithms) s.algorithms.clear();
   for (const a of algs) a();
   fire(signal, "abort");
 }
+
+const timeoutTimers = new FinalizationRegistry((handle: any) => $clearTimeout(handle));
 
 class AbortSignal extends EventTarget {
   constructor() {
     if (!constructingSignal) throw new $TypeError("Illegal constructor");
     super();
-    signalState.set(this, { aborted: false, reason: undefined, algorithms: new Set(), dependents: [], sources: [], dependent: false });
+    signalState.set(this, { aborted: false, reason: undefined, algorithms: null, dependents: null, sources: null, dependent: false });
   }
   get aborted() { return signalOf(this).aborted; }
   get reason() { return signalOf(this).reason; }
@@ -418,7 +433,15 @@ class AbortSignal extends EventTarget {
   static timeout(ms: any) {
     const t = enforceRange(ms, Number.MAX_SAFE_INTEGER, "The 'milliseconds' argument");
     const sig = newSignal();
-    $setTimeout(() => signalAbort(sig, domException("The operation timed out.", "TimeoutError")), t);
+    // the timer holds the signal weakly while nothing observes it (pinSignal), and is cleared when the signal is collected
+    const timer: any = { ref: new WeakRef(sig), strong: null as any };
+    const handle = $setTimeout(() => {
+      const x = timer.ref.deref();
+      timer.strong = null;
+      if (x) signalAbort(x, domException("The operation timed out.", "TimeoutError"));
+    }, t);
+    signalOf(sig).timer = timer;
+    timeoutTimers.register(sig, handle);
     return sig;
   }
   static any(signals: any) {
@@ -443,13 +466,15 @@ class AbortSignal extends EventTarget {
       }
     }
     s.dependent = true;
+    s.sources = [];
     for (const x of list) {
       const xs = signalOf(x);
-      const sources = xs.dependent ? xs.sources.map((r: any) => r.deref()).filter((y: any) => y) : [x];
+      const sources = xs.dependent ? (xs.sources || []).map((r: any) => r.deref()).filter((y: any) => y) : [x];
       for (const src of sources) {
         if (s.sources.some((r: any) => r.deref() === src)) continue;
         s.sources.push(new WeakRef(src));
-        signalOf(src).dependents.push(new WeakRef(sig));
+        (signalOf(src).dependents ||= []).push(new WeakRef(sig));
+        pinSignal(src);
       }
     }
     // a dependent signal is kept alive by its sources (WeakRef's held: the sources' strong list keeps it)

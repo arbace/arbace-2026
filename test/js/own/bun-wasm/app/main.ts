@@ -90,8 +90,13 @@ for (const [what, src] of refusals) {
 const gcBytes = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 10, 2, 0x5f, 1, 0x7f, 1, 0x60, 0, 1, 0x63, 0, 3, 2, 1, 1, 7,
   6, 1, 2, 0x6d, 0x6b, 0, 0, 10, 7, 1, 5, 0, 0xfb, 1, 0, 0x0b]);
 const gc = (new WebAssembly.Instance(new WebAssembly.Module(gcBytes)).exports as any).mk();
-console.log("gc object", typeof gc, Object.getPrototypeOf(gc), Reflect.ownKeys(gc).length, Object.isExtensible(gc),
-  Reflect.set(gc, "x", 1), gc.x);
+let gcSet: string;
+try {
+  gcSet = String(Reflect.set(gc, "x", 1));
+} catch (e: any) {
+  gcSet = e.name + ": " + e.message; // [[Set]] throws, as JavaScriptCore's does, in sloppy code too
+}
+console.log("gc object", typeof gc, Object.getPrototypeOf(gc), Reflect.ownKeys(gc).length, Object.isExtensible(gc), gcSet, gc.x);
 
 // (module (global (import "e" "g") (mut i32)) (func (export "bump") (result i32)
 //   global.get 0 i32.const 1 i32.add global.set 0 global.get 0))
