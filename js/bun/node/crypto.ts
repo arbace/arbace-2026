@@ -11,7 +11,7 @@ import hn from "arbace:native/bunhash";
 import { Buffer } from "node:buffer";
 import { StringDecoder } from "node:string_decoder";
 import { Transform, Writable } from "node:stream";
-import { argType, argValue, nodeError, outOfRange, validateFunction, validateInteger } from "arbace:layer/internal/errors";
+import { argType, argValue, getSyntheticLimit, nodeError, outOfRange, validateFunction, validateInteger } from "arbace:layer/internal/errors";
 import { normalizeEncoding } from "arbace:layer/internal/encoding";
 import { X509Certificate as X509 } from "arbace:layer/internal/x509";
 import { deprecate } from "node:util";
@@ -644,6 +644,7 @@ export class KeyObject {
     return a.length === 0 || cn.timingSafeEqual(a, b);
   }
 }
+Object.defineProperty(globalThis, Symbol.for("arbace.keyObjectClass"), { value: KeyObject, configurable: true });
 Object.defineProperty(KeyObject.prototype, Symbol.toStringTag, { value: "KeyObject", configurable: true });
 
 export class SecretKeyObject extends KeyObject {
@@ -1376,7 +1377,13 @@ export function generateKeyPairSync(type: any, options?: any): any {
     curve = curveOf(options.namedCurve);
   } else if (type === "ed25519") kind = "Ed25519";
   else if (type === "x25519") kind = "X25519";
-  else if (type === "rsa-pss" || type === "dsa" || type === "dh" || type === "ed448" || type === "x448") notProvidedKey("The key type " + type);
+  else if (type === "rsa-pss" && (options?.hash !== undefined || options?.mgf1Hash !== undefined)) {
+    // DEP0154: the deprecated options warn first (Node's emitWarning reads process.noDeprecation, a throw there propagates)
+    if (!g.process.noDeprecation) {
+      g.process.emitWarning("The hash and mgf1Hash options are deprecated. Use hashAlgorithm and mgf1HashAlgorithm instead.", "DeprecationWarning", "DEP0154");
+    }
+    notProvidedKey("The key type " + type);
+  } else if (type === "rsa-pss" || type === "dsa" || type === "dh" || type === "ed448" || type === "x448") notProvidedKey("The key type " + type);
   else throw argValue("type", type, "must be a supported key type");
   const [pub, priv] = native(() => ck.generate(kind, curve, bits, exp));
   const publicKey = wrapKey(pub, kind, curve, false), privateKey = wrapKey(priv, kind, curve, true);
@@ -1806,16 +1813,26 @@ function argon2Args(algorithm: any, parameters: any): any[] {
   validateInteger(tagLength, "parameters.tagLength", 4, U32);
   validateInteger(memory, "parameters.memory", 8 * parallelism, U32);
   validateInteger(passes, "parameters.passes", 1, U32);
-  return [type, message, nonce, secret, associatedData, parallelism, memory, passes, tagLength];
+  // the memory (KiB) and the tag are allocated before the work: over Bun's synthetic limit the allocation fails and the
+  // derivation with it, a catchable error (node surfaces OpenSSL's)
+  const limit = getSyntheticLimit();
+  const failed = memory * 1024 > limit || tagLength > limit;
+  const r: any = [type, message, nonce, secret, associatedData, parallelism, memory, passes, tagLength];
+  r.failed = failed;
+  return r;
 }
 export function argon2Sync(algorithm: any, parameters: any): Buffer {
   const a = argon2Args(algorithm, parameters);
+  if ((a as any).failed) throw nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Argon2 derivation failed");
   return Buffer.from(ck.argon2(...a) as Uint8Array);
 }
 export function argon2(algorithm: any, parameters: any, cb: any): void {
   const a = argon2Args(algorithm, parameters);
   validateFunction(cb, "callback");
-  later(() => cb(null, Buffer.from(ck.argon2(...a) as Uint8Array)));
+  later(() => {
+    if ((a as any).failed) return cb(nodeError(Error, "ERR_CRYPTO_OPERATION_FAILED", "Argon2 derivation failed"));
+    cb(null, Buffer.from(ck.argon2(...a) as Uint8Array));
+  });
 }
 
 // ECDH (JS11.4e): createECDH over crypto/ecdh, its points in SEC 1's formats (uncompressed, compressed, hybrid).

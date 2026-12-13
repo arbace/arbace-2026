@@ -180,8 +180,12 @@ export const types: any = {
   isBigIntObject: boxed(BigInt), isSymbolObject: boxed(Symbol),
   isWeakRef: brand(WeakRef, "deref"),
   isExternal: (_v: any) => false,
-  isKeyObject: (_v: any) => false,
-  isCryptoKey: (_v: any) => false,
+  // node:crypto, once loaded, names its KeyObject class on the global registry (a KeyObject exists only after that)
+  isKeyObject: (v: any) => {
+    const K = (globalThis as any)[Symbol.for("arbace.keyObjectClass")];
+    return typeof K === "function" && v instanceof K;
+  },
+  isCryptoKey: (v: any) => typeof (globalThis as any).CryptoKey === "function" && v instanceof (globalThis as any).CryptoKey,
 };
 
 // the checks are named functions, as Node's (util.types.isDate.name)
