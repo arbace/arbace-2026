@@ -117,6 +117,13 @@ bunc_caps_check() {
     "$BUNC_CAPS" w="$work" "$work/files.tsv"
 }
 
+# bunc_longest: lines OUT<TAB>PATH[<TAB>...] with the files of the longest caps first (test/js/bun-caps.tsv, else 120 s; ties as
+# they came), so that a file of many minutes (fetch.test.ts) starts with the run and not at its end, its wall the run's tail
+bunc_longest() {
+  awk -F'\t' 'NR == FNR { if ($0 !~ /^#/ && NF > 1) c[$1] = $2; next } { print (($2 in c) ? c[$2] : 120) "\t" $0 }' "$BUNC_CAPS" - |
+    LC_ALL=C sort -s -t$'\t' -k1,1nr | cut -f2-
+}
+
 # bunc_run WORK JOBS: every planned file run, JOBS at a time
 bunc_run() {
   local work=$1 jobs=$2
@@ -124,6 +131,7 @@ bunc_run() {
   export BUNC_EXE BUNC_TREE
   export -f bunc_one
   awk -F'\t' '$2 == "run" { p = $1; id = p; gsub("/", "_", id); print w "/runs/" id "\t" p }' w="$work" "$work/files.tsv" |
+    bunc_longest |
     xargs -d '\n' -P "$jobs" -n 1 bash -c 'IFS=$'"'"'\t'"'"' read -r o p <<< "$1"; bunc_one "$o" "$p"' bunc-one
 }
 

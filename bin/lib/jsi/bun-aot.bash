@@ -182,6 +182,7 @@ bunaot_run() {
   export -f bunc_one
   awk -F'\t' 'NR == FNR { sl[$1] = $2; next } $2 == "run" { p = $1; id = p; gsub("/", "_", id); print w "/runs/" id "\t" p "\t" w "/progs/" sl[p] }' \
     w="$work" "$work/slices/files.tsv" "$work/files.tsv" |
+    bunc_longest |
     xargs -d '\n' -P "$jobs" -n 1 bash -c 'IFS=$'"'"'\t'"'"' read -r o p e <<< "$1"; BUNC_EXE=$e bunc_one "$o" "$p"' bunaot-one
 }
 
