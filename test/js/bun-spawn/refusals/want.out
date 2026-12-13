@@ -12,7 +12,7 @@ node sync ENOENT
 /arbace/bin/bunx sync ENOENT
 cwd outside Error ENOENT ENOENT: no such file or directory, posix_spawn '/etc'
 ipc Error ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not provide Bun.spawn's ipc (parked: JS10.9)
-fd TypeError ERR_BUILTIN_NOT_PROVIDED Arbace's Bun layer does not give a child a descriptor of the parent's (JS10.9: pipes, inherit and ignore)
+fd Error EBADF EBADF: bad file descriptor, posix_spawn '/arbace/bin/bun'
 empty TypeError ERR_INVALID_ARG_TYPE cmd must be an array of strings with at least one element
 timeout RangeError ERR_OUT_OF_RANGE The value of "timeout" is out of range. It must be >= 0 and <= 9007199254740991. Received -1
 bun install: 1 error: Arbace's Bun driver does not provide bun install (JS10.9: bun FILE, bun -e CODE, bun run FILE, bun test FILE)

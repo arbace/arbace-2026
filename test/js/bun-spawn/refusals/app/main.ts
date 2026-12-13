@@ -7,7 +7,7 @@ for (const exe of ["/bin/sh", "sh", "node", "/usr/bin/env", "./main.ts", bun + "
   try { Bun.spawnSync({ cmd: [exe] }); console.log(exe, "ran sync"); } catch (e: any) { console.log(exe, "sync", e.code); }
 }
 for (const [name, f] of [["cwd outside", () => Bun.spawnSync({ cmd: [bun, "-e", "1"], cwd: "/etc" })],
-  ["ipc", () => Bun.spawn({ cmd: [bun, "-e", "1"], ipc() {} })], ["fd", () => Bun.spawn({ cmd: [bun, "-e", "1"], stdout: 1 })],
+  ["ipc", () => Bun.spawn({ cmd: [bun, "-e", "1"], ipc() {} })], ["fd", () => Bun.spawn({ cmd: [bun, "-e", "1"], stdout: 99 })],
   ["empty", () => Bun.spawn([])], ["timeout", () => Bun.spawnSync({ cmd: [bun, "-e", "1"], timeout: -1 })]] as const) {
   try { f(); console.log(name, "did not refuse"); } catch (e: any) { console.log(name, e.name, e.code, e.message); }
 }
