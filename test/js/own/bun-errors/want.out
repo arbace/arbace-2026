@@ -3,7 +3,7 @@ Error: deep
     at outer (/app/main.js:4:30)
     at /app/main.js:6:13
 Error: sub
-    at make (/app/main.js:9:30)
+    at make (/app/main.js:9:26)
     at /app/main.js:10:13
 Error: renamed
     at shown (/app/main.js:12:40)
