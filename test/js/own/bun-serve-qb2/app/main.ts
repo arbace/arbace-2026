@@ -150,6 +150,23 @@ for (const development of [true, false]) {
   origin.close();
 }
 
+// --- a stream's framing is the server's: the stream of a body of bytes goes as its bytes, a program's Content-Length is dropped
+{
+  using server = Bun.serve({
+    port: 0,
+    fetch(req) {
+      const inner = new Response(req.url.endsWith("/empty") ? "" : new Blob(["payload"]), { headers: { "Content-Length": "3" } });
+      if (!req.url.endsWith("/direct")) return new Response(inner.body, inner);
+      const type: any = "direct";
+      return new Response(new ReadableStream({ type, async pull(c: any) { await 1; c.write("whole"); c.close(); } }), { headers: { "Content-Length": "1" } });
+    },
+  });
+  for (const path of ["/blob", "/empty", "/direct"]) {
+    const text = await raw(server.port, get(path));
+    say("framed by the server", path, text.match(/(content-length|transfer-encoding): \w+/gi), JSON.stringify(bodyOf(text)));
+  }
+}
+
 // --- uploads cut short while a tee of their body is the response: no error of the program's to report
 {
   const readAll = async (rs: ReadableStream) => { const r = rs.getReader(); while (!(await r.read()).done); };
