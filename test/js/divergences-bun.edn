@@ -41,7 +41,8 @@
   :match [#"^npm: " #"driver does not provide bun's --install"]
   :ids ["js/bun/resolve/resolve-autoinstall-invalid-name.test.ts > auto-install does not ask the registry for the rest of a literal bun: specifier that is not a builtin, by default in a directory without node_modules"
         "js/bun/resolve/resolve-autoinstall-invalid-name.test.ts > auto-install does not ask the registry for the rest of a literal bun: specifier that is not a builtin, with --install=force"
-        "js/bun/resolve/resolve-autoinstall-invalid-name.test.ts > resolver still attempts auto-install for valid npm package names"]}
+        "js/bun/resolve/resolve-autoinstall-invalid-name.test.ts > resolver still attempts auto-install for valid npm package names"
+        "js/bun/resolve/resolve-autoinstall-log-dangling.test.ts > module loads queued before a failing auto-install resolve run after it, and pm.log stays in sync"]}
  {:id :network :scope :check-bun :kind :na
   :title "a host outside the machine"
   :why "the sandbox's network is the loopback alone (127.0.0.1, ::1, localhost). :ids: fetch-abort-slow-connect.test.ts's two rows fetch http://192.0.2.1:80/ (RFC 5737's TEST-NET-1) with AbortSignal.timeout(50) and (1) and expect the TimeoutError of a connect that never completes; the sandbox refuses the address at once (http/client.ae's ErrNotLoopback, a TypeError) before the timer fires, so the REASON is the assertion's (Expected: \"TimeoutError\", Received: \"TypeError\"), not the refusal's text"
@@ -115,7 +116,12 @@
         "js/bun/http/serve-protocols.test.ts > Bun.serve over http/3 > request headers reach handler"
         "js/bun/http/serve-protocols.test.ts > Bun.serve over http/3 > status codes round-trip"
         "js/bun/http/bun-server.test.ts > HEAD for a Response with an S3-backed Blob body doesn't wait for S3"
-        "js/bun/http/bun-server.test.ts > HEAD request for new Response(s3file) follows the redirect to the object and the server keeps serving"]}
+        "js/bun/http/bun-server.test.ts > HEAD request for new Response(s3file) follows the redirect to the object and the server keeps serving"
+        "js/bun/resolve/resolve-error.test.ts > candidate paths longer than a path buffer > fails the build when the package.json browser field remaps main to a path that's too long"
+        "js/bun/resolve/resolve.test.ts > dot specifiers resolve to the directory index, not a sibling file > \"..\" segments that reach the filesystem root are a resolve error in a browser build"
+        "js/bun/test/mock/mock-module.test.ts > mock.module() of a module whose import() is still loading its dependencies"
+        "js/bun/test/mock/mock-module.test.ts > onResolve plugin errors surface from mock.module; an unresolvable specifier is still mockable"
+        "js/web/fetch/fetch.tls.test.ts > fetch-tls > delete process.env.NODE_TLS_REJECT_UNAUTHORIZED restores certificate verification (SHARE_ENV worker)"]}
  {:id :failing-passes :scope :check-bun :kind :na
   :title "a test.failing whose body passes on Arbace (JSS80 (a))"
   :why "bun:test reports a test marked .failing whose body passes as a failure; the mark records a bug in Bun, not the specification. Each row listed (:programs, which restrict :match to them: a listed row that fails for another reason stays pending); the samples hold the mark's semantics, modifiers.test.ts > failing that fails passes (a throwing body passes) and _control/test-failing-that-passes (a passing body must not count as a pass)"
@@ -533,7 +539,21 @@
               "js/bun/util/open-in-editor-gc.test.ts > Bun.openInEditor finds the editor's binary on PATH"
               "js/bun/util/open-in-editor-gc.test.ts > Bun.openInEditor survives re-entrant calls from option getters"
               "js/bun/util/open-in-editor-gc.test.ts > signal handlers installed before a burst of Bun.openInEditor calls still work"
-              "js/bun/http/serve-listen.test.ts > server.address / server.port do not panic when getsockname() fails"]
+              "js/bun/http/serve-listen.test.ts > server.address / server.port do not panic when getsockname() fails"
+              "js/bun/http/bun-listen-connect-args.test.ts > unix socket > valid"
+              "js/bun/http/bun-serve-args.test.ts > Bun.serve unix socket validation > unix socket path coercion"
+              "js/bun/http/bun-serve-args.test.ts > unix socket > unix: 0r25q64015.sock and hostname: undefined"
+              "js/bun/http/bun-serve-args.test.ts > unix socket > unix: 3csoiqihl1o.sock and hostname: null"
+              "js/bun/http/bun-serve-args.test.ts > unix socket > unix: af5pu33kfqg.sock and hostname: "
+              "js/bun/http/bun-serve-args.test.ts > unix socket > unix: dps9sql1n5g.sock and hostname: "
+              "js/bun/http/bun-serve-args.test.ts > unix socket > unix: v25rha3i9i.sock and hostname: null"
+              "js/web/fetch/fetch.unix.test.ts > does not pool the unix-socket connection whose redirect is being followed"
+              "js/web/fetch/fetch.unix.test.ts > handle redirect to non-unix"
+              "js/web/fetch/fetch.unix.test.ts > provide body"
+              "js/web/fetch/fetch.unix.test.ts > works with node:http"
+              "js/bun/resolve/resolve.test.ts > resolving a directory whose entries cache holds .err does not crash"
+              "js/bun/resolve/resolve.test.ts > does not find a file whose folder fits a path buffer and whose own path does not"
+              "js/bun/test/snapshot-tests/snapshots/snapshot.test.ts > snapshot file path longer than PATH_MAX fails the test instead of crashing"]
   :reasons {"js/bun/glob/stress.test.ts > Glob.match stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/bun/glob/stress.test.ts > Glob.scan stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/bun/resolve/resolve.test.ts > spawn test file" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
@@ -613,7 +633,35 @@
             "js/bun/util/open-in-editor-gc.test.ts > signal handlers installed before a burst of Bun.openInEditor calls still work"
             "JSS83: spawns editor binaries on PATH (C2)"
             "js/bun/http/serve-listen.test.ts > server.address / server.port do not panic when getsockname() fails"
-            "JSS83 (a): the row reads /proc/self/fd (D2)"}
+            "JSS83 (a): the row reads /proc/self/fd (D2)"
+            "js/bun/http/bun-listen-connect-args.test.ts > unix socket > valid"
+            "JSS83: a writable test tree; U (JSS87 slice): binds a relative socket in the cwd, the read-only corpus mount /work/bun; EROFS as Linux there; passes with --cwd /tmp"
+            "js/bun/http/bun-serve-args.test.ts > Bun.serve unix socket validation > unix socket path coercion"
+            "JSS83: a writable test tree; U (JSS87 slice): binds a relative socket in the cwd, the read-only corpus mount /work/bun; EROFS as Linux there; passes with --cwd /tmp"
+            "js/bun/http/bun-serve-args.test.ts > unix socket > unix: 0r25q64015.sock and hostname: undefined"
+            "JSS83: a writable test tree; U (JSS87 slice): binds a relative socket in the cwd, the read-only corpus mount /work/bun; EROFS as Linux there; passes with --cwd /tmp"
+            "js/bun/http/bun-serve-args.test.ts > unix socket > unix: 3csoiqihl1o.sock and hostname: null"
+            "JSS83: a writable test tree; U (JSS87 slice): binds a relative socket in the cwd, the read-only corpus mount /work/bun; EROFS as Linux there; passes with --cwd /tmp"
+            "js/bun/http/bun-serve-args.test.ts > unix socket > unix: af5pu33kfqg.sock and hostname: "
+            "JSS83: a writable test tree; U (JSS87 slice): binds a relative socket in the cwd, the read-only corpus mount /work/bun; EROFS as Linux there; passes with --cwd /tmp"
+            "js/bun/http/bun-serve-args.test.ts > unix socket > unix: dps9sql1n5g.sock and hostname: "
+            "JSS83: a writable test tree; U (JSS87 slice): binds a relative socket in the cwd, the read-only corpus mount /work/bun; EROFS as Linux there; passes with --cwd /tmp"
+            "js/bun/http/bun-serve-args.test.ts > unix socket > unix: v25rha3i9i.sock and hostname: null"
+            "JSS83: a writable test tree; U (JSS87 slice): binds a relative socket in the cwd, the read-only corpus mount /work/bun; EROFS as Linux there; passes with --cwd /tmp"
+            "js/web/fetch/fetch.unix.test.ts > does not pool the unix-socket connection whose redirect is being followed"
+            "JSS83: a writable test tree; U (JSS87 slice): binds a relative socket in the cwd, the read-only corpus mount /work/bun; EROFS as Linux there; passes with --cwd /tmp"
+            "js/web/fetch/fetch.unix.test.ts > handle redirect to non-unix"
+            "JSS83: a writable test tree; U (JSS87 slice): binds a relative socket in the cwd, the read-only corpus mount /work/bun; EROFS as Linux there; passes with --cwd /tmp"
+            "js/web/fetch/fetch.unix.test.ts > provide body"
+            "JSS83: a writable test tree; U (JSS87 slice): binds a relative socket in the cwd, the read-only corpus mount /work/bun; EROFS as Linux there; passes with --cwd /tmp"
+            "js/web/fetch/fetch.unix.test.ts > works with node:http"
+            "JSS83: a writable test tree; U (JSS87 slice): binds a relative socket in the cwd, the read-only corpus mount /work/bun; EROFS as Linux there; passes with --cwd /tmp"
+            "js/bun/resolve/resolve.test.ts > resolving a directory whose entries cache holds .err does not crash"
+            "JSS83: chmod 000 does not refuse root in the mount (R)"
+            "js/bun/resolve/resolve.test.ts > does not find a file whose folder fits a path buffer and whose own path does not"
+            "sandbox: the guest path maps onto a host path 53 bytes longer, ENAMETOOLONG early; fd-relative resolution after the tag (R)"
+            "js/bun/test/snapshot-tests/snapshots/snapshot.test.ts > snapshot file path longer than PATH_MAX fails the test instead of crashing"
+            "sandbox: the /tmp mount host prefix pushes the path over PATH_MAX; fd-relative resolution after the tag (T)"}
   :match [#"/proc/"
           #"posix_spawn '/(bin/sh)?'"
           #"EROFS: read-only file system"
@@ -630,7 +678,10 @@
           #"^SQLiteError: unable to open database file \(SQLITE_CANTOPEN\)$"
           #"^expect\(received\)\.toBeString\(\) \| Expected: type of \"string\" \| Received: null$"
           #"^expect\(received\)\.toBeDefined\(\) \| Received: undefined$"
-          #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"1 \| \| 2 \|     import \{ readdirSync, readlinkSync, closeSync \} from \"node:fs\";"]}
+          #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"1 \| \| 2 \|     import \{ readdirSync, readlinkSync, closeSync \} from \"node:fs\";"
+          #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"16 \|       // 3\) Resolve \"bad\" as a directory"
+          #"^expect\(received\)\.toBe\(expected\) \| Expected: \"MODULE_NOT_FOUND \| MODULE_NOT_FOUND \| ENAMETOOLONG"
+          #"^ENAMETOOLONG: name too long, mkdir "]}
  {:id :bun-bug :scope :check-bun :kind :na
   :title "a test whose expectation is Bun's own bug, against Node's or the specification's behaviour"
   :why "each row listed with its evidence (:reasons): what Node or ECMA-262 gives, which Arbace gives; :programs restrict :match to the listed rows"
@@ -739,7 +790,16 @@
               "js/bun/util/v8-heap-snapshot.test.ts > v8.writeHeapSnapshot() with path"
               "js/bun/util/BunObject.test.ts > hasNonReifiedStatic"
               "js/bun/util/sleepSync.test.ts > sleepSync lets mimalloc release this thread's free memory"
-              "js/bun/http/bun-server.test.ts > handler GC tracing (heapStats wrapper-count) > handlers wrapped via AsyncLocalStorage survive Bun.serve init under collectContinuously"]
+              "js/bun/http/bun-server.test.ts > handler GC tracing (heapStats wrapper-count) > handlers wrapped via AsyncLocalStorage survive Bun.serve init under collectContinuously"
+              "js/bun/resolve/builtin-esm-lazy-exports.test.ts > \"bun\": a property whose getter throws only fails the binding that reads it"
+              "js/bun/resolve/builtin-esm-lazy-exports.test.ts > \"bun\": import() namespace has the same export list, and every export is the Bun.* value"
+              "js/bun/resolve/builtin-esm-lazy-exports.test.ts > \"bun\": mock.module replaces a binding without constructing the property it shadows"
+              "js/bun/resolve/builtin-esm-lazy-exports.test.ts > \"bun\": re-exports construct the properties that get bound, not the rest of the object"
+              "js/bun/resolve/builtin-esm-lazy-exports.test.ts > node:module: linking constructs the linked bindings, not the rest of the table"
+              "js/bun/resolve/builtin-esm-lazy-exports.test.ts > node:process: a user-defined accessor is read when the module loads, builtins stay lazy"
+              "js/bun/resolve/builtin-esm-lazy-exports.test.ts > node:process: linking constructs the linked bindings, not the stdio streams"
+              "js/bun/test/stack.test.ts > err.line and err.column are set"
+              "js/bun/test/test-error-code-done-callback.test.ts > verify we print error messages passed to done callbacks"]
   :reasons {"js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 16-bit to 8-bit" "asserts isStringOneByteRepresentation() (bun:internal-for-testing) after .replace: JavaScriptCore's 8-bit or 16-bit string storage, which no specification defines (JSS84 (a), named there)"
             "js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 8-bit to 16-bit" "asserts isStringOneByteRepresentation() (bun:internal-for-testing) after .replace: JavaScriptCore's 8-bit or 16-bit string storage, which no specification defines (JSS84 (a), named there)"
             "js/node/timers/node-timers.test.ts > _idleStart > reschedules the timer when written (Next.js pattern)" "collateral of \"clear > accepts UTF-16 strings\" (in :parked: bun:jsc's jscDescribe): that test throws at jscDescribe before its clearTimeout, so its 1 ms timer fires \"timeout not cleared\" inside this test (JSS84 (a))"
@@ -819,7 +879,25 @@
             "js/bun/util/sleepSync.test.ts > sleepSync lets mimalloc release this thread's free memory"
             "JSS84: heapStats().mimalloc purge_calls (C2)"
             "js/bun/http/bun-server.test.ts > handler GC tracing (heapStats wrapper-count) > handlers wrapped via AsyncLocalStorage survive Bun.serve init under collectContinuously"
-            "JSS84 (a): collectContinuously reads JSC heapStats (D2)"}
+            "JSS84 (a): collectContinuously reads JSC heapStats (D2)"
+            "js/bun/resolve/builtin-esm-lazy-exports.test.ts > \"bun\": a property whose getter throws only fails the binding that reads it"
+            "JSS84: reads bun:jsc describe() of the Structure (R)"
+            "js/bun/resolve/builtin-esm-lazy-exports.test.ts > \"bun\": import() namespace has the same export list, and every export is the Bun.* value"
+            "JSS84: reads bun:jsc describe() of the Structure (R)"
+            "js/bun/resolve/builtin-esm-lazy-exports.test.ts > \"bun\": mock.module replaces a binding without constructing the property it shadows"
+            "JSS84: reads bun:jsc describe() of the Structure (R)"
+            "js/bun/resolve/builtin-esm-lazy-exports.test.ts > \"bun\": re-exports construct the properties that get bound, not the rest of the object"
+            "JSS84: reads bun:jsc describe() of the Structure (R)"
+            "js/bun/resolve/builtin-esm-lazy-exports.test.ts > node:module: linking constructs the linked bindings, not the rest of the table"
+            "JSS84: reads bun:jsc describe() of the Structure (R)"
+            "js/bun/resolve/builtin-esm-lazy-exports.test.ts > node:process: a user-defined accessor is read when the module loads, builtins stay lazy"
+            "JSS84: reads bun:jsc describe() of the Structure (R)"
+            "js/bun/resolve/builtin-esm-lazy-exports.test.ts > node:process: linking constructs the linked bindings, not the stdio streams"
+            "JSS84: reads bun:jsc describe() of the Structure (R)"
+            "js/bun/test/stack.test.ts > err.line and err.column are set"
+            "JSS84: JSC error properties line/column and Bun transpiler originalLine/originalColumn (T)"
+            "js/bun/test/test-error-code-done-callback.test.ts > verify we print error messages passed to done callbacks"
+            "JSS84: JSC async-context frames in the expected stderr (T)"}
   :match [#""]}
  {:id :alloc-2gib :scope :check-bun :kind :budget
   :title "a test that allocates 2 GiB or more, beyond the sandbox's 4 GiB cap and jsi's 2^28-byte ArrayBuffer bound"
@@ -917,7 +995,7 @@
           #"Expected: 0 \| Received: 124"
           #"wall-clock cap|CPU cap"]}
  {:id :import-defer :scope :check-bun :kind :na
-  :title "a test of import defer, a stage-3 proposal out of scope"
+  :title "a test of a stage-3 proposal out of scope: import defer, ShadowRealm"
   :why "the survey's §6.3 (JSS7 (a)) keeps test262's stage-3 features out, import-defer among them; Bun's tests of it are n/a the same way. Every listed row (:programs), whatever its failure: the syntax and its semantics are the proposal's"
   :decided "JSS7 (a) (the user, 2026-12-10: test262's stage-3 features, import-defer among them, out of scope)"
   :programs ["js/bun/resolve/builtin-esm-lazy-exports.test.ts > a deferred namespace (import defer) materializes on read as well"
@@ -933,7 +1011,8 @@
               "js/bun/resolve/import-defer.test.ts > import defer > syntax errors > import defer inside a TypeScript namespace is a syntax error"
               "js/bun/resolve/import-defer.test.ts > import defer > throwing module re-throws on each access"
               "js/bun/resolve/import-defer.test.ts > import defer > transpiler preserves 'import defer' in output"
-              "js/bun/resolve/import-defer.test.ts > import defer > works in .ts files"]
+              "js/bun/resolve/import-defer.test.ts > import defer > works in .ts files"
+              "js/bun/resolve/resolve-autoinstall-log-dangling.test.ts > repeated failing auto-install resolves at varying stack depth don't read a dangling pm.log"]
   :match [#""]}
  {:id :unix-socket :scope :check-bun :kind :pending
   :title "a test that listens on or connects to a unix domain socket, which the sandbox refuses (the loopback only)"

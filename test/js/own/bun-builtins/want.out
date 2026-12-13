@@ -10,7 +10,7 @@ bun: imported
 bun:sqlite: imported
 bun:test: imported
 ws: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'ws' yet
-undici: ERR_BUILTIN_NOT_PROVIDED: Arbace's Bun layer does not provide the builtin module 'undici' yet
+undici: imported
 bun:nope: ERR_MODULE_NOT_FOUND: Cannot find package 'bun:nope' imported from /app/main.js
 node:nope: ERR_UNKNOWN_BUILTIN_MODULE: No such built-in module: node:nope
 nope-not-installed: ERR_MODULE_NOT_FOUND: Cannot find package 'nope-not-installed' imported from /app/main.js

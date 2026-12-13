@@ -55,23 +55,14 @@ if (host.bun) {
     },
     writable: true, configurable: true,
   });
-  // a file body keeps the Blob it was made of (extractBody and cloneBody are 08-fetch.ts's: wrapped here, the source Blob noted
-  // on the body record), for FileRef's path and the file's size as it is now
-  const extractBodyOf = extractBody;
-  extractBody = function (init: any, keepalive: any = false) {
-    const out = extractBodyOf(init, keepalive);
-    if (out[0] !== null && isBlob(init) && blobOf(init).file) out[0].src = init;
-    return out;
-  };
-  const cloneBodyOf = cloneBody;
-  cloneBody = function (b: any) {
-    const c = cloneBodyOf(b);
-    if (c !== null && b !== null && b.src !== undefined) c.src = b.src;
-    return c;
-  };
   const bodySize = (b: any): number | undefined => {
     if (b === null) return undefined;
-    if (b.src !== undefined) return Number(b.src.size);
+    if (b.src !== undefined) {
+      // a file that is not there has no size to print (Bun prints "Response {")
+      const chk = b.src[$Symbol.for("arbace.bunfile.check")];
+      if (typeof chk === "function" && Reflect.apply(chk, b.src, []) !== null) return null as any;
+      return Number(b.src.size);
+    }
     if (b.stream === null) return b.bytes.length;
     return undefined;
   };
@@ -82,7 +73,8 @@ if (host.bun) {
       if (!r || typeof bunInspect !== "function") return this;
       const body = r.body;
       let size = bodySize(body);
-      if (size === undefined && body !== null) {
+      if (size === null) size = undefined;
+      else if (size === undefined && body !== null) {
         const n = Number(headerListGet(r.headers.list, "content-length"));
         if (Number.isInteger(n) && n >= 0) size = n;
       }
@@ -98,7 +90,12 @@ if (host.bun) {
         "bodyUsed: " + used + (body === null || used ? "" : ","),
       ];
       if (body !== null && !used) {
-        lines.push(body.src !== undefined ? indent(blobText(body.src, "")) : "Blob (" + sizeText(size === undefined ? 0 : size) + ")");
+        // a body over a stream lists the stream while it is pending, and no more once it holds an error (Bun's native stream
+        // behind it: body-mixin-errors.test.ts waits on that); a file's lists the file
+        if (body.src !== undefined) lines.push(indent(blobText(body.src, "")));
+        else if (body.stream !== null) {
+          if (body.stream.state !== "errored") lines.push(indent(bunInspect(body.stream.obj)));
+        } else lines.push("Blob (" + sizeText(size === undefined ? 0 : size) + ")");
       }
       return "Response" + (size === undefined ? "" : " (" + sizeText(size) + ")") + " {\n  " + lines.join("\n  ") + "\n}";
     },

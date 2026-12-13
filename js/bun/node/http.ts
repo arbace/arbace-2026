@@ -830,7 +830,8 @@ export function Agent(this: any, options?: any): any {
 Object.setPrototypeOf(Agent.prototype, (EventEmitter as any).prototype);
 Object.setPrototypeOf(Agent, EventEmitter);
 Agent.prototype.getName = function (this: any, o: any = {}) {
-  return (o.host || "localhost") + ":" + (o.port || "") + ":" + (o.localAddress || "") + (o.family ? ":" + o.family : "");
+  // a unix socket's path keeps its connections apart from the TCP ones of the same host and port (Node's _http_agent.js)
+  return (o.host || "localhost") + ":" + (o.port || "") + ":" + (o.localAddress || "") + (o.family ? ":" + o.family : "") + (o.socketPath ? ":" + o.socketPath : "");
 };
 Agent.prototype.createConnection = function (this: any, o: any, cb?: any) {
   return net.createConnection(o, cb);
@@ -953,7 +954,7 @@ export function ClientRequest(this: any, input: any, options?: any, cb?: any): a
     this._pending.push([b, done]);
     return false;
   };
-  const name = this.agent ? this.agent.getName({ host: this.host, port: this.port }) : "";
+  const name = this.agent ? this.agent.getName({ host: this.host, port: this.port, socketPath: this.socketPath }) : "";
   this._agentName = name;
   nextTick(() => this._connect(options));
 }
