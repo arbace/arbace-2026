@@ -718,3 +718,9 @@ _control/f1-stop-closes own/bun-fetch-framing statement want.out mid-request%20a
 _control/f1-plain-count own/bun-fetch-framing replace app/main.ts "Content-Length":%20"+5" "Content-Length":%20"5"
 _control/f1-file-chunked own/bun-fetch-framing statement want.out file%20body:%20Content-Length:%2020000000000 file%20body:%20Transfer-Encoding:%20chunked
 _check/f1-self own/bun-fetch-framing self
+# JS11.4 QD (own/bun-fetch-collect): a fetched Response nothing references is collectable while its body streams (the fetch's
+# resolving functions dropped once it settles). A Response kept by the sample is not collected, and the statement's
+# collected line judged against "false" must fail.
+_control/collect-kept-response own/bun-fetch-collect replace app/main.ts kept%20=%20res.body!; kept%20=%20res.body!;(globalThis%20as%20any).k%20=%20res;
+_control/collect-statement own/bun-fetch-collect statement want.out body%20untouched,%20collected:%20true body%20untouched,%20collected:%20false
+_check/collect-self own/bun-fetch-collect self
