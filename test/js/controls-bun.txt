@@ -795,3 +795,8 @@ _control/qc-csi-any-byte own/bun-tls-names layer-replace node/tls.ts /^[A-Za-z0-
 _control/qc-checkhost-span-any own/bun-tls-names layer-replace internal/x509.ts /^[A-Za-z0-9-]*$/).test(span) /^/).test(span)
 _control/qc-nul-accepted own/bun-tls-names statement want.out nul%20"exact.test\u0000"%20"serverName"%20must%20not%20contain%20null%20bytes nul%20"exact.test\u0000"%20ok
 _check/qc-self own/bun-tls-names self
+# JS11.4 QA round 2 (own/bun-sigpipe): SIGPIPE ignored as Bun's driver ignores it, a write to a reader that left EPIPE.
+# sigpipe-default, the driver's --fault sigpipe-default (passed to the child): the default disposition kept, the child is ended by
+# SIGPIPE at its first write after the reader left: must fail
+_control/sigpipe-default own/bun-sigpipe fault sigpipe-default
+_check/sigpipe-self own/bun-sigpipe self
