@@ -26,12 +26,8 @@ Connection: close\r\n
 Date: <now>\r\n
 Transfer-Encoding: chunked\r\n
 \r\n
-5\r\n
-xxxxx\r\n
-a\r\n
-xxxxxxxxxx\r\n
-f\r\n
-xxxxxxxxxxxxxxx\r\n
+1e\r\n
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n
 0\r\n
 \r\n
 

@@ -1,0 +1,22 @@
+direct write, close: content-length: 10
+direct async write, microtask, close: content-length: 4
+direct close without writing: content-length: 0
+direct flush midway: chunked
+direct a write of 256 bytes: chunked
+direct write, task, write, close: chunked
+direct pull throws: ""
+close(0): body hello world
+close(""): body hello world
+close(error): failed source failed
+end() parked: true pending 1 then content-length: 8388608 8388608
+cancel reason: AbortError The connection was closed. | signal: AbortError The connection was closed.
+requestIP in the handler: 127.0.0.1
+requestIP after the response: null
+chunks: ["one\ntwo\n","three\n"]
+joined Content-Length: 0
+the target of the server's URL and /p: /p
+graceful stop: resolved early false then true all bytes true
+Bun.listen: anonymous | arbace-sample
+upgradeTLS tls: anonymous | arbace-sample
+upgradeTLS secureContext: anonymous | arbace-sample
+tls.Server over a Duplex: anonymous | arbace-sample
