@@ -42,10 +42,11 @@
   :decided "doc/js/SPEC.md §17.3 (Bun's own ruling: n/a); JSS72 (c) (the user, 2026-12-12: Bun's skip conditions and expectations.txt honoured)"
   :match [#"^bun: (skip|todo)" #"^expectations\.txt: "]}
  {:id :bun-flaky :scope :check-bun :kind :na
-  :title "a failing test of a file test/flaky-tests.txt lists"
-  :why "Bun's own list of files that fail in its CI and pass on a retry; the list's reason first in REASON"
-  :decided "doc/js/SPEC.md §17.3; JSS72 (c) (the user, 2026-12-12: flaky-tests.txt a class); JSS91 (a) (the user, 2026-12-13: Bun's flaky list honoured as its expectations.txt is, each row listed)"
-  :match [#"^bun-flaky: "]}
+  :title "a test of a file test/flaky-tests.txt lists whose result really varies here, held to its presence alone"
+  :why "Bun's own list of files that fail in its CI and pass on a retry; a row is named here with a passing and a failing run measured (:seconds), any other failure of such a file has its own class"
+  :decided "doc/js/SPEC.md §17.3; JSS72 (c) (the user, 2026-12-12: flaky-tests.txt a class); JSS91 (a) (the user, 2026-12-13: Bun's flaky list honoured as its expectations.txt is, each row listed); JSS98 (a) (the user, 2026-12-13: only rows that vary here, listed by id with both runs)"
+  :unstable true
+  :ids []}
  {:id :npm :scope :check-bun :kind :na
   :title "a test or file that needs an npm package of test/package.json, or bun's package installer"
   :why "test/package.json's packages are not in the tree and nothing is fetched (no node_modules, no --install); by :ids the rows of bun's auto-install, which asks the registry for a missing package (resolve-autoinstall-invalid-name.test.ts, slice C2 of 2026-12-13): bun's package installer"
@@ -82,7 +83,19 @@
           #"^TypeError: Bun\.S3Client is not a constructor"
           #"No such built-in module: node:quic"
           #"Expected: \"\" \| Received: \"[^\"]*TypeError: Bun\.serve: HTTP/3 is not provided \(QUIC and HTTP/3 are out of reach"]
-  :ids ["js/bun/util/inspect.test.js > (load)"
+  :ids ["js/bun/http/bun-serve-file.test.ts > sendfile does not overtake a buffered response header tail"
+        "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > BunFile.write() on a directory is reported as an unhandled rejection"
+        "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > a TypedArray written to a directory is reported as an unhandled rejection"
+        "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > a TypedArray written to a read-only file descriptor is reported as an unhandled rejection"
+        "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > a handled rejection is not reported"
+        "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > a string written to a directory is reported as an unhandled rejection"
+        "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > a string written to a read-only file descriptor is reported as an unhandled rejection"
+        "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > an S3 write of an empty Blob with invalid options is reported as an unhandled rejection"
+        "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > an S3 write with invalid options is reported as an unhandled rejection"
+        "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > an empty Blob written to a directory is reported as an unhandled rejection"
+        "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > the returned promise is the one passed to 'unhandledRejection'"
+        "js/bun/util/filesink.test.ts > a Bun.spawn stdin pipe that closes before script reads proc.stdin does not use the freed sink"
+        "js/bun/util/inspect.test.js > (load)"
         "js/node/timers/node-timers.test.ts > should defer microtasks when an exception is thrown in an immediate"
         "js/node/timers/node-timers.test.ts > timers expose util.promisify.custom as a lazy accessor without loading node:util first"
         "js/web/fetch/fetch-http3-cold-post.test.ts > large first request on a cold connection does not strand the TLS Finished"
@@ -136,7 +149,31 @@
         "js/bun/test/mock/mock-module.test.ts > onResolve plugin errors surface from mock.module; an unresolvable specifier is still mockable"
         "js/web/fetch/fetch.tls.test.ts > fetch-tls > delete process.env.NODE_TLS_REJECT_UNAUTHORIZED restores certificate verification (SHARE_ENV worker)"
         "js/web/encoding/text-decoder.test.js > decodes a stable snapshot of a Uint8Array over a SharedArrayBuffer while another thread writes to it"
-        "js/web/timers/timer-heap-race.test.ts > timer heap survives cross-thread Atomics.waitAsync timeout cancellation"]}
+        "js/web/timers/timer-heap-race.test.ts > timer heap survives cross-thread Atomics.waitAsync timeout cancellation"]
+  :reasons {"js/bun/http/bun-serve-file.test.ts > sendfile does not overtake a buffered response header tail"
+            "its client programs dlopen libc through bun:ffi (recv(2) with a blocking read), parked by the survey's §10.2 (JSS98 (a)'s narrowing, 2026-12-13; failed in every run)"
+            "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > BunFile.write() on a directory is reported as an unhandled rejection"
+            "the child program names Bun.S3Client in its first lines (bun-write.test.js:1716), parked by the survey's §10.2, its sole reason: the same programs without that line answer as the row asks (JSS98 (a)'s narrowing, 2026-12-13)"
+            "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > a TypedArray written to a directory is reported as an unhandled rejection"
+            "the child program names Bun.S3Client in its first lines (bun-write.test.js:1716), parked by the survey's §10.2, its sole reason: the same programs without that line answer as the row asks (JSS98 (a)'s narrowing, 2026-12-13)"
+            "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > a TypedArray written to a read-only file descriptor is reported as an unhandled rejection"
+            "the child program names Bun.S3Client in its first lines (bun-write.test.js:1716), parked by the survey's §10.2, its sole reason: the same programs without that line answer as the row asks (JSS98 (a)'s narrowing, 2026-12-13)"
+            "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > a handled rejection is not reported"
+            "the child program names Bun.S3Client in its first lines (bun-write.test.js:1716), parked by the survey's §10.2, its sole reason: the same programs without that line answer as the row asks (JSS98 (a)'s narrowing, 2026-12-13)"
+            "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > a string written to a directory is reported as an unhandled rejection"
+            "the child program names Bun.S3Client in its first lines (bun-write.test.js:1716), parked by the survey's §10.2, its sole reason: the same programs without that line answer as the row asks (JSS98 (a)'s narrowing, 2026-12-13)"
+            "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > a string written to a read-only file descriptor is reported as an unhandled rejection"
+            "the child program names Bun.S3Client in its first lines (bun-write.test.js:1716), parked by the survey's §10.2, its sole reason: the same programs without that line answer as the row asks (JSS98 (a)'s narrowing, 2026-12-13)"
+            "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > an S3 write of an empty Blob with invalid options is reported as an unhandled rejection"
+            "the child program names Bun.S3Client in its first lines (bun-write.test.js:1716), parked by the survey's §10.2, and is what the row writes to (JSS98 (a)'s narrowing, 2026-12-13)"
+            "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > an S3 write with invalid options is reported as an unhandled rejection"
+            "the child program names Bun.S3Client in its first lines (bun-write.test.js:1716), parked by the survey's §10.2, and is what the row writes to (JSS98 (a)'s narrowing, 2026-12-13)"
+            "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > an empty Blob written to a directory is reported as an unhandled rejection"
+            "the child program names Bun.S3Client in its first lines (bun-write.test.js:1716), parked by the survey's §10.2, its sole reason: the same programs without that line answer as the row asks (JSS98 (a)'s narrowing, 2026-12-13)"
+            "js/bun/io/bun-write.test.js > Bun.write early rejections are tracked > the returned promise is the one passed to 'unhandledRejection'"
+            "the child program names Bun.S3Client in its first lines (bun-write.test.js:1716), parked by the survey's §10.2, its sole reason: the same programs without that line answer as the row asks (JSS98 (a)'s narrowing, 2026-12-13)"
+            "js/bun/util/filesink.test.ts > a Bun.spawn stdin pipe that closes before script reads proc.stdin does not use the freed sink"
+            "the child program requires bun:internal-for-testing (subprocessInternals.closeStdinWriter), parked by the survey's §10.2 (JSS98 (a)'s narrowing, 2026-12-13; failed in every run)"}}
  {:id :failing-passes :scope :check-bun :kind :na
   :title "a test.failing whose body passes on Arbace (JSS80 (a))"
   :why "bun:test reports a test marked .failing whose body passes as a failure; the mark records a bug in Bun, not the specification. Each row listed (:programs, which restrict :match to them: a listed row that fails for another reason stays pending); the samples hold the mark's semantics, modifiers.test.ts > failing that fails passes (a throwing body passes) and _control/test-failing-that-passes (a passing body must not count as a pass)"
@@ -572,7 +609,16 @@
               "js/bun/resolve/resolve.test.ts > does not find a file whose folder fits a path buffer and whose own path does not"
               "js/bun/test/snapshot-tests/snapshots/snapshot.test.ts > snapshot file path longer than PATH_MAX fails the test instead of crashing"
               "js/node/fs/fs.test.ts > realpath reports ENAMETOOLONG when cwd plus the path exceeds the system path limit"]
-  :reasons {"js/bun/glob/stress.test.ts > Glob.match stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
+  :ids ["js/bun/util/filesink.test.ts > start() on an open writer > a TTY writer still writes synchronously after start({ path }) fails in epoll_ctl"
+        "js/bun/util/filesink.test.ts > start() on an open writer > a TTY writer still writes synchronously after start({ path }) fails in open"
+        "js/bun/util/filesink.test.ts > start() on an open writer > start({ path }) moves a writer from a TTY to a regular file"]
+  :reasons {"js/bun/util/filesink.test.ts > start() on an open writer > a TTY writer still writes synchronously after start({ path }) fails in epoll_ctl"
+            "JSS83: opens /dev/ptmx by path; the sandbox's /dev has null, zero, urandom, fd and full alone (JSS83, JSS99 (a)'s list; JSS98 (a)'s narrowing, 2026-12-13; failed in every run)"
+            "js/bun/util/filesink.test.ts > start() on an open writer > a TTY writer still writes synchronously after start({ path }) fails in open"
+            "JSS83: opens /dev/ptmx by path; the sandbox's /dev has null, zero, urandom, fd and full alone (JSS83, JSS99 (a)'s list; JSS98 (a)'s narrowing, 2026-12-13; failed in every run)"
+            "js/bun/util/filesink.test.ts > start() on an open writer > start({ path }) moves a writer from a TTY to a regular file"
+            "JSS83: opens /dev/ptmx by path; the sandbox's /dev has null, zero, urandom, fd and full alone (JSS83, JSS99 (a)'s list; JSS98 (a)'s narrowing, 2026-12-13; failed in every run)"
+            "js/bun/glob/stress.test.ts > Glob.match stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/bun/glob/stress.test.ts > Glob.scan stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/bun/resolve/resolve.test.ts > spawn test file" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/bun/sqlite/sqlite.test.js > binding values > db.prepare() whose binding throws leaves no statement that keeps the file open after close()" "lists /proc/self/fd to count open descriptors: the sandbox has no /proc (JSS83 (a))"
