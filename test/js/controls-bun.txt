@@ -718,3 +718,9 @@ _control/f1-stop-closes own/bun-fetch-framing statement want.out mid-request%20a
 _control/f1-plain-count own/bun-fetch-framing replace app/main.ts "Content-Length":%20"+5" "Content-Length":%20"5"
 _control/f1-file-chunked own/bun-fetch-framing statement want.out file%20body:%20Content-Length:%2020000000000 file%20body:%20Transfer-Encoding:%20chunked
 _check/f1-self own/bun-fetch-framing self
+# JS11.4 DESC (test/js/own/bun-describe-throw): a describe whose callback throws is an error between tests (printed, counted, the
+# exit status 1, its scope's tests never run); the sample with the throw swallowed (a describe that no longer throws) must fail.
+_control/describe-throw-swallowed own/bun-describe-throw replace app/fx/throws.test.js throw%20new%20Error("##%20the%20outer%20one%20##"); void%200;
+_check/describe-throw-self own/bun-describe-throw self
+# JS11.4 DESC (test/js/bun-apps/tests/describethrow.test.ts): a describe that throws is a failing row; swallowed, the row is not there: must fail.
+_control/test-describe-throw-swallowed	replace-text	describethrow.test.ts	throw new Error("describe boom");	void 0;	describethrow.test.ts > (unhandled error between tests)
