@@ -1,9 +1,9 @@
 // bun:internal-for-testing (doc/js/SPEC.md §17.2, JS11.4): the hooks Bun's own tests reach its internals by, as far as a
 // runtime of Arbace's kind has them: the string and byte-search kernels (highway_strings.cpp's, in script), escapeRegExp, the
 // syntax highlighter the error printer colors source with, xxHash3's hook, hasNonReifiedStatic, bun:sqlite's column name
-// transform (JS11.4l), and the harness's two facts (no ASAN build, a release build). The hooks that read a native
-// allocator's or a socket library's counters have no counterpart here and refuse by name when called. Arbace's own, from the
-// tests' statements.
+// transform (JS11.4l), decodeURIComponentSIMD, lowercaseHeaderNameSIMD and the synthetic allocation limit (JS11.4p), and the
+// harness's two facts (no ASAN build, a release build). The hooks that read a native allocator's or a socket library's
+// counters have no counterpart here and refuse by name when called. Arbace's own, from the tests' statements.
 import { highlightJavaScript, highlightJavaScriptRedacted } from "arbace:layer/bun/highlight";
 import un from "arbace:native/util";
 import sq from "arbace:native/sqlite";

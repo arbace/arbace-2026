@@ -430,7 +430,10 @@ function extractBody(init: any, keepalive = false): [any, string | null] {
   if (typeof init === "string") return [bodyFromBytes(utf8Encode(init.toWellFormed())), textPlainType];
   if (isBlob(init)) {
     const b = blobOf(init);
-    return [bodyFromBytes(b.bytes), b.type === "" ? null : b.type];
+    // a host's file-backed Blob (Bun.file) marks the body as a file's (a server's static route makes it no ETag)
+    const body = bodyFromBytes(b.bytes);
+    if (b.file) body.file = true;
+    return [body, b.type === "" ? null : b.type];
   }
   if (isBufferSource(init)) return [bodyFromBytes(bytesCopy(init)), null];
   if (isObject(init) && formDataSlot.has(init)) {
@@ -477,7 +480,11 @@ function consumeBody(b: any, what: string): any {
 
 function cloneBody(b: any): any {
   if (b === null) return null;
-  if (b.stream === null) return bodyFromBytes(b.bytes);
+  if (b.stream === null) {
+    const c = bodyFromBytes(b.bytes);
+    if (b.file) c.file = true;
+    return c;
+  }
   const [s1, s2] = readableStreamTee(b.stream, true);
   b.stream = s1;
   return bodyFromStream(s2);
@@ -844,7 +851,9 @@ function initializeResponse(r: any, init: any, body: [any, string | null] | null
   r.statusText = statusText;
   if (init.headers !== undefined) fillHeaders(r.headers, init.headers);
   if (body !== null) {
-    if (nullBodyStatus.includes(status)) throw new $TypeError("Response with null body status cannot have body");
+    // Bun takes a body with a null body status (204, 205, 304), which its server never writes (serve.test.ts's "does not write
+    // body bytes for null body statuses"); the standard refuses it
+    if (nullBodyStatus.includes(status) && !bunSpelling) throw new $TypeError("Response with null body status cannot have body");
     r.body = body[0];
     if (body[1] !== null && headerListGet(r.headers.list, "content-type") === null) r.headers.list.push(["content-type", body[1]]);
   }
@@ -1185,7 +1194,7 @@ const fetchSeam = {
     const b = r.body;
     const used = bodyUsed(b);
     if (b !== null && b.stream === null && !used) b.used = true;
-    return { status: r.status, statusText: r.statusText, headers: r.headers.list.map((x: any) => x.slice()), body: b === null ? null : b.stream === null ? b.bytes : b.stream.obj, used };
+    return { status: r.status, statusText: r.statusText, headers: r.headers.list.map((x: any) => x.slice()), body: b === null ? null : b.stream === null ? b.bytes : b.stream.obj, used, file: b !== null && !!b.file };
   },
   // a stream a destination takes whole (Bun's direct ReadableStream: its pull called once, directWhole); any other unchanged
   direct(stream: any) {
