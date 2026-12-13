@@ -12,6 +12,10 @@ const ResponseC = web.get("Response");
 const blobStreamBytes = web.get("$blobStreamBytes");
 const wholeNow = (s: any): Uint8Array | undefined => (typeof blobStreamBytes === "function" ? blobStreamBytes(s) : undefined);
 
+// a direct stream's pull() is called once by these consumers, the stream ending when its promise resolves (the WHATWG layer's
+// directWhole): through a plain reader an async pull() that never closes would be called again for ever
+const directWhole = web.get("$directWhole");
+
 const encoder = new TextEncoder();
 
 // bytesOf: a chunk's bytes (a string as UTF-8, a view's own range, a buffer whole); undefined for anything else
@@ -148,6 +152,7 @@ function needStream(s: any): void {
 export async function readableStreamToArray(stream: any): Promise<any[]> {
   needStream(stream);
   const reader = stream.getReader();
+  if (typeof directWhole === "function") directWhole(stream);
   const out: any[] = [];
   try {
     for (;;) {

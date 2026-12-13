@@ -912,3 +912,7 @@ _check/net-unread-self own/bun-net-unread self
 # (the fault hot-keeps-modules) runs nothing again, and the sample stops itself: must fail.
 _control/hot-keeps-modules own/bun-hot fault hot-keeps-modules
 _check/hot-self own/bun-hot self
+# JS11.4 (test/js/own/bun-streams-whole: Bun.readableStreamTo* takes a direct stream by one pull()): read as a reader reads it (the
+# fault direct-whole-off), pull() is called until the source closes by itself: must fail.
+_control/streams-whole-off own/bun-streams-whole fault direct-whole-off
+_check/streams-whole-self own/bun-streams-whole self

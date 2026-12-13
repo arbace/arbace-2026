@@ -927,6 +927,19 @@ function setUpDirectStream(s: any, src: any, hwm: number, sinkHwm: number) {
       throw e;
     }
   };
+  // the pull() of a stream taken whole settled: the end as if pull() had called close() last (Bun's docs/runtime/streams.mdx),
+  // the source's close() hook run, and what it throws an error of the pull
+  d.settled = () => {
+    d.inPull = true;
+    try {
+      closeHook();
+    } catch {
+      return; // the hook's error failed the stream
+    } finally {
+      d.inPull = false;
+    }
+    finish(false, undefined);
+  };
   const ctl = {
     write(this: any, chunk: any) {
       // a host's native sink (directSink's: Bun's HTTPResponseSink) checks its receiver, and refuses a write once it closed
@@ -1117,6 +1130,13 @@ exported("$directSink", (o: any, name: string, out: any = undefined) => {
   return detach;
 });
 
+// $directWhole (the Bun host's seam): an unread direct stream taken whole by Bun.readableStreamTo*, whose reader then finds what
+// the one pull() wrote; the deliberate fault direct-whole-off reads it as a reader does, a pull() for each read
+exported("$directWhole", (o: any) => {
+  const s = isObject(o) ? rsSlot.get(o) : undefined;
+  if (s !== undefined && !faults.has("direct-whole-off")) directWhole(s);
+});
+
 // directWhole: a direct stream (its record) taken whole by a destination: its pull called once (see above); other streams
 // unchanged
 function directWhole(s: any) {
@@ -1139,7 +1159,7 @@ function directWhole(s: any) {
     d.pullP = p;
     upon(p, () => {
       d.pullP = null;
-      d.finish(false, undefined);
+      d.settled();
     }, (e: any) => {
       d.pullP = null;
       d.finish(true, e);
