@@ -80,7 +80,7 @@ bunc_plan() {
 BUNC_CAPS=$root/test/js/bun-caps.tsv; export BUNC_CAPS
 
 # bunc_one OUT PATH [OPTION...]: one test file (PATH under test/) run as `bun test` by the driver, from Bun's tree mounted read-only
-# at /bun (the working directory, as Bun's runner runs from the repository's root), /tmp and the home, /home/bun (os.homedir()'s, JS10.14), fresh read-write directories; OUT/{report,
+# at $BUN_TREE_AT (bun.bash's /work/bun: the working directory, as Bun's runner runs from the repository's root), /tmp and the home, /home/bun (os.homedir()'s, JS10.14), fresh read-write directories; OUT/{report,
 # out,err,status,time,cap}; OPTION...: driver options more (a control's). The wall and CPU caps are 120 s, or PATH's line of
 # test/js/bun-caps.tsv (OUT/cap the one used), the outer timeout 10 s more
 bunc_one() {
@@ -89,7 +89,7 @@ bunc_one() {
   c=$(awk -F'\t' -v p="$p" '!/^#/ && $1 == p { c = $2 } END { print (c ? c : 120) }' "${BUNC_CAPS:-/dev/null}")
   echo "$c" > "$o/cap"
   ( ulimit -v 4194304; cd "$o" && GOMAXPROCS=1 exec /usr/bin/time -f '%e %M' -o "$o/time" timeout -k 5 $((c + 10)) "$BUNC_EXE" test \
-      --mount "/bun=$BUNC_TREE:ro" --mount /tmp=:tmp --mount /home/bun=:tmp --cwd /bun --wall "$c" --cpu "$c" --child-wall 60 --child-cpu 60 "$@" \
+      --mount "$BUN_TREE_AT=$BUNC_TREE:ro" --mount /tmp=:tmp --mount /home/bun=:tmp --cwd "$BUN_TREE_AT" --wall "$c" --cpu "$c" --child-wall 60 --child-cpu 60 "$@" \
       --report "$o/report" "test/$p" ) > "$o/out" 2> "$o/err" < /dev/null || st=$?
   echo "$st" > "$o/status"
   [ -f "$o/report" ] || : > "$o/report"
@@ -148,7 +148,7 @@ bunc_controls() {
         f=$cp/${a#"$d"/}
         [ -f "$f" ] && F=${b//%20/ } T=${c//%20/ } perl -0pi -e 's/\Q$ENV{F}\E/$ENV{T}/ or die "no match\n"' "$f" \
           || { printf '%s\t%s\t%s\tBROKEN: %s not found in %s\n' "$cid" "$subj" "$mode" "$b" "$a" >> "$work/controls.tsv"; continue; }
-        bunc_one "$o" "$subj" --mount "/bun/test/$d=$cp:ro"
+        bunc_one "$o" "$subj" --mount "$BUN_TREE_AT/test/$d=$cp:ro"
         printf '%s\t%s\t%s\t%s\n' "$cid" "$subj" "$mode" "$o" >> "$work/controls.tsv" ;;
       options)
         bunc_one "$o" "$subj" $a $b $c
@@ -160,7 +160,7 @@ bunc_controls() {
         case $subj in
           *.test.*|*_test.*|*.spec.*|*_spec.*) bunc_one "$o" "$subj" ;;
           *) mkdir -p "$o"; ( ulimit -v 4194304; cd "$o" && GOMAXPROCS=1 exec timeout -k 5 130 "$BUNC_EXE" run \
-               --mount "/bun=$BUNC_TREE:ro" --mount /tmp=:tmp --cwd /bun --wall 120 --cpu 120 "test/$subj" ) \
+               --mount "$BUN_TREE_AT=$BUNC_TREE:ro" --mount /tmp=:tmp --cwd "$BUN_TREE_AT" --wall 120 --cpu 120 "test/$subj" ) \
                > "$o/out" 2> "$o/err" < /dev/null && echo 0 > "$o/status" || echo $? > "$o/status"; : > "$o/report" ;;
         esac
         printf '%s\t%s\t%s\t%s\n' "$cid" "$subj" "$mode" "$o" >> "$work/controls.tsv" ;;

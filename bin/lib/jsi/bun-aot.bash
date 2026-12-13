@@ -65,9 +65,11 @@ bunaot_module() {
 }
 
 # bunaot_main_go SLICE: a slice's program: the units known at build marked so, the shared package and the slice's units, then
-# the driver's command
+# the driver's command (with the driver's //go:debug rsa1024min=0, go/arbace/jsi/bun/godebug.ae: a package main's directive
+# is the program's alone)
 bunaot_main_go() {
   printf '%s\n' "// An AOT program of Bun's tests (bin/lib/jsi/bun-aot.bash, doc/js/SPEC.md §17.2's JS11.2): the Bun driver with slice $1's units." \
+    "//go:debug rsa1024min=0" \
     "package main" "" "import (" "	\"arbace/aotbun\"" "	\"arbace/js/bun\"" "	\"arbace/js/whatwg\"" "" \
     "	_ \"arbace/p/bun-shared/units\"" "	_ \"arbace/p/bun-$1/units\"" ")" "" \
     "func main() {" "	bun.AOTKnownFiles = true" "	whatwg.AOTKnown = true" "	aotbun.Main()" "}"
@@ -79,7 +81,7 @@ bunaot_phase() { printf '%s\t%s\n' "$1" "$(( $(date -u +%s) - $2 ))" >> "$work/t
 # build; reused while its key holds
 bunaot_trace() {
   local work=$1 jobs=$2 tr=$1/trace key
-  key=$( { bun_key; echo "$BUNC_TREE"; cat "$work/files.tsv"; grep -h '^_[a-z]*/corpus-' "$root/test/js/controls-bun.txt"; } | sha256sum | cut -c1-64)
+  key=$( { bun_key; echo "$BUNC_TREE"; echo "$BUN_TREE_AT"; cat "$work/files.tsv"; grep -h '^_[a-z]*/corpus-' "$root/test/js/controls-bun.txt"; } | sha256sum | cut -c1-64)
   if [ -z "$retrace" ] && [ -f "$tr/done" ] && [ "$(cat "$tr/key" 2>/dev/null)" = "$key" ]; then
     echo "jsi bun check --aot: the trace at its key reused ($tr)"; return 0
   fi
