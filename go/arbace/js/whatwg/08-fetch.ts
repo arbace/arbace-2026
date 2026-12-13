@@ -513,7 +513,7 @@ function extractBody(init: any, keepalive = false): [any, string | null] {
   if (isObject(init) && rsSlot.has(init)) {
     const s = rsSlot.get(init);
     if (keepalive) throw new $TypeError(bunSpelling ? "keepalive" : "A keepalive request cannot have a ReadableStream body");
-    if (s.disturbed || isReadableStreamLocked(s)) throw new $TypeError("The ReadableStream body is disturbed or locked");
+    if (s.disturbed || isReadableStreamLocked(s)) throw new $TypeError(bunSpelling ? "Body object should not be disturbed or locked" : "The ReadableStream body is disturbed or locked");
     const sb = bodyFromStream(s);
     // a stream a Blob made (Blob.stream(), a Bun.file's) keeps that Blob behind it: its type is the body's
     const srcBlob = streamSources.get(init);

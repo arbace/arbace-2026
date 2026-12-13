@@ -334,6 +334,8 @@ function onEvent(sock: any, kind: string, a: any, b: any): void {
     }
     case "end":
       sock.push(null);
+      // as Node's onStreamRead does: a socket nobody reads, with nothing buffered, ends at once (and closes)
+      sock.read(0);
       break;
     case "error":
       sock.connecting = false;

@@ -1,0 +1,242 @@
+(in-ns 'go.arbace.js.bun.http) ^{:go/comments [[11 1 "// The idle timeout of a request in flight (JS11.4 QB2): Bun's idleTimeout closes a connection on which nothing was read or"] [12 1 "// written for so long, whatever the request waits for: a handler that does not answer, a stream that gives nothing, a client"] [13 1 "// that stopped reading its response. The program hears of it as of a client's hang-up (OnGone), then the connection is"] [14 1 "// closed, so it holds no memory and no descriptor."] [16 1 "// errSevered is a read of a body whose connection the server closed."] [19 1 "// IdleOff is the controls' fault idle-inflight-off: a request in flight is never idle, as before JS11.4 QB2."] [22 1 "// activity is when a connection last read or wrote bytes (Unix nanoseconds), and whether a write waits for the client now."] [36 1 "// writePiece is how many bytes of a response go to the connection in one write: a slow client's progress is seen a piece at"] [37 1 "// a time, so that its connection is not taken for an idle one while it reads."] [40 1 "// put writes b to the connection (the caller holds wlock), each piece the connection took counted as activity."] [58 1 "// SetTimeout sets the idle time of this request's connection from now on (Bun's server.timeout; 0: none)."] [78 1 "// turnGrace is how long the program's loop may take to give a turn before the wait counts as the program's work, not as the"] [79 1 "// connection's idleness."] [82 1 "// watchIdle returns a channel closed once the exchange's connection was idle for its idle time; stop ends the watch. A"] [83 1 "// program busy running (its loop gives no turn, Server.Turn) is not idle: its time is not counted, as a timer of Bun's loop"] [84 1 "// does not fire while JavaScript runs."] [114 4 "// a write the client does not take may hold the loop itself: no turn is asked for then"] [138 1 "// cut ends the streaming body of a request whose connection the server closes: its pump stops holding bytes, and a read of it"] [139 1 "// fails (never an end: the body is not whole)."] [151 1 "// answered: the exchange's response is written and its connection only waits for the rest of a body nobody reads: it is idle"] [152 1 "// for a graceful stop (Bun's: the response completed), which closes it; false when the server stops already and the client"] [153 1 "// sends no more."] [169 1 "// LocalClient reports whether a request came from this machine and asks for it by a local name: its peer's address a"] [170 1 "// loopback one and its Host a name of the loopback (localhost, 127.0.0.0/8, [::1], with any port). Both are asked for: the"] [171 1 "// Host alone is the client's word, and the address alone would answer a page of another site whose name was made to resolve"] [172 1 "// to the loopback (DNS rebinding)."] [180 1 "// LocalHost reports whether a Host field's value names the loopback."] [204 1 "// portSuffix: \"\" or a colon and decimal digits."] [220 1 "// Unix reports whether the request came over a unix socket."] [226 1 "// Writing reports whether the response's writer still has bytes the connection has not taken."] [233 1 "// OnWritten calls f (from the writer's goroutine, or at once) when an ended response is wholly written, or its connection failed."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[52 15] [102 30] [115 28] [191 35]]} (go/file "idle.go" :imports [
+
+
+    ^{:go/apos {1 [4 2]} :go/pos {:lparen [3 8] :rparen [9 1] :tok-pos [3 1]}} [io "io"]
+    ^{:go/apos {1 [5 2]}} [net "net"]
+    ^{:go/apos {1 [6 2]}} [strings "strings"]
+    ^{:go/apos {1 [7 2]}} [atomic "sync/atomic"]
+    ^{:go/apos {1 [8 2]}} [time "time"]])
+
+
+;; The idle timeout of a request in flight (JS11.4 QB2): Bun's idleTimeout closes a connection on which nothing was read or
+;; written for so long, whatever the request waits for: a handler that does not answer, a stream that gives nothing, a client
+;; that stopped reading its response. The program hears of it as of a client's hang-up (OnGone), then the connection is
+;; closed, so it holds no memory and no descriptor.
+
+
+^{:go/pos {:doc [16 1] :tok-pos [17 1]}} (go/var ^{:doc "errSevered is a read of a body whose connection the server closed.\n" :go/pos {:name-pos [17 5]}} errSevered ^{:go/pos {:dot [17 20] :name-pos [17 21] :x-pos [17 18]}} io/ErrUnexpectedEOF)
+
+
+^{:go/pos {:doc [19 1] :tok-pos [20 1]}} (go/var ^{:tag ^{:go/pos {:name-pos [20 13]}} bool :doc "IdleOff is the controls' fault idle-inflight-off: a request in flight is never idle, as before JS11.4 QB2.\n" :go/pos {:name-pos [20 5]}} IdleOff)
+
+
+^{:go/pos {:doc [22 1] :tok-pos [23 1]}} (go/type ^{:go/pos {:name-pos [23 6]}} activity "activity is when a connection last read or wrote bytes (Unix nanoseconds), and whether a write waits for the client now.\n" ^{:go/pos {:lbrace [23 22] :rbrace [26 1] :struct [23 15]}} (struct
+    ^{:tag ^{:go/pos {:dot [24 16] :name-pos [24 17] :x-pos [24 10]}} atomic/Int64 :go/pos {:name-pos [24 2]}} at
+    ^{:tag ^{:go/pos {:dot [25 16] :name-pos [25 17] :x-pos [25 10]}} atomic/Int32 :go/pos {:name-pos [25 2]}} writing))
+
+
+^{:go/pos {:func [28 1] :lbrace [28 28] :rbrace [30 1]}} (go/method ^{:go/pos {:name-pos [28 20]}} touch ^{:go/pos {:closing [28 26] :opening [28 25] :recv-closing [28 18] :recv-opening [28 6]}} [^{:tag ^{:go/pos {:star [28 9]}} (* ^{:go/pos {:name-pos [28 10]}} activity) :go/pos {:name-pos [28 7]}} a]
+  ^{:go/pos {:dot [29 6] :lparen [29 12] :name-pos [29 7] :rparen [29 34]}} (.Store ^{:go/pos {:dot [29 3] :name-pos [29 4]}} (.-at ^{:go/pos {:name-pos [29 2]}} a) ^{:go/pos {:dot [29 23] :lparen [29 32] :name-pos [29 24] :rparen [29 33]}} (.UnixNano ^{:go/pos {:lparen [29 21] :rparen [29 22]}} (^{:go/pos {:dot [29 17] :name-pos [29 18] :x-pos [29 13]}} time/Now))))
+
+
+^{:go/pos {:func [32 1] :lbrace [32 42] :rbrace [34 1] :return [33 2]}} (go/method ^{:go/pos {:name-pos [32 20]}} since ^{:tag ^{:go/pos {:dot [32 32] :name-pos [32 33] :x-pos [32 28]}} time/Duration :go/pos {:closing [32 26] :opening [32 25] :recv-closing [32 18] :recv-opening [32 6]}} [^{:tag ^{:go/pos {:star [32 9]}} (* ^{:go/pos {:name-pos [32 10]}} activity) :go/pos {:name-pos [32 7]}} a]
+  ^{:go/pos {:lparen [33 22] :rparen [33 58]}} (conv ^{:go/pos {:dot [33 13] :name-pos [33 14] :x-pos [33 9]}} time/Duration ^{:go/pos {:op-pos [33 45]}} (- ^{:go/pos {:dot [33 33] :lparen [33 42] :name-pos [33 34] :rparen [33 43]}} (.UnixNano ^{:go/pos {:lparen [33 31] :rparen [33 32]}} (^{:go/pos {:dot [33 27] :name-pos [33 28] :x-pos [33 23]}} time/Now)) ^{:go/pos {:dot [33 51] :lparen [33 56] :name-pos [33 52] :rparen [33 57]}} (.Load ^{:go/pos {:dot [33 48] :name-pos [33 49]}} (.-at ^{:go/pos {:name-pos [33 47]}} a)))))
+
+
+
+
+^{:go/pos {:doc [36 1] :tok-pos [38 1]}} (go/const ^{:val 32768 :doc "writePiece is how many bytes of a response go to the connection in one write: a slow client's progress is seen a piece at\na time, so that its connection is not taken for an idle one while it reads.\n" :go/pos {:name-pos [38 7]}} writePiece ^{:go/apos {1 [38 20] 2 [38 26]} :go/pos {:op-pos [38 23]}} (<< 32 10))
+
+
+^{:go/pos {:doc [40 1] :func [41 1] :lbrace [41 43] :rbrace [56 1]}} (go/method ^{:go/pos {:name-pos [41 23]}} put "put writes b to the connection (the caller holds wlock), each piece the connection took counted as activity.\n" ^{:tag ^{:go/pos {:name-pos [41 37]}} error :go/pos {:closing [41 35] :opening [41 26] :recv-closing [41 21] :recv-opening [41 6]}} [^{:tag ^{:go/pos {:star [41 10]}} (* ^{:go/pos {:name-pos [41 11]}} serverConn) :go/pos {:name-pos [41 7]}} sc ^{:tag ^{:go/pos {:lbrack [41 29]}} (slice ^{:go/pos {:name-pos [41 31]}} byte) :go/pos {:name-pos [41 27]}} b]
+  ^{:go/apos {2 [42 21]} :go/pos {:dot [42 16] :lparen [42 20] :name-pos [42 17] :rparen [42 22]}} (.Add ^{:go/pos {:dot [42 8] :name-pos [42 9]}} (.-writing ^{:go/pos {:dot [42 4] :name-pos [42 5]}} (.-act ^{:go/pos {:name-pos [42 2]}} sc)) 1)
+  ^{:go/pos {:defer [43 2]}} (defer ^{:go/apos {2 [43 27]} :go/pos {:dot [43 22] :lparen [43 26] :name-pos [43 23] :rparen [43 29]}} (.Add ^{:go/pos {:dot [43 14] :name-pos [43 15]}} (.-writing ^{:go/pos {:dot [43 10] :name-pos [43 11]}} (.-act ^{:go/pos {:name-pos [43 8]}} sc)) -1))
+  ^{:go/pos {:for [44 2] :lbrace [44 6] :rbrace [55 2]}} (while true
+    (let [^{:go/pos {:tok-pos [45 10]}} (values ^{:go/pos {:name-pos [45 3]}} n ^{:go/pos {:name-pos [45 6]}} err) ^{:go/pos {:dot [45 17] :lparen [45 23] :name-pos [45 18] :rparen [45 51]}} (.Write ^{:go/pos {:dot [45 15] :name-pos [45 16]}} (.-c ^{:go/pos {:name-pos [45 13]}} sc) ^{:go/pos {:lbrack [45 25] :rbrack [45 50]}} (subslice ^{:go/pos {:name-pos [45 24]}} b _ ^{:go/pos {:lparen [45 30] :rparen [45 49]}} (^{:go/pos {:name-pos [45 27]}} min ^{:go/pos {:lparen [45 34] :rparen [45 36]}} (^{:go/pos {:name-pos [45 31]}} len ^{:go/pos {:name-pos [45 35]}} b) ^{:go/pos {:name-pos [45 39]}} writePiece)))]
+      ^{:go/pos {:if [46 3] :lbrace [46 12] :rbrace [48 3]}} (when ^{:go/apos {2 [46 10]} :go/pos {:op-pos [46 8]}} (> ^{:go/pos {:name-pos [46 6]}} n 0)
+        ^{:go/pos {:dot [47 10] :lparen [47 16] :name-pos [47 11] :rparen [47 17]}} (.touch ^{:go/pos {:dot [47 6] :name-pos [47 7]}} (.-act ^{:go/pos {:name-pos [47 4]}} sc)))
+
+      ^{:go/pos {:if [49 3] :lbrace [49 17] :rbrace [51 3]}} (when ^{:go/apos {2 [49 13]} :go/pos {:op-pos [49 10]}} (!= ^{:go/pos {:name-pos [49 6]}} err nil)
+        ^{:go/pos {:return [50 4]}} (return ^{:go/pos {:name-pos [50 11]}} err))
+
+      ^{:go/pos {:if [52 3] :lbrace [52 29] :rbrace [54 3]}} (when [^{:go/pos {:tok-pos [52 8]}} (set! ^{:go/pos {:name-pos [52 6]}} b ^{:go/pos {:lbrack [52 11] :rbrack [52 14]}} (subslice ^{:go/pos {:name-pos [52 10]}} b ^{:go/pos {:name-pos [52 12]}} n))] ^{:go/apos {2 [52 27]} :go/pos {:op-pos [52 24]}} (== ^{:go/pos {:lparen [52 20] :rparen [52 22]}} (^{:go/pos {:name-pos [52 17]}} len ^{:go/pos {:name-pos [52 21]}} b) 0)
+        ^{:go/apos {1 [53 11]} :go/pos {:return [53 4]}} (return nil)))))
+
+
+
+
+
+^{:go/pos {:doc [58 1] :func [59 1] :lbrace [59 48] :rbrace [67 1]}} (go/method ^{:go/pos {:name-pos [59 20]}} SetTimeout "SetTimeout sets the idle time of this request's connection from now on (Bun's server.timeout; 0: none).\n" ^{:go/pos {:closing [59 46] :opening [59 30] :recv-closing [59 18] :recv-opening [59 6]}} [^{:tag ^{:go/pos {:star [59 9]}} (* ^{:go/pos {:name-pos [59 10]}} Exchange) :go/pos {:name-pos [59 7]}} x ^{:tag ^{:go/pos {:dot [59 37] :name-pos [59 38] :x-pos [59 33]}} time/Duration :go/pos {:name-pos [59 31]}} d]
+  ^{:go/pos {:dot [60 7] :lparen [60 12] :name-pos [60 8] :rparen [60 13]}} (.Lock ^{:go/pos {:dot [60 3] :name-pos [60 4]}} (.-tmu ^{:go/pos {:name-pos [60 2]}} x))
+  ^{:go/pos {:tok-pos [61 12]}} (set! ^{:go/pos {:dot [61 3] :name-pos [61 4]}} (.-Timeout ^{:go/pos {:name-pos [61 2]}} x) ^{:go/pos {:name-pos [61 14]}} d)
+  ^{:go/pos {:dot [62 7] :lparen [62 14] :name-pos [62 8] :rparen [62 15]}} (.Unlock ^{:go/pos {:dot [62 3] :name-pos [62 4]}} (.-tmu ^{:go/pos {:name-pos [62 2]}} x))
+  ^{:go/pos {:lbrace [63 9] :rbrace [66 2] :select [63 2]}} (select
+    ^{:go/pos {:case [64 2] :colon [64 27]}} (case ^{:go/pos {:arrow [64 14]}} (>! ^{:go/pos {:dot [64 8] :name-pos [64 9]}} (.-poke ^{:go/pos {:name-pos [64 7]}} x) ^{:go/pos {:lbrace [64 25] :rbrace [64 26]}} (lit ^{:go/pos {:lbrace [64 23] :rbrace [64 24] :struct [64 17]}} (struct))))
+    ^{:go/pos {:case [65 2] :colon [65 9]}} (default)))
+
+
+
+^{:go/pos {:func [69 1] :lbrace [69 45] :rbrace [76 1] :return [75 2]}} (go/method ^{:go/pos {:name-pos [69 20]}} idleTime ^{:tag ^{:go/pos {:dot [69 35] :name-pos [69 36] :x-pos [69 31]}} time/Duration :go/pos {:closing [69 29] :opening [69 28] :recv-closing [69 18] :recv-opening [69 6]}} [^{:tag ^{:go/pos {:star [69 9]}} (* ^{:go/pos {:name-pos [69 10]}} Exchange) :go/pos {:name-pos [69 7]}} x]
+  ^{:go/pos {:dot [70 7] :lparen [70 12] :name-pos [70 8] :rparen [70 13]}} (.Lock ^{:go/pos {:dot [70 3] :name-pos [70 4]}} (.-tmu ^{:go/pos {:name-pos [70 2]}} x))
+  ^{:go/pos {:defer [71 2]}} (defer ^{:go/pos {:dot [71 13] :lparen [71 20] :name-pos [71 14] :rparen [71 21]}} (.Unlock ^{:go/pos {:dot [71 9] :name-pos [71 10]}} (.-tmu ^{:go/pos {:name-pos [71 8]}} x)))
+  ^{:go/pos {:if [72 2] :lbrace [72 20] :rbrace [74 2]}} (when ^{:go/apos {2 [72 18]} :go/pos {:op-pos [72 15]}} (>= ^{:go/pos {:dot [72 6] :name-pos [72 7]}} (.-Timeout ^{:go/pos {:name-pos [72 5]}} x) 0)
+    ^{:go/pos {:return [73 3]}} (return ^{:go/pos {:dot [73 11] :name-pos [73 12]}} (.-Timeout ^{:go/pos {:name-pos [73 10]}} x)))
+
+  ^{:go/pos {:dot [75 17] :name-pos [75 18]}} (.-Idle ^{:go/pos {:dot [75 13] :name-pos [75 14]}} (.-srv ^{:go/pos {:dot [75 10] :name-pos [75 11]}} (.-sc ^{:go/pos {:name-pos [75 9]}} x))))
+
+
+
+
+^{:go/pos {:doc [78 1] :tok-pos [80 1]}} (go/const ^{:val 100000000 :doc "turnGrace is how long the program's loop may take to give a turn before the wait counts as the program's work, not as the\nconnection's idleness.\n" :go/pos {:name-pos [80 7]}} turnGrace ^{:go/apos {1 [80 19]} :go/pos {:op-pos [80 23]}} (* 100 ^{:go/pos {:dot [80 29] :name-pos [80 30] :x-pos [80 25]}} time/Millisecond))
+
+
+
+
+^{:go/pos {:doc [82 1] :func [85 1] :lbrace [85 68] :rbrace [136 1] :return [135 2]}} (go/method ^{:go/pos {:name-pos [85 20]}} watchIdle "watchIdle returns a channel closed once the exchange's connection was idle for its idle time; stop ends the watch. A\nprogram busy running (its loop gives no turn, Server.Turn) is not idle: its time is not counted, as a timer of Bun's loop\ndoes not fire while JavaScript runs.\n" ^{:tag ^{:go/pos {:arrow [85 52] :begin [85 52]}} (chan :recv ^{:go/pos {:lbrace [85 65] :rbrace [85 66] :struct [85 59]}} (struct)) :go/pos {:closing [85 50] :opening [85 29] :recv-closing [85 18] :recv-opening [85 6]}} [^{:tag ^{:go/pos {:star [85 9]}} (* ^{:go/pos {:name-pos [85 10]}} Exchange) :go/pos {:name-pos [85 7]}} x ^{:tag ^{:go/pos {:arrow [85 35] :begin [85 35]}} (chan :recv ^{:go/pos {:lbrace [85 48] :rbrace [85 49] :struct [85 42]}} (struct)) :go/pos {:name-pos [85 30]}} stop]
+  ^{:go/pos {:if [86 2] :lbrace [86 13] :rbrace [88 2]}} (when ^{:go/pos {:name-pos [86 5]}} IdleOff
+    ^{:go/apos {1 [87 10]} :go/pos {:return [87 3]}} (return nil))
+
+  (let [^{:go/pos {:name-pos [89 2] :tok-pos [89 6]}} out ^{:go/pos {:lparen [89 13] :rparen [89 27]}} (^{:go/pos {:name-pos [89 9]}} make ^{:go/pos {:begin [89 14]}} (chan ^{:go/pos {:lbrace [89 25] :rbrace [89 26] :struct [89 19]}} (struct)))
+      ^{:go/pos {:name-pos [90 2] :tok-pos [90 6]}} act ^{:go/pos {:op-pos [90 9]}} (addr ^{:go/pos {:dot [90 14] :name-pos [90 15]}} (.-act ^{:go/pos {:dot [90 11] :name-pos [90 12]}} (.-sc ^{:go/pos {:name-pos [90 10]}} x)))]
+    ^{:go/pos {:go [91 2]}} (go ^{:go/pos {:lparen [134 3] :rparen [134 4]}} (^{:go/pos {:func [91 5] :lbrace [91 12] :rbrace [134 2]}} (fn ^{:go/pos {:closing [91 10] :opening [91 9]}} []
+          ^{:go/pos {:for [92 3] :lbrace [92 7] :rbrace [133 3]}} (while true
+            (let [^{:go/pos {:name-pos [93 4] :tok-pos [93 6]}} d ^{:go/pos {:dot [93 10] :lparen [93 19] :name-pos [93 11] :rparen [93 20]}} (.idleTime ^{:go/pos {:name-pos [93 9]}} x)]
+              ^{:go/pos {:if [94 4] :lbrace [94 14] :rbrace [101 4]}} (when ^{:go/apos {2 [94 12]} :go/pos {:op-pos [94 9]}} (<= ^{:go/pos {:name-pos [94 7]}} d 0)
+                ^{:go/pos {:lbrace [95 12] :rbrace [99 5] :select [95 5]}} (select
+                  ^{:go/pos {:case [96 5] :colon [96 16]}} (case ^{:go/pos {:op-pos [96 10]}} (<! ^{:go/pos {:name-pos [96 12]}} stop)
+                    ^{:go/pos {:return [97 6]}} (return))
+                  ^{:go/pos {:case [98 5] :colon [98 18]}} (case ^{:go/pos {:op-pos [98 10]}} (<! ^{:go/pos {:dot [98 13] :name-pos [98 14]}} (.-poke ^{:go/pos {:name-pos [98 12]}} x))))
+
+                ^{:go/pos {:tok-pos [100 5]}} (continue))
+
+              ^{:go/pos {:if [102 4] :lbrace [102 41] :rbrace [113 4]}} (when [^{:go/pos {:name-pos [102 7] :tok-pos [102 12]}} left ^{:go/pos {:op-pos [102 17]}} (- ^{:go/pos {:name-pos [102 15]}} d ^{:go/pos {:dot [102 22] :lparen [102 28] :name-pos [102 23] :rparen [102 29]}} (.since ^{:go/pos {:name-pos [102 19]}} act))] ^{:go/apos {2 [102 39]} :go/pos {:op-pos [102 37]}} (> ^{:go/pos {:name-pos [102 32]}} left 0)
+                (let [^{:go/pos {:name-pos [103 5] :tok-pos [103 7]}} t ^{:go/pos {:lparen [103 23] :rparen [103 28]}} (^{:go/pos {:dot [103 14] :name-pos [103 15] :x-pos [103 10]}} time/NewTimer ^{:go/pos {:name-pos [103 24]}} left)]
+                  ^{:go/pos {:lbrace [104 12] :rbrace [111 5] :select [104 5]}} (select
+                    ^{:go/pos {:case [105 5] :colon [105 16]}} (case ^{:go/pos {:op-pos [105 10]}} (<! ^{:go/pos {:name-pos [105 12]}} stop)
+                      ^{:go/pos {:dot [106 7] :lparen [106 12] :name-pos [106 8] :rparen [106 13]}} (.Stop ^{:go/pos {:name-pos [106 6]}} t)
+                      ^{:go/pos {:return [107 6]}} (return))
+                    ^{:go/pos {:case [108 5] :colon [108 18]}} (case ^{:go/pos {:op-pos [108 10]}} (<! ^{:go/pos {:dot [108 13] :name-pos [108 14]}} (.-poke ^{:go/pos {:name-pos [108 12]}} x))
+                      ^{:go/pos {:dot [109 7] :lparen [109 12] :name-pos [109 8] :rparen [109 13]}} (.Stop ^{:go/pos {:name-pos [109 6]}} t))
+                    ^{:go/pos {:case [110 5] :colon [110 15]}} (case ^{:go/pos {:op-pos [110 10]}} (<! ^{:go/pos {:dot [110 13] :name-pos [110 14]}} (.-C ^{:go/pos {:name-pos [110 12]}} t))))
+
+                  ^{:go/pos {:tok-pos [112 5]}} (continue)))
+
+              ;; a write the client does not take may hold the loop itself: no turn is asked for then
+              ^{:go/pos {:if [115 4] :lbrace [115 69] :rbrace [130 4]}} (when [^{:go/pos {:name-pos [115 7] :tok-pos [115 12]}} turn ^{:go/pos {:dot [115 23] :name-pos [115 24]}} (.-Turn ^{:go/pos {:dot [115 19] :name-pos [115 20]}} (.-srv ^{:go/pos {:dot [115 16] :name-pos [115 17]}} (.-sc ^{:go/pos {:name-pos [115 15]}} x)))] ^{:go/pos {:op-pos [115 42]}} (and ^{:go/apos {2 [115 38]} :go/pos {:op-pos [115 35]}} (!= ^{:go/pos {:name-pos [115 30]}} turn nil) ^{:go/apos {2 [115 67]} :go/pos {:op-pos [115 64]}} (== ^{:go/pos {:dot [115 56] :lparen [115 61] :name-pos [115 57] :rparen [115 62]}} (.Load ^{:go/pos {:dot [115 48] :name-pos [115 49]}} (.-writing ^{:go/pos {:name-pos [115 45]}} act)) 0))
+                (let [^{:go/pos {:name-pos [116 5] :tok-pos [116 11]}} asked ^{:go/pos {:lparen [116 22] :rparen [116 23]}} (^{:go/pos {:dot [116 18] :name-pos [116 19] :x-pos [116 14]}} time/Now)
+                    ^{:go/pos {:name-pos [117 5] :tok-pos [117 11]}} given ^{:go/pos {:lparen [117 18] :rparen [117 32]}} (^{:go/pos {:name-pos [117 14]}} make ^{:go/pos {:begin [117 19]}} (chan ^{:go/pos {:lbrace [117 30] :rbrace [117 31] :struct [117 24]}} (struct)))]
+                  ^{:go/pos {:lparen [118 9] :rparen [118 33]}} (^{:go/pos {:name-pos [118 5]}} turn ^{:go/pos {:func [118 10] :lbrace [118 17] :rbrace [118 32]}} (fn ^{:go/pos {:closing [118 15] :opening [118 14]}} [] ^{:go/pos {:lparen [118 24] :rparen [118 30]}} (^{:go/pos {:name-pos [118 19]}} close ^{:go/pos {:name-pos [118 25]}} given)))
+                  ^{:go/pos {:lbrace [119 12] :rbrace [123 5] :select [119 5]}} (select
+                    ^{:go/pos {:case [120 5] :colon [120 16]}} (case ^{:go/pos {:op-pos [120 10]}} (<! ^{:go/pos {:name-pos [120 12]}} stop)
+                      ^{:go/pos {:return [121 6]}} (return))
+                    ^{:go/pos {:case [122 5] :colon [122 17]}} (case ^{:go/pos {:op-pos [122 10]}} (<! ^{:go/pos {:name-pos [122 12]}} given)))
+
+                  ^{:go/pos {:if [124 5] :lbrace [124 38] :rbrace [126 5]}} (when ^{:go/pos {:op-pos [124 26]}} (> ^{:go/pos {:lparen [124 18] :rparen [124 24]}} (^{:go/pos {:dot [124 12] :name-pos [124 13] :x-pos [124 8]}} time/Since ^{:go/pos {:name-pos [124 19]}} asked) ^{:go/pos {:name-pos [124 28]}} turnGrace)
+                    ^{:go/pos {:dot [125 9] :lparen [125 15] :name-pos [125 10] :rparen [125 16]}} (.touch ^{:go/pos {:name-pos [125 6]}} act))
+
+                  ^{:go/pos {:if [127 5] :lbrace [127 56] :rbrace [129 5]}} (when ^{:go/pos {:op-pos [127 35]}} (or ^{:go/pos {:op-pos [127 20]}} (< ^{:go/pos {:dot [127 11] :lparen [127 17] :name-pos [127 12] :rparen [127 18]}} (.since ^{:go/pos {:name-pos [127 8]}} act) ^{:go/pos {:dot [127 23] :lparen [127 32] :name-pos [127 24] :rparen [127 33]}} (.idleTime ^{:go/pos {:name-pos [127 22]}} x)) ^{:go/apos {2 [127 54]} :go/pos {:op-pos [127 51]}} (<= ^{:go/pos {:dot [127 39] :lparen [127 48] :name-pos [127 40] :rparen [127 49]}} (.idleTime ^{:go/pos {:name-pos [127 38]}} x) 0))
+                    ^{:go/pos {:tok-pos [128 6]}} (continue))))
+
+
+              ^{:go/pos {:lparen [131 9] :rparen [131 13]}} (^{:go/pos {:name-pos [131 4]}} close ^{:go/pos {:name-pos [131 10]}} out)
+              ^{:go/pos {:return [132 4]}} (return))))))
+
+
+    ^{:go/pos {:name-pos [135 9]}} out))
+
+
+
+
+^{:go/pos {:doc [138 1] :func [140 1] :lbrace [140 26] :rbrace [149 1]}} (go/method ^{:go/pos {:name-pos [140 20]}} cut "cut ends the streaming body of a request whose connection the server closes: its pump stops holding bytes, and a read of it\nfails (never an end: the body is not whole).\n" ^{:go/pos {:closing [140 24] :opening [140 23] :recv-closing [140 18] :recv-opening [140 6]}} [^{:tag ^{:go/pos {:star [140 9]}} (* ^{:go/pos {:name-pos [140 10]}} Exchange) :go/pos {:name-pos [140 7]}} x]
+  ^{:go/pos {:if [141 2] :lbrace [141 22] :rbrace [143 2]}} (when ^{:go/apos {2 [141 18]} :go/pos {:op-pos [141 15]}} (== ^{:go/pos {:dot [141 6] :name-pos [141 7]}} (.-bodyEnd ^{:go/pos {:name-pos [141 5]}} x) nil)
+    ^{:go/pos {:return [142 3]}} (return))
+
+  ^{:go/pos {:dot [144 10] :lparen [144 15] :name-pos [144 11] :rparen [144 16]}} (.Lock ^{:go/pos {:dot [144 3] :name-pos [144 4]}} (.-bodyMu ^{:go/pos {:name-pos [144 2]}} x))
+  ^{:go/pos {:tok-pos [145 26]}} (set! (values ^{:go/pos {:dot [145 3] :name-pos [145 4]}} (.-discarding ^{:go/pos {:name-pos [145 2]}} x) ^{:go/pos {:dot [145 17] :name-pos [145 18]}} (.-severed ^{:go/pos {:name-pos [145 16]}} x)) ^{:go/apos {1 [145 28] 2 [145 34]}} (values true true))
+  ^{:go/pos {:tok-pos [146 20]}} (set! (values ^{:go/pos {:dot [146 3] :name-pos [146 4]}} (.-queue ^{:go/pos {:name-pos [146 2]}} x) ^{:go/pos {:dot [146 12] :name-pos [146 13]}} (.-queued ^{:go/pos {:name-pos [146 11]}} x)) ^{:go/apos {1 [146 22] 2 [146 27]}} (values nil 0))
+  ^{:go/pos {:dot [147 12] :lparen [147 22] :name-pos [147 13] :rparen [147 23]}} (.Broadcast ^{:go/pos {:dot [147 3] :name-pos [147 4]}} (.-bodyCond ^{:go/pos {:name-pos [147 2]}} x))
+  ^{:go/pos {:dot [148 10] :lparen [148 17] :name-pos [148 11] :rparen [148 18]}} (.Unlock ^{:go/pos {:dot [148 3] :name-pos [148 4]}} (.-bodyMu ^{:go/pos {:name-pos [148 2]}} x)))
+
+
+
+
+
+^{:go/pos {:doc [151 1] :func [154 1] :lbrace [154 36] :rbrace [167 1] :return [166 2]}} (go/method ^{:go/pos {:name-pos [154 20]}} answered "answered: the exchange's response is written and its connection only waits for the rest of a body nobody reads: it is idle\nfor a graceful stop (Bun's: the response completed), which closes it; false when the server stops already and the client\nsends no more.\n" ^{:tag ^{:go/pos {:name-pos [154 31]}} bool :go/pos {:closing [154 29] :opening [154 28] :recv-closing [154 18] :recv-opening [154 6]}} [^{:tag ^{:go/pos {:star [154 9]}} (* ^{:go/pos {:name-pos [154 10]}} Exchange) :go/pos {:name-pos [154 7]}} x]
+  (let [^{:go/pos {:name-pos [155 2] :tok-pos [155 5]}} sc ^{:go/pos {:dot [155 9] :name-pos [155 10]}} (.-sc ^{:go/pos {:name-pos [155 8]}} x)]
+    ^{:go/pos {:if [156 2] :lbrace [156 22] :rbrace [158 2]}} (when ^{:go/apos {2 [156 18]} :go/pos {:op-pos [156 15]}} (== ^{:go/pos {:dot [156 6] :name-pos [156 7]}} (.-bodyEnd ^{:go/pos {:name-pos [156 5]}} x) nil)
+      ^{:go/apos {1 [157 10]} :go/pos {:return [157 3]}} (return true))
+
+    ^{:go/pos {:dot [159 7] :lparen [159 12] :name-pos [159 8] :rparen [159 13]}} (.Lock ^{:go/pos {:dot [159 4] :name-pos [159 5]}} (.-mu ^{:go/pos {:name-pos [159 2]}} sc))
+    ^{:go/apos {2 [160 12]} :go/pos {:tok-pos [160 10]}} (set! ^{:go/pos {:dot [160 4] :name-pos [160 5]}} (.-busy ^{:go/pos {:name-pos [160 2]}} sc) false)
+    ^{:go/apos {2 [161 13]} :go/pos {:tok-pos [161 11]}} (set! ^{:go/pos {:dot [161 4] :name-pos [161 5]}} (.-fresh ^{:go/pos {:name-pos [161 2]}} sc) false)
+    ^{:go/pos {:dot [162 7] :lparen [162 14] :name-pos [162 8] :rparen [162 15]}} (.Unlock ^{:go/pos {:dot [162 4] :name-pos [162 5]}} (.-mu ^{:go/pos {:name-pos [162 2]}} sc))
+    ^{:go/pos {:dot [163 11] :lparen [163 16] :name-pos [163 12] :rparen [163 17]}} (.Lock ^{:go/pos {:dot [163 8] :name-pos [163 9]}} (.-mu ^{:go/pos {:dot [163 4] :name-pos [163 5]}} (.-srv ^{:go/pos {:name-pos [163 2]}} sc)))
+    (let [^{:go/pos {:name-pos [164 2] :tok-pos [164 11]}} stopping ^{:go/pos {:dot [164 20] :name-pos [164 21]}} (.-stopping ^{:go/pos {:dot [164 16] :name-pos [164 17]}} (.-srv ^{:go/pos {:name-pos [164 14]}} sc))]
+      ^{:go/pos {:dot [165 11] :lparen [165 18] :name-pos [165 12] :rparen [165 19]}} (.Unlock ^{:go/pos {:dot [165 8] :name-pos [165 9]}} (.-mu ^{:go/pos {:dot [165 4] :name-pos [165 5]}} (.-srv ^{:go/pos {:name-pos [165 2]}} sc)))
+      ^{:go/ops [[166 19] [166 40]] :go/pos {:op-pos [166 40]}} (or ^{:go/pos {:op-pos [166 9]}} (not ^{:go/pos {:name-pos [166 10]}} stopping) ^{:go/pos {:dot [166 28] :name-pos [166 29]}} (.-KeepOnStop ^{:go/pos {:dot [166 24] :name-pos [166 25]}} (.-srv ^{:go/pos {:name-pos [166 22]}} sc)) ^{:go/pos {:dot [166 45] :lparen [166 51] :name-pos [166 46] :rparen [166 52]}} (.begun ^{:go/pos {:name-pos [166 43]}} sc)))))
+
+
+
+
+
+
+^{:go/pos {:doc [169 1] :func [173 1] :lbrace [173 52] :rbrace [178 1] :return [177 2]}} (go/func ^{:go/pos {:name-pos [173 6]}} LocalClient "LocalClient reports whether a request came from this machine and asks for it by a local name: its peer's address a\nloopback one and its Host a name of the loopback (localhost, 127.0.0.0/8, [::1], with any port). Both are asked for: the\nHost alone is the client's word, and the address alone would answer a page of another site whose name was made to resolve\nto the loopback (DNS rebinding).\n" ^{:tag ^{:go/pos {:name-pos [173 47]}} bool :go/pos {:closing [173 45] :opening [173 17]}} [^{:tag ^{:go/pos {:dot [173 26] :name-pos [173 27] :x-pos [173 23]}} net/IP :go/pos {:name-pos [173 18]}} peer ^{:tag ^{:go/pos {:lbrack [173 37]}} (slice ^{:go/pos {:name-pos [173 39]}} string) :go/pos {:name-pos [173 31]}} hosts]
+  ^{:go/pos {:if [174 2] :lbrace [174 58] :rbrace [176 2]}} (when ^{:go/ops [[174 17] [174 39]] :go/pos {:op-pos [174 39]}} (or ^{:go/apos {2 [174 13]} :go/pos {:op-pos [174 10]}} (== ^{:go/pos {:name-pos [174 5]}} peer nil) ^{:go/pos {:op-pos [174 20]}} (not ^{:go/pos {:dot [174 25] :lparen [174 36] :name-pos [174 26] :rparen [174 37]}} (.IsLoopback ^{:go/pos {:name-pos [174 21]}} peer)) ^{:go/apos {2 [174 56]} :go/pos {:op-pos [174 53]}} (!= ^{:go/pos {:lparen [174 45] :rparen [174 51]}} (^{:go/pos {:name-pos [174 42]}} len ^{:go/pos {:name-pos [174 46]}} hosts) 1))
+    ^{:go/apos {1 [175 10]} :go/pos {:return [175 3]}} (return false))
+
+  ^{:go/pos {:lparen [177 18] :rparen [177 27]}} (^{:go/pos {:name-pos [177 9]}} LocalHost ^{:go/apos {2 [177 25]} :go/pos {:lbrack [177 24] :rbrack [177 26]}} (aget ^{:go/pos {:name-pos [177 19]}} hosts 0)))
+
+
+
+^{:go/pos {:doc [180 1] :func [181 1] :lbrace [181 31] :rbrace [202 1] :return [201 2]}} (go/func ^{:go/pos {:name-pos [181 6]}} LocalHost "LocalHost reports whether a Host field's value names the loopback.\n" ^{:tag ^{:go/pos {:name-pos [181 26]}} bool :go/pos {:closing [181 24] :opening [181 15]}} [^{:tag ^{:go/pos {:name-pos [181 18]}} string :go/pos {:name-pos [181 16]}} v]
+  (let [^{:go/pos {:name-pos [182 2] :tok-pos [182 4]}} h ^{:go/pos {:lparen [182 24] :rparen [182 26]}} (^{:go/pos {:dot [182 14] :name-pos [182 15] :x-pos [182 7]}} strings/TrimSpace ^{:go/pos {:name-pos [182 25]}} v)]
+    ^{:go/pos {:if [183 2] :lbrace [183 31] :rbrace [190 2]}} (when ^{:go/apos {2 [183 26]} :go/pos {:lparen [183 22] :rparen [183 29]}} (^{:go/pos {:dot [183 12] :name-pos [183 13] :x-pos [183 5]}} strings/HasPrefix ^{:go/pos {:name-pos [183 23]}} h "[")
+      (let [^{:go/pos {:name-pos [184 3] :tok-pos [184 5]}} i ^{:go/apos {2 [184 29]} :go/pos {:lparen [184 25] :rparen [184 32]}} (^{:go/pos {:dot [184 15] :name-pos [184 16] :x-pos [184 8]}} strings/IndexByte ^{:go/pos {:name-pos [184 26]}} h \])]
+        ^{:go/pos {:if [185 3] :lbrace [185 36] :rbrace [187 3]}} (when ^{:go/pos {:op-pos [185 12]}} (or ^{:go/apos {2 [185 10]} :go/pos {:op-pos [185 8]}} (< ^{:go/pos {:name-pos [185 6]}} i 0) ^{:go/pos {:op-pos [185 15]}} (not ^{:go/pos {:lparen [185 26] :rparen [185 34]}} (^{:go/pos {:name-pos [185 16]}} portSuffix ^{:go/pos {:lbrack [185 28] :rbrack [185 33]}} (subslice ^{:go/pos {:name-pos [185 27]}} h ^{:go/apos {2 [185 31]} :go/pos {:op-pos [185 30]}} (+ ^{:go/pos {:name-pos [185 29]}} i 1)))))
+          ^{:go/apos {1 [186 11]} :go/pos {:return [186 4]}} (return false))
+
+        (let [^{:go/pos {:name-pos [188 3] :tok-pos [188 6]}} ip ^{:go/pos {:lparen [188 20] :rparen [188 27]}} (^{:go/pos {:dot [188 12] :name-pos [188 13] :x-pos [188 9]}} net/ParseIP ^{:go/apos {2 [188 23]} :go/pos {:lbrack [188 22] :rbrack [188 26]}} (subslice ^{:go/pos {:name-pos [188 21]}} h 1 ^{:go/pos {:name-pos [188 25]}} i))]
+          ^{:go/pos {:return [189 3]}} (return ^{:go/pos {:op-pos [189 20]}} (and ^{:go/apos {2 [189 16]} :go/pos {:op-pos [189 13]}} (!= ^{:go/pos {:name-pos [189 10]}} ip nil) ^{:go/pos {:dot [189 25] :lparen [189 36] :name-pos [189 26] :rparen [189 37]}} (.IsLoopback ^{:go/pos {:name-pos [189 23]}} ip))))))
+
+    ^{:go/pos {:if [191 2] :lbrace [191 44] :rbrace [196 2]}} (when [^{:go/pos {:name-pos [191 5] :tok-pos [191 7]}} i ^{:go/apos {2 [191 31]} :go/pos {:lparen [191 27] :rparen [191 34]}} (^{:go/pos {:dot [191 17] :name-pos [191 18] :x-pos [191 10]}} strings/IndexByte ^{:go/pos {:name-pos [191 28]}} h \:)] ^{:go/apos {2 [191 42]} :go/pos {:op-pos [191 39]}} (>= ^{:go/pos {:name-pos [191 37]}} i 0)
+      ^{:go/pos {:if [192 3] :lbrace [192 25] :rbrace [194 3]}} (when ^{:go/pos {:op-pos [192 6]}} (not ^{:go/pos {:lparen [192 17] :rparen [192 23]}} (^{:go/pos {:name-pos [192 7]}} portSuffix ^{:go/pos {:lbrack [192 19] :rbrack [192 22]}} (subslice ^{:go/pos {:name-pos [192 18]}} h ^{:go/pos {:name-pos [192 20]}} i)))
+        ^{:go/apos {1 [193 11]} :go/pos {:return [193 4]}} (return false))
+
+      ^{:go/pos {:tok-pos [195 5]}} (set! ^{:go/pos {:name-pos [195 3]}} h ^{:go/pos {:lbrack [195 8] :rbrack [195 11]}} (subslice ^{:go/pos {:name-pos [195 7]}} h _ ^{:go/pos {:name-pos [195 10]}} i)))
+
+    ^{:go/pos {:if [197 2] :lbrace [197 39] :rbrace [199 2]}} (when ^{:go/apos {2 [197 26]} :go/pos {:lparen [197 22] :rparen [197 37]}} (^{:go/pos {:dot [197 12] :name-pos [197 13] :x-pos [197 5]}} strings/EqualFold ^{:go/pos {:name-pos [197 23]}} h "localhost")
+      ^{:go/apos {1 [198 10]} :go/pos {:return [198 3]}} (return true))
+
+    (let [^{:go/pos {:name-pos [200 2] :tok-pos [200 5]}} ip ^{:go/pos {:lparen [200 19] :rparen [200 21]}} (^{:go/pos {:dot [200 11] :name-pos [200 12] :x-pos [200 8]}} net/ParseIP ^{:go/pos {:name-pos [200 20]}} h)]
+      ^{:go/pos {:op-pos [201 19]}} (and ^{:go/apos {2 [201 15]} :go/pos {:op-pos [201 12]}} (!= ^{:go/pos {:name-pos [201 9]}} ip nil) ^{:go/pos {:dot [201 24] :lparen [201 35] :name-pos [201 25] :rparen [201 36]}} (.IsLoopback ^{:go/pos {:name-pos [201 22]}} ip)))))
+
+
+
+^{:go/apos {7 [217 9]} :go/pos {:doc [204 1] :func [205 1] :lbrace [205 32] :rbrace [218 1] :return [217 2]}} (go/func ^{:go/pos {:name-pos [205 6]}} portSuffix "portSuffix: \"\" or a colon and decimal digits.\n" ^{:tag ^{:go/pos {:name-pos [205 27]}} bool :go/pos {:closing [205 25] :opening [205 16]}} [^{:tag ^{:go/pos {:name-pos [205 19]}} string :go/pos {:name-pos [205 17]}} s]
+  ^{:go/pos {:if [206 2] :lbrace [206 13] :rbrace [208 2]}} (when ^{:go/apos {2 [206 10]} :go/pos {:op-pos [206 7]}} (== ^{:go/pos {:name-pos [206 5]}} s "")
+    ^{:go/apos {1 [207 10]} :go/pos {:return [207 3]}} (return true))
+
+  ^{:go/pos {:if [209 2] :lbrace [209 17] :rbrace [211 2]}} (when ^{:go/apos {2 [209 13]} :go/pos {:op-pos [209 10]}} (!= ^{:go/apos {2 [209 7]} :go/pos {:lbrack [209 6] :rbrack [209 8]}} (aget ^{:go/pos {:name-pos [209 5]}} s 0) \:)
+    ^{:go/apos {1 [210 10]} :go/pos {:return [210 3]}} (return false))
+
+  ^{:go/pos {:for [212 2] :lbrace [212 34] :range [212 14] :rbrace [216 2] :tok-pos [212 11]}} (range [^{:go/pos {:name-pos [212 6]}} _ ^{:go/pos {:name-pos [212 9]}} c ^{:go/pos {:lparen [212 26] :rparen [212 32]}} (conv ^{:go/pos {:lbrack [212 20]}} (slice ^{:go/pos {:name-pos [212 22]}} byte) ^{:go/apos {2 [212 29]} :go/pos {:lbrack [212 28] :rbrack [212 31]}} (subslice ^{:go/pos {:name-pos [212 27]}} s 1))]
+    ^{:go/pos {:if [213 3] :lbrace [213 25] :rbrace [215 3]}} (when ^{:go/pos {:op-pos [213 14]}} (or ^{:go/apos {2 [213 10]} :go/pos {:op-pos [213 8]}} (< ^{:go/pos {:name-pos [213 6]}} c \0) ^{:go/apos {2 [213 21]} :go/pos {:op-pos [213 19]}} (> ^{:go/pos {:name-pos [213 17]}} c \9))
+      ^{:go/apos {1 [214 11]} :go/pos {:return [214 4]}} (return false)))
+
+
+  true)
+
+
+
+^{:go/pos {:doc [220 1] :func [221 1] :lbrace [221 32] :rbrace [224 1] :return [223 2]}} (go/method ^{:go/pos {:name-pos [221 20]}} Unix "Unix reports whether the request came over a unix socket.\n" ^{:tag ^{:go/pos {:name-pos [221 27]}} bool :go/pos {:closing [221 25] :opening [221 24] :recv-closing [221 18] :recv-opening [221 6]}} [^{:tag ^{:go/pos {:star [221 9]}} (* ^{:go/pos {:name-pos [221 10]}} Exchange) :go/pos {:name-pos [221 7]}} x]
+  (let [^{:go/pos {:tok-pos [222 8]}} (values ^{:go/pos {:name-pos [222 2]}} _ ^{:go/pos {:name-pos [222 5]}} ok) ^{:go/pos {:dot [222 29] :lparen [222 30] :rparen [222 44]}} (assert ^{:go/pos {:star [222 31]}} (* ^{:go/pos {:dot [222 35] :name-pos [222 36] :x-pos [222 32]}} net/UnixAddr) ^{:go/pos {:dot [222 17] :lparen [222 27] :name-pos [222 18] :rparen [222 28]}} (.LocalAddr ^{:go/pos {:dot [222 15] :name-pos [222 16]}} (.-c ^{:go/pos {:dot [222 12] :name-pos [222 13]}} (.-sc ^{:go/pos {:name-pos [222 11]}} x))))]
+    ^{:go/pos {:name-pos [223 9]}} ok))
+
+
+
+^{:go/pos {:doc [226 1] :func [227 1] :lbrace [227 35] :rbrace [231 1] :return [230 2]}} (go/method ^{:go/pos {:name-pos [227 20]}} Writing "Writing reports whether the response's writer still has bytes the connection has not taken.\n" ^{:tag ^{:go/pos {:name-pos [227 30]}} bool :go/pos {:closing [227 28] :opening [227 27] :recv-closing [227 18] :recv-opening [227 6]}} [^{:tag ^{:go/pos {:star [227 9]}} (* ^{:go/pos {:name-pos [227 10]}} Exchange) :go/pos {:name-pos [227 7]}} x]
+  ^{:go/pos {:dot [228 7] :lparen [228 12] :name-pos [228 8] :rparen [228 13]}} (.Lock ^{:go/pos {:dot [228 3] :name-pos [228 4]}} (.-wmu ^{:go/pos {:name-pos [228 2]}} x))
+  ^{:go/pos {:defer [229 2]}} (defer ^{:go/pos {:dot [229 13] :lparen [229 20] :name-pos [229 14] :rparen [229 21]}} (.Unlock ^{:go/pos {:dot [229 9] :name-pos [229 10]}} (.-wmu ^{:go/pos {:name-pos [229 8]}} x)))
+  ^{:go/ops [[230 24] [230 41]] :go/pos {:op-pos [230 41]}} (and ^{:go/apos {2 [230 20]} :go/pos {:op-pos [230 17]}} (!= ^{:go/pos {:dot [230 10] :name-pos [230 11]}} (.-wcond ^{:go/pos {:name-pos [230 9]}} x) nil) ^{:go/apos {2 [230 37]} :go/pos {:op-pos [230 34]}} (!= ^{:go/pos {:dot [230 28] :name-pos [230 29]}} (.-wend ^{:go/pos {:name-pos [230 27]}} x) nil) ^{:go/pos {:op-pos [230 44]}} (not ^{:go/pos {:dot [230 46] :name-pos [230 47]}} (.-wdone ^{:go/pos {:name-pos [230 45]}} x))))
+
+
+
+^{:go/pos {:doc [233 1] :func [234 1] :lbrace [234 40] :rbrace [243 1]}} (go/method ^{:go/pos {:name-pos [234 20]}} OnWritten "OnWritten calls f (from the writer's goroutine, or at once) when an ended response is wholly written, or its connection failed.\n" ^{:go/pos {:closing [234 38] :opening [234 29] :recv-closing [234 18] :recv-opening [234 6]}} [^{:tag ^{:go/pos {:star [234 9]}} (* ^{:go/pos {:name-pos [234 10]}} Exchange) :go/pos {:name-pos [234 7]}} x ^{:tag ^{:go/pos {:func [234 32]}} (func ^{:go/pos {:closing [234 37] :opening [234 36]}} []) :go/pos {:name-pos [234 30]}} f]
+  ^{:go/pos {:dot [235 7] :lparen [235 12] :name-pos [235 8] :rparen [235 13]}} (.Lock ^{:go/pos {:dot [235 3] :name-pos [235 4]}} (.-wmu ^{:go/pos {:name-pos [235 2]}} x))
+  ^{:go/pos {:if [236 2] :lbrace [236 31] :rbrace [240 2]}} (when ^{:go/pos {:op-pos [236 20]}} (or ^{:go/apos {2 [236 16]} :go/pos {:op-pos [236 13]}} (== ^{:go/pos {:dot [236 6] :name-pos [236 7]}} (.-wcond ^{:go/pos {:name-pos [236 5]}} x) nil) ^{:go/pos {:dot [236 24] :name-pos [236 25]}} (.-wdone ^{:go/pos {:name-pos [236 23]}} x))
+    ^{:go/pos {:dot [237 8] :lparen [237 15] :name-pos [237 9] :rparen [237 16]}} (.Unlock ^{:go/pos {:dot [237 4] :name-pos [237 5]}} (.-wmu ^{:go/pos {:name-pos [237 3]}} x))
+    ^{:go/pos {:lparen [238 4] :rparen [238 5]}} (^{:go/pos {:name-pos [238 3]}} f)
+    ^{:go/pos {:return [239 3]}} (return))
+
+  ^{:go/pos {:tok-pos [241 14]}} (set! ^{:go/pos {:dot [241 3] :name-pos [241 4]}} (.-onWritten ^{:go/pos {:name-pos [241 2]}} x) ^{:go/pos {:name-pos [241 16]}} f)
+  ^{:go/pos {:dot [242 7] :lparen [242 14] :name-pos [242 8] :rparen [242 15]}} (.Unlock ^{:go/pos {:dot [242 3] :name-pos [242 4]}} (.-wmu ^{:go/pos {:name-pos [242 2]}} x)))
