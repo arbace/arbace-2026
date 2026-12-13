@@ -723,7 +723,7 @@ _check/f1-self own/bun-fetch-framing self
 # filesink-qa-environ-seen, the sample asking for /proc/self/fd where it asks for /proc/self/environ: the view's entry is seen where
 # the rest of /proc must be absent: must fail; filesink-qa-no-exit-flush, the layer's exit hook never registered: the held bytes
 # never reach standard output: must fail. corpus-filesink-no-proc-fd: filesink.test.ts with the view taken away: its leak checker's
-# rows fail (scandir '/proc/self/fd')
+# rows fail (scandir '/proc/self/fd'); no _check/ self twin: the file spawns some 27 children whose AOT counts vary run to run
 _control/filesink-qa-no-proc own/bun-filesink-qa fault no-proc-fd
 _control/filesink-qa-environ-seen own/bun-filesink-qa replace app/main.js "/proc/self/environ", "/proc/self/fd",
 _control/filesink-qa-no-exit-flush own/bun-filesink-qa layer-replace bun/io.ts io.atExit(()%20=>%20{ ((f:%20any)%20=>%20f)(()%20=>%20{
@@ -734,4 +734,3 @@ _control/filesink-qa-socket-never-waits own/bun-filesink-qa layer-replace bun/io
 _control/filesink-qa-body-not-cancelled own/bun-filesink-qa layer-replace bun/io.ts reader.cancel(e).catch(()%20=>%20{}); void%200;
 _check/filesink-qa-self own/bun-filesink-qa self
 _control/corpus-filesink-no-proc-fd js/bun/util/filesink.test.ts options --fault no-proc-fd
-_check/corpus-filesink-self js/bun/util/filesink.test.ts self
