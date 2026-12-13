@@ -133,6 +133,8 @@ await message(mapped, "1.2.3.4");
     s.end("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
   });
   server.on("tlsClientError", () => {});
+  const conns = new Set<any>();
+  server.on("connection", (c: any) => conns.add(c));
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const url = `https://127.0.0.1:${(server.address() as any).port}/`;
@@ -142,4 +144,5 @@ await message(mapped, "1.2.3.4");
   }
   console.log("sni", JSON.stringify(got), JSON.stringify(names));
   server.close();
+  for (const c of conns) c.destroy();
 }
