@@ -88,6 +88,9 @@ the converted forms as `;;` lines. Text below: "Go: BSD 3-Clause License".
   Arbace's own.
 - `overlay/go/syscall/fs_tamago.ae`: TamaGo's simulated file system, `src/syscall/fs_tamago.go` (itself adapted from Go's
   `fs_nacl.go`), Copyright 2019 The Go Authors, patched. `overlay/go/syscall.ae` is Arbace's own.
+- `bin/lib/jsi/go-overlay/crypto/tls/handshake_client.go` (JSS93 (a), the user 2026-12-13): `src/crypto/tls/handshake_client.go`,
+  Copyright 2009 The Go Authors, kept as Go text with its notice and patched (a Config whose `Rand` has a `SignatureSchemes()`
+  method offers only those), given to the Bun driver's own go builds by `go build -overlay`; its `.base.sha256` pins the original.
 - `go/arbace/pytls.ae` and `go/arbace/pytls/` (the TLS stack under pyi's `_ssl`): Go's `src/crypto/tls` with its in-GOROOT
   dependencies (`src/vendor/golang.org/x/crypto`'s cryptobyte, chacha20poly1305, chacha20, internal/poly1305 and internal/alias;
   `src/crypto/internal/fips140/tls12` and `tls13`; `src/crypto/tls/internal/fips140tls`), patched (doc/python/pytls-vendor.md,
