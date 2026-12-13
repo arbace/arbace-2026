@@ -3,8 +3,8 @@
 // host's), each a link to the guest path it was opened at; the rest of /proc absent. /dev/full beside /dev/null: a write is
 // ENOSPC, a read zeros. FileSink as Bun's tests state it: the bytes held until flush(), the high water mark, the end of the tick
 // or the process's exit (after the "exit" listeners); end() and close() detach the sink; start() re-points it, its options
-// checked; the class not constructible; fileSinkInternals.liveCount; a socket's sink and stream (createSocketPair). Bun.write into a
-// sliced destination.
+// checked; the class not constructible; fileSinkInternals.liveCount; a socket's sink and stream (createSocketPair); a child's stdin
+// pipe's backpressure. Bun.write into a sliced destination.
 const fs = require("fs");
 const { fileSinkInternals } = require("bun:internal-for-testing");
 const code = f => {
@@ -88,6 +88,12 @@ Bun.write(Bun.file(rfd).slice(2, 5), "SSSSSSSS").then(async n => {
   fs.closeSync(r2);
   console.log("reader gone:", await p2.then(() => "resolved", e => e.code), "end:", typeof s2.end(), "live:", fileSinkInternals.liveCount() - base);
   fs.closeSync(w2);
+  // a child's stdin pipe: a write the pipe cannot take at once answers a promise, settled with its bytes once the pipe took them
+  const child = Bun.spawn({ cmd: [process.execPath, "-e", "console.log((await Bun.stdin.bytes()).length)"], stdin: "pipe", stdout: "pipe" });
+  const queued = child.stdin.write(Buffer.alloc(1 << 22, 99));
+  console.log("stdin backed up:", queued instanceof Promise, "a later write joins it:", child.stdin.write("!") === queued);
+  child.stdin.end();
+  console.log("stdin settled:", await queued, "child read:", (await child.stdout.text()).trim(), "exit:", await child.exited);
   // held bytes reach their file at the exit, after the "exit" listeners, a listener's write too
   const out = Bun.stdout.writer();
   process.on("exit", () => out.write("from the exit listener\n"));

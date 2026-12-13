@@ -28,5 +28,7 @@ backed up: true same promise: true
 settled: 4194305
 received: 4194305
 reader gone: EPIPE end: number live: 0
+stdin backed up: true a later write joins it: true
+stdin settled: 4194305 child read: 4194305 exit: 0
 held until the exit
 from the exit listener
