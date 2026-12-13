@@ -14,6 +14,8 @@ import web from "arbace:native/web";
 // a WHATWG ReadableStream's state (JS10.16: isReadable, isErrored and isDisturbed report it as Node does)
 const webStreamState = web.get("$readableStreamState");
 const webStreamWatch = web.get("$readableStreamWatch");
+const webStreamError = web.get("$readableStreamError");
+const webWritableError = web.get("$writableStreamError");
 
 const kDestroyed = Symbol("destroyed");
 
@@ -1732,7 +1734,14 @@ export function pipeline(...streams: any[]): any {
 
 export function addAbortSignal(signal: any, stream: any): any {
   if (!signal || typeof signal !== "object" || !("aborted" in signal)) throw argType("signal", "an instance of AbortSignal", signal);
-  const onAbort = () => stream.destroy(new AbortError(undefined, { cause: signal.reason }));
+  // a WHATWG stream is errored through its controller (Node's kControllerErrorFunction); anything else is destroyed
+  const isNode = stream && typeof stream.destroy === "function";
+  if (!isNode && !(stream && (typeof stream.getReader === "function" || typeof stream.getWriter === "function"))) {
+    throw argType("stream", "an instance of ReadableStream, WritableStream, or Stream", stream);
+  }
+  const onAbort = isNode
+    ? () => stream.destroy(new AbortError(undefined, { cause: signal.reason }))
+    : () => void (webStreamError(stream, new AbortError(undefined, { cause: signal.reason })) || webWritableError(stream, new AbortError(undefined, { cause: signal.reason })));
   if (signal.aborted) onAbort();
   else signal.addEventListener("abort", onAbort, { once: true });
   return stream;

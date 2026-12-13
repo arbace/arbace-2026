@@ -550,6 +550,33 @@ _check/lastk-self own/bun-fetch-lastk self
 _control/lastk-no-stream-source own/bun-fetch-lastk layer-replace bun/io.ts $blob.fromStream(out,%20this); void%200;
 _control/lastk-undici-status own/bun-fetch-lastk layer-replace thirdparty/undici.ts statusCode:%20res.status, statusCode:%200,
 _control/lastk-session-reuse-hidden own/bun-fetch-lastk layer-replace node/tls.ts reused:%20reused%20===%20true reused:%20false
+# JS11.4 slice last-M (own/bun-lastm: util.inspect's column grouping and typed array tags, realpath's variants, addAbortSignal on
+# WHATWG streams, a parked compression chunk given up when the writable starts erroring): lastm-no-grouping, long arrays left one
+# entry a line; lastm-no-subclass-tag, a typed array subclass without its base tag; lastm-hidden-key-raw, a non-enumerable key
+# unescaped; lastm-realpath-native-lexical, the native variants served as path.resolve's; lastm-realpath-no-lstat, JS realpath's
+# failure not an lstat's; lastm-abort-signal-web-writable, addAbortSignal not reaching a WritableStream's controller;
+# lastm-compress-no-abandon (fault), the parked chunk kept when the writable errors (the write never settles)
+_control/lastm-no-grouping own/bun-lastm layer-replace internal/inspect.ts entries%20>%206 entries%20>%206000
+_control/lastm-no-subclass-tag own/bun-lastm layer-replace internal/inspect.ts prefix%20=%20label(typedName(o)!,%20taLenGetter.call(o)); prefix%20=%20(name%20??%20typedName(o))%20+%20"("%20+%20taLenGetter.call(o)%20+%20")%20";
+_control/lastm-hidden-key-raw own/bun-lastm layer-replace internal/inspect.ts :%20quote(k))%20+%20"]" :%20k)%20+%20"]"
+_control/lastm-realpath-native-lexical own/bun-lastm layer-replace node/fs.ts if%20(!parts.includes("..")%20&&%20!given.endsWith("/"))%20return%20n.realpath(given); return%20n.realpath(given);
+_control/lastm-realpath-no-lstat own/bun-lastm layer-replace node/fs.ts throw%20asSyscall(e2,%20"lstat",%20prefix); throw%20asSyscall(e2,%20"realpath",%20prefix);
+_control/lastm-abort-signal-web-writable own/bun-lastm layer-replace node/stream.ts ||%20webWritableError(stream, ||%20false%20&&%20webWritableError(stream,
+_control/lastm-compress-no-abandon own/bun-lastm fault compress-no-abandon
+# lastm-colors-no-alias, inspect.colors without its grey alias; lastm-sorted-unsorted, the array's named entries left unsorted;
+# lastm-proto-key-bare, "__proto__" printed as a plain key; lastm-ctor-label-plain, an object with no constructor in its chain
+# named Object; lastm-stack-not-colored, a colored error's stack as it is; lastm-proto-props-not-faint, a prototype's properties
+# without the faint style; lastm-max-string-null-ignored, maxStringLength null cutting the text; lastm-tracing-not-enabled, enable()
+# leaving getEnabledCategories empty
+_control/lastm-colors-no-alias own/bun-lastm layer-replace internal/inspect.ts alias("gray",%20"grey"); void%200;
+_control/lastm-sorted-unsorted own/bun-lastm layer-replace internal/inspect.ts if%20(ctx.sorted)%20lines.sort( if%20(false)%20lines.sort(
+_control/lastm-proto-key-bare own/bun-lastm layer-replace internal/inspect.ts if%20(k%20===%20"__proto__")%20return if%20(false)%20return
+_control/lastm-ctor-label-plain own/bun-lastm layer-replace internal/inspect.ts const%20name%20=%20ctorLabel(ctx,%20o,%20depth); const%20name%20=%20ctorName(o);
+_control/lastm-stack-not-colored own/bun-lastm layer-replace internal/inspect.ts if%20(ctx.colors)%20base%20=%20colorStack if%20(false)%20base%20=%20colorStack
+_control/lastm-proto-props-not-faint own/bun-lastm layer-replace internal/inspect.ts out.push(ctx.colors%20? out.push(false%20?
+_control/lastm-max-string-null-ignored own/bun-lastm layer-replace internal/inspect.ts if%20(ctx.maxStringLength%20===%20null) if%20(false)
+_control/lastm-tracing-not-enabled own/bun-lastm layer-replace node/trace_events.ts enabledBy.set(this,%20this[kCategories]); void%200;
+_check/lastm-self own/bun-lastm self
 # JS11.4 H (test/js/own/bun-stackpos, JSC's frame positions as Bun prints them): stackpos-derived-as-builtin, the sample's
 # derived class Implicit made Error itself (its frame then at the callee, not the new keyword); stackpos-ts-call, the TypeScript
 # unit's new expression made a call (its frame then at the callee, not the closing parenthesis). Each must fail.
