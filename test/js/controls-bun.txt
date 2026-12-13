@@ -805,6 +805,15 @@ _control/qc-names-any-byte own/bun-tls-names fault tls-names-any-byte
 _control/qc-csi-any-byte own/bun-tls-names layer-replace node/tls.ts /^[A-Za-z0-9._-]*$/.test(ascii) /^/.test(ascii)
 _control/qc-checkhost-span-any own/bun-tls-names layer-replace internal/x509.ts /^[A-Za-z0-9-]*$/).test(span) /^/).test(span)
 _control/qc-nul-accepted own/bun-tls-names statement want.out nul%20"exact.test\u0000"%20"serverName"%20must%20not%20contain%20null%20bytes nul%20"exact.test\u0000"%20ok
+# JSS100 (a) (the Bun driver's crypto/x509 and crypto/tls overlays): qc-names-ip-equal, fetch's IP check as net.IP's Equal (an
+# IPv4-mapped entry taken for the IPv4 address); qc-sni-zone-dropped, the statement that a zoned host with a zone id that is not
+# Node's is sent no SNI: each must fail.
+_control/qc-names-ip-equal own/bun-tls-names fault tls-names-ip-equal
+_control/qc-sni-zone-dropped own/bun-tls-names statement want.out ["fe80::1%br_lan","fe80::1%","name.test"] ["name.test"]
+# JS11.4 QC round 3 (the name constraints of the iPAddress entries the overlay loads): qc-nc-off, the driver fault tls-nc-off
+# skipping that check (a CA excluding every address then issues ::ffff:1.2.3.4 and a malformed entry, to a server and to a
+# client): must fail.
+_control/qc-nc-off own/bun-tls-names fault tls-nc-off
 _check/qc-self own/bun-tls-names self
 # JS11.4 QE (test/js/own/bun-spawn-fd: a child's standard streams that are the guest's open descriptors or the process's own;
 # bun-main-preload: bun:main and bun --preload): qe-inherit-relayed, an inherited output passed on by the parent as before (what is
