@@ -238,6 +238,12 @@ _check/sqlite-hooks-self own/bun-sqlite-hooks self
 # false). Must fail.
 _control/sqlite-transform-uncached own/bun-sqlite-rows sqlite-fault transform-uncached
 _check/sqlite-rows-self own/bun-sqlite-rows self
+# JS11.4 exit (bun:sqlite at the end of the process, test/js/own/bun-sqlite-exit): sqlite-exit-no-close, the end of the process
+# closing no connection (the WAL stays, the stepped INSERT is lost); sqlite-hook-no-exit, a hook's exception that no listener
+# took leaving the process running (the timer runs). Each must fail.
+_control/sqlite-exit-no-close own/bun-sqlite-exit sqlite-fault exit-no-close
+_control/sqlite-hook-no-exit own/bun-sqlite-exit sqlite-fault hook-no-exit
+_check/sqlite-exit-self own/bun-sqlite-exit self
 # JS11.4i (WebAssembly on the Bun host, test/js/own/bun-wasm): wasm-status-unchecked, the layer's source reader without the
 # Web API's status check (a 404 response compiled): must fail.
 _control/wasm-status-unchecked own/bun-wasm layer-replace internal/wasm.ts if%20(!response.ok)%20throw if%20(false)%20throw
