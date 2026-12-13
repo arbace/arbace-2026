@@ -779,3 +779,8 @@ _control/qc-csi-any-byte own/bun-tls-names layer-replace node/tls.ts /^[A-Za-z0-
 _control/qc-checkhost-span-any own/bun-tls-names layer-replace internal/x509.ts /^[A-Za-z0-9-]*$/).test(span) /^/).test(span)
 _control/qc-nul-accepted own/bun-tls-names statement want.out nul%20"exact.test\u0000"%20"serverName"%20must%20not%20contain%20null%20bytes nul%20"exact.test\u0000"%20ok
 _check/qc-self own/bun-tls-names self
+# JS11.4 QD (own/bun-fetch-peak): a fetched body of a known length read whole (arrayBuffer, bytes) into one buffer of its length,
+# the child's resident set growing by under 1.5x the body (fetch-leak.test.ts, "peaks at ~1x the payload"). With the fault
+# fetch-body-whole-off (the chunks collected and joined as any stream's) the peak lines must fail.
+_control/peak-whole-off own/bun-fetch-peak fault fetch-body-whole-off
+_check/peak-self own/bun-fetch-peak self

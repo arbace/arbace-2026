@@ -3038,7 +3038,18 @@ function readAllBytes(s: any, asText = false): any {
         parts.push(new $Uint8Array(chunk));
         step();
       },
-      close: () => c.resolve(finish()),
+      // the whole body past what one buffer may hold (jsi's ArrayBuffer bound) rejects the read with that RangeError, never
+      // leaves it pending (JS11.4 QD: fetch-gzip.test.ts's 1 GiB body hung)
+      close: () => {
+        let v: any;
+        try {
+          v = finish();
+        } catch (e) {
+          c.reject(e);
+          return;
+        }
+        c.resolve(v);
+      },
       error: (e: any) => c.reject(e),
     });
   };

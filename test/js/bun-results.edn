@@ -61,6 +61,7 @@
 ["own/bun-fetch-lastk3" :pass ""]
 ["own/bun-fetch-leftd" :pass ""]
 ["own/bun-fetch-misc" :pass ""]
+["own/bun-fetch-peak" :pass ""]
 ["own/bun-fetch-proxy" :pass ""]
 ["own/bun-fetch-session" :pass ""]
 ["own/bun-gc" :pass ""]
