@@ -895,3 +895,7 @@ _check/qb2-self own/bun-serve-qb2 self
 # JS11.4 QB2: test-throwpos-no-throw, the test file's throw made a plain new expression (its place then the constructor's name): must fail
 _control/test-throwpos-no-throw	replace-text	throwpos.test.ts	try { throw new Error("here"); }	try { return new Error("here"); }	throwpos.test.ts > a throw in a TypeScript test file is placed at its closing parenthesis
 _check/test-throwpos-self	self	throwpos.test.ts > a throw in a TypeScript test file is placed at its closing parenthesis
+# JS11.4 (test/js/own/bun-net-unread: a connection both ends have finished no longer holds the program, read or not): held until it is
+# destroyed (the fault net-finished-held), the program never ends and its wall-clock cap stops it: must fail.
+_control/net-finished-held own/bun-net-unread fault net-finished-held
+_check/net-unread-self own/bun-net-unread self
