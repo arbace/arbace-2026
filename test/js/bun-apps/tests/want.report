@@ -17,6 +17,12 @@ asyncdescribe.test.ts > async > after the await	pass
 asyncdescribe.test.ts > async > nested > inner	pass	
 asyncdescribe.test.ts > next > runs without the hook	pass	
 asyncdescribe.test.ts > the order	pass	
+bytes.test.ts > (load)	pass	
+bytes.test.ts > bytes > 4 MiB buffers and arrays, at once	pass	
+bytes.test.ts > bytes > one byte apart, the last	pass	
+bytes.test.ts > bytes > views of other offsets, the same bytes	pass	
+bytes.test.ts > bytes > +0 and -0	pass	
+bytes.test.ts > bytes > NaN payloads	pass	
 describethrow.test.ts > (load)	pass	
 describethrow.test.ts > (unhandled error between tests)	fail	describe boom
 describethrow.test.ts > before	pass	
