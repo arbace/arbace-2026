@@ -1084,7 +1084,12 @@ exported("$directSink", (o: any, name: string, out: any = undefined) => {
   // the deliberate fault direct-sink-off: no transport (every response streamed chunked, as before last-S)
   const sink = d !== undefined && d.mode === "" && isObject(out) && !faults.has("direct-sink-off");
   if (d !== undefined && d.mode === "") d.sink = name;
-  if (sink) d.out = out;
+  // the sink's transport takes the stream: it is disturbed, as a stream a native consumer took is in Bun (node:stream's
+  // isDisturbed; web-stream-state.test.ts), though no read of a reader of its own takes its chunks
+  if (sink) {
+    d.out = out;
+    s.disturbed = true;
+  }
   directWhole(s);
   const detach: any = () => {
     if (d !== undefined) {
