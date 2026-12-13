@@ -321,6 +321,17 @@ for (const development of [true, false]) {
   c.destroy();
 }
 
+// --- node:net: a socket nobody reads ends and closes at its peer's end
+{
+  using peer = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { open(s) { s.end(); }, data() {} } });
+  const c = connect(peer.port, "127.0.0.1");
+  const events: string[] = [];
+  for (const name of ["end", "close", "error"]) c.on(name, () => events.push(name));
+  for (let i = 0; i < 20 && !events.includes("close"); i++) await Bun.sleep(50);
+  say("a socket nobody reads", events);
+  c.destroy();
+}
+
 // --- node:http
 {
   const seen: string[] = [];
