@@ -634,6 +634,9 @@ Two parts of the guest's own are in the sandbox though no mount holds them (the 
 `/proc/self/fd`, the guest's virtual descriptors with the guest's paths and nothing of the host, no other `/proc` existing; and
 `/dev/full` beside `/dev/null`, a write to it failing with ENOSPC.
 
+A certificate BoringSSL loads and Go's crypto/x509 refuses for its iPAddress names (an IPv4-mapped IPv6, 5 bytes) loads in the
+Bun driver (the user, 2026-12-13, JSS100 (a)): a patch of Go's crypto/x509 in the Bun driver's build alone, as JSS93 (a)'s.
+
 ### 10.4 `bun:test`
 
 Arbace's own module in TypeScript (`arbace/js/bun/test.ts`): `describe`/`test`/`it` (with `.skip`, `.only`, `.todo`, `.each`,

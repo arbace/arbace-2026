@@ -40,28 +40,65 @@ function legacyOf(info: any): any {
   return o;
 }
 
-// hostMatch is X509_check_host's match of a name against a pattern (both lowercased): equal, or a wildcard in the leftmost
-// label (a whole label, or a part of one when partial wildcards are allowed) standing for exactly one label, the pattern
-// keeping at least two labels after it.
+// hostMatch is X509_check_host's match of a host against a certificate's name, OpenSSL's rules as Node applies them
+// (fetch.tls.wildcard.test.ts's "checkHost options"): a pattern whose bytes are not LDH, "*" and "." in labels without a
+// boundary hyphen is compared literally (case folded, no trailing dot stripped); else a "*" in its leftmost label (whole, or
+// at an edge of the label when partial wildcards are allowed, never in a label starting "xn--", the pattern keeping at least
+// two labels after it) stands for a non-empty run of letters, digits and "-" (and "." with multi-label wildcards for a whole
+// "*"), a partial one never in a host label starting "xn--". A host starting with "." (OpenSSL's subdomain form) matches a
+// name ending with it, its stripped part one label with singleLabelSubdomains.
+const eqNoCase = (a: string, b: string) => a.length === b.length && a.replace(/[A-Z]+/g, c => c.toLowerCase()) === b.replace(/[A-Z]+/g, c => c.toLowerCase());
+
+function validStarPattern(p: string): boolean {
+  let atStart = true, hyphen = false;
+  for (const c of p) {
+    if (c === ".") {
+      if (atStart || hyphen) return false;
+      atStart = true;
+    } else if (c === "-") {
+      if (atStart) return false;
+      hyphen = true;
+    } else if (c === "*") atStart = false;
+    else if (/^[A-Za-z0-9]$/.test(c)) (atStart = false), (hyphen = false);
+    else return false;
+  }
+  return !atStart && !hyphen;
+}
+
 function hostMatch(host: string, pattern: string, opts: any): boolean {
-  host = host.toLowerCase().replace(/\.$/, "");
-  pattern = pattern.toLowerCase().replace(/\.$/, "");
-  if (host === pattern) return true;
-  if (opts.wildcards === false) return false;
-  const pl = pattern.split(".");
-  const star = pl[0].indexOf("*");
-  if (star < 0 || pl.length < 3 || pl.slice(1).some(l => l.includes("*")) || pl[0].indexOf("*", star + 1) >= 0) return false;
-  if (pl[0] !== "*" && (opts.partialWildcards === false || pl[0].startsWith("xn--"))) return false;
-  const hl = host.split(".");
-  if (opts.multiLabelWildcards ? hl.length < pl.length : hl.length !== pl.length) return false;
-  const rest = pl.slice(1).join(".");
-  const hrest = hl.slice(hl.length - (pl.length - 1)).join(".");
-  if (rest !== hrest) return false;
-  const first = hl.slice(0, hl.length - (pl.length - 1)).join(".");
-  const pre = pl[0].slice(0, star), post = pl[0].slice(star + 1);
-  if (first.length < pre.length + post.length || !first.startsWith(pre) || !first.endsWith(post)) return false;
-  if (pl[0] === "*" && first === "") return false;
-  return true;
+  if (host.length > 1 && host[0] === ".") {
+    if (pattern.length < host.length || pattern.includes("\0")) return false;
+    const skip = pattern.slice(0, pattern.length - host.length);
+    if (opts.singleLabelSubdomains === true && skip.includes(".")) return false;
+    return eqNoCase(pattern.slice(skip.length), host);
+  }
+  if (!pattern) return false;
+  if (!validStarPattern(pattern)) return eqNoCase(pattern, host);
+  const dot = pattern.indexOf(".");
+  const first = dot < 0 ? pattern : pattern.slice(0, dot), rest = dot < 0 ? "" : pattern.slice(dot + 1);
+  const star = first.indexOf("*");
+  if (star < 0 || opts.wildcards === false) return eqNoCase(pattern, host);
+  const prefix = first.slice(0, star), suffix = first.slice(star + 1);
+  const full = prefix === "" && suffix === "";
+  if (suffix.includes("*") || /^xn--/i.test(first) || !rest.includes(".") || (opts.partialWildcards === false && !full) || (prefix !== "" && suffix !== "")) {
+    return eqNoCase(pattern, host);
+  }
+  const multi = opts.multiLabelWildcards === true && full;
+  let hostFirst: string;
+  if (multi) {
+    const cut = host.length - rest.length - 1;
+    if (cut < 0 || host[cut] !== "." || !eqNoCase(host.slice(cut + 1), rest)) return false;
+    hostFirst = host.slice(0, cut);
+  } else {
+    const end = host.indexOf(".");
+    if (!eqNoCase(end < 0 ? "" : host.slice(end + 1), rest)) return false;
+    hostFirst = end < 0 ? host : host.slice(0, end);
+  }
+  if (hostFirst === "" || prefix.length + suffix.length > hostFirst.length) return false;
+  if (!eqNoCase(prefix, hostFirst.slice(0, prefix.length)) || !eqNoCase(suffix, hostFirst.slice(hostFirst.length - suffix.length))) return false;
+  const span = hostFirst.slice(prefix.length, hostFirst.length - suffix.length);
+  if (!(multi ? /^[A-Za-z0-9.-]*$/ : /^[A-Za-z0-9-]*$/).test(span)) return false;
+  return full || !/^xn--/i.test(hostFirst);
 }
 
 function checkOpts(options: any): any {

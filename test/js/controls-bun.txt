@@ -724,3 +724,42 @@ _control/describe-throw-swallowed own/bun-describe-throw replace app/fx/throws.t
 _check/describe-throw-self own/bun-describe-throw self
 # JS11.4 DESC (test/js/bun-apps/tests/describethrow.test.ts): a describe that throws is a failing row; swallowed, the row is not there: must fail.
 _control/test-describe-throw-swallowed	replace-text	describethrow.test.ts	throw new Error("describe boom");	void 0;	describethrow.test.ts > (unhandled error between tests)
+# JS11.4br: concurrent bodies of br and zstd (the C libraries' steps take turns), and text() in pieces by the host's decoder: a
+# server's body a byte short and a sequence's byte changed must each fail.
+_control/br-body-short own/bun-decode-concurrent replace app/main.js Buffer.alloc(size,%20c); Buffer.alloc(c%20===%20"C"%20?%20size%20-%201%20:%20size,%20c);
+_control/br-text-byte own/bun-text-pieces replace app/main.js [0xe2,0x28,0xa1] [0xe2,0x82,0xa1]
+_check/br-self own/bun-decode-concurrent self
+# JS11.4 slice QB1 (test/js/own/bun-serve-files: a Bun.file as a route and as a handler's body, RFC 9110's preconditions and
+# ranges; test/js/own/bun-serve-routes: the routes object, the statuses without content, each answer followed by another on its
+# connection): qb1-304-slow, If-None-Match's 304 answered 200; qb1-weak-if-match, a weak tag held to If-Match; qb1-past-range, a
+# range past the end answered 206; qb1-missing-404, a route's missing file answered 404 where the request falls through;
+# qb1-mtime-now, the files' times left at their writing; qb1-slice-tagged, a slice that begins a byte earlier;
+# qb1-304-length, a 304 without the program's Content-Length; qb1-205-chunked, a 205 that says a body follows; qb1-101-bytes, a
+# 101's body on the wire, the next answer lost; qb1-false-answers, a false route that answers; qb1-no-fallthrough, a method the
+# narrower route lacks answered 405; qb1-reload-keeps, a reload that keeps a static route; qb1-status-102, 102 taken by Response
+_control/qb1-304-slow own/bun-serve-files statement want.out HTTP/1.1%20304%20Not%20Modified HTTP/1.1%20200%20OK
+_control/qb1-weak-if-match own/bun-serve-files replace app/main.ts If-Match:%20W/"v1" If-Match:%20*
+_control/qb1-past-range own/bun-serve-files statement want.out HTTP/1.1%20416%20Range%20Not%20Satisfiable HTTP/1.1%20206%20Partial%20Content
+_control/qb1-missing-404 own/bun-serve-files statement want.out after:%20fallback after:%20Not%20Found
+_control/qb1-mtime-now own/bun-serve-files replace app/main.ts utimesSync("/tmp/"%20+%20name,%20at,%20at); ;
+_control/qb1-slice-tagged own/bun-serve-files replace app/main.ts slice(8,%2099) slice(7,%2099)
+_control/qb1-304-length own/bun-serve-routes statement want.out 304%20Not%20Modified\r\nContent-Length:%207\r\n 304%20Not%20Modified\r\n
+_control/qb1-205-chunked own/bun-serve-routes statement want.out 205%20Reset%20Content\r\nContent-Length:%200 205%20Reset%20Content\r\nTransfer-Encoding:%20chunked
+_control/qb1-101-bytes own/bun-serve-routes statement want.out GET%20/101:%20"HTTP/1.1%20101%20Switching%20Protocols\r\nContent-Type:%20text/plain;charset=utf-8\r\n\r\n"%20then%20z GET%20/101:%20"HTTP/1.1%20101%20Switching%20Protocols\r\nContent-Type:%20text/plain;charset=utf-8\r\n\r\ndata"%20DESYNCHRONIZED
+_control/qb1-false-answers own/bun-serve-routes replace app/main.ts "/off":%20false "/off":%20named("off")
+_control/qb1-no-fallthrough own/bun-serve-routes statement want.out PUT%20/a/b%20200%20"param"%205 PUT%20/a/b%20405%20""%200
+_control/qb1-reload-keeps own/bun-serve-routes statement want.out the%20functions:%20200%20404%20200%20404 the%20functions:%20200%20200%20200%20200
+_control/qb1-status-102 own/bun-serve-routes statement want.out 102%20RangeError 102%20accepted
+_check/qb1-files-self own/bun-serve-files self
+_check/qb1-routes-self own/bun-serve-routes self
+# JS11.4 QC (test/js/own/bun-tls-names: the TLS client's name check, fetch's, checkServerIdentity's and X509Certificate#checkHost's,
+# both directions): qc-names-go, fetch's check as Go's VerifyHostname (as before: "*.test" covers foo.test, "a..b.test" matches, no
+# CN fallback, no partial wildcard); qc-names-any-byte, fetch's check over a host of any bytes ("*" covering "localhost/");
+# qc-csi-any-byte and qc-checkhost-span-any, checkServerIdentity's and checkHost's same loosening in the layer; qc-nul-accepted, the
+# statement that a NUL in serverName connects: each must fail.
+_control/qc-names-go own/bun-tls-names fault tls-names-go
+_control/qc-names-any-byte own/bun-tls-names fault tls-names-any-byte
+_control/qc-csi-any-byte own/bun-tls-names layer-replace node/tls.ts /^[A-Za-z0-9._-]*$/.test(ascii) /^/.test(ascii)
+_control/qc-checkhost-span-any own/bun-tls-names layer-replace internal/x509.ts /^[A-Za-z0-9-]*$/).test(span) /^/).test(span)
+_control/qc-nul-accepted own/bun-tls-names statement want.out nul%20"exact.test\u0000"%20"serverName"%20must%20not%20contain%20null%20bytes nul%20"exact.test\u0000"%20ok
+_check/qc-self own/bun-tls-names self

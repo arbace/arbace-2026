@@ -4700,6 +4700,11 @@ zstd with NO_LIBDEFLATE). The class is narrowed when the slices that sort the 42
 guest's own. `/proc/self/fd` lists the guest's virtual descriptors (node_fs's table), its readlink giving the guest's path;
 nothing of the host is shown and no other `/proc` exists. `/dev/full` stands beside `/dev/null`, a write to it failing with
 ENOSPC. Main's slice QA builds them, with controls in both directions (filesink's descriptor-leak rows, bun-write's ENOSPC rows).
+**JSS100 (a)** (the user, 2026-12-13, through main): the certificates BoringSSL loads and Go's crypto/x509 refuses, with an
+IPv4-mapped IPv6 or a 5-byte iPAddress subject alternative name (48 rows of fetch.tls.wildcard.test.ts), load in the Bun
+driver: a patch of crypto/x509, and what crypto/tls needs of it, through JSS93 (a)'s `go build -overlay`, for the Bun driver's
+build alone (no other build and no gate key moves). Main's slice QC round 2 builds it; what a name matches stays
+serverIdentity's.
 
 **As built: JS11.4a** (queue 663, 2026-12-12; js114a-1212 at 68222b18f, merged with JS11.4e 785d46fa4). node:crypto's keys and
 signatures (`js/bun/node/crypto.ts`). KeyObject's constructor takes only the layer's token. A secret KeyObject (createSecretKey,
