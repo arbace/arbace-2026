@@ -249,9 +249,9 @@ for (const tls of [{ keyFile: "/tmp/key.pem\0x", certFile: "/tmp/cert.pem" }, { 
   client.on("error", () => {});
   await new Promise(r => client.once("connect", r));
   client.write("GET /a HTTP/1.1\r\nHost: l\r\n\r\nGET /b HTTP/1.1\r\nHost: l\r\n\r\nGET /c HTTP/1.1\r\nHost: l\r\n\r\n");
-  await queued.promise;
+  await Promise.race([queued.promise, Bun.sleep(3000)]);
   client.destroy();
-  await settled.promise;
+  await Promise.race([settled.promise, Bun.sleep(3000)]);
   await new Promise(r => setTimeout(r, 20));
   say("pipelined:", events.join(", "), "errors", errors.size);
   server.closeAllConnections();
