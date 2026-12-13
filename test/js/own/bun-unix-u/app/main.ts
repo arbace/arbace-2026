@@ -2,9 +2,10 @@
 // Bun.serve's, Bun.listen's and Bun.connect's unix, fetch's unix (the request's and a FetchSession's, a relative path against the
 // working directory at fetch(), the keep-alive pool keyed by the socket's path, a redirect that leaves the socket), node:net's
 // path (Server.listen, address(), connect) and node:http's socketPath; a path past sun_path's 107 bytes; the sandbox's answers
-// elsewhere: ENOENT outside the mounts (JSS82 (a): the sandbox absent there; the abstract namespace too, an open question), EROFS
-// for a server and EACCES for a client in a read-only mount, ENAMETOOLONG for a name past 107 bytes. /app is read-only, /tmp
-// read-write.
+// elsewhere: ENOENT outside the mounts (JSS82 (a): the sandbox absent there), EROFS for a server and EACCES for a client in a
+// read-only mount, ENAMETOOLONG for a name past 107 bytes; the abstract namespace the run's own (JSS92 (a)): its servers and
+// clients, a child Bun process's too, see each other, the host's abstract sockets never ("\0arbace-host-probe", which the
+// controls' check makes on the host). /app is read-only, /tmp read-write.
 import net from "node:net";
 import http from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -118,6 +119,39 @@ mkdirSync("/tmp/s", { recursive: true });
   }
 }
 
+// the abstract namespace, the run's own: Bun.serve and fetch, node:net, a child Bun process's client; the host's never
+{
+  using server = Bun.serve({ unix: "\0arbace-u", fetch: req => new Response("abstract " + new URL(req.url).pathname) });
+  say("abstract serve: url", server.url.href, "address", JSON.stringify(server.address), "port", server.port);
+  say("abstract fetch:", await (await fetch("http://localhost/a", { unix: "\0arbace-u" })).text());
+  const accepted: net.Socket[] = [];
+  const srv = net.createServer(s => (accepted.push(s), s.end("abstract net")));
+  await new Promise<void>(r => srv.listen("\0arbace-net", () => r()));
+  const got = await new Promise<string>((resolve, reject) => {
+    const c = net.connect("\0arbace-net");
+    let d = "";
+    c.on("data", x => (d += x));
+    c.on("end", () => (c.destroy(), resolve(d)));
+    c.on("error", reject);
+  });
+  say("abstract net.connect:", got);
+  for (const s of accepted) s.destroy();
+  srv.close();
+  const child = Bun.spawn({
+    cmd: [process.execPath, "-e", 'console.log(await (await fetch("http://localhost/child", { unix: "\\0arbace-u" })).text())'],
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [out1, err1, st] = await Promise.all([child.stdout.text(), child.stderr.text(), child.exited]);
+  say("abstract from a child:", out1.trim(), err1.trim(), st);
+  try {
+    Bun.serve({ unix: "\0" + "n".repeat(108), fetch: () => new Response("") });
+    say("abstract long name: served");
+  } catch (e) {
+    say("abstract long name:", code(e));
+  }
+}
+
 // the sandbox's answers elsewhere
 {
   const tries: [string, () => any][] = [
@@ -126,7 +160,6 @@ mkdirSync("/tmp/s", { recursive: true });
     ["serve in a read-only mount", () => Bun.serve({ unix: "/app/x.sock", fetch: () => new Response("") })],
     ["serve where no directory is", () => Bun.serve({ unix: "/tmp/nodir/x.sock", fetch: () => new Response("") })],
     ["listen outside the mounts", () => Bun.listen({ unix: "/outside.sock", socket: { data() {} } })],
-    ["serve in the abstract namespace", () => Bun.serve({ unix: "\0arbace-u", fetch: () => new Response("") })],
   ];
   for (const [name, f] of tries) {
     try {
@@ -138,7 +171,7 @@ mkdirSync("/tmp/s", { recursive: true });
     }
   }
   writeFileSync("/tmp/s/plain", "not a socket");
-  for (const unix of ["/outside.sock", "/root.sock", "/app/main.ts", "/tmp/s/missing.sock", "/tmp/s/plain", "\0arbace-u"]) {
+  for (const unix of ["/outside.sock", "/root.sock", "/app/main.ts", "/tmp/s/missing.sock", "/tmp/s/plain", "\0arbace-u", "\0arbace-host-probe"]) {
     const f = await fetch("http://localhost/", { unix }).then(r => "answered " + r.status, e => code(e));
     const c = await Bun.connect({ unix, socket: { data() {} } }).then(s => (s.end(), "connected"), e => code(e));
     const n = await new Promise<string>(resolve => {

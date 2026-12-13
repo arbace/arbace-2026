@@ -568,4 +568,11 @@ _control/unix-outside-mounts own/bun-unix-u fault unix-outside-mounts
 _control/unix-ro-mount-writable own/bun-unix-u replace args /app=app:ro /app=app
 # unix-net-address-object, node:net's address() of a unix server an object, not its path: must fail
 _control/unix-net-address-object own/bun-unix-u layer-replace node/net.ts this._addr%20=%20p; this._addr%20=%20{%20address:%20p%20};
+# JSS92 (a), the abstract namespace the run's own: unix-host-abstract-unreachable, the sample run while the driver itself, outside
+# the guest, listens on the host's abstract name "arbace-host-probe" (the fault unix-host-probe: a socket of the host's); the
+# guest's "\0arbace-host-probe" stays refused: must pass
+_check/unix-host-abstract-unreachable own/bun-unix-u fault unix-host-probe
+# unix-abstract-host, the guest's abstract names taken as the host's (no namespace of the run's own), the host's probe listening:
+# the guest reaches it: must fail
+_control/unix-abstract-host own/bun-unix-u fault unix-abstract-host
 _check/unix-u-self own/bun-unix-u self
