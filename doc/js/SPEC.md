@@ -4671,6 +4671,19 @@ the signature algorithms it offers; a one-file patch of the standard library's c
 and Bun driver's own build alone (go build's -overlay, under the crop's keyless paths), never in overlay/go, so the gate's key
 does not change.
 
+**Ruled** (the user, 2026-12-13, through main): **JSS94 (a)**: the sandbox emulates owner mode bits: every file in the mounts
+appears owned by the guest (uid and gid 1000), and the sandbox applies the owner's bits itself on open, access, readdir,
+traversal, create, unlink, rename and exec, whatever the host's uid; EROFS still wins in a read-only mount. Verdicts no longer
+depend on whether the host runs as root (main's host does, the VM's does not: fetch.test.ts's "bad permissions throws" rows failed
+there and passed here). It amends JSS83 (a): a row n/a only because mode bits refuse is work (main's slice P), and its :sandbox
+entry is removed once it passes.
+**JSS95 (a)** (the user, 2026-12-13, through main): inspect-error.test.js's "the error a second load of a module that failed to
+build rejects with" is n/a under JSS84 (a), Bun's transpiler's internals: Bun's parser recovers past an error
+(src/js_parser/lexer.rs's expect and unexpected log and go on), so `const v = {b: {},),r,};` logs two or more errors, which
+VirtualMachine.rs's process_fetch_log makes an AggregateError, and the second load re-throws through JavaScriptCore's
+JSModuleLoader::duplicateError; Arbace's parser stops at its first error (read for its behaviour alone, nothing ported; a
+recovering parser after the tag).
+
 **As built: JS11.4a** (queue 663, 2026-12-12; js114a-1212 at 68222b18f, merged with JS11.4e 785d46fa4). node:crypto's keys and
 signatures (`js/bun/node/crypto.ts`). KeyObject's constructor takes only the layer's token. A secret KeyObject (createSecretKey,
 generateKey(Sync) for hmac and aes) keeps its bytes in a WeakMap, so every key argument accepts it; it exports to a buffer or to

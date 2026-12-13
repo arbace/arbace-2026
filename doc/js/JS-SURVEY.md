@@ -622,6 +622,11 @@ option and node:net over them are work, not a class.
 Abstract-namespace unix sockets (the user, 2026-12-13, JSS92 (a)) live in a namespace private to the sandboxed run, invisible to
 the host and to other runs: a name the run binds is found by the run's own connects alone.
 
+The sandbox emulates owner mode bits (the user, 2026-12-13, JSS94 (a)): every file in the mounts appears owned by the guest (uid
+and gid 1000, as the prelude reports), and the sandbox applies the owner's bits itself on open, access, readdir, traversal,
+create, unlink, rename and exec, whatever the host's uid; EROFS still wins in a read-only mount. A verdict is so the same on a
+host that runs as root and on one that does not; it amends JSS83 (a)'s n/a for mode bits that refuse (main's slice P).
+
 ### 10.4 `bun:test`
 
 Arbace's own module in TypeScript (`arbace/js/bun/test.ts`): `describe`/`test`/`it` (with `.skip`, `.only`, `.todo`, `.each`,

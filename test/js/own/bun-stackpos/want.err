@@ -1,12 +1,12 @@
-16 | console.log(named().stack);
-17 | console.log(new Implicit("implicit").stack);
-18 | console.log(new Deeper("deeper").stack);
-19 | console.log(tsError().stack);
-20 | console.log(tsNamed().stack);
-21 | console.error(new NamedError("printed"));
+19 | console.log(new Deeper("deeper").stack);
+20 | console.log(tsError().stack);
+21 | console.log(tsNamed().stack);
+22 | console.log(tsThrown().stack);
+23 | console.log(tsArgument().stack);
+24 | console.error(new NamedError("printed"));
                    ^
 NamedError: printed
-      at /app/main.js:21:15
+      at /app/main.js:24:15
 
 2 |   constructor(message: string) {
 3 |     super(message);
@@ -14,8 +14,8 @@ NamedError: printed
 5 |   }
 6 | }
 7 | export function tsError(): Error { return new Error("in typescript"); }
-                                                                       ^
+                                                  ^
 error: in typescript
-      at tsError (/app/pos.ts:7:68)
-      at /app/main.js:22:15
+      at tsError (/app/pos.ts:7:47)
+      at /app/main.js:25:15
 
