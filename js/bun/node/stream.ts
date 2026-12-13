@@ -906,6 +906,49 @@ for (const [name, get] of Object.entries({
   return r;
 };
 
+// Readable.toWeb (webstreams.md's "stream.Readable.toWeb"): a ReadableStream over a Readable, its chunks enqueued as they are read
+// (a Buffer as a Uint8Array of its own), the Readable paused while the stream's queue is full and resumed by its pull, the
+// stream's cancel the Readable's destroy, the Readable's error the stream's
+(Readable as any).toWeb = function toWeb(readable: any, options?: any) {
+  if (typeof readable?._readableState !== "object") throw argType("streamReadable", "an instance of stream.Readable", readable);
+  const objectMode = !!readable.readableObjectMode;
+  const highWaterMark = readable.readableHighWaterMark;
+  const strategy = options?.strategy ?? (objectMode ? new (globalThis as any).CountQueuingStrategy({ highWaterMark })
+    : { highWaterMark, size: (c: any) => c?.byteLength ?? c?.length ?? 1 });
+  const ended = new Promise<void>((resolve, reject) => {
+    if (readable.destroyed || readable.readableEnded) {
+      if (readable.errored) reject(readable.errored);
+      else resolve();
+    } else eos(readable, { writable: false }, (e: any) => (e ? reject(e) : resolve()));
+  });
+  let over = false;
+  return new (globalThis as any).ReadableStream({
+    start(c: any) {
+      readable.pause();
+      readable.on("data", (chunk: any) => {
+        if (over) return;
+        c.enqueue(chunk instanceof Uint8Array && !objectMode ? new Uint8Array(chunk) : chunk);
+        if (c.desiredSize <= 0) readable.pause();
+      });
+      ended.then(() => {
+        if (!over) c.close();
+        over = true;
+      }, (e: any) => {
+        if (!over) c.error(e);
+        over = true;
+      });
+    },
+    pull() {
+      readable.resume();
+    },
+    cancel(reason: any) {
+      over = true;
+      readable.on("error", () => {});
+      readable.destroy(reason);
+    },
+  }, strategy);
+};
+
 (Readable as any).isDisturbed = function (s: any) {
   const w = webStreamState(s);
   if (w) return w.disturbed;

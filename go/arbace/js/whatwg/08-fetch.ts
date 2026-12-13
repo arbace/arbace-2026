@@ -513,7 +513,7 @@ function extractBody(init: any, keepalive = false): [any, string | null] {
   if (isObject(init) && rsSlot.has(init)) {
     const s = rsSlot.get(init);
     if (keepalive) throw new $TypeError(bunSpelling ? "keepalive" : "A keepalive request cannot have a ReadableStream body");
-    if (s.disturbed || isReadableStreamLocked(s)) throw new $TypeError("The ReadableStream body is disturbed or locked");
+    if (s.disturbed || isReadableStreamLocked(s)) throw new $TypeError(bunSpelling ? "Body object should not be disturbed or locked" : "The ReadableStream body is disturbed or locked");
     const sb = bodyFromStream(s);
     // a stream a Blob made (Blob.stream(), a Bun.file's) keeps that Blob behind it: its type is the body's
     const srcBlob = streamSources.get(init);
@@ -559,8 +559,30 @@ function consumeBody(b: any, what: string): any {
     return resolvedWith(b.bytes.slice());
   }
   if (isReadableStreamLocked(b.stream)) return rejectedWith(new $TypeError("ReadableStream is locked"));
+  // a stream its host can hand over whole (a fetched body of a known length, wholeBody): its queued chunks and the rest in
+  // one buffer, the stream left as a consumer leaves it (disturbed, locked, closed at its end)
+  // the deliberate fault fetch-body-whole-off (a control's): the chunks collected and joined as any stream's
+  const take = faults.has("fetch-body-whole-off") ? undefined : wholeReaders.get(b.stream);
+  if (take !== undefined && b.stream.state === "readable" && !b.stream.disturbed && b.stream.controller && Array.isArray(b.stream.controller.queue)) {
+    const c = b.stream.controller;
+    const queue = c.queue, size = c.queueTotalSize;
+    resetQueue(c);
+    const p = take(queue.map((q: any) => q.value));
+    if (p !== undefined) {
+      wholeReaders.delete(b.stream);
+      acquireReadableStreamDefaultReader(b.stream);
+      b.stream.disturbed = true;
+      return p;
+    }
+    c.queue = queue;
+    c.queueTotalSize = size;
+  }
   return readAllBytes(b.stream, bunSpelling && what === "text");
 }
+
+// wholeReaders: a stream's host reading of the whole body (fetchSeam.wholeBody): take(chunks queued) is a promise of every
+// byte in one Uint8Array, or undefined when it cannot take it
+const wholeReaders = new WeakMap<object, (prefix: Uint8Array[]) => any>();
 
 function cloneBody(b: any): any {
   if (b === null) return null;
@@ -1291,14 +1313,9 @@ function dataURLResponse(url: URLRecord): any {
   let mime = s.slice(0, comma).replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "");
   let body = percentDecodeString(s.slice(comma + 1));
   if (/;[ ]*base64$/i.test(mime)) {
-    const text = utf8Decode(body);
-    try {
-      const bin = atob(text);
-      body = new $Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) body[i] = bin.charCodeAt(i);
-    } catch {
-      return null;
-    }
+    const bytes = forgivingBase64(utf8Decode(body));
+    if (bytes === null) return null;
+    body = bytes;
     mime = mime.replace(/;[ ]*base64$/i, "");
   }
   if (mime.startsWith(";")) mime = "text/plain" + mime;
@@ -1421,6 +1438,11 @@ const fetchSeam = {
   // field holds no valid authority: a relative URL no Request constructor takes; JS11.4 QD)
   setRequestURL(req: any, url: string) {
     requestOf(req).req.url = url;
+  },
+  // a stream whose host can hand its whole body over in one buffer when a consumer reads it to its end (a fetched body of a
+  // known length: JS11.4 QD, Bun reserves such a body once); take(chunks queued) as wholeReaders holds it
+  wholeBody(stream: any, take: (prefix: Uint8Array[]) => any) {
+    if (isObject(stream) && rsSlot.has(stream)) wholeReaders.set(rsSlot.get(stream), take);
   },
   response(status: number, statusText: string, headers: [string, string][], body: any, urlList: string[]) {
     let b: any = null;

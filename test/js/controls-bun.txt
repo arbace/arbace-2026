@@ -805,6 +805,15 @@ _control/qc-names-any-byte own/bun-tls-names fault tls-names-any-byte
 _control/qc-csi-any-byte own/bun-tls-names layer-replace node/tls.ts /^[A-Za-z0-9._-]*$/.test(ascii) /^/.test(ascii)
 _control/qc-checkhost-span-any own/bun-tls-names layer-replace internal/x509.ts /^[A-Za-z0-9-]*$/).test(span) /^/).test(span)
 _control/qc-nul-accepted own/bun-tls-names statement want.out nul%20"exact.test\u0000"%20"serverName"%20must%20not%20contain%20null%20bytes nul%20"exact.test\u0000"%20ok
+# JSS100 (a) (the Bun driver's crypto/x509 and crypto/tls overlays): qc-names-ip-equal, fetch's IP check as net.IP's Equal (an
+# IPv4-mapped entry taken for the IPv4 address); qc-sni-zone-dropped, the statement that a zoned host with a zone id that is not
+# Node's is sent no SNI: each must fail.
+_control/qc-names-ip-equal own/bun-tls-names fault tls-names-ip-equal
+_control/qc-sni-zone-dropped own/bun-tls-names statement want.out ["fe80::1%br_lan","fe80::1%","name.test"] ["name.test"]
+# JS11.4 QC round 3 (the name constraints of the iPAddress entries the overlay loads): qc-nc-off, the driver fault tls-nc-off
+# skipping that check (a CA excluding every address then issues ::ffff:1.2.3.4 and a malformed entry, to a server and to a
+# client): must fail.
+_control/qc-nc-off own/bun-tls-names fault tls-nc-off
 _check/qc-self own/bun-tls-names self
 # JS11.4 CR (RSA-PSS's salt lengths, test/js/own/bun-crypto-cr): crypto-cr-pss-zero-any, Web Cryptography's saltLength 0 verified
 # as "any salt" (the fault pss-salt-zero-any; a signature with a 32-byte salt verifies under 0); crypto-cr-node-pss-zero-any,
@@ -819,9 +828,100 @@ _control/crypto-cr-kem-bits-order own/bun-crypto-cr fault kem-bits-order
 _control/crypto-cr-clone-key-plain own/bun-crypto-cr fault clone-key-plain
 _control/crypto-cr-tocryptokey-cfb8 own/bun-crypto-cr layer-replace node/crypto.ts name.toUpperCase().startsWith("AES-CFB") name.toUpperCase().startsWith("AES-CFB-X")
 _check/crypto-cr-self own/bun-crypto-cr self
+# JS11.4 QE (test/js/own/bun-spawn-fd: a child's standard streams that are the guest's open descriptors or the process's own;
+# bun-main-preload: bun:main and bun --preload): qe-inherit-relayed, an inherited output passed on by the parent as before (what is
+# written after its end is lost); qe-flush-number, a flush() of a full socket answered by a number, not the promise of the rest's
+# writing; qe-end-forgets, an end() that does; qe-host-fd-given, the statement that a number the guest's table does not hold gives a
+# child the host's descriptor; qe-read-only-written, that a descriptor opened to read takes a child's write; qe-stdin-kept, that
+# closeStdinWriter leaves an unread proc.stdin; qe-main-is-entry, bun:main's namespace the entry's, its exports with it;
+# qe-preload-not-awaited, the entry run before a preload's top-level await ended; qe-preload-missing-passes, the statement that a
+# missing preload is no error: each must fail.
+_control/qe-inherit-relayed own/bun-spawn-fd fault spawn-inherit-relayed
+_control/qe-flush-number own/bun-spawn-fd layer-replace bun/io.ts st.pending%20>%200%20?%20sinkWait(st,%20n)%20:%20n; n;
+_control/qe-end-forgets own/bun-spawn-fd layer-replace bun/io.ts return%20sinkWait(st,%20n); return%20n;
+_control/qe-host-fd-given own/bun-spawn-fd statement want.out host%20numbers%20given:%200 host%20numbers%20given:%201
+_control/qe-read-only-written own/bun-spawn-fd statement want.out read-only:%20EBADF%20unchanged:%20true read-only:%20%20unchanged:%20false
+_control/qe-stdin-kept own/bun-spawn-fd statement want.out closed:%20true%20undefined%20false closed:%20true%20object%20false
+_control/qe-main-is-entry own/bun-main-preload fault bun-main-is-entry
+_control/qe-preload-not-awaited own/bun-main-preload fault preload-not-awaited
+_control/qe-preload-missing-passes own/bun-main-preload statement want.out error:%20preload%20not%20found note:%20preload%20not%20found
+_check/qe-spawn-fd-self own/bun-spawn-fd self
+_check/qe-main-preload-self own/bun-main-preload self
 # JS11.4 BLOB (a Blob's stream holds its bytes, not the Blob, test/js/own/bun-blob-collected): blob-stream-keeps-blob, the stream
 # keeping its Blob (the WHATWG layer's fault blob-stream-keeps-blob: Blob.stream()'s Blobs never collected); blob-collected-kept,
 # the sample keeping every Blob it tracks (none collected). Each must fail.
 _control/blob-stream-keeps-blob own/bun-blob-collected fault blob-stream-keeps-blob
 _control/blob-collected-kept own/bun-blob-collected replace app/main.ts let%20keep:%20Blob[]%20|%20null%20=%20null; let%20keep:%20Blob[]%20|%20null%20=%20[];
 _check/blob-collected-self own/bun-blob-collected self
+# JS11.4 QD (own/bun-fetch-peak): a fetched body of a known length read whole (arrayBuffer, bytes) into one buffer of its length,
+# the child's resident set growing by under 1.5x the body (fetch-leak.test.ts, "peaks at ~1x the payload"). With the fault
+# fetch-body-whole-off (the chunks collected and joined as any stream's) the peak lines must fail.
+_control/peak-whole-off own/bun-fetch-peak fault fetch-body-whole-off
+_check/peak-self own/bun-fetch-peak self
+# JS11.4 (test/js/own/bun-url-runs: the URL parser's runs against the output of the parser a code point at a time): an opaque path's run
+# that takes its ? along (the WHATWG layer's fault url-run-past-query), and another seed's URLs, must each fail.
+_control/url-run-past-query own/bun-url-runs fault url-run-past-query
+_control/url-runs-other-seed own/bun-url-runs replace app/main.js seed%20=%2012345 seed%20=%2054321
+_check/url-runs-self own/bun-url-runs self
+# JS11.4 QA round 2 (own/bun-sigpipe): SIGPIPE ignored as Bun's driver ignores it, a write to a reader that left EPIPE.
+# sigpipe-default, the driver's --fault sigpipe-default (passed to the child): the default disposition kept, the child is ended by
+# SIGPIPE at its first write after the reader left: must fail
+_control/sigpipe-default own/bun-sigpipe fault sigpipe-default
+_check/sigpipe-self own/bun-sigpipe self
+# JS11.4 QB2 (Bun.serve's error paths, the development page, /bun:info, idle connections; test/js/own/bun-serve-qb2). The driver's
+# faults, each must fail: idle-inflight-off, a request in flight never idle (a handler that hangs and a client that reads nothing
+# hold their connections); bun-info-anyone, /bun:info for any client and Host; dev-page-raw, the development page with nothing
+# escaped; stream-head-at-once, the head sent before the body's first bytes (a stream that fails at once has answered 200);
+# head-stream-kept, a HEAD's stream not cancelled; proxied-length-kept, a proxied body framed by its origin's Content-Length;
+# fetch-failure-unseen, a fetch body that failed before the response not the error handler's; system-port-allowed, ports under
+# 1024 open to the guest; read-ahead-unbounded, a socket's reader taking in all it can while the program runs;
+# immediates-without-io, no look at the sockets between two rounds of immediates; hung-up-reported, a client's hang-up in its own upload
+# reported as the program's error (and the hang-up told after the body's error, always: the two race); stream-framed-by-program, the
+# stream of a body of bytes sent chunked, and a stream under the program's own Content-Length; shutdown-unconnected-fails, end() on a
+# connection its peer has reset an error.
+_control/qb2-idle-inflight own/bun-serve-qb2 fault idle-inflight-off
+_control/qb2-info-anyone own/bun-serve-qb2 fault bun-info-anyone
+_control/qb2-page-raw own/bun-serve-qb2 fault dev-page-raw
+_control/qb2-head-at-once own/bun-serve-qb2 fault stream-head-at-once
+_control/qb2-head-stream-kept own/bun-serve-qb2 fault head-stream-kept
+_control/qb2-proxied-length own/bun-serve-qb2 fault proxied-length-kept
+_control/qb2-fetch-failure own/bun-serve-qb2 fault fetch-failure-unseen
+_control/qb2-system-port own/bun-serve-qb2 fault system-port-allowed
+_control/qb2-read-ahead own/bun-serve-qb2 fault read-ahead-unbounded
+_control/qb2-immediates own/bun-serve-qb2 fault immediates-without-io
+_control/qb2-hung-up own/bun-serve-qb2 fault hung-up-reported
+_control/qb2-stream-framing own/bun-serve-qb2 fault stream-framed-by-program
+_control/qb2-shutdown own/bun-serve-qb2 fault shutdown-unconnected-fails
+# The sample changed, each must fail: qb2-info-production, the development server of /bun:info made a production one (local clients
+# get the fetch handler's answer); qb2-error-unhandled, the error handler gone from the Response.error() server; and the Node layer's:
+# qb2-node-reload, node:http's reload() taking nothing; qb2-node-destroyed, a destroyed connection's next request dispatched;
+# qb2-toweb-error, Readable.toWeb closing where its Readable failed; qb2-net-end, a socket nobody reads not ended at its peer's end
+_control/qb2-info-production own/bun-serve-qb2 replace app/main.ts using%20dev%20=%20Bun.serve({%20port:%200,%20development:%20true, using%20dev%20=%20Bun.serve({%20port:%200,%20development:%20false,
+_control/qb2-error-unhandled own/bun-serve-qb2 replace app/main.ts error(e)%20{%20seen.push(msg(e));%20return error_(e)%20{%20seen.push(msg(e));%20return
+_control/qb2-node-reload own/bun-serve-qb2 layer-replace node/http.ts this._fetchHandler%20=%20options.fetch; void%200;
+_control/qb2-node-destroyed own/bun-serve-qb2 layer-replace node/http.ts !conn.upgraded%20&&%20!socket.destroyed)%20{ !conn.upgraded)%20{
+_control/qb2-toweb-error own/bun-serve-qb2 layer-replace node/stream.ts if%20(!over)%20c.error(e); if%20(!over)%20c.close();
+_control/qb2-net-end own/bun-serve-qb2 layer-replace node/net.ts sock.read(0); void%200;
+# The sample as it is against its statement with one line changed, each must fail: the JSON error's words, the answer to a value that
+# is no Response in production, an error handler's own network error, an object chunk's text, the HTML import, a TLS client of a server
+# that speaks none, node:http's "connection" events after a reload, a short proxied body's length
+_control/qb2-json-words own/bun-serve-qb2 statement want.out Unexpected%20EOF unexpected%20end
+_control/qb2-no-response own/bun-serve-qb2 statement want.out development%20false%20HTTP/1.1%20204 development%20false%20HTTP/1.1%20500
+_control/qb2-unsendable own/bun-serve-qb2 statement want.out unsendable%20HTTP/1.1%20500 unsendable%20HTTP/1.1%20200
+_control/qb2-object-chunk own/bun-serve-qb2 statement want.out payload7 7
+_control/qb2-html-import own/bun-serve-qb2 statement want.out [object%20HTMLBundle] [object%20Object]
+_control/qb2-tls-plain own/bun-serve-qb2 statement want.out "open","handshake%20false "handshake%20false
+_control/qb2-reload-connections own/bun-serve-qb2 statement want.out "request%20/1","connection"] "request%20/1"]
+_control/qb2-proxied-whole own/bun-serve-qb2 statement want.out 200%20OK%20Content-Length:%2011 200%20OK%20no%20length
+_check/qb2-self own/bun-serve-qb2 self
+# JS11.4 QB2: test-throwpos-no-throw, the test file's throw made a plain new expression (its place then the constructor's name): must fail
+_control/test-throwpos-no-throw	replace-text	throwpos.test.ts	try { throw new Error("here"); }	try { return new Error("here"); }	throwpos.test.ts > a throw in a TypeScript test file is placed at its closing parenthesis
+_check/test-throwpos-self	self	throwpos.test.ts > a throw in a TypeScript test file is placed at its closing parenthesis
+# JS11.4 (test/js/own/bun-net-unread: a connection both ends have finished no longer holds the program, read or not): held until it is
+# destroyed (the fault net-finished-held), the program never ends and its wall-clock cap stops it: must fail.
+_control/net-finished-held own/bun-net-unread fault net-finished-held
+_check/net-unread-self own/bun-net-unread self
+# JS11.4 (test/js/own/bun-hot: bun --hot, the program run again in its process as its files change): a reload that keeps the modules
+# (the fault hot-keeps-modules) runs nothing again, and the sample stops itself: must fail.
+_control/hot-keeps-modules own/bun-hot fault hot-keeps-modules
+_check/hot-self own/bun-hot self

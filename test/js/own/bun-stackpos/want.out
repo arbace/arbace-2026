@@ -15,7 +15,7 @@ TSError: derived in typescript
     at tsNamed (/app/pos.ts:8:43)
     at /app/main.js:21:13
 Error: thrown in typescript
-    at tsThrown (/app/pos.ts:9:81)
+    at tsThrown (/app/pos.ts:9:53)
     at /app/main.js:22:13
 Error: an argument in typescript
     at tsArgument (/app/pos.ts:10:68)

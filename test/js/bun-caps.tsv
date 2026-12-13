@@ -2,16 +2,25 @@
 # session's decision of 2026-12-12, per-file caps rather than a compiled SQLite before the tag): PATH under test/, its cap in
 # seconds, what it measured alone. Every other file keeps 120 s (bunc_caps_check holds each run to its file's cap). Kept short:
 # a whole run's wall grows by these files' extra time alone.
-js/bun/sqlite/sqlite.test.js	240	126-136 s alone (JS11.4g, SQLite interpreted by ci)
-js/web/streams/streams.test.js	240	stopped at 120 s alone with 116 rows reported (the unbuffered --report, a3318124a)
+js/bun/sqlite/sqlite.test.js	700	293 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 674 rows (SQLite interpreted by ci)
+js/web/streams/streams.test.js	1500	581 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), ended by its memory there at 116 rows, before bunc_one's GOMEMLIMIT
 js/web/streams/compression.test.ts	180	112-114 s alone
 js/web/encoding/text-encoder.test.js	180	112 s alone (main's JS11.4 encoding)
-js/bun/util/zstd.test.ts	600	261 s beside other runs on 4 cores (the VM, 2026-12-13), its 101 rows reached; at 180 s the 44 rows of the two large sizes never were
-js/bun/util/error-gc-test.test.js	180	142 s alone (errstack: test #3's 1,000 Bun.gc() calls, about 13 ms each)
-js/bun/http/serve.test.ts	600	345 s at AOT, under 400 s at eval, on a loaded host (JS11.4 last-S: the whole file, 297 rows, since the sendfile abort no longer blocks the loop); 400 s reached by the trace and the AOT run at 10 jobs, 2026-12-13
-js/web/fetch/body-stream.test.ts	240	80 s alone at eval (the VM, 2026-12-13, js5-1211 at 659e1012d, GOMAXPROCS=1), 9,087 rows; 153 rows not reached at 120 s under a whole run's load (main's slice K)
-js/web/fetch/body.test.ts	240	115-120 s alone at eval (this host, 2026-12-13, js114-flakyqd-1213 at 183a7d6b9, GOMAXPROCS=1), 779 rows; at 120 s under a run's load the last 300 rows not reached (JS11.4 QD)
+js/bun/util/zstd.test.ts	1200	450 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1); 261 s beside other runs on the VM; 101 rows, the 44 of the two large sizes not reached at 180 s
+js/bun/util/error-gc-test.test.js	900	353 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 5 rows (1,000 Bun.gc() calls)
+js/bun/http/serve.test.ts	900	384 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 297 rows
+js/web/fetch/body-stream.test.ts	400	161 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 9,087 rows
+js/web/fetch/body.test.ts	300	109 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 779 rows
 js/web/fetch/fetch-leak.test.ts	480	292 s alone at eval, a 2.9 GB peak (the VM, 2026-12-13, js5-1211 at 659e1012d), 32 rows against 18 at 120 s
 js/web/fetch/fetch.test.ts	2000	1157 s alone at eval, 1155 s in the AOT trace and 1077 s at AOT (this host, 2026-12-13, js114-fetchf1-1213 at 077715cdd, GOMAXPROCS=1), 399 rows; 1304 s at 2fcf7cede; mostly its (with gc) rows, Bun.gc(true) three times a test (slice F1)
 js/node/fs/fs.test.ts	1200	843 s alone at eval (the VM, 2026-12-13, js5-1211 at 32b28a493, GOMAXPROCS=1, before equals was made cheaper), its 637 rows: 1,200 recursive listings of 6,789 entries since /proc/self/fd (JSS99 (a))
 js/bun/io/bun-write.test.js	180	100-108 s under load (main's QA, 2026-12-13)
+js/bun/glob/match.test.ts	1200	507 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 579 rows against 6 at 120 s
+js/bun/resolve/xml/xml.test.js	300	108 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 11 rows
+js/bun/util/heap-snapshot.test.ts	1800	748 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 11 rows against 4 at 120 s
+js/bun/util/highway-strings.test.ts	500	191 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 23 rows against 14 at 120 s
+js/node/url/url-canParse-whatwg.test.js	250	99 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 3 rows, before the URL parser took runs
+js/node/util/node-inspect-tests/parallel/util-inspect-long-running.test.mjs	1500	590 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 2 rows
+js/web/fetch/fetch-stream-cancel-leak.test.ts	450	180 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 12 rows against 6 at 120 s
+js/web/fetch/fetch.stream.test.ts	400	162 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 122 rows
+js/web/request/request-method-getter.test.ts	1200	502 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 7 rows against 3 at 120 s

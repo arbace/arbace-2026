@@ -11,6 +11,7 @@ import EventEmitter from "node:events";
 import { Buffer } from "node:buffer";
 import { Readable, Writable } from "node:stream";
 import net from "node:net";
+import nn from "arbace:native/nodenet";
 import { argType, nodeError, nextTick } from "arbace:layer/internal/errors";
 
 export const METHODS = [
@@ -581,6 +582,7 @@ export function Server(this: any, options?: any, listener?: any): any {
   if (typeof options === "function") { listener = options; options = {}; }
   options = options || {};
   (net.Server as any).call(this, { allowHalfOpen: true, noDelay: true });
+  this._hotRun = nn.hotRun();
   this.timeout = 0;
   this.keepAliveTimeout = 5000;
   this.headersTimeout = 60000;
@@ -611,6 +613,50 @@ Server.prototype.close = function (this: any, cb?: any) {
   this.closeIdleConnections();
   return this;
 };
+
+// The handle Bun's node:http server keeps of its listening socket, under the symbol Bun names it by: reload({ fetch }) gives
+// the requests from then on to the fetch handler in place of the "request" listeners; the server's connections and its
+// "connection" event stay as they are (serve.test.ts, "reload() of a node:http-backed server").
+Object.defineProperty(Server.prototype, Symbol.for("::bunternal::"), {
+  get(this: any) {
+    if (!this.listening) return undefined;
+    return {
+      reload: (options: any) => {
+        if (typeof options?.fetch === "function") this._fetchHandler = options.fetch;
+      },
+    };
+  },
+  configurable: true,
+});
+// dispatch: a request to the server's "request" listeners, or to the fetch handler a reload() gave it
+function dispatch(server: any, req: any, res: any): void {
+  // (under bun --hot the listener's and its connections' server is the last run's: net.ts's takeOver)
+  while (server._heir) server = server._heir;
+  const handler = server._fetchHandler;
+  if (!handler) {
+    server.emit("request", req, res);
+    return;
+  }
+  (async () => {
+    const init: any = { method: req.method, headers: req.headers };
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      const parts: Buffer[] = [];
+      for await (const b of req) parts.push(b);
+      init.body = Buffer.concat(parts);
+    }
+    const r = await handler.call(server, new Request("http://" + (req.headers.host ?? "localhost") + req.url, init));
+    const body = Buffer.from(await r.arrayBuffer());
+    res.writeHead(r.status, r.statusText || undefined, Object.fromEntries(r.headers));
+    res.end(body);
+  })().catch(e => {
+    if (res.headersSent) res.destroy(e);
+    else {
+      console.error(e);
+      res.writeHead(500);
+      res.end();
+    }
+  });
+}
 
 export function createServer(options?: any, listener?: any): any {
   return new (Server as any)(options, listener);
@@ -706,7 +752,7 @@ function serveConnection(server: any, socket: any): void {
     }
   };
   const step = () => {
-    while (!conn.dead && !conn.upgraded) {
+    while (!conn.dead && !conn.upgraded && !socket.destroyed) {
       if (conn.body) {
         if (conn.buf.length === 0) return;
         const r = conn.body.feed(conn.buf);
@@ -718,6 +764,12 @@ function serveConnection(server: any, socket: any): void {
           conn.body = null;
           req.complete = true;
           req.push(null);
+          // a request behind the body waits until the body's listeners heard it (they run in the ticks already queued): one of
+          // them may destroy the connection, and then no request after it is dispatched
+          if (conn.buf.length > 0) {
+            nextTick(step);
+            return;
+          }
         } else return;
       }
       if (conn.queue.length >= 32) return; // at most 32 requests in flight; the next waits in the buffer
@@ -793,7 +845,7 @@ function serveConnection(server: any, socket: any): void {
         if (server.listenerCount("checkContinue") > 0) server.emit("checkContinue", req, res);
         else {
           res.writeContinue();
-          server.emit("request", req, res);
+          dispatch(server, req, res);
         }
       } else if (expect && expect !== "100-continue") {
         if (server.listenerCount("checkExpectation") > 0) server.emit("checkExpectation", req, res);
@@ -802,7 +854,7 @@ function serveConnection(server: any, socket: any): void {
           res.end();
         }
       } else {
-        server.emit("request", req, res);
+        dispatch(server, req, res);
       }
     }
   };
