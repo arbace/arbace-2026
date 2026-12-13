@@ -519,3 +519,9 @@ _control/pipelined-writes-not-held own/bun-serve-d2 layer-replace node/http.ts i
 # sink-client-not-paused, the stalled client's pause() left out (the response then runs to its end while "stalled"): must fail
 _control/sink-client-not-paused own/bun-serve-d2 replace app/main.ts s.pause();%20s.write( s.write(
 _check/serve-d2-self own/bun-serve-d2 self
+# JS11.4 last-R (the resolver's notes and require of a blob: URL, test/js/own/bun-lastr-1213): lastr-json-valid, the package.json that
+# does not parse made valid (no note: the resolution fails bare); lastr-blob-valid, the blob: module's bad code made good (no
+# BuildMessage: it loads). Each must fail.
+_control/lastr-json-valid own/bun-lastr-1213 replace app/node_modules/badjson/package.json "main": "main":%20"x.js"}
+_control/lastr-blob-valid own/bun-lastr-1213 replace app/main.js /BADD~!!!!; 1;
+_check/lastr-self own/bun-lastr-1213 self
