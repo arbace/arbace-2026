@@ -685,7 +685,7 @@ function parseFormData(b: Uint8Array, type: string | null): any {
   if (!m) throw formDataError("Failed to parse body as FormData: no boundary");
   const boundary = utf8Encode("--" + (m[2] !== undefined ? m[2] : m[1].trim()));
   let pos = indexOfBytes(b, boundary, 0);
-  if (pos < 0) throw formDataError("Failed to parse body as FormData.");
+  if (pos < 0) throw formDataError(bunSpelling ? "FormData parse error missing final boundary" : "Failed to parse body as FormData.");
   const crlf2 = new $Uint8Array([13, 10, 13, 10]);
   for (;;) {
     pos += boundary.length;
@@ -1157,6 +1157,18 @@ function makeResponse(status: number, statusText: string, headers: [string, stri
 }
 
 function fetch(input: any, init: any = undefined) {
+  // Bun's fetch resolves a blob: URL of its own before it reads any option or body (fetch-args.test.ts: a POST of a 4 MiB string
+  // to a registered one is a 200, to an unregistered one a refusal): no request is made for it, the body never encoded
+  if (bunSpelling && typeof input === "string" && /^blob:/i.test(input)) {
+    const bu = parseURL(input);
+    if (bu !== null && bu.scheme === "blob") {
+      const key = serializeURL(bu, true);
+      const bo = blobURLStore.get(key);
+      if (!bo) return rejectedWith(new $TypeError("Failed to resolve " + key));
+      const bb = blobOf(bo);
+      return resolvedWith(makeResponse(200, "OK", [["content-type", bb.type], ["content-length", $String(bb.bytes.length)]], bodyFromBytes(bb.bytes), [serializeURL(bu)]));
+    }
+  }
   let req: any;
   try {
     req = new Request(input, init);
@@ -1169,11 +1181,11 @@ function fetch(input: any, init: any = undefined) {
   const url = parseURL(r.req.url) as URLRecord;
   if (url.scheme === "data") {
     const resp = dataURLResponse(url);
-    return resp ? resolvedWith(resp) : rejectedWith(new $TypeError("fetch failed: an invalid data: URL"));
+    return resp ? resolvedWith(resp) : rejectedWith(new $TypeError(bunSpelling ? "failed to fetch the data URL" : "fetch failed: an invalid data: URL"));
   }
   if (url.scheme === "blob") {
     const b = blobURLStore.get(serializeURL(url, true));
-    if (!b || r.req.method !== "GET") return rejectedWith(new $TypeError("fetch failed: the blob URL is not in the store"));
+    if (!b || r.req.method !== "GET") return rejectedWith(new $TypeError(bunSpelling ? "Failed to resolve " + serializeURL(url, true) : "fetch failed: the blob URL is not in the store"));
     const bb = blobOf(b);
     return resolvedWith(makeResponse(200, "OK", [["content-type", bb.type], ["content-length", $String(bb.bytes.length)]], bodyFromBytes(bb.bytes), [serializeURL(url)]));
   }
