@@ -15,9 +15,9 @@ const rejects = async (name, p, want) => {
 // the network refused by name (Arbace's Bun host has no network client before JS10.7)
 (async () => {
   const r = await fetch("data:text/plain;base64,aGVsbG8=");
-  eq("base64", [r.status, r.statusText, r.ok, r.type, r.url, r.headers.get("content-type"), await r.text()], [200, "OK", true, "basic", "data:text/plain;base64,aGVsbG8=", "text/plain", "hello"]);
+  eq("base64", [r.status, r.statusText, r.ok, r.type, r.url, r.headers.get("content-type"), await r.text()], [200, "OK", true, "basic", "data:text/plain;base64,aGVsbG8=", typeof Bun === "undefined" ? "text/plain" : "text/plain;charset=utf-8", "hello"]);
   const p = await fetch("data:,a%20b");
-  eq("percent-encoded and default type", [p.headers.get("content-type"), await p.text()], ["text/plain;charset=US-ASCII", "a b"]);
+  eq("percent-encoded and default type", [p.headers.get("content-type"), await p.text()], [typeof Bun === "undefined" ? "text/plain;charset=US-ASCII" : "text/plain;charset=utf-8", "a b"]);
   eq("json", await (await fetch("data:application/json,%7B%22k%22%3A2%7D")).json(), { k: 2 });
   eq("from a Request", await (await fetch(new Request("data:,x"))).text(), "x");
   await rejects("invalid data URL", fetch("data:text/plain;base64,%%%"), "TypeError");

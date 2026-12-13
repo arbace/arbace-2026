@@ -196,11 +196,25 @@ function fillHeaders(h: any, init: any) {
   const it = init[$Symbol.iterator];
   if (it !== undefined && it !== null) {
     if (typeof it !== "function") throw new $TypeError("Failed to construct 'Headers': The object must have a callable @@iterator property.");
-    for (const pair of init) {
-      if (!isObject(pair) || typeof pair[$Symbol.iterator] !== "function") throw new $TypeError("Failed to construct 'Headers': The provided value cannot be converted to a sequence.");
-      const xs = [...pair];
-      if (xs.length !== 2) throw new $TypeError("Failed to construct 'Headers': Invalid value");
-      headersAppend(h, xs[0], xs[1]);
+    // the iterator method is read once (headers.undici.test.ts): the object's own iterator is called with it, not asked for again
+    const iter = $apply(it, init, []);
+    if (!isObject(iter)) throw new $TypeError("Failed to construct 'Headers': The provided value cannot be converted to a sequence.");
+    const next = iter.next;
+    for (;;) {
+      const step = $apply(next, iter, []);
+      if (!isObject(step)) throw new $TypeError("Failed to construct 'Headers': The provided value cannot be converted to a sequence.");
+      if (step.done) break;
+      const pair = step.value;
+      try {
+        if (!isObject(pair) || typeof pair[$Symbol.iterator] !== "function") throw new $TypeError("Failed to construct 'Headers': The provided value cannot be converted to a sequence.");
+        const xs = [...pair];
+        if (xs.length !== 2) throw new $TypeError("Failed to construct 'Headers': Invalid value");
+        headersAppend(h, xs[0], xs[1]);
+      } catch (e) {
+        const ret = iter.return;
+        if (ret !== undefined && ret !== null) { try { $apply(ret, iter, []); } catch {} }
+        throw e;
+      }
     }
     return;
   }
@@ -425,6 +439,12 @@ function bunIterable(init: any): any {
   };
 }
 
+// bunMimeType: Bun's table names a few types with their charset (MimeType.json, .html, .text, .css, .javascript), and a Blob made
+// from a response's Content-Type of one of them has it (client-fetch.test.ts); other types as they are
+function bunMimeType(t: string): string {
+  return bunSpelling && (t === "application/json" || t === "text/html" || t === "text/plain" || t === "text/css" || t === "text/javascript") ? t + ";charset=utf-8" : t;
+}
+
 // extractBody: BodyInit's body and its Content-Type (null: none)
 function extractBody(init: any, keepalive = false): [any, string | null] {
   if (typeof init === "string") return [bodyFromBytes(utf8Encode(init.toWellFormed())), textPlainType];
@@ -436,8 +456,11 @@ function extractBody(init: any, keepalive = false): [any, string | null] {
     return [body, b.type === "" ? null : b.type];
   }
   if (isBufferSource(init)) return [bodyFromBytes(bytesCopy(init)), null];
+  // Bun's: a SharedArrayBuffer is a body of its bytes (body.test.ts, "SharedArrayBuffer")
+  if (bunSpelling && typeof SharedArrayBuffer === "function" && init instanceof SharedArrayBuffer) return [bodyFromBytes(new $Uint8Array(new $Uint8Array(init))), null];
   if (isObject(init) && formDataSlot.has(init)) {
-    const boundary = "----ArbaceFormBoundary" + Array.from(native.random(8), (x: number) => (x < 16 ? "0" : "") + x.toString(16)).join("");
+    // Bun (WebKit) writes "----WebKitFormBoundary" and 16 random bytes in 32 lowercase hex digits (form-data-set-append.test.js)
+    const boundary = (bunSpelling ? "----WebKitFormBoundary" : "----ArbaceFormBoundary") + Array.from(native.random(bunSpelling ? 16 : 8), (x: number) => (x < 16 ? "0" : "") + x.toString(16)).join("");
     return [bodyFromBytes(serializeMultipart(formDataSlot.get(init).list, boundary)), "multipart/form-data; boundary=" + boundary];
   }
   if (isObject(init) && paramsSlot.has(init)) {
@@ -594,7 +617,7 @@ function bodyMixin(C: any, name: string, slot: WeakMap<object, any>) {
       return consume(this, "arrayBuffer", (b) => (b.byteOffset === 0 && b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer));
     },
     blob() {
-      return consume(this, "blob", (b, r) => newBlob(b, normalizeBlobType(headerListGet(r.headers.list, "content-type") || "")));
+      return consume(this, "blob", (b, r) => newBlob(b, bunMimeType(normalizeBlobType(headerListGet(r.headers.list, "content-type") || ""))));
     },
     bytes() {
       return consume(this, "bytes", (b) => b);
@@ -940,7 +963,26 @@ bodyMixin(Response, "Response", responseSlot);
 if (bunSpelling) {
   const blobBody = (b: any) => new Response(b, { headers: { "content-type": blobOf(b).type } });
   $defineProperty(Blob.prototype, "json", {
-    value: { json(this: any) { return blobBody(this).json(); } }.json,
+    value: { json(this: any) {
+      // a UTF-16LE byte order mark (FF FE): the rest is read as UTF-16LE code units, a trailing odd byte dropped, as Bun's text() reads
+      // it (a byte at a time: the blob's bytes may sit at an odd offset of their buffer)
+      const bytes = blobOf(this).bytes;
+      if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+        try {
+          let text = "";
+          for (let i = 2; i + 1 < bytes.length; i += 4096) {
+            const end = Math.min(i + 4096, bytes.length - 1);
+            const units: number[] = [];
+            for (let j = i; j + 1 <= end; j += 2) units.push(bytes[j] | (bytes[j + 1] << 8));
+            text += $String.fromCharCode(...units);
+          }
+          return resolvedWith(JSON.parse(text));
+        } catch (e) {
+          return rejectedWith(e);
+        }
+      }
+      return blobBody(this).json();
+    } }.json,
     writable: true, configurable: true,
   });
   $defineProperty(Blob.prototype, "formData", {
@@ -984,6 +1026,10 @@ class Request {
     }
     if (init !== undefined && init !== null && !isObject(init)) throw new $TypeError("Failed to construct 'Request': The provided value is not of type 'RequestInit'.");
     const o = init || {};
+    // the init's signal converted first (WebIDL converts the RequestInit before the algorithm; Bun's leaks-test.test.ts builds a
+    // thousand requests with a Symbol for signal, each over a 35 KB URL and a 16 MiB body, that must fail before any of that is read)
+    const sigv = o.signal;
+    if (sigv !== undefined && sigv !== null && !isAbortSignal(sigv)) throw new $TypeError("Failed to construct 'Request': member signal is not of type AbortSignal.");
     let req: any;
     let signal: any = null;
     let inputBody: any = null;
@@ -1045,11 +1091,8 @@ class Request {
       req.method = ["DELETE", "GET", "HEAD", "OPTIONS", "POST", "PUT"].includes(up) ? up : m;
     }
     // the standard's step 27: a present signal replaces the input's, null among them (a request of no signal of its own)
-    if (o.signal === null) signal = null;
-    else if (o.signal !== undefined) {
-      if (!isAbortSignal(o.signal)) throw new $TypeError("Failed to construct 'Request': member signal is not of type AbortSignal.");
-      signal = o.signal;
-    }
+    if (sigv === null) signal = null;
+    else if (sigv !== undefined) signal = sigv;
     const r = { req, headers: null as any, headersObj: null as any, body: null as any, signalObj: null as any };
     requestSlot.set(this, r);
     r.signalObj = signal === null ? newSignal() : AbortSignal.any([signal]);
@@ -1057,19 +1100,31 @@ class Request {
     r.headers = headersSlot.get(r.headersObj);
     if (o.headers !== undefined) fillHeaders(r.headers, o.headers);
     else r.headers.list = req.headers;
-    const initBody = o.body;
+    let initBody = o.body;
+    // Bun accepts a Response as the init (a Request's body is moved to the new one, as the standard has it): its body is copied (teed), the source left readable (body-clone.test.ts)
+    let initCopy: any = null;
+    if (bunSpelling && isObject(o) && responseSlot.has(o)) {
+      const rec = responseOf(o);
+      initBody = undefined;
+      if (rec.body !== null) {
+        if (bodyUsed(rec.body) || (rec.body.stream && isReadableStreamLocked(rec.body.stream))) throw new $TypeError("Failed to construct 'Request': Cannot construct a Request with a Request object that has already been used.");
+        initCopy = cloneBody(rec.body);
+      }
+    }
     // Bun's Request takes a body on GET and HEAD, a Request of one object (JS11.4d) among them, and its fetch refuses one (the
     // serve glue, JS11.4f); the standard's refuses it here
     if (!bunSpelling && (initBody !== undefined && initBody !== null || inputBody !== null) && (req.method === "GET" || req.method === "HEAD")) {
       throw new $TypeError("Failed to construct 'Request': Request with GET/HEAD method cannot have body.");
     }
-    let body = inputBody;
+    let body = initCopy !== null ? initCopy : inputBody;
     if (initBody !== undefined && initBody !== null) {
       const [b, type] = extractBody(initBody, req.keepalive);
       body = b;
       if (type !== null && headerListGet(r.headers.list, "content-type") === null) r.headers.list.push(["content-type", type]);
     }
-    if (inputBody !== null && (initBody === undefined || initBody === null)) {
+    if (inputBody !== null && initCopy === null && (initBody === undefined || initBody === null)) {
+      // Bun's tee of a body whose stream is locked, undisturbed: "Invalid state: ReadableStream is locked" (body-clone.test.ts)
+      if (bunSpelling && inputBody.stream && !bodyUsed(inputBody) && isReadableStreamLocked(inputBody.stream)) throw new $TypeError("Invalid state: ReadableStream is locked");
       if (bodyUsed(inputBody) || (inputBody.stream && isReadableStreamLocked(inputBody.stream))) throw new $TypeError("Failed to construct 'Request': Cannot construct a Request with a Request object that has already been used.");
       // the input's body moves to the new request: the input is used; Bun's copies it, the input left readable (JS11.4k; Bun's
       // test/js/web/request/request.test.ts, "request can receive undefined signal")
@@ -1139,7 +1194,9 @@ function dataURLResponse(url: URLRecord): any {
     mime = mime.replace(/;[ ]*base64$/i, "");
   }
   if (mime.startsWith(";")) mime = "text/plain" + mime;
-  if (mime === "") mime = "text/plain;charset=US-ASCII";
+  if (mime === "") mime = bunSpelling ? "text/plain;charset=utf-8" : "text/plain;charset=US-ASCII";
+  // Bun's: a text type or application/json without a charset is utf-8 (fetch.test.ts, "fetch data urls")
+  else if (bunSpelling && /^(text\/[^;]*|application\/json)[ ]*$/i.test(mime)) mime = mime.replace(/[ ]+$/, "") + ";charset=utf-8";
   return makeResponse(200, "OK", [["content-type", mime]], bodyFromBytes(body), [serializeURL(url)]);
 }
 
