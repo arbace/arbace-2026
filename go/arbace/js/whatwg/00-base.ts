@@ -318,10 +318,26 @@ class Utf8State {
   }
 }
 
+// the Bun host's own decoder of UTF-8 (the Encoding standard's, encoding.go's), made at its first use: the same text as Utf8State's,
+// which takes about 1.5 us a byte (Response.text() of 64 KiB 100 ms)
+let hostUtf8: any;
+function hostUtf8Decode(b: Uint8Array): string {
+  if (hostUtf8 === undefined) hostUtf8 = host.encoding.decoder("utf-8", false, false);
+  return hostUtf8(viewBuffer(b), viewByteOffset(b), viewByteLength(b), true, true);
+}
+
+// utf8Decoder: a decoder of UTF-8 in pieces, decode(bytes, flush): the Bun host's, else Utf8State
+function utf8Decoder(): { decode(b: Uint8Array, flush: boolean): string } {
+  if (!host.bun) return new Utf8State(false);
+  const d = host.encoding.decoder("utf-8", false, false);
+  return { decode: (b, flush) => d(viewBuffer(b), viewByteOffset(b), viewByteLength(b), flush, false) };
+}
+
 function utf8Decode(b: Uint8Array): string {
   if (b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) {
     b = b.subarray(3);
   }
+  if (host.bun) return hostUtf8Decode(b);
   return new Utf8State(false).decode(b, true);
 }
 

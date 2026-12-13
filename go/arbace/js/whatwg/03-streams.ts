@@ -2979,7 +2979,7 @@ function readAllBytes(s: any, asText = false): any {
       for (const p of parts) bytes.push(typeof p === "string" ? utf8Encode(p) : p);
       return concatBytes(bytes);
     }
-    const dec = new Utf8State(false);
+    const dec = utf8Decoder();
     let out = "", start = true;
     for (const p of parts) {
       if (typeof p === "string") {
@@ -2991,7 +2991,7 @@ function readAllBytes(s: any, asText = false): any {
         start = false;
         if (b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) b = b.subarray(3);
       }
-      out += dec.decode(b, false);
+      if (b.length > 0) out += dec.decode(b, false);
     }
     return out + dec.decode(new $Uint8Array(0), true);
   };
