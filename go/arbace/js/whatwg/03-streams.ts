@@ -802,6 +802,8 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
   const finish = (failed: boolean, e: any) => {
     if (d.ended) return;
     d.ended = true;
+    // a host's sink the source ended (end(), close(), its pull settled) is closed: a later write throws (Bun's sinks)
+    if (!failed) d.closed = true;
     if (!failed && d.pending.length > 0) enqueueHeld();
     d.pending = [];
     d.pendingBytes = 0;
@@ -829,7 +831,12 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
     }
   };
   const ctl = {
-    write(chunk: any) {
+    write(this: any, chunk: any) {
+      // a host's native sink (directSink's: Bun's HTTPResponseSink) checks its receiver, and refuses a write once it closed
+      if (d.sink !== undefined) {
+        if (this !== ctl) throw new $TypeError("Expected " + d.sink);
+        if (d.closed) throw new $TypeError("This " + d.sink + " has already been closed. A \"direct\" ReadableStream terminates its underlying socket once `async pull()` returns.");
+      }
       let u: Uint8Array;
       if (typeof chunk === "string") u = utf8Encode(chunk);
       else if (isBufferSource(chunk)) u = bytesCopy(chunk);
@@ -937,6 +944,16 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
   // nothing to start: a read calls pull at once
   c.started = true;
 }
+
+// $directSink (the Bun host's seam, JS11.4 D2): a direct stream taken whole by a host's native sink named NAME (Bun.serve's
+// response, "HTTPResponseSink"): its controller then is that sink, which refuses a write after the source ended it
+exported("$directSink", (o: any, name: string) => {
+  const s = isObject(o) ? rsSlot.get(o) : undefined;
+  if (s === undefined) return;
+  const d = directSlot.get(s);
+  if (d !== undefined && d.mode === "") d.sink = name;
+  directWhole(s);
+});
 
 // directWhole: a direct stream (its record) taken whole by a destination: its pull called once (see above); other streams
 // unchanged
