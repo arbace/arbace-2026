@@ -242,7 +242,7 @@ jsi_pbun_build() {
     { echo "jsi program --bun: $name: js/$entry has no unit (it does not parse, or lower refuses it): not built" >&2; return 1; }
   cp -r "$work/app" "$p/main/app"
   jsi_pbun_main_go "$name" "$ejs" > "$p/main/main.go"
-  jsi_pbun_go build -p 2 -trimpath -buildvcs=false -o "$out" "./p/prog-$name/main" > "$work/build.log" 2>&1 ||
+  jsi_pbun_go build -p 2 -trimpath -buildvcs=false "$(bun_go_overlay)" -o "$out" "./p/prog-$name/main" > "$work/build.log" 2>&1 ||
     { echo "jsi program --bun: $name: the build failed: $(head -3 "$work/build.log" | tr '\n' ' ')" >&2; return 1; }
   rm -rf "$p"
 }

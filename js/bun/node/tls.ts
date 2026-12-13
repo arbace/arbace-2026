@@ -278,7 +278,9 @@ function serverCtxFor(o: any): number {
 function wrapParent(sock: any, parent: any, ctx: number, servername: string, alpn: string[] | null): void {
   sock._parent = parent;
   sock._pipe = true;
-  const id = nt.pipe(sock._isServer, ctx, servername, alpn, sock[kOnEvent]);
+  // a client's session option: the session it offers to resume (the bytes a 'session' event gave)
+  const session = sock._isServer ? undefined : sock._tlsOptions?.session;
+  const id = nt.pipe(sock._isServer, ctx, servername, alpn, sock[kOnEvent], session);
   sock[kId] = id;
   parent.on("data", (d: any) => nt.feed(id, typeof d === "string" ? Buffer.from(d, "latin1") : d));
   parent.on("end", () => nt.feedEnd(id));
@@ -344,6 +346,13 @@ function tlsEvent(sock: any, kind: string, a: any, b: any): void {
     case "secure":
       onSecure(sock, a);
       return;
+    // a session the server gave the client (a TLS 1.3 ticket, a TLS 1.2 session), the bytes its session option takes back
+    case "session": {
+      const buf = Buffer.from(a.buffer, a.byteOffset, a.byteLength);
+      sock._lastSession = buf;
+      sock.emit("session", buf);
+      return;
+    }
     case "cipher": {
       const p = sock._parent;
       if (p && !p.destroyed && p.writable !== false) p.write(Buffer.from(a.buffer, a.byteOffset, a.byteLength));
@@ -417,8 +426,9 @@ TP.getSharedSigalgs = function () {
 TP.getEphemeralKeyInfo = function (this: any) {
   return this._isServer ? null : {};
 };
-TP.getSession = function () {
-  return undefined;
+// a client's last session as its 'session' event gave it (JS11.4 last-S), undefined before one
+TP.getSession = function (this: any) {
+  return this._lastSession;
 };
 TP.getTLSTicket = function () {
   return undefined;
@@ -510,7 +520,7 @@ export function connect(...args: any[]): any {
     nextTick(() => sock.destroy(I.errAccess(h)));
     return sock;
   }
-  sock[kId] = nt.connect(h, port, ctx, servername, alpn, sock[kOnEvent]);
+  sock[kId] = nt.connect(h, port, ctx, servername, alpn, sock[kOnEvent], o.session);
   return sock;
 }
 

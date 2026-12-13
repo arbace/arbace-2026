@@ -588,4 +588,14 @@ _control/serve-lasts-joined-cl own/bun-serve-lasts statement want.out joined%20C
 _control/serve-lasts-target-slashes own/bun-serve-lasts statement want.out /p:%20/p /p:%20//p
 _control/serve-lasts-stop-early own/bun-serve-lasts statement want.out resolved%20early%20false resolved%20early%20true
 _control/serve-lasts-upgrade-peer own/bun-serve-lasts statement want.out upgradeTLS%20tls:%20anonymous%20|%20arbace-sample upgradeTLS%20tls:%20anonymous%20|%20anonymous
+# round 2: tls-stop-closes-handshakes, a graceful stop that closes the TLS connections still in their handshake; tls-pipe-end-unref,
+# a TLS socket over a socket let go at its parent's end (the loop goes past its peer's alert); tls-sigalgs-off, node:tls's sigalgs
+# not offered (the ClientHello's own list: the ECDSA identity); and against the statement: no session given back, cpuUsage's
+# check of its argument as the stub's, a Request inspected as its methods: each must fail
+_control/serve-lasts-stop-closes-handshakes own/bun-serve-lasts fault tls-stop-closes-handshakes
+_control/serve-lasts-pipe-end-unref own/bun-serve-lasts fault tls-pipe-end-unref
+_control/serve-lasts-sigalgs-off own/bun-serve-lasts fault tls-sigalgs-off
+_control/serve-lasts-no-session own/bun-serve-lasts statement want.out session:%20true%20resumed:%20true session:%20false%20resumed:%20false
+_control/serve-lasts-cpuusage-unchecked own/bun-serve-lasts statement want.out cpuUsage:%20number%20number%20true%20|%20ERR_INVALID_ARG_TYPE cpuUsage:%20number%20number%20true%20|%20undefined
+_control/serve-lasts-request-methods own/bun-serve-lasts statement want.out inspect(Request):%20Request%20{%20%20%20method: inspect(Request):%20Request%20{%20%20%20clone:
 _check/serve-lasts-self own/bun-serve-lasts self
