@@ -519,6 +519,31 @@ _control/pipelined-writes-not-held own/bun-serve-d2 layer-replace node/http.ts i
 # sink-client-not-paused, the stalled client's pause() left out (the response then runs to its end while "stalled"): must fail
 _control/sink-client-not-paused own/bun-serve-d2 replace app/main.ts s.pause();%20s.write( s.write(
 _check/serve-d2-self own/bun-serve-d2 self
+# JS11.4 K2 (the fetch client's last round, test/js/own/bun-fetch-lastk): each family judged against its statement with one line changed
+# (`statement FILE FROM TO`); a body over a Bun.file's stream, a file read when its body is, what it cannot read, the label, a stream
+# listed while pending, s3:'s refusals, node-fetch and undici, TLS sessions by (host, port), SNI, ciphers, the name mismatch's message and
+# the evicted context's idle connection: each must fail.
+_control/lastk-stream-type own/bun-fetch-lastk statement want.out stream%20type:%20text/html;charset=utf-8%20text/html;charset=utf-8 stream%20type:%20text/html;charset=utf-8%20
+_control/lastk-served-type own/bun-fetch-lastk statement want.out served%20type:%20text/html;charset=utf-8%20<p>hi</p> served%20type:%20null%20<p>hi</p>
+_control/lastk-file-grew own/bun-fetch-lastk statement want.out grew:%20123456789%20123456789 grew:%2012345%2012345
+_control/lastk-directory own/bun-fetch-lastk statement want.out directory:%20EISDIR,EISDIR directory:%20fulfilled,fulfilled
+_control/lastk-bad-fd own/bun-fetch-lastk statement want.out bad%20fd:%20EBADF,EBADF bad%20fd:%20fulfilled,fulfilled
+_control/lastk-fd-teed own/bun-fetch-lastk statement want.out fd%20teed:%20fulfilled,fulfilled fd%20teed:%20fulfilled,rejected
+_control/lastk-label-gone own/bun-fetch-lastk statement want.out label:%20Response%20(9%20bytes)%20{%20|%20Response%20{ label:%20Response%20(9%20bytes)%20{%20|%20Response%20(0%20KB)%20{
+_control/lastk-stream-listed own/bun-fetch-lastk statement want.out pending%20stream%20listed:%20true pending%20stream%20listed:%20false
+_control/lastk-s3-method own/bun-fetch-lastk statement want.out s3%20method:%20Method%20must%20be%20GET,%20PUT,%20DELETE%20or%20HEAD%20when%20using%20s3://%20protocol s3%20method:%20protocol%20must%20be%20http:,%20https:%20or%20s3:
+_control/lastk-modules own/bun-fetch-lastk statement want.out modules:%20function%20true%20ok%20ok%20200%20b%20ok modules:%20function%20false%20ok%20ok%20200%20b%20ok
+_control/lastk-sessions own/bun-fetch-lastk statement want.out TLSv1.3%20sessions:%20[false,true,false]%20[false] TLSv1.3%20sessions:%20[false,false,false]%20[false]
+_control/lastk-session-port own/bun-fetch-lastk statement want.out TLSv1.2%20sessions:%20[false,true,false]%20[false] TLSv1.2%20sessions:%20[false,true,true]%20[false]
+_control/lastk-csi-cache own/bun-fetch-lastk statement want.out checkServerIdentity%20not%20cached:%20[false,false] checkServerIdentity%20not%20cached:%20[false,true]
+_control/lastk-mismatch own/bun-fetch-lastk statement want.out mismatch:%20ERR_TLS_CERT_ALTNAME_INVALID%20ERR_TLS_CERT_ALTNAME_INVALID mismatch:%20ERR_TLS_CERT_ALTNAME_INVALID%20Hostname/IP%20does%20not%20match
+_control/lastk-sni own/bun-fetch-lastk statement want.out sni:%20["localhost",null] sni:%20["localhost","127.0.0.1"]
+_control/lastk-ciphers own/bun-fetch-lastk statement want.out ciphers:%20ok%20true%201 ciphers:%20ok%20false%202
+_control/lastk-evicted own/bun-fetch-lastk statement want.out evicted,%20freed:%20true evicted,%20freed:%20false
+_check/lastk-self own/bun-fetch-lastk self
+_control/lastk-no-stream-source own/bun-fetch-lastk layer-replace bun/io.ts $blob.fromStream(out,%20this); void%200;
+_control/lastk-undici-status own/bun-fetch-lastk layer-replace thirdparty/undici.ts statusCode:%20res.status, statusCode:%200,
+_control/lastk-session-reuse-hidden own/bun-fetch-lastk layer-replace node/tls.ts reused:%20reused%20===%20true reused:%20false
 # JS11.4 H (test/js/own/bun-stackpos, JSC's frame positions as Bun prints them): stackpos-derived-as-builtin, the sample's
 # derived class Implicit made Error itself (its frame then at the callee, not the new keyword); stackpos-ts-call, the TypeScript
 # unit's new expression made a call (its frame then at the callee, not the closing parenthesis). Each must fail.
