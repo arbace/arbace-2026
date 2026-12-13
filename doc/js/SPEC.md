@@ -4661,6 +4661,16 @@ time and cap: eval's `:unstable`, and AOT's `:aot-capped`, `:aot-timing`, `:aot-
 **JSS91 (a)**: `:bun-flaky`'s rows stay n/a: Bun's test/flaky-tests.txt is honoured as its expectations.txt is (JSS72 (c)), each
 row listed.
 
+**Ruled** (the user, 2026-12-13): **JSS90 (a)** (asked in the VM's session): Bun.gc(true), a full collection, gives the freed heap
+back to the OS after it, as JavaScriptCore's full collection does: the Bun driver's gc native calls runtime/debug's FreeOSMemory
+after the agent's Collect (bun:jsc's fullGC likewise), since Go keeps its heap's high-water mark otherwise
+(timer-gc-roots.test.ts's resident memory). **JSS92 (a)** (through main): Linux's abstract-namespace unix sockets live in a
+namespace private to the sandboxed run, invisible to the host and to other runs (main's slice U, for fetch.unix.test.ts's abstract
+row); a path-named socket is JSS87 (a)'s, inside a read-write mount. **JSS93 (a)** (through main): Go's TLS client cannot restrict
+the signature algorithms it offers; a one-file patch of the standard library's crypto/tls exposes them, applied to the JavaScript
+and Bun driver's own build alone (go build's -overlay, under the crop's keyless paths), never in overlay/go, so the gate's key
+does not change.
+
 **As built: JS11.4a** (queue 663, 2026-12-12; js114a-1212 at 68222b18f, merged with JS11.4e 785d46fa4). node:crypto's keys and
 signatures (`js/bun/node/crypto.ts`). KeyObject's constructor takes only the layer's token. A secret KeyObject (createSecretKey,
 generateKey(Sync) for hmac and aes) keeps its bytes in a WeakMap, so every key argument accepts it; it exports to a buffer or to
