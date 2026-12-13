@@ -2979,7 +2979,7 @@ function readAllBytes(s: any, asText = false): any {
       for (const p of parts) bytes.push(typeof p === "string" ? utf8Encode(p) : p);
       return concatBytes(bytes);
     }
-    const dec = utf8Decoder();
+    const dec = new Utf8State(false);
     let out = "", start = true;
     for (const p of parts) {
       if (typeof p === "string") {

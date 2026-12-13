@@ -237,107 +237,29 @@ function utf8Encode(s: string): Uint8Array {
   return host.encoding.encode(s);
 }
 
-// utf8Decoder: the Encoding standard's UTF-8 decoder as a state; decode(bytes, flush) is the text (U+FFFD for errors,
-// fatal: a TypeError instead)
+// Utf8State: the Encoding standard's UTF-8 decoder as a state; decode(bytes, flush) is the text (U+FFFD for errors, fatal: a
+// TypeError instead), by the host's decoder, TextDecoder's (JS11.4 QB1: this file's own, a byte at a time, took seconds over the
+// 8 MiB bodies of bun-serve-file.test.ts)
 class Utf8State {
-  needed = 0;
-  seen = 0;
-  cp = 0;
-  lower = 0x80;
-  upper = 0xbf;
-  fatal: boolean;
+  dec: any;
   constructor(fatal: boolean) {
-    this.fatal = fatal;
+    this.dec = host.encoding.decoder("utf-8", fatal, false);
   }
-  error(): string {
-    if (this.fatal) {
+  decode(b: Uint8Array, flush: boolean): string {
+    const s = this.dec(viewBuffer(b), viewByteOffset(b), viewByteLength(b), flush, false);
+    if (s === null) {
       const e: any = new $TypeError("The encoded data was not valid for encoding utf-8");
       e.code = "ERR_ENCODING_INVALID_ENCODED_DATA";
       throw e;
     }
-    return "�";
+    return s;
   }
-  decode(b: Uint8Array, flush: boolean): string {
-    let out = "";
-    let chunk: number[] = [];
-    const emit = (c: number) => {
-      chunk.push(c);
-      if (chunk.length >= 4096) {
-        out += $String.fromCodePoint.apply(null, chunk);
-        chunk = [];
-      }
-    };
-    for (let i = 0; i < b.length; i++) {
-      const x = b[i];
-      if (this.needed === 0) {
-        if (x < 0x80) {
-          emit(x);
-        } else if (x >= 0xc2 && x <= 0xdf) {
-          this.needed = 1;
-          this.cp = x & 0x1f;
-        } else if (x >= 0xe0 && x <= 0xef) {
-          if (x === 0xe0) this.lower = 0xa0;
-          if (x === 0xed) this.upper = 0x9f;
-          this.needed = 2;
-          this.cp = x & 0xf;
-        } else if (x >= 0xf0 && x <= 0xf4) {
-          if (x === 0xf0) this.lower = 0x90;
-          if (x === 0xf4) this.upper = 0x8f;
-          this.needed = 3;
-          this.cp = x & 0x7;
-        } else {
-          emit(this.error().charCodeAt(0));
-        }
-        continue;
-      }
-      if (x < this.lower || x > this.upper) {
-        this.cp = this.needed = this.seen = 0;
-        this.lower = 0x80;
-        this.upper = 0xbf;
-        emit(this.error().charCodeAt(0));
-        i--;
-        continue;
-      }
-      this.lower = 0x80;
-      this.upper = 0xbf;
-      this.cp = (this.cp << 6) | (x & 0x3f);
-      this.seen++;
-      if (this.seen === this.needed) {
-        emit(this.cp);
-        this.cp = this.needed = this.seen = 0;
-      }
-    }
-    if (flush && this.needed !== 0) {
-      this.cp = this.needed = this.seen = 0;
-      emit(this.error().charCodeAt(0));
-    }
-    if (chunk.length) {
-      out += $String.fromCodePoint.apply(null, chunk);
-    }
-    return out;
-  }
-}
-
-// the Bun host's own decoder of UTF-8 (the Encoding standard's, encoding.go's), made at its first use: the same text as Utf8State's,
-// which takes about 1.5 us a byte (Response.text() of 64 KiB 100 ms)
-let hostUtf8: any;
-function hostUtf8Decode(b: Uint8Array): string {
-  if (hostUtf8 === undefined) hostUtf8 = host.encoding.decoder("utf-8", false, false);
-  return hostUtf8(viewBuffer(b), viewByteOffset(b), viewByteLength(b), true, true);
-}
-
-// utf8Decoder: a decoder of UTF-8 in pieces, decode(bytes, flush): the Bun host's, else Utf8State
-function utf8Decoder(): { decode(b: Uint8Array, flush: boolean): string } {
-  if (!host.bun) return new Utf8State(false);
-  const d = host.encoding.decoder("utf-8", false, false);
-  return { decode: (b, flush) => d(viewBuffer(b), viewByteOffset(b), viewByteLength(b), flush, false) };
 }
 
 function utf8Decode(b: Uint8Array): string {
   if (b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) {
     b = b.subarray(3);
   }
-  if (host.bun) return hostUtf8Decode(b);
   return new Utf8State(false).decode(b, true);
 }
 
