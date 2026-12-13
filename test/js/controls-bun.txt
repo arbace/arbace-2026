@@ -694,3 +694,14 @@ _control/lastz-stat-instants-apart own/bun-lastz replace app/main.ts utimesSync(
 _control/lastz-abort-unheard own/bun-lastz replace app/main.ts req.signal.addEventListener("abort",%20()%20=>%20(aborted%20=%20true)); void%200;
 _control/lastz-no-overflow own/bun-lastz replace app/main.ts a1(a1); void%20a1;
 _check/lastz-self own/bun-lastz self
+# JS11.4 slice F2 (test/js/own/bun-fetch-f2: a Blob's type by Bun's table, Response.json's and Response.redirect's Bun forms, a URL's
+# userinfo as Basic credentials across redirects, the fields a redirect drops, maxRedirects, the idle limit over the response head,
+# fetch of file: URLs): f2-cross-origin-keeps-auth, the statement that the other origin saw the credentials; f2-max-short, a
+# maxRedirects one short of the chain; f2-idle-off, the dripped head fetched with no idle limit; f2-file-localhost, the refused host
+# made localhost; f2-307-keeps-fields, the 303 made a 307 (the method and its Content-Language kept): each must fail.
+_control/f2-cross-origin-keeps-auth own/bun-fetch-f2 statement want.out other%20/landed%20auth=null other%20/landed%20auth=Basic%20dXNlcjpwYXNz
+_control/f2-max-short own/bun-fetch-f2 replace app/main.ts {%20maxRedirects:%203%20} {%20maxRedirects:%202%20}
+_control/f2-idle-off own/bun-fetch-f2 replace app/main.ts settle("/head",%20{%20timeout:%201000%20}) settle("/head",%20{%20timeout:%200%20})
+_control/f2-file-localhost own/bun-fetch-f2 replace app/main.ts file://any.host file://localhost
+_control/f2-307-keeps-fields own/bun-fetch-f2 replace app/main.ts status:%20303 status:%20307
+_check/f2-self own/bun-fetch-f2 self
