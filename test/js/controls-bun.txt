@@ -423,4 +423,6 @@ _control/writehead-reason-replaces-headers own/bun-serve-d2 layer-replace node/h
 # pipelined-writes-not-held, a pipelined response's writes sent at once instead of held until it is the first (its callbacks
 # then succeed): must fail
 _control/pipelined-writes-not-held own/bun-serve-d2 layer-replace node/http.ts if%20(conn.queue[0]%20===%20entry%20||%20socket.destroyed)%20return%20writeSock(b,%20cb); return%20writeSock(b,%20cb);
+# sink-client-not-paused, the stalled client's pause() left out (the response then runs to its end while "stalled"): must fail
+_control/sink-client-not-paused own/bun-serve-d2 replace main.ts s.pause();%20s.write( s.write(
 _check/serve-d2-self own/bun-serve-d2 self

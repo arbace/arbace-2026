@@ -4,7 +4,7 @@
 // stream cancelled, stop(true) aborting a request in flight before it returns, the HTTPResponseSink of a direct stream, the
 // request parser's 400s (Transfer-Encoding with Content-Length, a target of no form) and 413's "Payload Too Large" for a
 // chunked body past maxRequestBodySize while its handler waits, keyFile's refusals, Bun.listen and Bun.connect over TLS
-// (handshake, authorized, the certificates as X509Certificate), node:http's writeHead(code, undefined, headers) and its pipelined responses. The certificate: the TLS sample's (test/js/bun-serve/tls).
+// (handshake, authorized, the certificates as X509Certificate), node:http's writeHead(code, undefined, headers) and its pipelined responses, the response sink's backpressure on a paused client. The certificate: the TLS sample's (test/js/bun-serve/tls).
 import { connect } from "node:net";
 import http from "node:http";
 import { writeFileSync } from "node:fs";
@@ -165,6 +165,49 @@ for (const tls of [{ keyFile: "/tmp/key.pem\0x", certFile: "/tmp/cert.pem" }, { 
   say("listen's own certificate:", JSON.stringify(await shook.promise));
   listener.stop();
 }
+// the response's sink and a stalled client: a client that paused reading stalls the server's writes, so the body's stream is
+// pulled a bounded number of times (no more than the bytes held in flight); resumed, the whole body arrives in order
+{
+  const block = new Uint8Array(64 * 1024);
+  let pulls = 0;
+  let closeAt = 400;
+  using server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: () => new Response(new ReadableStream({
+      pull(c) {
+        pulls++;
+        const b = block.slice();
+        new DataView(b.buffer).setUint32(0, pulls);
+        c.enqueue(b);
+        if (pulls >= closeAt) c.close();
+      },
+    })),
+  });
+  let bytes = 0;
+  const closed = Promise.withResolvers<void>();
+  const sock = await Bun.connect({
+    hostname: "127.0.0.1",
+    port: server.port!,
+    socket: {
+      open(s: any) { s.pause(); s.write("GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"); },
+      data(_s: any, d: any) { bytes += d.length; },
+      close() { closed.resolve(); },
+    },
+  });
+  let last = -1, stable = 0;
+  while (stable < 20 && pulls < closeAt) {
+    await Bun.sleep(10);
+    if (pulls === last) stable++;
+    else { stable = 0; last = pulls; }
+  }
+  say("stalled:", pulls > 0 && pulls < closeAt ? "pulls bounded" : "pulls " + pulls);
+  closeAt = pulls + 4;
+  sock.resume();
+  await closed.promise;
+  say("resumed: pulls", pulls === closeAt ? "ran to the end" : pulls, "body bytes at least", bytes >= closeAt * block.length);
+}
+
 // node:http's writeHead with a reason that is no string: the headers stay the third argument's
 {
   const server = http.createServer((req, res) => {
