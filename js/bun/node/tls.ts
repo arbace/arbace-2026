@@ -292,8 +292,8 @@ function wrapParent(sock: any, parent: any, ctx: number, servername: string, alp
 }
 
 function onSecure(sock: any, info: any[]): void {
-  const [authorized, code, msg, alpn, proto, cipher, servername, chain] = info;
-  sock._secure = { proto, cipher, chain };
+  const [authorized, code, msg, alpn, proto, cipher, servername, chain, reused] = info;
+  sock._secure = { proto, cipher, chain, reused: reused === true };
   sock.alpnProtocol = alpn;
   const o = sock._tlsOptions;
   if (sock._isServer) {
@@ -422,8 +422,8 @@ TP.getSession = function () {
 TP.getTLSTicket = function () {
   return undefined;
 };
-TP.isSessionReused = function () {
-  return false;
+TP.isSessionReused = function (this: any) {
+  return this._secure?.reused === true;
 };
 TP.setSession = function () {};
 TP.getFinished = function () {

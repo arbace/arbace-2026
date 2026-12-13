@@ -408,6 +408,24 @@ function bodyFromStream(s: any): any {
   return { bytes: null, stream: s, used: false };
 }
 
+// fileBody: a body of a host's file-backed Blob (a BunFile): its bytes the file's whenever they are asked (the record's getter),
+// its reading through the file's own read (a directory, a descriptor not open: an error), the Blob kept as src
+const fileReadKey = $Symbol.for("arbace.bunfile.read");
+function fileBody(rec: any, src: any): any {
+  const body: any = { bytes: null, stream: null, used: false, file: true, src };
+  $defineProperty(body, "bytes", {
+    get() { return rec.bytes; },
+    set(v: any) { $defineProperty(body, "bytes", { value: v, writable: true, enumerable: true, configurable: true }); },
+    enumerable: true, configurable: true,
+  });
+  return body;
+}
+
+// bodyStreamType: the type of the Blob a body's stream was made from, "" when it has none
+function bodyStreamType(b: any): string {
+  return b !== null && b.streamSrc !== undefined ? String(b.streamSrc.type) : "";
+}
+
 function bodyStream(b: any): any {
   if (b.stream === null) {
     b.stream = rsOf(blobStream(b.bytes));
@@ -447,13 +465,24 @@ function bunMimeType(t: string): string {
 
 // extractBody: BodyInit's body and its Content-Type (null: none)
 function extractBody(init: any, keepalive = false): [any, string | null] {
-  if (typeof init === "string") return [bodyFromBytes(utf8Encode(init.toWellFormed())), textPlainType];
+  if (typeof init === "string") return [bodyFromBytes(utf8Encode(init)), textPlainType];
   if (isBlob(init)) {
     const b = blobOf(init);
-    // a host's file-backed Blob (Bun.file) marks the body as a file's (a server's static route makes it no ETag)
-    const body = bodyFromBytes(b.bytes);
-    if (b.file) body.file = true;
+    // a host's file-backed Blob (Bun.file) marks the body as a file's (a server's static route makes it no ETag); its bytes are
+    // the file's when the body is read, not when it is made (body-clone.test.ts, "both bodies see a file that grew")
+    const body = b.file ? fileBody(b, init) : bodyFromBytes(b.bytes);
     return [body, b.type === "" ? null : b.type];
+  }
+  // Bun's: Bun.stdin as a body is read from the standard input when the body is, a stream (teed by a clone: both bodies see it all)
+  if (bunSpelling && isObject(init) && !isBlob(init) && init === (host.global as any).Bun?.stdin && typeof init.stream === "function") {
+    let reader: any = null;
+    const lazy = new ReadableStream({
+      pull(c: any) {
+        if (reader === null) reader = init.stream().getReader();
+        return then(reader.read(), (r: any) => { if (r.done) c.close(); else c.enqueue(r.value); });
+      },
+    }, { highWaterMark: 0 });
+    return [bodyFromStream(rsSlot.get(lazy)), null];
   }
   if (isBufferSource(init)) return [bodyFromBytes(bytesCopy(init)), null];
   // Bun's: a SharedArrayBuffer is a body of its bytes (body.test.ts, "SharedArrayBuffer")
@@ -470,7 +499,11 @@ function extractBody(init: any, keepalive = false): [any, string | null] {
     const s = rsSlot.get(init);
     if (keepalive) throw new $TypeError(bunSpelling ? "keepalive" : "A keepalive request cannot have a ReadableStream body");
     if (s.disturbed || isReadableStreamLocked(s)) throw new $TypeError("The ReadableStream body is disturbed or locked");
-    return [bodyFromStream(s), null];
+    const sb = bodyFromStream(s);
+    // a stream a Blob made (Blob.stream(), a Bun.file's) keeps that Blob behind it: its type is the body's
+    const srcBlob = streamSources.get(init);
+    if (srcBlob !== undefined) sb.streamSrc = srcBlob;
+    return [sb, null];
   }
   // Bun's: an async generator function is the body of the iterable it makes (async-iterator-stream.test.ts)
   if (bunSpelling && typeof init === "function" && Object.getPrototypeOf(init) === asyncGeneratorFunctionProto) init = { [$Symbol.asyncIterator]: init };
@@ -494,6 +527,19 @@ function consumeBody(b: any, what: string): any {
   if (bodyUsed(b) && !faults.has("body-twice")) return rejectedWith(bodyUsedError());
   if (b.stream === null) {
     if (!faults.has("body-twice")) b.used = true;
+    // a file's body is read when it is asked, as the file reads: what it cannot read (a directory, a descriptor not open) rejects
+    if (b.file && b.src !== undefined) {
+      const rd = b.src[fileReadKey];
+      if (typeof rd === "function") {
+        let got: any;
+        try {
+          got = $apply(rd, b.src, []);
+        } catch (e) {
+          return rejectedWith(e);
+        }
+        if (got !== null && got !== undefined) return resolvedWith(got);
+      }
+    }
     // a fresh copy: what the reader gets is not shared with the body's source (a Blob, a clone)
     return resolvedWith(b.bytes.slice());
   }
@@ -504,13 +550,23 @@ function consumeBody(b: any, what: string): any {
 function cloneBody(b: any): any {
   if (b === null) return null;
   if (b.stream === null) {
-    const c = bodyFromBytes(b.bytes);
-    if (b.file) c.file = true;
-    return c;
+    // a file's body stays the file's: the clone reads the file when it is read, as the original does
+    if (b.file && b.src !== undefined && typeof b.src.name !== "number") return fileBody(blobOf(b.src), b.src);
+    if (!b.file || b.src === undefined) {
+      const c = bodyFromBytes(b.bytes);
+      if (b.file) c.file = true;
+      return c;
+    }
+    // a descriptor's file shares one offset: a read of the one is the other's loss, so its body is one stream, teed (an error it
+    // gives, an EISDIR or an EBADF, errors both)
+    b.stream = rsSlot.get(b.src.stream());
   }
   const [s1, s2] = readableStreamTee(b.stream, true);
   b.stream = s1;
-  return bodyFromStream(s2);
+  const c = bodyFromStream(s2);
+  if (b.streamSrc !== undefined) c.streamSrc = b.streamSrc;
+  if (b.src !== undefined) c.src = b.src;
+  return c;
 }
 
 function mimeEssence(type: string | null): string {
@@ -617,7 +673,7 @@ function bodyMixin(C: any, name: string, slot: WeakMap<object, any>) {
       return consume(this, "arrayBuffer", (b) => (b.byteOffset === 0 && b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer));
     },
     blob() {
-      return consume(this, "blob", (b, r) => newBlob(b, bunMimeType(normalizeBlobType(headerListGet(r.headers.list, "content-type") || ""))));
+      return consume(this, "blob", (b, r) => newBlob(b, bunMimeType(normalizeBlobType(headerListGet(r.headers.list, "content-type") || bodyStreamType(r.body)))));
     },
     bytes() {
       return consume(this, "bytes", (b) => b);
@@ -1263,7 +1319,11 @@ const fetchSeam = {
     const b = r.body;
     const used = bodyUsed(b);
     if (b !== null && b.stream === null && !used) b.used = true;
-    return { status: r.status, statusText: r.statusText, headers: r.headers.list.map((x: any) => x.slice()), body: b === null ? null : b.stream === null ? b.bytes : b.stream.obj, used, file: b !== null && !!b.file };
+    const headers = r.headers.list.map((x: any) => x.slice());
+    // a body over a Blob's stream is sent as the Blob is: its type the Content-Type the headers do not name
+    const st = bodyStreamType(b);
+    if (st !== "" && headerListGet(r.headers.list, "content-type") === null) headers.push(["content-type", st]);
+    return { status: r.status, statusText: r.statusText, headers, body: b === null ? null : b.stream === null ? b.bytes : b.stream.obj, used, file: b !== null && !!b.file };
   },
   // a stream a destination takes whole (Bun's direct ReadableStream: its pull called once, directWhole); any other unchanged
   direct(stream: any) {
