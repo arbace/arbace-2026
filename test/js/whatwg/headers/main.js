@@ -18,16 +18,18 @@ h.append("x-b", "2");
 h.append("Set-Cookie", "a=1");
 h.append("set-cookie", "b=2");
 h.append("X-A", "z");
-eq("iteration sorted and combined", [...h], [["content-type", "text/plain"], ["set-cookie", "a=1"], ["set-cookie", "b=2"], ["x-a", "z"], ["x-b", "1, 2"]]);
+// on the Bun host Set-Cookie comes after every other name, a value an entry (JS11.4p; Bun's headers.test.ts, "Set-Cookie headers come
+// last, one entry each"), where the standard sorts it in with the others
+eq("iteration sorted and combined", [...h], [["content-type", "text/plain"], ["x-a", "z"], ["x-b", "1, 2"], ["set-cookie", "a=1"], ["set-cookie", "b=2"]]);
 eq("get", [h.get("X-B"), h.get("missing"), h.get("set-cookie")], ["1, 2", null, "a=1, b=2"]);
 eq("getSetCookie", h.getSetCookie(), ["a=1", "b=2"]);
 h.set("X-B", "3");
 h.delete("content-type");
 eq("set and delete", [h.get("x-b"), h.has("Content-Type")], ["3", false]);
-eq("keys and values", [[...h.keys()], [...h.values()]], [["set-cookie", "set-cookie", "x-a", "x-b"], ["a=1", "b=2", "z", "3"]]);
+eq("keys and values", [[...h.keys()], [...h.values()]], [["x-a", "x-b", "set-cookie", "set-cookie"], ["z", "3", "a=1", "b=2"]]);
 const fe = [];
 h.forEach((v, k, self) => fe.push(k + "=" + v + (self === h)));
-eq("forEach", fe, ["set-cookie=a=1true", "set-cookie=b=2true", "x-a=ztrue", "x-b=3true"]);
+eq("forEach", fe, ["x-a=ztrue", "x-b=3true", "set-cookie=a=1true", "set-cookie=b=2true"]);
 eq("from pairs and Headers", [[...new Headers([["a", "1"], ["a", "2"]])], [...new Headers(new Headers({ q: "r" }))]], [[["a", "1, 2"]], [["q", "r"]]]);
 throws("invalid name", () => new Headers({ "a b": "1" }), "TypeError");
 throws("invalid value", () => h.set("x", "a\nb"), "TypeError");

@@ -51,6 +51,7 @@
 ["own/bun-fetch-proxy" :pass ""]
 ["own/bun-fetch-session" :pass ""]
 ["own/bun-gc" :pass ""]
+["own/bun-headers-serve" :pass ""]
 ["own/bun-http2-parked" :pass ""]
 ["own/bun-import-meta" :pass ""]
 ["own/bun-js114-util" :pass ""]

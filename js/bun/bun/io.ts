@@ -16,6 +16,18 @@ const BlobC = web.get("Blob");
 const ResponseC = web.get("Response");
 const RequestC = web.get("Request");
 const ReadableStreamC = web.get("ReadableStream");
+// the synthetic allocation limit (JS11.4p; the WHATWG layer's seam, bun:internal-for-testing's hook): text, json and bytes refuse a
+// file past it as at the real limits, arrayBuffer does not
+const allocationLimit = web.get("$syntheticAllocationLimit");
+function checkLimit(bytes: Uint8Array, what: string): Uint8Array {
+  if (bytes.length > allocationLimit(undefined)) {
+    if (what === "bytes") throw new RangeError("Out of memory");
+    const e: any = new Error(what === "json" ? "Cannot parse a JSON string longer than 2147483647 characters" : "Cannot create a string longer than 2147483647 characters");
+    e.code = "ERR_STRING_TOO_LONG";
+    throw e;
+  }
+  return bytes;
+}
 
 // the types by extension (a text type with its charset, as Bun gives them)
 const mimeTypes: Record<string, string> = {
@@ -245,21 +257,23 @@ getter("lastModified", function (this: any) {
 method("text", function (this: any) {
   const r = recOf(this);
   if (r.kind === "fd" && r.fd === 0) return (globalThis as any).Bun.stdin.text();
-  return settle(() => utf8(readWhole(r)));
+  return settle(() => utf8(checkLimit(readWhole(r), "text")));
 });
 method("json", function (this: any) {
   const r = recOf(this);
   if (r.kind === "fd" && r.fd === 0) return (globalThis as any).Bun.stdin.json();
   return settle(() => {
-    let s = utf8(readWhole(r));
+    let s = utf8(checkLimit(readWhole(r), "json"));
     if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
+    // an empty file (or a BOM alone) is no JSON, in Bun's words (bun-file.test.ts)
+    if (s === "") throw new SyntaxError("Unexpected end of JSON input");
     return JSON.parse(s);
   });
 });
 method("bytes", function (this: any) {
   const r = recOf(this);
   if (r.kind === "fd" && r.fd === 0) return (globalThis as any).Bun.stdin.bytes();
-  return settle(() => readWhole(r));
+  return settle(() => checkLimit(readWhole(r), "bytes"));
 });
 method("arrayBuffer", function (this: any) {
   const r = recOf(this);

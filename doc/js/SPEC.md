@@ -5021,3 +5021,52 @@ crypto-pqc 6 to 17, pbkdf2 16 to 54 of 54, crypto-rsa 20 to 23 of 23, crypto-inv
 stream-fast-path 56 to 76 of 76, body-async-iterator 28 to 49, blob 124 to 129, body-clone 75 to 79, none lost. Left: Node's
 upstream PQC scripts (`--no-addons`, node:cluster), fetch's streaming uploads and aborts (web-stream-state, body-clone), Bun's
 MIME table, the deep chains' speed, and the 2^31 rows.
+
+**As built: JS11.4p** (queue 663, 2026-12-13; js114p-1212 at dadb48eb7, from js5-1211's fa5a18f2c). Headers as Bun has them, a few
+Bun.serve and fetch rows, and small leftovers. Headers (`08-fetch.ts`). Names and values are checked a code unit at a time, never
+by a RegExp (Deno's headerInitWithPrototypePollution). On the Bun host, a name or a value may be any string, and a code unit above
+255 is refused in Bun's words. A bad name gets "Invalid header name: 'N'". A bad value gets "Header 'Name' has invalid value",
+which never quotes the value. A name Bun knows (WebCore's header names as Bun's headers.test.ts lists them, and Set-Cookie) is
+spelled as Bun spells it; any other is named as given. get, has and delete without an argument throw WebIDL's TypeError. forEach
+reads the list again after a change, as WebIDL's does. On the Bun host, forEach refuses what it cannot call with
+ERR_INVALID_ARG_TYPE in Node's words. Set-Cookie entries come after every other name, one entry per value. An iterator walks the
+current sorted list by index, and once done it stays done. When the host removes a name (`headersDropNative`, the seam's
+`dropHeader`), an iterator with no change by script since its last step goes on from the first name after the one it stood on.
+Bun's server removes a Response's Content-Length when it knows the body's length, as it writes the response and as a static route
+takes it. toJSON and Bun.inspect list the names Bun knows first, then the others, each in the order first given. The sorted list
+is built in one pass and rebuilt only after a change. formData's parse errors carry ERR_FORMDATA_PARSE_ERROR. On the Bun host a
+Response takes a body with a null body status (204, 205, 304), which its server never writes. A Bun.file body is marked as a
+file's. Limits and hooks. The synthetic allocation limit (`05-blob.ts`, Bun host only) is set by bun:internal-for-testing's
+setSyntheticAllocationLimitForTesting through the seam `$syntheticAllocationLimit`, or else by
+BUN_FEATURE_FLAG_SYNTHETIC_MEMORY_LIMIT; by default there is none. Past it, text() fails with ERR_STRING_TOO_LONG, json() with
+JSON's wording of it, and bytes() with RangeError "Out of memory". This holds for Blobs, Request and Response bodies, and Bun.file
+(`io.ts`); arrayBuffer() has no limit. A header value joined past the limit fails with "Out of memory", as does a Set-Cookie list
+of more than a limit's worth of 8-byte entries. decodeURIComponentSIMD decodes as Bun does. It takes a string's UTF-8 bytes or a
+view's bytes. A "%" not followed by two hex digits is one U+FFFD that takes three units. The result is decoded as UTF-8 with
+replacement. lowercaseHeaderNameSIMD lowercases ASCII A-Z only. process.constrainedMemory() follows Node's documentation: the
+memory the system limits the process to, here RLIMIT_AS (the sandbox's ulimit -v), else 0. Bun.file(path).json() of an empty file,
+or of a BOM alone, rejects with "Unexpected end of JSON input". Bun.sleep past 2^31 - 1 ms never resolves and keeps the loop alive
+(native `forever`); under the virtual clock it had resolved at once. The wire. Header names and values are isomorphic-encoded
+(net.go's `isoStr`): a code unit below 256 is one byte, so U+00E9 goes out as 0xE9 however the string is held. Read fields are
+isomorphic-decoded (`flat`), and a redirect's Location bytes are read as UTF-8. A chunked body's framing is held to RFC 9112
+§7.1, as llhttp holds it. The chunk size is 1*HEXDIG, followed by the line's end or by ";". Every line, trailers included, ends
+with CRLF. A bare LF is refused, and a CR followed by anything but LF is refused as soon as that byte arrives. Such errors are
+`http.ChunkError`, which fetch reports as InvalidHTTPResponse; a malformed head is Malformed_HTTP_Response. A response's
+Connection: close ends its connection (RFC 9112 §9.6), whether its body is whole or streamed. server.upgrade answers a
+Sec-WebSocket-Version other than 13 with 426 and "Sec-WebSocket-Version: 13" (RFC 6455 §4.4). The request then counts as
+answered, and what its handler throws next is dropped. Static routes (serve glue; RFC 9110 §8.8.3 and §13.2.2). A Response route
+of status 200 whose body is known, and not a file's, carries an ETag: its own, or else 64 bits of FNV-1a of its bytes. A GET or a
+HEAD is answered after its preconditions. If-Match (strong comparison), or else If-Unmodified-Since against Last-Modified, fails
+with 412. Then If-None-Match (weak comparison; a comma inside a quoted tag belongs to the tag), or else If-Modified-Since, gives
+304. Handler errors. An error from a handler that no response answers is reported as Bun reports it (native `handlerError`). It is
+printed as an uncaught error is (under bun test, against the running test), and the run ends with status 1. No "uncaughtException"
+listener sees it, and the server keeps serving. An error after the client hung up is dropped. Records. Own case
+`own/bun-headers-serve`, with controls `decode-cursor-by-one` and `empty-json-parsed` and `_check/headers-serve-self`.
+test/js/whatwg/headers and response, which are Bun-host samples, now state Bun's behaviour. Rows over the slice's 15 files at
+fa5a18f2c: headers 114 → 142 of 144, fetch_headers 5 → 11 of 11, deno headers 23 → 27 of 28, decodeURIComponentSIMD 219 →
+230 of 230, blob-oom 0 → 17 of 24, bun-serve-static 31 → 45 of 48, serve-if-none-match 14 → 29 of 29,
+bun-serve-propagate-errors 7 → 17 of 17, bun-serve-headers 3 → 10 of 10, fetch-chunked-size 11 → 20 of 20, sleep 2 → 3 of
+3, bun-file 5 → 6 of 12; 376 rows from fail to pass. No regression over 164 files of js/bun/http, js/web/fetch, js/deno/fetch,
+js/web/request and js/bun/io. Still out: the direct stream's controller and its socket lifecycle (`03-streams.ts`); Bun's MIME
+table for a Blob's served type; Bun.S3Client; the codes error-code-mirror wants beyond formData's; heapStats' string counts; and
+headers totalling 4 GiB.
