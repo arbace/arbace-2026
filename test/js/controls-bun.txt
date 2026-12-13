@@ -377,3 +377,15 @@ _control/test-namespace-equal	replace-text	matchers.test.ts	expect(ns).toEqual({
 # JS11.4 (the util sweep): test-runner-then, the count of then calls the test expects made 0 where the patched then is called once by
 # the test's own await. Must fail.
 _control/test-runner-then	replace-text	async.test.ts	expect(calls).toBe(0);	expect(calls).toBe(99);	async.test.ts > async > the runner does not call a patched Promise.prototype.then (JS11.4)
+# JS11.4q (fetch's client: the answers it refuses by name, the refusals before a request, an upload still going when the answer comes,
+# the pool of 64, test/js/own/bun-fetch-client): fetch-codes-lost, a response's refusal reported as a socket error (the code
+# ERR_SOCKET, not Malformed_HTTP_Response); fetch-pool-unbounded, no cap on plain fetch's idle connections (nothing closed with a
+# FIN); fetch-pending-ignored, no look for the bytes an idle connection holds unread at checkout (an unsolicited answer taken for
+# the next request's); fetch-early-pooled, a connection whose upload is unfinished pooled all the same (the next fetch written onto
+# it); fetch-stream-framed, a stream body under the caller's Content-Length chunk-framed. Each must fail; a _check line passes.
+_control/fetch-codes-lost own/bun-fetch-client fault fetch-codes-lost
+_control/fetch-pool-unbounded own/bun-fetch-client fault fetch-pool-unbounded
+_control/fetch-pending-ignored own/bun-fetch-client fault fetch-pending-ignored
+_control/fetch-early-pooled own/bun-fetch-client fault fetch-early-pooled
+_control/fetch-stream-framed own/bun-fetch-client fault fetch-stream-framed
+_check/fetch-client-self own/bun-fetch-client self
