@@ -1,5 +1,5 @@
 // JS11.4 C2 (bun:test's reporter, timers and matchers; the module registry's cycles; node:module's ESM; a file: URL's
-// resolve message; bunfig.toml's logLevel): each a child of the driver run in /tmp/w, its status, standard output and error
+// resolve message; bunfig.toml's logLevel; -e's builtin modules as globals): each a child of the driver run in /tmp/w, its status, standard output and error
 // printed (the times masked). Written from Bun's behaviour as its tests check it (test-test.test.ts, test-timers.test.ts,
 // expect-extend-matcher-utils-throw.test.ts, toHaveReturnedWith.test.ts, require-esm-evaluating-cycle.test.ts,
 // builtin-esm-lazy-exports.test.ts, mock-module.test.ts, highlighter.test.ts).
@@ -20,3 +20,4 @@ await run(["test", "matchers.test.js"]);
 await run(["a.mjs"]);
 await run(["getter.mjs"]);
 await run(["run", "hi.js"], "/tmp/w/cfg");
+await run(["-e", "assert.strictEqual(typeof fs.existsSync, 'function'); fs = 1; console.log(typeof path.join, fs)"]);

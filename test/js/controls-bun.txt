@@ -233,6 +233,7 @@ _control/c2-system-time-kept own/bun-js114-c2 replace app/fx/matchers.test.js je
 _control/c2-module-getter-elsewhere own/bun-js114-c2 replace app/fx/getter.mjs "globalPaths" "notAnExport"
 _control/c2-bunfig-loglevel-string own/bun-js114-c2 replace app/fx/cfg/bunfig.toml =%203 =%20"debug"
 _control/c2-css-as-text own/bun-js114-c2 replace app/fx/getter.mjs type:%20"css" type:%20"text"
+_control/c2-eval-global-missing own/bun-js114-c2 replace app/main.ts typeof%20fs.existsSync typeof%20fs.notThere
 _check/c2-self own/bun-js114-c2 self
 # JS11.4b (bun:sqlite's user-defined functions, test/js/own/bun-sqlite-functions): sqlite-udf-throw-lost, what a function
 # throws lost and SQLite's error thrown in its place (the glue's fault udf-throw-lost: "comes out unchanged" turns false).

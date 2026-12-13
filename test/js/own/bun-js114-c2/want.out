@@ -97,3 +97,5 @@ stdout: "ran\n"
 error: expected string but received number
     at /tmp/w/cfg/bunfig.toml:1:12
 
+== bun -e assert.strictEqual(typeof fs.existsSync, 'function'); fs = 1; console.log(typeof path.join, fs): status 0
+stdout: "function 1\n"
