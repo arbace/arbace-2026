@@ -801,3 +801,22 @@ _control/qc-csi-any-byte own/bun-tls-names layer-replace node/tls.ts /^[A-Za-z0-
 _control/qc-checkhost-span-any own/bun-tls-names layer-replace internal/x509.ts /^[A-Za-z0-9-]*$/).test(span) /^/).test(span)
 _control/qc-nul-accepted own/bun-tls-names statement want.out nul%20"exact.test\u0000"%20"serverName"%20must%20not%20contain%20null%20bytes nul%20"exact.test\u0000"%20ok
 _check/qc-self own/bun-tls-names self
+# JS11.4 QE (test/js/own/bun-spawn-fd: a child's standard streams that are the guest's open descriptors or the process's own;
+# bun-main-preload: bun:main and bun --preload): qe-inherit-relayed, an inherited output passed on by the parent as before (what is
+# written after its end is lost); qe-flush-number, a flush() of a full socket answered by a number, not the promise of the rest's
+# writing; qe-end-forgets, an end() that does; qe-host-fd-given, the statement that a number the guest's table does not hold gives a
+# child the host's descriptor; qe-read-only-written, that a descriptor opened to read takes a child's write; qe-stdin-kept, that
+# closeStdinWriter leaves an unread proc.stdin; qe-main-is-entry, bun:main's namespace the entry's, its exports with it;
+# qe-preload-not-awaited, the entry run before a preload's top-level await ended; qe-preload-missing-passes, the statement that a
+# missing preload is no error: each must fail.
+_control/qe-inherit-relayed own/bun-spawn-fd fault spawn-inherit-relayed
+_control/qe-flush-number own/bun-spawn-fd layer-replace bun/io.ts st.pending%20>%200%20?%20sinkWait(st,%20n)%20:%20n; n;
+_control/qe-end-forgets own/bun-spawn-fd layer-replace bun/io.ts return%20sinkWait(st,%20n); return%20n;
+_control/qe-host-fd-given own/bun-spawn-fd statement want.out host%20numbers%20given:%200 host%20numbers%20given:%201
+_control/qe-read-only-written own/bun-spawn-fd statement want.out read-only:%20EBADF%20unchanged:%20true read-only:%20%20unchanged:%20false
+_control/qe-stdin-kept own/bun-spawn-fd statement want.out closed:%20true%20undefined%20false closed:%20true%20object%20false
+_control/qe-main-is-entry own/bun-main-preload fault bun-main-is-entry
+_control/qe-preload-not-awaited own/bun-main-preload fault preload-not-awaited
+_control/qe-preload-missing-passes own/bun-main-preload statement want.out error:%20preload%20not%20found note:%20preload%20not%20found
+_check/qe-spawn-fd-self own/bun-spawn-fd self
+_check/qe-main-preload-self own/bun-main-preload self
