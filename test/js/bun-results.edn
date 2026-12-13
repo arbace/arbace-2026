@@ -64,6 +64,7 @@
 ["own/bun-fetch-misc" :pass ""]
 ["own/bun-fetch-proxy" :pass ""]
 ["own/bun-fetch-session" :pass ""]
+["own/bun-filesink-qa" :pass ""]
 ["own/bun-gc" :pass ""]
 ["own/bun-headers-serve" :pass ""]
 ["own/bun-http2-parked" :pass ""]
