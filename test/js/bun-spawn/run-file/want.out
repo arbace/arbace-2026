@@ -5,9 +5,9 @@ file: 1 4 lines; 5 | console.log("child args", JSON.stringify(args), "cwd", proc
  8 | const g = Bun.spawnSync([process.execPath, "-e", "console.log('grandchild', process.cwd())"], { cwd: "/app/sub" });
  9 | console.log("child's child", g.stdout.toString().trim(), g.exitCode);
 10 | if (args[0] === "throw") throw new TypeError("thrown by the child");
-                                                                       ^
+                                        ^
 TypeError: thrown by the child
-      at /app/child.ts:10:67
+      at /app/child.ts:10:36
 
 Bun v1.4.5 (Linux ARCH)
 cwd: 0 sub /app/sub function

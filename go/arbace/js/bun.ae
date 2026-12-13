@@ -4,9 +4,9 @@
 (go/package bun
   :path "arbace/js/bun"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
-  :files ["aotunits.go" "builtin.go" "bun.go" "bunansi.go" "bunhash.go" "bunio.go" "bunobject.go" "bunsys.go" "bunurl.go" "bunutil.go" "compression.go" "dataload.go" "errprint.go" "ext.go" "fs.go" "jsonc.go" "load.go" "modgraph.go" "navigator.go" "net.go" "node.go" "node_buffer.go" "node_crypto.go" "node_fs.go" "node_net.go" "node_tls.go" "node_util.go" "node_vm.go" "node_x509.go" "node_zlib.go" "pending.go" "perf.go" "pkg.go" "prelude.go" "process.go" "resolve.go" "runner.go" "serve.go" "spawn.go" "timers.go" "tls.go" "toml.go" "unix.go" "wasm.go" "zlibdeflate.go" "zlibinflate.go"]
+  :files ["aotunits.go" "builtin.go" "bun.go" "bunansi.go" "bunhash.go" "bunio.go" "bunobject.go" "bunsys.go" "bunurl.go" "bunutil.go" "compression.go" "dataload.go" "errprint.go" "ext.go" "fs.go" "htmlimport.go" "jsonc.go" "jsonerr.go" "load.go" "modgraph.go" "navigator.go" "net.go" "node.go" "node_buffer.go" "node_crypto.go" "node_fs.go" "node_net.go" "node_tls.go" "node_util.go" "node_vm.go" "node_x509.go" "node_zlib.go" "pending.go" "perf.go" "pkg.go" "prelude.go" "process.go" "resolve.go" "runner.go" "serve.go" "serve_page.go" "spawn.go" "timers.go" "tls.go" "toml.go" "unix.go" "wasm.go" "zlibdeflate.go" "zlibinflate.go"]
   :embed-files [["lib/test.ts" "31f330895b88d0a5c1890adc0b67ab4620f190e17aefb6ede3e52bcbc2a81ef8"]]
-  :init-order [wySecret rapidSecret xx3Secret rmdR rmdRp rmdS rmdSp rmdK rmdKp blake2Sigma blake2bIV blake2sIV bunDigests bunLayerMembers bunMembers blobURLs registered required errOutside cjsMarkers scopeMarkers importMeta redeclared sourceMapURL hashes errnos nnStates ntServers ntPipes vmRealms x509Short oidSAN oidAIA oidEKU oidBasic oidOCSP oidCAIssuers errBadPEM zCodeNames pendingModules jscParked exitAbort hostBuiltins extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced spawns signalNames signalAliases handleOfTimer openSSLSuites sigalgNames sessionStore unixErrnos zExtraLBits zExtraDBits zExtraBLBits zBLOrder zConfigTable zLBase zLExt zDBase zDExt zCLOrder natives]
+  :init-order [wySecret rapidSecret xx3Secret rmdR rmdRp rmdS rmdSp rmdK rmdKp blake2Sigma blake2bIV blake2sIV bunDigests bunLayerMembers bunMembers blobURLs registered required errOutside cjsMarkers scopeMarkers importMeta redeclared sourceMapURL loopWriters hashes errnos nnStates ntServers ntPipes vmRealms x509Short oidSAN oidAIA oidEKU oidBasic oidOCSP oidCAIssuers errBadPEM zCodeNames pendingModules jscParked exitAbort hostBuiltins extImport extRequire extImportNM extRequireNM extMain nodeBuiltins nodeOnlyPrefixed bunBuiltins replaced spawns signalNames signalAliases handleOfTimer openSSLSuites sigalgNames sessionStore unixErrnos zExtraLBits zExtraDBits zExtraBLBits zBLOrder zConfigTable zLBase zLExt zDBase zDExt zCLOrder natives]
   :positions :full)
 
 (load "bun/aotunits")
@@ -24,7 +24,9 @@
 (load "bun/errprint")
 (load "bun/ext")
 (load "bun/fs")
+(load "bun/htmlimport")
 (load "bun/jsonc")
+(load "bun/jsonerr")
 (load "bun/load")
 (load "bun/modgraph")
 (load "bun/navigator")
@@ -47,6 +49,7 @@
 (load "bun/resolve")
 (load "bun/runner")
 (load "bun/serve")
+(load "bun/serve_page")
 (load "bun/spawn")
 (load "bun/timers")
 (load "bun/tls")

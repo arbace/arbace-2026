@@ -718,3 +718,47 @@ _control/f1-stop-closes own/bun-fetch-framing statement want.out mid-request%20a
 _control/f1-plain-count own/bun-fetch-framing replace app/main.ts "Content-Length":%20"+5" "Content-Length":%20"5"
 _control/f1-file-chunked own/bun-fetch-framing statement want.out file%20body:%20Content-Length:%2020000000000 file%20body:%20Transfer-Encoding:%20chunked
 _check/f1-self own/bun-fetch-framing self
+# JS11.4 QB2 (Bun.serve's error paths, the development page, /bun:info, idle connections; test/js/own/bun-serve-qb2). The driver's
+# faults, each must fail: idle-inflight-off, a request in flight never idle (a handler that hangs and a client that reads nothing
+# hold their connections); bun-info-anyone, /bun:info for any client and Host; dev-page-raw, the development page with nothing
+# escaped; stream-head-at-once, the head sent before the body's first bytes (a stream that fails at once has answered 200);
+# head-stream-kept, a HEAD's stream not cancelled; proxied-length-kept, a proxied body framed by its origin's Content-Length;
+# fetch-failure-unseen, a fetch body that failed before the response not the error handler's; system-port-allowed, ports under
+# 1024 open to the guest; read-ahead-unbounded, a socket's reader taking in all it can while the program runs;
+# immediates-without-io, no look at the sockets between two rounds of immediates; hung-up-reported, a client's hang-up in its own upload
+# reported as the program's error.
+_control/qb2-idle-inflight own/bun-serve-qb2 fault idle-inflight-off
+_control/qb2-info-anyone own/bun-serve-qb2 fault bun-info-anyone
+_control/qb2-page-raw own/bun-serve-qb2 fault dev-page-raw
+_control/qb2-head-at-once own/bun-serve-qb2 fault stream-head-at-once
+_control/qb2-head-stream-kept own/bun-serve-qb2 fault head-stream-kept
+_control/qb2-proxied-length own/bun-serve-qb2 fault proxied-length-kept
+_control/qb2-fetch-failure own/bun-serve-qb2 fault fetch-failure-unseen
+_control/qb2-system-port own/bun-serve-qb2 fault system-port-allowed
+_control/qb2-read-ahead own/bun-serve-qb2 fault read-ahead-unbounded
+_control/qb2-immediates own/bun-serve-qb2 fault immediates-without-io
+_control/qb2-hung-up own/bun-serve-qb2 fault hung-up-reported
+# The sample changed, each must fail: qb2-info-production, the development server of /bun:info made a production one (local clients
+# get the fetch handler's answer); qb2-error-unhandled, the error handler gone from the Response.error() server; and the Node layer's:
+# qb2-node-reload, node:http's reload() taking nothing; qb2-node-destroyed, a destroyed connection's next request dispatched;
+# qb2-toweb-error, Readable.toWeb closing where its Readable failed; qb2-net-end, a socket nobody reads not ended at its peer's end
+_control/qb2-info-production own/bun-serve-qb2 replace app/main.ts using%20dev%20=%20Bun.serve({%20port:%200,%20development:%20true, using%20dev%20=%20Bun.serve({%20port:%200,%20development:%20false,
+_control/qb2-error-unhandled own/bun-serve-qb2 replace app/main.ts error(e)%20{%20seen.push(msg(e));%20return error_(e)%20{%20seen.push(msg(e));%20return
+_control/qb2-node-reload own/bun-serve-qb2 layer-replace node/http.ts this._fetchHandler%20=%20options.fetch; void%200;
+_control/qb2-node-destroyed own/bun-serve-qb2 layer-replace node/http.ts !conn.upgraded%20&&%20!socket.destroyed)%20{ !conn.upgraded)%20{
+_control/qb2-toweb-error own/bun-serve-qb2 layer-replace node/stream.ts if%20(!over)%20c.error(e); if%20(!over)%20c.close();
+_control/qb2-net-end own/bun-serve-qb2 layer-replace node/net.ts sock.read(0); void%200;
+# The sample as it is against its statement with one line changed, each must fail: the JSON error's words, the answer to a value that
+# is no Response in production, an error handler's own network error, an object chunk's text, the HTML import, a TLS client of a server
+# that speaks none, node:http's "connection" events after a reload
+_control/qb2-json-words own/bun-serve-qb2 statement want.out Unexpected%20EOF unexpected%20end
+_control/qb2-no-response own/bun-serve-qb2 statement want.out development%20false%20HTTP/1.1%20204 development%20false%20HTTP/1.1%20500
+_control/qb2-unsendable own/bun-serve-qb2 statement want.out unsendable%20HTTP/1.1%20500 unsendable%20HTTP/1.1%20200
+_control/qb2-object-chunk own/bun-serve-qb2 statement want.out payload7 7
+_control/qb2-html-import own/bun-serve-qb2 statement want.out [object%20HTMLBundle] [object%20Object]
+_control/qb2-tls-plain own/bun-serve-qb2 statement want.out "open","handshake%20false "handshake%20false
+_control/qb2-reload-connections own/bun-serve-qb2 statement want.out "request%20/1","connection"] "request%20/1"]
+_check/qb2-self own/bun-serve-qb2 self
+# JS11.4 QB2: test-throwpos-no-throw, the test file's throw made a plain new expression (its place then the constructor's name): must fail
+_control/test-throwpos-no-throw	replace-text	throwpos.test.ts	try { throw new Error("here"); }	try { return new Error("here"); }	throwpos.test.ts > a throw in a TypeScript test file is placed at its closing parenthesis
+_check/test-throwpos-self	self	throwpos.test.ts > a throw in a TypeScript test file is placed at its closing parenthesis
