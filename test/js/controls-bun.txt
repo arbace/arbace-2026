@@ -582,7 +582,12 @@ _check/lastm-self own/bun-lastm self
 # unit's new expression made a call (its frame then at the callee, not the closing parenthesis). Each must fail.
 _control/stackpos-derived-as-builtin own/bun-stackpos replace app/main.js class%20Implicit%20extends%20Error%20{} const%20Implicit%20=%20Error;
 _control/stackpos-ts-call own/bun-stackpos replace app/pos.ts return%20new%20Error("in%20typescript") return%20Error("in%20typescript")
+_control/stackpos-throw-in-sequence own/bun-stackpos replace app/pos.ts throw%20new%20Error("thrown%20in%20typescript") throw%20(0,%20new%20Error("thrown%20in%20typescript"))
 _check/stackpos-self own/bun-stackpos self
+# JS11.4 H round 2 (test/js/own/bun-sourcemap, a file's //# sourceMappingURL remapping its frames, an external map and a data:
+# URL's): sourcemap-wrong-line, the external map's first mapping one original line further (11:5 then 12:5), must fail.
+_control/sourcemap-wrong-line own/bun-sourcemap replace app/main.js.map ;AAUI; ;AAWI;
+_check/sourcemap-self own/bun-sourcemap self
 _control/test-concurrent-groups-not-across-describes	replace-text	concurrent.test.ts	test.concurrent("b", async	test("b", async	concurrent.test.ts > concurrent tests of describes beside each other run as one group > all three started before any ended
 _check/test-concurrent-groups-self	self	concurrent.test.ts > concurrent tests of describes beside each other run as one group > all three started before any ended
 _control/own-test-colors-plain own/bun-test-colors replace app/main.ts {%20FORCE_COLOR:%20"1"%20} {%20FORCE_COLOR:%20"0"%20}
@@ -637,3 +642,8 @@ _check/serve-lasts-self own/bun-serve-lasts self
 # allocation limit): jsonc-limit-unset, the limit set to Infinity in place of a megabyte (the messages then whole): must fail
 _control/jsonc-limit-unset own/bun-jsonc-limit replace app/main.ts setSyntheticAllocationLimitForTesting(1024%20*%201024); setSyntheticAllocationLimitForTesting(Infinity);
 _check/jsonc-limit-self own/bun-jsonc-limit self
+# JS11.4 H round 2 (test/js/own/bun-buildmessage, a module that does not parse loaded by running code: a BuildMessage in Bun's
+# parser's words with its note): buildmessage-parses, the second declaration renamed so that the module parses (no BuildMessage),
+# must fail.
+_control/buildmessage-parses own/bun-buildmessage replace app/bad.js const%20duplicated%20=%20456; const%20another%20=%20456;
+_check/buildmessage-self own/bun-buildmessage self
