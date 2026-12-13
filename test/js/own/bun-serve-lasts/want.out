@@ -8,7 +8,7 @@ direct pull throws: ""
 close(0): body hello world
 close(""): body hello world
 close(error): failed source failed
-end() parked: true pending 1 then content-length: 8388608 8388608
+end() parked: true pending 1 then content-length: 67108864 67108864
 cancel reason: AbortError The connection was closed. | signal: AbortError The connection was closed.
 requestIP in the handler: 127.0.0.1
 requestIP after the response: null

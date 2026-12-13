@@ -132,7 +132,7 @@ for (const arg of [0, "", new Error("source failed")]) {
 
 // end() on a stalled client: a promise; the request pending until the body is sent, its framing a Content-Length
 {
-  const payload = Buffer.alloc(8 << 20, "x");
+  const payload = Buffer.alloc(64 << 20, "x");
   let parked: any;
   const ended = Promise.withResolvers<void>();
   using server = Bun.serve({
@@ -205,9 +205,10 @@ for (const arg of [0, "", new Error("source failed")]) {
 }
 
 // a whole response written beside the program: a graceful stop waits for it while the client is paused (the client paused before
-// it asks, the stop once the handler has the request: the response is in flight whatever the load)
+// it asks, the stop once the handler has the request; 64 MiB, more than the loopback's socket buffers can hold, Linux's at most
+// 32 MiB to read and 4 MiB to write: the response is in flight whatever the load)
 {
-  writeFileSync("/tmp/big.bin", Buffer.alloc(16 << 20, "x"));
+  writeFileSync("/tmp/big.bin", Buffer.alloc(64 << 20, "x"));
   const handled = Promise.withResolvers<void>();
   const server = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 255, fetch: () => { handled.resolve(); return new Response(Bun.file("/tmp/big.bin")); } });
   let bytes = 0, closed = false;
@@ -222,7 +223,7 @@ for (const arg of [0, "", new Error("source failed")]) {
   c.resume();
   while (!closed) await later();
   await stopped;
-  say("graceful stop:", "resolved early", early, "then", resolved, "all bytes", bytes > 16 << 20);
+  say("graceful stop:", "resolved early", early, "then", resolved, "all bytes", bytes > 64 << 20);
 }
 
 // TLS: the peer's certificate, upgradeTLS, node:tls over a Duplex
