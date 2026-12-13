@@ -151,6 +151,7 @@ mkdirSync("/tmp/s", { recursive: true });
   const srv = net.createServer(() => {});
   const e = await new Promise<any>(r => { srv.once("error", r); srv.once("listening", () => r(null)); srv.listen("/app/n.sock"); });
   say("net listen in a read-only mount:", code(e), e && e.syscall);
+  srv.close();
 }
 
 console.log(out.join("\n"));
