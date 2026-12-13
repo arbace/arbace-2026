@@ -11,6 +11,7 @@ import EventEmitter from "node:events";
 import { Buffer } from "node:buffer";
 import { Readable, Writable } from "node:stream";
 import net from "node:net";
+import nn from "arbace:native/nodenet";
 import { argType, nodeError, nextTick } from "arbace:layer/internal/errors";
 
 export const METHODS = [
@@ -581,6 +582,7 @@ export function Server(this: any, options?: any, listener?: any): any {
   if (typeof options === "function") { listener = options; options = {}; }
   options = options || {};
   (net.Server as any).call(this, { allowHalfOpen: true, noDelay: true });
+  this._hotRun = nn.hotRun();
   this.timeout = 0;
   this.keepAliveTimeout = 5000;
   this.headersTimeout = 60000;
@@ -628,6 +630,8 @@ Object.defineProperty(Server.prototype, Symbol.for("::bunternal::"), {
 });
 // dispatch: a request to the server's "request" listeners, or to the fetch handler a reload() gave it
 function dispatch(server: any, req: any, res: any): void {
+  // (under bun --hot the listener's and its connections' server is the last run's: net.ts's takeOver)
+  while (server._heir) server = server._heir;
   const handler = server._fetchHandler;
   if (!handler) {
     server.emit("request", req, res);

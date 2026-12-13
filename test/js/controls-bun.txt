@@ -899,3 +899,7 @@ _check/test-throwpos-self	self	throwpos.test.ts > a throw in a TypeScript test f
 # destroyed (the fault net-finished-held), the program never ends and its wall-clock cap stops it: must fail.
 _control/net-finished-held own/bun-net-unread fault net-finished-held
 _check/net-unread-self own/bun-net-unread self
+# JS11.4 (test/js/own/bun-hot: bun --hot, the program run again in its process as its files change): a reload that keeps the modules
+# (the fault hot-keeps-modules) runs nothing again, and the sample stops itself: must fail.
+_control/hot-keeps-modules own/bun-hot fault hot-keeps-modules
+_check/hot-self own/bun-hot self
