@@ -82,6 +82,7 @@
 ["own/bun-sqlite-functions" :pass ""]
 ["own/bun-sqlite-hooks" :pass ""]
 ["own/bun-sqlite-rows" :pass ""]
+["own/bun-stackpos" :pass ""]
 ["own/bun-streams" :pass ""]
 ["own/bun-streams-direct" :pass ""]
 ["own/bun-sweepw" :pass ""]

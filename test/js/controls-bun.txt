@@ -519,6 +519,12 @@ _control/pipelined-writes-not-held own/bun-serve-d2 layer-replace node/http.ts i
 # sink-client-not-paused, the stalled client's pause() left out (the response then runs to its end while "stalled"): must fail
 _control/sink-client-not-paused own/bun-serve-d2 replace app/main.ts s.pause();%20s.write( s.write(
 _check/serve-d2-self own/bun-serve-d2 self
+# JS11.4 H (test/js/own/bun-stackpos, JSC's frame positions as Bun prints them): stackpos-derived-as-builtin, the sample's
+# derived class Implicit made Error itself (its frame then at the callee, not the new keyword); stackpos-ts-call, the TypeScript
+# unit's new expression made a call (its frame then at the callee, not the closing parenthesis). Each must fail.
+_control/stackpos-derived-as-builtin own/bun-stackpos replace app/main.js class%20Implicit%20extends%20Error%20{} const%20Implicit%20=%20Error;
+_control/stackpos-ts-call own/bun-stackpos replace app/pos.ts return%20new%20Error("in%20typescript") return%20Error("in%20typescript")
+_check/stackpos-self own/bun-stackpos self
 # JS11.4 U (unix-domain sockets inside the sandbox's read-write mounts, the user's JSS87 (a); test/js/own/bun-unix-u):
 # unix-outside-mounts, the driver's fault that takes a socket path outside every mount into the first read-write mount (a
 # sandbox that lets unix sockets out of its mounts: the servers outside listen, the clients outside connect): must fail
