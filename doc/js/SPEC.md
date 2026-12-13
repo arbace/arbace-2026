@@ -4696,6 +4696,10 @@ its id with a passing and a failing run measured; a row of a file Bun's test/fla
 or classed with its evidence under the other rulings, before the tag. Measured at 3f065f6b8, the 15 listed files with failing rows
 (HTTP/2's and HTTP/3's left out) run twice at eval: 421 rows fail in both runs, one in one alone (fetch-gzip.test.ts's streaming
 zstd with NO_LIBDEFLATE). The class is narrowed when the slices that sort the 421 are merged (QA, QC, QD on main's host, QB here).
+**JSS99 (a)** (the user, 2026-12-13, through main), amending JSS83 (a) for these two alone: the sandbox gains two parts of the
+guest's own. `/proc/self/fd` lists the guest's virtual descriptors (node_fs's table), its readlink giving the guest's path;
+nothing of the host is shown and no other `/proc` exists. `/dev/full` stands beside `/dev/null`, a write to it failing with
+ENOSPC. Main's slice QA builds them, with controls in both directions (filesink's descriptor-leak rows, bun-write's ENOSPC rows).
 
 **As built: JS11.4a** (queue 663, 2026-12-12; js114a-1212 at 68222b18f, merged with JS11.4e 785d46fa4). node:crypto's keys and
 signatures (`js/bun/node/crypto.ts`). KeyObject's constructor takes only the layer's token. A secret KeyObject (createSecretKey,

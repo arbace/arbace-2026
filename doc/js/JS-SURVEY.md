@@ -630,6 +630,10 @@ and gid 1000, as the prelude reports), and the sandbox applies the owner's bits 
 create, unlink, rename and exec, whatever the host's uid; EROFS still wins in a read-only mount. A verdict is so the same on a
 host that runs as root and on one that does not; it amends JSS83 (a)'s n/a for mode bits that refuse (main's slice P).
 
+Two parts of the guest's own are in the sandbox though no mount holds them (the user, 2026-12-13, JSS99 (a), amending JSS83 (a)):
+`/proc/self/fd`, the guest's virtual descriptors with the guest's paths and nothing of the host, no other `/proc` existing; and
+`/dev/full` beside `/dev/null`, a write to it failing with ENOSPC.
+
 ### 10.4 `bun:test`
 
 Arbace's own module in TypeScript (`arbace/js/bun/test.ts`): `describe`/`test`/`it` (with `.skip`, `.only`, `.todo`, `.each`,
