@@ -416,3 +416,8 @@ _check/upload-self own/bun-serve-upload self
 _control/decode-cursor-by-one own/bun-headers-serve layer-replace internal/for-testing.ts i%20+=%203; i%20+=%201;
 _control/empty-json-parsed own/bun-headers-serve layer-replace bun/io.ts if%20(s%20===%20"")%20throw if%20(s%20===%20"\0")%20throw
 _check/headers-serve-self own/bun-headers-serve self
+# JS11.4 D2 (Bun.serve's server half, Bun.listen and Bun.connect over TLS, node:http's writeHead; test/js/own/bun-serve-d2):
+# writehead-reason-replaces-headers, writeHead(code, undefined, headers) taking the undefined reason for the headers (the
+# Location lost) as before D2: must fail
+_control/writehead-reason-replaces-headers own/bun-serve-d2 layer-replace node/http.ts else%20headers%20??=%20msg; else%20headers%20=%20msg;
+_check/serve-d2-self own/bun-serve-d2 self

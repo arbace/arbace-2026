@@ -557,6 +557,15 @@ function controllerOf(o: any, kind: string, name: string): any {
   return c;
 }
 
+// closedControllerError: close() or enqueue() on a controller that can do neither; the Bun host's is Bun's own
+// (JSReadableStreamDefaultController.cpp: ERR_INVALID_STATE, "Invalid state: Controller is already closed"; JS11.4 D2)
+function closedControllerError(what: string): any {
+  if (!host.bun) return new $TypeError("The stream is not in a state that permits " + what);
+  const e: any = new $TypeError("Invalid state: Controller is already closed");
+  e.code = "ERR_INVALID_STATE";
+  return e;
+}
+
 class ReadableStreamDefaultController {
   constructor() {
     throw new $TypeError("Illegal constructor");
@@ -566,12 +575,12 @@ class ReadableStreamDefaultController {
   }
   close() {
     const c = controllerOf(this, "default", "ReadableStreamDefaultController");
-    if (!readableStreamDefaultControllerCanCloseOrEnqueue(c)) throw new $TypeError("The stream is not in a state that permits close");
+    if (!readableStreamDefaultControllerCanCloseOrEnqueue(c)) throw closedControllerError("close");
     readableStreamDefaultControllerClose(c);
   }
   enqueue(chunk: any = undefined) {
     const c = controllerOf(this, "default", "ReadableStreamDefaultController");
-    if (!readableStreamDefaultControllerCanCloseOrEnqueue(c)) throw new $TypeError("The stream is not in a state that permits enqueue");
+    if (!readableStreamDefaultControllerCanCloseOrEnqueue(c)) throw closedControllerError("enqueue");
     readableStreamDefaultControllerEnqueue(c, chunk);
   }
   error(e: any = undefined) {
@@ -841,7 +850,7 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
       if (typeof chunk === "string") u = utf8Encode(chunk);
       else if (isBufferSource(chunk)) u = bytesCopy(chunk);
       else throw directChunkError(chunk);
-      if (d.ended || !readableStreamDefaultControllerCanCloseOrEnqueue(d.c)) return 0;
+      if (d.ended || d.detached || !readableStreamDefaultControllerCanCloseOrEnqueue(d.c)) return 0;
       d.writes++;
       if (u.length > 0) {
         d.pending.push(u);
@@ -946,13 +955,18 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
 }
 
 // $directSink (the Bun host's seam, JS11.4 D2): a direct stream taken whole by a host's native sink named NAME (Bun.serve's
-// response, "HTTPResponseSink"): its controller then is that sink, which refuses a write after the source ended it
+// response, "HTTPResponseSink"): its controller then is that sink, which refuses a write after the source ended it. It
+// returns the sink's detach: once its destination is gone (the client hung up), a write takes nothing (0) before the stream
+// is cancelled
 exported("$directSink", (o: any, name: string) => {
   const s = isObject(o) ? rsSlot.get(o) : undefined;
-  if (s === undefined) return;
+  if (s === undefined) return undefined;
   const d = directSlot.get(s);
   if (d !== undefined && d.mode === "") d.sink = name;
   directWhole(s);
+  return () => {
+    if (d !== undefined) d.detached = true;
+  };
 });
 
 // directWhole: a direct stream (its record) taken whole by a destination: its pull called once (see above); other streams

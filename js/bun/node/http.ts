@@ -277,6 +277,12 @@ IncomingMessage.prototype._destroy = function (this: any, err: any, cb: any) {
   }
   cb(err);
 };
+// destroyAborted: an IncomingMessage destroyed as aborted (ECONNRESET), its error emitted only when it has 'error' listeners
+// (Node's IncomingMessage onError, "backward compatible behavior"; node-http-halfclose-midupload.test.ts: an aborted upload is
+// no uncaught error)
+function destroyAborted(msg: any): void {
+  msg.destroy(msg.listenerCount("error") > 0 ? nodeError(Error, "ECONNRESET", "aborted") : undefined);
+}
 
 function fill(msg: any, p: Parsed): void {
   msg.httpVersionMajor = p.major;
@@ -477,8 +483,9 @@ SR.writeHead = function (this: any, code: number, msg?: any, headers?: any) {
   if (this.headersSent) throw headersSent();
   code |= 0;
   if (code < 100 || code > 999) throw nodeError(RangeError, "ERR_HTTP_INVALID_STATUS_CODE", `Invalid status code: ${code}`);
+  // Node's: a reason that is no string leaves the headers the third argument's, or takes its place when there is none (obj ??= reason)
   if (typeof msg === "string") this.statusMessage = msg;
-  else headers = msg;
+  else headers ??= msg;
   this.statusCode = code;
   if (Array.isArray(headers)) {
     if (headers.length && Array.isArray(headers[0])) for (const [k, v] of headers) this.appendHeader(k, v);
@@ -696,7 +703,7 @@ function serveConnection(server: any, socket: any): void {
     if (conn.upgraded) return;
     if (conn.req && !conn.req.complete) {
       conn.req.aborted = true;
-      conn.req.destroy(nodeError(Error, "ECONNRESET", "aborted"));
+      destroyAborted(conn.req);
     }
     if (!conn.res) socket.end();
   });
@@ -712,7 +719,7 @@ function serveConnection(server: any, socket: any): void {
     if (req && !req.complete) {
       req.aborted = true;
       req.emit("aborted");
-      if (!req.destroyed) req.destroy(nodeError(Error, "ECONNRESET", "aborted"));
+      if (!req.destroyed) destroyAborted(req);
     }
     if (res && !res.writableFinished) {
       res.destroyed || res.destroy();
@@ -1002,7 +1009,7 @@ CR._attach = function (this: any, s: any) {
     if (res && !res.complete) {
       res.aborted = true;
       res.emit("aborted");
-      res.destroy(nodeError(Error, "ECONNRESET", "aborted"));
+      destroyAborted(res);
       finish(false);
       return;
     }
