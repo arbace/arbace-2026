@@ -569,3 +569,14 @@ _control/unix-ro-mount-writable own/bun-unix-u replace args /app=app:ro /app=app
 # unix-net-address-object, node:net's address() of a unix server an object, not its path: must fail
 _control/unix-net-address-object own/bun-unix-u layer-replace node/net.ts this._addr%20=%20p; this._addr%20=%20{%20address:%20p%20};
 _check/unix-u-self own/bun-unix-u self
+# JS11.4 K3 (HTTP/2 refused promptly, test/js/own/bun-fetch-lastk3): fetch-h2-no-coalesce, every request that pins HTTP/2 connects for itself (three
+# connections where one was made, the aborted waiter's connect another); the others judge the sample against its statement with one line changed:
+# each family a waiter must settle within the bound for. Must fail.
+_control/lastk3-h2-no-coalesce own/bun-fetch-lastk3 fault fetch-h2-no-coalesce
+_control/lastk3-h2-waiter-abort own/bun-fetch-lastk3 statement want.out aborted%20waiter:%20waiter:%20AbortError%20|%20connections%201 aborted%20waiter:%20waiter:%20HUNG%20|%20connections%201
+_control/lastk3-h2-leader-handover own/bun-fetch-lastk3 statement want.out waiter%202%20took%20over:%201%20more%20connection waiter%202%20took%20over:%200%20more%20connection
+_control/lastk3-h2-refusal own/bun-fetch-lastk3 statement want.out h2%20server:%20leader:%20ERR_BUILTIN_NOT_PROVIDED h2%20server:%20leader:%20HUNG
+_control/lastk3-h2-unsupported own/bun-fetch-lastk3 statement want.out h1%20server:%20leader:%20HTTP2Unsupported%20|%20waiter:%20HTTP2Unsupported h1%20server:%20leader:%20HTTP2Unsupported%20|%20waiter:%20HUNG
+_control/lastk3-h2-refused-connect own/bun-fetch-lastk3 statement want.out refused:%20leader:%20ECONNREFUSED%20|%20waiter:%20ECONNREFUSED refused:%20leader:%20ECONNREFUSED%20|%20waiter:%20HUNG
+_control/lastk3-h2-http-at-once own/bun-fetch-lastk3 statement want.out http:%20pinned:%20ERR_BUILTIN_NOT_PROVIDED%20|%20connections%200 http:%20pinned:%20ERR_BUILTIN_NOT_PROVIDED%20|%20connections%201
+_check/lastk3-self own/bun-fetch-lastk3 self
