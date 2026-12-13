@@ -82,14 +82,19 @@ BUNC_CAPS=$root/test/js/bun-caps.tsv; export BUNC_CAPS
 # bunc_one OUT PATH [OPTION...]: one test file (PATH under test/) run as `bun test` by the driver, from Bun's tree mounted read-only
 # at $BUN_TREE_AT (bun.bash's /work/bun: the working directory, as Bun's runner runs from the repository's root), /tmp and the home, /home/bun (os.homedir()'s, JS10.14), fresh read-write directories; OUT/{report,
 # out,err,status,time,cap}; OPTION...: driver options more (a control's). The wall and CPU caps are 120 s, or PATH's line of
-# test/js/bun-caps.tsv (OUT/cap the one used), the outer timeout 10 s more
+# test/js/bun-caps.tsv (OUT/cap the one used), the outer timeout 10 s more. process.env holds what --env declares: BUNC_ENV's
+# NAME=VALUE words, by default FORCE_COLOR=1, the variable of the environment Bun's runner gives a test file (scripts/
+# runner.node.ts's spawnBun, with spawnBunTest's GITHUB_ACTIONS) that its tests' expectations depend on (snapshot's error
+# snapshots: C2's finding, 2026-12-13); BUNC_ENV= none. The rest of that environment is not given: its feature flags would
+# take tests out of their own skips
 bunc_one() {
-  local o=$1 p=$2 st=0 c; shift 2
+  local o=$1 p=$2 st=0 c e envs=(); shift 2
+  for e in ${BUNC_ENV-FORCE_COLOR=1}; do envs+=(--env "$e"); done
   rm -rf "$o"; mkdir -p "$o"
   c=$(awk -F'\t' -v p="$p" '!/^#/ && $1 == p { c = $2 } END { print (c ? c : 120) }' "${BUNC_CAPS:-/dev/null}")
   echo "$c" > "$o/cap"
   ( ulimit -v 4194304; cd "$o" && GOMAXPROCS=1 exec /usr/bin/time -f '%e %M' -o "$o/time" timeout -k 5 $((c + 10)) "$BUNC_EXE" test \
-      --mount "$BUN_TREE_AT=$BUNC_TREE:ro" --mount /tmp=:tmp --mount /home/bun=:tmp --cwd "$BUN_TREE_AT" --wall "$c" --cpu "$c" --child-wall 60 --child-cpu 60 "$@" \
+      --mount "$BUN_TREE_AT=$BUNC_TREE:ro" --mount /tmp=:tmp --mount /home/bun=:tmp --cwd "$BUN_TREE_AT" --wall "$c" --cpu "$c" --child-wall 60 --child-cpu 60 "${envs[@]}" "$@" \
       --report "$o/report" "test/$p" ) > "$o/out" 2> "$o/err" < /dev/null || st=$?
   echo "$st" > "$o/status"
   [ -f "$o/report" ] || : > "$o/report"
@@ -160,7 +165,7 @@ bunc_controls() {
         case $subj in
           *.test.*|*_test.*|*.spec.*|*_spec.*) bunc_one "$o" "$subj" ;;
           *) mkdir -p "$o"; ( ulimit -v 4194304; cd "$o" && GOMAXPROCS=1 exec timeout -k 5 130 "$BUNC_EXE" run \
-               --mount "$BUN_TREE_AT=$BUNC_TREE:ro" --mount /tmp=:tmp --cwd "$BUN_TREE_AT" --wall 120 --cpu 120 "test/$subj" ) \
+               --mount "$BUN_TREE_AT=$BUNC_TREE:ro" --mount /tmp=:tmp --cwd "$BUN_TREE_AT" --wall 120 --cpu 120 $(for e in ${BUNC_ENV-FORCE_COLOR=1}; do printf -- '--env %s ' "$e"; done) "test/$subj" ) \
                > "$o/out" 2> "$o/err" < /dev/null && echo 0 > "$o/status" || echo $? > "$o/status"; : > "$o/report" ;;
         esac
         printf '%s\t%s\t%s\t%s\n' "$cid" "$subj" "$mode" "$o" >> "$work/controls.tsv" ;;
