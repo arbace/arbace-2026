@@ -59,7 +59,27 @@
   :ids ["js/bun/util/inspect.test.js > (load)"
         "js/node/timers/node-timers.test.ts > should defer microtasks when an exception is thrown in an immediate"
         "js/node/timers/node-timers.test.ts > timers expose util.promisify.custom as a lazy accessor without loading node:util first"
-        "js/web/fetch/fetch-http3-cold-post.test.ts > large first request on a cold connection does not strand the TLS Finished"]}
+        "js/web/fetch/fetch-http3-cold-post.test.ts > large first request on a cold connection does not strand the TLS Finished"
+        "js/bun/toml/toml.test.ts > input types > parses a SharedArrayBuffer that another thread is writing"
+        "js/node/crypto/crypto.key-objects.test.ts > worker.terminate() during createPrivateKey from an EC JWK doesn't crash"
+        "js/node/zlib/zlib.test.js > zlib > libdeflate deflate doesn't write past its output buffer while another thread writes to the shared input"
+        "js/node/zlib/zlib.test.js > zlib > libdeflate gzip doesn't write past its output buffer while another thread writes to the shared input"
+        "js/bun/sqlite/sqlite.test.js > an exception that is raised behind a step ends a statement that writes > a timeout of node:vm, in the load of a full-text table > by all(): all of it is in the file, and nothing is locked"
+        "js/bun/sqlite/sqlite.test.js > an exception that is raised behind a step ends a statement that writes > a timeout of node:vm, in the load of a full-text table > by get(): all of it is in the file, and nothing is locked"
+        "js/bun/sqlite/sqlite.test.js > an exception that is raised behind a step ends a statement that writes > a timeout of node:vm, in the load of a full-text table > by iterate(): all of it is in the file, and nothing is locked"
+        "js/bun/sqlite/sqlite.test.js > an exception that is raised behind a step ends a statement that writes > a timeout of node:vm, in the load of a full-text table > by run(): all of it is in the file, and nothing is locked"
+        "js/bun/sqlite/sqlite.test.js > an exception that is raised behind a step ends a statement that writes > a timeout of node:vm, in the load of a full-text table > by values(): all of it is in the file, and nothing is locked"
+        "js/bun/sqlite/sqlite.test.js > an exception that is raised behind a step ends a statement that writes > a timeout of node:vm, in the load of a table whose trigger feeds a full-text index > by all(): all of it is in the file, and nothing is locked"
+        "js/bun/sqlite/sqlite.test.js > an exception that is raised behind a step ends a statement that writes > a timeout of node:vm, in the load of a table whose trigger feeds a full-text index > by get(): all of it is in the file, and nothing is locked"
+        "js/bun/sqlite/sqlite.test.js > an exception that is raised behind a step ends a statement that writes > a timeout of node:vm, in the load of a table whose trigger feeds a full-text index > by iterate(): all of it is in the file, and nothing is locked"
+        "js/bun/sqlite/sqlite.test.js > an exception that is raised behind a step ends a statement that writes > a timeout of node:vm, in the load of a table whose trigger feeds a full-text index > by run(): all of it is in the file, and nothing is locked"
+        "js/bun/sqlite/sqlite.test.js > an exception that is raised behind a step ends a statement that writes > a timeout of node:vm, in the load of a table whose trigger feeds a full-text index > by values(): all of it is in the file, and nothing is locked"
+        "js/bun/sqlite/sqlite.test.js > an exception that is raised behind a step ends a statement that writes > the termination of a Worker > in the load of a full-text table: all of it is in the file or none"
+        "js/bun/sqlite/sqlite.test.js > an exception that is raised behind a step ends a statement that writes > the termination of a Worker > in the load of a table whose trigger feeds a full-text index: all of it is in the file or none"
+        "js/bun/sqlite/sqlite.test.js > db.onInsert, db.onUpdate and db.onDelete > an INSERT that iterate() only stepped to its first row > is committed when a Worker exits"
+        "js/bun/sqlite/sqlite.test.js > keeps database handles working when many Workers open databases concurrently"
+        "js/bun/sqlite/sqlite.test.js > db.function() > process.exit() in a transform callback exits"
+        "js/bun/sqlite/sqlite.test.js > internal SQL helpers reject what is not a database handle"]}
  {:id :failing-passes :scope :check-bun :kind :na
   :title "a test.failing whose body passes on Arbace (JSS80 (a))"
   :why "bun:test reports a test marked .failing whose body passes as a failure; the mark records a bug in Bun, not the specification. Each row listed (:programs, which restrict :match to them: a listed row that fails for another reason stays pending); the samples hold the mark's semantics, modifiers.test.ts > failing that fails passes (a throwing body passes) and _control/test-failing-that-passes (a passing body must not count as a pass)"
@@ -465,7 +485,12 @@
               "js/bun/resolve/resolve.test.ts > auto-install init failure from an unreadable cwd is a catchable error"
               "js/bun/http/serve-async-stream-client-abort.test.ts > client aborting a native-source stream response does not use the sink after free"
               "js/web/fetch/fetch-tcp-keepalive.test.ts > node:http globalAgent (keepAlive: true) enables SO_KEEPALIVE"
-              "js/web/streams/streams-leak.test.ts > abandoned Bun.file().stream() reader does not leak its fd after GC"]
+              "js/web/streams/streams-leak.test.ts > abandoned Bun.file().stream() reader does not leak its fd after GC"
+              "js/node/fs/fs.test.ts > FileHandle > FileHandle collected without close() closes the fd and raises ERR_INVALID_STATE"
+              "js/node/fs/fs.test.ts > fs/promises > readdir(path, {recursive: true}) reports entries whose relative path reaches MAX_PATH_BYTES"
+              "js/node/fs/fs.test.ts > readFileSync on a FIFO larger than the stat size > does not balloon the read buffer"
+              "js/bun/sqlite/sqlite.test.js > query should work if the cached statement was finalized"
+              "js/bun/sqlite/sqlite.test.js > statements should be disposable"]
   :reasons {"js/bun/glob/stress.test.ts > Glob.match stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/bun/glob/stress.test.ts > Glob.scan stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/bun/resolve/resolve.test.ts > spawn test file" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
@@ -521,7 +546,17 @@
             "js/bun/http/serve-async-stream-client-abort.test.ts > client aborting a native-source stream response does not use the sink after free" "serve-native-stream-client-abort-fixture.ts serves the stdout of Bun.spawn([\"cat\"]) (its line 19, cat chosen on posix for speed): a host program; its child exits on \"Executable not found in $PATH: \\\"cat\\\"\" (whole1's run, 2026-12-12), cut from the REASON (JSS83 (a))"
             "js/web/fetch/fetch-tcp-keepalive.test.ts > node:http globalAgent (keepAlive: true) enables SO_KEEPALIVE" "reads the client socket's keepalive timer from /proc/self/net/tcp (probeClientSocket), as the file's other four rows do (classed here by their ENOENT); this row's REASON is the node:http client's uncaught \"aborted\" (ECONNRESET) on the teardown after the failed read, the in-scope fault slice G takes with node-http-halfclose-midupload.test.ts's rows (JSS83 (a))"
             "js/web/streams/streams-leak.test.ts > abandoned Bun.file().stream() reader does not leak its fd after GC"
-            "its child counts readdirSync(\"/proc/self/fd\") after 4 shapes of 30 readers and 30 Bun.gc(true) rounds: the sandbox has no /proc (ENOENT at the count), JSS83 (a)"}
+            "its child counts readdirSync(\"/proc/self/fd\") after 4 shapes of 30 readers and 30 Bun.gc(true) rounds: the sandbox has no /proc (ENOENT at the count), JSS83 (a)"
+            "js/node/fs/fs.test.ts > FileHandle > FileHandle collected without close() closes the fd and raises ERR_INVALID_STATE"
+            "JSS83: the row counts /proc/self/fd entries; the sandbox has no /proc (C1, 2026-12-13)"
+            "js/node/fs/fs.test.ts > fs/promises > readdir(path, {recursive: true}) reports entries whose relative path reaches MAX_PATH_BYTES"
+            "JSS83: the row reads /proc/self/fd; no /proc in the sandbox (C1)"
+            "js/node/fs/fs.test.ts > readFileSync on a FIFO larger than the stat size > does not balloon the read buffer"
+            "JSS83: the row spawns the host mkfifo; no host programs in the sandbox (C1)"
+            "js/bun/sqlite/sqlite.test.js > query should work if the cached statement was finalized"
+            "JSS83: creates mydb.sqlite in the cwd, the read-only corpus mount /work/bun; SQLite answers CANTOPEN (E)"
+            "js/bun/sqlite/sqlite.test.js > statements should be disposable"
+            "JSS83: creates mydb.sqlite in the cwd, the read-only corpus mount /work/bun; SQLite answers CANTOPEN (E)"}
   :match [#"/proc/"
           #"posix_spawn '/(bin/sh)?'"
           #"EROFS: read-only file system"
@@ -532,7 +567,10 @@
           #"^expect\(received\)\.(toContain|toEqual)\(expected\)"
           #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"14 \| // open\. Using `cat` on posix"
           #"^aborted \(ECONNRESET\)$"
-          #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"1 \| \| 2 \|     import fs from \"node:fs\";"]}
+          #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"1 \| \| 2 \|     import fs from \"node:fs\";"
+          #"^SyntaxError: JSON\.parse: unexpected end of the text at position 0$"
+          #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"10 \| const dir = process\.argv\[2\];"
+          #"^SQLiteError: unable to open database file \(SQLITE_CANTOPEN\)$"]}
  {:id :bun-bug :scope :check-bun :kind :na
   :title "a test whose expectation is Bun's own bug, against Node's or the specification's behaviour"
   :why "each row listed with its evidence (:reasons): what Node or ECMA-262 gives, which Arbace gives; :programs restrict :match to the listed rows"
@@ -618,7 +656,16 @@
               "js/web/fetch/fetch-stream-cancel-leak.test.ts > an abandoned fetch body stream is collected and its fetch is aborted > one read(), then releaseLock()"
               "js/web/fetch/fetch-stream-cancel-leak.test.ts > an abandoned fetch body stream is collected and its fetch is aborted > res.body touched"
               "js/bun/http/serve-stream-reject-flush-leak.test.ts > handleRejectStream unprotects pending_flush (no Promise GC-root leak)"
-              "js/web/abort/abort.test.ts > AbortSignal.timeout() still fires after its observers go away > after its wrapper was collected while a Request still held the signal"]
+              "js/web/abort/abort.test.ts > AbortSignal.timeout() still fires after its observers go away > after its wrapper was collected while a Request still held the signal"
+              "js/node/fs/fs.test.ts > stat > async calls do not keep a Buffer path alive after they complete"
+              "js/bun/sqlite/sqlite.test.js > SQL text reaches SQLite with a NUL at its end > SQLite allocates nothing for the text of 800 statements in one string"
+              "js/bun/sqlite/sqlite.test.js > db.function() > the database keeps the function alive, and nothing else > functions that were replaced, and databases that their own functions hold, are collected"
+              "js/bun/sqlite/sqlite.test.js > db.onInsert, db.onUpdate and db.onDelete > the database keeps a hook alive, and nothing else > hooks that were replaced or removed, those of a closed database, and databases that their own hooks hold, are collected"
+              "js/bun/sqlite/sqlite.test.js > row objects > with more columns than fit inline > rows share one Structure"
+              "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > WAL is checkpointed at exit for a dropped Database whose prepare() statement is live"
+              "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > no native handle is left once the Database is collected, closed or not"
+              "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > the collector knows the size of a deserialized image and of a statement"
+              "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > the graph's Databases are closed and the WAL is checkpointed after other Databases were collected"]
   :reasons {"js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 16-bit to 8-bit" "asserts isStringOneByteRepresentation() (bun:internal-for-testing) after .replace: JavaScriptCore's 8-bit or 16-bit string storage, which no specification defines (JSS84 (a), named there)"
             "js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 8-bit to 16-bit" "asserts isStringOneByteRepresentation() (bun:internal-for-testing) after .replace: JavaScriptCore's 8-bit or 16-bit string storage, which no specification defines (JSS84 (a), named there)"
             "js/node/timers/node-timers.test.ts > _idleStart > reschedules the timer when written (Next.js pattern)" "collateral of \"clear > accepts UTF-16 strings\" (in :parked: bun:jsc's jscDescribe): that test throws at jscDescribe before its clearTimeout, so its 1 ms timer fires \"timeout not cleared\" inside this test (JSS84 (a))"
@@ -660,7 +707,25 @@
             "js/web/fetch/fetch-stream-cancel-leak.test.ts > an abandoned fetch body stream is collected and its fetch is aborted > one read(), then releaseLock()" "counts ReadableStream cells by bun:jsc's heapStats().objectTypeCounts.ReadableStream: JavaScriptCore's heap (JSS84 (a))"
             "js/web/fetch/fetch-stream-cancel-leak.test.ts > an abandoned fetch body stream is collected and its fetch is aborted > res.body touched" "counts ReadableStream cells by bun:jsc's heapStats().objectTypeCounts.ReadableStream: JavaScriptCore's heap (JSS84 (a))"
             "js/bun/http/serve-stream-reject-flush-leak.test.ts > handleRejectStream unprotects pending_flush (no Promise GC-root leak)" "its verdict is serve-stream-reject-flush-leak-fixture.ts's delta of bun:jsc's heapStats().protectedObjectTypeCounts.Promise (JavaScriptCore's protected GC roots) over 10 rejected direct streams: JavaScriptCore's heap (JSS84 (a), JSS86 (a): a row that reads the heap API)"
-            "js/web/abort/abort.test.ts > AbortSignal.timeout() still fires after its observers go away > after its wrapper was collected while a Request still held the signal" "its first verdict is the count of collected AbortSignal wrappers by bun:jsc's heapStats().objectTypeCounts.AbortSignal (expects >= 28 of 32; the stub's 0 gives Received: 0): JavaScriptCore's heap (JSS84 (a))"}
+            "js/web/abort/abort.test.ts > AbortSignal.timeout() still fires after its observers go away > after its wrapper was collected while a Request still held the signal" "its first verdict is the count of collected AbortSignal wrappers by bun:jsc's heapStats().objectTypeCounts.AbortSignal (expects >= 28 of 32; the stub's 0 gives Received: 0): JavaScriptCore's heap (JSS84 (a))"
+            "js/node/fs/fs.test.ts > stat > async calls do not keep a Buffer path alive after they complete"
+            "JSS84: reads bun:jsc heapStats().objectTypeCounts.Uint8Array, JSC heap API (C1)"
+            "js/bun/sqlite/sqlite.test.js > SQL text reaches SQLite with a NUL at its end > SQLite allocates nothing for the text of 800 statements in one string"
+            "JSS84: reads JSC heap APIs (heapStats().mimalloc, objectTypeCounts Glob/SQLDatabase, Structures, extraMemorySize) (E)"
+            "js/bun/sqlite/sqlite.test.js > db.function() > the database keeps the function alive, and nothing else > functions that were replaced, and databases that their own functions hold, are collected"
+            "JSS84: reads JSC heap APIs (heapStats().mimalloc, objectTypeCounts Glob/SQLDatabase, Structures, extraMemorySize) (E)"
+            "js/bun/sqlite/sqlite.test.js > db.onInsert, db.onUpdate and db.onDelete > the database keeps a hook alive, and nothing else > hooks that were replaced or removed, those of a closed database, and databases that their own hooks hold, are collected"
+            "JSS84: reads JSC heap APIs (heapStats().mimalloc, objectTypeCounts Glob/SQLDatabase, Structures, extraMemorySize) (E)"
+            "js/bun/sqlite/sqlite.test.js > row objects > with more columns than fit inline > rows share one Structure"
+            "JSS84: reads JSC heap APIs (heapStats().mimalloc, objectTypeCounts Glob/SQLDatabase, Structures, extraMemorySize) (E)"
+            "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > WAL is checkpointed at exit for a dropped Database whose prepare() statement is live"
+            "JSS84: reads JSC heap APIs (heapStats().mimalloc, objectTypeCounts Glob/SQLDatabase, Structures, extraMemorySize) (E)"
+            "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > no native handle is left once the Database is collected, closed or not"
+            "JSS84: reads JSC heap APIs (heapStats().mimalloc, objectTypeCounts Glob/SQLDatabase, Structures, extraMemorySize) (E)"
+            "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > the collector knows the size of a deserialized image and of a statement"
+            "JSS84: reads JSC heap APIs (heapStats().mimalloc, objectTypeCounts Glob/SQLDatabase, Structures, extraMemorySize) (E)"
+            "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > the graph's Databases are closed and the WAL is checkpointed after other Databases were collected"
+            "JSS84: reads JSC heap APIs (heapStats().mimalloc, objectTypeCounts Glob/SQLDatabase, Structures, extraMemorySize) (E)"}
   :match [#""]}
  {:id :alloc-2gib :scope :check-bun :kind :budget
   :title "a test that allocates 2 GiB or more, beyond the sandbox's 4 GiB cap and jsi's 2^28-byte ArrayBuffer bound"
@@ -678,7 +743,8 @@
               "js/web/streams/streams-string-limit.test.ts > text consumers reject binary chunks summing past 2^31-1 > queue-backed ReadableStream"
               "js/web/streams/streams-string-limit.test.ts > text() rejects string chunks that sum to a 16-bit string of 2,147,483,636 characters"
               "js/web/fetch/headers.test.ts > Headers > fetch() and Bun.serve() reject headers that total 4 GiB or more"
-              "js/bun/util/utf8-conversion-limit.test.ts > a string whose UTF-8 form does not fit in a buffer is an error instead of an abort"]
+              "js/bun/util/utf8-conversion-limit.test.ts > a string whose UTF-8 form does not fit in a buffer is an error instead of an abort"
+              "js/node/zlib/zlib-handle-bounds-check.test.ts > zlib native handle driven outside the zlib.ts lifecycle > zlib: a 2**32-byte dictionary throws instead of overflowing a u32"]
   ;; js/node/string_decoder/string-decoder.test.js > write() with a buffer larger than String::MaxLength throws instead of crashing: 0.4 s, Buffer.allocUnsafe(2 ** 31) in a child: 2 GiB, past jsi's 2^28-byte ArrayBuffer bound
   ;; js/node/string_decoder/string-decoder.test.js > text() with a negative offset on a 2 GiB buffer returns an empty string: 0.36 s, a 2 GiB buffer
   ;; js/web/streams/streams-string-limit.test.ts > TextDecoderStream rejects a chunk too long to join with the carried bytes: 0.33 s, a chunk past 2^31-1 bytes with the carried bytes
@@ -704,7 +770,8 @@
             "js/web/streams/streams-string-limit.test.ts > text consumers reject binary chunks summing past 2^31-1 > queue-backed ReadableStream" 0.32
             "js/web/streams/streams-string-limit.test.ts > text() rejects string chunks that sum to a 16-bit string of 2,147,483,636 characters" 0.62
             "js/web/fetch/headers.test.ts > Headers > fetch() and Bun.serve() reject headers that total 4 GiB or more" 57.4
-            "js/bun/util/utf8-conversion-limit.test.ts > a string whose UTF-8 form does not fit in a buffer is an error instead of an abort" 3.3}
+            "js/bun/util/utf8-conversion-limit.test.ts > a string whose UTF-8 form does not fit in a buffer is an error instead of an abort" 3.3
+             "js/node/zlib/zlib-handle-bounds-check.test.ts > zlib native handle driven outside the zlib.ts lifecycle > zlib: a 2**32-byte dictionary throws instead of overflowing a u32" 0.4}
   :match [#"^expect\(received\)\.(toBe|toEqual)\(expected\) "
           #"^TimeoutError: this test timed out"]}
  {:id :million :scope :check-bun :kind :budget
@@ -812,7 +879,10 @@
          "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is canceled"
          "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is read"
          "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is read into a view"
-         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the source closes"]}
+         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the source closes"
+         "js/node/zlib/zlib-reset-race.test.ts > brotli: reset() while an async write is in flight does not use-after-free"
+         "js/node/zlib/zlib-reset-race.test.ts > zstd: reset() while an async write is in flight does not use-after-free"
+         "js/bun/sqlite/sqlite.test.js > fileControl without storage from the caller > frees the string that SQLite writes to the storage of bun"]}
 
  {:id :pending-js11.4 :scope :check-bun :kind :pending
   :title "JS11.4: every other gap a test reaches in the layer, the driver or the engine"
