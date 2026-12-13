@@ -446,6 +446,18 @@ OM.end = function (this: any, chunk?: any, encoding?: any, cb?: any) {
     if (cb) nextTick(cb);
     return this;
   }
+  // end's callback, once: on the finish, or with the connection's error when it goes before the response is sent
+  if (typeof cb === "function") {
+    const user = cb;
+    let called = false;
+    cb = (e?: any) => {
+      if (!called) {
+        called = true;
+        user(e);
+      }
+    };
+    (this._endCbs ??= []).push(cb);
+  }
   this.finished = true;
   if (chunk !== undefined && chunk !== null) {
     const b = typeof chunk === "string" ? Buffer.from(chunk, encoding) : Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
@@ -560,7 +572,59 @@ export function createServer(options?: any, listener?: any): any {
 }
 
 function serveConnection(server: any, socket: any): void {
-  const conn: any = { socket, idle: true, buf: Buffer.alloc(0), body: null, req: null, res: null, upgraded: false, closed: false };
+  // queue: the requests dispatched and not yet answered, in order (Node dispatches pipelined requests at once and writes
+  // their responses in turn: a later response's writes wait in its entry's pending until it is the first); req the last
+  // request parsed (its body read), res the first's response
+  const conn: any = { socket, idle: true, buf: Buffer.alloc(0), body: null, req: null, res: null, upgraded: false, closed: false, queue: [] as any[], destroyedErr: null };
+  // writeSock: bytes onto the connection, or the one ERR_STREAM_DESTROYED of the connection to their callback once it is gone
+  const writeSock = (b: Buffer, cb?: any): boolean => {
+    if (socket.destroyed) {
+      conn.destroyedErr ??= nodeError(Error, "ERR_STREAM_DESTROYED", "Cannot call write after a stream was destroyed");
+      if (cb) nextTick(cb, conn.destroyedErr);
+      return false;
+    }
+    return socket.write(b, cb);
+  };
+  // settle: the answered requests at the queue's head let go (their close), the next response's held writes sent; with none
+  // left the connection idle (kept alive, or ended)
+  const settle = (): void => {
+    while (conn.queue.length > 0 && conn.queue[0].finished) {
+      const e = conn.queue[0];
+      if (!e.req.complete) {
+        // the program answered before reading the whole body: the rest is read and dropped, as Node does
+        if (!e.waiting) {
+          e.waiting = true;
+          e.req.resume();
+          e.req.once("end", settle);
+        }
+        return;
+      }
+      conn.queue.shift();
+      if (!e.req.destroyed) e.req.emit("close");
+      e.res.emit("close");
+      if (!e.res.shouldKeepAlive) {
+        conn.res = null;
+        socket.end();
+        return;
+      }
+    }
+    const head = conn.queue[0];
+    if (head) {
+      conn.res = head.res;
+      const held = head.pending;
+      head.pending = [];
+      for (const [b, cb] of held) writeSock(b, cb);
+      if (conn.buf.length > 0) nextTick(step);
+      return;
+    }
+    conn.req = null;
+    conn.res = null;
+    conn.idle = true;
+    // a closed server keeps a busy connection for the requests already sent on it (Node delivers a pipelined request's
+    // response after close(): bun-server.test.ts, "late keep-alive request"), then ends it
+    if ((server._closing || !server.listening) && conn.buf.length === 0) socket.end();
+    else nextTick(step);
+  };
   server._httpConns.add(conn);
   socket.setNoDelay?.(true);
   if (server.timeout) socket.setTimeout(server.timeout, () => {
@@ -581,7 +645,7 @@ function serveConnection(server: any, socket: any): void {
     }
     if (server.listenerCount("clientError") > 0) {
       server.emit("clientError", err, socket);
-    } else if (socket.writable && !conn.res) {
+    } else if (socket.writable && conn.queue.length === 0) {
       socket.end(`HTTP/1.1 ${code} ${STATUS_CODES[code]}\r\nConnection: close\r\n\r\n`);
     } else {
       socket.destroy();
@@ -602,7 +666,7 @@ function serveConnection(server: any, socket: any): void {
           req.push(null);
         } else return;
       }
-      if (conn.res) return; // one request at a time: the next waits for this response
+      if (conn.queue.length >= 32) return; // at most 32 requests in flight; the next waits in the buffer
       if (conn.buf.length === 0) return;
       // tolerate the empty lines before a request (RFC 9112 §2.2)
       while (conn.buf.length >= 2 && conn.buf[0] === 13 && conn.buf[1] === 10) conn.buf = conn.buf.subarray(2);
@@ -642,31 +706,24 @@ function serveConnection(server: any, socket: any): void {
       if (typeof f === "string") return fail(f);
       const res = new (ServerResponse as any)(req);
       res.socket = socket;
+      const entry: any = { req, res, pending: [] as any[], finished: false, waiting: false };
+      conn.queue.push(entry);
       conn.req = req;
-      conn.res = res;
+      if (conn.queue.length === 1) conn.res = res;
       conn.idle = false;
       const ka = p.minor >= 1
         ? !/\bclose\b/i.test(String(p.headers.connection ?? ""))
         : /\bkeep-alive\b/i.test(String(p.headers.connection ?? ""));
       res.shouldKeepAlive = ka;
-      res._raw = (b: Buffer, cb?: any) => (socket.destroyed ? (cb && nextTick(cb, nodeError(Error, "ERR_STREAM_DESTROYED", "Cannot call write after a stream was destroyed")), false) : socket.write(b, cb));
+      res._raw = (b: Buffer, cb?: any) => {
+        if (conn.queue[0] === entry || socket.destroyed) return writeSock(b, cb);
+        entry.pending.push([b, cb]);
+        return true;
+      };
       res.on("finish", () => {
-        if (!req.complete) {
-          // the program answered before reading the whole body: the rest is read and dropped, as Node does
-          req.resume();
-        }
-        const done = () => {
-          conn.req = null;
-          conn.res = null;
-          conn.idle = true;
-          if (!req.destroyed) req.emit("close");
-          res.emit("close");
-          if (!res.shouldKeepAlive || server._closing || !server.listening) {
-            socket.end();
-          } else nextTick(step);
-        };
-        if (req.complete) done();
-        else req.once("end", done);
+        entry.finished = true;
+        if (!req.complete) req.resume();
+        if (conn.queue[0] === entry) settle();
       });
       if (f[0] === "length" && f[1] === 0) {
         req.complete = true;
@@ -705,7 +762,9 @@ function serveConnection(server: any, socket: any): void {
       conn.req.aborted = true;
       destroyAborted(conn.req);
     }
-    if (!conn.res) socket.end();
+    // Node's socketOnEnd: unless the server allows half-open connections, the client's end ends the connection, the requests in
+    // flight then aborted (node-http-pipeline-callbacks.test.ts)
+    if (conn.queue.length === 0 || !server.httpAllowHalfOpen) socket.end();
   });
   socket.on("error", (err: any) => {
     if (conn.upgraded) return;
@@ -715,15 +774,28 @@ function serveConnection(server: any, socket: any): void {
   socket.on("close", () => {
     server._httpConns.delete(conn);
     if (conn.upgraded) return;
-    const req = conn.req, res = conn.res;
-    if (req && !req.complete) {
-      req.aborted = true;
-      req.emit("aborted");
-      if (!req.destroyed) destroyAborted(req);
-    }
-    if (res && !res.writableFinished) {
-      res.destroyed || res.destroy();
-      res.emit("close");
+    // Node's abortIncoming: each request whose response is not finished is destroyed as aborted, its 'aborted' emitted when
+    // it was not read to its end (exiting.test.ts: a client that cancels the response's body); the held writes of a response
+    // in the queue get the connection's ERR_STREAM_DESTROYED, then its close
+    const queue = conn.queue.splice(0);
+    for (const { req, res, pending } of queue) {
+      if (!req.complete || !res.writableFinished) {
+        if ((!req.complete || !req.readableEnded) && !req._abortEmitted) {
+          req._abortEmitted = true;
+          req.aborted = true;
+          req.emit("aborted");
+        }
+        if (!req.destroyed) destroyAborted(req);
+      }
+      for (const [b, cb] of pending) writeSock(b, cb);
+      if (!res.writableFinished && res._endCbs) {
+        conn.destroyedErr ??= nodeError(Error, "ERR_STREAM_DESTROYED", "Cannot call write after a stream was destroyed");
+        for (const f of res._endCbs) nextTick(f, conn.destroyedErr);
+      }
+      if (!res.writableFinished) {
+        res.destroyed || res.destroy();
+        nextTick(() => res.emit("close"));
+      }
     }
   });
 }

@@ -4,7 +4,7 @@
 // stream cancelled, stop(true) aborting a request in flight before it returns, the HTTPResponseSink of a direct stream, the
 // request parser's 400s (Transfer-Encoding with Content-Length, a target of no form) and 413's "Payload Too Large" for a
 // chunked body past maxRequestBodySize while its handler waits, keyFile's refusals, Bun.listen and Bun.connect over TLS
-// (handshake, authorized, the certificates as X509Certificate), node:http's writeHead(code, undefined, headers). The certificate: the TLS sample's (test/js/bun-serve/tls).
+// (handshake, authorized, the certificates as X509Certificate), node:http's writeHead(code, undefined, headers) and its pipelined responses. The certificate: the TLS sample's (test/js/bun-serve/tls).
 import { connect } from "node:net";
 import http from "node:http";
 import { writeFileSync } from "node:fs";
@@ -174,6 +174,43 @@ for (const tls of [{ keyFile: "/tmp/key.pem\0x", certFile: "/tmp/cert.pem" }, { 
   await new Promise<void>(r => server.listen(0, "127.0.0.1", () => r()));
   const r = await fetch(`http://127.0.0.1:${(server.address() as any).port}/`, { redirect: "manual" });
   say("writeHead(302, undefined, headers):", r.status, r.headers.get("location"));
+  server.close();
+}
+// node:http's pipelining: requests sent together dispatched at once, their responses written in turn; the client's going
+// gives each held write's callback the connection's one ERR_STREAM_DESTROYED, then the response's close
+{
+  const events: string[] = [];
+  const errors = new Set<any>();
+  let remaining = 6;
+  const settled = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<void>();
+  const cb = (n: string) => (e: any) => {
+    events.push(n + (e ? " " + e.code : ""));
+    if (e) errors.add(e);
+    if (--remaining === 0) settled.resolve();
+  };
+  const server = http.createServer((req, res) => {
+    req.on("error", () => {});
+    res.on("error", () => {});
+    if (req.url === "/a") return;
+    const p = req.url!.slice(1);
+    res.on("close", () => events.push(p + " close"));
+    res.writeContinue(cb(p + " continue"));
+    res.write("body", cb(p + " write"));
+    res.end("end", cb(p + " end"));
+    if (req.url === "/c") queued.resolve();
+  });
+  await new Promise<void>(r => server.listen(0, "127.0.0.1", () => r()));
+  const client = connect((server.address() as any).port, "127.0.0.1");
+  client.on("error", () => {});
+  await new Promise(r => client.once("connect", r));
+  client.write("GET /a HTTP/1.1\r\nHost: l\r\n\r\nGET /b HTTP/1.1\r\nHost: l\r\n\r\nGET /c HTTP/1.1\r\nHost: l\r\n\r\n");
+  await queued.promise;
+  client.destroy();
+  await settled.promise;
+  await new Promise(r => setTimeout(r, 20));
+  say("pipelined:", events.join(", "), "errors", errors.size);
+  server.closeAllConnections();
   server.close();
 }
 console.log(out.join("\n"));
