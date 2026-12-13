@@ -403,6 +403,12 @@ _control/fetch-pending-ignored own/bun-fetch-client fault fetch-pending-ignored
 _control/fetch-early-pooled own/bun-fetch-client fault fetch-early-pooled
 _control/fetch-stream-framed own/bun-fetch-client fault fetch-stream-framed
 _check/fetch-client-self own/bun-fetch-client self
+# JS11.4r (a request's streaming body, test/js/own/bun-serve-upload): upload-read-whole, the handler reading the body whole
+# (arrayBuffer) in place of its stream, so its first part never comes before the rest; upload-no-limit, maxRequestBodySize
+# raised past every body, so neither the 413s nor the reader's failure come. Must fail.
+_control/upload-read-whole own/bun-serve-upload replace main.js for%20await%20(const%20c%20of%20req.body)%20{ for%20(const%20c%20of%20[new%20Uint8Array(await%20req.arrayBuffer())])%20{
+_control/upload-no-limit own/bun-serve-upload replace main.js maxRequestBodySize:%2064, maxRequestBodySize:%201%20<<%2020,
+_check/upload-self own/bun-serve-upload self
 # JS11.4p (Headers as Bun has them, bun:internal-for-testing's decodeURIComponentSIMD, Bun.file's empty JSON, Bun.serve's static
 # preconditions and wire, test/js/own/bun-headers-serve): decode-cursor-by-one, an escape's cursor moved by one unit where Bun's
 # moves three (the digits after "%" read again as text: its test's "cursor advancement bug"); empty-json-parsed, the empty file's

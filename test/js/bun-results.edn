@@ -70,6 +70,7 @@
 ["own/bun-resolve" :pass ""]
 ["own/bun-runtime-leftovers" :pass ""]
 ["own/bun-sandbox" :pass ""]
+["own/bun-serve-upload" :pass ""]
 ["own/bun-sqlite-functions" :pass ""]
 ["own/bun-sqlite-hooks" :pass ""]
 ["own/bun-sqlite-rows" :pass ""]
