@@ -74,6 +74,9 @@ function eventOf(e: any, what = "Event"): any {
   return s;
 }
 
+// an Event made without its init dictionary reads its members from this one (frozen, no prototype: every member undefined)
+const noInit = Object.freeze(Object.create(null));
+
 class Event {
   constructor(type: any, init: any = undefined) {
     if (arguments.length === 0) {
@@ -82,13 +85,13 @@ class Event {
     if (init !== undefined && init !== null && !isObject(init)) {
       throw new $TypeError("Failed to construct 'Event': The provided value is not of type 'EventInit'.");
     }
-    const i = init || {};
+    const i = init || noInit;
     eventState.set(this, {
       type: toDOMString(type), target: null, currentTarget: null, phase: 0, stop: false, stopNow: false, canceled: false,
       inPassive: false, bubbles: !!i.bubbles, cancelable: !!i.cancelable, composed: !!i.composed, initialized: true,
       dispatching: false, timeStamp: typeof performance !== "undefined" ? performance.now() : Date.now(),
     });
-    $defineProperty(this, "isTrusted", { get: isTrustedGetter, enumerable: true, configurable: false });
+    $defineProperty(this, "isTrusted", isTrustedDesc);
   }
   get type() { return eventOf(this).type; }
   get target() { return eventOf(this).target; }
@@ -133,6 +136,8 @@ class Event {
 const isTrustedGetter = function isTrusted(this: any) {
   return !!eventOf(this).trusted;
 };
+// isTrusted's descriptor, one for every event (defineProperty reads it; nothing else sees it)
+const isTrustedDesc = { __proto__: null, get: isTrustedGetter, enumerable: true, configurable: false };
 for (const [k, v] of [["NONE", 0], ["CAPTURING_PHASE", 1], ["AT_TARGET", 2], ["BUBBLING_PHASE", 3]] as [string, number][]) {
   $defineProperty(Event, k, { value: v, enumerable: true });
   $defineProperty(Event.prototype, k, { value: v, enumerable: true });
@@ -205,7 +210,8 @@ class EventTarget {
     }
     if (o.signal && signalOf(o.signal).aborted) return;
     if (callback === null) return;
-    for (const l of ls) {
+    for (let i = 0; i < ls.length; i++) {
+      const l = ls[i];
       if (l.type === type && l.callback === callback && l.capture === o.capture) return;
     }
     const l = { type, callback, capture: o.capture, passive: o.passive === null ? false : o.passive, once: o.once, removed: false, resist: o.resist };
@@ -225,6 +231,7 @@ class EventTarget {
     for (const l of ls) {
       if (l.type === type && l.callback === callback && l.capture === capture) {
         removeListener(ls, l);
+        if (this !== undefined && isObject(this) && signalState.has(this)) unpinSignal(this);
         return;
       }
     }
@@ -258,10 +265,17 @@ function dispatch(target: any, event: any): boolean {
   s.target = target;
   s.currentTarget = target;
   s.phase = 2;
-  const ls = listenersOf(target).slice();
-  for (const pass of [true, false]) {
+  // the listeners as they are when the dispatch starts (a copy by hand: Array.prototype.slice's species lookup is on every abort's
+  // path)
+  const all = listenersOf(target);
+  const ls: any[] = [];
+  for (let i = 0; i < all.length; i++) ls[i] = all[i];
+  // the capturing listeners, then the others (indexed loops: dispatch is on every abort's path)
+  for (let p = 0; p < 2; p++) {
+    const pass = p === 0;
     if (s.stop && !s.stopNow) break;
-    for (const l of ls) {
+    for (let i = 0; i < ls.length; i++) {
+      const l = ls[i];
       if (l.removed || l.capture !== pass || l.type !== s.type) continue;
       if (s.stopNow && !l.resist) continue;
       if (l.once) removeListener(listenersOf(target), l);
@@ -348,12 +362,11 @@ function signalOf(v: any): any {
 }
 
 function newSignal(): any {
+  // no try/finally (on every signal's path): the constructor below throws nothing once constructingSignal is set
   constructingSignal = true;
-  try {
-    return new AbortSignal();
-  } finally {
-    constructingSignal = false;
-  }
+  const sig = new AbortSignal();
+  constructingSignal = false;
+  return sig;
 }
 
 // pinSignal: a signal made by AbortSignal.timeout that something observes (an abort listener or algorithm, a dependent signal) is
@@ -362,6 +375,50 @@ function newSignal(): any {
 function pinSignal(signal: any) {
   const s = signalState.get(signal);
   if (s && s.timer) s.timer.strong = signal;
+}
+
+// unpinSignal: a timeout's signal that nothing observes any more (no abort listener, no abort algorithm, no dependent that can
+// still abort) is held weakly by its timer again, so that it can be collected and its timer cleared with it (Bun's
+// AbortSignal.timeout: the timer is released when the wrapper is collected)
+function unpinSignal(signal: any) {
+  const s = signalState.get(signal);
+  if (!s || !s.timer || !s.timer.strong) return;
+  if (s.algorithms && s.algorithms.size > 0) return;
+  const ls = targetListeners.get(signal);
+  if (ls) for (let i = 0; i < ls.length; i++) if (ls[i].type === "abort") return;
+  const deps = s.dependents;
+  if (deps) for (let i = 0; i < deps.length; i++) {
+    const d = deps[i].deref();
+    if (d && !signalOf(d).aborted) return;
+  }
+  s.timer.strong = null;
+}
+
+// detachDependent: an aborted dependent signal (AbortSignal.any's) is dropped from its sources' dependents, which no longer
+// keep it alive nor are kept by it
+function detachDependent(d: any) {
+  const ds = signalOf(d);
+  if (!ds.sources) return;
+  for (let n = 0; n < ds.sources.length; n++) {
+    const src = ds.sources[n].deref();
+    if (!src) continue;
+    const ss = signalOf(src);
+    const deps = ss.dependents;
+    if (deps) {
+      let k = 0;
+      for (let i = 0; i < deps.length; i++) {
+        const y = deps[i].deref();
+        if (y && y !== d) deps[k++] = deps[i];
+      }
+      deps.length = k;
+    }
+    const keep = ss.keep;
+    if (keep) {
+      const i = keep.indexOf(d);
+      if (i >= 0) keep.splice(i, 1);
+    }
+    unpinSignal(src);
+  }
 }
 
 function addAbortAlgorithm(signal: any, f: () => void) {
@@ -376,6 +433,7 @@ function addAbortAlgorithm(signal: any, f: () => void) {
 function removeAbortAlgorithm(signal: any, f: () => void) {
   const algorithms = signalOf(signal).algorithms;
   if (algorithms) algorithms.delete(f);
+  unpinSignal(signal);
 }
 
 function abortReason(reason: any): any {
@@ -388,8 +446,9 @@ function signalAbort(signal: any, reason: any) {
   s.aborted = true;
   s.reason = abortReason(reason);
   const deps: any[] = [];
-  for (const ref of s.dependents || []) {
-    const d = ref.deref();
+  const dependents = s.dependents;
+  if (dependents) for (let i = 0; i < dependents.length; i++) {
+    const d = dependents[i].deref();
     if (d && !signalOf(d).aborted) {
       const ds = signalOf(d);
       ds.aborted = true;
@@ -397,16 +456,24 @@ function signalAbort(signal: any, reason: any) {
       deps.push(d);
     }
   }
+  // an aborted signal propagates no more: its dependents are dropped, and each aborted dependent leaves its other sources
+  s.dependents = null;
+  s.keep = null;
+  for (let i = 0; i < deps.length; i++) detachDependent(deps[i]);
   runAbortSteps(signal);
-  for (const d of deps) runAbortSteps(d);
+  for (let i = 0; i < deps.length; i++) runAbortSteps(deps[i]);
 }
 
 function runAbortSteps(signal: any) {
   const s = signalOf(signal);
-  const algs = s.algorithms ? [...s.algorithms] : [];
-  if (s.algorithms) s.algorithms.clear();
-  for (const a of algs) a();
-  fire(signal, "abort");
+  if (s.algorithms && s.algorithms.size > 0) {
+    const algs = [...s.algorithms];
+    s.algorithms.clear();
+    for (let i = 0; i < algs.length; i++) algs[i]();
+  }
+  // an event dispatched at a signal with no listener is observed by nothing: it is not made
+  const ls = targetListeners.get(signal);
+  if (ls && ls.length > 0) fire(signal, "abort");
 }
 
 const timeoutTimers = new FinalizationRegistry((handle: any) => $clearTimeout(handle));
@@ -458,7 +525,8 @@ class AbortSignal extends EventTarget {
     }
     const sig = newSignal();
     const s = signalOf(sig);
-    for (const x of list) {
+    for (let i = 0; i < list.length; i++) {
+      const x = list[i];
       if (signalOf(x).aborted) {
         s.aborted = true;
         s.reason = signalOf(x).reason;
@@ -467,20 +535,30 @@ class AbortSignal extends EventTarget {
     }
     s.dependent = true;
     s.sources = [];
-    for (const x of list) {
+    // the sources, each once: a dependent signal's own sources in its place
+    const srcs: any[] = [];
+    for (let i = 0; i < list.length; i++) {
+      const x = list[i];
       const xs = signalOf(x);
-      const sources = xs.dependent ? (xs.sources || []).map((r: any) => r.deref()).filter((y: any) => y) : [x];
-      for (const src of sources) {
-        if (s.sources.some((r: any) => r.deref() === src)) continue;
-        s.sources.push(new WeakRef(src));
-        (signalOf(src).dependents ||= []).push(new WeakRef(sig));
-        pinSignal(src);
+      if (!xs.dependent) {
+        if (srcs.indexOf(x) < 0) srcs.push(x);
+        continue;
+      }
+      const rs = xs.sources || [];
+      for (let j = 0; j < rs.length; j++) {
+        const y = rs[j].deref();
+        if (y && srcs.indexOf(y) < 0) srcs.push(y);
       }
     }
-    // a dependent signal is kept alive by its sources (WeakRef's held: the sources' strong list keeps it)
-    for (const r of s.sources) {
-      const src = r.deref();
-      if (src) (signalOf(src).keep ||= []).push(sig);
+    const self = new WeakRef(sig);
+    for (let i = 0; i < srcs.length; i++) {
+      const src = srcs[i];
+      const ss = signalOf(src);
+      s.sources.push(new WeakRef(src));
+      (ss.dependents ||= []).push(self);
+      pinSignal(src);
+      // a dependent signal is kept alive by its sources (WeakRef's held: the sources' strong list keeps it)
+      (ss.keep ||= []).push(sig);
     }
     return sig;
   }
