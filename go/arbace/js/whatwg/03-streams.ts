@@ -181,7 +181,13 @@ class ReadableStream {
   cancel(reason: any = undefined) {
     const s = rsSlot.get(this);
     if (!s) return rejectedWith(new $TypeError("Illegal invocation: not a ReadableStream"));
-    if (isReadableStreamLocked(s)) return rejectedWith(new $TypeError("Cannot cancel a stream that already has a reader"));
+    if (isReadableStreamLocked(s)) {
+      // the Bun host's is Bun's own (JSReadableStream.cpp: ERR_INVALID_STATE; JS11.4 D2)
+      if (!host.bun) return rejectedWith(new $TypeError("Cannot cancel a stream that already has a reader"));
+      const e: any = new $TypeError("Invalid state: ReadableStream is locked");
+      e.code = "ERR_INVALID_STATE";
+      return rejectedWith(e);
+    }
     return readableStreamCancel(s, reason);
   }
   getReader(options: any = undefined) {
@@ -222,6 +228,12 @@ class ReadableStream {
     return readableStreamPipeTo(s, d, o.preventClose, o.preventAbort, o.preventCancel, o.signal);
   }
   tee() {
+    // the Bun host's brand check is Bun's own (JSReadableStream.cpp: ERR_INVALID_THIS; JS11.4 D2)
+    if (host.bun && !rsSlot.has(this)) {
+      const e: any = new $TypeError("Value of \"this\" must be of type ReadableStream");
+      e.code = "ERR_INVALID_THIS";
+      throw e;
+    }
     const s = rsOf(this);
     const [a, b] = readableStreamTee(s, false);
     return [a.obj, b.obj];
