@@ -32,7 +32,9 @@ const rejects = async (name, p, want) => {
   await rejects("locked body", rb.text(), "TypeError");
   eq("empty", [new Response().body, new Response().status, await new Response().text()], [null, 200, ""]);
   eq("null body status", new Response(null, { status: 204 }).status, 204);
-  throws("204 with body", () => new Response("x", { status: 204 }), "TypeError");
+  // the Bun host takes a body with a null body status, which its server never writes (JS11.4p; Bun's serve.test.ts, "does not
+  // write body bytes for null body statuses"), where the standard refuses it
+  eq("204 with body", new Response("x", { status: 204 }).status, 204);
   throws("status range", () => new Response("", { status: 99 }), "RangeError");
   const e = Response.error();
   eq("error", [e.type, e.status, e.ok, e.statusText], ["error", 0, false, ""]);

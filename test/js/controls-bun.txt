@@ -397,3 +397,10 @@ _control/test-runner-then	replace-text	async.test.ts	expect(calls).toBe(0);	expe
 _control/upload-read-whole own/bun-serve-upload replace main.js for%20await%20(const%20c%20of%20req.body)%20{ for%20(const%20c%20of%20[new%20Uint8Array(await%20req.arrayBuffer())])%20{
 _control/upload-no-limit own/bun-serve-upload replace main.js maxRequestBodySize:%2064, maxRequestBodySize:%201%20<<%2020,
 _check/upload-self own/bun-serve-upload self
+# JS11.4p (Headers as Bun has them, bun:internal-for-testing's decodeURIComponentSIMD, Bun.file's empty JSON, Bun.serve's static
+# preconditions and wire, test/js/own/bun-headers-serve): decode-cursor-by-one, an escape's cursor moved by one unit where Bun's
+# moves three (the digits after "%" read again as text: its test's "cursor advancement bug"); empty-json-parsed, the empty file's
+# check dropped (JSON.parse's own message in Bun's place): each must fail.
+_control/decode-cursor-by-one own/bun-headers-serve layer-replace internal/for-testing.ts i%20+=%203; i%20+=%201;
+_control/empty-json-parsed own/bun-headers-serve layer-replace bun/io.ts if%20(s%20===%20"")%20throw if%20(s%20===%20"\0")%20throw
+_check/headers-serve-self own/bun-headers-serve self
