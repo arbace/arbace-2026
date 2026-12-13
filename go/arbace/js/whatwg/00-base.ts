@@ -5,6 +5,8 @@
 
 const $Promise = Promise;
 const $then = Promise.prototype.then;
+const $promiseResolve = Promise.resolve;
+const $promiseReject = Promise.reject;
 const $apply = Reflect.apply;
 const $Uint8Array = Uint8Array;
 const $ArrayBuffer = ArrayBuffer;
@@ -49,12 +51,17 @@ function newPromise(): { promise: any; resolve: (v?: any) => void; reject: (e: a
   return { promise, resolve, reject };
 }
 
+// resolvedWith and rejectedWith make their promise without an executor of their own: a call at the stack's limit (a body read
+// in a recursion that overflows, response.test.ts's "handle stack overflow") throws its RangeError to its caller, as Bun's
+// native methods do, not into a rejected promise nobody handles. A promise given is not returned as itself: a new one
+// resolved with it
 function resolvedWith(v?: any): any {
-  return new $Promise((res) => res(v));
+  const p = $apply($promiseResolve, $Promise, [v]);
+  return p === v ? new $Promise((res) => res(v)) : p;
 }
 
 function rejectedWith(e: any): any {
-  return new $Promise((_, rej) => rej(e));
+  return $apply($promiseReject, $Promise, [e]);
 }
 
 function markHandled(p: any) {

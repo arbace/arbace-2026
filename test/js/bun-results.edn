@@ -67,6 +67,7 @@
 ["own/bun-jsonc-limit" :pass ""]
 ["own/bun-lastm" :pass ""]
 ["own/bun-lastr-1213" :pass ""]
+["own/bun-lastz" :pass ""]
 ["own/bun-lazy-esm" :pass ""]
 ["own/bun-leftover-g" :pass ""]
 ["own/bun-loaders" :pass ""]
