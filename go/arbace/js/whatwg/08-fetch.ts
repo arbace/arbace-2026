@@ -427,6 +427,15 @@ function bodyStreamType(b: any): string {
 }
 
 function bodyStream(b: any): any {
+  if (b.stream === null && b.used) {
+    // a body consumed before its stream was asked for: the stream as its consumer left it, read to its end (closed and
+    // disturbed) and locked by the consumer's reader, as the standard's body always reads its stream (JS11.4 QD; Bun's
+    // body.test.ts, "a consumed body's stream is closed" and "stays locked")
+    const o = blobStream(new $Uint8Array(0));
+    blobStreamTake(o);
+    b.stream = rsOf(o);
+    acquireReadableStreamDefaultReader(b.stream);
+  }
   if (b.stream === null) {
     b.stream = rsOf(blobStream(b.bytes));
   }
@@ -555,6 +564,17 @@ function consumeBody(b: any, what: string): any {
 
 function cloneBody(b: any): any {
   if (b === null) return null;
+  // Bun's: a clone takes an unread stream its bytes stand behind (a body's own, made when .body was asked) by its bytes, the
+  // stream left as a consumer leaves it (closed, disturbed, locked) and both bodies their bytes again (JS11.4 QD; body.test.ts,
+  // "clone() takes an unread native stream's content")
+  if (bunSpelling && b.stream !== null && !b.file) {
+    const taken = blobStreamTake(b.stream.obj);
+    if (taken !== undefined) {
+      acquireReadableStreamDefaultReader(b.stream);
+      b.stream = null;
+      b.bytes = taken;
+    }
+  }
   if (b.stream === null) {
     // a file's body stays the file's: the clone reads the file when it is read, as the original does
     if (b.file && b.src !== undefined && typeof b.src.name !== "number") return fileBody(blobOf(b.src), b.src);
@@ -927,7 +947,9 @@ function newResponseRecord(obj: any): any {
 
 function initializeResponse(r: any, init: any, body: [any, string | null] | null) {
   const status = init.status === undefined ? 200 : Number(init.status);
-  if (!Number.isInteger(status) || status < 200 || status > 599) {
+  // Bun's takes 101 too, alone of the 1xx (its server writes it as the response, JS11.4 QB1); the standard's range starts at 200
+  if (!(bunSpelling && status === 101) && (!Number.isInteger(status) || status < 200 || status > 599)) {
+    if (bunSpelling) throw new $RangeError("The status provided (" + String(init.status) + ") must be 101 or in the range of [200, 599]");
     throw new $RangeError("Failed to construct 'Response': The status provided (" + init.status + ") is outside the range [200, 599].");
   }
   const statusText = init.statusText === undefined ? "" : toByteString(init.statusText);
@@ -1250,9 +1272,12 @@ class Request {
     c.headersObj = newHeaders(r.headers.list.map((x: any) => x.slice()), r.headers.guard);
     c.headers = headersSlot.get(c.headersObj);
     requestSlot.set(o, c);
+    if (requestCloned !== null) requestCloned(this, o);
     return o;
   }
 }
+// requestCloned: the host server's own (fetchSeam.onRequestClone): what a clone takes of the members the server gave the request
+let requestCloned: any = null;
 bodyMixin(Request, "Request", requestSlot);
 idlEnumerable(Request);
 setToStringTag(Request, "Request");
@@ -1289,7 +1314,8 @@ function makeResponse(status: number, statusText: string, headers: [string, stri
   r.type = "basic";
   r.status = status;
   r.statusText = statusText;
-  r.headersObj = newHeaders(headers, "immutable");
+  // a fetched response's headers are the program's to change in Bun (serve.test.ts, "should support multiple Set-Cookie headers")
+  r.headersObj = newHeaders(headers, bunSpelling ? "response" : "immutable");
   r.headers = headersSlot.get(r.headersObj);
   r.body = body;
   r.urlList = urlList;
@@ -1334,6 +1360,12 @@ function fetch(input: any, init: any = undefined) {
 }
 
 // the seam: a host's network client reads a request's parts and makes a Response from its parts
+// bodyPathFile: the file-backed Blob of a path that a body is, or whose unread stream it is, else null (a descriptor has one offset and
+// is read once: its bytes are the body's)
+function bodyPathFile(b: any): any {
+  const src = b.stream === null ? (b.file ? b.src : undefined) : b.stream.disturbed || isReadableStreamLocked(b.stream) ? undefined : b.streamSrc;
+  return src !== undefined && blobOf(src).file && typeof src.name !== "number" ? src : null;
+}
 const fetchSeam = {
   // a body of a host's file-backed Blob is that Blob (its bytes read when the client sends them: a file past memory is streamed)
   request(req: any) {
@@ -1351,8 +1383,15 @@ const fetchSeam = {
     // a body over a Blob's stream is sent as the Blob is: its type the Content-Type the headers do not name
     const st = bodyStreamType(b);
     if (st !== "" && headerListGet(r.headers.list, "content-type") === null) headers.push(["content-type", st]);
-    return { status: r.status, statusText: r.statusText, headers, body: b === null ? null : b.stream === null ? b.bytes : b.stream.obj, used, file: b !== null && !!b.file };
+    return { status: r.status, statusText: r.statusText, headers, body: b === null ? null : b.stream === null ? (bodyPathFile(b) ?? b.bytes) : b.stream.obj, used, file: b !== null && !!b.file };
   },
+  // the Bun.file behind a response's body, or behind the stream of one that is its unread body; null for another
+  bodyFile(res: any) {
+    const b = responseOf(res).body;
+    return b === null || bodyUsed(b) ? null : bodyPathFile(b);
+  },
+  // f(request, clone) called as a request is cloned (the server's routed requests: params, cookies)
+  onRequestClone(f: any) { requestCloned = f; },
   // a stream a Blob's bytes stand behind, not yet read (a Response's body of bytes, Blob.stream()): its bytes, taken (the stream
   // left closed and disturbed, as a read to its end leaves it), so that a client sends it as a body of a known size (Bun's
   // blob-backed stream, JS11.4 F1); undefined for any other stream
@@ -1377,6 +1416,11 @@ const fetchSeam = {
   setURL(res: any, url: string) {
     const r = responseOf(res);
     if (r.urlList.length === 0) r.urlList = [url];
+  },
+  // a request a server made: its url as the server gives it (Bun's request.url, the request-target's path alone when the Host
+  // field holds no valid authority: a relative URL no Request constructor takes; JS11.4 QD)
+  setRequestURL(req: any, url: string) {
+    requestOf(req).req.url = url;
   },
   response(status: number, statusText: string, headers: [string, string][], body: any, urlList: string[]) {
     let b: any = null;

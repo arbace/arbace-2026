@@ -76,7 +76,7 @@ Date: <now>\r\n
 Content-Length: 9\r\n
 \r\n
 ok /three
-== a chunked request with an extension and a trailer
+== a chunked request with an extension
 HTTP/1.1 200 OK\r\n
 Content-Type: text/plain;charset=utf-8\r\n
 Connection: close\r\n
@@ -84,6 +84,13 @@ Date: <now>\r\n
 Content-Length: 52\r\n
 \r\n
 POST 9 "Wikipedia" connection,host,transfer-encoding
+== a chunked request with a trailer
+HTTP/1.1 400 Bad Request\r\n
+Connection: close\r\n
+Date: <now>\r\n
+Content-Length: 0\r\n
+\r\n
+
 == Content-Length
 HTTP/1.1 200 OK\r\n
 Content-Type: text/plain;charset=utf-8\r\n

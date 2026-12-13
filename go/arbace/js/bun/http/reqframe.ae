@@ -1,0 +1,114 @@
+(in-ns 'go.arbace.js.bun.http) ^{:go/comments [[8 1 "// The request side's framing as Bun.serve decides it (JS11.4 QD; Bun 1.4.5's server, read for its behaviour, test/js/bun/http's"] [9 1 "// request-smuggling.test.ts and serve.test.ts checking it): every request whose body length two readers could take differently"] [10 1 "// is refused with 400 before a handler sees it (RFC 9112 §6.1, §6.3, §11.2)."] [12 1 "// validRequestValue: s may be a request's field value as Bun.serve reads one (RFC 9110 §5.5): no control byte but HTAB; DEL"] [13 1 "// and the bytes past ASCII are taken (obs-text), the Host field's among them (Bun's request.url then has no authority)."] [23 1 "// requestFraming decides a request's body length as Bun.serve does:"] [24 1 "//   - Content-Length: every field of the name the same bytes, the first not empty, the value digits alone (at most 18),"] [25 1 "//     else 400 (a list \"5, 5\" is not a length);"] [26 1 "//   - Transfer-Encoding, present when any field of the name is, even an empty one: its codings are the non-empty items of"] [27 1 "//     every field's comma-separated list, in order; the request is framed chunked only when that list is the one coding"] [28 1 "//     \"chunked\" (any case). 400 for a coding after \"chunked\" (in a field or in a later one, an empty later field too),"] [29 1 "//     for a list without \"chunked\" last, for a list of more than one coding (Bun implements no coding but chunked, and"] [30 1 "//     must not hand a still-encoded body to the program), for Content-Length beside it, and in an HTTP/1.0 request;"] [31 1 "//   - neither: no body."] [96 1 "// lastCRLF ends a request's chunked body after its last chunk as Bun.serve does: the CRLF at once, no trailer section (Bun's"] [97 1 "// server reads none), each byte held as it arrives (a field line where the CRLF belongs is refused, never read as a trailer:"] [98 1 "// \"0\\r\\nX:POST /admin HTTP/1.1\\r\\n...\" would otherwise end the body at the next empty line and leave the bytes after it to be"] [99 1 "// read as a second request)."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[15 12] [15 24] [16 15] [84 13] [84 26]]} (go/file "reqframe.go" :imports [
+
+
+    ^{:go/apos {1 [4 2]} :go/pos {:lparen [3 8] :rparen [6 1] :tok-pos [3 1]}} [io "io"]
+    ^{:go/apos {1 [5 2]}} [strings "strings"]])
+
+
+;; The request side's framing as Bun.serve decides it (JS11.4 QD; Bun 1.4.5's server, read for its behaviour, test/js/bun/http's
+;; request-smuggling.test.ts and serve.test.ts checking it): every request whose body length two readers could take differently
+;; is refused with 400 before a handler sees it (RFC 9112 §6.1, §6.3, §11.2).
+
+
+
+^{:go/apos {5 [20 9]} :go/pos {:doc [12 1] :func [14 1] :lbrace [14 39] :rbrace [21 1] :return [20 2]}} (go/func ^{:go/pos {:name-pos [14 6]}} validRequestValue "validRequestValue: s may be a request's field value as Bun.serve reads one (RFC 9110 §5.5): no control byte but HTAB; DEL\nand the bytes past ASCII are taken (obs-text), the Host field's among them (Bun's request.url then has no authority).\n" ^{:tag ^{:go/pos {:name-pos [14 34]}} bool :go/pos {:closing [14 32] :opening [14 23]}} [^{:tag ^{:go/pos {:name-pos [14 26]}} string :go/pos {:name-pos [14 24]}} s]
+  ^{:go/pos {:for [15 2] :lbrace [15 30] :rbrace [19 2]}} (for ^{:go/apos {1 [15 11]}} [^{:go/pos {:name-pos [15 6] :tok-pos [15 8]}} i 0] ^{:go/pos {:op-pos [15 16]}} (< ^{:go/pos {:name-pos [15 14]}} i ^{:go/pos {:lparen [15 21] :rparen [15 23]}} (^{:go/pos {:name-pos [15 18]}} len ^{:go/pos {:name-pos [15 22]}} s)) ^{:go/pos {:tok-pos [15 27]}} (inc! ^{:go/pos {:name-pos [15 26]}} i)
+    ^{:go/pos {:if [16 3] :lbrace [16 38] :rbrace [18 3]}} (when [^{:go/pos {:name-pos [16 6] :tok-pos [16 8]}} c ^{:go/pos {:lbrack [16 12] :rbrack [16 14]}} (aget ^{:go/pos {:name-pos [16 11]}} s ^{:go/pos {:name-pos [16 13]}} i)] ^{:go/pos {:op-pos [16 25]}} (and ^{:go/apos {2 [16 21]} :go/pos {:op-pos [16 19]}} (< ^{:go/pos {:name-pos [16 17]}} c \space) ^{:go/apos {2 [16 33]} :go/pos {:op-pos [16 30]}} (!= ^{:go/pos {:name-pos [16 28]}} c \tab))
+      ^{:go/apos {1 [17 11]} :go/pos {:return [17 4]}} (return false)))
+
+
+  true)
+
+
+
+
+
+
+
+
+
+
+
+^{:go/pos {:doc [23 1] :func [32 1] :lbrace [32 42] :rbrace [94 1] :return [93 2]}} (go/method ^{:go/pos {:name-pos [32 19]}} requestFraming "requestFraming decides a request's body length as Bun.serve does:\n  - Content-Length: every field of the name the same bytes, the first not empty, the value digits alone (at most 18),\n    else 400 (a list \"5, 5\" is not a length);\n  - Transfer-Encoding, present when any field of the name is, even an empty one: its codings are the non-empty items of\n    every field's comma-separated list, in order; the request is framed chunked only when that list is the one coding\n    \"chunked\" (any case). 400 for a coding after \"chunked\" (in a field or in a later one, an empty later field too),\n    for a list without \"chunked\" last, for a list of more than one coding (Bun implements no coding but chunked, and\n    must not hand a still-encoded body to the program), for Content-Length beside it, and in an HTTP/1.0 request;\n  - neither: no body.\n" ^{:tag ^{:go/pos {:name-pos [32 36]}} error :go/pos {:closing [32 34] :opening [32 33] :recv-closing [32 17] :recv-opening [32 6]}} [^{:tag ^{:go/pos {:star [32 9]}} (* ^{:go/pos {:name-pos [32 10]}} Request) :go/pos {:name-pos [32 7]}} r]
+  (let ^{:go/apos {3 [34 12]}} [^{:tag ^{:go/pos {:name-pos [33 9]}} string :go/pos {:name-pos [33 6] :tok-pos [33 2]}} cl (zero ^{:go/pos {:name-pos [33 9]}} string)
+      ^{:go/pos {:name-pos [34 2] :tok-pos [34 9]}} seenCL false]
+    ^{:go/pos {:for [35 2] :lbrace [35 29] :range [35 14] :rbrace [47 2] :tok-pos [35 11]}} (range [^{:go/pos {:name-pos [35 6]}} _ ^{:go/pos {:name-pos [35 9]}} f ^{:go/pos {:dot [35 21] :name-pos [35 22]}} (.-Fields ^{:go/pos {:name-pos [35 20]}} r)]
+      ^{:go/pos {:if [36 3] :lbrace [36 51] :rbrace [38 3]}} (when ^{:go/pos {:op-pos [36 6]}} (not ^{:go/apos {2 [36 33]} :go/pos {:lparen [36 24] :rparen [36 49]}} (^{:go/pos {:dot [36 14] :name-pos [36 15] :x-pos [36 7]}} strings/EqualFold ^{:go/pos {:dot [36 26] :name-pos [36 27]}} (.-Name ^{:go/pos {:name-pos [36 25]}} f) "Content-Length"))
+        ^{:go/pos {:tok-pos [37 4]}} (continue))
+
+      ^{:go/cond [[[39 3] [39 14] [44 3]] [[44 10] [44 27] [46 3]]] :go/pos {:if [39 3]}} (cond ^{:go/pos {:op-pos [39 6]}} (not ^{:go/pos {:name-pos [39 7]}} seenCL) ^{:go/pos {:lbrace [39 14] :rbrace [44 3]}} (do
+          ^{:go/pos {:if [40 4] :lbrace [40 21] :rbrace [42 4]}} (when ^{:go/apos {2 [40 18]} :go/pos {:op-pos [40 15]}} (== ^{:go/pos {:dot [40 8] :name-pos [40 9]}} (.-Value ^{:go/pos {:name-pos [40 7]}} f) "")
+            ^{:go/pos {:return [41 5]}} (return ^{:go/apos {1 [41 16]} :go/pos {:lparen [41 15] :rparen [41 41]}} (^{:go/pos {:name-pos [41 12]}} bad "an empty Content-Length")))
+
+          ^{:go/pos {:tok-pos [43 15]}} (set! (values ^{:go/pos {:name-pos [43 4]}} cl ^{:go/pos {:name-pos [43 8]}} seenCL) ^{:go/apos {2 [43 26]}} (values ^{:go/pos {:dot [43 18] :name-pos [43 19]}} (.-Value ^{:go/pos {:name-pos [43 17]}} f) true)))
+        ^{:go/pos {:op-pos [44 21]}} (!= ^{:go/pos {:dot [44 14] :name-pos [44 15]}} (.-Value ^{:go/pos {:name-pos [44 13]}} f) ^{:go/pos {:name-pos [44 24]}} cl)
+        ^{:go/pos {:return [45 4]}} (return ^{:go/apos {1 [45 15]} :go/pos {:lparen [45 14] :rparen [45 50]}} (^{:go/pos {:name-pos [45 11]}} bad "conflicting Content-Length values"))))
+
+
+    ^{:go/apos {5 [93 9]}} (let [^{:go/pos {:tok-pos [48 33]}} (values ^{:go/pos {:name-pos [48 2]}} has ^{:go/pos {:name-pos [48 7]}} chunked ^{:go/pos {:name-pos [48 16]}} invalid ^{:go/pos {:name-pos [48 25]}} codings) ^{:go/apos {1 [48 36] 2 [48 43] 3 [48 50] 4 [48 57]}} (values false false false 0)]
+      ^{:go/pos {:for [49 2] :lbrace [49 29] :range [49 14] :rbrace [68 2] :tok-pos [49 11]}} (range [^{:go/pos {:name-pos [49 6]}} _ ^{:go/pos {:name-pos [49 9]}} f ^{:go/pos {:dot [49 21] :name-pos [49 22]}} (.-Fields ^{:go/pos {:name-pos [49 20]}} r)]
+        ^{:go/pos {:if [50 3] :lbrace [50 54] :rbrace [52 3]}} (when ^{:go/pos {:op-pos [50 6]}} (not ^{:go/apos {2 [50 33]} :go/pos {:lparen [50 24] :rparen [50 52]}} (^{:go/pos {:dot [50 14] :name-pos [50 15] :x-pos [50 7]}} strings/EqualFold ^{:go/pos {:dot [50 26] :name-pos [50 27]}} (.-Name ^{:go/pos {:name-pos [50 25]}} f) "Transfer-Encoding"))
+          ^{:go/pos {:tok-pos [51 4]}} (continue))
+
+        ^{:go/apos {2 [53 9]} :go/pos {:tok-pos [53 7]}} (set! ^{:go/pos {:name-pos [53 3]}} has true)
+        ^{:go/pos {:if [54 3] :lbrace [54 14] :rbrace [56 3]}} (when ^{:go/pos {:name-pos [54 6]}} chunked
+          ^{:go/apos {2 [55 14]} :go/pos {:tok-pos [55 12]}} (set! ^{:go/pos {:name-pos [55 4]}} invalid true))
+
+        ^{:go/pos {:for [57 3] :lbrace [57 49] :range [57 15] :rbrace [67 3] :tok-pos [57 12]}} (range [^{:go/pos {:name-pos [57 7]}} _ ^{:go/pos {:name-pos [57 10]}} t ^{:go/apos {2 [57 44]} :go/pos {:lparen [57 34] :rparen [57 47]}} (^{:go/pos {:dot [57 28] :name-pos [57 29] :x-pos [57 21]}} strings/Split ^{:go/pos {:dot [57 36] :name-pos [57 37]}} (.-Value ^{:go/pos {:name-pos [57 35]}} f) ",")]
+          ^{:go/pos {:tok-pos [58 6]}} (set! ^{:go/pos {:name-pos [58 4]}} t ^{:go/apos {2 [58 24]} :go/pos {:lparen [58 20] :rparen [58 29]}} (^{:go/pos {:dot [58 15] :name-pos [58 16] :x-pos [58 8]}} strings/Trim ^{:go/pos {:name-pos [58 21]}} t " \t"))
+          ^{:go/pos {:if [59 4] :lbrace [59 15] :rbrace [61 4]}} (when ^{:go/apos {2 [59 12]} :go/pos {:op-pos [59 9]}} (== ^{:go/pos {:name-pos [59 7]}} t "")
+            ^{:go/pos {:tok-pos [60 5]}} (continue))
+
+          ^{:go/pos {:if [62 4] :lbrace [62 15] :rbrace [64 4]}} (when ^{:go/pos {:name-pos [62 7]}} chunked
+            ^{:go/apos {2 [63 15]} :go/pos {:tok-pos [63 13]}} (set! ^{:go/pos {:name-pos [63 5]}} invalid true))
+
+          ^{:go/pos {:tok-pos [65 11]}} (inc! ^{:go/pos {:name-pos [65 4]}} codings)
+          ^{:go/pos {:tok-pos [66 12]}} (set! ^{:go/pos {:name-pos [66 4]}} chunked ^{:go/apos {2 [66 35]} :go/pos {:lparen [66 31] :rparen [66 44]}} (^{:go/pos {:dot [66 21] :name-pos [66 22] :x-pos [66 14]}} strings/EqualFold ^{:go/pos {:name-pos [66 32]}} t "chunked"))))
+
+
+      ^{:go/pos {:if [69 2] :lbrace [69 9] :rbrace [78 2]}} (when ^{:go/pos {:name-pos [69 5]}} has
+        ^{:go/pos {:if [70 3] :lbrace [70 28] :rbrace [72 3]}} (when ^{:go/apos {2 [70 17]} :go/pos {:op-pos [70 14]}} (== ^{:go/pos {:dot [70 7] :name-pos [70 8]}} (.-Proto ^{:go/pos {:name-pos [70 6]}} r) "HTTP/1.0")
+          ^{:go/pos {:return [71 4]}} (return ^{:go/apos {1 [71 15]} :go/pos {:lparen [71 14] :rparen [71 57]}} (^{:go/pos {:name-pos [71 11]}} bad "Transfer-Encoding in an HTTP/1.0 request")))
+
+        ^{:go/pos {:if [73 3] :lbrace [73 51] :rbrace [75 3]}} (when ^{:go/ops [[73 14] [73 24] [73 36]] :go/pos {:op-pos [73 36]}} (or ^{:go/pos {:name-pos [73 6]}} invalid ^{:go/pos {:name-pos [73 17]}} seenCL ^{:go/pos {:op-pos [73 27]}} (not ^{:go/pos {:name-pos [73 28]}} chunked) ^{:go/apos {2 [73 49]} :go/pos {:op-pos [73 47]}} (> ^{:go/pos {:name-pos [73 39]}} codings 1))
+          ^{:go/pos {:return [74 4]}} (return ^{:go/apos {1 [74 15]} :go/pos {:lparen [74 14] :rparen [74 45]}} (^{:go/pos {:name-pos [74 11]}} bad "an invalid Transfer-Encoding")))
+
+        ^{:go/apos {2 [76 15]} :go/pos {:tok-pos [76 13]}} (set! ^{:go/pos {:dot [76 4] :name-pos [76 5]}} (.-Chunked ^{:go/pos {:name-pos [76 3]}} r) true)
+        ^{:go/apos {1 [77 10]} :go/pos {:return [77 3]}} (return nil))
+
+      ^{:go/pos {:if [79 2] :lbrace [79 12] :rbrace [92 2]}} (when ^{:go/pos {:name-pos [79 5]}} seenCL
+        ^{:go/pos {:if [80 3] :lbrace [80 19] :rbrace [82 3]}} (when ^{:go/apos {2 [80 16]} :go/pos {:op-pos [80 14]}} (> ^{:go/pos {:lparen [80 9] :rparen [80 12]}} (^{:go/pos {:name-pos [80 6]}} len ^{:go/pos {:name-pos [80 10]}} cl) 18)
+          ^{:go/pos {:return [81 4]}} (return ^{:go/apos {1 [81 15]} :go/pos {:lparen [81 14] :rparen [81 42]}} (^{:go/pos {:name-pos [81 11]}} bad "an invalid Content-Length")))
+
+        (let [^{:tag ^{:go/pos {:name-pos [83 9]}} int64 :go/pos {:name-pos [83 7] :tok-pos [83 3]}} n (zero ^{:go/pos {:name-pos [83 9]}} int64)]
+          ^{:go/pos {:for [84 3] :lbrace [84 32] :rbrace [90 3]}} (for ^{:go/apos {1 [84 12]}} [^{:go/pos {:name-pos [84 7] :tok-pos [84 9]}} i 0] ^{:go/pos {:op-pos [84 17]}} (< ^{:go/pos {:name-pos [84 15]}} i ^{:go/pos {:lparen [84 22] :rparen [84 25]}} (^{:go/pos {:name-pos [84 19]}} len ^{:go/pos {:name-pos [84 23]}} cl)) ^{:go/pos {:tok-pos [84 29]}} (inc! ^{:go/pos {:name-pos [84 28]}} i)
+            (let [^{:go/pos {:name-pos [85 4] :tok-pos [85 6]}} c ^{:go/pos {:lbrack [85 11] :rbrack [85 13]}} (aget ^{:go/pos {:name-pos [85 9]}} cl ^{:go/pos {:name-pos [85 12]}} i)]
+              ^{:go/pos {:if [86 4] :lbrace [86 26] :rbrace [88 4]}} (when ^{:go/pos {:op-pos [86 15]}} (or ^{:go/apos {2 [86 11]} :go/pos {:op-pos [86 9]}} (< ^{:go/pos {:name-pos [86 7]}} c \0) ^{:go/apos {2 [86 22]} :go/pos {:op-pos [86 20]}} (> ^{:go/pos {:name-pos [86 18]}} c \9))
+                ^{:go/pos {:return [87 5]}} (return ^{:go/apos {1 [87 16]} :go/pos {:lparen [87 15] :rparen [87 43]}} (^{:go/pos {:name-pos [87 12]}} bad "an invalid Content-Length")))
+
+              ^{:go/pos {:tok-pos [89 6]}} (set! ^{:go/pos {:name-pos [89 4]}} n ^{:go/pos {:op-pos [89 13]}} (+ ^{:go/apos {2 [89 10]} :go/pos {:op-pos [89 9]}} (* ^{:go/pos {:name-pos [89 8]}} n 10) ^{:go/pos {:lparen [89 20] :rparen [89 26]}} (conv ^{:go/pos {:name-pos [89 15]}} int64 ^{:go/apos {2 [89 23]} :go/pos {:op-pos [89 22]}} (- ^{:go/pos {:name-pos [89 21]}} c \0))))))
+
+          ^{:go/pos {:tok-pos [91 12]}} (set! ^{:go/pos {:dot [91 4] :name-pos [91 5]}} (.-Length ^{:go/pos {:name-pos [91 3]}} r) ^{:go/pos {:name-pos [91 14]}} n)))
+
+      nil)))
+
+
+
+
+
+
+^{:go/pos {:doc [96 1] :func [100 1] :lbrace [100 42] :rbrace [115 1] :return [114 2]}} (go/method ^{:go/pos {:name-pos [100 25]}} lastCRLF "lastCRLF ends a request's chunked body after its last chunk as Bun.serve does: the CRLF at once, no trailer section (Bun's\nserver reads none), each byte held as it arrives (a field line where the CRLF belongs is refused, never read as a trailer:\n\"0\\r\\nX:POST /admin HTTP/1.1\\r\\n...\" would otherwise end the body at the next empty line and leave the bytes after it to be\nread as a second request).\n" ^{:tag ^{:go/pos {:name-pos [100 36]}} error :go/pos {:closing [100 34] :opening [100 33] :recv-closing [100 23] :recv-opening [100 6]}} [^{:tag ^{:go/pos {:star [100 9]}} (* ^{:go/pos {:name-pos [100 10]}} ChunkedReader) :go/pos {:name-pos [100 7]}} c]
+  ^{:go/pos {:for [101 2] :lbrace [101 42] :range [101 17] :rbrace [112 2] :tok-pos [101 14]}} (range [^{:go/pos {:name-pos [101 6]}} _ ^{:go/pos {:name-pos [101 9]}} want ^{:go/apos {2 [101 30] 3 [101 36]} :go/pos {:lbrace [101 29] :rbrace [101 40]}} (lit ^{:go/pos {:lbrack [101 23]}} (slice ^{:go/pos {:name-pos [101 25]}} byte) \return \newline)]
+    (let [^{:go/pos {:tok-pos [102 10]}} (values ^{:go/pos {:name-pos [102 3]}} b ^{:go/pos {:name-pos [102 6]}} err) ^{:go/pos {:dot [102 17] :lparen [102 26] :name-pos [102 18] :rparen [102 27]}} (.ReadByte ^{:go/pos {:dot [102 14] :name-pos [102 15]}} (.-br ^{:go/pos {:name-pos [102 13]}} c))]
+      ^{:go/pos {:if [103 3] :lbrace [103 17] :rbrace [108 3]}} (when ^{:go/apos {2 [103 13]} :go/pos {:op-pos [103 10]}} (!= ^{:go/pos {:name-pos [103 6]}} err nil)
+        ^{:go/pos {:if [104 4] :lbrace [104 21] :rbrace [106 4]}} (when ^{:go/pos {:op-pos [104 11]}} (== ^{:go/pos {:name-pos [104 7]}} err ^{:go/pos {:dot [104 16] :name-pos [104 17] :x-pos [104 14]}} io/EOF)
+          ^{:go/pos {:return [105 5]}} (return ^{:go/pos {:dot [105 14] :name-pos [105 15] :x-pos [105 12]}} io/ErrUnexpectedEOF))
+
+        ^{:go/pos {:return [107 4]}} (return ^{:go/pos {:name-pos [107 11]}} err))
+
+      ^{:go/pos {:if [109 3] :lbrace [109 16] :rbrace [111 3]}} (when ^{:go/pos {:op-pos [109 8]}} (!= ^{:go/pos {:name-pos [109 6]}} b ^{:go/pos {:name-pos [109 11]}} want)
+        ^{:go/pos {:return [110 4]}} (return ^{:go/apos {1 [110 20]} :go/pos {:lparen [110 19] :rparen [110 65]}} (^{:go/pos {:name-pos [110 11]}} badChunk "a byte other than CRLF after the last chunk")))))
+
+
+  ^{:go/apos {2 [113 11]} :go/pos {:tok-pos [113 9]}} (set! ^{:go/pos {:dot [113 3] :name-pos [113 4]}} (.-done ^{:go/pos {:name-pos [113 2]}} c) true)
+  ^{:go/pos {:dot [114 11] :name-pos [114 12] :x-pos [114 9]}} io/EOF)

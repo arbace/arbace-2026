@@ -5,7 +5,7 @@
 const server = Bun.serve({
   port: 0,
   fetch(req) {
-    const path = new URL(req.url).pathname;
+    const path = new URL(req.url, "http://x").pathname;
     switch (path) {
       case "/names":
         return new Response("names", {
@@ -51,7 +51,9 @@ show("HTTP/1.0 streamed: close-delimited", await raw("GET /stream HTTP/1.0\r\n\r
 show("HEAD", await raw("HEAD /names HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"));
 show("204", await raw("GET /empty HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"));
 show("keep-alive, pipelined", await raw("GET /one HTTP/1.1\r\nHost: x\r\n\r\nGET /two HTTP/1.1\r\nHost: x\r\n\r\nGET /three HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"));
-show("a chunked request with an extension and a trailer", await raw("POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n4;ext=1\r\nWiki\r\n5\r\npedia\r\n0\r\nX-Trailer: t\r\n\r\n"));
+show("a chunked request with an extension", await raw("POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n4;ext=1\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n"));
+// Bun.serve reads no trailer section: a field where the last chunk's CRLF belongs is a 400 (JS11.4 QD, request-smuggling.test.ts)
+show("a chunked request with a trailer", await raw("POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n4;ext=1\r\nWiki\r\n5\r\npedia\r\n0\r\nX-Trailer: t\r\n\r\n"));
 show("Content-Length", await raw("PUT /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 11\r\nX-Mixed-Name: v\r\nConnection: close\r\n\r\nhello world"));
 show("Expect: 100-continue", await raw("POST /echo HTTP/1.1\r\nHost: x\r\nExpect: 100-continue\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"));
 show("no Host", await raw("GET / HTTP/1.1\r\n\r\n"));
