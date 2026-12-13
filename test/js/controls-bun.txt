@@ -435,6 +435,21 @@ _check/upload-self own/bun-serve-upload self
 _control/decode-cursor-by-one own/bun-headers-serve layer-replace internal/for-testing.ts i%20+=%203; i%20+=%201;
 _control/empty-json-parsed own/bun-headers-serve layer-replace bun/io.ts if%20(s%20===%20"")%20throw if%20(s%20===%20"\0")%20throw
 _check/headers-serve-self own/bun-headers-serve self
+# JS11.4r (the fetch client's leftovers, test/js/own/bun-fetch-leftd): fetch-keepalive-takes-pool, a request that ends its connection
+# (keepalive: false, a close token) takes an idle one from the pool all the same; the others judge the sample against its statement with
+# one line of it changed (`statement FILE FROM TO`): the line's behaviour is held to the statement, each a family of the sample
+_control/fetch-keepalive-takes-pool own/bun-fetch-leftd fault fetch-keepalive-takes-pool
+_control/leftd-compress own/bun-fetch-leftd statement want.out compress%20"gzip"%20->%20gzip compress%20"gzip"%20->%20none
+_control/leftd-trailer own/bun-fetch-leftd statement want.out trailer%20cut%20off:%20Hello trailer%20cut%20off:%20Hell
+_control/leftd-connections own/bun-fetch-leftd statement want.out closed%202 closed%201
+_control/leftd-preconnect own/bun-fetch-leftd statement want.out preconnect:%20200%201 preconnect:%20200%202
+_control/leftd-abort-after-body own/bun-fetch-leftd statement want.out abort%20after%20body:%20AbortError abort%20after%20body:%20read%20512
+_control/leftd-upgrade own/bun-fetch-leftd statement want.out upgrade:%20101%20hello! upgrade:%20101%20hello
+_control/leftd-used-body own/bun-fetch-leftd statement want.out used%20body:%20ERR_BODY_ALREADY_USED used%20body:%20sent
+_control/leftd-data-charset own/bun-fetch-leftd statement want.out application/json;charset=utf-8 application/json
+_control/leftd-iterator-once own/bun-fetch-leftd statement want.out @@iterator%20reads:%201 @@iterator%20reads:%202
+_control/leftd-utf16-json own/bun-fetch-leftd statement want.out utf-16le%20json:%20{"a":1} utf-16le%20json:%20{"a":2}
+_check/leftd-self own/bun-fetch-leftd self
 # JS11.4 leftover slice G (own/bun-leftover-g): leftg-warn-as-error, console.warn's Error printed as console.error prints one (a source
 # excerpt, no "warn:"); leftg-gc-writable, getsockname given a plain object, not the GC object that rejects the write; leftg-no-preconnect, the child
 # without --fetch-preconnect (no connection made); leftg-no-listener, the timeout signal's listener never added (nothing pins it:

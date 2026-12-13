@@ -748,7 +748,9 @@ class Crypto {
       throw domException("Failed to execute 'getRandomValues' on 'Crypto': The provided ArrayBufferView is not an integer array type.", "TypeMismatchError");
     }
     const n = $apply($taByteLength, array, []);
-    if (n > 65536) throw domException("Failed to execute 'getRandomValues' on 'Crypto': The ArrayBufferView's byte length (" + n + ") exceeds the number of bytes of entropy available via this API (65536).", "QuotaExceededError");
+    // Bun does not enforce the 65536-byte quota (its test/js/node/test/parallel/test-webcrypto-random.js says so; fetch.test.ts and
+    // fetch-compress.test.ts fill 600 KiB and 2 MiB buffers in one call)
+    if (n > 65536 && !host.bun) throw domException("Failed to execute 'getRandomValues' on 'Crypto': The ArrayBufferView's byte length (" + n + ") exceeds the number of bytes of entropy available via this API (65536).", "QuotaExceededError");
     const b = native.random(n);
     new $Uint8Array($apply($taBuffer, array, []), $apply($taByteOffset, array, []), n).set(b);
     return array;

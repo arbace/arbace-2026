@@ -588,6 +588,19 @@ within the cap, are a budget class outside the denominator too, each row listed 
 iteration, revisited once Arbace's own native back end exists (the user, 2026-12-12, JSS86 (a)); a row that reads JavaScriptCore's
 heap API is JSS84's.
 
+Parked for the Bun layer too (the user, 2026-12-13, JSS8 (a)): ECMA-402, Intl. A row that needs Intl is n/a
+(`test/js/divergences-bun.edn`'s `:intl402`, 101 rows at the re-record of 2026-12-13, fuzzy-wuzzy.test.ts's load among them);
+sweep-U's en-US Intl stays out.
+
+Budget classes outside the denominator (the user, 2026-12-13): rows that are correct but slower under the interpreter, about 7 to
+8 times native, than Bun's 5 s test timeout or the file's cap, each row listed with its measured time, revisited with Arbace's own
+native back end (JSS88 (a), `:speed`); rows whose result depends on the host's load (a cap that stops a file sooner or later, a
+timer's race), each listed with its measured time and cap (JSS89 (a): eval's `:unstable`, AOT's `:aot-capped`, `:aot-timing`,
+`:aot-load`, `:aot-clock` and `:aot-flaky-http2`).
+
+Bun's own list of flaky files, test/flaky-tests.txt, is honoured as its expectations.txt is (JSS72 (c)): a failing row of a listed
+file is n/a, each row listed (the user, 2026-12-13, JSS91 (a); `:bun-flaky`).
+
 ### 10.3 The sandbox (JSS19 (a))
 
 The user called the server side "a dangerous scaffolding". A Bun app on Arbace runs with the page world's discipline: the file
@@ -601,6 +614,10 @@ a container's view has it), `/` is a virtual directory listing the mount points,
 allowed when it resolves inside a mount, and nothing of the host leaks; this replaces EACCES outside the mounts, `process.chdir`'s
 included. Rows that need what the sandbox lacks by design (`/proc`, spawning `/bin/sh` or another host program, a writable
 `/bun/test`, `os.userInfo`'s USER and SHELL) are n/a in a sandbox-by-design class, each row listed with its reason (JSS83 (a)).
+
+Unix-domain sockets (the user, 2026-12-13, JSS87 (a)) are allowed inside a read-write mount, as a file is, by JSS82 (a)'s model of
+the file system: a socket path outside every mount does not exist (ENOENT). Bun.serve, Bun.listen, Bun.connect, fetch's unix
+option and node:net over them are work, not a class.
 
 ### 10.4 `bun:test`
 

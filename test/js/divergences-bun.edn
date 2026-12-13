@@ -8,13 +8,19 @@
 ;;   earlier ones do not name.
 ;; Read with the Clojure reader.
 [
- {:id :unstable :scope :check-bun :kind :pending :unstable true
+ {:id :unstable :scope :check-bun :kind :budget :unstable true
   :title "a test whose result changes from run to run under jsi (a timing or a timer), held to its presence alone"
   :why "seen passing in one whole run and failing in another at the same commit (2026-12-12, JS11.1's two runs after JS10.5); JS10.10 examines each; bun-server.test.ts's sendfile across stop() failed 2 runs of 6 at eval on main's host (slices A and B, 2026-12-13), a race on a bodiless GET, and passed at AOT in the re-record"
-  :decided "doc/js/SPEC.md §17.2's JS10.10"
+  :decided "doc/js/SPEC.md §17.2's JS10.10; JSS89 (a) (the user, 2026-12-13: rows whose result depends on the host's load are a budget class, each listed with its measured time and cap; measured 2026-12-13 07:00 UTC on the VM, each alone with its test selected: the Date row passed once and failed once at 1.6 s, the sendfile-across-stop() row failed twice at 1.0 s on its resolvedEarly race, the ReadableStream row passed twice at 0.5 s)"
   :ids ["js/bun/http/bun-serve-date.test.ts > Date header is not updated every request"
         "js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body"
-        "js/bun/http/bun-server.test.ts > server.stop() drain promise counts open connections > in-flight Bun.file (sendfile) response completes across stop(), then its connection is closed"]}
+        "js/bun/http/bun-server.test.ts > server.stop() drain promise counts open connections > in-flight Bun.file (sendfile) response completes across stop(), then its connection is closed"]
+  :programs ["js/bun/http/bun-serve-date.test.ts > Date header is not updated every request"
+             "js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body"
+             "js/bun/http/bun-server.test.ts > server.stop() drain promise counts open connections > in-flight Bun.file (sendfile) response completes across stop(), then its connection is closed"]
+  :seconds {"js/bun/http/bun-serve-date.test.ts > Date header is not updated every request" 1.6
+            "js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body" 0.5
+            "js/bun/http/bun-server.test.ts > server.stop() drain promise counts open connections > in-flight Bun.file (sendfile) response completes across stop(), then its connection is closed" 1.0}}
  {:id :bun-own :scope :check-bun :kind :na
   :title "a test the file skips or marks todo by its own condition, or a file test/expectations.txt takes out of a Linux run"
   :why "Bun's verdicts are in the files (doc/js/SPEC.md §17.3): test.skip, skipIf, todoIf, describeWithContainer without Docker; recorded, not run; and Bun's runner's own list (scripts/runner.node.ts's getRelevantTests)"
@@ -23,7 +29,7 @@
  {:id :bun-flaky :scope :check-bun :kind :na
   :title "a failing test of a file test/flaky-tests.txt lists"
   :why "Bun's own list of files that fail in its CI and pass on a retry; the list's reason first in REASON"
-  :decided "doc/js/SPEC.md §17.3; JSS72 (c) (the user, 2026-12-12: flaky-tests.txt a class)"
+  :decided "doc/js/SPEC.md §17.3; JSS72 (c) (the user, 2026-12-12: flaky-tests.txt a class); JSS91 (a) (the user, 2026-12-13: Bun's flaky list honoured as its expectations.txt is, each row listed)"
   :match [#"^bun-flaky: "]}
  {:id :npm :scope :check-bun :kind :na
   :title "a test or file that needs an npm package of test/package.json, or bun's package installer"
@@ -925,7 +931,7 @@
  {:id :unix-socket :scope :check-bun :kind :pending
   :title "a test that listens on or connects to a unix domain socket, which the sandbox refuses (the loopback only)"
   :why "Bun.serve, Bun.listen, net and fetch's unix: refuse a socket path (\"unix sockets are not provided\", \"no IPC sockets\"); the rows whose REASON is cut before the refusal are listed (:ids, verified in whole1's reports)"
-  :decided "proposed: unix sockets allowed inside read-write mounts (main recommends (a)), awaiting the user"
+  :decided "JSS87 (a) (the user, 2026-12-13: unix-domain sockets allowed inside read-write mounts, ENOENT elsewhere; the rows are work, main's slice U)"
   :ids ["js/web/fetch/fetch-connection-header.test.ts > fetch Connection header > fetch() with keepalive: false over a unix socket closes each HTTP/1.1 connection after its response, whatever the header says"
          "js/web/fetch/fetch-keepalive.test.ts > unix: a pooled connection the origin answered with 408 Request Timeout and Connection: close is not reused"
          "js/web/fetch/fetch-keepalive.test.ts > unix: a pooled connection the origin answered with 64 bytes of garbage is not reused"
@@ -935,41 +941,62 @@
          "js/web/fetch/fetch.unix.test.ts > a relative socket path is resolved against the cwd at fetch() time"]
   :match [#"unix sockets are not provided"
           #"no IPC sockets"]}
- {:id :intl402 :scope :check-bun :kind :pending
+ {:id :intl402 :scope :check-bun :kind :na
   :title "a test whose only gap is Intl (ECMA-402): Intl itself, or Temporal's IANA time zones and non-ISO calendars"
   :why "jsi provides no Intl (the survey's §6.3 keeps test262's intl402/ out, JSS8 (a)); Temporal's time zones other than UTC and its non-ISO calendars are ECMA-402's part of Temporal. fuzzy-wuzzy.test.ts lists Intl's constructors at its top level, so its load and every row fail on it once node:tty is there"
-  :decided "proposed: JSS8 (a), awaiting the user"
+  :decided "JSS8 (a) (the user, 2026-12-13: ECMA-402, Intl, parked for the Bun layer as for test262; its rows n/a)"
   :match [#"Intl is not defined"
           #"unknown time zone"
           #"unknown calendar"]}
- {:id :speed :scope :check-bun :kind :pending
-  :title "a test that passes on Arbace given time, but not within its own timeout"
-  :why "zlib's GC-during-stream fixture for brotli and the zstd compressor with workers and a dictionary: correct, slower than the test's timeout under the interpreter (main's finding, JS11.4); listed (:ids); also (the re-record of 2026-12-13, the classing pass): three loops that check a bounded resident memory over tens of thousands of iterations, below JSS86 (a)'s millions (serve-response-stream-sink-leak 50,000 requests and fetch-redirect's 65 chains of 11 hops, stopped by the 60 s child cap; tls-keepalive 25,000 TLS fetches), and path.test's 48 full collections within its 5 s timeout; and (JS11.4s, 2026-12-13) streams.test.js's ten 50,000-deep chains of natively linked streams, each a child within 5,000 ms, about 10 s and 1.8 to 2.8 GB alone (0.2 ms and 36 to 56 KB a link; the default stream's tee past the 4 GiB cap)"
-  :decided "proposed: a budget class with each row's measured seconds, awaiting the user"
-  :ids ["js/node/zlib/zlib-estimated-size-gc.test.ts > brotli: estimatedSize during GC while a stream is live exits cleanly"
-         "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on destroy() while a job is running"
-         "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on reset() and the next frame while a job is running"
-          "js/bun/http/serve-response-stream-sink-leak.test.ts > HTTPResponseSink is destroyed after a sync pull() that ends later"
-          "js/bun/http/tls-keepalive.test.ts > TLS custom config memory leak detection > repeated fetches with same custom TLS config do not leak memory"
-          "js/node/path/path.test.js > String-object arguments whose toPrimitive triggers GC do not corrupt earlier arguments"
-          "js/web/fetch/fetch-redirect.test.ts > fetch() does not leak intermediate redirect URLs in multi-hop chains"
-         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the end is canceled"
-         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the end is read"
-         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the source closes"
-         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the source errors"
-         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() 50000 deep when the end is canceled"
-         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() 50000 deep when the source closes"
-         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is canceled"
-         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is read"
-         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is read into a view"
-         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the source closes"
-         "js/node/zlib/zlib-reset-race.test.ts > brotli: reset() while an async write is in flight does not use-after-free"
-         "js/node/zlib/zlib-reset-race.test.ts > zstd: reset() while an async write is in flight does not use-after-free"
-         "js/bun/sqlite/sqlite.test.js > fileControl without storage from the caller > frees the string that SQLite writes to the storage of bun"
-         "js/bun/util/sliceAnsi.test.ts > Bun.sliceAnsi > throws a RangeError when the result exceeds the string length limit"
-         "js/bun/http/leaks-test.test.ts > server.fetch(string) doesn't leak the URL buffer"
-         "js/bun/http/bun-server.test.ts > Server > should not crash with big formData"]}
-
+  {:id :speed :scope :check-bun :kind :budget
+   :title "a test that passes on Arbace given time, but not within Bun's 5 s test timeout or the file's cap"
+   :why "zlib's GC-during-stream fixture for brotli and the zstd compressor with workers and a dictionary: correct, slower than the test's timeout under the interpreter (main's finding, JS11.4); listed (:ids); also (the re-record of 2026-12-13, the classing pass): three loops that check a bounded resident memory over tens of thousands of iterations, below JSS86 (a)'s millions (serve-response-stream-sink-leak 50,000 requests and fetch-redirect's 65 chains of 11 hops, stopped by the 60 s child cap; tls-keepalive 25,000 TLS fetches), and path.test's 48 full collections within its 5 s timeout; and (JS11.4s, 2026-12-13) streams.test.js's ten 50,000-deep chains of natively linked streams, each a child within 5,000 ms, about 10 s and 1.8 to 2.8 GB alone (0.2 ms and 36 to 56 KB a link; the default stream's tee past the 4 GiB cap); each row listed (:programs, which restrict :match) with its measured seconds (:seconds: its file run alone with only that test, bun cli -- test -t, at a 300 s timeout, 2026-12-13 06:50-07:07 UTC on the VM; for a loop that its own 60 s timeout stops, a projection: its iterations times a measured iteration). tls-keepalive's same-config row, listed before, fails on its resident memory when given time (301 MB against 30): work, not speed"
+   :decided "JSS88 (a) (the user, 2026-12-13: rows correct but slower than Bun's 5 s timeout or the file's cap under the interpreter are a budget class outside the denominator, each row listed with its measured seconds, revisited with Arbace's own native back end)"
+   :programs ["js/node/zlib/zlib-estimated-size-gc.test.ts > brotli: estimatedSize during GC while a stream is live exits cleanly"
+              "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on destroy() while a job is running"
+              "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on reset() and the next frame while a job is running"
+              "js/bun/http/serve-response-stream-sink-leak.test.ts > HTTPResponseSink is destroyed after a sync pull() that ends later"
+              "js/node/path/path.test.js > String-object arguments whose toPrimitive triggers GC do not corrupt earlier arguments"
+              "js/web/fetch/fetch-redirect.test.ts > fetch() does not leak intermediate redirect URLs in multi-hop chains"
+              "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the end is canceled"
+              "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the end is read"
+              "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the source closes"
+              "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the source errors"
+              "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() 50000 deep when the end is canceled"
+              "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() 50000 deep when the source closes"
+              "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is canceled"
+              "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is read"
+              "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is read into a view"
+              "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the source closes"
+              "js/node/zlib/zlib-reset-race.test.ts > brotli: reset() while an async write is in flight does not use-after-free"
+              "js/node/zlib/zlib-reset-race.test.ts > zstd: reset() while an async write is in flight does not use-after-free"
+              "js/bun/sqlite/sqlite.test.js > fileControl without storage from the caller > frees the string that SQLite writes to the storage of bun"
+              "js/bun/util/sliceAnsi.test.ts > Bun.sliceAnsi > throws a RangeError when the result exceeds the string length limit"
+              "js/bun/http/leaks-test.test.ts > server.fetch(string) doesn't leak the URL buffer"
+              "js/bun/http/bun-server.test.ts > Server > should not crash with big formData"]
+   :seconds {"js/node/zlib/zlib-estimated-size-gc.test.ts > brotli: estimatedSize during GC while a stream is live exits cleanly" 8.3
+             "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on destroy() while a job is running" 3.3
+             "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on reset() and the next frame while a job is running" 4.1
+             "js/bun/http/serve-response-stream-sink-leak.test.ts > HTTPResponseSink is destroyed after a sync pull() that ends later" 210.2
+             "js/node/path/path.test.js > String-object arguments whose toPrimitive triggers GC do not corrupt earlier arguments" 6.1
+             "js/web/fetch/fetch-redirect.test.ts > fetch() does not leak intermediate redirect URLs in multi-hop chains" 1983.0
+             "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the end is canceled" 7.8
+             "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the end is read" 8.1
+             "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the source closes" 8.0
+             "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the source errors" 8.5
+             "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() 50000 deep when the end is canceled" 9.8
+             "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() 50000 deep when the source closes" 10.1
+             "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is canceled" 9.0
+             "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is read" 8.9
+             "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is read into a view" 13.0
+             "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the source closes" 8.6
+             "js/node/zlib/zlib-reset-race.test.ts > brotli: reset() while an async write is in flight does not use-after-free" 5.8
+             "js/node/zlib/zlib-reset-race.test.ts > zstd: reset() while an async write is in flight does not use-after-free" 9.8
+             "js/bun/sqlite/sqlite.test.js > fileControl without storage from the caller > frees the string that SQLite writes to the storage of bun" 7.4
+             "js/bun/util/sliceAnsi.test.ts > Bun.sliceAnsi > throws a RangeError when the result exceeds the string length limit" 11.9
+             "js/bun/http/leaks-test.test.ts > server.fetch(string) doesn't leak the URL buffer" 3159.0
+             "js/bun/http/bun-server.test.ts > Server > should not crash with big formData" 119.7}
+   :match [#""]}
  {:id :pending-js11.4 :scope :check-bun :kind :pending
   :title "JS11.4: every other gap a test reaches in the layer, the driver or the engine"
   :why "JS10's slices (JS10.1 to JS10.16) provided what they reached; JS11's exit examines each failing test left and provides what it needs or moves it to a class of its own; the REASON names the missing piece (a builtin, a member, an export, a cap) or the expect that failed"

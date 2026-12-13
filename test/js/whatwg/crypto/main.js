@@ -24,7 +24,9 @@ const s = crypto.subtle;
   const a = crypto.getRandomValues(new Uint32Array(4));
   eq("getRandomValues", [a.length, a instanceof Uint32Array], [4, true]);
   throws("getRandomValues float", () => crypto.getRandomValues(new Float64Array(1)), "TypeMismatchError");
-  throws("getRandomValues quota", () => crypto.getRandomValues(new Uint8Array(65537)), "QuotaExceededError");
+  // the standard's quota of 65536 bytes; Bun does not enforce it (its test-webcrypto-random.js says so), so on its host a longer one is filled
+  if (typeof Bun === "undefined") throws("getRandomValues quota", () => crypto.getRandomValues(new Uint8Array(65537)), "QuotaExceededError");
+  else eq("getRandomValues quota", crypto.getRandomValues(new Uint8Array(65537)).length, 65537);
   eq("randomUUID", /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(crypto.randomUUID()), true);
   throws("no constructor", () => new CryptoKey(), "TypeError");
   eq("objects", [Object.prototype.toString.call(crypto), Object.prototype.toString.call(s), crypto.subtle === s], ["[object Crypto]", "[object SubtleCrypto]", true]);
