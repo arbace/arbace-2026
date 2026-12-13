@@ -122,19 +122,29 @@ function byCodeUnit(a: string, b: string): number {
 }
 
 // sortAndCombine: the header list sorted by lowercased name, values combined (set-cookie kept apart, one entry a value; on the
-// Bun host after every other name, as Bun iterates them)
+// Bun host after every other name, as Bun iterates them); one pass over the list, the names grouped
 function sortAndCombine(list: [string, string][]): [string, string][] {
-  const names = [...new Set(list.map(([k]) => k.toLowerCase()))].sort(byCodeUnit);
+  const groups = new Map<string, string[]>();
+  const cookies: string[] = [];
+  for (const [k, v] of list) {
+    const n = k.toLowerCase();
+    if (n === "set-cookie") {
+      cookies.push(v);
+      continue;
+    }
+    const g = groups.get(n);
+    if (g === undefined) groups.set(n, [v]);
+    else g.push(v);
+  }
+  const names = [...groups.keys()];
+  if (!bunSpelling && cookies.length > 0) names.push("set-cookie");
+  names.sort(byCodeUnit);
   const out: [string, string][] = [];
   for (const n of names) {
-    if (n === "set-cookie") {
-      if (bunSpelling) continue;
-      for (const [k, v] of list) if (k.toLowerCase() === n) out.push([n, v]);
-    } else {
-      out.push([n, headerListGet(list, n) as string]);
-    }
+    if (n === "set-cookie") for (const v of cookies) out.push([n, v]);
+    else out.push([n, (groups.get(n) as string[]).join(", ")]);
   }
-  if (bunSpelling) for (const [k, v] of list) if (k.toLowerCase() === "set-cookie") out.push(["set-cookie", v]);
+  if (bunSpelling) for (const v of cookies) out.push(["set-cookie", v]);
   return out;
 }
 
@@ -158,9 +168,15 @@ function headersAppend(h: any, name: any, value: any) {
   if (limit !== Infinity) {
     const ln = n.toLowerCase();
     if (ln === "set-cookie") {
+      // the count after the last append kept while the list is unchanged since (else counted again)
       let count = 1;
-      for (const [k] of h.list) if (k.toLowerCase() === ln) count++;
+      if (h.cookies !== undefined && h.cookies.list === h.list && h.cookies.length === h.list.length && h.cookies.version === h.version) count += h.cookies.count;
+      else for (const [k] of h.list) if (k.toLowerCase() === ln) count++;
       if (count * 8 > limit) throw tooLong();
+      h.list.push([n, v]);
+      headersChanged(h);
+      h.cookies = { list: h.list, length: h.list.length, version: h.version, count };
+      return;
     } else {
       const joined = headerListGet(h.list, n);
       if (joined !== null && joined.length + 2 + v.length > limit) throw tooLong();
@@ -220,9 +236,17 @@ function headersIterator(self: any, kind: string): any {
   const it = pairIterator(self, h, kind, "Headers Iterator");
   const st = pairIterSlot.get(it);
   let done = false, last: string | undefined, version = h.version || 0, native = h.native || 0;
+  // the sorted list, made again only when the headers changed
+  let cached: any = null, cachedKey = "", cachedList: any = null;
   st.listOf = () => {
     if (done) return [];
-    const list = sortAndCombine(h.list);
+    const key = (h.version || 0) + "/" + (h.native || 0) + "/" + h.list.length;
+    if (cached === null || key !== cachedKey || cachedList !== h.list) {
+      cached = sortAndCombine(h.list);
+      cachedKey = key;
+      cachedList = h.list;
+    }
+    const list = cached;
     if (last !== undefined && last !== "set-cookie" && version === (h.version || 0) && native !== (h.native || 0)) {
       let i = 0;
       while (i < list.length && list[i][0] !== "set-cookie" && byCodeUnit(list[i][0], last) <= 0) i++;
@@ -321,8 +345,15 @@ class Headers {
       }
       throw new $TypeError("Failed to execute 'forEach' on 'Headers': parameter 1 is not of type 'Function'.");
     }
+    // the sorted list made again only when the headers changed
+    let pairs = sortAndCombine(h.list), version = h.version, list = h.list, length = list.length;
     for (let i = 0; ; i++) {
-      const pairs = sortAndCombine(h.list);
+      if (version !== h.version || list !== h.list || length !== h.list.length) {
+        pairs = sortAndCombine(h.list);
+        version = h.version;
+        list = h.list;
+        length = list.length;
+      }
       if (i >= pairs.length) break;
       $apply(callback, thisArg, [pairs[i][1], pairs[i][0], this]);
     }
