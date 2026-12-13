@@ -924,10 +924,126 @@ function refused(name: string): () => never {
     throw nodeError(Error, "ERR_METHOD_NOT_IMPLEMENTED", "The " + name + " method is not implemented (Arbace's Bun layer, JS10.4)");
   };
 }
-const watchRefused = refused("fs.watch");
+// fs.watch (Node's documentation): an FSWatcher polling the path's entries every few milliseconds (the sandbox has no inotify):
+// 'rename' for an entry that appears or goes, 'change' for one whose size or modification time moved, the listener called with
+// the event and the entry's name (relative to the watched directory, a Buffer for the encoding "buffer"; a watched file is its
+// own name). The first scan is the baseline, so only what happens after the call is reported.
+class FSWatcher extends EventEmitter {
+  #timer: any;
+  #snap: Map<string, string>;
+  #closed = false;
+  #scan: () => Map<string, string>;
+  #name: (n: string) => any;
+  constructor(scan: () => Map<string, string>, name: (n: string) => any, persistent: boolean) {
+    super();
+    this.#scan = scan;
+    this.#name = name;
+    this.#snap = scan();
+    this.#timer = g.setInterval(() => this.#poll(), 5);
+    if (!persistent) this.#timer.unref();
+  }
+  #poll(): void {
+    if (this.#closed) return;
+    let now: Map<string, string>;
+    try {
+      now = this.#scan();
+    } catch {
+      now = new Map();
+    }
+    const before = this.#snap;
+    this.#snap = now;
+    const events: [string, string][] = [];
+    for (const [k, sig] of now) {
+      const old = before.get(k);
+      if (old === undefined) events.push(["rename", k]);
+      else if (old !== sig) events.push([old.split(":")[0] !== sig.split(":")[0] ? "rename" : "change", k]);
+    }
+    for (const k of before.keys()) if (!now.has(k)) events.push(["rename", k]);
+    for (const [ev, k] of events) {
+      if (this.#closed) return;
+      this.emit("change", ev, this.#name(k));
+    }
+  }
+  close(): void {
+    if (this.#closed) return;
+    this.#closed = true;
+    g.clearInterval(this.#timer);
+    g.queueMicrotask(() => this.emit("close"));
+  }
+  ref(): this {
+    this.#timer.ref();
+    return this;
+  }
+  unref(): this {
+    this.#timer.unref();
+    return this;
+  }
+}
 export function watch(p: any, options?: any, listener?: any): any {
-  encodingOf(optionsOf(options, {}).encoding);
-  return watchRefused(p, options, listener);
+  if (typeof options === "function") {
+    listener = options;
+    options = undefined;
+  }
+  const o = optionsOf(options, { persistent: true, recursive: false, encoding: "utf8" });
+  const enc = encodingOf(o.encoding);
+  const path = pathOf(p);
+  let st: any;
+  try {
+    st = statSync(path);
+  } catch (e: any) {
+    if (e && typeof e.message === "string") e.message = e.message.replace(/, stat '/, ", watch '");
+    if (e) e.syscall = "watch";
+    throw e;
+  }
+  const sig = (s: any) => (s.isDirectory() ? "d" : "f") + ":" + s.size + ":" + s.mtimeMs + ":" + s.ino;
+  const walk = (dir: string, rel: string, into: Map<string, string>, recursive: boolean) => {
+    let names: string[];
+    try {
+      names = readdirSync(dir) as string[];
+    } catch {
+      return;
+    }
+    for (const n of names) {
+      let s: any;
+      try {
+        s = lstatSync(dir + "/" + n);
+      } catch {
+        continue;
+      }
+      const r = rel === "" ? n : rel + "/" + n;
+      into.set(r, sig(s));
+      if (recursive && s.isDirectory()) walk(dir + "/" + n, r, into, true);
+    }
+  };
+  const base = path.split("/").filter((x: string) => x !== "").pop() ?? path;
+  const scan = st.isDirectory()
+    ? () => {
+        const m = new Map<string, string>();
+        walk(path, "", m, o.recursive === true);
+        return m;
+      }
+    : () => {
+        const m = new Map<string, string>();
+        try {
+          m.set(base, sig(statSync(path)));
+        } catch {}
+        return m;
+      };
+  const w = new FSWatcher(scan, (n: string) => (enc === "buffer" ? Buffer.from(n) : n), o.persistent !== false);
+  if (typeof listener === "function") w.on("change", listener);
+  if (o.signal) {
+    const sig = o.signal;
+    const onAbort = () => w.close();
+    // close() releases the signal's listener at once (Bun drops its native callback there)
+    const close = w.close.bind(w);
+    w.close = () => {
+      sig.removeEventListener("abort", onAbort);
+      close();
+    };
+    if (sig.aborted) g.queueMicrotask(onAbort);
+    else sig.addEventListener("abort", onAbort, { once: true });
+  }
+  return w;
 }
 export const watchFile = refused("fs.watchFile");
 export const unwatchFile = refused("fs.unwatchFile");
@@ -1005,7 +1121,21 @@ export const cp = callbackForm(cpSync, 3);
 export const realpath: any = callbackForm(realpathSync, 2);
 realpath.native = realpath;
 export const readlink = callbackForm(readlinkSync, 2);
-export const symlink = callbackForm(symlinkSync, 3);
+const symlinkCb = callbackForm(symlinkSync, 3);
+// symlink(target, path[, type], callback): the 3-argument form's callback is validated; with a fourth argument Node validates
+// the type alone and a callback that is no function is an ignored handler (the request's oncomplete), the link still made
+export function symlink(target: any, p: any, type?: any, callback?: any): void {
+  if (callback === undefined) return symlinkCb(target, p, type);
+  if (type !== null && type !== undefined && type !== "dir" && type !== "file" && type !== "junction") {
+    throw argValue("type", type, "must be one of: 'dir', 'file', 'junction', null, undefined");
+  }
+  if (typeof callback === "function") return symlinkCb(target, p, callback);
+  try {
+    symlinkSync(target, p, type);
+  } catch (e: any) {
+    if (syncCodes.has(e?.code)) throw e;
+  }
+}
 export const link = callbackForm(linkSync, 2);
 export const chmod = callbackForm(chmodSync, 2);
 export const chown = callbackForm(chownSync, 3);
@@ -1153,7 +1283,8 @@ export class FileHandle extends EventEmitter {
   }
   #live(sys: string): number {
     if (this.fd < 0) {
-      const e: any = new Error("EBADF: bad file descriptor, " + sys);
+      // Bun's throwEBADFIfNecessary: a closed FileHandle's operation is a plain "Bad file descriptor" (libc's text, not libuv's)
+      const e: any = new Error("Bad file descriptor");
       e.errno = -9;
       e.code = "EBADF";
       e.syscall = sys;
@@ -1467,7 +1598,7 @@ export function glob(pattern: any, options: any, callback?: any): void {
   } catch (e) {
     err = e;
   }
-  (globalThis as any).process.nextTick(() => (err ? callback(err) : callback(null, r)));
+  later(() => (err ? callback(err) : callback(null, r)));
 }
 
 async function* globPromise(pattern: any, options?: any): AsyncGenerator<any> {
@@ -1841,9 +1972,277 @@ for (const k of Object.keys(fs)) {
   }
 }
 
-// fs.Utf8Stream (Node's SonicBoom port) is not provided: its export a function that refuses by name
-function Utf8Stream(this: any): never {
-  throw nodeError(Error, "ERR_METHOD_NOT_IMPLEMENTED", "The fs.Utf8Stream class is not implemented (Arbace's Bun layer, JS10.4)");
+// fs.Utf8Stream (Node's documentation, a port of SonicBoom): a buffered writer of UTF-8 text to a file or a descriptor, its
+// writes batched into one fs.write at a time ('drain' once the buffer is empty again, 'ready' once the file is open, 'close',
+// 'finish', 'error'); options dest or fd, minLength, maxLength, maxWrite, periodicFlush, sync, append, mkdir, mode, fsync,
+// contentMode ("utf8" or "buffer") and fs (the functions it calls: open, write, close, mkdir, fsync and their sync forms).
+class Utf8Stream extends EventEmitter {
+  fd = -1;
+  file: any;
+  sync: boolean;
+  append: boolean;
+  mode: any;
+  mkdir: boolean;
+  fsyncOn: boolean;
+  minLength: number;
+  maxLength: number;
+  maxWrite: number;
+  writing = false;
+  destroyed = false;
+  contentMode: string;
+  #fs: any;
+  #buf: any = "";
+  #len = 0;
+  #pending: any = null;
+  #ending = false;
+  #reopening = false;
+  #needDrain = false;
+  #periodic: any = null;
+  constructor(options: any = {}) {
+    super();
+    if (options === null || typeof options !== "object") throw argType("options", "of type object", options);
+    const { fd, dest, minLength = 0, maxLength = 0, maxWrite = 16 * 1024, periodicFlush = 0, sync = false, append = true, mkdir = false, retryEAGAIN, fsync = false, contentMode = "utf8", mode } = options;
+    void retryEAGAIN;
+    if (contentMode !== "utf8" && contentMode !== "buffer") throw argValue("contentMode", contentMode, "must be one of: 'utf8', 'buffer'");
+    if (fd === undefined && dest === undefined) throw nodeError(TypeError, "ERR_MISSING_ARGS", 'Either "fd" or "dest" must be specified');
+    const custom = options.fs ?? {};
+    this.#fs = {};
+    for (const k of ["open", "openSync", "write", "writeSync", "close", "closeSync", "fsyncSync", "mkdirSync"]) this.#fs[k] = custom[k] ?? (fs as any)[k];
+    this.sync = sync === true;
+    this.append = append !== false;
+    this.mode = mode;
+    this.mkdir = mkdir === true;
+    this.fsyncOn = fsync === true;
+    this.minLength = minLength;
+    this.maxLength = maxLength;
+    this.maxWrite = maxWrite;
+    this.contentMode = contentMode;
+    if (contentMode === "buffer") this.#buf = [];
+    this.file = dest;
+    if (typeof fd === "number") {
+      this.fd = fd;
+      g.process.nextTick(() => this.emit("ready"));
+    } else this.#open(dest);
+    if (periodicFlush > 0) {
+      this.#periodic = g.setInterval(() => this.flush(), periodicFlush);
+      this.#periodic.unref();
+    }
+  }
+  #open(file: any): void {
+    const flags = this.append ? "a" : "w";
+    const mode = this.mode ?? 0o666;
+    const opened = (err: any, fd?: number) => {
+      if (err) {
+        this.writing = false;
+        this.#reopening = false;
+        if (err.code === "ENOENT" && this.mkdir && !this.#triedMkdir) {
+          this.#triedMkdir = true;
+          try {
+            this.#fs.mkdirSync(dirnameOf(String(file)), { recursive: true });
+          } catch (e) {
+            this.emit("error", e);
+            return;
+          }
+          this.#open(file);
+          return;
+        }
+        this.emit("error", err);
+        return;
+      }
+      const old = this.fd;
+      this.fd = fd as number;
+      this.file = file;
+      if (this.#reopening) {
+        this.#reopening = false;
+        if (old >= 0 && old !== this.fd) {
+          try {
+            this.#fs.close(old, () => {});
+          } catch {}
+        }
+      }
+      this.emit("ready");
+      if (this.destroyed) return;
+      if (this.writing) return; // a write started by a 'ready' listener is in flight: its own completion announces the drain
+      if (this.#len > 0 && this.#len >= this.minLength) this.#write();
+      else if (this.#ending) this.#finish();
+      else if (this.#needDrain || this.#len === 0) g.process.nextTick(() => {
+        if (!this.writing && !this.destroyed) this.emit("drain");
+      });
+    };
+    if (this.sync) {
+      let fd: number;
+      try {
+        fd = this.#fs.openSync(file, flags, mode);
+      } catch (e) {
+        g.process.nextTick(() => opened(e));
+        return;
+      }
+      g.process.nextTick(() => opened(null, fd));
+    } else this.#fs.open(file, flags, mode, opened);
+  }
+  #triedMkdir = false;
+  #take(): any {
+    const b = this.#buf;
+    if (this.contentMode === "buffer") return Buffer.concat(b as any[]);
+    return b;
+  }
+  write(data: any): boolean {
+    if (this.destroyed) throw nodeError(Error, "ERR_STREAM_DESTROYED", "Utf8Stream destroyed");
+    if (this.#ending) throw nodeError(Error, "ERR_STREAM_WRITE_AFTER_END", "write after end");
+    const bytes = this.contentMode === "buffer" ? (Buffer.isBuffer(data) ? data : Buffer.from(data)) : null;
+    const add = bytes ? bytes.length : Buffer.byteLength(String(data));
+    if (this.maxLength > 0 && this.#len + add > this.maxLength) {
+      this.emit("drop", data);
+      return this.#len < 16384;
+    }
+    if (bytes) (this.#buf as any[]).push(bytes);
+    else this.#buf += String(data);
+    this.#len += add;
+    if (!this.writing && !this.#reopening && this.fd >= 0 && this.#len >= this.minLength) this.#write();
+    const ok = this.#len < 16384;
+    if (!ok) this.#needDrain = true;
+    return ok;
+  }
+  #write(): void {
+    if (this.writing || this.#len === 0 || this.fd < 0) return;
+    const all = this.#take();
+    let chunk: any = all;
+    let rest: any = this.contentMode === "buffer" ? [] : "";
+    if (this.contentMode === "buffer") {
+      if (all.length > this.maxWrite) {
+        chunk = all.subarray(0, this.maxWrite);
+        rest = [all.subarray(this.maxWrite)];
+      }
+    } else if (Buffer.byteLength(all) > this.maxWrite) {
+      const bb = Buffer.from(all);
+      let cut = this.maxWrite;
+      while (cut > 0 && (bb[cut] & 0xc0) === 0x80) cut--;
+      chunk = bb.subarray(0, cut).toString();
+      rest = bb.subarray(cut).toString();
+    }
+    this.#buf = rest;
+    this.#len = this.contentMode === "buffer" ? (rest as any[]).reduce((n: number, x: any) => n + x.length, 0) : Buffer.byteLength(rest);
+    this.writing = true;
+    const done = (err: any, n?: number) => {
+      this.writing = false;
+      if (err) {
+        this.#buf = this.contentMode === "buffer" ? [Buffer.from(chunk), ...(this.#buf as any[])] : chunk + this.#buf;
+        this.#len = this.contentMode === "buffer" ? (this.#buf as any[]).reduce((m: number, x: any) => m + x.length, 0) : Buffer.byteLength(this.#buf);
+        this.emit("error", err);
+        return;
+      }
+      void n;
+      if (this.fsyncOn) {
+        try {
+          this.#fs.fsyncSync(this.fd);
+        } catch {}
+      }
+      if (this.#len > 0 && (this.#len >= this.minLength || this.#ending)) {
+        this.#write();
+        return;
+      }
+      if (this.#ending && this.#len === 0) {
+        this.#finish();
+        return;
+      }
+      if (this.#len === 0 || this.#needDrain) {
+        this.#needDrain = false;
+        this.emit("drain");
+      }
+      const p = this.#pending;
+      if (p) {
+        this.#pending = null;
+        p();
+      }
+    };
+    if (this.sync) {
+      try {
+        const n = this.#fs.writeSync(this.fd, chunk);
+        done(null, n);
+      } catch (e) {
+        done(e);
+      }
+    } else this.#fs.write(this.fd, chunk, done);
+  }
+  flush(cb?: any): void {
+    if (cb !== undefined) validateFunction(cb, "cb");
+    if (this.destroyed) {
+      if (cb) cb(nodeError(Error, "ERR_STREAM_DESTROYED", "Utf8Stream destroyed"));
+      return;
+    }
+    if (this.#len === 0 && !this.writing) {
+      if (cb) g.process.nextTick(cb);
+      return;
+    }
+    if (cb) {
+      const prev = this.#pending;
+      this.#pending = () => {
+        if (prev) prev();
+        if (this.#len === 0) cb();
+        else this.flush(cb);
+      };
+    }
+    if (!this.writing) this.#write();
+  }
+  flushSync(): void {
+    if (this.destroyed) throw nodeError(Error, "ERR_STREAM_DESTROYED", "Utf8Stream destroyed");
+    if (this.fd < 0) throw nodeError(Error, "ERR_INVALID_STATE", "Invalid state: Utf8Stream is not ready");
+    while (this.#len > 0) {
+      const all = this.#take();
+      this.#buf = this.contentMode === "buffer" ? [] : "";
+      this.#len = 0;
+      this.#fs.writeSync(this.fd, all);
+    }
+  }
+  fsync(): void {
+    if (this.destroyed) throw nodeError(Error, "ERR_STREAM_DESTROYED", "Utf8Stream destroyed");
+    this.#fs.fsyncSync(this.fd);
+  }
+  reopen(file?: any): void {
+    if (this.destroyed) throw nodeError(Error, "ERR_STREAM_DESTROYED", "Utf8Stream destroyed");
+    if (this.#reopening || this.writing) {
+      g.setTimeout(() => this.reopen(file), 20);
+      return;
+    }
+    this.#reopening = true;
+    this.#triedMkdir = false;
+    this.#open(file ?? this.file);
+  }
+  end(): void {
+    if (this.destroyed) throw nodeError(Error, "ERR_STREAM_DESTROYED", "Utf8Stream destroyed");
+    if (this.#ending) return;
+    this.#ending = true;
+    if (this.writing) return;
+    if (this.fd < 0) {
+      this.once("ready", () => {});
+      return;
+    }
+    if (this.#len > 0) this.#write();
+    else this.#finish();
+  }
+  #finish(): void {
+    if (this.#periodic) g.clearInterval(this.#periodic);
+    this.emit("finish");
+    this.#closeFd();
+  }
+  #closeFd(): void {
+    const fd = this.fd;
+    this.fd = -1;
+    this.destroyed = true;
+    const closed = () => g.process.nextTick(() => this.emit("close"));
+    if (fd > 2) this.#fs.close(fd, closed);
+    else closed();
+  }
+  destroy(): void {
+    if (this.destroyed) return;
+    if (this.#periodic) g.clearInterval(this.#periodic);
+    this.#buf = this.contentMode === "buffer" ? [] : "";
+    this.#len = 0;
+    this.#closeFd();
+  }
+  [symDispose](): void {
+    this.end();
+  }
 }
 
 // The stream classes as Bun's node:fs gives them (JS11.4): accessors of the exports object, the class made on the first read

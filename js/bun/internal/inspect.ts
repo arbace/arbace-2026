@@ -129,16 +129,38 @@ function ctorName(o: any): string | null {
   return null;
 }
 
+// Node's check that a function's source is a class: it starts with "class" and ends with "}", and what is before the first "{"
+// holds no "(" or, once comments are stripped, is a class head (whitespace first: a method named class is no class)
+function isClassSource(src: string): boolean {
+  if (!(src.startsWith("class") && src.endsWith("}"))) return false;
+  const slice = src.slice(5, -1);
+  const bracket = slice.indexOf("{");
+  if (bracket === -1) return false;
+  return !slice.slice(0, bracket).includes("(") || /^(\s+[^(]*?)\s*{/.exec(slice.replace(/(\/\/.*?\n)|(\/\*(.|\n)*?\*\/)/g, "")) !== null;
+}
+
 function fnBase(f: any): string {
   let src = "";
   try {
     src = Function.prototype.toString.call(f);
   } catch {}
   const name = f.name === undefined ? "" : f.name;
-  if (src.startsWith("class") && /^class\b/.test(src)) {
-    let s = "[class " + (name || "(anonymous)");
-    const sup = Object.getPrototypeOf(f);
-    if (sup && sup !== Function.prototype && sup.name) s += " extends " + sup.name;
+  if (isClassSource(src)) {
+    // Node's getClassBase: the own name, the constructor beyond Function and the tag in brackets, then what it extends
+    const hasName = Object.prototype.hasOwnProperty.call(f, "name");
+    const cctor = ctorName(f);
+    let ctag: any;
+    try {
+      ctag = f[Symbol.toStringTag];
+    } catch {}
+    if (typeof ctag !== "string" || (ctag !== "" && Object.prototype.propertyIsEnumerable.call(f, Symbol.toStringTag))) ctag = "";
+    let s = "[class " + ((hasName && f.name) || "(anonymous)");
+    if (cctor !== "Function" && cctor !== null) s += " [" + cctor + "]";
+    if (ctag !== "" && cctor !== ctag) s += " [" + ctag + "]";
+    if (cctor !== null) {
+      const sup = Object.getPrototypeOf(f);
+      if (sup && sup.name) s += " extends " + sup.name;
+    } else s += " extends [null prototype]";
     return s + "]";
   }
   // the kind is the function's own (its source), not what its prototype says; the constructor and tag follow as Node's getFunctionBase
@@ -169,7 +191,14 @@ export function fnIsGenerator(src: string): boolean {
 
 // an object with [[ErrorData]], whatever its prototype (Error.isError)
 function isErr(v: any): boolean {
+  // Node's isError: [[ErrorData]], or an instance of Error (an object that never called Error)
+  if (v instanceof Error) return true;
   return (Error as any).isError(v);
+}
+
+// an object's own enumerable keys, strings then symbols (Node's getKeys without showHidden)
+function shownKeys(o: any): any[] {
+  return Object.keys(o).concat(Object.getOwnPropertySymbols(o).filter((s) => Object.prototype.propertyIsEnumerable.call(o, s)));
 }
 
 function errText(e: any, nullProto = false): string {
@@ -210,8 +239,52 @@ function errorHidden(e: any): string[] {
   return out;
 }
 
+// the built-in kind of an object by its internal slots, whatever its prototype (an object whose prototype is null has no
+// @@toStringTag to tell: Node's isRegExp, isDate, isMap, ... of util.types)
+const taTagGetter: (this: any) => any = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag)!.get!;
+const abLenGetter = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "byteLength")!.get!;
+const sabLenGetter = Object.getOwnPropertyDescriptor(SharedArrayBuffer.prototype, "byteLength")!.get!;
+const reSourceGetter = Object.getOwnPropertyDescriptor(RegExp.prototype, "source")!.get!;
+const taLenGetter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), "length")!.get!;
+const mapSizeGetter = Object.getOwnPropertyDescriptor(Map.prototype, "size")!.get!;
+const setSizeGetter = Object.getOwnPropertyDescriptor(Set.prototype, "size")!.get!;
+const reFlagGetters: [string, string][] = ["hasIndices", "global", "ignoreCase", "multiline", "dotAll", "unicode", "unicodeSets", "sticky"].map((n, i) => [n, "dgimsuvy"[i]]);
+function reText(o: any): string {
+  let flags = "";
+  for (const [n, c] of reFlagGetters) if (Object.getOwnPropertyDescriptor(RegExp.prototype, n)!.get!.call(o)) flags += c;
+  return "/" + reSourceGetter.call(o) + "/" + flags;
+}
+function brandOf(o: any): string | null {
+  const probe = (f: () => unknown): boolean => {
+    try {
+      f();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const ta = taTagGetter.call(o);
+  if (typeof ta === "string") return ta;
+  if (probe(() => abLenGetter.call(o))) return "ArrayBuffer";
+  if (probe(() => sabLenGetter.call(o))) return "SharedArrayBuffer";
+  if (ArrayBuffer.isView(o)) return "DataView";
+  if (probe(() => reSourceGetter.call(o)) && o !== RegExp.prototype) return "RegExp";
+  if (probe(() => Date.prototype.getTime.call(o))) return "Date";
+  if (probe(() => Map.prototype.has.call(o, 0))) return "Map";
+  if (probe(() => Set.prototype.has.call(o, 0))) return "Set";
+  if (probe(() => WeakMap.prototype.has.call(o, {}))) return "WeakMap";
+  if (probe(() => WeakSet.prototype.has.call(o, {}))) return "WeakSet";
+  if (un.promiseState(o) !== undefined) return "Promise";
+  return null;
+}
+function kindOf(o: any): string {
+  const t = Object.prototype.toString.call(o).slice(8, -1);
+  if (t !== "Object") return t;
+  return brandOf(o) ?? t;
+}
+
 function typedName(v: any): string | null {
-  const t = Object.prototype.toString.call(v).slice(8, -1);
+  const t = kindOf(v);
   return /Array$/.test(t) && ArrayBuffer.isView(v) && t !== "DataView" ? t : null;
 }
 
@@ -408,7 +481,7 @@ function isBare(o: any, skip: (k: any) => boolean, arrayLike: boolean): boolean 
 
 function fmtObjectIn(ctx: any, o: any, depth: number): string {
   const name = ctorName(o);
-  const tag = Object.prototype.toString.call(o).slice(8, -1);
+  const tag = kindOf(o);
   let prefix = "";
   let braces = ["{", "}"];
   let items: string[] = [];
@@ -435,20 +508,22 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     const ks = (ctx.showHidden ? Reflect.ownKeys(o) : Object.keys(o)).filter((k) => !skip(k));
     if (ks.length === 0 && (ctx.showHidden || Object.getOwnPropertySymbols(o).length === 0)) return stylize(ctx, base, "special");
     base = stylize(ctx, base, "special");
-  } else if (tag === "RegExp" && o instanceof RegExp) {
-    base = stylize(ctx, RegExp.prototype.toString.call(o), "regexp");
-    if (Object.keys(o).length === 0) return base;
-  } else if (tag === "Date" && o instanceof Date) {
-    const t = o.getTime();
-    base = stylize(ctx, Number.isNaN(t) ? "Invalid Date" : o.toISOString(), "date");
-    if (Object.keys(o).length === 0) return base;
+  } else if (tag === "RegExp" && brandOf(o) === "RegExp") {
+    base = stylize(ctx, nullProto ? reText(o) : RegExp.prototype.toString.call(o), "regexp");
+    if (label("RegExp") !== "RegExp ") base = label("RegExp") + base;
+    if (shownKeys(o).length === 0) return base;
+  } else if (tag === "Date" && brandOf(o) === "Date") {
+    const t = Date.prototype.getTime.call(o);
+    base = stylize(ctx, Number.isNaN(t) ? "Invalid Date" : Date.prototype.toISOString.call(o), "date");
+    if (label("Date") !== "Date ") base = label("Date") + base;
+    if (shownKeys(o).length === 0) return base;
   } else if (isErr(o)) {
     base = errText(o, nullProto);
     skip = (k) => k === "stack" || k === "message";
-    const ks = Object.keys(o).filter((k) => !skip(k));
+    const ks = shownKeys(o).filter((k) => !skip(k));
     if (ks.length === 0 && errorHidden(o).length === 0) return base;
   } else if (o instanceof Map || tag === "Map") {
-    prefix = label("Map", o.size);
+    prefix = label("Map", mapSizeGetter.call(o));
     if (depth > ctx.depth) {
       ctx.leaf = true;
       return stylize(ctx, "[Map]", "special");
@@ -461,7 +536,7 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     }
     ctx.seen.pop();
   } else if (o instanceof Set || tag === "Set") {
-    prefix = label("Set", o.size);
+    prefix = label("Set", setSizeGetter.call(o));
     if (depth > ctx.depth) {
       ctx.leaf = true;
       return stylize(ctx, "[Set]", "special");
@@ -475,7 +550,7 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     ctx.seen.pop();
   } else if (typedName(o)) {
     braces = ["[", "]"];
-    prefix = (name ?? typedName(o)) + "(" + o.length + ") ";
+    prefix = nullProto ? label(typedName(o)!, taLenGetter.call(o)) : (name ?? typedName(o)) + "(" + taLenGetter.call(o) + ") ";
     arrayLike = true;
     skip = (k) => typeof k === "string" && /^(0|[1-9]\d*)$/.test(k);
   } else if ((tag === "ArrayBuffer" || tag === "SharedArrayBuffer") && o.detached === true) {
@@ -486,10 +561,10 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     // Bun shows 50 bytes where Node's default maxArrayLength shows 100; an option set to another number is the limit
     const lim = ctx.maxArrayLength === 100 ? 50 : Math.max(0, Number(ctx.maxArrayLength));
     const hex = Array.from(b.slice(0, lim), (x) => x.toString(16).padStart(2, "0")).join(" ") + (b.length > lim ? " ... " + (b.length - lim) + " more byte" + (b.length - lim > 1 ? "s" : "") : "");
-    prefix = (name ?? tag) + " ";
+    prefix = nullProto ? label(tag) : (name ?? tag) + " ";
     items.push("[Uint8Contents]: <" + hex + ">", "[byteLength]: " + fmt(ctx, o.byteLength, depth + 1));
   } else if (tag === "DataView") {
-    prefix = "DataView ";
+    prefix = nullProto ? label("DataView") : "DataView ";
     items.push("[byteLength]: " + fmt(ctx, o.byteLength, depth + 1), "[byteOffset]: " + fmt(ctx, o.byteOffset, depth + 1), "[buffer]: " + fmt(ctx, o.buffer, depth + 1));
   } else if (tag === "Promise" || o instanceof Promise) {
     prefix = label("Promise");
@@ -503,6 +578,27 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
         items.push(st[0] === "rejected" ? stylize(ctx, "<rejected>", "special") + " " + t : t);
       }
     }
+  } else if ((tag === "Map Iterator" || tag === "Set Iterator") && un.iterRemaining(o) !== undefined) {
+    // Node's formatIterator: the entries the iterator has left, no step taken (rt's CollectionIterator.Remaining); an entries
+    // iterator makes a fresh [key, value] array each call, a keys or values one hands out the stored values
+    const rest: any[] = un.iterRemaining(o);
+    const again: any[] = un.iterRemaining(o);
+    const isEntries = rest.length > 0 && Array.isArray(rest[0]) && rest[0] !== again[0];
+    const kind = tag.slice(0, 3);
+    braces = ["[" + (isEntries ? kind + " Entries" : tag) + "] {", "}"];
+    prefix = "";
+    if (depth > ctx.depth) {
+      ctx.leaf = true;
+      return stylize(ctx, "[" + kind + " Iterator]", "special");
+    }
+    ctx.seen.push(o);
+    for (const v of rest) {
+      ctx.indent += "  ";
+      items.push(fmt(ctx, v, depth + 1));
+      ctx.indent = ctx.indent.slice(2);
+    }
+    ctx.seen.pop();
+    if (items.length === 0) return braces[0] + "  " + braces[1];
   } else if (tag === "WeakMap" || tag === "WeakSet" || tag === "WeakRef") {
     prefix = label(tag);
     items.push(stylize(ctx, "<items unknown>", "special"));
@@ -527,7 +623,7 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
     }
     if (boxed !== null) {
       base = stylize(ctx, boxed, boxedKind);
-      if ((ctx.showHidden ? Reflect.ownKeys(o) : Object.keys(o)).filter((k) => !skip(k)).length === 0) return base;
+      if ((ctx.showHidden ? Reflect.ownKeys(o) : shownKeys(o)).filter((k) => !skip(k)).length === 0) return base;
     } else if (nullProto) prefix = "[Object: null prototype] ";
     else if (name !== "Object") prefix = label(name === null ? "Object" : name, undefined);
     else {
@@ -545,7 +641,7 @@ function fmtObjectIn(ctx: any, o: any, depth: number): string {
   }
   ctx.seen.push(o);
   if (arrayLike) {
-    const n = o.length;
+    const n = typedName(o) ? taLenGetter.call(o) : o.length;
     const max = Math.min(n, ctx.maxArrayLength);
     let holes = 0;
     const flush = () => {

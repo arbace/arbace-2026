@@ -133,11 +133,21 @@ function recOf(o: any): Rec {
   return r;
 }
 
+// An error the work throws is rejected after an await with its stack taken again there (Bun rejects after its native work, so
+// the error's stack holds the awaiting async functions: "at async level2"); the work itself runs at the call.
+function rejectAsync(e: any): Promise<never> {
+  return (async () => {
+    await undefined;
+    if (e !== null && typeof e === "object" && typeof (Error as any).captureStackTrace === "function") (Error as any).captureStackTrace(e);
+    throw e;
+  })();
+}
+
 function settle<T>(f: () => T): Promise<T> {
   try {
     return Promise.resolve(f());
   } catch (e) {
-    return Promise.reject(e);
+    return rejectAsync(e);
   }
 }
 
@@ -229,6 +239,10 @@ function makeFile(rec: Rec): any {
     },
     get type() {
       return rec.type;
+    },
+    // the name a structured clone keeps (JS11.4s): a path's, as Bun's File store serializes it
+    get bunName() {
+      return rec.kind === "fd" ? undefined : rec.path;
     },
     file: true,
   });
@@ -569,7 +583,7 @@ export function write(dest: any, data: any, options?: any): Promise<number> {
     now = bytesAtHand(data);
     if (now !== undefined) return Promise.resolve(put(now));
   } catch (e) {
-    return Promise.reject(e);
+    return rejectAsync(e);
   }
   return bytesOfInput(data).then(put);
 }

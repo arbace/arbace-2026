@@ -6,6 +6,8 @@
 // no keyvals of its own implied. Arbace's own, from the specification and the documentation (docs/runtime/toml.mdx).
 
 const MAX_DEPTH = 10000;
+// the deepest table the writer walks: past it a RangeError, as the engine's stack check gives (JSC's frames of its own)
+const MAX_WRITE_DEPTH = 4000;
 
 // Temporal for a parsed date/time: BUN_JSC_useTemporal=0 in the process's environment turns Temporal off, as JavaScriptCore's
 // option does, and a date/time value is then an error (the same TypeError as an import's)
@@ -906,9 +908,11 @@ class Writer {
     stringifyFail("TOML.stringify cannot serialize " + typeof v);
   }
 
-  // a table at path: its block (header when given), then its tables and arrays of tables
-  table(t: any, path: string[], header: string | null, force: boolean): void {
+  // a table at path (one array the walk pushes to and pops from): its block (header 1: [a.b], 2: [[a.b]], 0: none), then its
+  // tables and arrays of tables; the header's text made when the block is written, not at each level of a deep chain
+  table(t: any, path: string[], header: 0 | 1 | 2, force: boolean): void {
     this.enter(t);
+    if (path.length > MAX_WRITE_DEPTH) throw new RangeError("Maximum call stack size exceeded");
     const kv: string[] = [];
     const tables: [string, any][] = [];
     const aots: [string, any[]][] = [];
@@ -921,20 +925,23 @@ class Writer {
       else if (Array.isArray(v) && v.length > 0 && v.every(e => isTableValue(unbox(e)))) aots.push([k, v]);
       else kv.push(keyText(k) + " = " + this.inline(v, "table"));
     }
-    if (header !== null && (force || kv.length > 0 || (tables.length === 0 && aots.length === 0))) {
-      this.blocks.push(header + "\n" + kv.map(l => l + "\n").join(""));
-    } else if (header === null && kv.length > 0) {
+    const head = () => (header === 1 ? "[" + path.join(".") + "]" : "[[" + path.join(".") + "]]");
+    if (header !== 0 && (force || kv.length > 0 || (tables.length === 0 && aots.length === 0))) {
+      this.blocks.push(head() + "\n" + kv.map(l => l + "\n").join(""));
+    } else if (header === 0 && kv.length > 0) {
       this.blocks.push(kv.map(l => l + "\n").join(""));
     }
     for (const [k, v] of tables) {
-      const p = [...path, keyText(k)];
-      this.table(v, p, "[" + p.join(".") + "]", false);
+      path.push(keyText(k));
+      this.table(v, path, 1, false);
+      path.pop();
     }
     for (const [k, a] of aots) {
-      const p = [...path, keyText(k)];
+      path.push(keyText(k));
       this.enter(a);
-      for (const e of a) this.table(unbox(e), p, "[[" + p.join(".") + "]]", true);
+      for (const e of a) this.table(unbox(e), path, 2, true);
       this.stack.delete(a);
+      path.pop();
     }
     this.stack.delete(t);
   }
@@ -945,7 +952,7 @@ export function stringify(value: any, replacer?: any, _space?: any): string | un
   if (value === undefined) return undefined;
   if (!isTableValue(value)) stringifyFail(TOP);
   const w = new Writer();
-  w.table(value, [], null, false);
+  w.table(value, [], 0, false);
   return w.blocks.join("\n");
 }
 
