@@ -569,3 +569,9 @@ _control/unix-ro-mount-writable own/bun-unix-u replace args /app=app:ro /app=app
 # unix-net-address-object, node:net's address() of a unix server an object, not its path: must fail
 _control/unix-net-address-object own/bun-unix-u layer-replace node/net.ts this._addr%20=%20p; this._addr%20=%20{%20address:%20p%20};
 _check/unix-u-self own/bun-unix-u self
+# JS11.4 G2 (own/bun-timer-release): timer-release-handles-kept, the cleared timers' handles kept by the sample, so their count of
+# collected stays low: must fail; timer-release-any-not-aborted, the controller not aborted, so the dependent signal with its
+# listener keeps every timeout's signal observed and pinned by its timer: must fail.
+_control/timer-release-handles-kept own/bun-timer-release replace app/main.ts clearTimeout(h); clearTimeout(h);%20kept.push(h);
+_control/timer-release-any-not-aborted own/bun-timer-release replace app/main.ts c.abort(); void%200;
+_check/timer-release-self own/bun-timer-release self

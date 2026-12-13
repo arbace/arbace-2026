@@ -89,6 +89,7 @@
 ["own/bun-streams-direct" :pass ""]
 ["own/bun-sweepw" :pass ""]
 ["own/bun-test-colors" :pass ""]
+["own/bun-timer-release" :pass ""]
 ["own/bun-toml" :pass ""]
 ["own/bun-tty-wrap" :pass ""]
 ["own/bun-uncaught" :pass ""]
