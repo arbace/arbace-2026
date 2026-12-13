@@ -4683,6 +4683,14 @@ build rejects with" is n/a under JSS84 (a), Bun's transpiler's internals: Bun's 
 VirtualMachine.rs's process_fetch_log makes an AggregateError, and the second load re-throws through JavaScriptCore's
 JSModuleLoader::duplicateError; Arbace's parser stops at its first error (read for its behaviour alone, nothing ported; a
 recovering parser after the tag).
+**JSS96 (a)** (the user, 2026-12-13, through main): a row whose test leaves `expect(asyncFn).toThrow()` (or `.not.toThrow()`)
+unawaited and then stops its server is n/a under JSS84 (a), Bun's runtime's internals: Bun's matcher runs the event loop until the
+function's promise settles (src/runtime/test_runner/expect.rs, `vm.wait_for_promise`), so the fetch ends before the server stops;
+Arbace's judges the promise after the test's body. Each row listed with its evidence (a nested loop in the matcher after the tag).
+**JSS97 (a)** (the user, 2026-12-13, through main): a row that bounds the resident memory, passes at eval and exceeds its bound at
+AOT by Go's heap goal alone is a budget class of the AOT level, listed with its measured memory: fetch.test.ts's "bounds memory
+when the upload target is slower than the download source" (66.3 and 68.7 MB at AOT against 64, under 64 at eval; the bytes in
+flight bounded), revisited with Arbace's own native back end.
 
 **As built: JS11.4a** (queue 663, 2026-12-12; js114a-1212 at 68222b18f, merged with JS11.4e 785d46fa4). node:crypto's keys and
 signatures (`js/bun/node/crypto.ts`). KeyObject's constructor takes only the layer's token. A secret KeyObject (createSecretKey,

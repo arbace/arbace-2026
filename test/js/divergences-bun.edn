@@ -753,7 +753,10 @@
  {:id :jsc-internal :scope :check-bun :kind :na
   :title "a test whose expectation is JavaScriptCore's internal representation: its heap API, its cells, its string storage"
   :why "bun:jsc's heapStats (objectTypeCounts, protectedObjectTypeCounts, extraMemorySize), heapSize, estimateShallowMemoryUsageOf, jscDescribe, the heap snapshot's cells and isStringOneByteRepresentation describe JavaScriptCore's heap and strings, which no specification defines and Arbace's engine does not have (bun:jsc is parked by the survey's §10.2; the layer's stubs answer 0); each row listed with what it reads (:reasons); a row that reads the heap API and also checks the resident memory is this class's (JSS86 (a)). Its :match takes any failure of a listed row: the expectation itself is the representation"
-  :decided "JSS84 (a), JSS86 (a) (the user, 2026-12-12: rows whose expectation is JavaScriptCore's internal representation are n/a, each listed with its evidence; rows that read JavaScriptCore's heap API are JSS84's)"
+  :decided "JSS84 (a), JSS86 (a) (the user, 2026-12-12: rows whose expectation is JavaScriptCore's internal representation are n/a, each listed with its evidence; rows that read JavaScriptCore's heap API are JSS84's); JSS96 (a) (the user, 2026-12-13: a row whose test leaves Bun's matcher to run the event loop for an unawaited async function is Bun's runtime's internals, n/a with its evidence; listed in :ids too, which wins over :bun-flaky's pattern)"
+  :ids ["js/web/fetch/fetch.test.ts > fetch should allow duplex > should work in redirects .manual when using duplex"
+        "js/web/fetch/fetch-gzip.test.ts > fetch() decodes Content-Encoding case-insensitively > Transfer-Encoding: chunked, gzip is rejected"
+        "js/web/fetch/fetch-gzip.test.ts > fetch() decodes Content-Encoding case-insensitively > Transfer-Encoding: foobar is rejected"]
   :programs ["js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 16-bit to 8-bit"
               "js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 8-bit to 16-bit"
               "js/node/timers/node-timers.test.ts > _idleStart > reschedules the timer when written (Next.js pattern)"
@@ -829,7 +832,10 @@
               "js/bun/util/bun-file.test.ts > await Bun.write(path.slice(), new Blob([\"x\"])) doesn't keep the Uint8Array path alive"
               "js/bun/util/bun-file.test.ts > s3.file(path.slice()) doesn't keep the Uint8Array path alive"
               "js/bun/util/filesystem_router.test.ts > the constructor and reload() don't create allocator heaps"
-              "js/node/crypto/crypto-random.test.ts > randomFill never reports success for bytes it didn't write"]
+              "js/node/crypto/crypto-random.test.ts > randomFill never reports success for bytes it didn't write"
+              "js/web/fetch/fetch.test.ts > fetch should allow duplex > should work in redirects .manual when using duplex"
+              "js/web/fetch/fetch-gzip.test.ts > fetch() decodes Content-Encoding case-insensitively > Transfer-Encoding: chunked, gzip is rejected"
+              "js/web/fetch/fetch-gzip.test.ts > fetch() decodes Content-Encoding case-insensitively > Transfer-Encoding: foobar is rejected"]
   :reasons {"js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 16-bit to 8-bit" "asserts isStringOneByteRepresentation() (bun:internal-for-testing) after .replace: JavaScriptCore's 8-bit or 16-bit string storage, which no specification defines (JSS84 (a), named there)"
             "js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 8-bit to 16-bit" "asserts isStringOneByteRepresentation() (bun:internal-for-testing) after .replace: JavaScriptCore's 8-bit or 16-bit string storage, which no specification defines (JSS84 (a), named there)"
             "js/node/timers/node-timers.test.ts > _idleStart > reschedules the timer when written (Next.js pattern)" "collateral of \"clear > accepts UTF-16 strings\" (in :parked: bun:jsc's jscDescribe): that test throws at jscDescribe before its clearTimeout, so its 1 ms timer fires \"timeout not cleared\" inside this test (JSS84 (a))"
@@ -939,7 +945,10 @@
             "js/bun/util/filesystem_router.test.ts > the constructor and reload() don't create allocator heaps"
             "JSS84: heapStats().mimalloc.heaps (main's slice M)"
             "js/node/crypto/crypto-random.test.ts > randomFill never reports success for bytes it didn't write"
-            "JSS84: JSC keeps a wasm memory address across memory.grow where the spec detaches the old buffer (main's slice M)"}
+            "JSS84: JSC keeps a wasm memory address across memory.grow where the spec detaches the old buffer (main's slice M)"
+            "js/web/fetch/fetch.test.ts > fetch should allow duplex > should work in redirects .manual when using duplex" "JSS96 (a): the test leaves expect(asyncFn).not.toThrow() unawaited; Bun's matcher runs the event loop until the promise settles (src/runtime/test_runner/expect.rs, vm.wait_for_promise), so the fetch ends before the test's end stops its server; here the fetch finds the server gone (ECONNREFUSED)"
+            "js/web/fetch/fetch-gzip.test.ts > fetch() decodes Content-Encoding case-insensitively > Transfer-Encoding: chunked, gzip is rejected" "JSS96 (a): the test leaves expect(asyncFn).toThrow(...) unawaited; Bun's matcher runs the event loop until the promise settles (src/runtime/test_runner/expect.rs, vm.wait_for_promise), so the fetch ends before the test's end stops its server; here the fetch finds the server gone (ECONNREFUSED)"
+            "js/web/fetch/fetch-gzip.test.ts > fetch() decodes Content-Encoding case-insensitively > Transfer-Encoding: foobar is rejected" "JSS96 (a): the test leaves expect(asyncFn).toThrow(...) unawaited; Bun's matcher runs the event loop until the promise settles (src/runtime/test_runner/expect.rs, vm.wait_for_promise), so the fetch ends before the test's end stops its server; here the fetch finds the server gone (ECONNREFUSED)"}
   :match [#""]}
  {:id :alloc-2gib :scope :check-bun :kind :budget
   :title "a test that allocates 2 GiB or more, beyond the sandbox's 4 GiB cap and jsi's 2^28-byte ArrayBuffer bound"

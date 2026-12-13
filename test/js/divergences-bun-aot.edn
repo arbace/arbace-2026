@@ -158,4 +158,9 @@
         "js/node/fs/fs-birthtime-linux.test.ts > birthtime > birthtime should be less than or equal to all other timestamps on creation"]
   :programs ["js/node/fs/fs-birthtime-linux.test.ts > birthtime > birthtime should be less than or equal to all other timestamps on creation"]
   :seconds {"js/node/fs/fs-birthtime-linux.test.ts > birthtime > birthtime should be less than or equal to all other timestamps on creation" 0.3}}
+ {:id :aot-resident :kind :budget
+  :title "a test that bounds the resident memory, passing at eval and over its bound at AOT by Go's heap goal alone"
+  :why "fetch.test.ts's duplex row keeps its bytes in flight bounded (16 chunks, 256 KiB unwritten) and expects the resident memory's growth under 64 MB: under it at eval (4 runs of 4), 66.3 and 68.7 MB at AOT, Go's heap goal being twice the live heap after FreeOSMemory (gctrace: 33 to 51 MB live); measured by main's slices F1 and F2 on main's host, 2026-12-13"
+  :decided "JSS97 (a) (the user, 2026-12-13: an AOT-only memory budget class, its row listed with its measured memory, revisited with Arbace's own native back end)"
+  :ids ["js/web/fetch/fetch.test.ts > fetch should allow duplex > bounds memory when the upload target is slower than the download source"]}
 ]
