@@ -357,3 +357,10 @@ _check/pin-date-self own/bun-pin-date self
 _control/mldsa-context-dropped own/bun-mldsa-blob layer-replace node/crypto.ts ck.mldsaSign(mldsaLevel(s.kind),%20s.h.seed,%20data,%20ctx) ck.mldsaSign(mldsaLevel(s.kind),%20s.h.seed,%20data,%20new%20Uint8Array(0))
 _control/blob-stream-not-whole own/bun-mldsa-blob layer-replace bun/sink.ts typeof%20blobStreamBytes%20===%20"function"%20?%20blobStreamBytes(s)%20:%20undefined undefined
 _check/mldsa-blob-self own/bun-mldsa-blob self
+# JS11.4p (Headers as Bun has them, bun:internal-for-testing's decodeURIComponentSIMD, Bun.file's empty JSON, Bun.serve's static
+# preconditions and wire, test/js/own/bun-headers-serve): decode-cursor-by-one, an escape's cursor moved by one unit where Bun's
+# moves three (the digits after "%" read again as text: its test's "cursor advancement bug"); empty-json-parsed, the empty file's
+# check dropped (JSON.parse's own message in Bun's place): each must fail.
+_control/decode-cursor-by-one own/bun-headers-serve layer-replace internal/for-testing.ts i%20+=%203; i%20+=%201;
+_control/empty-json-parsed own/bun-headers-serve layer-replace bun/io.ts if%20(s%20===%20"")%20throw if%20(s%20===%20"\0")%20throw
+_check/headers-serve-self own/bun-headers-serve self
