@@ -727,7 +727,8 @@ _check/f1-self own/bun-fetch-framing self
 # 1024 open to the guest; read-ahead-unbounded, a socket's reader taking in all it can while the program runs;
 # immediates-without-io, no look at the sockets between two rounds of immediates; hung-up-reported, a client's hang-up in its own upload
 # reported as the program's error (and the hang-up told after the body's error, always: the two race); stream-framed-by-program, the
-# stream of a body of bytes sent chunked, and a stream under the program's own Content-Length.
+# stream of a body of bytes sent chunked, and a stream under the program's own Content-Length; shutdown-unconnected-fails, end() on a
+# connection its peer has reset an error.
 _control/qb2-idle-inflight own/bun-serve-qb2 fault idle-inflight-off
 _control/qb2-info-anyone own/bun-serve-qb2 fault bun-info-anyone
 _control/qb2-page-raw own/bun-serve-qb2 fault dev-page-raw
@@ -740,6 +741,7 @@ _control/qb2-read-ahead own/bun-serve-qb2 fault read-ahead-unbounded
 _control/qb2-immediates own/bun-serve-qb2 fault immediates-without-io
 _control/qb2-hung-up own/bun-serve-qb2 fault hung-up-reported
 _control/qb2-stream-framing own/bun-serve-qb2 fault stream-framed-by-program
+_control/qb2-shutdown own/bun-serve-qb2 fault shutdown-unconnected-fails
 # The sample changed, each must fail: qb2-info-production, the development server of /bun:info made a production one (local clients
 # get the fetch handler's answer); qb2-error-unhandled, the error handler gone from the Response.error() server; and the Node layer's:
 # qb2-node-reload, node:http's reload() taking nothing; qb2-node-destroyed, a destroyed connection's next request dispatched;

@@ -4,7 +4,7 @@
 // page with everything in it escaped, /bun:info for local clients alone, the idle timeout of a request in flight (plain and
 // over TLS, a client that stopped reading, connections that never send a byte), node:http's reload() and destroyed
 // connections, Readable.toWeb, a generator whose client hung up, an HTML import. A line a fact, by section.
-import { connect } from "node:net";
+import net, { connect } from "node:net";
 import nodeTls from "node:tls";
 import http from "node:http";
 import { once } from "node:events";
@@ -347,6 +347,20 @@ for (const development of [true, false]) {
   for (let i = 0; i < 20 && !events.includes("close"); i++) await Bun.sleep(50);
   say("a socket nobody reads", events);
   c.destroy();
+  // end() on a connection its peer has closed and, at the next byte, reset: nothing to shut down, and no error
+  const ends: string[] = [];
+  const done = Promise.withResolvers<void>();
+  const server = net.createServer({ allowHalfOpen: true }, s => {
+    s.on("error", (e: any) => ends.push(e.code));
+    s.on("close", () => { ends.push("close"); done.resolve(); });
+    s.on("end", () => { s.write("x"); setTimeout(() => s.end(), 50); });
+    s.resume();
+  }).listen(0);
+  await once(server, "listening");
+  const peerless = connect((server.address() as any).port, "127.0.0.1", () => peerless.destroy());
+  await done.promise;
+  say("end() after the peer's reset", ends);
+  server.close();
 }
 
 // --- node:http

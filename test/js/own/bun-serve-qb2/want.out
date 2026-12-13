@@ -50,6 +50,7 @@ chunks that are no bytes ["8\r\npayload7\r\n0\r\n\r\n"]
 16 MiB written by the loop to its own process true 16777216
 read ahead under 2 MiB true
 a socket nobody reads ["end","close"]
+end() after the peer's reset ["close"]
 node:http reload() listener true ["connection","request /1","connection"]
 a request behind a destroyed one ["/a"]
 HTML import [object HTMLBundle] true
