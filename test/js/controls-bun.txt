@@ -783,4 +783,8 @@ _control/qc-nul-accepted own/bun-tls-names statement want.out nul%20"exact.test\
 # Node's is sent no SNI: each must fail.
 _control/qc-names-ip-equal own/bun-tls-names fault tls-names-ip-equal
 _control/qc-sni-zone-dropped own/bun-tls-names statement want.out ["fe80::1%br_lan","fe80::1%","name.test"] ["name.test"]
+# JS11.4 QC round 3 (the name constraints of the iPAddress entries the overlay loads): qc-nc-off, the driver fault tls-nc-off
+# skipping that check (a CA excluding every address then issues ::ffff:1.2.3.4 and a malformed entry, to a server and to a
+# client): must fail.
+_control/qc-nc-off own/bun-tls-names fault tls-nc-off
 _check/qc-self own/bun-tls-names self

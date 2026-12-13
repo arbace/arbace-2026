@@ -77,3 +77,9 @@ mapped "1.2.3.4.5" fetch: ERR_TLS_CERT_ALTNAME_INVALID csi: no
 mapped "1.2.3.4%lo" fetch: ERR_TLS_CERT_ALTNAME_INVALID csi: no
 message "1.2.3.4" Hostname/IP does not match certificate's altnames: IP: 1.2.3.4 is not in the cert's list: ::ffff:1.2.3.4
 sni ["ok","ok","ok","ERR_TLS_CERT_ALTNAME_INVALID","ERR_TLS_CERT_ALTNAME_INVALID","ERR_TLS_CERT_ALTNAME_INVALID"] ["fe80::1%br_lan","fe80::1%","name.test"]
+nc-excl-all mapped EXCLUDED_VIOLATION malformed EXCLUDED_VIOLATION db8 CERT_UNTRUSTED dns ok
+nc-excl-v4 mapped EXCLUDED_VIOLATION malformed EXCLUDED_VIOLATION db8 ok dns ok
+nc-perm-db8 mapped CERT_UNTRUSTED malformed CERT_UNTRUSTED db8 ok dns ok
+nc-none mapped ok malformed ok db8 ok dns ok
+client cert nc-excl-all refused refused ok
+client cert nc-none ok ok ok
