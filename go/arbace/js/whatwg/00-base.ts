@@ -322,6 +322,12 @@ function utf8Decode(b: Uint8Array): string {
   if (b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) {
     b = b.subarray(3);
   }
+  // the host's decoder (TextDecoder's, encoding.go: the Encoding standard's UTF-8 decoder, U+FFFD for errors): the layer's own
+  // decodes a byte at a time, 7 s for a 2 MB body (JS11.4 QD; body.test.ts's "string body consumption does not leak")
+  if (host.encoding && typeof host.encoding.decoder === "function") {
+    const s = host.encoding.decoder("utf-8", false, false)(viewBuffer(b), viewByteOffset(b), viewByteLength(b), true, true);
+    if (typeof s === "string") return s;
+  }
   return new Utf8State(false).decode(b, true);
 }
 

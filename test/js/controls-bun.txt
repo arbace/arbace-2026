@@ -724,3 +724,19 @@ _check/f1-self own/bun-fetch-framing self
 _control/collect-kept-response own/bun-fetch-collect replace app/main.ts kept%20=%20res.body!; kept%20=%20res.body!;(globalThis%20as%20any).k%20=%20res;
 _control/collect-statement own/bun-fetch-collect statement want.out body%20untouched,%20collected:%20true body%20untouched,%20collected:%20false
 _check/collect-self own/bun-fetch-collect self
+# JS11.4 QD (own/bun-serve-framing): the request framing of Bun.serve and node:http as Bun's server decides it, each request
+# whose body two readers could frame differently refused with 400 (request-smuggling.test.ts). A statement that takes the
+# smuggling the old reading let through, or the 501 Bun.serve answered a coding beside chunked with, must fail; a sample
+# whose node:http case loses llhttp's leniency must fail.
+_control/framing-te-list-501 own/bun-serve-framing statement want.out TE%20gzip,%20chunked:%20400 TE%20gzip,%20chunked:%20501
+_control/framing-chunked-twice own/bun-serve-framing statement want.out node:http%20TE%20chunked,%20chunked:%20400 node:http%20TE%20chunked,%20chunked:%20200%20body=hello
+_control/framing-trailer-smuggle own/bun-serve-framing statement want.out handler%20saw%20/admin:%20false handler%20saw%20/admin:%20true
+_control/framing-host-url own/bun-serve-framing statement want.out Bun.serve%20Host%20a%20b:%20200%20/p Bun.serve%20Host%20a%20b:%20200%20http://127.0.0.1/p
+_check/framing-self own/bun-serve-framing self
+# JS11.4 QD (own/bun-fetch-decode): fetch's Content-Encoding as Bun's client decodes it (fetch-gzip.test.ts). A corrupt body
+# read as the socket's failure, a zlib stream decoded past the window its header declares, or a trailing CRLF taken as another
+# gzip member must fail.
+_control/decode-corrupt-socket own/bun-fetch-decode statement want.out corrupt:%20error%20ZlibError corrupt:%20error%20ERR_SOCKET
+_control/decode-lying-window own/bun-fetch-decode statement want.out its%20matches:%20error%20ZlibError its%20matches:%20ok
+_control/decode-garbage-member own/bun-fetch-decode statement want.out trailing%20garbage:%20ok%20ONE trailing%20garbage:%20error%20ZlibError
+_check/decode-self own/bun-fetch-decode self
