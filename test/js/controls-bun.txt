@@ -812,3 +812,8 @@ _check/qc-self own/bun-tls-names self
 _control/blob-stream-keeps-blob own/bun-blob-collected fault blob-stream-keeps-blob
 _control/blob-collected-kept own/bun-blob-collected replace app/main.ts let%20keep:%20Blob[]%20|%20null%20=%20null; let%20keep:%20Blob[]%20|%20null%20=%20[];
 _check/blob-collected-self own/bun-blob-collected self
+# JS11.4 QD (own/bun-fetch-peak): a fetched body of a known length read whole (arrayBuffer, bytes) into one buffer of its length,
+# the child's resident set growing by under 1.5x the body (fetch-leak.test.ts, "peaks at ~1x the payload"). With the fault
+# fetch-body-whole-off (the chunks collected and joined as any stream's) the peak lines must fail.
+_control/peak-whole-off own/bun-fetch-peak fault fetch-body-whole-off
+_check/peak-self own/bun-fetch-peak self
