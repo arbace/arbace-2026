@@ -409,7 +409,7 @@
           #"^beforeAll hook failed: server exited before printing URL$"]}
  {:id :sandbox :scope :check-bun :kind :na
   :title "a test that needs what the sandbox lacks by design: /proc, a host program, a writable /bun, the host's user, mode bits that refuse"
-  :why "the sandbox (survey §10.3, JSS19 (a), JSS82 (a)) has no /proc, no child but Arbace's Bun driver, Bun's tree mounted read-only at /bun (the working directory), nothing outside its mounts and no environment but declared variables; each row listed with its reason (:reasons). :programs restrict :match to the listed rows"
+  :why "the sandbox (survey §10.3, JSS19 (a), JSS82 (a)) has no /proc, no child but Arbace's Bun driver, Bun's tree mounted read-only at /work/bun (the working directory), nothing outside its mounts and no environment but declared variables; each row listed with its reason (:reasons). :programs restrict :match to the listed rows"
   :decided "JSS83 (a) (the user, 2026-12-12: rows that need what the sandbox lacks by design are n/a, each listed with its reason)"
   :programs ["js/bun/glob/stress.test.ts > Glob.match stress test"
               "js/bun/glob/stress.test.ts > Glob.scan stress test"
@@ -464,10 +464,11 @@
               "js/bun/resolve/resolver-permission-denied-ancestor.test.ts > resolver with unreadable ancestor > errors on the requested directory itself stay fatal"
               "js/bun/resolve/resolve.test.ts > auto-install init failure from an unreadable cwd is a catchable error"
               "js/bun/http/serve-async-stream-client-abort.test.ts > client aborting a native-source stream response does not use the sink after free"
-              "js/web/fetch/fetch-tcp-keepalive.test.ts > node:http globalAgent (keepAlive: true) enables SO_KEEPALIVE"]
-  :reasons {"js/bun/glob/stress.test.ts > Glob.match stress test" "writes into /bun/test, the read-only mount of Bun's tree (EROFS): a writable /bun/test (JSS83 (a))"
-            "js/bun/glob/stress.test.ts > Glob.scan stress test" "writes into /bun/test, the read-only mount of Bun's tree (EROFS): a writable /bun/test (JSS83 (a))"
-            "js/bun/resolve/resolve.test.ts > spawn test file" "writes into /bun/test, the read-only mount of Bun's tree (EROFS): a writable /bun/test (JSS83 (a))"
+              "js/web/fetch/fetch-tcp-keepalive.test.ts > node:http globalAgent (keepAlive: true) enables SO_KEEPALIVE"
+              "js/web/streams/streams-leak.test.ts > abandoned Bun.file().stream() reader does not leak its fd after GC"]
+  :reasons {"js/bun/glob/stress.test.ts > Glob.match stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
+            "js/bun/glob/stress.test.ts > Glob.scan stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
+            "js/bun/resolve/resolve.test.ts > spawn test file" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/bun/sqlite/sqlite.test.js > binding values > db.prepare() whose binding throws leaves no statement that keeps the file open after close()" "lists /proc/self/fd to count open descriptors: the sandbox has no /proc (JSS83 (a))"
             "js/node/fs/cp.test.ts > fs.cp recursive returns ENAMETOOLONG instead of overflowing path buffer > cp" "spawns /bin/sh, a host program: no child but Arbace's Bun driver (JSS75 (a), JSS83 (a))"
             "js/node/fs/cp.test.ts > fs.cpSync recursive returns ENAMETOOLONG instead of overflowing path buffer > cpSync" "spawns /bin/sh, a host program: no child but Arbace's Bun driver (JSS75 (a), JSS83 (a))"
@@ -486,7 +487,7 @@
             "js/node/fs/fs.test.ts > fs.WriteStream > options.fs without writev falls back to _write for corked writes and destroy() closes" "new fs.WriteStream(\"test.txt\") writes in the working directory /bun, the read-only tree (EROFS): a writable /bun (JSS83 (a))"
             "js/node/fs/fs.test.ts > fs.WriteStream > should be able to write to a file" "new fs.WriteStream(\"test.txt\") writes in the working directory /bun, the read-only tree (EROFS): a writable /bun (JSS83 (a))"
             "js/node/fs/fs.test.ts > fs.WriteStream > should be able to write to a file with re-exported WriteStream" "new fs.WriteStream(\"test.txt\") writes in the working directory /bun, the read-only tree (EROFS): a writable /bun (JSS83 (a))"
-            "js/node/fs/fs.test.ts > fs.mkdirSync recursive should not error when the directory already exists, but should error when its a file" "writes into /bun/test, the read-only mount of Bun's tree (EROFS): a writable /bun/test (JSS83 (a))"
+            "js/node/fs/fs.test.ts > fs.mkdirSync recursive should not error when the directory already exists, but should error when its a file" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/node/fs/fs.test.ts > fs/promises > readdir(path, {recursive: true} should fail x 100" "lists /proc/self/fd to count open descriptors: the sandbox has no /proc (JSS83 (a))"
             "js/node/fs/fs.test.ts > fs/promises > readdir(path, {recursive: true} should work x 100" "lists /proc/self/fd to count open descriptors: the sandbox has no /proc (JSS83 (a))"
             "js/node/fs/fs.test.ts > fs/promises > readdirSync(path, {recursive: true, withFileTypes: true} should work x 100" "lists /proc/self/fd to count open descriptors: the sandbox has no /proc (JSS83 (a))"
@@ -499,8 +500,8 @@
             "js/node/fs/fs.test.ts > writeFileSync when the write fails partway > with flag 'r+' the rest of the file survives" "spawns /bin/sh, a host program: no child but Arbace's Bun driver (JSS75 (a), JSS83 (a))"
             "js/node/fs/fs.test.ts > writeFileSync when the write fails partway > with flag 'w' the file holds only what was written" "spawns /bin/sh, a host program: no child but Arbace's Bun driver (JSS75 (a), JSS83 (a))"
             "js/node/fs/fs.test.ts > writeFileSync when the write fails partway > with flag 'w+' the file holds only what was written" "spawns /bin/sh, a host program: no child but Arbace's Bun driver (JSS75 (a), JSS83 (a))"
-            "js/node/fs/fs.test.ts > writeSync > works with a position set to 0" "writes into /bun/test, the read-only mount of Bun's tree (EROFS): a writable /bun/test (JSS83 (a))"
-            "js/node/fs/fs.test.ts > writeSync > works without position set" "writes into /bun/test, the read-only mount of Bun's tree (EROFS): a writable /bun/test (JSS83 (a))"
+            "js/node/fs/fs.test.ts > writeSync > works with a position set to 0" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
+            "js/node/fs/fs.test.ts > writeSync > works without position set" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/node/path/resolve.test.js > path.resolve > win32 drive-relative input resolves when the working directory is the filesystem root" "spawns Bun's driver with the working directory /, the sandbox's virtual root, which no process can enter (JSS82 (a), JSS83 (a))"
             "js/web/abort/abort.test.ts > AbortSignal.timeout() still fires after its observers go away > after the Bun.spawn() child it was passed to has exited" "spawns /bin/sh, a host program: no child but Arbace's Bun driver (JSS75 (a), JSS83 (a))"
             "js/web/fetch/body-clone.test.ts > clone() of a body over an unread native stream keeps the Blob behind it > clone() of a Bun.file() body does not change what the Bun.file() answers > a procfs file is read whole" "reads /proc/sys/kernel/ostype, a procfs file: the sandbox has no /proc (JSS83 (a))"
@@ -518,7 +519,9 @@
             "js/bun/resolve/resolver-permission-denied-ancestor.test.ts > resolver with unreadable ancestor > errors on the requested directory itself stay fatal" "chmods the working directory unreadable and expects bun to fail loading it: the sandbox's mounts do not refuse by mode bits (main's finding, JSS83 (a))"
             "js/bun/resolve/resolve.test.ts > auto-install init failure from an unreadable cwd is a catchable error" "chmods the working directory unreadable and expects the resolver's EACCES: the sandbox's mounts do not refuse by mode bits (main's finding, JSS83 (a))"
             "js/bun/http/serve-async-stream-client-abort.test.ts > client aborting a native-source stream response does not use the sink after free" "serve-native-stream-client-abort-fixture.ts serves the stdout of Bun.spawn([\"cat\"]) (its line 19, cat chosen on posix for speed): a host program; its child exits on \"Executable not found in $PATH: \\\"cat\\\"\" (whole1's run, 2026-12-12), cut from the REASON (JSS83 (a))"
-            "js/web/fetch/fetch-tcp-keepalive.test.ts > node:http globalAgent (keepAlive: true) enables SO_KEEPALIVE" "reads the client socket's keepalive timer from /proc/self/net/tcp (probeClientSocket), as the file's other four rows do (classed here by their ENOENT); this row's REASON is the node:http client's uncaught \"aborted\" (ECONNRESET) on the teardown after the failed read, the in-scope fault slice G takes with node-http-halfclose-midupload.test.ts's rows (JSS83 (a))"}
+            "js/web/fetch/fetch-tcp-keepalive.test.ts > node:http globalAgent (keepAlive: true) enables SO_KEEPALIVE" "reads the client socket's keepalive timer from /proc/self/net/tcp (probeClientSocket), as the file's other four rows do (classed here by their ENOENT); this row's REASON is the node:http client's uncaught \"aborted\" (ECONNRESET) on the teardown after the failed read, the in-scope fault slice G takes with node-http-halfclose-midupload.test.ts's rows (JSS83 (a))"
+            "js/web/streams/streams-leak.test.ts > abandoned Bun.file().stream() reader does not leak its fd after GC"
+            "its child counts readdirSync(\"/proc/self/fd\") after 4 shapes of 30 readers and 30 Bun.gc(true) rounds: the sandbox has no /proc (ENOENT at the count), JSS83 (a)"}
   :match [#"/proc/"
           #"posix_spawn '/(bin/sh)?'"
           #"EROFS: read-only file system"
@@ -528,7 +531,8 @@
           #"^expect\(received\)\.toBe\(expected\) \| Expected: undefined \| Received: \"bun\""
           #"^expect\(received\)\.(toContain|toEqual)\(expected\)"
           #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"14 \| // open\. Using `cat` on posix"
-          #"^aborted \(ECONNRESET\)$"]}
+          #"^aborted \(ECONNRESET\)$"
+          #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"1 \| \| 2 \|     import fs from \"node:fs\";"]}
  {:id :bun-bug :scope :check-bun :kind :na
   :title "a test whose expectation is Bun's own bug, against Node's or the specification's behaviour"
   :why "each row listed with its evidence (:reasons): what Node or ECMA-262 gives, which Arbace gives; :programs restrict :match to the listed rows"
@@ -542,7 +546,11 @@
               "js/bun/http/bun-serve-static.test.ts > static route Content-Type > does not depend on whether .headers was read first"
               "js/bun/http/bun-serve-static.test.ts > static route Content-Type > is stable across registrations: typed Blob body"
               "js/bun/http/fetch-header-count-limit.test.ts > fetch with many headers does not crash"
-              "js/web/fetch/fetch-abort-stream-body.test.ts > aborting mid-body fails every reader of res.body with signal.reason > Readable.fromWeb(res.body) that has not read yet fails with an AbortError"]
+              "js/web/fetch/fetch-abort-stream-body.test.ts > aborting mid-body fails every reader of res.body with signal.reason > Readable.fromWeb(res.body) that has not read yet fails with an AbortError"
+              "js/web/fetch/blob.test.ts > new Blob([], { type: \"application/vnd.api+json\" }).slice().type"
+              "js/web/fetch/blob.test.ts > new Blob([], { type: \"application/x-www-form-urlencoded\" }).slice().type"
+              "js/web/fetch/blob.test.ts > new Blob([], { type: \"image/tiff\" }).slice().type"
+              "js/web/fetch/blob.test.ts > new Blob([], { type: \"text/plain;charset=utf-8\" }).slice().type"]
   :reasons {"js/web/fetch/client-fetch.test.ts > should set type of blob object to the value of the `Content-Type` header from response" "expects (await response.blob()).type to be \"application/json;charset=utf-8\" for a response whose Content-Type is \"application/json\": the Fetch standard's blob() gives a Blob whose type is the body's MIME type, \"application/json\" (Body mixin, blob(); extract a MIME type), which Node's fetch (undici) gives, and which Arbace gives; the charset is Bun's addition (JSS84 (a))"
             "js/bun/http/bun-serve-static.test.ts > static route Content-Type > does not depend on whether .headers was read first" "expects a static route serving new Response(new Blob([...], { type: \"text/html\" })) to answer Content-Type \"text/html;charset=utf-8\": the Fetch standard's extract a body sets the Content-Type to a Blob's type unchanged, \"text/html\", which Node's Response gives, and which Arbace serves; the charset is Bun's addition (the file's string-body row, \"text/plain;charset=utf-8\", the standard's own, passes) (JSS84 (a))"
             "js/bun/http/bun-serve-static.test.ts > static route Content-Type > is stable across registrations: typed Blob body" "expects \"text/html;charset=utf-8\" for a Blob of type \"text/html\": the Fetch standard's extract a body gives the Blob's type unchanged, \"text/html\", which Node gives and Arbace serves (the same Bun addition as the row above) (JSS84 (a))"
@@ -552,7 +560,15 @@
             "js/node/url/url-parse-ipv6.test.ts > Valid spot checks > Parsing 'http://[::1]:1' succeeds" "expects url.parse(\"http://[::1]:1\") to give host \"[::1]\" and href \"http://[::1]/\"; Node's url.parse gives host \"[::1]:1\", port \"1\", href \"http://[::1]:1/\" (lib/url.js keeps the port in host and href), which Arbace gives (JSS84 (a))"
             "js/node/url/url-parse-ipv6.test.ts > Valid spot checks > Parsing 'http://[::F]' succeeds" "expects url.parse(\"http://[::F]\") to keep host \"[::F]\"; Node's url.parse lowercases the host, \"[::f]\" (lib/url.js: hostname.toLowerCase()), which Arbace gives (JSS84 (a))"
             "js/node/url/url-parse-ipv6.test.ts > Valid spot checks > Parsing '[0:0:0:1:2:3:4:5]' succeeds" "expects url.parse(\"[0:0:0:1:2:3:4:5]\") without a protocol to have host \"[0:0:0:1:2:3:4:5]\"; Node's url.parse treats a string without a protocol as a path (host null, pathname the string), as the same file's own \"[::1]\" case states, which Arbace gives (JSS84 (a))"
-            "js/web/timers/setInterval.test.js > setInterval doesn't run when cancelled after being scheduled" "spawns \"setInterval-cancel-fixture.js\" while the file at the pin is \"setinterval-cancel-fixture.js\": found only on a case-insensitive file system; Linux's is case-sensitive, and test/expectations.txt does not take the row out (JSS84 (a), named there)"}
+            "js/web/timers/setInterval.test.js > setInterval doesn't run when cancelled after being scheduled" "spawns \"setInterval-cancel-fixture.js\" while the file at the pin is \"setinterval-cancel-fixture.js\": found only on a case-insensitive file system; Linux's is case-sensitive, and test/expectations.txt does not take the row out (JSS84 (a), named there)"
+            "js/web/fetch/blob.test.ts > new Blob([], { type: \"application/vnd.api+json\" }).slice().type"
+            "the File API's Blob.slice(start, end, contentType): with contentType omitted the new Blob's type is the empty string, as Node's slice() and Arbace give it; Bun keeps the parent's type when its interned MIME list (mime-db's names) holds it"
+            "js/web/fetch/blob.test.ts > new Blob([], { type: \"application/x-www-form-urlencoded\" }).slice().type"
+            "the File API's Blob.slice(start, end, contentType): with contentType omitted the new Blob's type is the empty string, as Node's slice() and Arbace give it; Bun keeps the parent's type when its interned MIME list (mime-db's names) holds it"
+            "js/web/fetch/blob.test.ts > new Blob([], { type: \"image/tiff\" }).slice().type"
+            "the File API's Blob.slice(start, end, contentType): with contentType omitted the new Blob's type is the empty string, as Node's slice() and Arbace give it; Bun keeps the parent's type when its interned MIME list (mime-db's names) holds it"
+            "js/web/fetch/blob.test.ts > new Blob([], { type: \"text/plain;charset=utf-8\" }).slice().type"
+            "the File API's Blob.slice(start, end, contentType): with contentType omitted the new Blob's type is the empty string, as Node's slice() and Arbace give it; Bun keeps the parent's type when its interned MIME list (mime-db's names) holds it"}
   :match [#"Float32Array\(2\) \[ 0n, 0n \]"
           #"^expect\(received\)\.toMatchObject\(expected\)"
           #"Module not found \"/bun/test/js/web/timers/setInterval-cancel-fixture\.js\""
@@ -778,7 +794,7 @@
           #"unknown calendar"]}
  {:id :speed :scope :check-bun :kind :pending
   :title "a test that passes on Arbace given time, but not within its own timeout"
-  :why "zlib's GC-during-stream fixture for brotli and the zstd compressor with workers and a dictionary: correct, slower than the test's timeout under the interpreter (main's finding, JS11.4); listed (:ids); also (the re-record of 2026-12-13, the classing pass): three loops that check a bounded resident memory over tens of thousands of iterations, below JSS86 (a)'s millions (serve-response-stream-sink-leak 50,000 requests and fetch-redirect's 65 chains of 11 hops, stopped by the 60 s child cap; tls-keepalive 25,000 TLS fetches), and path.test's 48 full collections within its 5 s timeout"
+  :why "zlib's GC-during-stream fixture for brotli and the zstd compressor with workers and a dictionary: correct, slower than the test's timeout under the interpreter (main's finding, JS11.4); listed (:ids); also (the re-record of 2026-12-13, the classing pass): three loops that check a bounded resident memory over tens of thousands of iterations, below JSS86 (a)'s millions (serve-response-stream-sink-leak 50,000 requests and fetch-redirect's 65 chains of 11 hops, stopped by the 60 s child cap; tls-keepalive 25,000 TLS fetches), and path.test's 48 full collections within its 5 s timeout; and (JS11.4s, 2026-12-13) streams.test.js's ten 50,000-deep chains of natively linked streams, each a child within 5,000 ms, about 10 s and 1.8 to 2.8 GB alone (0.2 ms and 36 to 56 KB a link; the default stream's tee past the 4 GiB cap)"
   :decided "proposed: a budget class with each row's measured seconds, awaiting the user"
   :ids ["js/node/zlib/zlib-estimated-size-gc.test.ts > brotli: estimatedSize during GC while a stream is live exits cleanly"
          "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on destroy() while a job is running"
@@ -786,7 +802,17 @@
           "js/bun/http/serve-response-stream-sink-leak.test.ts > HTTPResponseSink is destroyed after a sync pull() that ends later"
           "js/bun/http/tls-keepalive.test.ts > TLS custom config memory leak detection > repeated fetches with same custom TLS config do not leak memory"
           "js/node/path/path.test.js > String-object arguments whose toPrimitive triggers GC do not corrupt earlier arguments"
-          "js/web/fetch/fetch-redirect.test.ts > fetch() does not leak intermediate redirect URLs in multi-hop chains"]}
+          "js/web/fetch/fetch-redirect.test.ts > fetch() does not leak intermediate redirect URLs in multi-hop chains"
+         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the end is canceled"
+         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the end is read"
+         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the source closes"
+         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > Response.textStream() 50000 deep when the source errors"
+         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() 50000 deep when the end is canceled"
+         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() 50000 deep when the source closes"
+         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is canceled"
+         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is read"
+         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the end is read into a view"
+         "js/web/streams/streams.test.js > a deep chain of natively linked streams doesn't overflow the stack > tee() of a byte stream 50000 deep when the source closes"]}
 
  {:id :pending-js11.4 :scope :check-bun :kind :pending
   :title "JS11.4: every other gap a test reaches in the layer, the driver or the engine"

@@ -230,6 +230,10 @@ function makeFile(rec: Rec): any {
     get type() {
       return rec.type;
     },
+    // the name a structured clone keeps (JS11.4s): a path's, as Bun's File store serializes it
+    get bunName() {
+      return rec.kind === "fd" ? undefined : rec.path;
+    },
     file: true,
   });
   return o;
