@@ -9,6 +9,7 @@ import { argType, validateFunction, validateString, nodeError } from "arbace:lay
 import un from "arbace:native/util";
 import bn from "arbace:native/buffer";
 import { parseArgs } from "arbace:layer/internal/parse_args";
+import { MIMEType, MIMEParams } from "arbace:layer/internal/mime";
 
 const kCustomPromisify = Symbol.for("nodejs.util.promisify.custom");
 
@@ -39,14 +40,14 @@ export function callbackify(original: any): any {
     const cb = args.pop();
     validateFunction(cb, "last argument");
     Reflect.apply(original, this, args).then(
-      (v: any) => Promise.resolve().then(() => cb(null, v)),
+      (v: any) => Promise.resolve().then(() => Reflect.apply(cb, this, [null, v])),
       (e: any) => {
         if (!e) {
           const w: any = nodeError(Error, "ERR_FALSY_VALUE_REJECTION", "Promise was rejected with falsy value");
           w.reason = e;
           e = w;
         }
-        Promise.resolve().then(() => cb(e));
+        Promise.resolve().then(() => Reflect.apply(cb, this, [e]));
       },
     );
   }
@@ -165,7 +166,7 @@ export const types: any = {
   isSetIterator: (v: any) => tagOf(v) === "Set Iterator",
   isPromise: (v: any) => un.promiseState(v) !== undefined,
   isProxy: (v: any) => un.isProxy(v),
-  isNativeError: (v: any) => v instanceof Error || tagOf(v) === "Error",
+  isNativeError: (v: any) => v instanceof Error || (Error as any).isError(v),
   // by the function's kind, not by what a bound function inherits: a bound or built-in function is none of them (Node's too)
   isAsyncFunction: (v: any) => typeof v === "function" && fnIsAsync(fnSource(v)),
   isGeneratorFunction: (v: any) => typeof v === "function" && fnIsGenerator(fnSource(v)),
@@ -295,7 +296,7 @@ export function isArray(v: any): boolean {
   return Array.isArray(v);
 }
 
-export { inspect, format, formatWithOptions, parseArgs };
+export { inspect, format, formatWithOptions, parseArgs, MIMEType, MIMEParams };
 
 // Bun.inspect hands util.inspect to a custom inspect function as its third argument, as Node's does
 try {
@@ -306,7 +307,7 @@ const util: any = {
   inspect, format, formatWithOptions, promisify, callbackify, inherits, deprecate, debuglog, debug, isDeepStrictEqual,
   types, TextEncoder, TextDecoder, getSystemErrorName, getSystemErrorMap, stripVTControlCharacters, toUSVString,
   styleText, aborted, isArray,
-  parseArgs,
+  parseArgs, MIMEType, MIMEParams,
   isBoolean: (v: any) => typeof v === "boolean", isNull: (v: any) => v === null,
   isNullOrUndefined: (v: any) => v == null, isNumber: (v: any) => typeof v === "number",
   isString: (v: any) => typeof v === "string", isSymbol: (v: any) => typeof v === "symbol",

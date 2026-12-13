@@ -169,6 +169,7 @@ function listenersOf(t: any): any[] {
   let l = targetListeners.get(t);
   if (!l) {
     if (t === undefined || t === null) illegal("EventTarget");
+    if (t !== host.global) throw new $TypeError("Can only call EventTarget.prototype method on instances of EventTarget");
     l = [];
     targetListeners.set(t, l);
   }
@@ -228,6 +229,7 @@ class EventTarget {
     }
   }
   dispatchEvent(event: any) {
+    listenersOf(this === undefined ? host.global : this);
     const s = eventState.get(event);
     if (!s) {
       throw new $TypeError("Failed to execute 'dispatchEvent' on 'EventTarget': parameter 1 is not of type 'Event'.");

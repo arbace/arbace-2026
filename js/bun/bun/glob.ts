@@ -587,15 +587,17 @@ function checkOptions(opts: any): any {
   if (opts === undefined || opts === null) return {};
   if (typeof opts === "string" || opts instanceof String) return { cwd: String(opts) };
   if (typeof opts !== "object") throw invalidArg("GlobScanOptions must be an object");
-  const cwdRaw = opts.cwd;
+  // an option is read from the object's own properties: Object.prototype's (a polluted one) is not consulted
+  const get = (k: string): any => (Object.prototype.hasOwnProperty.call(opts, k) ? opts[k] : undefined);
+  const cwdRaw = get("cwd");
   if (cwdRaw !== undefined && typeof cwdRaw !== "string" && !(cwdRaw instanceof String)) throw invalidArg("GlobScanOptions.cwd must be a string");
   const o: any = {
     cwd: cwdRaw === undefined ? undefined : String(cwdRaw),
-    dot: !!opts.dot,
-    absolute: !!opts.absolute,
-    followSymlinks: !!opts.followSymlinks,
-    throwErrorOnBrokenSymlink: !!opts.throwErrorOnBrokenSymlink,
-    onlyFiles: opts.onlyFiles === undefined || opts.onlyFiles === null ? true : !!opts.onlyFiles,
+    dot: !!get("dot"),
+    absolute: !!get("absolute"),
+    followSymlinks: !!get("followSymlinks"),
+    throwErrorOnBrokenSymlink: !!get("throwErrorOnBrokenSymlink"),
+    onlyFiles: get("onlyFiles") === undefined || get("onlyFiles") === null ? true : !!get("onlyFiles"),
   };
   return o;
 }

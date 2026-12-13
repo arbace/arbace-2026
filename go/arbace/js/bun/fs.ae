@@ -1,4 +1,4 @@
-(in-ns 'go.arbace.js.bun) ^{:go/comments [[11 1 "// errOutside is a read of a guest path outside the mounts."] [40 1 "// within: p is dir or under it (both clean, slash-separated or the host's)."] [45 1 "// hostPath is the host's path of the guest path g, and its mount; ok false outside every mount (or a link out of it)."] [71 1 "// mountOfReal is the mount whose directory (resolved) holds the host path real: the one with the longest such directory; nil"] [72 1 "// outside every mount. A symbolic link of one mount that resolves into another is a link inside the mounts (JSS82 (a))."] [84 1 "// inMounts: the guest path is inside a mount."] [90 1 "// readFile is the guest file's bytes."] [99 1 "// isFile: the guest path is a file of the mounts (a link followed)."] [109 1 "// isDir: the guest path is a directory of the mounts."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[61 13] [61 52]]} (go/file "fs.go" :imports [
+(in-ns 'go.arbace.js.bun) ^{:go/comments [[11 1 "// errOutside is a read of a guest path outside the mounts."] [40 1 "// within: p is dir or under it (both clean, slash-separated or the host's)."] [45 1 "// hostPath is the host's path of the guest path g, and its mount; ok false outside every mount (or a link out of it)."] [71 1 "// mountOfReal is the mount whose directory (resolved) holds the host path real: the one with the longest such directory; nil"] [72 1 "// outside every mount. A symbolic link of one mount that resolves into another is a link inside the mounts (JSS82 (a))."] [84 1 "// inMounts: the guest path is inside a mount."] [90 1 "// readFile is the guest file's bytes."] [99 1 "// isFile: the guest path is a file of the mounts (a link followed)."] [109 1 "// isDir: the guest path is a directory of the mounts."] [119 1 "// maxLinks is Linux's limit of symbolic links followed while resolving one path (ELOOP past it)."] [122 1 "// evalLinks is the host path with every symbolic link resolved, as filepath.EvalSymlinks, but with Linux's limit of 40"] [123 1 "// links for the whole path: past it the error is ELOOP (an fsError), as the kernel's would be."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[61 13] [61 52]]} (go/file "fs.go" :imports [
 
 
     ^{:go/apos {1 [4 2]} :go/pos {:lparen [3 8] :rparen [9 1] :tok-pos [3 1]}} [errors "errors"]
@@ -57,10 +57,10 @@
 
     (let [^{:go/pos {:name-pos [58 2] :tok-pos [58 6]}} rel ^{:go/apos {2 [58 63]} :go/pos {:lparen [58 27] :rparen [58 66]}} (^{:go/pos {:dot [58 16] :name-pos [58 17] :x-pos [58 9]}} strings/TrimPrefix ^{:go/pos {:lparen [58 46] :rparen [58 60]}} (^{:go/pos {:dot [58 35] :name-pos [58 36] :x-pos [58 28]}} strings/TrimPrefix ^{:go/pos {:name-pos [58 47]}} g ^{:go/pos {:dot [58 54] :name-pos [58 55]}} (.-Guest ^{:go/pos {:name-pos [58 50]}} best)) "/")
         ^{:go/pos {:name-pos [59 2] :tok-pos [59 5]}} hp ^{:go/pos {:lparen [59 21] :rparen [59 56]}} (^{:go/pos {:dot [59 16] :name-pos [59 17] :x-pos [59 8]}} filepath/Join ^{:go/pos {:dot [59 26] :name-pos [59 27]}} (.-Host ^{:go/pos {:name-pos [59 22]}} best) ^{:go/pos {:lparen [59 51] :rparen [59 55]}} (^{:go/pos {:dot [59 41] :name-pos [59 42] :x-pos [59 33]}} filepath/FromSlash ^{:go/pos {:name-pos [59 52]}} rel))
-        ^{:go/pos {:tok-pos [60 12]}} (values ^{:go/pos {:name-pos [60 2]}} real ^{:go/pos {:name-pos [60 8]}} err) ^{:go/pos {:lparen [60 36] :rparen [60 39]}} (^{:go/pos {:dot [60 23] :name-pos [60 24] :x-pos [60 15]}} filepath/EvalSymlinks ^{:go/pos {:name-pos [60 37]}} hp)]
+        ^{:go/pos {:tok-pos [60 12]}} (values ^{:go/pos {:name-pos [60 2]}} real ^{:go/pos {:name-pos [60 8]}} err) ^{:go/pos {:lparen [60 24] :rparen [60 27]}} (^{:go/pos {:name-pos [60 15]}} evalLinks ^{:go/pos {:name-pos [60 25]}} hp)]
       ^{:go/pos {:for [61 2] :lbrace [61 54] :rbrace [64 2]}} (for [^{:go/pos {:name-pos [61 6] :tok-pos [61 8]}} p ^{:go/pos {:name-pos [61 11]}} hp] ^{:go/pos {:op-pos [61 26]}} (and ^{:go/apos {2 [61 22]} :go/pos {:op-pos [61 19]}} (!= ^{:go/pos {:name-pos [61 15]}} err nil) ^{:go/pos {:op-pos [61 36]}} (> ^{:go/pos {:lparen [61 32] :rparen [61 34]}} (^{:go/pos {:name-pos [61 29]}} len ^{:go/pos {:name-pos [61 33]}} p) ^{:go/pos {:lparen [61 41] :rparen [61 51]}} (^{:go/pos {:name-pos [61 38]}} len ^{:go/pos {:dot [61 46] :name-pos [61 47]}} (.-Host ^{:go/pos {:name-pos [61 42]}} best)))) _
         ^{:go/pos {:tok-pos [62 5]}} (set! ^{:go/pos {:name-pos [62 3]}} p ^{:go/pos {:lparen [62 19] :rparen [62 21]}} (^{:go/pos {:dot [62 15] :name-pos [62 16] :x-pos [62 7]}} filepath/Dir ^{:go/pos {:name-pos [62 20]}} p))
-        ^{:go/pos {:tok-pos [63 13]}} (set! (values ^{:go/pos {:name-pos [63 3]}} real ^{:go/pos {:name-pos [63 9]}} err) ^{:go/pos {:lparen [63 36] :rparen [63 38]}} (^{:go/pos {:dot [63 23] :name-pos [63 24] :x-pos [63 15]}} filepath/EvalSymlinks ^{:go/pos {:name-pos [63 37]}} p)))
+        ^{:go/pos {:tok-pos [63 13]}} (set! (values ^{:go/pos {:name-pos [63 3]}} real ^{:go/pos {:name-pos [63 9]}} err) ^{:go/pos {:lparen [63 24] :rparen [63 26]}} (^{:go/pos {:name-pos [63 15]}} evalLinks ^{:go/pos {:name-pos [63 25]}} p)))
 
       ^{:go/pos {:if [65 2] :lbrace [65 102] :rbrace [67 2]}} (when ^{:go/ops [[65 16] [65 72]] :go/pos {:op-pos [65 72]}} (and ^{:go/apos {2 [65 12]} :go/pos {:op-pos [65 9]}} (== ^{:go/pos {:name-pos [65 5]}} err nil) ^{:go/pos {:op-pos [65 19]}} (not ^{:go/pos {:lparen [65 26] :rparen [65 70]}} (^{:go/pos {:name-pos [65 20]}} within ^{:go/pos {:name-pos [65 27]}} real ^{:go/pos {:dot [65 37] :name-pos [65 38]}} (.-real ^{:go/pos {:name-pos [65 33]}} best) ^{:go/pos {:lparen [65 50] :rparen [65 69]}} (conv ^{:go/pos {:name-pos [65 44]}} string ^{:go/pos {:dot [65 59] :name-pos [65 60] :x-pos [65 51]}} filepath/Separator))) ^{:go/apos {2 [65 98]} :go/pos {:op-pos [65 95]}} (== ^{:go/pos {:dot [65 76] :lparen [65 88] :name-pos [65 77] :rparen [65 93]}} (.mountOfReal ^{:go/pos {:name-pos [65 75]}} h ^{:go/pos {:name-pos [65 89]}} real) nil))
         ^{:go/apos {1 [66 10] 2 [66 14] 3 [66 19]} :go/pos {:return [66 3]}} (return "" nil false))
@@ -114,3 +114,47 @@
 
     (let [^{:go/pos {:tok-pos [115 10]}} (values ^{:go/pos {:name-pos [115 2]}} fi ^{:go/pos {:name-pos [115 6]}} err) ^{:go/pos {:lparen [115 20] :rparen [115 23]}} (^{:go/pos {:dot [115 15] :name-pos [115 16] :x-pos [115 13]}} os/Stat ^{:go/pos {:name-pos [115 21]}} hp)]
       ^{:go/pos {:op-pos [116 20]}} (and ^{:go/apos {2 [116 16]} :go/pos {:op-pos [116 13]}} (== ^{:go/pos {:name-pos [116 9]}} err nil) ^{:go/pos {:dot [116 25] :lparen [116 31] :name-pos [116 26] :rparen [116 32]}} (.IsDir ^{:go/pos {:name-pos [116 23]}} fi)))))
+
+
+
+^{:go/apos {2 [120 18]} :go/pos {:doc [119 1] :tok-pos [120 1]}} (go/const ^{:val 40 :doc "maxLinks is Linux's limit of symbolic links followed while resolving one path (ELOOP past it).\n" :go/pos {:name-pos [120 7]}} maxLinks 40)
+
+
+
+^{:go/pos {:doc [122 1] :func [124 1] :lbrace [124 42] :rbrace [161 1]}} (go/func ^{:go/pos {:name-pos [124 6]}} evalLinks "evalLinks is the host path with every symbolic link resolved, as filepath.EvalSymlinks, but with Linux's limit of 40\nlinks for the whole path: past it the error is ELOOP (an fsError), as the kernel's would be.\n" ^{:go/pos {:closing [124 24] :opening [124 15]}} [^{:tag ^{:go/pos {:name-pos [124 18]}} string :go/pos {:name-pos [124 16]}} p] :results ^{:go/pos {:closing [124 40] :opening [124 26]}} [^{:go/pos {:name-pos [124 27]}} string ^{:go/pos {:name-pos [124 35]}} error]
+  (let ^{:go/apos {3 [126 14] 5 [127 11]}} [^{:go/pos {:name-pos [125 2] :tok-pos [125 7]}} rest ^{:go/apos {2 [125 61]} :go/pos {:lparen [125 23] :rparen [125 64]}} (^{:go/pos {:dot [125 17] :name-pos [125 18] :x-pos [125 10]}} strings/Split ^{:go/pos {:lparen [125 40] :rparen [125 58]}} (^{:go/pos {:dot [125 32] :name-pos [125 33] :x-pos [125 24]}} filepath/ToSlash ^{:go/pos {:lparen [125 55] :rparen [125 57]}} (^{:go/pos {:dot [125 49] :name-pos [125 50] :x-pos [125 41]}} filepath/Clean ^{:go/pos {:name-pos [125 56]}} p)) "/")
+      ^{:go/pos {:name-pos [126 2] :tok-pos [126 11]}} resolved "/"
+      ^{:go/pos {:name-pos [127 2] :tok-pos [127 8]}} links 0]
+    ^{:go/pos {:for [128 2] :lbrace [128 20] :rbrace [159 2]}} (while ^{:go/apos {2 [128 18]} :go/pos {:op-pos [128 16]}} (> ^{:go/pos {:lparen [128 9] :rparen [128 14]}} (^{:go/pos {:name-pos [128 6]}} len ^{:go/pos {:name-pos [128 10]}} rest) 0)
+      (let [^{:go/pos {:name-pos [129 3] :tok-pos [129 5]}} c ^{:go/apos {2 [129 13]} :go/pos {:lbrack [129 12] :rbrack [129 14]}} (aget ^{:go/pos {:name-pos [129 8]}} rest 0)]
+        ^{:go/pos {:tok-pos [130 8]}} (set! ^{:go/pos {:name-pos [130 3]}} rest ^{:go/apos {2 [130 15]} :go/pos {:lbrack [130 14] :rbrack [130 17]}} (subslice ^{:go/pos {:name-pos [130 10]}} rest 1))
+        ^{:go/pos {:if [131 3] :lbrace [131 26] :rbrace [133 3]}} (when ^{:go/pos {:op-pos [131 14]}} (or ^{:go/apos {2 [131 11]} :go/pos {:op-pos [131 8]}} (== ^{:go/pos {:name-pos [131 6]}} c "") ^{:go/apos {2 [131 22]} :go/pos {:op-pos [131 19]}} (== ^{:go/pos {:name-pos [131 17]}} c "."))
+          ^{:go/pos {:tok-pos [132 4]}} (continue))
+
+        ^{:go/pos {:if [134 3] :lbrace [134 16] :rbrace [137 3]}} (when ^{:go/apos {2 [134 11]} :go/pos {:op-pos [134 8]}} (== ^{:go/pos {:name-pos [134 6]}} c "..")
+          ^{:go/pos {:tok-pos [135 13]}} (set! ^{:go/pos {:name-pos [135 4]}} resolved ^{:go/pos {:lparen [135 27] :rparen [135 36]}} (^{:go/pos {:dot [135 23] :name-pos [135 24] :x-pos [135 15]}} filepath/Dir ^{:go/pos {:name-pos [135 28]}} resolved))
+          ^{:go/pos {:tok-pos [136 4]}} (continue))
+
+        (let [^{:go/pos {:name-pos [138 3] :tok-pos [138 8]}} next ^{:go/pos {:lparen [138 24] :rparen [138 36]}} (^{:go/pos {:dot [138 19] :name-pos [138 20] :x-pos [138 11]}} filepath/Join ^{:go/pos {:name-pos [138 25]}} resolved ^{:go/pos {:name-pos [138 35]}} c)
+            ^{:go/pos {:tok-pos [139 11]}} (values ^{:go/pos {:name-pos [139 3]}} fi ^{:go/pos {:name-pos [139 7]}} err) ^{:go/pos {:lparen [139 22] :rparen [139 27]}} (^{:go/pos {:dot [139 16] :name-pos [139 17] :x-pos [139 14]}} os/Lstat ^{:go/pos {:name-pos [139 23]}} next)]
+          ^{:go/pos {:if [140 3] :lbrace [140 17] :rbrace [142 3]}} (when ^{:go/apos {2 [140 13]} :go/pos {:op-pos [140 10]}} (!= ^{:go/pos {:name-pos [140 6]}} err nil)
+            ^{:go/apos {1 [141 11]} :go/pos {:return [141 4]}} (return "" ^{:go/pos {:name-pos [141 15]}} err))
+
+          ^{:go/pos {:if [143 3] :lbrace [143 36] :rbrace [146 3]}} (when ^{:go/apos {2 [143 34]} :go/pos {:op-pos [143 31]}} (== ^{:go/pos {:op-pos [143 15]}} (bit-and ^{:go/pos {:dot [143 8] :lparen [143 13] :name-pos [143 9] :rparen [143 14]}} (.Mode ^{:go/pos {:name-pos [143 6]}} fi) ^{:go/pos {:dot [143 18] :name-pos [143 19] :x-pos [143 16]}} os/ModeSymlink) 0)
+            ^{:go/pos {:tok-pos [144 13]}} (set! ^{:go/pos {:name-pos [144 4]}} resolved ^{:go/pos {:name-pos [144 15]}} next)
+            ^{:go/pos {:tok-pos [145 4]}} (continue))
+
+          ^{:go/pos {:tok-pos [147 8]}} (inc! ^{:go/pos {:name-pos [147 3]}} links)
+          ^{:go/pos {:if [148 3] :lbrace [148 23] :rbrace [150 3]}} (when ^{:go/pos {:op-pos [148 12]}} (> ^{:go/pos {:name-pos [148 6]}} links ^{:go/pos {:name-pos [148 14]}} maxLinks)
+            ^{:go/apos {1 [149 11]} :go/pos {:return [149 4]}} (return "" ^{:go/pos {:op-pos [149 15]}} (addr ^{:go/acolon {2 [149 28]} :go/apos {2 [149 24] 3 [149 30]} :go/pos {:lbrace [149 23] :rbrace [149 37]}} (lit ^{:go/pos {:name-pos [149 16]}} fsError :code "ELOOP"))))
+
+          (let [^{:go/pos {:tok-pos [151 15]}} (values ^{:go/pos {:name-pos [151 3]}} target ^:assign ^{:go/pos {:name-pos [151 11]}} err) ^{:go/pos {:lparen [151 29] :rparen [151 34]}} (^{:go/pos {:dot [151 20] :name-pos [151 21] :x-pos [151 18]}} os/Readlink ^{:go/pos {:name-pos [151 30]}} next)]
+            ^{:go/pos {:if [152 3] :lbrace [152 17] :rbrace [154 3]}} (when ^{:go/apos {2 [152 13]} :go/pos {:op-pos [152 10]}} (!= ^{:go/pos {:name-pos [152 6]}} err nil)
+              ^{:go/apos {1 [153 11]} :go/pos {:return [153 4]}} (return "" ^{:go/pos {:name-pos [153 15]}} err))
+
+            ^{:go/pos {:if [155 3] :lbrace [155 37] :rbrace [157 3]}} (when ^{:go/apos {2 [155 32]} :go/pos {:lparen [155 23] :rparen [155 35]}} (^{:go/pos {:dot [155 13] :name-pos [155 14] :x-pos [155 6]}} strings/HasPrefix ^{:go/pos {:name-pos [155 24]}} target "/")
+              ^{:go/apos {2 [156 15]} :go/pos {:tok-pos [156 13]}} (set! ^{:go/pos {:name-pos [156 4]}} resolved "/"))
+
+            ^{:go/pos {:tok-pos [158 8]}} (set! ^{:go/pos {:name-pos [158 3]}} rest ^{:go/pos {:ellipsis [158 67] :lparen [158 16] :rparen [158 70]}} (^{:go/pos {:name-pos [158 10]}} append ^{:go/apos {2 [158 57]} :go/pos {:lparen [158 30] :rparen [158 60]}} (^{:go/pos {:dot [158 24] :name-pos [158 25] :x-pos [158 17]}} strings/Split ^{:go/pos {:lparen [158 47] :rparen [158 54]}} (^{:go/pos {:dot [158 39] :name-pos [158 40] :x-pos [158 31]}} filepath/ToSlash ^{:go/pos {:name-pos [158 48]}} target) "/") (spread ^{:go/pos {:name-pos [158 63]}} rest)))))))
+
+    ^{:go/apos {2 [160 19]} :go/pos {:return [160 2]}} (return ^{:go/pos {:name-pos [160 9]}} resolved nil)))

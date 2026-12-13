@@ -1,5 +1,5 @@
 // The sandbox (doc/js/SPEC.md §17.2's JS10.1): files only through the run's mounts; a specifier whose path leaves them is
-// refused with ERR_ACCESS_DENIED, whatever spells it.
+// not found (the sandbox is absent outside its mounts, JSS82 (a): ERR_MODULE_NOT_FOUND, MODULE_NOT_FOUND for require), whatever spells it.
 import inside from "./sub/inside.js";
 console.log("inside: " + inside);
 for (const spec of ["../outside.js", "/outside.js", "/app/../outside.js", "file:///outside.js", "/etc/hostname", "./sub/../../outside.js"]) {

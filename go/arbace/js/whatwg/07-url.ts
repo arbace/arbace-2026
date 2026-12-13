@@ -355,8 +355,16 @@ function validAceLabel(label: string): boolean {
   return true;
 }
 
+// the conversion's buffer is half of Bun's synthetic allocation limit in code units (bun:internal-for-testing's
+// setSyntheticAllocationLimitForTesting; none set: no host is too long)
+function idnaBufferTooSmall(d: string): boolean {
+  const v = (host.global as any)[$Symbol.for("arbace.syntheticAllocationLimit")];
+  return typeof v === "number" && d.length > v / 2 && (/[^\x00-\x7f]/.test(d) || /(^|\.)xn--/i.test(d));
+}
+
 function domainToASCII(domain: string): string | null {
   let d = domain;
+  if (idnaBufferTooSmall(d)) return null;
   if (/[^\x00-\x7f]/.test(d)) {
     d = d.normalize("NFKC").toLowerCase().replace(idnaIgnored, "").replace(/[\u3002\uff0e\uff61]/g, ".");
     if (idnaDisallowed.test(d)) return null;
@@ -911,6 +919,7 @@ class URLSearchParams {
     paramsUpdate(p);
   }
   delete(name: any, value: any = undefined) {
+    if (arguments.length < 1) throw new $TypeError("Failed to execute 'delete' on 'URLSearchParams': 1 argument required, but only 0 present.");
     const p = paramsOf(this);
     const n = toUSVString(name);
     if (value !== undefined) {
@@ -922,15 +931,18 @@ class URLSearchParams {
     paramsUpdate(p);
   }
   get(name: any) {
+    if (arguments.length < 1) throw new $TypeError("Failed to execute 'get' on 'URLSearchParams': 1 argument required, but only 0 present.");
     const n = toUSVString(name);
     const e = paramsOf(this).list.find(([a]: [string, string]) => a === n);
     return e ? e[1] : null;
   }
   getAll(name: any) {
+    if (arguments.length < 1) throw new $TypeError("Failed to execute 'getAll' on 'URLSearchParams': 1 argument required, but only 0 present.");
     const n = toUSVString(name);
     return paramsOf(this).list.filter(([a]: [string, string]) => a === n).map(([, b]: [string, string]) => b);
   }
   has(name: any, value: any = undefined) {
+    if (arguments.length < 1) throw new $TypeError("Failed to execute 'has' on 'URLSearchParams': 1 argument required, but only 0 present.");
     const n = toUSVString(name);
     const v = value === undefined ? undefined : toUSVString(value);
     return paramsOf(this).list.some(([a, b]: [string, string]) => a === n && (v === undefined || b === v));
