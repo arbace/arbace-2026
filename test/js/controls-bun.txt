@@ -525,3 +525,7 @@ _check/serve-d2-self own/bun-serve-d2 self
 _control/stackpos-derived-as-builtin own/bun-stackpos replace app/main.js class%20Implicit%20extends%20Error%20{} const%20Implicit%20=%20Error;
 _control/stackpos-ts-call own/bun-stackpos replace app/pos.ts return%20new%20Error("in%20typescript") return%20Error("in%20typescript")
 _check/stackpos-self own/bun-stackpos self
+_control/test-concurrent-groups-not-across-describes	replace-text	concurrent.test.ts	test.concurrent("b", async	test("b", async	concurrent.test.ts > concurrent tests of describes beside each other run as one group > all three started before any ended
+_check/test-concurrent-groups-self	self	concurrent.test.ts > concurrent tests of describes beside each other run as one group > all three started before any ended
+_control/own-test-colors-plain own/bun-test-colors replace app/main.ts {%20FORCE_COLOR:%20"1"%20} {%20FORCE_COLOR:%20"0"%20}
+_check/own-test-colors-self own/bun-test-colors self
