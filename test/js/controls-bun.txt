@@ -416,3 +416,21 @@ _check/upload-self own/bun-serve-upload self
 _control/decode-cursor-by-one own/bun-headers-serve layer-replace internal/for-testing.ts i%20+=%203; i%20+=%201;
 _control/empty-json-parsed own/bun-headers-serve layer-replace bun/io.ts if%20(s%20===%20"")%20throw if%20(s%20===%20"\0")%20throw
 _check/headers-serve-self own/bun-headers-serve self
+# JS11.4s (Bun's Blob and its streams' leftovers, test/js/own/bun-blob-js114s): blob-parts-set, a Blob's parts set on its list
+# (the WHATWG layer's fault blob-parts-set: Array.prototype's accessor without a setter refuses the second part); blob-text-utf8-only,
+# Blob.text() blind to a UTF-16LE byte order mark (fault blob-text-utf8-only); blob-clone-plain, the Blob seam's clone a plain object
+# (fault blob-clone-plain: structuredClone's Blobs lose their bytes and names); blob-import-as-js, the blob: module's Blob typed
+# text/plain (its TypeScript compiled as JavaScript: a syntax error); direct-keeps-source, a terminal direct stream keeping its
+# source (fault direct-keeps-source: every source stays alive). Each must fail.
+_control/blob-parts-set own/bun-blob-js114s fault blob-parts-set
+_control/blob-text-utf8-only own/bun-blob-js114s fault blob-text-utf8-only
+_control/blob-clone-plain own/bun-blob-js114s fault blob-clone-plain
+_control/blob-import-as-js own/bun-blob-js114s replace app/main.ts {%20type:%20"application/typescript"%20} {%20type:%20"text/plain"%20}
+_control/direct-keeps-source own/bun-blob-js114s fault direct-keeps-source
+# JS11.4s, two rows more (the same sample): controller-closed-standard, a closed default controller's close() and
+# enqueue() refusing in the standard's words (the WHATWG layer's fault controller-closed-standard; Bun's "Invalid state: Controller
+# is already closed", ERR_INVALID_STATE, gone); blob-url-scan, revokeObjectURL converting every string to look it up (the host's
+# fault blob-url-scan: 400 revocations of a 16M-unit string take seconds, not microseconds). Each must fail.
+_control/controller-closed-standard own/bun-blob-js114s fault controller-closed-standard
+_control/blob-url-scan own/bun-blob-js114s fault blob-url-scan
+_check/blob-js114s-self own/bun-blob-js114s self
