@@ -94,7 +94,19 @@
         "js/bun/util/bun-stdin-slice.test.ts > Bun.stdin.slice(0, N) over a pipe that stays open leaves the bytes after the window in the pipe > HTMLRewriter.transform(new Response(slice)) > an empty window ends without waiting for any input"
         "js/bun/util/bun-isMainThread.test.js > Bun.isMainThread"
         "js/bun/util/BunObject.test.ts > a lazy property whose builtin fails to load throws from the read"
-        "js/bun/util/error-code-mirror.test.ts > Rust-thrown error codes round-trip through Bun__createErrorWithCode"]}
+        "js/bun/util/error-code-mirror.test.ts > Rust-thrown error codes round-trip through Bun__createErrorWithCode"
+        "js/bun/http/serve-protocols.test.ts > Bun.serve over http/3 > 16 concurrent GETs"
+        "js/bun/http/serve-protocols.test.ts > Bun.serve over http/3 > POST echo 1 bytes"
+        "js/bun/http/serve-protocols.test.ts > Bun.serve over http/3 > POST echo 100 bytes"
+        "js/bun/http/serve-protocols.test.ts > Bun.serve over http/3 > POST echo 10000 bytes"
+        "js/bun/http/serve-protocols.test.ts > Bun.serve over http/3 > POST echo 1000000 bytes"
+        "js/bun/http/serve-protocols.test.ts > Bun.serve over http/3 > ReadableStream response body"
+        "js/bun/http/serve-protocols.test.ts > Bun.serve over http/3 > hello world"
+        "js/bun/http/serve-protocols.test.ts > Bun.serve over http/3 > large response checksum (512 KB)"
+        "js/bun/http/serve-protocols.test.ts > Bun.serve over http/3 > request headers reach handler"
+        "js/bun/http/serve-protocols.test.ts > Bun.serve over http/3 > status codes round-trip"
+        "js/bun/http/bun-server.test.ts > HEAD for a Response with an S3-backed Blob body doesn't wait for S3"
+        "js/bun/http/bun-server.test.ts > HEAD request for new Response(s3file) follows the redirect to the object and the server keeps serving"]}
  {:id :failing-passes :scope :check-bun :kind :na
   :title "a test.failing whose body passes on Arbace (JSS80 (a))"
   :why "bun:test reports a test marked .failing whose body passes as a failure; the mark records a bug in Bun, not the specification. Each row listed (:programs, which restrict :match to them: a listed row that fails for another reason stays pending); the samples hold the mark's semantics, modifiers.test.ts > failing that fails passes (a throwing body passes) and _control/test-failing-that-passes (a passing body must not count as a pass)"
@@ -511,7 +523,8 @@
               "js/bun/util/open-in-editor-gc.test.ts > Bun.openInEditor does not break GC signal handling"
               "js/bun/util/open-in-editor-gc.test.ts > Bun.openInEditor finds the editor's binary on PATH"
               "js/bun/util/open-in-editor-gc.test.ts > Bun.openInEditor survives re-entrant calls from option getters"
-              "js/bun/util/open-in-editor-gc.test.ts > signal handlers installed before a burst of Bun.openInEditor calls still work"]
+              "js/bun/util/open-in-editor-gc.test.ts > signal handlers installed before a burst of Bun.openInEditor calls still work"
+              "js/bun/http/serve-listen.test.ts > server.address / server.port do not panic when getsockname() fails"]
   :reasons {"js/bun/glob/stress.test.ts > Glob.match stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/bun/glob/stress.test.ts > Glob.scan stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/bun/resolve/resolve.test.ts > spawn test file" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
@@ -589,7 +602,9 @@
             "js/bun/util/open-in-editor-gc.test.ts > Bun.openInEditor survives re-entrant calls from option getters"
             "JSS83: spawns editor binaries on PATH (C2)"
             "js/bun/util/open-in-editor-gc.test.ts > signal handlers installed before a burst of Bun.openInEditor calls still work"
-            "JSS83: spawns editor binaries on PATH (C2)"}
+            "JSS83: spawns editor binaries on PATH (C2)"
+            "js/bun/http/serve-listen.test.ts > server.address / server.port do not panic when getsockname() fails"
+            "JSS83 (a): the row reads /proc/self/fd (D2)"}
   :match [#"/proc/"
           #"posix_spawn '/(bin/sh)?'"
           #"EROFS: read-only file system"
@@ -605,7 +620,8 @@
           #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"10 \| const dir = process\.argv\[2\];"
           #"^SQLiteError: unable to open database file \(SQLITE_CANTOPEN\)$"
           #"^expect\(received\)\.toBeString\(\) \| Expected: type of \"string\" \| Received: null$"
-          #"^expect\(received\)\.toBeDefined\(\) \| Received: undefined$"]}
+          #"^expect\(received\)\.toBeDefined\(\) \| Received: undefined$"
+          #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"1 \| \| 2 \|     import \{ readdirSync, readlinkSync, closeSync \} from \"node:fs\";"]}
  {:id :bun-bug :scope :check-bun :kind :na
   :title "a test whose expectation is Bun's own bug, against Node's or the specification's behaviour"
   :why "each row listed with its evidence (:reasons): what Node or ECMA-262 gives, which Arbace gives; :programs restrict :match to the listed rows"
@@ -709,7 +725,8 @@
               "js/bun/util/v8-heap-snapshot.test.ts > v8.writeHeapSnapshot()"
               "js/bun/util/v8-heap-snapshot.test.ts > v8.writeHeapSnapshot() with path"
               "js/bun/util/BunObject.test.ts > hasNonReifiedStatic"
-              "js/bun/util/sleepSync.test.ts > sleepSync lets mimalloc release this thread's free memory"]
+              "js/bun/util/sleepSync.test.ts > sleepSync lets mimalloc release this thread's free memory"
+              "js/bun/http/bun-server.test.ts > handler GC tracing (heapStats wrapper-count) > handlers wrapped via AsyncLocalStorage survive Bun.serve init under collectContinuously"]
   :reasons {"js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 16-bit to 8-bit" "asserts isStringOneByteRepresentation() (bun:internal-for-testing) after .replace: JavaScriptCore's 8-bit or 16-bit string storage, which no specification defines (JSS84 (a), named there)"
             "js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 8-bit to 16-bit" "asserts isStringOneByteRepresentation() (bun:internal-for-testing) after .replace: JavaScriptCore's 8-bit or 16-bit string storage, which no specification defines (JSS84 (a), named there)"
             "js/node/timers/node-timers.test.ts > _idleStart > reschedules the timer when written (Next.js pattern)" "collateral of \"clear > accepts UTF-16 strings\" (in :parked: bun:jsc's jscDescribe): that test throws at jscDescribe before its clearTimeout, so its 1 ms timer fires \"timeout not cleared\" inside this test (JSS84 (a))"
@@ -787,7 +804,9 @@
             "js/bun/util/BunObject.test.ts > hasNonReifiedStatic"
             "JSS84: JSC reified-static internals (C2)"
             "js/bun/util/sleepSync.test.ts > sleepSync lets mimalloc release this thread's free memory"
-            "JSS84: heapStats().mimalloc purge_calls (C2)"}
+            "JSS84: heapStats().mimalloc purge_calls (C2)"
+            "js/bun/http/bun-server.test.ts > handler GC tracing (heapStats wrapper-count) > handlers wrapped via AsyncLocalStorage survive Bun.serve init under collectContinuously"
+            "JSS84 (a): collectContinuously reads JSC heapStats (D2)"}
   :match [#""]}
  {:id :alloc-2gib :scope :check-bun :kind :budget
   :title "a test that allocates 2 GiB or more, beyond the sandbox's 4 GiB cap and jsi's 2^28-byte ArrayBuffer bound"
@@ -947,7 +966,9 @@
          "js/node/zlib/zlib-reset-race.test.ts > brotli: reset() while an async write is in flight does not use-after-free"
          "js/node/zlib/zlib-reset-race.test.ts > zstd: reset() while an async write is in flight does not use-after-free"
          "js/bun/sqlite/sqlite.test.js > fileControl without storage from the caller > frees the string that SQLite writes to the storage of bun"
-         "js/bun/util/sliceAnsi.test.ts > Bun.sliceAnsi > throws a RangeError when the result exceeds the string length limit"]}
+         "js/bun/util/sliceAnsi.test.ts > Bun.sliceAnsi > throws a RangeError when the result exceeds the string length limit"
+         "js/bun/http/leaks-test.test.ts > server.fetch(string) doesn't leak the URL buffer"
+         "js/bun/http/bun-server.test.ts > Server > should not crash with big formData"]}
 
  {:id :pending-js11.4 :scope :check-bun :kind :pending
   :title "JS11.4: every other gap a test reaches in the layer, the driver or the engine"
