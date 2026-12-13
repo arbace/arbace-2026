@@ -28,7 +28,8 @@ export function isIPv6(s: any): boolean {
   let t = s;
   const pct = t.indexOf("%");
   if (pct >= 0) {
-    if (pct === t.length - 1) return false;
+    // Node's zone id: one or more of letters, digits, "-", "." and ":"
+    if (!/^[0-9a-zA-Z.:-]+$/.test(t.slice(pct + 1))) return false;
     t = t.slice(0, pct);
   }
   if (t.length < 2) return false;

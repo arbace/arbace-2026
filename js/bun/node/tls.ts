@@ -119,8 +119,20 @@ export function createSecureContext(options?: any): any {
   if (typeof o !== "object") throw argType("options", "of type object", o);
   const ctx = new (SecureContext as any)(o);
   ctx._serverIds.set(null, nt.serverContext(o, undefined));
-  nt.clientContext(o, true);
+  nt.clientContext(sniOptions(o), true);
   return ctx;
+}
+
+// sniName: SNI is a C string, so as in Node.js it ends at a NUL (the native configuration refuses a NUL in its server name);
+// checkServerIdentity still gets the whole servername
+function sniName(n: any): any {
+  if (typeof n !== "string") return n;
+  const i = n.indexOf("\0");
+  return i < 0 ? n : n.slice(0, i);
+}
+
+function sniOptions(o: any): any {
+  return sniName(o.servername) === o.servername ? o : { ...o, servername: sniName(o.servername) };
 }
 
 function rejectDefault(o: any): boolean {
@@ -130,8 +142,8 @@ function rejectDefault(o: any): boolean {
 }
 
 function clientOptions(o: any): any {
-  if (o.secureContext && o.secureContext._opts) return { ...o.secureContext._opts, ...o };
-  return o;
+  if (o.secureContext && o.secureContext._opts) return sniOptions({ ...o.secureContext._opts, ...o });
+  return sniOptions(o);
 }
 
 // ---- checkServerIdentity -----------------------------------------------------------------------------------------------
@@ -158,45 +170,155 @@ function splitAltNames(s: string): string[] {
   return out.filter(x => x !== "");
 }
 
-function asciiHost(h: string): string {
-  // UTS #46's mapping first: compatibility forms (NFKC: U+FF0F is "/", U+FF46 "f") and its three full stops
-  h = h.normalize("NFKC").replace(/[。．｡]/g, ".");
-  if (/[/\\?#@%:\s]/.test(h)) return "";
-  try {
-    const u = new URL("http://" + h + "/");
-    const a = u.hostname;
-    return u.pathname === "/" && !u.search && !u.hash && /^[a-z0-9._-]*$/.test(a) ? a : "";
-  } catch {
-    return "";
-  }
+// idnaToASCII is a host's UTS #46 ASCII form as WHATWG's domain to ASCII maps it, without a URL host parse (CVE-2026-48618:
+// U+3002 is a full stop there; "/" is not a host's end): NFKC, lowercase, the ignored code points removed, the three full
+// stops made ".", each label with a non-ASCII code point its Punycode A-label; "" for a disallowed code point
+const idnaIgnored = /[\u00ad\u034f\u180b-\u180f\u200b\u2060\ufe00-\ufe0f\ufeff]/g;
+const idnaDisallowed = /[\u0080-\u009f\u200c\u200d\u2028\u2029\ufdd0-\ufdef\ufff9-\uffff\ud800-\udfff]/;
+
+function idnaToASCII(h: string): string {
+  const m = h.normalize("NFKC").toLowerCase().replace(idnaIgnored, "").replace(/[。．｡]/g, ".");
+  if (idnaDisallowed.test(m)) return "";
+  for (const c of m) if ((c.codePointAt(0)! & 0xfffe) === 0xfffe) return "";
+  return m.split(".").map(l => (/[^\x00-\x7f]/.test(l) ? "xn--" + punycode(l) : l)).join(".");
 }
 
-function canonicalIP(a: string): string {
-  if (!a.includes(":")) return a;
-  try {
-    return new URL("http://[" + a + "]/").hostname.slice(1, -1);
-  } catch {
-    return a;
+// punycode is RFC 3492's encoding of a label's code points.
+function punycode(label: string): string {
+  const base = 36, tMin = 1, tMax = 26, skew = 38, damp = 700;
+  const cps = Array.from(label, c => c.codePointAt(0)!);
+  let out = cps.filter(c => c < 0x80).map(c => String.fromCharCode(c)).join("");
+  const b = out.length;
+  let h = b;
+  if (b > 0) out += "-";
+  const digit = (d: number) => String.fromCharCode(d < 26 ? 97 + d : 22 + d);
+  const adapt = (delta: number, num: number, first: boolean) => {
+    delta = first ? Math.floor(delta / damp) : delta >> 1;
+    delta += Math.floor(delta / num);
+    let k = 0;
+    for (; delta > ((base - tMin) * tMax) >> 1; k += base) delta = Math.floor(delta / (base - tMin));
+    return k + Math.floor(((base - tMin + 1) * delta) / (delta + skew));
+  };
+  let n = 0x80, delta = 0, bias = 72;
+  while (h < cps.length) {
+    let m = Infinity;
+    for (const c of cps) if (c >= n && c < m) m = c;
+    delta += (m - n) * (h + 1);
+    n = m;
+    for (const c of cps) {
+      if (c < n) delta++;
+      if (c === n) {
+        let q = delta;
+        for (let k = base; ; k += base) {
+          const t = k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias;
+          if (q < t) break;
+          out += digit(t + ((q - t) % (base - t)));
+          q = Math.floor((q - t) / (base - t));
+        }
+        out += digit(q);
+        bias = adapt(delta, h + 1, h === b);
+        delta = 0;
+        h++;
+      }
+    }
+    delta++;
+    n++;
   }
+  return out;
 }
 
-// labelMatch: a host's labels against a pattern (RFC 6125 6.4.3: a wildcard, alone or with a prefix and suffix, in the
-// leftmost label only, never in an IDNA label, the pattern keeping at least two labels after it)
-function labelMatch(hostParts: string[], pattern: string, wildcards: boolean): boolean {
+// canonicalizeIP is Node's: the canonical text (inet_ntop's) of the address libuv's uv_inet_pton reads in a text, which
+// ends at a NUL (a C string), an IPv6 address's zone id dropped; undefined for any other text (127.1, 0x7f000001, 01.2.3.4,
+// 1.2.3.4/32: no shorthand)
+function canonicalizeIP(a: string): string | undefined {
+  const nul = a.indexOf("\0");
+  if (nul >= 0) a = a.slice(0, nul);
+  if (!a.includes(":")) return net.isIPv4(a) ? a : undefined;
+  const pct = a.indexOf("%");
+  if (pct >= 0) a = a.slice(0, pct);
+  const w = ipv6Words(a);
+  return w && ntop6(w);
+}
+
+function ipv6Words(a: string): number[] | undefined {
+  const words: number[] = [];
+  const dbl = a.indexOf("::");
+  if (dbl >= 0 && a.indexOf("::", dbl + 1) >= 0) return undefined;
+  const side = (t: string, last: boolean): number[] | undefined => {
+    if (t === "") return [];
+    const out: number[] = [];
+    const gs = t.split(":");
+    for (let i = 0; i < gs.length; i++) {
+      const g = gs[i];
+      if (last && i === gs.length - 1 && g.includes(".")) {
+        if (!net.isIPv4(g)) return undefined;
+        const o = g.split(".").map(Number);
+        out.push((o[0] << 8) | o[1], (o[2] << 8) | o[3]);
+      } else if (/^[0-9a-fA-F]{1,4}$/.test(g)) out.push(parseInt(g, 16));
+      else return undefined;
+    }
+    return out;
+  };
+  if (dbl < 0) {
+    const all = side(a, true);
+    return all && all.length === 8 ? all : undefined;
+  }
+  const head = side(a.slice(0, dbl), false), tail = side(a.slice(dbl + 2), true);
+  if (!head || !tail || head.length + tail.length > 7) return undefined;
+  words.push(...head, ...new Array(8 - head.length - tail.length).fill(0), ...tail);
+  return words;
+}
+
+function ntop6(w: number[]): string {
+  let best = -1, bestLen = 0;
+  for (let i = 0; i < 8; ) {
+    if (w[i] !== 0) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < 8 && w[j] === 0) j++;
+    if (j - i > bestLen) (best = i), (bestLen = j - i);
+    i = j;
+  }
+  if (bestLen < 2) best = -1;
+  let out = "";
+  for (let i = 0; i < 8; i++) {
+    if (best >= 0 && i >= best && i < best + bestLen) {
+      if (i === best) out += ":";
+      continue;
+    }
+    if (i !== 0) out += ":";
+    if (i === 6 && best === 0 && (bestLen === 6 || (bestLen === 5 && w[5] === 0xffff))) {
+      out += (w[6] >> 8) + "." + (w[6] & 255) + "." + (w[7] >> 8) + "." + (w[7] & 255);
+      break;
+    }
+    out += w[i].toString(16);
+  }
+  if (best >= 0 && best + bestLen === 8) out += ":";
+  return out;
+}
+
+// splitHost and check are Node's lib/tls.js matching of a host's labels (ASCII, case folded, no trailing dot) against a
+// certificate's name: the same number of labels, the pattern's labels non-empty and of U+0021..U+007F, the labels after the
+// first equal, the first equal or, for a pattern of three labels or more whose first label has one "*" and no "xn--", the
+// prefix and suffix around the "*" covering the host's label; as in Bun, "*" never covers an empty label
+const unfqdn = (h: string) => h.replace(/\.$/, "");
+const splitHost = (h: string) => unfqdn(h).replace(/[A-Z]+/g, c => c.toLowerCase()).split(".");
+
+function check(hostParts: string[], pattern: string, wildcards: boolean): boolean {
   if (!pattern) return false;
-  const parts = pattern.toLowerCase().replace(/\.$/, "").split(".");
-  if (parts.length !== hostParts.length) return false;
-  if (parts.includes("")) return false;
-  for (let i = parts.length - 1; i > 0; i--) if (parts[i] !== hostParts[i]) return false;
-  const first = parts[0], host0 = hostParts[0];
-  if (first === host0) return true;
-  if (!wildcards || parts.length < 3 || first.startsWith("xn--")) return false;
-  const star = first.indexOf("*");
-  if (star < 0 || first.indexOf("*", star + 1) >= 0) return false;
-  const pre = first.slice(0, star), post = first.slice(star + 1);
-  if (host0.length < pre.length + post.length) return false;
-  if (first === "*" && host0 === "") return false;
-  return host0.startsWith(pre) && host0.endsWith(post);
+  const patternParts = splitHost(pattern);
+  if (hostParts.length !== patternParts.length) return false;
+  if (patternParts.includes("")) return false;
+  if (patternParts.some(p => /[^!-\u007F]/u.test(p))) return false;
+  for (let i = hostParts.length - 1; i > 0; i--) if (hostParts[i] !== patternParts[i]) return false;
+  const hostSub = hostParts[0], patSub = patternParts[0];
+  const subParts = patSub.split("*");
+  if (subParts.length === 1 || patSub.includes("xn--")) return hostSub === patSub;
+  if (!wildcards || subParts.length > 2 || patternParts.length <= 2 || hostSub === "") return false;
+  const [prefix, suffix] = subParts;
+  return prefix.length + suffix.length <= hostSub.length && hostSub.startsWith(prefix) && hostSub.endsWith(suffix);
 }
 
 export function checkServerIdentity(hostname: any, cert: any): any {
@@ -204,32 +326,34 @@ export function checkServerIdentity(hostname: any, cert: any): any {
   const subject = cert.subject;
   const altNames = cert.subjectaltname;
   const dns: string[] = [];
-  const ips: string[] = [];
-  const host = String(hostname);
+  const ips: (string | undefined)[] = [];
+  let host = String(hostname);
+  // a non-ASCII host is matched on its UTS #46 ASCII form (no URL host parse)
+  const ascii = unfqdn(/[^\u0000-\u007f]/.test(host) ? idnaToASCII(host) : host);
+  host = unfqdn(host);
   if (altNames) {
     for (const n of splitAltNames(String(altNames))) {
       if (n.startsWith("DNS:")) dns.push(n.slice(4));
-      else if (n.startsWith("IP Address:")) ips.push(canonicalIP(n.slice(11)));
+      else if (n.startsWith("IP Address:")) ips.push(canonicalizeIP(n.slice(11)));
     }
   }
   let valid = false;
   let reason = "Unknown reason";
-  const bare = host.replace(/\.$/, "");
-  // a name outside LDH bytes is matched on its UTS #46 ASCII form, as a resolver that applies IDNA looks it up (U+3002 is a
-  // full stop there); a name with a URL delimiter, or one whose mapping fails, matches nothing
-  const matchName = /^[\x21-\x7e]*$/.test(bare) && !/[/\\?#@%]/.test(bare) ? bare : asciiHost(bare);
-  if (net.isIP(bare)) {
-    valid = ips.includes(canonicalIP(bare));
-    if (!valid) reason = "IP: " + bare + " is not in the cert's list: " + ips.join(", ");
+  // a host is an IP address only as typed
+  if (net.isIP(host)) {
+    const ip = canonicalizeIP(host);
+    valid = ip !== undefined && ips.includes(ip);
+    if (!valid) reason = "IP: " + host + " is not in the cert's list: " + ips.join(", ");
   } else if (dns.length > 0 || subject?.CN) {
-    const hostParts = matchName.toLowerCase().replace(/\.$/, "").split(".");
+    // beyond Node, as Bun: a host with a byte no hostname has matches nothing ("*" would cover "localhost/")
+    const hostParts = /^[A-Za-z0-9._-]*$/.test(ascii) ? splitHost(ascii) : [];
     if (dns.length > 0) {
-      valid = dns.some(d => labelMatch(hostParts, d, true));
-      if (!valid) reason = "Host: " + bare + ". is not in the cert's altnames: " + altNames;
+      valid = dns.some(d => check(hostParts, d, true));
+      if (!valid) reason = "Host: " + host + ". is not in the cert's altnames: " + altNames;
     } else {
       const cn = subject.CN;
-      valid = Array.isArray(cn) ? cn.some((c: string) => labelMatch(hostParts, c, true)) : labelMatch(hostParts, cn, true);
-      if (!valid) reason = "Host: " + bare + ". is not cert's CN: " + cn;
+      valid = Array.isArray(cn) ? cn.some((c: string) => check(hostParts, c, true)) : check(hostParts, cn, true);
+      if (!valid) reason = "Host: " + host + ". is not cert's CN: " + cn;
     }
   } else {
     reason = "Cert does not contain a DNS name";
@@ -237,7 +361,7 @@ export function checkServerIdentity(hostname: any, cert: any): any {
   if (valid) return undefined;
   const err: any = nodeError(Error, "ERR_TLS_CERT_ALTNAME_INVALID", "Hostname/IP does not match certificate's altnames: " + reason);
   err.reason = reason;
-  err.host = bare;
+  err.host = host;
   err.cert = cert;
   return err;
 }
@@ -262,7 +386,7 @@ export function TLSSocket(this: any, socket?: any, options?: any): any {
   if (socket && typeof socket === "object" && typeof socket.on === "function") {
     const ctx = this._isServer ? serverCtxFor(o) : nt.clientContext(clientOptions(o), rejectDefault(o));
     if (!this._isServer) this._reject = rejectDefault(o);
-    wrapParent(this, socket, ctx, o.servername ?? "", alpnList(o.ALPNProtocols));
+    wrapParent(this, socket, ctx, sniName(o.servername) ?? "", alpnList(o.ALPNProtocols));
   }
 }
 Object.setPrototypeOf(TLSSocket.prototype, net.Socket.prototype);
@@ -492,7 +616,7 @@ export function connect(...args: any[]): any {
   }
   const reject = rejectDefault(o);
   const host = o.host ?? o.hostname ?? "localhost";
-  const servername = o.servername ?? (net.isIP(host) ? "" : host);
+  const servername = sniName(o.servername) ?? (net.isIP(host) ? "" : host);
   const co = clientOptions(o);
   const ctx = nt.clientContext(co, reject);
   const sock = new (TLSSocket as any)(null, { ...o, isServer: false });
