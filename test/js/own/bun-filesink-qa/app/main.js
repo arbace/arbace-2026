@@ -4,7 +4,7 @@
 // ENOSPC, a read zeros. FileSink as Bun's tests state it: the bytes held until flush(), the high water mark, the end of the tick
 // or the process's exit (after the "exit" listeners); end() and close() detach the sink; start() re-points it, its options
 // checked; the class not constructible; fileSinkInternals.liveCount; a socket's sink and stream (createSocketPair); a child's stdin
-// pipe's backpressure. Bun.write into a sliced destination.
+// pipe's backpressure. Bun.write into a sliced destination, and a body streamed into a file.
 const fs = require("fs");
 const { fileSinkInternals } = require("bun:internal-for-testing");
 const code = f => {
@@ -94,6 +94,25 @@ Bun.write(Bun.file(rfd).slice(2, 5), "SSSSSSSS").then(async n => {
   console.log("stdin backed up:", queued instanceof Promise, "a later write joins it:", child.stdin.write("!") === queued);
   child.stdin.end();
   console.log("stdin settled:", await queued, "child read:", (await child.stdout.text()).trim(), "exit:", await child.exited);
+  // Bun.write streams a body into the file as it arrives: a write the file refuses (/dev/full) cancels the body (an async
+  // iterable closed by its return()) and is the rejection; a direct stream's controller is the file's sink, closed once pull()
+  // returns
+  const calls = [];
+  const iter = {
+    [Symbol.asyncIterator]() { return this; },
+    next: async () => ({ done: false, value: "chunk\n" }),
+    return: async () => (calls.push("return"), { done: true, value: undefined }),
+  };
+  console.log("full body:", await Bun.write("/dev/full", new Response(iter)).then(() => "resolved", e => e.code));
+  for (let i = 0; i < 5 && !calls.length; i++) await new Promise(res => setImmediate(res));
+  console.log("iterator closed by:", calls.join(","));
+  let ctl;
+  const direct = new ReadableStream({ type: "direct", async pull(c) { ctl = c; c.write("first "); await c.flush(); c.write("second"); } });
+  console.log("direct:", await Bun.write("/tmp/qa/direct.txt", new Response(direct)), fs.readFileSync("/tmp/qa/direct.txt", "utf8"));
+  console.log("late:", code(() => ctl.write("x")), "|", code(() => ctl.flush()), "|", String(ctl.end()));
+  const used = new Response("used");
+  await used.text();
+  console.log("used body:", await Bun.write("/tmp/qa/used.txt", used).then(() => "resolved", e => e.code));
   // held bytes reach their file at the exit, after the "exit" listeners, a listener's write too
   const out = Bun.stdout.writer();
   process.on("exit", () => out.write("from the exit listener\n"));

@@ -727,8 +727,11 @@ _check/f1-self own/bun-fetch-framing self
 _control/filesink-qa-no-proc own/bun-filesink-qa fault no-proc-fd
 _control/filesink-qa-environ-seen own/bun-filesink-qa replace app/main.js "/proc/self/environ", "/proc/self/fd",
 _control/filesink-qa-no-exit-flush own/bun-filesink-qa layer-replace bun/io.ts io.atExit(()%20=>%20{ ((f:%20any)%20=>%20f)(()%20=>%20{
-# filesink-qa-socket-eagain-thrown: the socket sink's EAGAIN not taken as "the rest waits": the backed-up write throws: must fail
-_control/filesink-qa-socket-eagain-thrown own/bun-filesink-qa layer-replace bun/io.ts if%20(e%20&&%20e.code%20===%20"EAGAIN")%20{ if%20(false)%20{
+# filesink-qa-socket-never-waits: a socket's write that the socket did not take whole answers its byte count as if it had (no
+# outstanding promise, the rest never written): must fail
+_control/filesink-qa-socket-never-waits own/bun-filesink-qa layer-replace bun/io.ts if%20(all)%20return%20b.length; if%20(true)%20return%20b.length;
+# filesink-qa-body-not-cancelled: a body whose write the file refused is not cancelled (the async iterable never closed): must fail
+_control/filesink-qa-body-not-cancelled own/bun-filesink-qa layer-replace bun/io.ts reader.cancel(e).catch(()%20=>%20{}); void%200;
 _check/filesink-qa-self own/bun-filesink-qa self
 _control/corpus-filesink-no-proc-fd js/bun/util/filesink.test.ts options --fault no-proc-fd
 _check/corpus-filesink-self js/bun/util/filesink.test.ts self

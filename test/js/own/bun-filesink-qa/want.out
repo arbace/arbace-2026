@@ -30,5 +30,10 @@ received: 4194305
 reader gone: EPIPE end: number live: 0
 stdin backed up: true a later write joins it: true
 stdin settled: 4194305 child read: 4194305 exit: 0
+full body: ENOSPC
+iterator closed by: return
+direct: 12 first second
+late:   This FileSink has already been closed |   This FileSink has already been closed | undefined
+used body: ERR_BODY_ALREADY_USED
 held until the exit
 from the exit listener

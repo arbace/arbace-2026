@@ -994,6 +994,17 @@ export function write(dest: any, data: any, options?: any): Promise<number> {
   } catch (e) {
     return rejectAsync(e);
   }
+  // JS11.4 QA: a body (a Response's, a Request's) or a ReadableStream is written to the file as it arrives (Bun's
+  // FileSink pump): a body already used or locked is refused (ERR_BODY_ALREADY_USED) before the file is opened, a destination
+  // that does not open leaves the body unread, a write the file refuses cancels the body (an async iterable closed by its
+  // return()) and is the rejection
+  if (data instanceof ResponseC || data instanceof RequestC || data instanceof ReadableStreamC) {
+    try {
+      return pumpBody(rec, data, createPath, mode, limit);
+    } catch (e) {
+      return rejectAsync(e);
+    }
+  }
   return bytesOfInput(data).then(put);
 }
 
@@ -1007,6 +1018,138 @@ function destDir(p: string, createPath: boolean) {
   } else if (!fs.existsSync(dir)) {
     throw fileError("ENOENT", "open", p);
   }
+}
+
+function bodyUsed(): any {
+  const e: any = new TypeError("Body already used");
+  e.code = "ERR_BODY_ALREADY_USED";
+  return e;
+}
+
+const directSink = web.get("$directSink");
+
+// pumpBody: data's body written to rec's file as it arrives; the bytes written
+function pumpBody(rec: Rec, data: any, createPath: boolean, mode: any, limit: number): Promise<number> {
+  let stream: any = null;
+  if (data instanceof ReadableStreamC) {
+    if (data.locked) throw bodyUsed();
+    stream = data;
+  } else {
+    if (data.bodyUsed) throw bodyUsed();
+    stream = data.body;
+    if (stream !== null && stream.locked) throw bodyUsed();
+  }
+  // the pump holds the stream alone: a Response nothing else refers to may be collected while its body is written
+  data = undefined;
+  // the destination opened first: a path's file (made with its directory), a descriptor as it is
+  let fd: number;
+  let owns = false;
+  if (rec.kind === "fd") fd = rec.fd;
+  else {
+    destDir(rec.path, createPath);
+    fd = fs.openSync(rec.path, rec.start > 0 && fs.existsSync(rec.path) ? "r+" : "w", mode);
+    owns = true;
+  }
+  let pos = rec.start;
+  let n = 0;
+  const writeOut = (b: Uint8Array) => {
+    if (n + b.length > limit) b = b.subarray(0, Math.max(0, limit - n));
+    if (b.length === 0) return;
+    if (fd === 1 || fd === 2) io.write(fd, b);
+    else {
+      let off = 0;
+      while (off < b.length) {
+        const k = rec.kind === "fd" && limit === Infinity && rec.start === 0
+          ? fs.writeSync(fd, b, off, b.length - off)
+          : fs.writeSync(fd, b, off, b.length - off, pos);
+        if (k <= 0) break;
+        off += k;
+        pos += k;
+      }
+    }
+    n += b.length;
+  };
+  const finish = () => {
+    if (owns) {
+      owns = false;
+      if (rec.kind === "path" && rec.start > 0) fs.ftruncateSync(fd, pos);
+      fs.closeSync(fd);
+    }
+  };
+  if (stream === null) {
+    finish();
+    return Promise.resolve(0);
+  }
+  // a direct stream's controller is the file's sink (Bun's FileSink): its writes go to the file, a write after it ended throws
+  let failed: any = undefined;
+  if (typeof directSink === "function") {
+    const detach = directSink(stream, "FileSink", {
+      write(b: Uint8Array) {
+        if (failed === undefined) {
+          try {
+            writeOut(b);
+          } catch (e) {
+            failed = e;
+          }
+        }
+        return true;
+      },
+      drain(cb: () => void) {
+        cb();
+      },
+      end(b: Uint8Array | null) {
+        if (b !== null && failed === undefined) {
+          try {
+            writeOut(b);
+          } catch (e) {
+            failed = e;
+          }
+        }
+        return true;
+      },
+    });
+    if (detach !== undefined && detach.sink) {
+      return (async () => {
+        try {
+          const reader = stream.getReader();
+          for (;;) {
+            const r = await reader.read();
+            if (r.done) break;
+            if (failed === undefined) writeOut(chunkBytes(r.value));
+          }
+          if (failed !== undefined) throw failed;
+          return n;
+        } finally {
+          finish();
+        }
+      })();
+    }
+  }
+  const reader = stream.getReader();
+  return (async () => {
+    try {
+      for (;;) {
+        const r = await reader.read();
+        if (r.done) break;
+        try {
+          writeOut(chunkBytes(r.value));
+        } catch (e) {
+          reader.cancel(e).catch(() => {});
+          throw e;
+        }
+      }
+      return n;
+    } finally {
+      finish();
+    }
+  })();
+}
+
+function chunkBytes(v: any): Uint8Array {
+  if (typeof v === "string") return Buffer.from(v);
+  if (v instanceof ArrayBuffer) return new Uint8Array(v);
+  if (ArrayBuffer.isView(v)) return new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  throw new TypeError("Expected a string, an ArrayBuffer or an ArrayBufferView chunk");
 }
 
 function bytesAtHand(data: any): Uint8Array | undefined {
