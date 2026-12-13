@@ -762,6 +762,11 @@ _control/describe-throw-swallowed own/bun-describe-throw replace app/fx/throws.t
 _check/describe-throw-self own/bun-describe-throw self
 # JS11.4 DESC (test/js/bun-apps/tests/describethrow.test.ts): a describe that throws is a failing row; swallowed, the row is not there: must fail.
 _control/test-describe-throw-swallowed	replace-text	describethrow.test.ts	throw new Error("describe boom");	void 0;	describethrow.test.ts > (unhandled error between tests)
+# JS11.4 (test/js/bun-apps/tests/asyncdescribe.test.ts): the describe callbacks queued and run one at a time once the file has loaded (Bun's
+# collection.rs), an async one's declarations after an await its own. The order of a runner that calls them at once, taken for the
+# right one, must fail; and a hook declared after the await must reach its describe's tests (counted as if it did not: must fail).
+_control/test-describe-called-at-once	replace-text	asyncdescribe.test.ts	["top level", "async", "async, later"	["async", "top level", "async, later"	asyncdescribe.test.ts > the order
+_control/test-describe-hook-at-root	replace-text	asyncdescribe.test.ts	expect(hooked).toBe(2)	expect(hooked).toBe(1)	asyncdescribe.test.ts > async > after the await
 # JS11.4br: concurrent bodies of br and zstd (the C libraries' steps take turns), and text() in pieces by the host's decoder: a
 # server's body a byte short and a sequence's byte changed must each fail.
 _control/br-body-short own/bun-decode-concurrent replace app/main.js Buffer.alloc(size,%20c); Buffer.alloc(c%20===%20"C"%20?%20size%20-%201%20:%20size,%20c);

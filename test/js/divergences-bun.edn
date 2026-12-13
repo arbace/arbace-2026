@@ -968,7 +968,7 @@
               "js/web/fetch/headers.test.ts > Headers > fetch() and Bun.serve() reject headers that total 4 GiB or more"
               "js/bun/util/utf8-conversion-limit.test.ts > a string whose UTF-8 form does not fit in a buffer is an error instead of an abort"
               "js/node/zlib/zlib-handle-bounds-check.test.ts > zlib native handle driven outside the zlib.ts lifecycle > zlib: a 2**32-byte dictionary throws instead of overflowing a u32"
-              "js/bun/util/mmap.test.js > mmap of more than 2^32 bytes throws a RangeError instead of aborting"
+              "js/bun/util/mmap.test.js > Bun.mmap > mmap of more than 2^32 bytes throws a RangeError instead of aborting"
               "js/bun/util/zstd.test.ts > sync compression argument handling > gunzipSync({library:'libdeflate'}) decompresses output larger than 1 GiB"]
   ;; js/node/string_decoder/string-decoder.test.js > write() with a buffer larger than String::MaxLength throws instead of crashing: 0.4 s, Buffer.allocUnsafe(2 ** 31) in a child: 2 GiB, past jsi's 2^28-byte ArrayBuffer bound
   ;; js/node/string_decoder/string-decoder.test.js > text() with a negative offset on a 2 GiB buffer returns an empty string: 0.36 s, a 2 GiB buffer
@@ -997,7 +997,7 @@
             "js/web/fetch/headers.test.ts > Headers > fetch() and Bun.serve() reject headers that total 4 GiB or more" 57.4
             "js/bun/util/utf8-conversion-limit.test.ts > a string whose UTF-8 form does not fit in a buffer is an error instead of an abort" 3.3
              "js/node/zlib/zlib-handle-bounds-check.test.ts > zlib native handle driven outside the zlib.ts lifecycle > zlib: a 2**32-byte dictionary throws instead of overflowing a u32" 0.4
-             "js/bun/util/mmap.test.js > mmap of more than 2^32 bytes throws a RangeError instead of aborting" 0.51
+             "js/bun/util/mmap.test.js > Bun.mmap > mmap of more than 2^32 bytes throws a RangeError instead of aborting" 0.51
             "js/bun/util/zstd.test.ts > sync compression argument handling > gunzipSync({library:'libdeflate'}) decompresses output larger than 1 GiB" 9.6}
   :match [#"^expect\(received\)\.(toBe|toEqual)\(expected\) "
           #"^TimeoutError: this test timed out"]}

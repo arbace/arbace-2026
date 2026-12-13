@@ -6,7 +6,7 @@ js/bun/sqlite/sqlite.test.js	240	126-136 s alone (JS11.4g, SQLite interpreted by
 js/web/streams/streams.test.js	240	stopped at 120 s alone with 116 rows reported (the unbuffered --report, a3318124a)
 js/web/streams/compression.test.ts	180	112-114 s alone
 js/web/encoding/text-encoder.test.js	180	112 s alone (main's JS11.4 encoding)
-js/bun/util/zstd.test.ts	180	109 s alone
+js/bun/util/zstd.test.ts	600	261 s beside other runs on 4 cores (the VM, 2026-12-13), its 101 rows reached; at 180 s the 44 rows of the two large sizes never were
 js/bun/util/error-gc-test.test.js	180	142 s alone (errstack: test #3's 1,000 Bun.gc() calls, about 13 ms each)
 js/bun/http/serve.test.ts	600	345 s at AOT, under 400 s at eval, on a loaded host (JS11.4 last-S: the whole file, 297 rows, since the sendfile abort no longer blocks the loop); 400 s reached by the trace and the AOT run at 10 jobs, 2026-12-13
 js/web/fetch/body-stream.test.ts	240	80 s alone at eval (the VM, 2026-12-13, js5-1211 at 659e1012d, GOMAXPROCS=1), 9,087 rows; 153 rows not reached at 120 s under a whole run's load (main's slice K)

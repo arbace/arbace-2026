@@ -3405,21 +3405,31 @@ function addDescribe(mods, label, fn) {
     if (s.mode === "run") s.mode = "todo";
     return;
   }
-  const prev = collecting;
-  collecting = s;
-  try {
-    const r = mods.args ? fn(...mods.args) : fn();
-    if (isPromiseLike(r)) {
-      file.pending.push(Promise.resolve(r).finally(() => {}).catch(e => {
-        s.failed = true;
-        s.error = e;
-      }));
+  // Bun runs no describe callback here: it queues them (collection.rs), and collectDescribes runs them once the file has loaded
+  file.queued.push({ scope: s, parent, fn, args: mods.args });
+}
+
+// collectDescribes: the describe callbacks run as Bun runs them (collection.rs's step): one at a time, each scope's in the order
+// they were declared and after its parent's callback has ended, an async one waited for with its scope still the one that tests,
+// hooks and describes are added to, so what it declares after an await is its own. A callback that throws (or rejects) fails its
+// scope, and the callbacks queued in it are not run
+async function collectDescribes() {
+  const stack = [];
+  const take = () => { while (file.queued.length) stack.push(file.queued.pop()); };
+  take();
+  while (stack.length) {
+    const d = stack.pop();
+    if (d.parent.failed) continue;
+    collecting = d.scope;
+    try {
+      const r = d.args ? d.fn(...d.args) : d.fn();
+      if (isPromiseLike(r)) await new Promise((ok, bad) => { runnerWait(r, ok, bad); });
+    } catch (e) {
+      d.scope.failed = true;
+      d.scope.error = e;
     }
-  } catch (e) {
-    s.failed = true;
-    s.error = e;
-  } finally {
-    collecting = prev;
+    collecting = null;
+    take();
   }
 }
 
@@ -4085,7 +4095,7 @@ const api = {
     let snaps;
     file = {
       preload: (runOpts.preload || []).includes(guest),
-      display, guest, root: newScope("", null, "run"), hasOnly: false, pending: [], ids: new Map(),
+      display, guest, root: newScope("", null, "run"), hasOnly: false, queued: [], ids: new Map(),
       counts: { pass: 0, fail: 0, skip: 0, todo: 0 }, snapPath: dir + "/__snapshots__/" + base + ".snap", added: new Map(),
       used: new Map(), snapStats: { added: 0, updated: 0, matched: 0 }, inlineCalls: 0, inline: null,
       snapshots: () => {
@@ -4116,15 +4126,17 @@ const api = {
       if (bailed) return file.counts;
       if (!loaded) {
         report(["(load)"], "fail", reasonOf(loadError));
+        // the tests it had declared by then, those of its describes too, each a failing row (Bun names none of them)
+        await collectDescribes();
         for (const t of allTests(file.root)) report(namesOf(t.parent).concat([t.name]), "fail", "the file did not load: " + reasonOf(loadError));
         return file.counts;
       }
       report(["(load)"], "pass", "");
-      for (const p of file.pending) await p;
-      reportDescribeErrors(file.root);
       // the file's top-level mock.module calls whose factories are pending: its tests start once each has patched, failed or
       // been replaced (docs/test/mocks.mdx)
       for (const p of host.mockWaits()) await p;
+      await collectDescribes();
+      reportDescribeErrors(file.root);
       if (!runStarted) {
         runStarted = true;
         try {
