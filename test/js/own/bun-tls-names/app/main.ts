@@ -5,6 +5,7 @@
 // checkHost as OpenSSL's X509_check_host. Both directions: the names a certificate holds are accepted, every other refused.
 import crypto from "node:crypto";
 import tls from "node:tls";
+import { once } from "node:events";
 
 const der = (tag: number, body: Buffer) => {
   const n = body.length;
@@ -115,3 +116,30 @@ await message(ips, "fe80::1%eth0");
 await message(wild, "other.test");
 await message(mint("cn.a.test", []), "other.a.test");
 for (const h of ["::1", "fe80::1%eth0", "fe80::1%a/b", "::1.2.3.0%lo", "5.6.7.8", "::ffff:5.6.7.8", "5.6.7.8%lo"]) console.log("csi ip", JSON.stringify(h), csi(ips, h));
+
+// JSS100 (a): iPAddress entries BoringSSL loads and Go's parser refused (the Bun driver's crypto/x509 overlay): an IPv4-mapped
+// IPv6 address (16 octets: ::ffff:1.2.3.4 is not 1.2.3.4) and a malformed one of 5 octets (printed <invalid>, no host's)
+const mapped = mint("x", [[IP, v6(0, 0, 0, 0, 0, 0xffff, 0x0102, 0x0304)], [IP, "1.2.3.4.5"]]);
+console.log("mapped san", mapped.x509.subjectAltName, mapped.x509.checkIP("::ffff:1.2.3.4"), mapped.x509.checkIP("1.2.3.4"));
+await rows("mapped", mapped, ["::ffff:1.2.3.4", "::ffff:102:304", "::ffff:1.2.3.4%lo", "1.2.3.4", "::1.2.3.4", "1.2.3.4.5", "1.2.3.4%lo"]);
+await message(mapped, "1.2.3.4");
+
+// SNI for what the name check takes for a name alone: never an address (a zone id of Node's characters kept with it), a
+// zoned host whose zone id is not one (or empty) is a name and is sent (JSS100 (a): the Bun driver's crypto/tls overlay)
+{
+  const names: string[] = [];
+  const server = tls.createServer({ key: ips.key, cert: ips.cert, SNICallback(n: string, done: any) { names.push(n); done(null); } }, (s: any) => {
+    s.on("error", () => {});
+    s.end("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+  });
+  server.on("tlsClientError", () => {});
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const url = `https://127.0.0.1:${(server.address() as any).port}/`;
+  const got: string[] = [];
+  for (const serverName of ["fe80::1%eth0", "::1", "5.6.7.8", "fe80::1%br_lan", "fe80::1%", "name.test"]) {
+    got.push(await fetch(url, { tls: { ca: ips.cert, serverName }, keepalive: false }).then(r => r.text(), e => e.code));
+  }
+  console.log("sni", JSON.stringify(got), JSON.stringify(names));
+  server.close();
+}
