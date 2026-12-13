@@ -10,10 +10,11 @@
 [
  {:id :unstable :scope :check-bun :kind :pending :unstable true
   :title "a test whose result changes from run to run under jsi (a timing or a timer), held to its presence alone"
-  :why "seen passing in one whole run and failing in another at the same commit (2026-12-12, JS11.1's two runs after JS10.5); JS10.10 examines each"
+  :why "seen passing in one whole run and failing in another at the same commit (2026-12-12, JS11.1's two runs after JS10.5); JS10.10 examines each; bun-server.test.ts's sendfile across stop() failed 2 runs of 6 at eval on main's host (slices A and B, 2026-12-13), a race on a bodiless GET, and passed at AOT in the re-record"
   :decided "doc/js/SPEC.md §17.2's JS10.10"
   :ids ["js/bun/http/bun-serve-date.test.ts > Date header is not updated every request"
-        "js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body"]}
+        "js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body"
+        "js/bun/http/bun-server.test.ts > server.stop() drain promise counts open connections > in-flight Bun.file (sendfile) response completes across stop(), then its connection is closed"]}
  {:id :bun-own :scope :check-bun :kind :na
   :title "a test the file skips or marks todo by its own condition, or a file test/expectations.txt takes out of a Linux run"
   :why "Bun's verdicts are in the files (doc/js/SPEC.md §17.3): test.skip, skipIf, todoIf, describeWithContainer without Docker; recorded, not run; and Bun's runner's own list (scripts/runner.node.ts's getRelevantTests)"
