@@ -225,8 +225,9 @@ function concatBytes(parts: Uint8Array[]): Uint8Array {
 
 // the UTF-8 encoder and decoder the classes share (the Encoding standard's)
 function utf8Encode(s: string): Uint8Array {
-  // the host's encoder (TextEncoder's), its lone surrogates replaced first as a USVString's are
-  return host.encoding.encode(s.toWellFormed());
+  // the host's encoder (TextEncoder's): a lone surrogate it writes as U+FFFD, as a USVString's conversion makes it (a copy of the
+  // string made well-formed first is 4 MiB of work for a 4 MiB body: fetch-args.test.ts)
+  return host.encoding.encode(s);
 }
 
 // utf8Decoder: the Encoding standard's UTF-8 decoder as a state; decode(bytes, flush) is the text (U+FFFD for errors,

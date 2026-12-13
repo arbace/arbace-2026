@@ -162,7 +162,9 @@ class Blob {
     return newBlob(b.bytes.slice(s, Math.max(s, e)), contentType === undefined ? "" : normalizeBlobType(contentType));
   }
   stream() {
-    return blobStream(blobOf(this).bytes);
+    const out = blobStream(blobOf(this).bytes);
+    streamSources.set(out, this);
+    return out;
   }
   text() {
     const b = blobSlot.get(this);
@@ -215,6 +217,9 @@ if (host.bun) {
 // blobStream: a byte stream of the bytes, a chunk of at most 64 KiB a pull; each kept with its position for the Bun host's
 // whole read ($blobStreamBytes)
 const blobStreams = new WeakMap<object, { bytes: Uint8Array; off: number }>();
+// streamSources: the Blob a stream was made from (Blob.stream(), a Bun.file's, through $blob.fromStream); a body over such a
+// stream keeps the Blob's type for its blob() and a server's Content-Type (JS11.4 K2: body-clone.test.ts)
+const streamSources = new WeakMap<object, any>();
 function blobStream(bytes: Uint8Array): any {
   const st = { bytes, off: 0 };
   let s: any;
@@ -292,6 +297,8 @@ exported("$blob", {
   define(o: any, rec: any) { blobSlot.set(o, rec); },
   bytes(b: any) { return blobBytes(b); },
   record(b: any) { return isObject(b) ? blobSlot.get(b) : undefined; },
+  // fromStream(S, B): the stream S is B's (a host's file stream)
+  fromStream(s: any, b: any) { if (isObject(s) && isBlob(b)) streamSources.set(s, b); },
   // clone(B): B as structured clone makes it (JS11.4s: the Bun host's structuredClone, its prelude's, asks it for a Blob;
   // the deliberate fault blob-clone-plain: a plain object)
   clone(b: any) { return faults.has("blob-clone-plain") ? {} : cloneBlob(b); },
