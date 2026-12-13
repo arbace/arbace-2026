@@ -23,7 +23,7 @@
  {:id :bun-flaky :scope :check-bun :kind :na
   :title "a failing test of a file test/flaky-tests.txt lists"
   :why "Bun's own list of files that fail in its CI and pass on a retry; the list's reason first in REASON"
-  :decided "doc/js/SPEC.md §17.3; JSS72 (c) (the user, 2026-12-12: flaky-tests.txt a class)"
+  :decided "doc/js/SPEC.md §17.3; JSS72 (c) (the user, 2026-12-12: flaky-tests.txt a class); JSS91 (a) (the user, 2026-12-13: Bun's flaky list honoured as its expectations.txt is, each row listed)"
   :match [#"^bun-flaky: "]}
  {:id :npm :scope :check-bun :kind :na
   :title "a test or file that needs an npm package of test/package.json, or bun's package installer"
@@ -925,7 +925,7 @@
  {:id :unix-socket :scope :check-bun :kind :pending
   :title "a test that listens on or connects to a unix domain socket, which the sandbox refuses (the loopback only)"
   :why "Bun.serve, Bun.listen, net and fetch's unix: refuse a socket path (\"unix sockets are not provided\", \"no IPC sockets\"); the rows whose REASON is cut before the refusal are listed (:ids, verified in whole1's reports)"
-  :decided "proposed: unix sockets allowed inside read-write mounts (main recommends (a)), awaiting the user"
+  :decided "JSS87 (a) (the user, 2026-12-13: unix-domain sockets allowed inside read-write mounts, ENOENT elsewhere; the rows are work, main's slice U)"
   :ids ["js/web/fetch/fetch-connection-header.test.ts > fetch Connection header > fetch() with keepalive: false over a unix socket closes each HTTP/1.1 connection after its response, whatever the header says"
          "js/web/fetch/fetch-keepalive.test.ts > unix: a pooled connection the origin answered with 408 Request Timeout and Connection: close is not reused"
          "js/web/fetch/fetch-keepalive.test.ts > unix: a pooled connection the origin answered with 64 bytes of garbage is not reused"
@@ -935,10 +935,10 @@
          "js/web/fetch/fetch.unix.test.ts > a relative socket path is resolved against the cwd at fetch() time"]
   :match [#"unix sockets are not provided"
           #"no IPC sockets"]}
- {:id :intl402 :scope :check-bun :kind :pending
+ {:id :intl402 :scope :check-bun :kind :na
   :title "a test whose only gap is Intl (ECMA-402): Intl itself, or Temporal's IANA time zones and non-ISO calendars"
   :why "jsi provides no Intl (the survey's §6.3 keeps test262's intl402/ out, JSS8 (a)); Temporal's time zones other than UTC and its non-ISO calendars are ECMA-402's part of Temporal. fuzzy-wuzzy.test.ts lists Intl's constructors at its top level, so its load and every row fail on it once node:tty is there"
-  :decided "proposed: JSS8 (a), awaiting the user"
+  :decided "JSS8 (a) (the user, 2026-12-13: ECMA-402, Intl, parked for the Bun layer as for test262; its rows n/a)"
   :match [#"Intl is not defined"
           #"unknown time zone"
           #"unknown calendar"]}

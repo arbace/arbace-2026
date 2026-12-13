@@ -4650,6 +4650,17 @@ JavaScriptCore's heap API (heapStats().objectTypeCounts, estimateShallowMemoryUs
 (request-method-getter.test.ts's); zlib's leak.test.ts and node:fs's and AbortSignal's leak rows fall under the one or the other,
 by whether they read the resident memory or JavaScriptCore's heap. The class is added at the re-record.
 
+**Ruled** (the user, 2026-12-13 morning, through main), each as recommended: **JSS8 (a)**: ECMA-402 (Intl) is parked for the Bun
+layer as for test262; its rows are n/a (`:intl402`, 101 rows at the re-record of 2026-12-13, fuzzy-wuzzy.test.ts's load among
+them), and sweep-U's en-US Intl (f06e302f7) stays unmerged. **JSS87 (a)**: Unix-domain sockets are allowed inside read-write
+mounts, as files are (JSS82 (a)'s model), and absent elsewhere (ENOENT); `:unix-socket`'s 39 rows are work (main's slice U).
+**JSS88 (a)**: rows correct but slower under the interpreter (about 7 to 8 times native) than Bun's 5 s test timeout or the file's
+cap are a budget class outside the denominator, `:speed`, each row listed with its measured seconds, revisited with Arbace's own
+native back end. **JSS89 (a)**: rows whose result depends on the host's load are a budget class, each listed with its measured
+time and cap: eval's `:unstable`, and AOT's `:aot-capped`, `:aot-timing`, `:aot-load`, `:aot-clock` and `:aot-flaky-http2`.
+**JSS91 (a)**: `:bun-flaky`'s rows stay n/a: Bun's test/flaky-tests.txt is honoured as its expectations.txt is (JSS72 (c)), each
+row listed.
+
 **As built: JS11.4a** (queue 663, 2026-12-12; js114a-1212 at 68222b18f, merged with JS11.4e 785d46fa4). node:crypto's keys and
 signatures (`js/bun/node/crypto.ts`). KeyObject's constructor takes only the layer's token. A secret KeyObject (createSecretKey,
 generateKey(Sync) for hmac and aes) keeps its bytes in a WeakMap, so every key argument accepts it; it exports to a buffer or to
