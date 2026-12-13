@@ -519,6 +519,12 @@ _control/pipelined-writes-not-held own/bun-serve-d2 layer-replace node/http.ts i
 # sink-client-not-paused, the stalled client's pause() left out (the response then runs to its end while "stalled"): must fail
 _control/sink-client-not-paused own/bun-serve-d2 replace app/main.ts s.pause();%20s.write( s.write(
 _check/serve-d2-self own/bun-serve-d2 self
+# JS11.4 last-R (the resolver's notes and require of a blob: URL, test/js/own/bun-lastr-1213): lastr-json-valid, the package.json that
+# does not parse made valid (no note: the resolution fails bare); lastr-blob-valid, the blob: module's bad code made good (no
+# BuildMessage: it loads). Each must fail.
+_control/lastr-json-valid own/bun-lastr-1213 replace app/node_modules/badjson/package.json "main": "main":%20"x.js"}
+_control/lastr-blob-valid own/bun-lastr-1213 replace app/main.js /BADD~!!!!; 1;
+_check/lastr-self own/bun-lastr-1213 self
 # JS11.4 K2 (the fetch client's last round, test/js/own/bun-fetch-lastk): each family judged against its statement with one line changed
 # (`statement FILE FROM TO`); a body over a Bun.file's stream, a file read when its body is, what it cannot read, the label, a stream
 # listed while pending, s3:'s refusals, node-fetch and undici, TLS sessions by (host, port), SNI, ciphers, the name mismatch's message and
@@ -550,6 +556,10 @@ _control/lastk-session-reuse-hidden own/bun-fetch-lastk layer-replace node/tls.t
 _control/stackpos-derived-as-builtin own/bun-stackpos replace app/main.js class%20Implicit%20extends%20Error%20{} const%20Implicit%20=%20Error;
 _control/stackpos-ts-call own/bun-stackpos replace app/pos.ts return%20new%20Error("in%20typescript") return%20Error("in%20typescript")
 _check/stackpos-self own/bun-stackpos self
+_control/test-concurrent-groups-not-across-describes	replace-text	concurrent.test.ts	test.concurrent("b", async	test("b", async	concurrent.test.ts > concurrent tests of describes beside each other run as one group > all three started before any ended
+_check/test-concurrent-groups-self	self	concurrent.test.ts > concurrent tests of describes beside each other run as one group > all three started before any ended
+_control/own-test-colors-plain own/bun-test-colors replace app/main.ts {%20FORCE_COLOR:%20"1"%20} {%20FORCE_COLOR:%20"0"%20}
+_check/own-test-colors-self own/bun-test-colors self
 # JS11.4 U (unix-domain sockets inside the sandbox's read-write mounts, the user's JSS87 (a); test/js/own/bun-unix-u):
 # unix-outside-mounts, the driver's fault that takes a socket path outside every mount into the first read-write mount (a
 # sandbox that lets unix sockets out of its mounts: the servers outside listen, the clients outside connect): must fail

@@ -21,3 +21,18 @@ describe("a concurrent test that fails", () => {
   test.concurrent("fails after a wait", async () => { await wait(10); throw new Error("late"); });
   test.concurrent("passes beside it", async () => { await wait(20); });
 });
+
+// Bun groups consecutive concurrent tests across describe boundaries (concurrent.test.ts of Bun's suite: [5,6,7,8]): a
+// describe with no beforeAll and afterAll whose tests are all concurrent joins the group of the tests around it
+describe("concurrent tests of describes beside each other run as one group", () => {
+  const log: string[] = [];
+  const tick = () => new Promise(r => setTimeout(r, 10));
+  test.concurrent("a", async () => { log.push("start a"); await tick(); log.push("end a"); });
+  describe("inner", () => {
+    test.concurrent("b", async () => { log.push("start b"); await tick(); log.push("end b"); });
+  });
+  test.concurrent("c", async () => { log.push("start c"); await tick(); log.push("end c"); });
+  test("all three started before any ended", () => {
+    expect(log.slice(0, 3)).toEqual(["start a", "start b", "start c"]);
+  });
+});
