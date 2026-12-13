@@ -2994,7 +2994,7 @@ function readAllBytes(s: any, asText = false): any {
         start = false;
         if (b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) b = b.subarray(3);
       }
-      out += dec.decode(b, false);
+      if (b.length > 0) out += dec.decode(b, false);
     }
     return out + dec.decode(new $Uint8Array(0), true);
   };

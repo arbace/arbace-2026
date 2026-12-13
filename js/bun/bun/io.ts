@@ -801,6 +801,49 @@ Object.defineProperty(BunFileProto, Symbol.for("arbace.bunfile.read"), {
   configurable: true,
 });
 
+// JS11.4 QB1: Bun.serve's answer from a path's file (the serve glue's bunFileServe): the file open for reading, {size, offset, length
+// (the slice held to it), mtime in milliseconds, whole (no slice), read(at, n), close()}; null for what cannot be opened and for a
+// directory, false for any other that is no regular file (a FIFO, a device), undefined for a descriptor's file
+Object.defineProperty(BunFileProto, Symbol.for("arbace.bunfile.serve"), {
+  value: function (this: any) {
+    const r = recs.get(this);
+    if (!r || r.kind !== "path") return undefined;
+    let fd = -1, st: any;
+    try {
+      st = fs.statSync(r.path);
+      if (st.isDirectory()) return null;
+      if (!st.isFile()) return false;
+      fd = fs.openSync(r.path, "r");
+      st = fs.fstatSync(fd);
+    } catch {
+      if (fd >= 0) fs.closeSync(fd);
+      return null;
+    }
+    const size = st.size;
+    const offset = Math.min(r.start, size);
+    const length = Math.max(0, Math.min(r.end, size) - offset);
+    let open = true;
+    return {
+      size, offset, length, mtime: st.mtimeMs, whole: r.start === 0 && (r.end === Infinity || r.end === size),
+      read(at: number, n: number): Uint8Array {
+        const b = new Uint8Array(n);
+        let got = 0;
+        while (got < n) {
+          const k = fs.readSync(fd, b, got, n - got, at + got);
+          if (k === 0) return b.subarray(0, got);
+          got += k;
+        }
+        return b;
+      },
+      close() {
+        if (open) fs.closeSync(fd);
+        open = false;
+      },
+    };
+  },
+  configurable: true,
+});
+
 // JS11.4h: Bun.serve's directory routes (docs/runtime/http/routing.mdx, routes: { "/static/*": { dir } }), the serve glue's two
 // hooks on the BunFile of the route's directory. dirCheck: the directory must exist (its stat's error, ENOENT, else ENOTDIR).
 Object.defineProperty(BunFileProto, Symbol.for("arbace.bunfile.dirCheck"), {
