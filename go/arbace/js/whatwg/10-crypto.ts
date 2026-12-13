@@ -242,15 +242,22 @@ function b64uEncode(b: Uint8Array): string {
 }
 
 function b64uDecode(s: any): Uint8Array {
-  if (typeof s !== "string" || /[^A-Za-z0-9_-]/.test(s)) throw domException("Invalid base64url in the JWK", "DataError");
-  let bin: string;
-  try {
-    bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
-  } catch {
-    throw domException("Invalid base64url in the JWK", "DataError");
+  // RFC 7515's base64url without padding; a final group of two or three characters may carry trailing bits that are not zero
+  // (Deno's and Bun's WebCrypto take them and drop them), a length of 1 mod 4 is no encoding
+  if (typeof s === "string") s = s.replace(/={1,2}$/, ""); // and up to two "=" of padding
+  if (typeof s !== "string" || /[^A-Za-z0-9_-]/.test(s) || s.length % 4 === 1) throw domException("Invalid base64url in the JWK", "DataError");
+  const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  const out = new $Uint8Array(Math.floor((s.length * 6) / 8));
+  let acc = 0, bits = 0, j = 0;
+  for (let i = 0; i < s.length; i++) {
+    acc = (acc << 6) | abc.indexOf(s[i]);
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out[j++] = (acc >> bits) & 0xff;
+      acc &= (1 << bits) - 1;
+    }
   }
-  const out = new $Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
 
@@ -444,6 +451,40 @@ function generateKeyNow(a: any, extractable: boolean, usages: string[]): any {
   };
 }
 
+// AES-CTR with Web Crypto's counter: only the low `length` bits of the counter block count, and wrap around to zero without a
+// carry into the bits above them. The native cipher counts all 128 bits, so the data is cut where the low bits wrap and each
+// piece starts from the counter with them zeroed.
+function aesCtr(enc: boolean, material: any, counter: Uint8Array, length: number, data: Uint8Array): Uint8Array {
+  const cap = 1n << BigInt(length);
+  const c = new $Uint8Array(counter);
+  const pieces: Uint8Array[] = [];
+  let off = 0;
+  do {
+    let low = 0n;
+    for (let i = 0; i < 16; i++) low = (low << 8n) | BigInt(c[i]);
+    low &= cap - 1n;
+    const room = cap - low; // the blocks the counter can still give before its low bits wrap
+    const rest = data.length - off;
+    const blocks = BigInt(Math.ceil(rest / 16));
+    const take = room >= blocks ? rest : Number(room) * 16;
+    pieces.push(nativeResult(native.aes("AES-CTR", enc, material, c, data.subarray(off, off + take), new $Uint8Array(0), length)));
+    off += take;
+    // zero the low `length` bits
+    for (let bit = 0; bit < length; bit += 8) {
+      const idx = 15 - bit / 8;
+      const keep = length - bit >= 8 ? 0 : 0xff << (length - bit) & 0xff;
+      c[idx] &= keep;
+    }
+  } while (off < data.length);
+  if (pieces.length === 1) return pieces[0];
+  let total = 0;
+  for (const p of pieces) total += p.length;
+  const out = new $Uint8Array(total);
+  let at = 0;
+  for (const p of pieces) { out.set(p, at); at += p.length; }
+  return out;
+}
+
 function cipherNow(enc: boolean, a: any, key: any, data: Uint8Array, usage: string): ArrayBuffer {
   requireUsage(key, usage, a.name);
   const s = keyOf(key);
@@ -461,7 +502,7 @@ function cipherNow(enc: boolean, a: any, key: any, data: Uint8Array, usage: stri
     case "AES-CTR":
       if (a.counter.length !== 16) throw domException("The counter must be 16 bytes", "OperationError");
       if (a.length === 0 || a.length > 128) throw domException("The counter length must be 1 to 128 bits", "OperationError");
-      out = nativeResult(native.aes("AES-CTR", enc, s.material, a.counter, data, new $Uint8Array(0), a.length));
+      out = aesCtr(enc, s.material, a.counter, a.length, data);
       break;
     case "AES-KW":
       out = nativeResult(native.aes("AES-KW", enc, s.material, new $Uint8Array(0), data, new $Uint8Array(0), 0));

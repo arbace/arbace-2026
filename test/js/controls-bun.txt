@@ -337,6 +337,20 @@ _control/json5-vtab-escape own/bun-loaders2 layer-replace internal/json5.ts out%
 _control/xml-keeps-layout-text own/bun-loaders2 layer-replace internal/xml.ts if%20(WS_ONLY.test(t)%20&&%20f.hasChild)%20return; if%20(false)%20return;
 _control/loaders2-sqlite-rows own/bun-loaders2 replace app/main.mjs (1),%20(2),%20(3) (1),%20(2)
 _check/loaders2-self own/bun-loaders2 self
+# JS11.4 sweep-W (own/bun-sweepw: symbolic link loops, util.MIMEType, the global EventTarget, performance, readline, import.meta.resolve of a
+# path, null-prototype errors, callbackify's receiver, AES-CTR's counter, glob's own options, a child at "/", Bun's synthetic allocation limit):
+# a layer's copy with one rule undone, or the sample with one line changed, must fail it. A _check line passes.
+_control/sweepw-mime-type-not-lowered own/bun-sweepw layer-replace internal/mime.ts partsOf.set(this,%20{%20type:%20lower(typeText), partsOf.set(this,%20{%20type:%20typeText,
+_control/sweepw-readline-crlf-two-lines own/bun-sweepw layer-replace node/readline.ts if%20(s[i%20+%201]%20===%20"\n")%20i++; if%20(false)%20i++;
+_control/sweepw-readdir-skips-links own/bun-sweepw layer-replace node/fs.ts else%20if%20(o.recursive%20&&%20kind%20===%20"link")%20{ else%20if%20(false)%20{
+_control/sweepw-inspect-nullproto-not-error own/bun-sweepw layer-replace internal/inspect.ts return%20(Error%20as%20any).isError(v); return%20v%20instanceof%20Error;
+_control/sweepw-callbackify-no-this own/bun-sweepw layer-replace node/util.ts Reflect.apply(cb,%20this,%20[null,%20v]) cb(null,%20v)
+_control/sweepw-no-allocation-limit own/bun-sweepw layer-replace internal/errors.ts if%20(bytes%20>%20getSyntheticLimit()) if%20(false)
+_control/sweepw-glob-inherited-options own/bun-sweepw layer-replace bun/glob.ts (Object.prototype.hasOwnProperty.call(opts,%20k)%20?%20opts[k]%20:%20undefined) opts[k]
+_control/sweepw-jwk-short-key own/bun-sweepw replace app/main.mjs k:%20"xxx", k:%20"x",
+_control/sweepw-resolve-builtin-exists own/bun-sweepw replace app/main.mjs import.meta.resolve("node:doesnotexist") import.meta.resolve("node:path")
+_control/sweepw-loop-link-valid own/bun-sweepw replace app/main.mjs fs.symlinkSync("zz",%20path.join(base,%20"a",%20"zz")); fs.symlinkSync("f.txt",%20path.join(base,%20"a",%20"zz"));
+_check/sweepw-self own/bun-sweepw self
 # JS11.4 util sweep (own/bun-tty-wrap: node:tty, Bun.wrapAnsi, the hashers): each family's implementation broken in the layer's
 # copy must fail the sample: ttywrap-color-depth (FORCE_COLOR=3 read as 256 colors), ttywrap-bold-close (SGR 1 given no close code at a
 # row break), ttywrap-prepend-modifier (an emoji modifier after a Prepend counted no columns), ttywrap-hash-length (Bun.hash's seed a

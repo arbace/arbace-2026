@@ -15,4 +15,5 @@ lib main: false
 resolve: file:///app/lib/other.js node:module
 require: function, the same as the free require: true
 require through import.meta: 42
-resolve of a missing file: ERR_MODULE_NOT_FOUND
+resolve of a missing file: file:///app/missing.js
+resolve of a missing package: ERR_MODULE_NOT_FOUND

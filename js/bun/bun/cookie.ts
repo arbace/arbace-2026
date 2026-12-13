@@ -5,6 +5,8 @@
 // literal), an object or pairs, its changes (set and delete, a deletion an expired cookie, Secure for the __Host- and
 // __Secure- prefixes) kept in order apart from the original cookies and listed by toSetCookieHeaders. Arbace's own, from the
 // documentation.
+import { checkAllocation } from "arbace:layer/internal/errors";
+
 
 function typeError(message: string, code?: string): any {
   const e: any = new TypeError(message);
@@ -211,6 +213,7 @@ export class Cookie {
     if (this.#httpOnly) s += "; HttpOnly";
     if (this.#partitioned) s += "; Partitioned";
     s += "; SameSite=" + this.#sameSite[0].toUpperCase() + this.#sameSite.slice(1);
+    checkAllocation(s.length);
     return s;
   }
 

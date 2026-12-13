@@ -27,7 +27,7 @@
 // written after the algorithm of Node's lib/url.js (MIT, nodejs/node; its host, escape and resolve rules), JS11.4.
 import * as qs from "node:querystring";
 import * as path from "node:path";
-import { argType, nodeError, validateString, validateObject } from "arbace:layer/internal/errors";
+import { argType, nodeError, getSyntheticLimit, validateString, validateObject } from "arbace:layer/internal/errors";
 
 const g: any = globalThis;
 export const URL = g.URL;
@@ -725,6 +725,8 @@ export function domainToUnicode(domain: any): string {
   if (arguments.length < 1) throw nodeError(TypeError, "ERR_MISSING_ARGS", 'The "domain" argument must be specified');
   domain = `${domain}`;
   if (domain === "") return "";
+  // the conversion's buffer is half of Bun's synthetic allocation limit in code units
+  if (domain.length > getSyntheticLimit() / 2 && (/[^\x00-\x7f]/.test(domain) || /(^|\.)xn--/i.test(domain))) throw new RangeError("Out of memory");
   const ascii = domainToASCII(domain);
   if (ascii === "") return "";
   return ascii
