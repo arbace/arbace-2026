@@ -629,6 +629,12 @@ _control/lastk3-h2-unsupported own/bun-fetch-lastk3 statement want.out h1%20serv
 _control/lastk3-h2-refused-connect own/bun-fetch-lastk3 statement want.out refused:%20leader:%20ECONNREFUSED%20|%20waiter:%20ECONNREFUSED refused:%20leader:%20ECONNREFUSED%20|%20waiter:%20HUNG
 _control/lastk3-h2-http-at-once own/bun-fetch-lastk3 statement want.out http:%20pinned:%20ERR_BUILTIN_NOT_PROVIDED%20|%20connections%200 http:%20pinned:%20ERR_BUILTIN_NOT_PROVIDED%20|%20connections%201
 _check/lastk3-self own/bun-fetch-lastk3 self
+# JS11.4 G2 (own/bun-timer-release): timer-release-handles-kept, the cleared timers' handles kept by the sample, so their count of
+# collected stays low: must fail; timer-release-any-not-aborted, the controller not aborted, so the dependent signal with its
+# listener keeps every timeout's signal observed and pinned by its timer: must fail.
+_control/timer-release-handles-kept own/bun-timer-release replace app/main.ts clearTimeout(h); clearTimeout(h);%20kept.push(h);
+_control/timer-release-any-not-aborted own/bun-timer-release replace app/main.ts c.abort(); void%200;
+_check/timer-release-self own/bun-timer-release self
 # JS11.4 last-S (Bun.serve's response sink and TLS sockets; test/js/own/bun-serve-lasts): direct-sink-off, a direct stream's
 # response without its transport (every body chunked, end() never parked, a pull that throws answered with a head): must fail
 _control/serve-lasts-direct-sink-off own/bun-serve-lasts fault direct-sink-off

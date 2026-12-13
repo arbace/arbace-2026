@@ -1065,7 +1065,8 @@
               "js/bun/sqlite/sqlite.test.js > fileControl without storage from the caller > frees the string that SQLite writes to the storage of bun"
               "js/bun/util/sliceAnsi.test.ts > Bun.sliceAnsi > throws a RangeError when the result exceeds the string length limit"
               "js/bun/http/leaks-test.test.ts > server.fetch(string) doesn't leak the URL buffer"
-              "js/bun/http/bun-server.test.ts > Server > should not crash with big formData"]
+              "js/bun/http/bun-server.test.ts > Server > should not crash with big formData"
+              "js/web/timers/timer-gc-roots.test.ts > AbortSignal.timeout is released when its wrapper is collected > AbortSignal.any([timeout, controller.signal]).abort releases the timeout"]
    :seconds {"js/node/zlib/zlib-estimated-size-gc.test.ts > brotli: estimatedSize during GC while a stream is live exits cleanly" 8.3
              "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on destroy() while a job is running" 3.3
              "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on reset() and the next frame while a job is running" 4.1
@@ -1087,7 +1088,8 @@
              "js/bun/sqlite/sqlite.test.js > fileControl without storage from the caller > frees the string that SQLite writes to the storage of bun" 7.4
              "js/bun/util/sliceAnsi.test.ts > Bun.sliceAnsi > throws a RangeError when the result exceeds the string length limit" 11.9
              "js/bun/http/leaks-test.test.ts > server.fetch(string) doesn't leak the URL buffer" 3159.0
-             "js/bun/http/bun-server.test.ts > Server > should not crash with big formData" 119.7}
+             "js/bun/http/bun-server.test.ts > Server > should not crash with big formData" 119.7
+             "js/web/timers/timer-gc-roots.test.ts > AbortSignal.timeout is released when its wrapper is collected > AbortSignal.any([timeout, controller.signal]).abort releases the timeout" 16.0}
    :match [#""]}
  {:id :pending-js11.4 :scope :check-bun :kind :pending
   :title "JS11.4: every other gap a test reaches in the layer, the driver or the engine"
