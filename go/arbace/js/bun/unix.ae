@@ -1,0 +1,214 @@
+(in-ns 'go.arbace.js.bun) ^{:go/comments [[15 1 "// Unix-domain sockets inside the sandbox's read-write mounts (JS11.4 U; the user's JSS87 (a), 2026-12-13): Bun.serve's,"] [16 1 "// Bun.listen's and Bun.connect's unix, fetch's unix, node:net's path. A socket path is a guest path, resolved as node:fs"] [17 1 "// resolves one (JSS82 (a)): relative to the working directory at the call, through the mounts. A server binds only inside a"] [18 1 "// read-write mount (writePath: EROFS in a read-only one, ENOENT outside the mounts, where the sandbox is absent); a client"] [19 1 "// connects only to a socket that resolves inside the mounts (ENOENT outside them, EACCES in a read-only mount, whose socket"] [20 1 "// files are none of the sandbox's). The abstract namespace (a path that starts with NUL) belongs to no file system: it is"] [21 1 "// outside the mounts, ENOENT (an open question for the user). A host path past sun_path's 107 bytes is reached through its"] [22 1 "// directory's descriptor, /proc/self/fd/N/NAME, as Bun does on Linux; a name past that is ENAMETOOLONG. A listener leaves its"] [23 1 "// socket file behind when it closes, as Bun's does."] [25 1 "// unixPathMax is sun_path's length less its NUL."] [28 1 "// unixLeak is the controls' fault \"unix-outside-mounts\" (test/js/controls-bun.txt, own/bun-unix-u): a guest path outside every"] [29 1 "// mount taken into the first read-write mount's directory, as a sandbox that let unix sockets out of its mounts would; for the"] [30 1 "// negative control alone. Its host path when the fault is on and g is outside the mounts."] [48 1 "// unixAbstract: a path in Linux's abstract namespace."] [53 1 "// unixShort calls fn with an address for the host path p no longer than sun_path holds: p itself, else its directory's"] [54 1 "// descriptor's /proc/self/fd/N/NAME while fn runs."] [75 1 "// unixListen binds and listens on the guest socket path g, inside a read-write mount."] [113 1 "// unixTarget is the host path a client connects to for the guest socket path g: the socket's, every link resolved, inside"] [114 1 "// the mounts."] [146 1 "// unixDial connects to the host socket path p (unixTarget's of the guest path g); its failure names g alone, never the host's"] [147 1 "// path."] [161 1 "// unixErrnos are the socket errors of a unix socket beside the file system's (errnos): their numbers and descriptions (libuv's)."] [167 1 "// unixCode is a unix socket's error's code: a socket error's (unixErrnos), else the file system's (errCode)."] [180 1 "// unixFail is a unix socket's failure on its guest path: \"SYSCALL CODE PATH\", its code fsError's (errCode reads it)."] [195 1 "// unixError is a unix socket's failure as a system error: code, errno, syscall and the guest path, the message Node's for a"] [196 1 "// pipe: \"listen CODE: DESCRIPTION PATH\", \"connect CODE PATH\"."]] :go/pos {:name [1 9] :package [1 1]} :go/semis [[40 24] [87 31] [95 28] [125 32]]} (go/file "unix.go" :imports [
+
+
+    ^{:go/apos {1 [4 2]} :go/pos {:lparen [3 8] :rparen [13 1] :tok-pos [3 1]}} [errors "errors"]
+    ^{:go/apos {1 [5 2]}} [net "net"]
+    ^{:go/apos {1 [6 2]}} [path "path"]
+    ^{:go/apos {1 [7 2]}} [filepath "path/filepath"]
+    ^{:go/apos {1 [8 2]}} [strconv "strconv"]
+    ^{:go/apos {1 [9 2]}} [strings "strings"]
+    ^{:go/apos {1 [10 2]}} [syscall "syscall"]
+
+    ^{:go/apos {1 [12 2]}} [rt "arbace/js/rt"]])
+
+
+;; Unix-domain sockets inside the sandbox's read-write mounts (JS11.4 U; the user's JSS87 (a), 2026-12-13): Bun.serve's,
+;; Bun.listen's and Bun.connect's unix, fetch's unix, node:net's path. A socket path is a guest path, resolved as node:fs
+;; resolves one (JSS82 (a)): relative to the working directory at the call, through the mounts. A server binds only inside a
+;; read-write mount (writePath: EROFS in a read-only one, ENOENT outside the mounts, where the sandbox is absent); a client
+;; connects only to a socket that resolves inside the mounts (ENOENT outside them, EACCES in a read-only mount, whose socket
+;; files are none of the sandbox's). The abstract namespace (a path that starts with NUL) belongs to no file system: it is
+;; outside the mounts, ENOENT (an open question for the user). A host path past sun_path's 107 bytes is reached through its
+;; directory's descriptor, /proc/self/fd/N/NAME, as Bun does on Linux; a name past that is ENAMETOOLONG. A listener leaves its
+;; socket file behind when it closes, as Bun's does.
+
+
+^{:go/apos {2 [26 21]} :go/pos {:doc [25 1] :tok-pos [26 1]}} (go/const ^{:val 107 :doc "unixPathMax is sun_path's length less its NUL.\n" :go/pos {:name-pos [26 7]}} unixPathMax 107)
+
+
+
+
+^{:go/pos {:doc [28 1] :func [31 1] :lbrace [31 50] :rbrace [46 1]}} (go/method ^{:go/pos {:name-pos [31 16]}} unixLeak "unixLeak is the controls' fault \"unix-outside-mounts\" (test/js/controls-bun.txt, own/bun-unix-u): a guest path outside every\nmount taken into the first read-write mount's directory, as a sandbox that let unix sockets out of its mounts would; for the\nnegative control alone. Its host path when the fault is on and g is outside the mounts.\n" ^{:go/pos {:closing [31 33] :opening [31 24] :recv-closing [31 14] :recv-opening [31 6]}} [^{:tag ^{:go/pos {:star [31 9]}} (* ^{:go/pos {:name-pos [31 10]}} Host) :go/pos {:name-pos [31 7]}} h ^{:tag ^{:go/pos {:name-pos [31 27]}} string :go/pos {:name-pos [31 25]}} g] :results ^{:go/pos {:closing [31 48] :opening [31 35]}} [^{:go/pos {:name-pos [31 36]}} string ^{:go/pos {:name-pos [31 44]}} bool]
+  ^{:go/pos {:if [32 2] :lbrace [32 19] :rbrace [34 2]}} (when ^{:go/pos {:dot [32 6] :lparen [32 15] :name-pos [32 7] :rparen [32 17]}} (.inMounts ^{:go/pos {:name-pos [32 5]}} h ^{:go/pos {:name-pos [32 16]}} g)
+    ^{:go/apos {1 [33 10] 2 [33 14]} :go/pos {:return [33 3]}} (return "" false))
+
+  ^{:go/pos {:for [35 2] :lbrace [35 29] :range [35 14] :rbrace [44 2] :tok-pos [35 11]}} (range [^{:go/pos {:name-pos [35 6]}} _ ^{:go/pos {:name-pos [35 9]}} f ^{:go/pos {:dot [35 21] :name-pos [35 22]}} (.-Faults ^{:go/pos {:name-pos [35 20]}} h)]
+    ^{:go/pos {:if [36 3] :lbrace [36 33] :rbrace [38 3]}} (when ^{:go/apos {2 [36 11]} :go/pos {:op-pos [36 8]}} (!= ^{:go/pos {:name-pos [36 6]}} f "unix-outside-mounts")
+      ^{:go/pos {:tok-pos [37 4]}} (continue))
+
+    ^{:go/pos {:for [39 3] :lbrace [39 27] :range [39 12] :rbrace [43 3] :tok-pos [39 9]}} (range [^{:go/pos {:name-pos [39 7]}} i ^{:go/pos {:dot [39 19] :name-pos [39 20]}} (.-Mounts ^{:go/pos {:name-pos [39 18]}} h)]
+      ^{:go/pos {:if [40 4] :lbrace [40 32] :rbrace [42 4]}} (when [^{:go/pos {:name-pos [40 7] :tok-pos [40 9]}} m ^{:go/pos {:op-pos [40 12]}} (addr ^{:go/pos {:lbrack [40 21] :rbrack [40 23]}} (aget ^{:go/pos {:dot [40 14] :name-pos [40 15]}} (.-Mounts ^{:go/pos {:name-pos [40 13]}} h) ^{:go/pos {:name-pos [40 22]}} i))] ^{:go/pos {:op-pos [40 26]}} (not ^{:go/pos {:dot [40 28] :name-pos [40 29]}} (.-RO ^{:go/pos {:name-pos [40 27]}} m))
+        ^{:go/apos {2 [41 83]} :go/pos {:return [41 5]}} (return ^{:go/pos {:lparen [41 25] :rparen [41 80]}} (^{:go/pos {:dot [41 20] :name-pos [41 21] :x-pos [41 12]}} filepath/Join ^{:go/pos {:dot [41 27] :name-pos [41 28]}} (.-real ^{:go/pos {:name-pos [41 26]}} m) ^{:go/pos {:lparen [41 52] :rparen [41 79]}} (^{:go/pos {:dot [41 42] :name-pos [41 43] :x-pos [41 34]}} filepath/FromSlash ^{:go/apos {2 [41 75]} :go/pos {:lparen [41 71] :rparen [41 78]}} (^{:go/pos {:dot [41 60] :name-pos [41 61] :x-pos [41 53]}} strings/TrimPrefix ^{:go/pos {:name-pos [41 72]}} g "/"))) true))))
+
+
+
+  ^{:go/apos {1 [45 9] 2 [45 13]} :go/pos {:return [45 2]}} (return "" false))
+
+
+
+^{:go/pos {:doc [48 1] :func [49 1] :lbrace [49 34] :rbrace [51 1] :return [50 2]}} (go/func ^{:go/pos {:name-pos [49 6]}} unixAbstract "unixAbstract: a path in Linux's abstract namespace.\n" ^{:tag ^{:go/pos {:name-pos [49 29]}} bool :go/pos {:closing [49 27] :opening [49 18]}} [^{:tag ^{:go/pos {:name-pos [49 21]}} string :go/pos {:name-pos [49 19]}} g]
+  ^{:go/apos {2 [50 30]} :go/pos {:lparen [50 26] :rparen [50 36]}} (^{:go/pos {:dot [50 16] :name-pos [50 17] :x-pos [50 9]}} strings/HasPrefix ^{:go/pos {:name-pos [50 27]}} g "\u0000"))
+
+
+
+
+^{:go/pos {:doc [53 1] :func [55 1] :lbrace [55 60] :rbrace [73 1] :return [72 2]}} (go/func ^{:go/pos {:name-pos [55 6]}} unixShort "unixShort calls fn with an address for the host path p no longer than sun_path holds: p itself, else its directory's\ndescriptor's /proc/self/fd/N/NAME while fn runs.\n" ^{:tag ^{:go/pos {:name-pos [55 54]}} error :go/pos {:closing [55 52] :opening [55 15]}} [^{:tag ^{:go/pos {:name-pos [55 18]}} string :go/pos {:name-pos [55 16]}} p ^{:tag ^{:go/pos {:func [55 29]}} (func ^{:go/pos {:closing [55 45] :opening [55 33]}} [^{:tag ^{:go/pos {:name-pos [55 39]}} string :go/pos {:name-pos [55 34]}} addr] [^{:go/pos {:name-pos [55 47]}} error]) :go/pos {:name-pos [55 26]}} fn]
+  ^{:go/pos {:if [56 2] :lbrace [56 27] :rbrace [58 2]}} (when ^{:go/pos {:op-pos [56 12]}} (<= ^{:go/pos {:lparen [56 8] :rparen [56 10]}} (^{:go/pos {:name-pos [56 5]}} len ^{:go/pos {:name-pos [56 9]}} p) ^{:go/pos {:name-pos [56 15]}} unixPathMax)
+    ^{:go/pos {:return [57 3]}} (return ^{:go/pos {:lparen [57 12] :rparen [57 14]}} (go/call ^{:go/pos {:name-pos [57 10]}} fn ^{:go/pos {:name-pos [57 13]}} p)))
+
+  (let [^{:go/pos {:tok-pos [59 12]}} (values ^{:go/pos {:name-pos [59 2]}} dir ^{:go/pos {:name-pos [59 7]}} base) ^{:go/pos {:lparen [59 29] :rparen [59 31]}} (^{:go/pos {:dot [59 23] :name-pos [59 24] :x-pos [59 15]}} filepath/Split ^{:go/pos {:name-pos [59 30]}} p)]
+    ^{:go/pos {:if [60 2] :lbrace [60 29] :rbrace [62 2]}} (when ^{:go/pos {:op-pos [60 15]}} (> ^{:go/pos {:lparen [60 8] :rparen [60 13]}} (^{:go/pos {:name-pos [60 5]}} len ^{:go/pos {:name-pos [60 9]}} base) ^{:go/pos {:name-pos [60 17]}} unixPathMax)
+      ^{:go/pos {:return [61 3]}} (return ^{:go/pos {:op-pos [61 10]}} (addr ^{:go/acolon {2 [61 23]} :go/apos {2 [61 19] 3 [61 25]} :go/pos {:lbrace [61 18] :rbrace [61 39]}} (lit ^{:go/pos {:name-pos [61 11]}} fsError :code "ENAMETOOLONG"))))
+
+    (let [^{:go/pos {:tok-pos [63 10]}} (values ^{:go/pos {:name-pos [63 2]}} fd ^{:go/pos {:name-pos [63 6]}} err) ^{:go/apos {3 [63 87]} :go/pos {:lparen [63 25] :rparen [63 88]}} (^{:go/pos {:dot [63 20] :name-pos [63 21] :x-pos [63 13]}} syscall/Open ^{:go/pos {:name-pos [63 26]}} dir ^{:go/ops [[63 47] [63 67]] :go/pos {:op-pos [63 67]}} (bit-or ^{:go/pos {:dot [63 38] :name-pos [63 39] :x-pos [63 31]}} syscall/O_RDONLY ^{:go/pos {:dot [63 55] :name-pos [63 56] :x-pos [63 48]}} syscall/O_DIRECTORY ^{:go/pos {:dot [63 75] :name-pos [63 76] :x-pos [63 68]}} syscall/O_CLOEXEC) 0)]
+      ^{:go/pos {:if [64 2] :lbrace [64 16] :rbrace [66 2]}} (when ^{:go/apos {2 [64 12]} :go/pos {:op-pos [64 9]}} (!= ^{:go/pos {:name-pos [64 5]}} err nil)
+        ^{:go/pos {:return [65 3]}} (return ^{:go/pos {:name-pos [65 10]}} err))
+
+      ^{:go/pos {:defer [67 2]}} (defer ^{:go/pos {:lparen [67 21] :rparen [67 24]}} (^{:go/pos {:dot [67 15] :name-pos [67 16] :x-pos [67 8]}} syscall/Close ^{:go/pos {:name-pos [67 22]}} fd))
+      (let [^{:go/pos {:name-pos [68 2] :tok-pos [68 4]}} a ^{:go/apos {1 [68 7] 3 [68 45]} :go/ops [[68 24] [68 43] [68 49]] :go/pos {:op-pos [68 49]}} (+ "/proc/self/fd/" ^{:go/pos {:lparen [68 38] :rparen [68 41]}} (^{:go/pos {:dot [68 33] :name-pos [68 34] :x-pos [68 26]}} strconv/Itoa ^{:go/pos {:name-pos [68 39]}} fd) "/" ^{:go/pos {:name-pos [68 51]}} base)]
+        ^{:go/pos {:if [69 2] :lbrace [69 26] :rbrace [71 2]}} (when ^{:go/pos {:op-pos [69 12]}} (> ^{:go/pos {:lparen [69 8] :rparen [69 10]}} (^{:go/pos {:name-pos [69 5]}} len ^{:go/pos {:name-pos [69 9]}} a) ^{:go/pos {:name-pos [69 14]}} unixPathMax)
+          ^{:go/pos {:return [70 3]}} (return ^{:go/pos {:op-pos [70 10]}} (addr ^{:go/acolon {2 [70 23]} :go/apos {2 [70 19] 3 [70 25]} :go/pos {:lbrace [70 18] :rbrace [70 39]}} (lit ^{:go/pos {:name-pos [70 11]}} fsError :code "ENAMETOOLONG"))))
+
+        ^{:go/pos {:lparen [72 11] :rparen [72 13]}} (go/call ^{:go/pos {:name-pos [72 9]}} fn ^{:go/pos {:name-pos [72 12]}} a)))))
+
+
+
+^{:go/pos {:doc [75 1] :func [76 1] :lbrace [76 59] :rbrace [111 1]}} (go/method ^{:go/pos {:name-pos [76 16]}} unixListen "unixListen binds and listens on the guest socket path g, inside a read-write mount.\n" ^{:go/pos {:closing [76 35] :opening [76 26] :recv-closing [76 14] :recv-opening [76 6]}} [^{:tag ^{:go/pos {:star [76 9]}} (* ^{:go/pos {:name-pos [76 10]}} Host) :go/pos {:name-pos [76 7]}} h ^{:tag ^{:go/pos {:name-pos [76 29]}} string :go/pos {:name-pos [76 27]}} g] :results ^{:go/pos {:closing [76 57] :opening [76 37]}} [^{:go/pos {:dot [76 41] :name-pos [76 42] :x-pos [76 38]}} net/Listener ^{:go/pos {:name-pos [76 52]}} error]
+  ^{:go/pos {:if [77 2] :lbrace [77 21] :rbrace [79 2]}} (when ^{:go/pos {:lparen [77 17] :rparen [77 19]}} (^{:go/pos {:name-pos [77 5]}} unixAbstract ^{:go/pos {:name-pos [77 18]}} g)
+    ^{:go/apos {1 [78 10]} :go/pos {:return [78 3]}} (return nil ^{:go/pos {:op-pos [78 15]}} (addr ^{:go/acolon {2 [78 28]} :go/apos {2 [78 24] 3 [78 30]} :go/pos {:lbrace [78 23] :rbrace [78 38]}} (lit ^{:go/pos {:name-pos [78 16]}} fsError :code "ENOENT"))))
+
+  (let [^{:go/pos {:name-pos [80 2] :tok-pos [80 5]}} gp ^{:go/pos {:dot [80 9] :lparen [80 19] :name-pos [80 10] :rparen [80 21]}} (.guestPath ^{:go/pos {:name-pos [80 8]}} h ^{:go/pos {:name-pos [80 20]}} g)]
+    ^{:go/pos {:if [81 2] :lbrace [81 38] :rbrace [83 2]}} (when ^{:go/pos {:op-pos [81 24]}} (> ^{:go/pos {:lparen [81 8] :rparen [81 22]}} (^{:go/pos {:name-pos [81 5]}} len ^{:go/pos {:lparen [81 18] :rparen [81 21]}} (^{:go/pos {:dot [81 13] :name-pos [81 14] :x-pos [81 9]}} path/Base ^{:go/pos {:name-pos [81 19]}} gp)) ^{:go/pos {:name-pos [81 26]}} unixPathMax)
+      ^{:go/apos {1 [82 10]} :go/pos {:return [82 3]}} (return nil ^{:go/pos {:op-pos [82 15]}} (addr ^{:go/acolon {2 [82 28]} :go/apos {2 [82 24] 3 [82 30]} :go/pos {:lbrace [82 23] :rbrace [82 44]}} (lit ^{:go/pos {:name-pos [82 16]}} fsError :code "ENAMETOOLONG"))))
+
+    (let [^{:go/pos {:tok-pos [84 11]}} (values ^{:go/pos {:name-pos [84 2]}} hp ^{:go/pos {:name-pos [84 6]}} leak) ^{:go/pos {:dot [84 15] :lparen [84 24] :name-pos [84 16] :rparen [84 27]}} (.unixLeak ^{:go/pos {:name-pos [84 14]}} h ^{:go/pos {:name-pos [84 25]}} gp)]
+      ^{:go/pos {:if [85 2] :lbrace [85 11] :rbrace [90 2]}} (when ^{:go/pos {:op-pos [85 5]}} (not ^{:go/pos {:name-pos [85 6]}} leak)
+        (let [^{:tag ^{:go/pos {:name-pos [86 11]}} error :go/pos {:name-pos [86 7] :tok-pos [86 3]}} err (zero ^{:go/pos {:name-pos [86 11]}} error)]
+          ^{:go/pos {:if [87 3] :lbrace [87 44] :rbrace [89 3]}} (when [^{:go/pos {:tok-pos [87 14]}} (set! (values ^{:go/pos {:name-pos [87 6]}} hp ^{:go/pos {:name-pos [87 10]}} err) ^{:go/pos {:dot [87 17] :lparen [87 27] :name-pos [87 18] :rparen [87 30]}} (.writePath ^{:go/pos {:name-pos [87 16]}} h ^{:go/pos {:name-pos [87 28]}} gp))] ^{:go/apos {2 [87 40]} :go/pos {:op-pos [87 37]}} (!= ^{:go/pos {:name-pos [87 33]}} err nil)
+            ^{:go/apos {1 [88 11]} :go/pos {:return [88 4]}} (return nil ^{:go/pos {:name-pos [88 16]}} err))))
+
+
+      (let [^{:go/pos {:tok-pos [91 11]}} (values ^{:go/pos {:name-pos [91 2]}} dir ^{:go/pos {:name-pos [91 7]}} err) ^{:go/pos {:lparen [91 23] :rparen [91 40]}} (^{:go/pos {:name-pos [91 14]}} evalLinks ^{:go/pos {:lparen [91 36] :rparen [91 39]}} (^{:go/pos {:dot [91 32] :name-pos [91 33] :x-pos [91 24]}} filepath/Dir ^{:go/pos {:name-pos [91 37]}} hp))]
+        ^{:go/pos {:if [92 2] :lbrace [92 16] :rbrace [94 2]}} (when ^{:go/apos {2 [92 12]} :go/pos {:op-pos [92 9]}} (!= ^{:go/pos {:name-pos [92 5]}} err nil)
+          ^{:go/apos {1 [93 10]} :go/pos {:return [93 3]}} (return nil ^{:go/pos {:op-pos [93 15]}} (addr ^{:go/acolon {2 [93 28]} :go/apos {2 [93 24] 3 [93 30]} :go/pos {:lbrace [93 23] :rbrace [93 38]}} (lit ^{:go/pos {:name-pos [93 16]}} fsError :code "ENOENT"))))
+
+        ^{:go/pos {:if [95 2] :lbrace [95 39] :rbrace [97 2]}} (if [^{:go/pos {:name-pos [95 5] :tok-pos [95 7]}} m ^{:go/pos {:dot [95 11] :lparen [95 23] :name-pos [95 12] :rparen [95 27]}} (.mountOfReal ^{:go/pos {:name-pos [95 10]}} h ^{:go/pos {:name-pos [95 24]}} dir)] ^{:go/apos {2 [95 35]} :go/pos {:op-pos [95 32]}} (== ^{:go/pos {:name-pos [95 30]}} m nil)
+          ^{:go/apos {1 [96 10]} :go/pos {:return [96 3]}} (return nil ^{:go/pos {:op-pos [96 15]}} (addr ^{:go/acolon {2 [96 28]} :go/apos {2 [96 24] 3 [96 30]} :go/pos {:lbrace [96 23] :rbrace [96 38]}} (lit ^{:go/pos {:name-pos [96 16]}} fsError :code "ENOENT")))
+          ^{:go/pos {:if [97 9] :lbrace [97 17] :rbrace [99 2]}} (when ^{:go/pos {:dot [97 13] :name-pos [97 14]}} (.-RO ^{:go/pos {:name-pos [97 12]}} m)
+            ^{:go/apos {1 [98 10]} :go/pos {:return [98 3]}} (return nil ^{:go/pos {:op-pos [98 15]}} (addr ^{:go/acolon {2 [98 28]} :go/apos {2 [98 24] 3 [98 30]} :go/pos {:lbrace [98 23] :rbrace [98 37]}} (lit ^{:go/pos {:name-pos [98 16]}} fsError :code "EROFS")))))
+
+        (let [^{:tag ^{:go/pos {:star [100 9]}} (* ^{:go/pos {:dot [100 13] :name-pos [100 14] :x-pos [100 10]}} net/UnixListener) :go/pos {:name-pos [100 6] :tok-pos [100 2]}} ln (zero ^{:go/pos {:star [100 9]}} (* ^{:go/pos {:dot [100 13] :name-pos [100 14] :x-pos [100 10]}} net/UnixListener))]
+          ^{:go/pos {:tok-pos [101 6]}} (set! ^{:go/pos {:name-pos [101 2]}} err ^{:go/pos {:lparen [101 17] :rparen [105 3]}} (^{:go/pos {:name-pos [101 8]}} unixShort ^{:go/pos {:lparen [101 31] :rparen [101 54]}} (^{:go/pos {:dot [101 26] :name-pos [101 27] :x-pos [101 18]}} filepath/Join ^{:go/pos {:name-pos [101 32]}} dir ^{:go/pos {:lparen [101 50] :rparen [101 53]}} (^{:go/pos {:dot [101 45] :name-pos [101 46] :x-pos [101 37]}} filepath/Base ^{:go/pos {:name-pos [101 51]}} hp)) ^{:go/pos {:func [101 57] :lbrace [101 78] :rbrace [105 2] :return [104 3]}} (fn ^{:tag ^{:go/pos {:name-pos [101 72]}} error :go/pos {:closing [101 70] :opening [101 61]}} [^{:tag ^{:go/pos {:name-pos [101 64]}} string :go/pos {:name-pos [101 62]}} a]
+                (let [^{:tag ^{:go/pos {:name-pos [102 9]}} error :go/pos {:name-pos [102 7] :tok-pos [102 3]}} e (zero ^{:go/pos {:name-pos [102 9]}} error)]
+                  ^{:go/pos {:tok-pos [103 9]}} (set! (values ^{:go/pos {:name-pos [103 3]}} ln ^{:go/pos {:name-pos [103 7]}} e) ^{:go/apos {1 [103 26]} :go/pos {:lparen [103 25] :rparen [103 69]}} (^{:go/pos {:dot [103 14] :name-pos [103 15] :x-pos [103 11]}} net/ListenUnix "unix" ^{:go/pos {:op-pos [103 34]}} (addr ^{:go/acolon {2 [103 52] 4 [103 60]} :go/apos {2 [103 48] 4 [103 57] 5 [103 62]} :go/pos {:lbrace [103 47] :rbrace [103 68]}} (lit ^{:go/pos {:dot [103 38] :name-pos [103 39] :x-pos [103 35]}} net/UnixAddr :Name ^{:go/pos {:name-pos [103 54]}} a :Net "unix"))))
+                  ^{:go/pos {:name-pos [104 10]}} e))))
+
+          ^{:go/pos {:if [106 2] :lbrace [106 16] :rbrace [108 2]}} (when ^{:go/apos {2 [106 12]} :go/pos {:op-pos [106 9]}} (!= ^{:go/pos {:name-pos [106 5]}} err nil)
+            ^{:go/apos {1 [107 10]} :go/pos {:return [107 3]}} (return nil ^{:go/pos {:name-pos [107 15]}} err))
+
+          ^{:go/apos {2 [109 22]} :go/pos {:dot [109 4] :lparen [109 21] :name-pos [109 5] :rparen [109 27]}} (.SetUnlinkOnClose ^{:go/pos {:name-pos [109 2]}} ln false)
+          ^{:go/apos {2 [110 13]} :go/pos {:return [110 2]}} (return ^{:go/pos {:name-pos [110 9]}} ln nil))))))
+
+
+
+
+^{:go/pos {:doc [113 1] :func [115 1] :lbrace [115 53] :rbrace [144 1]}} (go/method ^{:go/pos {:name-pos [115 16]}} unixTarget "unixTarget is the host path a client connects to for the guest socket path g: the socket's, every link resolved, inside\nthe mounts.\n" ^{:go/pos {:closing [115 35] :opening [115 26] :recv-closing [115 14] :recv-opening [115 6]}} [^{:tag ^{:go/pos {:star [115 9]}} (* ^{:go/pos {:name-pos [115 10]}} Host) :go/pos {:name-pos [115 7]}} h ^{:tag ^{:go/pos {:name-pos [115 29]}} string :go/pos {:name-pos [115 27]}} g] :results ^{:go/pos {:closing [115 51] :opening [115 37]}} [^{:go/pos {:name-pos [115 38]}} string ^{:go/pos {:name-pos [115 46]}} error]
+  ^{:go/pos {:if [116 2] :lbrace [116 21] :rbrace [118 2]}} (when ^{:go/pos {:lparen [116 17] :rparen [116 19]}} (^{:go/pos {:name-pos [116 5]}} unixAbstract ^{:go/pos {:name-pos [116 18]}} g)
+    ^{:go/apos {1 [117 10]} :go/pos {:return [117 3]}} (return "" ^{:go/pos {:op-pos [117 14]}} (addr ^{:go/acolon {2 [117 27]} :go/apos {2 [117 23] 3 [117 29]} :go/pos {:lbrace [117 22] :rbrace [117 37]}} (lit ^{:go/pos {:name-pos [117 15]}} fsError :code "ENOENT"))))
+
+  (let [^{:go/pos {:name-pos [119 2] :tok-pos [119 5]}} gp ^{:go/pos {:dot [119 9] :lparen [119 19] :name-pos [119 10] :rparen [119 21]}} (.guestPath ^{:go/pos {:name-pos [119 8]}} h ^{:go/pos {:name-pos [119 20]}} g)]
+    ^{:go/pos {:if [120 2] :lbrace [120 38] :rbrace [122 2]}} (when ^{:go/pos {:op-pos [120 24]}} (> ^{:go/pos {:lparen [120 8] :rparen [120 22]}} (^{:go/pos {:name-pos [120 5]}} len ^{:go/pos {:lparen [120 18] :rparen [120 21]}} (^{:go/pos {:dot [120 13] :name-pos [120 14] :x-pos [120 9]}} path/Base ^{:go/pos {:name-pos [120 19]}} gp)) ^{:go/pos {:name-pos [120 26]}} unixPathMax)
+      ^{:go/apos {1 [121 10]} :go/pos {:return [121 3]}} (return "" ^{:go/pos {:op-pos [121 14]}} (addr ^{:go/acolon {2 [121 27]} :go/apos {2 [121 23] 3 [121 29]} :go/pos {:lbrace [121 22] :rbrace [121 43]}} (lit ^{:go/pos {:name-pos [121 15]}} fsError :code "ENAMETOOLONG"))))
+
+    (let [^{:go/pos {:tok-pos [123 9]}} (values ^{:go/pos {:name-pos [123 2]}} hp ^{:go/pos {:name-pos [123 6]}} ok) ^{:go/pos {:dot [123 13] :lparen [123 22] :name-pos [123 14] :rparen [123 25]}} (.unixLeak ^{:go/pos {:name-pos [123 12]}} h ^{:go/pos {:name-pos [123 23]}} gp)]
+      ^{:go/pos {:if [124 2] :lbrace [124 9] :rbrace [128 2]}} (when ^{:go/pos {:op-pos [124 5]}} (not ^{:go/pos {:name-pos [124 6]}} ok)
+        ^{:go/pos {:if [125 3] :lbrace [125 38] :rbrace [127 3]}} (when [^{:go/pos {:tok-pos [125 16]}} (set! (values ^{:go/pos {:name-pos [125 6]}} hp ^{:go/pos {:name-pos [125 10]}} _ ^{:go/pos {:name-pos [125 13]}} ok) ^{:go/pos {:dot [125 19] :lparen [125 28] :name-pos [125 20] :rparen [125 31]}} (.hostPath ^{:go/pos {:name-pos [125 18]}} h ^{:go/pos {:name-pos [125 29]}} gp))] ^{:go/pos {:op-pos [125 34]}} (not ^{:go/pos {:name-pos [125 35]}} ok)
+          ^{:go/apos {1 [126 11]} :go/pos {:return [126 4]}} (return "" ^{:go/pos {:op-pos [126 15]}} (addr ^{:go/acolon {2 [126 28]} :go/apos {2 [126 24] 3 [126 30]} :go/pos {:lbrace [126 23] :rbrace [126 38]}} (lit ^{:go/pos {:name-pos [126 16]}} fsError :code "ENOENT")))))
+
+
+      (let [^{:go/pos {:tok-pos [129 12]}} (values ^{:go/pos {:name-pos [129 2]}} real ^{:go/pos {:name-pos [129 8]}} err) ^{:go/pos {:lparen [129 24] :rparen [129 27]}} (^{:go/pos {:name-pos [129 15]}} evalLinks ^{:go/pos {:name-pos [129 25]}} hp)]
+        ^{:go/pos {:if [130 2] :lbrace [130 16] :rbrace [135 2]}} (when ^{:go/apos {2 [130 12]} :go/pos {:op-pos [130 9]}} (!= ^{:go/pos {:name-pos [130 5]}} err nil)
+          ^{:go/pos {:if [131 3] :lbrace [131 30] :rbrace [133 3]}} (when ^{:go/apos {2 [131 22]} :go/pos {:op-pos [131 19]}} (== ^{:go/pos {:lparen [131 13] :rparen [131 17]}} (^{:go/pos {:name-pos [131 6]}} errCode ^{:go/pos {:name-pos [131 14]}} err) "ELOOP")
+            ^{:go/apos {1 [132 11]} :go/pos {:return [132 4]}} (return "" ^{:go/pos {:name-pos [132 15]}} err))
+
+          ^{:go/apos {1 [134 10]} :go/pos {:return [134 3]}} (return "" ^{:go/pos {:op-pos [134 14]}} (addr ^{:go/acolon {2 [134 27]} :go/apos {2 [134 23] 3 [134 29]} :go/pos {:lbrace [134 22] :rbrace [134 37]}} (lit ^{:go/pos {:name-pos [134 15]}} fsError :code "ENOENT"))))
+
+        (let [^{:go/pos {:name-pos [136 2] :tok-pos [136 4]}} m ^{:go/pos {:dot [136 8] :lparen [136 20] :name-pos [136 9] :rparen [136 25]}} (.mountOfReal ^{:go/pos {:name-pos [136 7]}} h ^{:go/pos {:name-pos [136 21]}} real)]
+          ^{:go/pos {:if [137 2] :lbrace [137 14] :rbrace [139 2]}} (when ^{:go/apos {2 [137 10]} :go/pos {:op-pos [137 7]}} (== ^{:go/pos {:name-pos [137 5]}} m nil)
+            ^{:go/apos {1 [138 10]} :go/pos {:return [138 3]}} (return "" ^{:go/pos {:op-pos [138 14]}} (addr ^{:go/acolon {2 [138 27]} :go/apos {2 [138 23] 3 [138 29]} :go/pos {:lbrace [138 22] :rbrace [138 37]}} (lit ^{:go/pos {:name-pos [138 15]}} fsError :code "ENOENT"))))
+
+          ^{:go/pos {:if [140 2] :lbrace [140 10] :rbrace [142 2]}} (when ^{:go/pos {:dot [140 6] :name-pos [140 7]}} (.-RO ^{:go/pos {:name-pos [140 5]}} m)
+            ^{:go/apos {1 [141 10]} :go/pos {:return [141 3]}} (return "" ^{:go/pos {:op-pos [141 14]}} (addr ^{:go/acolon {2 [141 27]} :go/apos {2 [141 23] 3 [141 29]} :go/pos {:lbrace [141 22] :rbrace [141 37]}} (lit ^{:go/pos {:name-pos [141 15]}} fsError :code "EACCES"))))
+
+          ^{:go/apos {2 [143 15]} :go/pos {:return [143 2]}} (return ^{:go/pos {:name-pos [143 9]}} real nil))))))
+
+
+
+
+^{:go/pos {:doc [146 1] :func [148 1] :lbrace [148 46] :rbrace [159 1]}} (go/func ^{:go/pos {:name-pos [148 6]}} unixDial "unixDial connects to the host socket path p (unixTarget's of the guest path g); its failure names g alone, never the host's\npath.\n" ^{:go/pos {:closing [148 26] :opening [148 14]}} [^{:tag ^{:go/pos {:name-pos [148 20]}} string :go/pos {:name-pos [148 15]}} p ^{:tag ^{:go/pos {:name-pos [148 20]}} string :go/pos {:name-pos [148 18]}} g] :results ^{:go/pos {:closing [148 44] :opening [148 28]}} [^{:go/pos {:dot [148 32] :name-pos [148 33] :x-pos [148 29]}} net/Conn ^{:go/pos {:name-pos [148 39]}} error]
+  (let [^{:tag ^{:go/pos {:dot [149 11] :name-pos [149 12] :x-pos [149 8]}} net/Conn :go/pos {:name-pos [149 6] :tok-pos [149 2]}} c (zero ^{:go/pos {:dot [149 11] :name-pos [149 12] :x-pos [149 8]}} net/Conn)
+      ^{:go/pos {:name-pos [150 2] :tok-pos [150 6]}} err ^{:go/pos {:lparen [150 18] :rparen [154 3]}} (^{:go/pos {:name-pos [150 9]}} unixShort ^{:go/pos {:name-pos [150 19]}} p ^{:go/pos {:func [150 22] :lbrace [150 43] :rbrace [154 2] :return [153 3]}} (fn ^{:tag ^{:go/pos {:name-pos [150 37]}} error :go/pos {:closing [150 35] :opening [150 26]}} [^{:tag ^{:go/pos {:name-pos [150 29]}} string :go/pos {:name-pos [150 27]}} a]
+          (let [^{:tag ^{:go/pos {:name-pos [151 9]}} error :go/pos {:name-pos [151 7] :tok-pos [151 3]}} e (zero ^{:go/pos {:name-pos [151 9]}} error)]
+            ^{:go/pos {:tok-pos [152 8]}} (set! (values ^{:go/pos {:name-pos [152 3]}} c ^{:go/pos {:name-pos [152 6]}} e) ^{:go/apos {1 [152 19]} :go/pos {:lparen [152 18] :rparen [152 28]}} (^{:go/pos {:dot [152 13] :name-pos [152 14] :x-pos [152 10]}} net/Dial "unix" ^{:go/pos {:name-pos [152 27]}} a))
+            ^{:go/pos {:name-pos [153 10]}} e)))]
+
+    ^{:go/pos {:if [155 2] :lbrace [155 16] :rbrace [157 2]}} (when ^{:go/apos {2 [155 12]} :go/pos {:op-pos [155 9]}} (!= ^{:go/pos {:name-pos [155 5]}} err nil)
+      ^{:go/apos {1 [156 10]} :go/pos {:return [156 3]}} (return nil ^{:go/pos {:op-pos [156 15]}} (addr ^{:go/apos {3 [156 55]} :go/pos {:lbrace [156 24] :rbrace [156 67]}} (lit ^{:go/pos {:name-pos [156 16]}} unixFail ^{:go/acolon {2 [156 37]} :go/apos {2 [156 33]} :go/pos {:lbrace [156 32] :rbrace [156 52]}} (lit ^{:go/pos {:name-pos [156 25]}} fsError :code ^{:go/pos {:lparen [156 47] :rparen [156 51]}} (^{:go/pos {:name-pos [156 39]}} unixCode ^{:go/pos {:name-pos [156 48]}} err)) "connect" ^{:go/pos {:name-pos [156 66]}} g))))
+
+    ^{:go/apos {2 [158 12]} :go/pos {:return [158 2]}} (return ^{:go/pos {:name-pos [158 9]}} c nil)))
+
+
+
+^{:go/pos {:doc [161 1] :tok-pos [162 1]}} (go/var ^{:doc "unixErrnos are the socket errors of a unix socket beside the file system's (errnos): their numbers and descriptions (libuv's).\n" :go/pos {:name-pos [162 5]}} unixErrnos ^{:go/pos {:lbrace [165 2] :rbrace [165 193]}} (lit ^{:go/pos {:map [162 18]}} (map ^{:go/pos {:name-pos [162 22]}} string ^{:go/pos {:lbrace [162 36] :rbrace [165 1] :struct [162 29]}} (struct
+        ^{:tag ^{:go/pos {:name-pos [163 7]}} int :go/pos {:name-pos [163 2]}} n
+        ^{:tag ^{:go/pos {:name-pos [164 7]}} string :go/pos {:name-pos [164 2]}} desc))
+    ^{:go/apos {0 [165 3]} :go/pos {:colon [165 17]}} ["ECONNREFUSED" ^{:go/apos {2 [165 20] 3 [165 25]} :go/pos {:lbrace [165 19] :rbrace [165 45]}} (lit _ 111 "connection refused")] ^{:go/apos {0 [165 48]} :go/pos {:colon [165 60]}} ["EADDRINUSE" ^{:go/apos {2 [165 63] 3 [165 67]} :go/pos {:lbrace [165 62] :rbrace [165 91]}} (lit _ 98 "address already in use")] ^{:go/apos {0 [165 94]} :go/pos {:colon [165 106]}} ["ECONNRESET" ^{:go/apos {2 [165 109] 3 [165 114]} :go/pos {:lbrace [165 108] :rbrace [165 140]}} (lit _ 104 "connection reset by peer")] ^{:go/apos {0 [165 143]} :go/pos {:colon [165 153]}} ["ENOTSOCK" ^{:go/apos {2 [165 156] 3 [165 160]} :go/pos {:lbrace [165 155] :rbrace [165 192]}} (lit _ 88 "socket operation on non-socket")]))
+
+
+^{:go/pos {:doc [167 1] :func [168 1] :lbrace [168 33] :rbrace [178 1] :return [177 2]}} (go/func ^{:go/pos {:name-pos [168 6]}} unixCode "unixCode is a unix socket's error's code: a socket error's (unixErrnos), else the file system's (errCode).\n" ^{:tag ^{:go/pos {:name-pos [168 26]}} string :go/pos {:closing [168 24] :opening [168 14]}} [^{:tag ^{:go/pos {:name-pos [168 19]}} error :go/pos {:name-pos [168 15]}} err]
+  (let [^{:tag ^{:go/pos {:dot [169 16] :name-pos [169 17] :x-pos [169 9]}} syscall/Errno :go/pos {:name-pos [169 6] :tok-pos [169 2]}} en (zero ^{:go/pos {:dot [169 16] :name-pos [169 17] :x-pos [169 9]}} syscall/Errno)]
+    ^{:go/pos {:if [170 2] :lbrace [170 25] :rbrace [176 2]}} (when ^{:go/pos {:lparen [170 14] :rparen [170 23]}} (^{:go/pos {:dot [170 11] :name-pos [170 12] :x-pos [170 5]}} errors/As ^{:go/pos {:name-pos [170 15]}} err ^{:go/pos {:op-pos [170 20]}} (addr ^{:go/pos {:name-pos [170 21]}} en))
+      ^{:go/pos {:for [171 3] :lbrace [171 35] :range [171 18] :rbrace [175 3] :tok-pos [171 15]}} (range [^{:go/pos {:name-pos [171 7]}} name ^{:go/pos {:name-pos [171 13]}} x ^{:go/pos {:name-pos [171 24]}} unixErrnos]
+        ^{:go/pos {:if [172 4] :lbrace [172 32] :rbrace [174 4]}} (when ^{:go/pos {:op-pos [172 26]}} (== ^{:go/pos {:lparen [172 20] :rparen [172 24]}} (conv ^{:go/pos {:dot [172 14] :name-pos [172 15] :x-pos [172 7]}} syscall/Errno ^{:go/pos {:dot [172 22] :name-pos [172 23]}} (.-n ^{:go/pos {:name-pos [172 21]}} x)) ^{:go/pos {:name-pos [172 29]}} en)
+          ^{:go/pos {:return [173 5]}} (return ^{:go/pos {:name-pos [173 12]}} name))))
+
+
+
+    ^{:go/pos {:lparen [177 16] :rparen [177 20]}} (^{:go/pos {:name-pos [177 9]}} errCode ^{:go/pos {:name-pos [177 17]}} err)))
+
+
+
+^{:go/pos {:doc [180 1] :tok-pos [181 1]}} (go/type ^{:go/pos {:name-pos [181 6]}} unixFail "unixFail is a unix socket's failure on its guest path: \"SYSCALL CODE PATH\", its code fsError's (errCode reads it).\n" ^{:go/pos {:lbrace [181 22] :rbrace [185 1] :struct [181 15]}} (struct
+    ^{:tag ^{:go/pos {:name-pos [182 7]}} fsError :go/pos {:name-pos [182 2]}} fe
+    ^{:tag ^{:go/pos {:name-pos [183 7]}} string :go/pos {:name-pos [183 2]}} sys
+    ^{:tag ^{:go/pos {:name-pos [184 7]}} string :go/pos {:name-pos [184 2]}} path))
+
+
+^{:go/pos {:func [187 1] :lbrace [187 35] :rbrace [189 1] :return [188 2]}} (go/method ^{:go/pos {:name-pos [187 20]}} Error ^{:tag ^{:go/pos {:name-pos [187 28]}} string :go/pos {:closing [187 26] :opening [187 25] :recv-closing [187 18] :recv-opening [187 6]}} [^{:tag ^{:go/pos {:star [187 9]}} (* ^{:go/pos {:name-pos [187 10]}} unixFail) :go/pos {:name-pos [187 7]}} e]
+  ^{:go/apos {2 [188 17] 4 [188 35]} :go/ops [[188 15] [188 21] [188 33] [188 39]] :go/pos {:op-pos [188 39]}} (+ ^{:go/pos {:dot [188 10] :name-pos [188 11]}} (.-sys ^{:go/pos {:name-pos [188 9]}} e) " " ^{:go/pos {:dot [188 27] :name-pos [188 28]}} (.-code ^{:go/pos {:dot [188 24] :name-pos [188 25]}} (.-fe ^{:go/pos {:name-pos [188 23]}} e)) " " ^{:go/pos {:dot [188 42] :name-pos [188 43]}} (.-path ^{:go/pos {:name-pos [188 41]}} e)))
+
+
+^{:go/pos {:func [191 1] :lbrace [191 35] :rbrace [193 1] :return [192 2]}} (go/method ^{:go/pos {:name-pos [191 20]}} Unwrap ^{:tag ^{:go/pos {:name-pos [191 29]}} error :go/pos {:closing [191 27] :opening [191 26] :recv-closing [191 18] :recv-opening [191 6]}} [^{:tag ^{:go/pos {:star [191 9]}} (* ^{:go/pos {:name-pos [191 10]}} unixFail) :go/pos {:name-pos [191 7]}} e]
+  ^{:go/pos {:op-pos [192 9]}} (addr ^{:go/pos {:dot [192 11] :name-pos [192 12]}} (.-fe ^{:go/pos {:name-pos [192 10]}} e)))
+
+
+
+
+^{:go/pos {:doc [195 1] :func [197 1] :lbrace [197 61] :rbrace [215 1] :return [214 2]}} (go/method ^{:go/pos {:name-pos [197 16]}} unixError "unixError is a unix socket's failure as a system error: code, errno, syscall and the guest path, the message Node's for a\npipe: \"listen CODE: DESCRIPTION PATH\", \"connect CODE PATH\".\n" ^{:tag ^{:go/pos {:dot [197 54] :name-pos [197 55] :x-pos [197 52]}} rt/Value :go/pos {:closing [197 50] :opening [197 25] :recv-closing [197 14] :recv-opening [197 6]}} [^{:tag ^{:go/pos {:star [197 9]}} (* ^{:go/pos {:name-pos [197 10]}} Host) :go/pos {:name-pos [197 7]}} h ^{:tag ^{:go/pos {:name-pos [197 30]}} error :go/pos {:name-pos [197 26]}} err ^{:tag ^{:go/pos {:name-pos [197 44]}} string :go/pos {:name-pos [197 37]}} sys ^{:tag ^{:go/pos {:name-pos [197 44]}} string :go/pos {:name-pos [197 42]}} g]
+  (let [^{:go/pos {:name-pos [198 2] :tok-pos [198 7]}} code ^{:go/pos {:lparen [198 18] :rparen [198 22]}} (^{:go/pos {:name-pos [198 10]}} unixCode ^{:go/pos {:name-pos [198 19]}} err)
+      ^{:go/pos {:tok-pos [199 8]}} (values ^{:go/pos {:name-pos [199 2]}} d ^{:go/pos {:name-pos [199 5]}} ok) ^{:go/pos {:lbrack [199 17] :rbrack [199 22]}} (aget ^{:go/pos {:name-pos [199 11]}} errnos ^{:go/pos {:name-pos [199 18]}} code)]
+    ^{:go/pos {:if [200 2] :lbrace [200 9] :rbrace [202 2]}} (when ^{:go/pos {:op-pos [200 5]}} (not ^{:go/pos {:name-pos [200 6]}} ok)
+      ^{:go/pos {:tok-pos [201 9]}} (set! (values ^{:go/pos {:name-pos [201 3]}} d ^{:go/pos {:name-pos [201 6]}} ok) ^{:go/pos {:lbrack [201 21] :rbrack [201 26]}} (aget ^{:go/pos {:name-pos [201 11]}} unixErrnos ^{:go/pos {:name-pos [201 22]}} code)))
+
+    ^{:go/pos {:if [203 2] :lbrace [203 9] :rbrace [205 2]}} (when ^{:go/pos {:op-pos [203 5]}} (not ^{:go/pos {:name-pos [203 6]}} ok)
+      ^{:go/pos {:tok-pos [204 11]}} (set! (values ^{:go/pos {:name-pos [204 3]}} code ^{:go/pos {:name-pos [204 9]}} d) ^{:go/apos {1 [204 13]}} (values "EIO" ^{:go/apos {2 [204 27]} :go/pos {:lbrack [204 26] :rbrack [204 32]}} (aget ^{:go/pos {:name-pos [204 20]}} errnos "EIO"))))
+
+    (let [^{:go/pos {:name-pos [206 2] :tok-pos [206 6]}} msg ^{:go/apos {2 [206 15] 4 [206 28] 6 [206 44]} :go/ops [[206 13] [206 19] [206 26] [206 33] [206 42] [206 48]] :go/pos {:op-pos [206 48]}} (+ ^{:go/pos {:name-pos [206 9]}} sys " " ^{:go/pos {:name-pos [206 21]}} code ": " ^{:go/pos {:dot [206 36] :name-pos [206 37]}} (.-desc ^{:go/pos {:name-pos [206 35]}} d) " " ^{:go/pos {:name-pos [206 50]}} g)]
+      ^{:go/pos {:if [207 2] :lbrace [207 22] :rbrace [209 2]}} (when ^{:go/apos {2 [207 12]} :go/pos {:op-pos [207 9]}} (== ^{:go/pos {:name-pos [207 5]}} sys "connect")
+        ^{:go/pos {:tok-pos [208 7]}} (set! ^{:go/pos {:name-pos [208 3]}} msg ^{:go/apos {2 [208 15] 4 [208 28]} :go/ops [[208 13] [208 19] [208 26] [208 32]] :go/pos {:op-pos [208 32]}} (+ ^{:go/pos {:name-pos [208 9]}} sys " " ^{:go/pos {:name-pos [208 21]}} code " " ^{:go/pos {:name-pos [208 34]}} g)))
+
+      (let [^{:go/pos {:name-pos [210 2] :tok-pos [210 4]}} e ^{:go/pos {:dot [210 8] :lparen [210 18] :name-pos [210 9] :rparen [210 38]}} (.errorWith ^{:go/pos {:name-pos [210 7]}} h ^{:go/pos {:dot [210 21] :name-pos [210 22] :x-pos [210 19]}} rt/Error ^{:go/pos {:name-pos [210 29]}} msg ^{:go/pos {:name-pos [210 34]}} code)]
+        ^{:go/pos {:lparen [211 23] :rparen [211 65]}} (^{:go/pos {:dot [211 4] :name-pos [211 5] :x-pos [211 2]}} rt/CreateDataProperty ^{:go/pos {:dot [211 25] :name-pos [211 26]}} (.-ag ^{:go/pos {:name-pos [211 24]}} h) ^{:go/pos {:name-pos [211 30]}} e ^{:go/apos {1 [211 42]} :go/pos {:lparen [211 41] :rparen [211 49]}} (^{:go/pos {:dot [211 35] :name-pos [211 36] :x-pos [211 33]}} rt/KeyOf "errno") ^{:go/pos {:lparen [211 59] :rparen [211 64]}} (conv ^{:go/pos {:name-pos [211 52]}} float64 ^{:go/pos {:op-pos [211 60]}} (- ^{:go/pos {:dot [211 62] :name-pos [211 63]}} (.-n ^{:go/pos {:name-pos [211 61]}} d))))
+        ^{:go/pos {:lparen [212 23] :rparen [212 71]}} (^{:go/pos {:dot [212 4] :name-pos [212 5] :x-pos [212 2]}} rt/CreateDataProperty ^{:go/pos {:dot [212 25] :name-pos [212 26]}} (.-ag ^{:go/pos {:name-pos [212 24]}} h) ^{:go/pos {:name-pos [212 30]}} e ^{:go/apos {1 [212 42]} :go/pos {:lparen [212 41] :rparen [212 51]}} (^{:go/pos {:dot [212 35] :name-pos [212 36] :x-pos [212 33]}} rt/KeyOf "syscall") ^{:go/pos {:lparen [212 66] :rparen [212 70]}} (^{:go/pos {:dot [212 56] :name-pos [212 57] :x-pos [212 54]}} rt/NewString ^{:go/pos {:name-pos [212 67]}} sys))
+        ^{:go/pos {:lparen [213 23] :rparen [213 66]}} (^{:go/pos {:dot [213 4] :name-pos [213 5] :x-pos [213 2]}} rt/CreateDataProperty ^{:go/pos {:dot [213 25] :name-pos [213 26]}} (.-ag ^{:go/pos {:name-pos [213 24]}} h) ^{:go/pos {:name-pos [213 30]}} e ^{:go/apos {1 [213 42]} :go/pos {:lparen [213 41] :rparen [213 48]}} (^{:go/pos {:dot [213 35] :name-pos [213 36] :x-pos [213 33]}} rt/KeyOf "path") ^{:go/pos {:lparen [213 63] :rparen [213 65]}} (^{:go/pos {:dot [213 53] :name-pos [213 54] :x-pos [213 51]}} rt/NewString ^{:go/pos {:name-pos [213 64]}} g))
+        ^{:go/pos {:name-pos [214 9]}} e))))

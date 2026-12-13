@@ -567,12 +567,34 @@ class AssertionError extends Error {
   }
 }
 
+// COLORS: Bun's matcher messages are coloured when its standard error colours (Output.enable_ansi_colors_stderr: FORCE_COLOR set
+// to something but "", "0" and "false", NO_COLOR not; read once, as Bun reads them at its start): the signature's `expect(` and
+// parentheses dim, the received red, the expected parameter green, a "Matcher error" label bold (snapshot.test.ts's "error
+// snapshots"). The reporter's lines are the plain text (reasonOf's plain)
+const COLORS = (() => {
+  const env = globalThis.process && globalThis.process.env;
+  if (!env) return false;
+  const f = env.FORCE_COLOR;
+  return f !== undefined && f !== "" && f !== "0" && f !== "false" && (env.NO_COLOR === undefined || env.NO_COLOR === "");
+})();
+
+const ANSI = /\x1b\[[0-9;]*m/g;
+function plain(s) {
+  return typeof s === "string" && s.includes("\x1b[") ? s.replace(ANSI, "") : s;
+}
+
 function hdr(name, isNot, promise = "", expected = "expected", received = "received") {
+  if (COLORS) {
+    return "\x1b[2mexpect(\x1b[0m" + (received === "received" ? "\x1b[31mreceived\x1b[0m" : received) + "\x1b[2m).\x1b[0m" +
+      (promise ? promise + "\x1b[2m.\x1b[0m" : "") + (isNot ? "not\x1b[2m.\x1b[0m" : "") + name +
+      (expected ? "\x1b[2m(\x1b[0m\x1b[32m" + expected + "\x1b[0m\x1b[2m)\x1b[0m" : "\x1b[2m(\x1b[0m\x1b[2m)\x1b[0m");
+  }
   return "expect(" + received + ")" + (promise ? "." + promise : "") + (isNot ? ".not" : "") + "." + name + "(" +
     expected + ")";
 }
 
 function msg(h, ...lines) {
+  if (COLORS) lines = lines.map(l => (l.startsWith("Matcher error:") ? "\x1b[1mMatcher error\x1b[0m:" + l.slice(14) : l));
   return h + "\n\n" + lines.join("\n") + "\n";
 }
 
@@ -1279,12 +1301,12 @@ matchers.toMatchInlineSnapshot = function (received, a, b) {
 matchers.toThrowErrorMatchingSnapshot = function (received, hint) {
   sameTest(this);
   const t = thrown(this, received, "toThrowErrorMatchingSnapshot");
-  if (!t.threw) return { pass: false, message: () => msg(hdr("toThrowErrorMatchingSnapshot", false, this.promise, ""), "Received function did not throw") };
+  if (!t.threw) return { pass: false, message: () => msg(hdr("toThrowErrorMatchingSnapshot", false, this.promise, ""), "Matcher error: Received function did not throw") };
   return snapshotCheck(thrownMessage(t.value), undefined, hint, "toThrowErrorMatchingSnapshot");
 };
 matchers.toThrowErrorMatchingInlineSnapshot = function (received, snap) {
   const t = thrown(this, received, "toThrowErrorMatchingInlineSnapshot");
-  if (!t.threw) return { pass: false, message: () => msg(hdr("toThrowErrorMatchingInlineSnapshot", false, this.promise, ""), "Received function did not throw") };
+  if (!t.threw) return { pass: false, message: () => msg(hdr("toThrowErrorMatchingInlineSnapshot", false, this.promise, ""), "Matcher error: Received function did not throw") };
   return inlineCheck(thrownMessage(t.value), undefined, snap, "toThrowErrorMatchingInlineSnapshot");
 };
 
@@ -2645,7 +2667,7 @@ function call(fn, args, ms, what, park) {
 function printOf(e) {
   if (typeof host.errorPrint !== "function" || !isError(e)) return "";
   try {
-    const s = e instanceof AssertionError ? host.errorPrint(e, "Error", typeof e.message === "string" ? e.message : "") : host.errorPrint(e);
+    const s = e instanceof AssertionError ? host.errorPrint(e, "Error", typeof e.message === "string" ? plain(e.message) : "") : host.errorPrint(e);
     return typeof s === "string" ? s : "";
   } catch {
     return "";
@@ -2669,7 +2691,7 @@ function reasonOf(e) {
 function reasonOf1(e) {
   if (isError(e)) {
     const m = typeof e.message === "string" ? e.message : "";
-    if (e instanceof AssertionError) return m;
+    if (e instanceof AssertionError) return plain(m);
     const name = typeof e.name === "string" ? e.name : "Error";
     let s = name === "Error" ? m : name + ": " + m;
     if (typeof e.code === "string") s += " (" + e.code + ")";
@@ -2788,13 +2810,22 @@ async function runScope(scope, failure) {
   const kids = scope.children;
   for (let i = 0; i < kids.length; i++) {
     const c = kids[i];
-    if (c.kind === "describe") await runScope(c, failure);
-    else if (isConcurrent(c) && i + 1 < kids.length && kids[i + 1].kind === "test" && isConcurrent(kids[i + 1])) {
-      let j = i;
-      while (j < kids.length && kids[j].kind === "test" && isConcurrent(kids[j])) j++;
-      await runConcurrent(kids.slice(i, j), failure);
+    // Bun groups consecutive concurrent tests across describe boundaries (concurrent.test.ts: [5,6,7,8]): the tests of a
+    // describe whose own tests are all concurrent and which has no beforeAll or afterAll join the group of the tests around it
+    const flat = failure ? null : concurrentTests(c);
+    if (flat !== null && i + 1 < kids.length && concurrentTests(kids[i + 1]) !== null) {
+      const group = flat.slice();
+      let j = i + 1;
+      while (j < kids.length) {
+        const more = concurrentTests(kids[j]);
+        if (more === null) break;
+        group.push(...more);
+        j++;
+      }
+      await runConcurrent(group, failure);
       i = j - 1;
-    } else await runTest(c, failure);
+    } else if (c.kind === "describe") await runScope(c, failure);
+    else await runTest(c, failure);
   }
   if (afterAllNeeded && scope.hooks.afterAll.length) {
     try {
@@ -2803,6 +2834,20 @@ async function runScope(scope, failure) {
       report(namesOf(scope).concat(["(afterAll)"]), "fail", reasonOf(e), e);
     }
   }
+}
+
+// concurrentTests: a concurrent test, or the tests of a describe that has no failing callback, beforeAll or afterAll and whose
+// every child is such; else null
+function concurrentTests(c) {
+  if (c.kind === "test") return isConcurrent(c) ? [c] : null;
+  if (c.error || c.hooks.beforeAll.length || c.hooks.afterAll.length || !c.children.length) return null;
+  const out = [];
+  for (const k of c.children) {
+    const t = concurrentTests(k);
+    if (t === null) return null;
+    out.push(...t);
+  }
+  return out;
 }
 
 function eachHooks(t, kind) {
