@@ -3411,10 +3411,12 @@ function addDescribe(mods, label, fn) {
     const r = mods.args ? fn(...mods.args) : fn();
     if (isPromiseLike(r)) {
       file.pending.push(Promise.resolve(r).finally(() => {}).catch(e => {
+        s.failed = true;
         s.error = e;
       }));
     }
   } catch (e) {
+    s.failed = true;
     s.error = e;
   } finally {
     collecting = prev;
@@ -3804,8 +3806,21 @@ async function runHooks(list, what, park) {
   for (const h of list) await call(h.fn, [], h.timeout ?? defaultTimeout, what, park);
 }
 
+// reportDescribeErrors: a describe whose callback threw is, in Bun, an error between tests (collection.rs's
+// handle_uncaught_exception: the scope `failed`, the error printed under "# Unhandled error between tests", counted in the
+// summary's `N error(s)`, the exit status 1), and nothing of the scope runs or is reported: not the tests and hooks it
+// registered before the throw, not the describes nested in it (their callbacks are not even called, in Bun; order.rs's
+// enter_describe skips a failed scope). One row an error, in the order the scopes were declared: the outermost scope's alone
+function reportDescribeErrors(scope) {
+  for (const c of scope.children) {
+    if (c.kind !== "describe") continue;
+    if (c.failed) report(["(unhandled error between tests)"], "fail", reasonOf(c.error), c.error);
+    else reportDescribeErrors(c);
+  }
+}
+
 async function runScope(scope, failure) {
-  if (scope.error && !failure) failure = "describe callback threw: " + reasonOf(scope.error);
+  if (scope.failed) return;
   // a scope with no test at all still runs its beforeAll and afterAll hooks (test-test.test.ts's "should run beforeAll() &
   // afterAll() even without tests"); one whose tests are all skipped does not
   if (bailed) return;
@@ -4106,6 +4121,7 @@ const api = {
       }
       report(["(load)"], "pass", "");
       for (const p of file.pending) await p;
+      reportDescribeErrors(file.root);
       // the file's top-level mock.module calls whose factories are pending: its tests start once each has patched, failed or
       // been replaced (docs/test/mocks.mdx)
       for (const p of host.mockWaits()) await p;
