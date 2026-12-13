@@ -601,6 +601,9 @@ timer's race), each listed with its measured time and cap (JSS89 (a): eval's `:u
 Bun's own list of flaky files, test/flaky-tests.txt, is honoured as its expectations.txt is (JSS72 (c)): a failing row of a listed
 file is n/a, each row listed (the user, 2026-12-13, JSS91 (a); `:bun-flaky`).
 
+Narrowed (the user, 2026-12-13, JSS98 (a)): only a row that varies here, with a passing and a failing run measured, is n/a as
+flaky; a row of a listed file that fails every time is fixed, or classed with its evidence under the other rulings.
+
 ### 10.3 The sandbox (JSS19 (a))
 
 The user called the server side "a dangerous scaffolding". A Bun app on Arbace runs with the page world's discipline: the file
