@@ -168,7 +168,7 @@ class ReadableStream {
       if (st.size !== undefined) throw new $RangeError("The strategy for a byte stream cannot have a size function");
       setUpReadableByteStreamControllerFromUnderlyingSource(s, src, extractHighWaterMark(st, 0));
     } else if (type !== undefined && host.bun && toDOMString(type) === "direct") {
-      setUpDirectStream(s, src, extractHighWaterMark(st, directDefaultHWM));
+      setUpDirectStream(s, src, extractHighWaterMark(st, directDefaultHWM), Math.max(directSinkHWM, extractHighWaterMark(st, directSinkHWM)));
     } else if (type !== undefined) {
       throw new $TypeError("Failed to construct 'ReadableStream': Invalid type is specified");
     } else {
@@ -768,6 +768,14 @@ const directSlot = new WeakMap<object, any>();
 // after the end (the source saw close) does not reach the source's cancel. write() refuses null and undefined
 // (ERR_STREAM_NULL_VALUES) and what is neither a string nor a buffer source (ERR_INVALID_ARG_TYPE), as a native sink does.
 const directDefaultHWM = 64 * 1024;
+// JS11.4 last-S, a host's native sink ($directSink with an out: Bun.serve's response, HTTPResponseSink): its writes go to the
+// transport as Bun's sink sends them. A write of at least the sink's high water mark (the strategy's, at least 256 bytes: Bun's
+// BunStreamSource.cpp hands the sink at least 64, its HTTPServerWritable start at least 256) goes to
+// the transport at once, a smaller one is held until flush() or the end of its tick (the auto-flush); the transport's
+// backpressure (out.write false) parks write() and flush(true) on a promise until it drains (out.drain), what is written
+// meanwhile held behind. The end hands what is held to out.end: the whole body when nothing went before it (Bun's tryEnd: a
+// Content-Length), and end() returns a promise when the transport has not taken it all (it resolves when it has).
+const directSinkHWM = 256;
 
 function directChunkError(chunk: any): any {
   let e: any;
@@ -782,14 +790,14 @@ function directChunkError(chunk: any): any {
   return e;
 }
 
-function setUpDirectStream(s: any, src: any, hwm: number) {
+function setUpDirectStream(s: any, src: any, hwm: number, sinkHwm: number) {
   // the source and its methods are held by the record alone (the closures below read them there), let go once the stream is
   // terminal (JS11.4s: a canceled or ended direct stream that stays reachable keeps its source no longer, as Bun's releases its
   // WriteBarriers once terminal; readable-stream-terminal-barrier-release.test.ts)
   const d: any = {
     src, pull: getMethod(src, "pull"), cancelM: getMethod(src, "cancel"), closeM: getMethod(src, "close"), mode: "", ended: false,
     writes: 0, wake: null, c: null, pending: [] as Uint8Array[], pendingBytes: 0, scheduled: false, hwm: hwm, park: null, parkBytes: 0,
-    pullBusy: false, answered: true, inPull: false,
+    pullBusy: false, answered: true, inPull: false, out: null, sinkHwm: sinkHwm, pullP: null, endP: undefined,
   };
   src = undefined;
   // the deliberate fault direct-keeps-source: never let go
@@ -821,6 +829,10 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
   // a delivery: what is held to a waiting read (to the queue at once for a destination taking the whole body)
   const flushPending = () => {
     d.scheduled = false;
+    if (d.out !== null) {
+      deliver();
+      return;
+    }
     if (d.pending.length === 0) return;
     if (d.mode !== "whole" && readableStreamGetNumReadRequests(s) === 0) return;
     enqueueHeld();
@@ -828,12 +840,57 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
     unpark(d.parkBytes);
     wakeUp();
   };
+  // the sink's delivery: what is held to the transport, unless it is parked (then it waits for the drain)
+  const deliver = () => {
+    if (d.park !== null || d.pending.length === 0 || d.detached) return;
+    const parts = d.pending;
+    d.pending = [];
+    d.pendingBytes = 0;
+    if (d.out.write(parts.length === 1 ? parts[0] : concatBytes(parts)) === false) {
+      d.park = cap();
+      d.parkBytes = 0;
+      d.out.drain(() => {
+        const p = d.park;
+        d.park = null;
+        if (!d.ended) deliver();
+        if (p !== null) p.resolve(d.detached ? false : d.parkBytes);
+      });
+    }
+  };
   const finish = (failed: boolean, e: any) => {
     if (d.ended) return;
     d.ended = true;
     // a host's sink the source ended (end(), close(), its pull settled) is closed: a later write throws (Bun's sinks)
     if (!failed) d.closed = true;
     release();
+    if (d.out !== null) {
+      // the sink's end: what is held to the transport behind what it holds, then the response's end
+      if (!failed && !d.detached) {
+        const parts = d.pending;
+        d.pending = [];
+        d.pendingBytes = 0;
+        const all = d.out.end(parts.length === 0 ? null : parts.length === 1 ? parts[0] : concatBytes(parts));
+        const p = d.park;
+        d.park = null;
+        if (all === false || p !== null) {
+          const ended = cap();
+          d.endP = ended.promise;
+          d.out.drain(() => {
+            if (p !== null) p.resolve(d.parkBytes);
+            ended.resolve(undefined);
+          }, true);
+        }
+      }
+      d.pending = [];
+      d.pendingBytes = 0;
+      unpark(false);
+      if (readableStreamDefaultControllerCanCloseOrEnqueue(d.c)) {
+        if (failed) readableStreamDefaultControllerError(d.c, e);
+        else readableStreamDefaultControllerClose(d.c);
+      }
+      wakeUp();
+      return;
+    }
     if (!failed && d.pending.length > 0) enqueueHeld();
     d.pending = [];
     d.pendingBytes = 0;
@@ -873,6 +930,31 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
       else throw directChunkError(chunk);
       if (d.ended || d.detached || !readableStreamDefaultControllerCanCloseOrEnqueue(d.c)) return 0;
       d.writes++;
+      if (d.out !== null) {
+        if (u.length > 0) {
+          d.pending.push(u);
+          d.pendingBytes += u.length;
+        }
+        if (d.park !== null) {
+          d.parkBytes += u.length;
+          return d.park.promise;
+        }
+        if (d.pendingBytes > 0 && d.pendingBytes >= d.sinkHwm) {
+          deliver();
+          if (d.park !== null) {
+            d.parkBytes = u.length;
+            return d.park.promise;
+          }
+        } else if (u.length > 0 && !d.scheduled) {
+          // the auto-flush, once the tick's microtasks ran (Bun's deferred task): the host's next check-phase task, ahead of
+          // a setImmediate the source queues later
+          d.scheduled = true;
+          const si = (host.global as any).setImmediate;
+          if (typeof si === "function") si(flushPending);
+          else queueMacrotask(flushPending);
+        }
+        return u.length;
+      }
       if (u.length > 0) {
         d.pending.push(u);
         d.pendingBytes += u.length;
@@ -896,6 +978,11 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
     },
     flush(wait: any = undefined) {
       if (d.ended) return undefined;
+      if (d.out !== null) {
+        deliver();
+        if (wait === true) return d.park !== null ? d.park.promise : undefined;
+        return 0;
+      }
       flushPending();
       if (wait === true) return d.park !== null ? d.park.promise : undefined;
       return 0;
@@ -908,10 +995,16 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
     end() {
       closeHook();
       finish(false, undefined);
+      // a sink's end that the transport has not taken all of yet: its drain (Bun's tryEnd parked)
+      const p = d.endP;
+      d.endP = undefined;
+      return p;
     },
+    // close(error): a falsy error is the clean close (Bun's controller close); the deliberate fault direct-close-falsy-errors:
+    // any argument but undefined fails the stream
     close(error: any = undefined) {
       closeHook();
-      finish(arguments.length > 0 && error !== undefined, error);
+      finish(faults.has("direct-close-falsy-errors") ? arguments.length > 0 && error !== undefined : !!error, error);
     },
     get desiredSize() {
       if (d.ended) return 0;
@@ -981,15 +1074,30 @@ function setUpDirectStream(s: any, src: any, hwm: number) {
 // response, "HTTPResponseSink"): its controller then is that sink, which refuses a write after the source ended it. It
 // returns the sink's detach: once its destination is gone (the client hung up), a write takes nothing (0) before the stream
 // is cancelled
-exported("$directSink", (o: any, name: string) => {
+// With OUT (JS11.4 last-S), the sink's transport (write, drain, end: see directSinkHWM): the detach then has sink true and
+// pending(), the source's pull while it has not settled and the stream not ended (a promise; else null), which holds the
+// request after its client went away
+exported("$directSink", (o: any, name: string, out: any = undefined) => {
   const s = isObject(o) ? rsSlot.get(o) : undefined;
   if (s === undefined) return undefined;
   const d = directSlot.get(s);
+  // the deliberate fault direct-sink-off: no transport (every response streamed chunked, as before last-S)
+  const sink = d !== undefined && d.mode === "" && isObject(out) && !faults.has("direct-sink-off");
   if (d !== undefined && d.mode === "") d.sink = name;
+  if (sink) d.out = out;
   directWhole(s);
-  return () => {
-    if (d !== undefined) d.detached = true;
+  const detach: any = () => {
+    if (d !== undefined) {
+      d.detached = true;
+      d.pending = [];
+      d.pendingBytes = 0;
+    }
   };
+  if (sink) {
+    detach.sink = true;
+    detach.pending = () => (d.ended ? null : d.pullP);
+  }
+  return detach;
 });
 
 // directWhole: a direct stream (its record) taken whole by a destination: its pull called once (see above); other streams
@@ -1009,7 +1117,17 @@ function directWhole(s: any) {
   } finally {
     d.inPull = false;
   }
-  if (isObject(r) && typeof r.then === "function") upon(resolvedWith(r), () => d.finish(false, undefined), (e: any) => d.finish(true, e));
+  if (isObject(r) && typeof r.then === "function") {
+    const p = resolvedWith(r);
+    d.pullP = p;
+    upon(p, () => {
+      d.pullP = null;
+      d.finish(false, undefined);
+    }, (e: any) => {
+      d.pullP = null;
+      d.finish(true, e);
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

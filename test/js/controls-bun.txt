@@ -603,3 +603,23 @@ _check/unix-host-abstract-unreachable own/bun-unix-u fault unix-host-probe
 # the guest reaches it: must fail
 _control/unix-abstract-host own/bun-unix-u fault unix-abstract-host
 _check/unix-u-self own/bun-unix-u self
+# JS11.4 last-S (Bun.serve's response sink and TLS sockets; test/js/own/bun-serve-lasts): direct-sink-off, a direct stream's
+# response without its transport (every body chunked, end() never parked, a pull that throws answered with a head): must fail
+_control/serve-lasts-direct-sink-off own/bun-serve-lasts fault direct-sink-off
+# direct-close-falsy-errors, close(0) and close("") failing the stream as close(error) does: must fail
+_control/serve-lasts-close-falsy-errors own/bun-serve-lasts fault direct-close-falsy-errors
+# duplex-not-served, node:tls's Server destroying a Duplex emitted as its 'connection' instead of serving TLS over it (as before
+# last-S, no TLS server over it): must fail
+_control/serve-lasts-duplex-not-served own/bun-serve-lasts layer-replace node/tls.ts wrapParent(sock,%20raw,%20this._ctxId,%20"",%20alpnList(this._tlsOpts.ALPNProtocols)); raw.destroy();
+# the glue's and the server's families judged against a statement whose line is the behaviour before last-S: the cancel's and
+# the signal's reason, requestIP() after the response, one tick's writes as two chunks, joined Content-Length fields sent as
+# they are, the request target's repeated slash, a graceful stop resolved while the paused client holds the response, upgradeTLS
+# unable to name its peer: each must fail
+_control/serve-lasts-cancel-reason own/bun-serve-lasts statement want.out cancel%20reason:%20AbortError%20The%20connection%20was%20closed. cancel%20reason:%20AbortError%20The%20operation%20was%20aborted.
+_control/serve-lasts-requestip-after own/bun-serve-lasts statement want.out requestIP%20after%20the%20response:%20null requestIP%20after%20the%20response:%20{"address":"127.0.0.1"}
+_control/serve-lasts-chunks-apart own/bun-serve-lasts statement want.out chunks:%20["one\ntwo\n","three\n"] chunks:%20["one\n","two\n","three\n"]
+_control/serve-lasts-joined-cl own/bun-serve-lasts statement want.out joined%20Content-Length:%200 joined%20Content-Length:%201,%202
+_control/serve-lasts-target-slashes own/bun-serve-lasts statement want.out /p:%20/p /p:%20//p
+_control/serve-lasts-stop-early own/bun-serve-lasts statement want.out resolved%20early%20false resolved%20early%20true
+_control/serve-lasts-upgrade-peer own/bun-serve-lasts statement want.out upgradeTLS%20tls:%20anonymous%20|%20arbace-sample upgradeTLS%20tls:%20anonymous%20|%20anonymous
+_check/serve-lasts-self own/bun-serve-lasts self
