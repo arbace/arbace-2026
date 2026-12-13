@@ -9,3 +9,5 @@ js/web/encoding/text-encoder.test.js	180	112 s alone (main's JS11.4 encoding)
 js/bun/util/zstd.test.ts	180	109 s alone
 js/bun/util/error-gc-test.test.js	180	142 s alone (errstack: test #3's 1,000 Bun.gc() calls, about 13 ms each)
 js/bun/http/serve.test.ts	400	345 s at AOT, under 400 s at eval, on a loaded host (JS11.4 last-S: the whole file, 297 rows, since the sendfile abort no longer blocks the loop)
+js/web/fetch/body-stream.test.ts	240	80 s alone at eval (the VM, 2026-12-13, js5-1211 at 659e1012d, GOMAXPROCS=1), 9,087 rows; 153 rows not reached at 120 s under a whole run's load (main's slice K)
+js/web/fetch/fetch-leak.test.ts	480	292 s alone at eval, a 2.9 GB peak (the VM, 2026-12-13, js5-1211 at 659e1012d), 32 rows against 18 at 120 s

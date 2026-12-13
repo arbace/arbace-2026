@@ -10,20 +10,32 @@
 [
  {:id :unstable :scope :check-bun :kind :budget :unstable true
   :title "a test whose result changes from run to run under jsi (a timing or a timer), held to its presence alone"
-  :why "seen passing in one whole run and failing in another at the same commit (2026-12-12, JS11.1's two runs after JS10.5); JS10.10 examines each; bun-server.test.ts's sendfile across stop() failed 2 runs of 6 at eval on main's host (slices A and B, 2026-12-13), a race on a bodiless GET, and passed at AOT in the re-record"
+  :why "seen passing in one whole run and failing in another at the same commit (2026-12-12, JS11.1's two runs after JS10.5); JS10.10 examines each; bun-server.test.ts's sendfile across stop() failed 2 runs of 6 at eval on main's host (slices A and B, 2026-12-13), a race on a bodiless GET, and passed at AOT in the re-record; measured 2026-12-13 13:17-13:18 UTC on the VM, each alone with its test selected (GOMAXPROCS=2, ulimit -v 4 GiB, the driver of js5-1211 at 659e1012d), for main's slice M's rows: glob/leak.test.ts's scan and scanSync passed in 20.3 and 18.8 s against the file's 60 s timeout (scan timed out in the whole run of 2026-12-13, scanSync passed there), sqlite.test.js's two rows of a Database's connection released passed twice each in 2.7-2.8 and 3.3 s against Bun's 5 s (one timed out in that whole run, the other passed)"
   :decided "doc/js/SPEC.md §17.2's JS10.10; JSS89 (a) (the user, 2026-12-13: rows whose result depends on the host's load are a budget class, each listed with its measured time and cap; measured 2026-12-13 07:00 UTC on the VM, each alone with its test selected: the Date row passed once and failed once at 1.6 s, the sendfile-across-stop() row failed twice at 1.0 s on its resolvedEarly race, the ReadableStream row passed twice at 0.5 s)"
   :ids ["js/bun/http/bun-serve-date.test.ts > Date header is not updated every request"
         "js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body"
         "js/bun/http/bun-server.test.ts > server.stop() drain promise counts open connections > in-flight Bun.file (sendfile) response completes across stop(), then its connection is closed"
-        "js/bun/util/sliceAnsi-fuzz.test.ts > sliceAnsi adversarial > many SGR codes don't overflow or quadratic-slow"]
+        "js/bun/util/sliceAnsi-fuzz.test.ts > sliceAnsi adversarial > many SGR codes don't overflow or quadratic-slow"
+        "js/bun/glob/leak.test.ts > leaks > scan"
+        "js/bun/glob/leak.test.ts > leaks > scanSync"
+        "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a Database that only its own serialize() call still uses is not closed under that call"
+        "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a deserialized Database that is never closed gives its image back when collected"]
   :programs ["js/bun/http/bun-serve-date.test.ts > Date header is not updated every request"
              "js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body"
              "js/bun/http/bun-server.test.ts > server.stop() drain promise counts open connections > in-flight Bun.file (sendfile) response completes across stop(), then its connection is closed"
-             "js/bun/util/sliceAnsi-fuzz.test.ts > sliceAnsi adversarial > many SGR codes don't overflow or quadratic-slow"]
+             "js/bun/util/sliceAnsi-fuzz.test.ts > sliceAnsi adversarial > many SGR codes don't overflow or quadratic-slow"
+             "js/bun/glob/leak.test.ts > leaks > scan"
+             "js/bun/glob/leak.test.ts > leaks > scanSync"
+             "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a Database that only its own serialize() call still uses is not closed under that call"
+             "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a deserialized Database that is never closed gives its image back when collected"]
   :seconds {"js/bun/http/bun-serve-date.test.ts > Date header is not updated every request" 1.6
             "js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body" 0.5
             "js/bun/http/bun-server.test.ts > server.stop() drain promise counts open connections > in-flight Bun.file (sendfile) response completes across stop(), then its connection is closed" 1.0
-            "js/bun/util/sliceAnsi-fuzz.test.ts > sliceAnsi adversarial > many SGR codes don't overflow or quadratic-slow" 2.4}}
+            "js/bun/util/sliceAnsi-fuzz.test.ts > sliceAnsi adversarial > many SGR codes don't overflow or quadratic-slow" 2.4
+            "js/bun/glob/leak.test.ts > leaks > scan" 20.3
+            "js/bun/glob/leak.test.ts > leaks > scanSync" 18.8
+            "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a Database that only its own serialize() call still uses is not closed under that call" 2.8
+            "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a deserialized Database that is never closed gives its image back when collected" 3.3}}
  {:id :bun-own :scope :check-bun :kind :na
   :title "a test the file skips or marks todo by its own condition, or a file test/expectations.txt takes out of a Linux run"
   :why "Bun's verdicts are in the files (doc/js/SPEC.md §17.3): test.skip, skipIf, todoIf, describeWithContainer without Docker; recorded, not run; and Bun's runner's own list (scripts/runner.node.ts's getRelevantTests)"
@@ -42,7 +54,8 @@
   :ids ["js/bun/resolve/resolve-autoinstall-invalid-name.test.ts > auto-install does not ask the registry for the rest of a literal bun: specifier that is not a builtin, by default in a directory without node_modules"
         "js/bun/resolve/resolve-autoinstall-invalid-name.test.ts > auto-install does not ask the registry for the rest of a literal bun: specifier that is not a builtin, with --install=force"
         "js/bun/resolve/resolve-autoinstall-invalid-name.test.ts > resolver still attempts auto-install for valid npm package names"
-        "js/bun/resolve/resolve-autoinstall-log-dangling.test.ts > module loads queued before a failing auto-install resolve run after it, and pm.log stays in sync"]}
+        "js/bun/resolve/resolve-autoinstall-log-dangling.test.ts > module loads queued before a failing auto-install resolve run after it, and pm.log stays in sync"
+        "js/bun/resolve/resolve.test.ts > auto-install init failure from an unreadable cwd is a catchable error"]}
  {:id :network :scope :check-bun :kind :na
   :title "a host outside the machine"
   :why "the sandbox's network is the loopback alone (127.0.0.1, ::1, localhost). :ids: fetch-abort-slow-connect.test.ts's two rows fetch http://192.0.2.1:80/ (RFC 5737's TEST-NET-1) with AbortSignal.timeout(50) and (1) and expect the TimeoutError of a connect that never completes; the sandbox refuses the address at once (http/client.ae's ErrNotLoopback, a TypeError) before the timer fires, so the REASON is the assertion's (Expected: \"TimeoutError\", Received: \"TypeError\"), not the refusal's text"
@@ -121,7 +134,9 @@
         "js/bun/resolve/resolve.test.ts > dot specifiers resolve to the directory index, not a sibling file > \"..\" segments that reach the filesystem root are a resolve error in a browser build"
         "js/bun/test/mock/mock-module.test.ts > mock.module() of a module whose import() is still loading its dependencies"
         "js/bun/test/mock/mock-module.test.ts > onResolve plugin errors surface from mock.module; an unresolvable specifier is still mockable"
-        "js/web/fetch/fetch.tls.test.ts > fetch-tls > delete process.env.NODE_TLS_REJECT_UNAUTHORIZED restores certificate verification (SHARE_ENV worker)"]}
+        "js/web/fetch/fetch.tls.test.ts > fetch-tls > delete process.env.NODE_TLS_REJECT_UNAUTHORIZED restores certificate verification (SHARE_ENV worker)"
+        "js/web/encoding/text-decoder.test.js > decodes a stable snapshot of a Uint8Array over a SharedArrayBuffer while another thread writes to it"
+        "js/web/timers/timer-heap-race.test.ts > timer heap survives cross-thread Atomics.waitAsync timeout cancellation"]}
  {:id :failing-passes :scope :check-bun :kind :na
   :title "a test.failing whose body passes on Arbace (JSS80 (a))"
   :why "bun:test reports a test marked .failing whose body passes as a failure; the mark records a bug in Bun, not the specification. Each row listed (:programs, which restrict :match to them: a listed row that fails for another reason stays pending); the samples hold the mark's semantics, modifiers.test.ts > failing that fails passes (a throwing body passes) and _control/test-failing-that-passes (a passing body must not count as a pass)"
@@ -186,7 +201,9 @@
              "js/bun/http/bun-serve-html-manifest.test.ts > Bun.serve HTML manifest > validates manifest files exist"
              "js/bun/http/bun-serve-html.test.ts > dev server started after process.chdir() reports bundle failures"
              "js/bun/http/bun-serve-html.test.ts > html route whose file is not named .html > bunfig [loader]"
-             "js/bun/http/bun-serve-html.test.ts > starts the queued bundle after an onLoad plugin's rejection ends a dev server bundle"]
+             "js/bun/http/bun-serve-html.test.ts > starts the queued bundle after an onLoad plugin's rejection ends a dev server bundle"
+              "js/bun/util/filesystem_router.test.ts > loads routes from a directory already cached by Bun.build()"
+              "js/bun/util/filesystem_router.test.ts > reload() while Bun.build() resolves the same directory"]
   :reasons {
             "js/bun/http/bun-serve-html-build-holds-server.test.ts > a server whose HTML route is parked in its build outlives stop(true) until the route is done"
             "an HTML route's bundle held by its build or its plugin's setup (Bun.build, Bun.plugin: the bundler, parked)"
@@ -223,7 +240,11 @@
             "js/bun/http/bun-serve-html.test.ts > html route whose file is not named .html > bunfig [loader]"
             "an HTML route by bunfig's [loader] html, bundled as an HTML import (the bundler, parked)"
             "js/bun/http/bun-serve-html.test.ts > starts the queued bundle after an onLoad plugin's rejection ends a dev server bundle"
-            "an onLoad plugin of the development server's bundle (Bun.plugin and the bundler, parked)"}
+            "an onLoad plugin of the development server's bundle (Bun.plugin and the bundler, parked)"
+            "js/bun/util/filesystem_router.test.ts > loads routes from a directory already cached by Bun.build()"
+            "parked (survey 10.2): Bun.build (main's slice M)"
+            "js/bun/util/filesystem_router.test.ts > reload() while Bun.build() resolves the same directory"
+            "parked (survey 10.2): Bun.build (main's slice M)"}
   :match [#""]}
  {:id :http2-refused :scope :check-bun :kind :na
   :title "a test of HTTP/2 whose fixture or fetch meets the parked HTTP/2 refusal before its own assertion (JSS81 (a))"
@@ -522,8 +543,6 @@
               "js/node/os/os.test.js > userInfo"
               "js/node/os/os.test.js > loadavg"
               "js/bun/resolve/resolver-permission-denied-ancestor.test.ts > resolver with unreadable ancestor > bun run works under an execute-only ancestor"
-              "js/bun/resolve/resolver-permission-denied-ancestor.test.ts > resolver with unreadable ancestor > errors on the requested directory itself stay fatal"
-              "js/bun/resolve/resolve.test.ts > auto-install init failure from an unreadable cwd is a catchable error"
               "js/bun/http/serve-async-stream-client-abort.test.ts > client aborting a native-source stream response does not use the sink after free"
               "js/web/fetch/fetch-tcp-keepalive.test.ts > node:http globalAgent (keepAlive: true) enables SO_KEEPALIVE"
               "js/web/streams/streams-leak.test.ts > abandoned Bun.file().stream() reader does not leak its fd after GC"
@@ -550,9 +569,9 @@
               "js/web/fetch/fetch.unix.test.ts > handle redirect to non-unix"
               "js/web/fetch/fetch.unix.test.ts > provide body"
               "js/web/fetch/fetch.unix.test.ts > works with node:http"
-              "js/bun/resolve/resolve.test.ts > resolving a directory whose entries cache holds .err does not crash"
               "js/bun/resolve/resolve.test.ts > does not find a file whose folder fits a path buffer and whose own path does not"
-              "js/bun/test/snapshot-tests/snapshots/snapshot.test.ts > snapshot file path longer than PATH_MAX fails the test instead of crashing"]
+              "js/bun/test/snapshot-tests/snapshots/snapshot.test.ts > snapshot file path longer than PATH_MAX fails the test instead of crashing"
+              "js/node/fs/fs.test.ts > realpath reports ENAMETOOLONG when cwd plus the path exceeds the system path limit"]
   :reasons {"js/bun/glob/stress.test.ts > Glob.match stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/bun/glob/stress.test.ts > Glob.scan stress test" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
             "js/bun/resolve/resolve.test.ts > spawn test file" "writes into /work/bun/test, the read-only mount of Bun's tree (EROFS): a writable /work/bun/test (JSS83 (a))"
@@ -602,9 +621,7 @@
             "js/web/fetch/fetch-tcp-stress.test.ts > shutdown then terminate" "lists /proc/self/fd to count open descriptors: the sandbox has no /proc (JSS83 (a))"
             "js/node/os/os.test.js > userInfo" "expects os.userInfo().username and .shell to be the host's USER and SHELL, which the sandbox does not pass in (no environment but declared variables, JSS83 (a))"
             "js/node/os/os.test.js > loadavg" "compares os.loadavg() with the host's uptime command: a host program (JSS83 (a))"
-            "js/bun/resolve/resolver-permission-denied-ancestor.test.ts > resolver with unreadable ancestor > bun run works under an execute-only ancestor" "chmods an ancestor directory execute-only and runs bun under it: the sandbox's mounts do not refuse by mode bits as Bun's unprivileged CI user meets them (main's finding, JSS83 (a))"
-            "js/bun/resolve/resolver-permission-denied-ancestor.test.ts > resolver with unreadable ancestor > errors on the requested directory itself stay fatal" "chmods the working directory unreadable and expects bun to fail loading it: the sandbox's mounts do not refuse by mode bits (main's finding, JSS83 (a))"
-            "js/bun/resolve/resolve.test.ts > auto-install init failure from an unreadable cwd is a catchable error" "chmods the working directory unreadable and expects the resolver's EACCES: the sandbox's mounts do not refuse by mode bits (main's finding, JSS83 (a))"
+            "js/bun/resolve/resolver-permission-denied-ancestor.test.ts > resolver with unreadable ancestor > bun run works under an execute-only ancestor" "chmods an ancestor directory execute-only and runs bun run start under it: traversal works since JSS94 (a) (main's slice P), but package.json's start script runs through /bin/sh, a host shell (JSS83 (a))"
             "js/bun/http/serve-async-stream-client-abort.test.ts > client aborting a native-source stream response does not use the sink after free" "serve-native-stream-client-abort-fixture.ts serves the stdout of Bun.spawn([\"cat\"]) (its line 19, cat chosen on posix for speed): a host program; its child exits on \"Executable not found in $PATH: \\\"cat\\\"\" (whole1's run, 2026-12-12), cut from the REASON (JSS83 (a))"
             "js/web/fetch/fetch-tcp-keepalive.test.ts > node:http globalAgent (keepAlive: true) enables SO_KEEPALIVE" "reads the client socket's keepalive timer from /proc/self/net/tcp (probeClientSocket), as the file's other four rows do (classed here by their ENOENT); this row's REASON is the node:http client's uncaught \"aborted\" (ECONNRESET) on the teardown after the failed read, the in-scope fault slice G takes with node-http-halfclose-midupload.test.ts's rows (JSS83 (a))"
             "js/web/streams/streams-leak.test.ts > abandoned Bun.file().stream() reader does not leak its fd after GC"
@@ -655,12 +672,12 @@
             "JSS83: a writable test tree; U (JSS87 slice): binds a relative socket in the cwd, the read-only corpus mount /work/bun; EROFS as Linux there; passes with --cwd /tmp"
             "js/web/fetch/fetch.unix.test.ts > works with node:http"
             "JSS83: a writable test tree; U (JSS87 slice): binds a relative socket in the cwd, the read-only corpus mount /work/bun; EROFS as Linux there; passes with --cwd /tmp"
-            "js/bun/resolve/resolve.test.ts > resolving a directory whose entries cache holds .err does not crash"
-            "JSS83: chmod 000 does not refuse root in the mount (R)"
             "js/bun/resolve/resolve.test.ts > does not find a file whose folder fits a path buffer and whose own path does not"
             "sandbox: the guest path maps onto a host path 53 bytes longer, ENAMETOOLONG early; fd-relative resolution after the tag (R)"
             "js/bun/test/snapshot-tests/snapshots/snapshot.test.ts > snapshot file path longer than PATH_MAX fails the test instead of crashing"
-            "sandbox: the /tmp mount host prefix pushes the path over PATH_MAX; fd-relative resolution after the tag (T)"}
+            "sandbox: the /tmp mount host prefix pushes the path over PATH_MAX; fd-relative resolution after the tag (T)"
+            "js/node/fs/fs.test.ts > realpath reports ENAMETOOLONG when cwd plus the path exceeds the system path limit"
+            "sandbox path length: the guest path maps onto a longer host path; fd-relative resolution after the tag (main's slice M)"}
   :match [#"/proc/"
           #"posix_spawn '/(bin/sh)?'"
           #"EROFS: read-only file system"
@@ -680,7 +697,8 @@
           #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"1 \| \| 2 \|     import \{ readdirSync, readlinkSync, closeSync \} from \"node:fs\";"
           #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"16 \|       // 3\) Resolve \"bad\" as a directory"
           #"^expect\(received\)\.toBe\(expected\) \| Expected: \"MODULE_NOT_FOUND \| MODULE_NOT_FOUND \| ENAMETOOLONG"
-          #"^ENAMETOOLONG: name too long, mkdir "]}
+          #"^ENAMETOOLONG: name too long, mkdir "
+           #"^expect\(received\)\.toBe\(expected\) \| Expected: \"\" \| Received: \"13 \|     const levels = 12;"]}
  {:id :bun-bug :scope :check-bun :kind :na
   :title "a test whose expectation is Bun's own bug, against Node's or the specification's behaviour"
   :why "each row listed with its evidence (:reasons): what Node or ECMA-262 gives, which Arbace gives; :programs restrict :match to the listed rows"
@@ -700,7 +718,8 @@
               "js/web/fetch/blob.test.ts > new Blob([], { type: \"image/tiff\" }).slice().type"
               "js/web/fetch/blob.test.ts > new Blob([], { type: \"text/plain;charset=utf-8\" }).slice().type"
               "js/node/zlib/zlib.test.js > zlib > memLevel and strategy > an output longer than deflateBound() is whole"
-              "js/bun/test/bun_test.test.ts > describe/test"]
+              "js/bun/test/bun_test.test.ts > describe/test"
+              "js/node/fs/fs.test.ts > kernel32 long path conversion does not mangle \"../../path\" into \"path\" > accessSync (existing)"]
   :reasons {"js/web/fetch/client-fetch.test.ts > should set type of blob object to the value of the `Content-Type` header from response" "expects (await response.blob()).type to be \"application/json;charset=utf-8\" for a response whose Content-Type is \"application/json\": the Fetch standard's blob() gives a Blob whose type is the body's MIME type, \"application/json\" (Body mixin, blob(); extract a MIME type), which Node's fetch (undici) gives, and which Arbace gives; the charset is Bun's addition (JSS84 (a))"
             "js/bun/http/bun-serve-static.test.ts > static route Content-Type > does not depend on whether .headers was read first" "expects a static route serving new Response(new Blob([...], { type: \"text/html\" })) to answer Content-Type \"text/html;charset=utf-8\": the Fetch standard's extract a body sets the Content-Type to a Blob's type unchanged, \"text/html\", which Node's Response gives, and which Arbace serves; the charset is Bun's addition (the file's string-body row, \"text/plain;charset=utf-8\", the standard's own, passes) (JSS84 (a))"
             "js/bun/http/bun-serve-static.test.ts > static route Content-Type > is stable across registrations: typed Blob body" "expects \"text/html;charset=utf-8\" for a Blob of type \"text/html\": the Fetch standard's extract a body gives the Blob's type unchanged, \"text/html\", which Node gives and Arbace serves (the same Bun addition as the row above) (JSS84 (a))"
@@ -722,7 +741,9 @@
             "js/node/zlib/zlib.test.js > zlib > memLevel and strategy > an output longer than deflateBound() is whole"
             "Bun expects an output past 189,112,323 bytes, its own zlib's; reference zlib 1.3, Arbace's port of it, gives 168,182,779 for the same input and settings, as Python's zlib module does (main's measurement, 2026-12-13): the bound is the library's, Node's zlib is reference zlib's"
             "js/bun/test/bun_test.test.ts > describe/test"
-            "its fixture asserts Bun's own misattribution of an error to the next test, which the fixture's comment marks as Bun's bug (\"timing failure case. if this is fixed in the future, update the test\"); Node's test runner and the specification of a test's own failure attribute it to the test that threw"}
+            "its fixture asserts Bun's own misattribution of an error to the next test, which the fixture's comment marks as Bun's bug (\"timing failure case. if this is fixed in the future, update the test\"); Node's test runner and the specification of a test's own failure attribute it to the test that threw"
+            "js/node/fs/fs.test.ts > kernel32 long path conversion does not mangle \"../../path\" into \"path\" > accessSync (existing)"
+            "JSS84: the test asserts null where Node documents undefined for accessSync (main's slice M)"}
   :match [#"Float32Array\(2\) \[ 0n, 0n \]"
           #"^expect\(received\)\.toMatchObject\(expected\)"
           #"Module not found \"/bun/test/js/web/timers/setInterval-cancel-fixture\.js\""
@@ -803,7 +824,12 @@
               "js/bun/resolve/builtin-esm-lazy-exports.test.ts > node:process: linking constructs the linked bindings, not the stdio streams"
               "js/bun/test/stack.test.ts > err.line and err.column are set"
               "js/bun/test/test-error-code-done-callback.test.ts > verify we print error messages passed to done callbacks"
-              "js/bun/util/inspect-error.test.js > AggregateError whose errors cannot be walked > the error a second load of a module that failed to build rejects with"]
+              "js/bun/util/inspect-error.test.js > AggregateError whose errors cannot be walked > the error a second load of a module that failed to build rejects with"
+              "js/bun/util/bun-file.test.ts > Bun.file(path.slice()) doesn't keep the Uint8Array path alive"
+              "js/bun/util/bun-file.test.ts > await Bun.write(path.slice(), new Blob([\"x\"])) doesn't keep the Uint8Array path alive"
+              "js/bun/util/bun-file.test.ts > s3.file(path.slice()) doesn't keep the Uint8Array path alive"
+              "js/bun/util/filesystem_router.test.ts > the constructor and reload() don't create allocator heaps"
+              "js/node/crypto/crypto-random.test.ts > randomFill never reports success for bytes it didn't write"]
   :reasons {"js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 16-bit to 8-bit" "asserts isStringOneByteRepresentation() (bun:internal-for-testing) after .replace: JavaScriptCore's 8-bit or 16-bit string storage, which no specification defines (JSS84 (a), named there)"
             "js/web/encoding/text-encoder.test.js > TextEncoder > substring of a string whose storage changes width > 8-bit to 16-bit" "asserts isStringOneByteRepresentation() (bun:internal-for-testing) after .replace: JavaScriptCore's 8-bit or 16-bit string storage, which no specification defines (JSS84 (a), named there)"
             "js/node/timers/node-timers.test.ts > _idleStart > reschedules the timer when written (Next.js pattern)" "collateral of \"clear > accepts UTF-16 strings\" (in :parked: bun:jsc's jscDescribe): that test throws at jscDescribe before its clearTimeout, so its 1 ms timer fires \"timeout not cleared\" inside this test (JSS84 (a))"
@@ -903,11 +929,21 @@
             "js/bun/test/test-error-code-done-callback.test.ts > verify we print error messages passed to done callbacks"
             "JSS84: JSC async-context frames in the expected stderr (T)"
             "js/bun/util/inspect-error.test.js > AggregateError whose errors cannot be walked > the error a second load of a module that failed to build rejects with"
-            "JSS95 (a): Bun's transpiler recovers past a syntax error and logs two or more for {b: {},),r,} (src/js_parser/lexer.rs, parse_property.rs), which VirtualMachine.rs's process_fetch_log makes an AggregateError, re-thrown on the second load by JavaScriptCore's JSModuleLoader::duplicateError; Arbace's parser stops at its first error (Bun read for its behaviour alone)"}
+            "JSS95 (a): Bun's transpiler recovers past a syntax error and logs two or more for {b: {},),r,} (src/js_parser/lexer.rs, parse_property.rs), which VirtualMachine.rs's process_fetch_log makes an AggregateError, re-thrown on the second load by JavaScriptCore's JSModuleLoader::duplicateError; Arbace's parser stops at its first error (Bun read for its behaviour alone)"
+            "js/bun/util/bun-file.test.ts > Bun.file(path.slice()) doesn't keep the Uint8Array path alive"
+            "JSS84: bun:jsc heapStats().objectTypeCounts (main's slice M)"
+            "js/bun/util/bun-file.test.ts > await Bun.write(path.slice(), new Blob([\"x\"])) doesn't keep the Uint8Array path alive"
+            "JSS84: bun:jsc heapStats().objectTypeCounts (main's slice M)"
+            "js/bun/util/bun-file.test.ts > s3.file(path.slice()) doesn't keep the Uint8Array path alive"
+            "JSS84: bun:jsc heapStats().objectTypeCounts; also Bun.S3Client, parked 10.2 (main's slice M)"
+            "js/bun/util/filesystem_router.test.ts > the constructor and reload() don't create allocator heaps"
+            "JSS84: heapStats().mimalloc.heaps (main's slice M)"
+            "js/node/crypto/crypto-random.test.ts > randomFill never reports success for bytes it didn't write"
+            "JSS84: JSC keeps a wasm memory address across memory.grow where the spec detaches the old buffer (main's slice M)"}
   :match [#""]}
  {:id :alloc-2gib :scope :check-bun :kind :budget
   :title "a test that allocates 2 GiB or more, beyond the sandbox's 4 GiB cap and jsi's 2^28-byte ArrayBuffer bound"
-  :why "each row listed (:programs, which restrict :match) with the wall seconds of its run (:seconds): measured 2026-12-13 01:34-01:36 UTC by bun cli -- test -t on the driver of js5-1211 at 94d59bff8 (.tmp/jsi/bun/bun), one test a run, under taskset -c 0-3, GOMAXPROCS=2 and ulimit -v 4 GiB (cls/m/times.tsv)"
+  :why "each row listed (:programs, which restrict :match) with the wall seconds of its run (:seconds): measured 2026-12-13 01:34-01:36 UTC by bun cli -- test -t on the driver of js5-1211 at 94d59bff8 (.tmp/jsi/bun/bun), one test a run, under taskset -c 0-3, GOMAXPROCS=2 and ulimit -v 4 GiB (cls/m/times.tsv); also (main's slice M) zstd.test.ts's gunzipSync({library:'libdeflate'}) over 1 GiB, measured the same way 2026-12-13 13:18 UTC on the driver of js5-1211 at 659e1012d: 9.6 s, a 1.9 GiB peak"
   :decided "JSS85 (a) (the user, 2026-12-12: rows that allocate 2 GiB or more are a budget class outside the denominator, each row listed)"
   :programs ["js/node/string_decoder/string-decoder.test.js > write() with a buffer larger than String::MaxLength throws instead of crashing"
               "js/node/string_decoder/string-decoder.test.js > text() with a negative offset on a 2 GiB buffer returns an empty string"
@@ -923,7 +959,8 @@
               "js/web/fetch/headers.test.ts > Headers > fetch() and Bun.serve() reject headers that total 4 GiB or more"
               "js/bun/util/utf8-conversion-limit.test.ts > a string whose UTF-8 form does not fit in a buffer is an error instead of an abort"
               "js/node/zlib/zlib-handle-bounds-check.test.ts > zlib native handle driven outside the zlib.ts lifecycle > zlib: a 2**32-byte dictionary throws instead of overflowing a u32"
-              "js/bun/util/mmap.test.js > mmap of more than 2^32 bytes throws a RangeError instead of aborting"]
+              "js/bun/util/mmap.test.js > mmap of more than 2^32 bytes throws a RangeError instead of aborting"
+              "js/bun/util/zstd.test.ts > sync compression argument handling > gunzipSync({library:'libdeflate'}) decompresses output larger than 1 GiB"]
   ;; js/node/string_decoder/string-decoder.test.js > write() with a buffer larger than String::MaxLength throws instead of crashing: 0.4 s, Buffer.allocUnsafe(2 ** 31) in a child: 2 GiB, past jsi's 2^28-byte ArrayBuffer bound
   ;; js/node/string_decoder/string-decoder.test.js > text() with a negative offset on a 2 GiB buffer returns an empty string: 0.36 s, a 2 GiB buffer
   ;; js/web/streams/streams-string-limit.test.ts > TextDecoderStream rejects a chunk too long to join with the carried bytes: 0.33 s, a chunk past 2^31-1 bytes with the carried bytes
@@ -951,7 +988,8 @@
             "js/web/fetch/headers.test.ts > Headers > fetch() and Bun.serve() reject headers that total 4 GiB or more" 57.4
             "js/bun/util/utf8-conversion-limit.test.ts > a string whose UTF-8 form does not fit in a buffer is an error instead of an abort" 3.3
              "js/node/zlib/zlib-handle-bounds-check.test.ts > zlib native handle driven outside the zlib.ts lifecycle > zlib: a 2**32-byte dictionary throws instead of overflowing a u32" 0.4
-             "js/bun/util/mmap.test.js > mmap of more than 2^32 bytes throws a RangeError instead of aborting" 0.51}
+             "js/bun/util/mmap.test.js > mmap of more than 2^32 bytes throws a RangeError instead of aborting" 0.51
+            "js/bun/util/zstd.test.ts > sync compression argument handling > gunzipSync({library:'libdeflate'}) decompresses output larger than 1 GiB" 9.6}
   :match [#"^expect\(received\)\.(toBe|toEqual)\(expected\) "
           #"^TimeoutError: this test timed out"]}
  {:id :million :scope :check-bun :kind :budget
@@ -1042,7 +1080,7 @@
           #"unknown calendar"]}
   {:id :speed :scope :check-bun :kind :budget
    :title "a test that passes on Arbace given time, but not within Bun's 5 s test timeout or the file's cap"
-   :why "zlib's GC-during-stream fixture for brotli and the zstd compressor with workers and a dictionary: correct, slower than the test's timeout under the interpreter (main's finding, JS11.4); listed (:ids); also (the re-record of 2026-12-13, the classing pass): three loops that check a bounded resident memory over tens of thousands of iterations, below JSS86 (a)'s millions (serve-response-stream-sink-leak 50,000 requests and fetch-redirect's 65 chains of 11 hops, stopped by the 60 s child cap; tls-keepalive 25,000 TLS fetches), and path.test's 48 full collections within its 5 s timeout; and (JS11.4s, 2026-12-13) streams.test.js's ten 50,000-deep chains of natively linked streams, each a child within 5,000 ms, about 10 s and 1.8 to 2.8 GB alone (0.2 ms and 36 to 56 KB a link; the default stream's tee past the 4 GiB cap); each row listed (:programs, which restrict :match) with its measured seconds (:seconds: its file run alone with only that test, bun cli -- test -t, at a 300 s timeout, 2026-12-13 06:50-07:07 UTC on the VM; for a loop that its own 60 s timeout stops, a projection: its iterations times a measured iteration). tls-keepalive's same-config row, listed before, fails on its resident memory when given time (301 MB against 30): work, not speed"
+   :why "zlib's GC-during-stream fixture for brotli and the zstd compressor with workers and a dictionary: correct, slower than the test's timeout under the interpreter (main's finding, JS11.4); listed (:ids); also (the re-record of 2026-12-13, the classing pass): three loops that check a bounded resident memory over tens of thousands of iterations, below JSS86 (a)'s millions (serve-response-stream-sink-leak 50,000 requests and fetch-redirect's 65 chains of 11 hops, stopped by the 60 s child cap; tls-keepalive 25,000 TLS fetches), and path.test's 48 full collections within its 5 s timeout; and (JS11.4s, 2026-12-13) streams.test.js's ten 50,000-deep chains of natively linked streams, each a child within 5,000 ms, about 10 s and 1.8 to 2.8 GB alone (0.2 ms and 36 to 56 KB a link; the default stream's tee past the 4 GiB cap); each row listed (:programs, which restrict :match) with its measured seconds (:seconds: its file run alone with only that test, bun cli -- test -t, at a 300 s timeout, 2026-12-13 06:50-07:07 UTC on the VM; for a loop that its own 60 s timeout stops, a projection: its iterations times a measured iteration). tls-keepalive's same-config row, listed before, fails on its resident memory when given time (301 MB against 30): work, not speed; also (the VM, 2026-12-13 13:38 UTC, alone, a copy of the file with setDefaultTimeout raised, GOMAXPROCS=2): tls-keepalive.test.ts's same-config row, 20,000 TLS fetches after 5,000 of warm-up on one kept connection, passed in 74.7 s with 13.8 MB of growth against the file's 30 s (main's slice S, round 2)"
    :decided "JSS88 (a) (the user, 2026-12-13: rows correct but slower than Bun's 5 s timeout or the file's cap under the interpreter are a budget class outside the denominator, each row listed with its measured seconds, revisited with Arbace's own native back end)"
    :programs ["js/node/zlib/zlib-estimated-size-gc.test.ts > brotli: estimatedSize during GC while a stream is live exits cleanly"
               "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on destroy() while a job is running"
@@ -1066,7 +1104,8 @@
               "js/bun/util/sliceAnsi.test.ts > Bun.sliceAnsi > throws a RangeError when the result exceeds the string length limit"
               "js/bun/http/leaks-test.test.ts > server.fetch(string) doesn't leak the URL buffer"
               "js/bun/http/bun-server.test.ts > Server > should not crash with big formData"
-              "js/web/timers/timer-gc-roots.test.ts > AbortSignal.timeout is released when its wrapper is collected > AbortSignal.any([timeout, controller.signal]).abort releases the timeout"]
+              "js/web/timers/timer-gc-roots.test.ts > AbortSignal.timeout is released when its wrapper is collected > AbortSignal.any([timeout, controller.signal]).abort releases the timeout"
+              "js/bun/http/tls-keepalive.test.ts > TLS custom config memory leak detection > repeated fetches with same custom TLS config do not leak memory"]
    :seconds {"js/node/zlib/zlib-estimated-size-gc.test.ts > brotli: estimatedSize during GC while a stream is live exits cleanly" 8.3
              "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on destroy() while a job is running" 3.3
              "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on reset() and the next frame while a job is running" 4.1
@@ -1089,7 +1128,8 @@
              "js/bun/util/sliceAnsi.test.ts > Bun.sliceAnsi > throws a RangeError when the result exceeds the string length limit" 11.9
              "js/bun/http/leaks-test.test.ts > server.fetch(string) doesn't leak the URL buffer" 3159.0
              "js/bun/http/bun-server.test.ts > Server > should not crash with big formData" 119.7
-             "js/web/timers/timer-gc-roots.test.ts > AbortSignal.timeout is released when its wrapper is collected > AbortSignal.any([timeout, controller.signal]).abort releases the timeout" 16.0}
+             "js/web/timers/timer-gc-roots.test.ts > AbortSignal.timeout is released when its wrapper is collected > AbortSignal.any([timeout, controller.signal]).abort releases the timeout" 16.0
+             "js/bun/http/tls-keepalive.test.ts > TLS custom config memory leak detection > repeated fetches with same custom TLS config do not leak memory" 74.7}
    :match [#""]}
  {:id :pending-js11.4 :scope :check-bun :kind :pending
   :title "JS11.4: every other gap a test reaches in the layer, the driver or the engine"
