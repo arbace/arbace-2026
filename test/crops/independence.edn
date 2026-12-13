@@ -1049,25 +1049,25 @@
           :evidence ["bin/lib/repr-js/build.bash:32: TamaGo's go build of jsi from its printed forms"
                      "bin/lib/repr-js/check.bash:48: jsi dump --batch, strip --batch"
                      "bin/lib/repr-js/check.bash:61: arbace_tool -m arbace.repr.js.check judge"]
-          :steps []}
+          :steps [js-read js-ts]}
    :eval {:score 1 :tool "jsi (go/arbace/js, go/arbace/jsi, built by TamaGo's go; bin/jsi check, selfcheck)" :host []
           :why "Arbace's own engine (JS4, JS5: the IR compiler, the frame machine and rt in Go forms), built by the seed's toolchain alone; test262's harness and QuickJS's tests run on it"
           :evidence ["bin/lib/jsi/check.bash:187: jsi run-batch --harness over test262's harness"
                      "bin/lib/jsi/selfcheck.bash:22: jsi selfcheck"]
-          :steps []}
+          :steps [js-essential jsi-check jsi-selfcheck jsi-bun-essential jsi-bun-tests]}
    :aot {:score 1 :tool "js2g (go/arbace/js/aot, run by jsi js2g) and TamaGo's go; bin/jsi check --aot" :host []
          :why "Arbace's own compiler from the js dialect to Go, its cases rt's own (the staged definitions, JSS30 (c)), built by the seed's toolchain alone; the runs judged by test262's own metadata and asserts, as at eval; no engine, no tool"
          :evidence ["bin/lib/jsi/aot.bash:186: jsi js2g of a shard's units"
                     "bin/lib/jsi/aot.bash:201: TamaGo's go build of the shard's program"
                     "bin/lib/jsi/aot.bash:347: arbace_tool -m arbace.js.check aot (each run by its own metadata, then the AOT rule)"]
-         :steps []}
+         :steps [js-essential jsi-aot jsi-bun-aot-essential jsi-bun-aot]}
    :print {:score 1 :tool "arbace.repr.js.print (mode :full and :lines), the strip (arbace.repr.js.strip and jsi's Strip)" :host []
            :why "Arbace's printers and strippers; a print read back by Arbace's own reader"
            :evidence ["bin/lib/repr-js/check.bash:57: jsi dump --batch of the :lines prints and stripped prints"
                       "bin/lib/repr-js/check.bash:59: arbace_tool -m arbace.repr.js.check b"]
-           :steps []}
+           :steps [js-read]}
    :judge {:score 1 :tool "arbace.js.check, arbace.repr.js.check; test262's metadata and harness asserts, QuickJS's asserts, TypeScript's error baselines; test/reap/main.ae's readers through bin/repr-js reap-rows" :host []
            :why "own verdicts: test262's negative metadata and harness asserts, QuickJS's own asserts, a case's :full bytes and its forms read back; TypeScript's verdicts from the pinned corpus's own error baselines (tests/baselines/reference, data of the corpus, no tsc run; JSS33 (a), JSS41 (a)); no engine's run is a reference"
            :evidence ["bin/lib/repr-js/check.bash:61: arbace.repr.js.check judge (the expectation from test262's flags and negative:, the TypeScript unit's baseline codes)"
                       "bin/lib/jsi/check.bash:269: arbace_tool -m arbace.js.check eval (each run by its own metadata)"]
-           :steps []}}}}
+           :steps [js-read jsi-check]}}}}

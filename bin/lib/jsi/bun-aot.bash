@@ -65,9 +65,11 @@ bunaot_module() {
 }
 
 # bunaot_main_go SLICE: a slice's program: the units known at build marked so, the shared package and the slice's units, then
-# the driver's command
+# the driver's command (with the driver's //go:debug rsa1024min=0, go/arbace/jsi/bun/godebug.ae: a package main's directive
+# is the program's alone)
 bunaot_main_go() {
   printf '%s\n' "// An AOT program of Bun's tests (bin/lib/jsi/bun-aot.bash, doc/js/SPEC.md §17.2's JS11.2): the Bun driver with slice $1's units." \
+    "//go:debug rsa1024min=0" \
     "package main" "" "import (" "	\"arbace/aotbun\"" "	\"arbace/js/bun\"" "	\"arbace/js/whatwg\"" "" \
     "	_ \"arbace/p/bun-shared/units\"" "	_ \"arbace/p/bun-$1/units\"" ")" "" \
     "func main() {" "	bun.AOTKnownFiles = true" "	whatwg.AOTKnown = true" "	aotbun.Main()" "}"
