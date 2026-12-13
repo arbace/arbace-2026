@@ -99,6 +99,7 @@
 ["own/bun-serve-lasts" :pass ""]
 ["own/bun-serve-routes" :pass ""]
 ["own/bun-serve-upload" :pass ""]
+["own/bun-sigpipe" :pass ""]
 ["own/bun-sourcemap" :pass ""]
 ["own/bun-sqlite-exit" :pass ""]
 ["own/bun-sqlite-functions" :pass ""]

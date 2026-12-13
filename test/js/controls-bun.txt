@@ -822,3 +822,8 @@ _check/peak-self own/bun-fetch-peak self
 _control/url-run-past-query own/bun-url-runs fault url-run-past-query
 _control/url-runs-other-seed own/bun-url-runs replace app/main.js seed%20=%2012345 seed%20=%2054321
 _check/url-runs-self own/bun-url-runs self
+# JS11.4 QA round 2 (own/bun-sigpipe): SIGPIPE ignored as Bun's driver ignores it, a write to a reader that left EPIPE.
+# sigpipe-default, the driver's --fault sigpipe-default (passed to the child): the default disposition kept, the child is ended by
+# SIGPIPE at its first write after the reader left: must fail
+_control/sigpipe-default own/bun-sigpipe fault sigpipe-default
+_check/sigpipe-self own/bun-sigpipe self
