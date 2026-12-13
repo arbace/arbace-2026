@@ -5,6 +5,7 @@
 // harness's two facts (no ASAN build, a release build). The hooks that read a native allocator's or a socket library's
 // counters have no counterpart here and refuse by name when called. Arbace's own, from the tests' statements.
 import { highlightJavaScript, highlightJavaScriptRedacted } from "arbace:layer/bun/highlight";
+import { liveSinks } from "arbace:layer/bun/io";
 import un from "arbace:native/util";
 import sq from "arbace:native/sqlite";
 import web from "arbace:native/web";
@@ -149,7 +150,9 @@ export const socketFaultInjection = {
   },
 };
 
-export const fileSinkInternals = { liveCount: notProvided("fileSinkInternals.liveCount") };
+// fileSinkInternals.liveCount(): the FileSinks holding their resources (Bun's native FileSinks alive): the layer's sinks not yet
+// ended, closed or failed (bun/io.ts)
+export const fileSinkInternals = { liveCount: (): number => liveSinks() };
 export const createSocketPair = notProvided("createSocketPair");
 
 // highwayStringsForTesting(name, haystack, ...): the byte-search kernels of the string library, by name. Positions are in
