@@ -5193,6 +5193,22 @@ type, 2,300 names); Bun.connect's socket pause()/resume() (compression's stalled
 row :sandbox (JSS83 (a): no /proc), the four slice().type rows :bun-bug (JSS84 (a): the File API gives the empty type when
 contentType is omitted, as Node does), the ten deep chains :speed (pending the ruling on speed).
 
+**As built: JS11.4 BLOB** (2026-12-13, main's slice BLOB, js114-blob-1213 from js5-1211's d7eddbe74). Bun's blob.test.ts had
+stalled at its "consuming a slice's stream after the Blobs were collected" rows since slice K (4847ba8ac), its 120 s cap reached at
+42 of its 148 rows. Those rows wait, through Bun.gc and Bun.sleep(0), for a FinalizationRegistry to see every Blob they made
+collected while a stream made from them is still unread. K's `streamSources` (05-blob.ts: what a body over a Blob's stream keeps of
+the Blob, its type for blob() and a server's Content-Type) mapped the stream to the Blob itself, so the stream, held by the test,
+kept its Blobs: their cells never died, no cleanup was queued, and the loop waited for ever. Neither the engine nor the Bun host's
+FinalizationRegistryStrong was at fault (the registry is a live local; the agent's Collect queued nothing because nothing died).
+A stream now keeps what a body needs: a host's file-backed Blob itself (its file is the store, and fetch's bodyPathFile sends a
+file's unread stream as the file), else a record of the type alone, so the stream holds the bytes and not the Blob, as Bun's
+stream holds the Blob's store; bodyPathFile asks isBlob first. blob.test.ts runs whole again: 148 rows, the record's every pass
+passing and six of its failures passing too (135 pass, 2 skip, 11 fail: HTMLRewriter's seven parked rows and the four
+slice().type rows, :bun-bug). Own case `own/bun-blob-collected` (each source's Blobs collected, the stream still yielding the
+slice, a body over a collected typed Blob's stream keeping its type), with the controls `blob-stream-keeps-blob` (the layer's
+deliberate fault: the stream keeps its Blob) and `blob-collected-kept` (the sample keeps the Blobs it tracks), and the check
+`blob-collected-self`.
+
 **As built: JS11.4t** (queue 663, 2026-12-13; js114t-1213 at 12e4b28f6 (dd378a408 and its record), the VM's slice, from main's
 slice C1's aaa0e675c). The pending rows of crypto.test.ts, crypto.key-objects.test.ts and web-crypto.test.ts. The console
 (prelude.ae's arrayLayout): an array's closing "]" goes on a line of its own only when the array broke (a comma past 80, a

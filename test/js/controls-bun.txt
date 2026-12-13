@@ -806,3 +806,9 @@ _control/qc-csi-any-byte own/bun-tls-names layer-replace node/tls.ts /^[A-Za-z0-
 _control/qc-checkhost-span-any own/bun-tls-names layer-replace internal/x509.ts /^[A-Za-z0-9-]*$/).test(span) /^/).test(span)
 _control/qc-nul-accepted own/bun-tls-names statement want.out nul%20"exact.test\u0000"%20"serverName"%20must%20not%20contain%20null%20bytes nul%20"exact.test\u0000"%20ok
 _check/qc-self own/bun-tls-names self
+# JS11.4 BLOB (a Blob's stream holds its bytes, not the Blob, test/js/own/bun-blob-collected): blob-stream-keeps-blob, the stream
+# keeping its Blob (the WHATWG layer's fault blob-stream-keeps-blob: Blob.stream()'s Blobs never collected); blob-collected-kept,
+# the sample keeping every Blob it tracks (none collected). Each must fail.
+_control/blob-stream-keeps-blob own/bun-blob-collected fault blob-stream-keeps-blob
+_control/blob-collected-kept own/bun-blob-collected replace app/main.ts let%20keep:%20Blob[]%20|%20null%20=%20null; let%20keep:%20Blob[]%20|%20null%20=%20[];
+_check/blob-collected-self own/bun-blob-collected self

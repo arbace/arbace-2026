@@ -1364,7 +1364,7 @@ function fetch(input: any, init: any = undefined) {
 // is read once: its bytes are the body's)
 function bodyPathFile(b: any): any {
   const src = b.stream === null ? (b.file ? b.src : undefined) : b.stream.disturbed || isReadableStreamLocked(b.stream) ? undefined : b.streamSrc;
-  return src !== undefined && blobOf(src).file && typeof src.name !== "number" ? src : null;
+  return src !== undefined && isBlob(src) && blobOf(src).file && typeof src.name !== "number" ? src : null;
 }
 const fetchSeam = {
   // a body of a host's file-backed Blob is that Blob (its bytes read when the client sends them: a file past memory is streamed)
