@@ -718,3 +718,17 @@ _control/f1-stop-closes own/bun-fetch-framing statement want.out mid-request%20a
 _control/f1-plain-count own/bun-fetch-framing replace app/main.ts "Content-Length":%20"+5" "Content-Length":%20"5"
 _control/f1-file-chunked own/bun-fetch-framing statement want.out file%20body:%20Content-Length:%2020000000000 file%20body:%20Transfer-Encoding:%20chunked
 _check/f1-self own/bun-fetch-framing self
+# JS11.4 QA (own/bun-filesink-qa; filesink.test.ts, bun-write.test.js): the guest's /proc/self/fd and /dev/full (JSS99 (a)), FileSink,
+# Bun.write's sliced destinations. filesink-qa-no-proc, the driver's --fault no-proc-fd: the view taken away (/proc absent): must fail;
+# filesink-qa-environ-seen, the sample asking for /proc/self/fd where it asks for /proc/self/environ: the view's entry is seen where
+# the rest of /proc must be absent: must fail; filesink-qa-no-exit-flush, the layer's exit hook never registered: the held bytes
+# never reach standard output: must fail. corpus-filesink-no-proc-fd: filesink.test.ts with the view taken away: its leak checker's
+# rows fail (scandir '/proc/self/fd')
+_control/filesink-qa-no-proc own/bun-filesink-qa fault no-proc-fd
+_control/filesink-qa-environ-seen own/bun-filesink-qa replace app/main.js "/proc/self/environ", "/proc/self/fd",
+_control/filesink-qa-no-exit-flush own/bun-filesink-qa layer-replace bun/io.ts io.atExit(()%20=>%20{ ((f:%20any)%20=>%20f)(()%20=>%20{
+# filesink-qa-socket-eagain-thrown: the socket sink's EAGAIN not taken as "the rest waits": the backed-up write throws: must fail
+_control/filesink-qa-socket-eagain-thrown own/bun-filesink-qa layer-replace bun/io.ts if%20(e%20&&%20e.code%20===%20"EAGAIN")%20{ if%20(false)%20{
+_check/filesink-qa-self own/bun-filesink-qa self
+_control/corpus-filesink-no-proc-fd js/bun/util/filesink.test.ts options --fault no-proc-fd
+_check/corpus-filesink-self js/bun/util/filesink.test.ts self

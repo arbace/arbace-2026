@@ -6,6 +6,7 @@
 // counters have no counterpart here and refuse by name when called. Arbace's own, from the tests' statements.
 import { highlightJavaScript, highlightJavaScriptRedacted } from "arbace:layer/bun/highlight";
 import { liveSinks } from "arbace:layer/bun/io";
+import fsn from "arbace:native/fs";
 import un from "arbace:native/util";
 import sq from "arbace:native/sqlite";
 import web from "arbace:native/web";
@@ -153,7 +154,8 @@ export const socketFaultInjection = {
 // fileSinkInternals.liveCount(): the FileSinks holding their resources (Bun's native FileSinks alive): the layer's sinks not yet
 // ended, closed or failed (bun/io.ts)
 export const fileSinkInternals = { liveCount: (): number => liveSinks() };
-export const createSocketPair = notProvided("createSocketPair");
+// createSocketPair(): a connected pair of non-blocking Unix stream sockets, two descriptors of the guest's own ([a, b])
+export const createSocketPair = (): [number, number] => fsn.socketPair();
 
 // highwayStringsForTesting(name, haystack, ...): the byte-search kernels of the string library, by name. Positions are in
 // bytes (code units for the 16-bit ones); an absent byte is the haystack's length, an absent needle -1.

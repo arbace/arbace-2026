@@ -10,6 +10,7 @@ import * as pathMod from "node:path";
 import { Buffer } from "node:buffer";
 import web from "arbace:native/web";
 import io from "arbace:native/bunio";
+import fsn from "arbace:native/fs";
 
 const $blob = web.get("$blob");
 const BlobC = web.get("Blob");
@@ -168,6 +169,10 @@ function utf8(b: Uint8Array): string {
 type SinkState = {
   rec: Rec; fd: number; owns: boolean; path: string; parts: Uint8Array[]; pending: number; hwm: number;
   detached: boolean; failed: any; done: boolean; written: number; scheduled: boolean; live: boolean;
+  // a socket's sink (bun:internal-for-testing's createSocketPair): its writes never wait; what the socket does not take is
+  // held, write() then answers the sink's one outstanding promise (wait) until a later writable turn drains it
+  sock: boolean; wait: { promise: Promise<number>; resolve: (n: number) => void; reject: (e: any) => void; bytes: number } | null;
+  polling: boolean; ending: boolean;
 };
 const sinkStates = new WeakMap<object, SinkState>();
 // the sinks whose resources are held (not yet ended or closed): bun:internal-for-testing's fileSinkInternals.liveCount
@@ -256,6 +261,17 @@ function sinkFlush(st: SinkState): number {
   const n = st.pending;
   holding.delete(st);
   if (n === 0 || st.done) return 0;
+  if (st.sock) {
+    // a socket takes what it can; the rest waits for a writable turn
+    const before = st.written;
+    try {
+      if (!sockDrain(st)) armPoll(st);
+    } catch (e) {
+      sinkFail(st, e);
+      throw e;
+    }
+    return st.written - before;
+  }
   const all = st.parts.length === 1 ? st.parts[0] : Buffer.concat(st.parts);
   st.parts = [];
   st.pending = 0;
@@ -299,6 +315,65 @@ function sinkRelease(st: SinkState) {
   sinkLetGo(st);
 }
 
+// sockDrain: the held bytes written to the socket as far as it takes them; true when it took them all (a write that would
+// wait, EAGAIN, leaves the rest held; any other error is thrown)
+function sockDrain(st: SinkState): boolean {
+  while (st.pending > 0) {
+    const all = st.parts.length === 1 ? st.parts[0] : Buffer.concat(st.parts);
+    let n: number;
+    try {
+      n = fsn.write(st.fd, all, -1);
+    } catch (e: any) {
+      if (e && e.code === "EAGAIN") {
+        st.parts = [all];
+        return false;
+      }
+      throw e;
+    }
+    st.written += n;
+    st.pending -= n;
+    st.parts = st.pending > 0 ? [all.subarray(n)] : [];
+  }
+  return true;
+}
+
+// armPoll: the sink's next writable turn (once at a time), which drains it and settles its promise
+function armPoll(st: SinkState) {
+  if (st.polling || st.fd < 0) return;
+  st.polling = true;
+  fsn.waitFd(st.fd, true, () => {
+    st.polling = false;
+    if (st.done || st.fd < 0) return;
+    let all: boolean;
+    try {
+      all = sockDrain(st);
+    } catch (e) {
+      failWait(st, e);
+      return;
+    }
+    if (!all) {
+      armPoll(st);
+      return;
+    }
+    const w = st.wait;
+    st.wait = null;
+    if (w !== null) w.resolve(w.bytes);
+    if (st.ending) sinkRelease(st);
+  });
+}
+
+// failWait: a socket's write failed (EPIPE: the reader left): the sink fails, its outstanding promise rejects with the error
+// (once: the error is that promise's, no later call reports it again)
+function failWait(st: SinkState, e: any) {
+  const w = st.wait;
+  st.wait = null;
+  sinkFail(st, e);
+  if (w !== null) {
+    st.failed = undefined;
+    w.reject(e);
+  }
+}
+
 function stateOf(o: any): SinkState {
   const st = o !== null && typeof o === "object" ? sinkStates.get(o) : undefined;
   if (st === undefined) throw new TypeError("Expected FileSink");
@@ -314,6 +389,7 @@ function newFileSink(rec: Rec, opts: any): any {
   const st: SinkState = {
     rec, fd: -1, owns: false, path: "", parts: [], pending: 0, hwm: o.hwm ?? 64 * 1024,
     detached: false, failed: undefined, done: false, written: 0, scheduled: false, live: true,
+    sock: false, wait: null, polling: false, ending: false,
   };
   if (o.path !== undefined) {
     st.fd = openSinkPath(o.path);
@@ -326,6 +402,7 @@ function newFileSink(rec: Rec, opts: any): any {
     st.owns = true;
     st.path = rec.path;
   }
+  st.sock = st.fd > 2 && fsn.isSocket(st.fd);
   const sink = Object.create(FileSink.prototype);
   sinkStates.set(sink, st);
   liveSinkCount++;
@@ -344,8 +421,32 @@ sinkMethod("write", function (this: any, chunk: any) {
   if (b === null) throw new TypeError("write() expects a string, ArrayBufferView, or ArrayBuffer");
   if (st.done) return true;
   if (b.length === 0) return 0;
+  if (st.wait !== null) {
+    // the sink is backed up: the chunk joins what it holds, and the answer is the outstanding promise
+    st.parts.push(b);
+    st.pending += b.length;
+    st.wait.bytes += b.length;
+    return st.wait.promise;
+  }
   st.parts.push(b);
   st.pending += b.length;
+  if (st.sock && st.pending >= st.hwm) {
+    let all: boolean;
+    try {
+      all = sockDrain(st);
+    } catch (e) {
+      // a write that fails at once (the reader gone): the sink is done, the error the write's
+      sinkFail(st, e);
+      st.failed = undefined;
+      return Promise.reject(e);
+    }
+    if (all) return b.length;
+    let resolve!: (n: number) => void, reject!: (e: any) => void;
+    const promise = new Promise<number>((y, n) => ((resolve = y), (reject = n)));
+    st.wait = { promise, resolve, reject, bytes: b.length };
+    armPoll(st);
+    return promise;
+  }
   holding.add(st);
   hookExit();
   if (st.pending >= st.hwm || exiting) {
@@ -377,6 +478,27 @@ sinkMethod("flush", function (this: any) {
 sinkMethod("end", function (this: any, _error?: any) {
   const st = stateOf(this);
   if (st.detached) return undefined;
+  if (st.wait !== null) {
+    // a backed-up socket's end answers the outstanding promise: settled once the held bytes are written (then the sink is
+    // let go), or rejected with the write's error (EPIPE), which no later call reports again
+    const w = st.wait;
+    let all: boolean;
+    try {
+      all = sockDrain(st);
+    } catch (e) {
+      failWait(st, e);
+      return w.promise;
+    }
+    if (all) {
+      st.wait = null;
+      w.resolve(w.bytes);
+      sinkRelease(st);
+    } else {
+      st.ending = true;
+      armPoll(st);
+    }
+    return w.promise;
+  }
   if (st.done) {
     // a failure no call reported yet (the auto-flush's) is end()'s, once
     const failed = st.failed;
@@ -399,6 +521,19 @@ sinkMethod("end", function (this: any, _error?: any) {
 sinkMethod("close", function (this: any, _error?: any) {
   const st = stateOf(this);
   if (st.detached) return undefined;
+  if (st.wait !== null) {
+    // close() settles a backed-up socket's promise: rejected with the write's error, else with the bytes it was for
+    const w = st.wait;
+    try {
+      sockDrain(st);
+      st.wait = null;
+      w.resolve(w.bytes);
+    } catch (e) {
+      failWait(st, e);
+    }
+    sinkRelease(st);
+    return undefined;
+  }
   try {
     if (!st.done) sinkFlush(st);
   } catch {}
@@ -425,6 +560,7 @@ sinkMethod("start", function (this: any, opts?: any) {
     st.fd = o.fd;
     st.owns = false;
     st.path = "";
+    st.sock = st.fd > 2 && fsn.isSocket(st.fd);
   }
   return undefined;
 });
@@ -518,6 +654,29 @@ method("arrayBuffer", function (this: any) {
 method("stream", function (this: any) {
   const r = recOf(this);
   if (r.kind === "fd" && r.fd === 0) return (globalThis as any).Bun.stdin.stream();
+  // a socket's stream reads it as its bytes arrive, to its end (a read that would wait waits for a readable turn)
+  if (r.kind === "fd" && r.fd > 2 && fsn.isSocket(r.fd)) {
+    const buf = new Uint8Array(64 * 1024);
+    return new ReadableStreamC({
+      pull(c: any) {
+        return new Promise<void>((resolve, reject) => {
+          const tryRead = () => {
+            let n: number;
+            try {
+              n = fsn.read(r.fd, buf, -1);
+            } catch (e: any) {
+              if (e && e.code === "EAGAIN") return void fsn.waitFd(r.fd, false, tryRead);
+              return void reject(e);
+            }
+            if (n === 0) c.close();
+            else c.enqueue(buf.slice(0, n));
+            resolve();
+          };
+          tryRead();
+        });
+      },
+    });
+  }
   let bytes: Uint8Array | null = null;
   let off = 0;
   const out = new ReadableStreamC({
