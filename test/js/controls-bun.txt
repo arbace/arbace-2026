@@ -954,3 +954,10 @@ _check/spawn-depth-self own/bun-spawn-depth self
 # the view (the fault own-fds-hidden), an open database shows none: must fail.
 _control/own-fds-hidden own/bun-sqlite-fds fault own-fds-hidden
 _check/sqlite-fds-self own/bun-sqlite-fds self
+# JS11.4 (own/bun-sqlite-paths: the files SQL names, by ATTACH and VACUUM INTO, are the guest's): sqlite-attach-outside, the statement
+# that a path outside the mounts opens; sqlite-host-path, that PRAGMA database_list tells another path than the guest's;
+# sqlite-vacuum-outside, that VACUUM INTO writes outside the mounts: each must fail.
+_control/sqlite-attach-outside own/bun-sqlite-paths statement want.out /etc/hostname:%20SQLITE_CANTOPEN%20unable%20to%20open%20database:%20/etc/hostname /etc/hostname:%20SQLITE_NOTADB%20file%20is%20not%20a%20database
+_control/sqlite-host-path own/bun-sqlite-paths statement want.out rel=/tmp/a/rel.db rel=/mnt/a/rel.db
+_control/sqlite-vacuum-outside own/bun-sqlite-paths statement want.out outside:%20SQLITE_CANTOPEN outside:%20OK
+_check/sqlite-paths-self own/bun-sqlite-paths self

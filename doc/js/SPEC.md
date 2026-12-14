@@ -5375,3 +5375,12 @@ now lists too the databases the program opened through bun:sqlite, and their `-w
 them: each a link to the guest's path, numbered in order from 65,536. No other file of the process is listed, and neither its
 path nor its number on the host. Without the user's word for it, the commit goes and the row is `:sandbox` again. Own case
 bun-sqlite-fds, its fault `own-fds-hidden`.
+
+**As built: SQLite's files** (JS11.4, 2026-12-14). The glue gave SQLite the host's path of the file a Database opens; the files SQL
+names went to the host as they were written. `ATTACH 'x.db'` and `VACUUM INTO 'x.db'` opened and made files in the driver's own
+working directory, an absolute path any file of the host, and `PRAGMA database_list` told the host's paths: a way out of the
+sandbox, found by the `attached.db` that sqlite.test.js left in the checkout. SQLite now sees the guest's paths alone.
+go/arbace/js/bun/sqlite/vfs.ae replaces the calls of its unix VFS that take a path (open, access, stat, lstat, readlink, unlink,
+mkdir, rmdir, getcwd) through `sqlite3_vfs.xSetSystemCall`, SQLite's own seam: each path goes through the mounts (HostFile, the
+owner's bits), outside them ENOENT, in a read-only one EROFS, journals, WAL and shared memory included. The C program and its
+runtime (arbace/clib, crt) are as they were. A thousand commits take as long as before. Own case bun-sqlite-paths.
