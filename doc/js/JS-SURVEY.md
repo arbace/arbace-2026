@@ -649,6 +649,9 @@ Three more rulings of 2026-12-14 (the user, on the final record's last rows; the
 limits alone (`:resident-edge`). **JSS107 (a)**: three tests with very short limits of their own (a child's 500 ms, two TLS aborts' 50 ms) count
 with the slow tests of JSS88 (a), their times listed (`:speed-start`, `:speed-handshakes`). **JSS108 (a)**: the test that waits for Bun's
 private native source to call a method it plants is n/a (`:bun-internal`); the alternative, an object of our own built for that test, declined.
+**JSS109 (a)** (the user, 2026-12-14, later): Bun's macros (an import `with { type: "macro" }`, a function run while the file is loaded, its result
+put in its place) are parked with the bundler and the transpiler, refused by name; the one selected row that uses one, build-error.test.ts's
+"import whose transpile log holds a resolve error", is n/a (`:parked-listed`); the alternative, building them, declined for the tag.
 
 ### 10.4 `bun:test`
 
