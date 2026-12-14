@@ -16,11 +16,12 @@ bad() { echo "FAIL $*"; fail=1; }
 
 r=$T/tree
 mkdir -p "$r/bin" "$r/seed" "$r/arbace" "$r/go" "$r/overlay" "$r/jdk" "$r/x509roots" "$r/test/java-fixtures" \
-  "$r/tamago/goroot" "$r/tools/godump" "$T/goroot/bin" "$r/.tmp" "$r/.git" # (.git: queue 638, the libraries load in a checkout)
+  "$r/tamago/goroot" "$r/tools/godump" "$r/scheme/psyntax" "$T/goroot/bin" "$r/.tmp" "$r/.git" # (.git: queue 638, the libraries load in a checkout)
 cp -r "$here/bin/lib" "$r/bin/lib"
 cp "$here/bin/arbace-go" "$r/bin/"
 for f in j2g repr-go build-go jrt seed goi; do : > "$r/bin/$f"; done
 : > "$r/seed/arbace-seed-go.tar.xz.sha256"; : > "$r/seed/goroot.sha256"
+: > "$r/scheme/psyntax/psyntax.pp.ae" # (the program's embedded resource gate_key hashes, bin/lib/version.bash's arbace_embedded_resources)
 echo go1.27.1 > "$T/goroot/VERSION"
 export ARBACE_GOROOT=$T/goroot ARBACE_GATE_EXES=$T/exes
 unset ARBACE_GATE_CACHE ARBACE_HOST_EXE
@@ -62,7 +63,7 @@ else bad "a failed build: status $(status), $(ls "$ARBACE_GATE_EXES" | tr '\n' '
 # holds the old one. The builds are stubbed in the tree's copy of the script (functions defined before its
 # dispatch); gate_build is the real one. arbace_version is called after the copying and before the swap.
 sed -i '/^case \${1:-} in$/i\
-build() { [ -z "${BUILD_LOG:-}" ] || echo b >> "$BUILD_LOG"; sleep "${BUILD_SLEEP:-0}"; mkdir -p "$dir/amd64/x" "$dir/aot" "$dir/j2g" "$dir/j2g-tests"; [ -z "${STUB_NO_AOT:-}" ] || rm -rf "$dir/aot"; echo new > "$dir/amd64/arbace"; echo new > "$dir/amd64/arbace-tests"; chmod +x "$dir/amd64/arbace" "$dir/amd64/arbace-tests"; : > "$dir/aot.key"; : > "$dir/aot.runtime"; }\
+build() { [ -z "${BUILD_LOG:-}" ] || echo b >> "$BUILD_LOG"; sleep "${BUILD_SLEEP:-0}"; mkdir -p "$dir/amd64/x" "$dir/aot" "$dir/j2g" "$dir/j2g-tests"; rm -f "$dir/j2g-tests/edge-asked.edn"; [ -z "${STUB_NO_AOT:-}" ] || rm -rf "$dir/aot"; echo new > "$dir/amd64/arbace"; echo new > "$dir/amd64/arbace-tests"; chmod +x "$dir/amd64/arbace" "$dir/amd64/arbace-tests"; : > "$dir/aot.key"; : > "$dir/aot.runtime"; [ -n "${STUB_NO_ASKED:-}" ] || echo "{}" > "$dir/j2g-tests/edge-asked.edn"; }\
 build_tests() { :; }\
 arbace_version() { ls "$cache/amd64" > "'"$T"'/during.ls" 2>&1; ls "$cache" >> "'"$T"'/during.ls" 2>&1; echo version; }' "$r/bin/arbace-go"
 KEY=$("$r/bin/arbace-go" --gate-key 2>"$T/key.err"); K20=${KEY:0:20} # the script is another file now
@@ -71,6 +72,7 @@ echo old > "$ARBACE_GATE_EXES/$K20/amd64/old-marker"; echo stale > "$ARBACE_GATE
 run
 if [ "$(status)" = 0 ] && grep -q old-marker "$T/during.ls" && ! grep -q version.edn "$T/during.ls" \
    && [ "$(cat "$ARBACE_GATE_EXES/$K20/key")" = "$KEY" ] && [ ! -e "$ARBACE_GATE_EXES/$K20/amd64/old-marker" ] \
+   && [ -s "$ARBACE_GATE_EXES/$K20/amd64/j2g-tests/edge-asked.edn" ] \
    && ! grep -q '\.\(tmp\|old\)\.' <<< "$(ls "$ARBACE_GATE_EXES")"; then ok "a miss swapped the whole directory in"
 else bad "a miss: status $(status); during: $(tr '\n' ' ' < "$T/during.ls"); $(tail -3 "$T/out")"; fi
 
@@ -100,11 +102,16 @@ for n in 1 2 3; do
   else bad "two concurrent misses, round $n: $(cat "$T/c1.status") $(cat "$T/c2.status"), builds $(wc -l < "$T/builds"), left: $(leftovers)"; fi
 done
 
-# a copy that fails swaps nothing in and leaves nothing (review 048, N4): the build made no aot/
-mkdir_exe "$ARBACE_GATE_EXES/$K20" stale; echo old > "$ARBACE_GATE_EXES/$K20/amd64/old-marker"
-( export STUB_NO_AOT=1; run )
-if [ "$(status)" != 0 ] && [ -f "$ARBACE_GATE_EXES/$K20/amd64/old-marker" ] && [ "$(cat "$ARBACE_GATE_EXES/$K20/key")" = stale ] && [ -z "$(leftovers)" ]; then ok "a failed copy kept the old directory"
-else bad "a failed copy: status $(status), key $(cat "$ARBACE_GATE_EXES/$K20/key"), left: $(leftovers)"; fi
+# a copy that fails swaps nothing in and leaves nothing (review 048, N4): the build made no aot/, or (since 2026-11-30, the
+# gate build keeps the test build's questions of j2g's edge, which bin/j2g-edge verify reads) no j2g-tests/edge-asked.edn
+for v in "STUB_NO_AOT aot" "STUB_NO_ASKED edge-asked.edn"; do
+  set -- $v
+  mkdir_exe "$ARBACE_GATE_EXES/$K20" stale; echo old > "$ARBACE_GATE_EXES/$K20/amd64/old-marker"
+  ( export "$1=1"; run )
+  if [ "$(status)" != 0 ] && grep -q "cannot stat .*/$2'" "$T/out" && grep -q "could not copy the build" "$T/out" \
+     && [ -f "$ARBACE_GATE_EXES/$K20/amd64/old-marker" ] && [ "$(cat "$ARBACE_GATE_EXES/$K20/key")" = stale ] && [ -z "$(leftovers)" ]; then ok "a failed copy ($2 missing) kept the old directory"
+  else bad "a failed copy ($2 missing): status $(status), key $(cat "$ARBACE_GATE_EXES/$K20/key"), left: $(leftovers), $(tail -2 "$T/out")"; fi
+done
 
 # the old directory that cannot be removed does not fail a swap that was made (review 048, N6)
 mkdir -p "$T/shim"; printf '#!/bin/bash\ncase "$*" in *.old.*) exit 1 ;; esac\nexec /bin/rm "$@"\n' > "$T/shim/rm"; chmod +x "$T/shim/rm"
