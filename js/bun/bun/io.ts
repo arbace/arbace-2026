@@ -109,10 +109,10 @@ function readWhole(r: Rec): Uint8Array {
   if (r.kind === "fd") {
     if (r.fd === 0) b = new Uint8Array(0);
     else if (r.fd === 1 || r.fd === 2) b = new Uint8Array(0);
-    else b = readFileBounded(r.fd, bunReadLimit);
+    else b = readFileBounded(r.fd, bunReadLimit, r.end);
   } else {
     if (statToRead(r.path).isDirectory()) throw fileError("EISDIR", "read", r.path);
-    b = readFileBounded(r.path, bunReadLimit);
+    b = readFileBounded(r.path, bunReadLimit, r.end);
   }
   const n = b.length;
   const s = Math.min(r.start, n);
@@ -721,6 +721,56 @@ method("stream", function (this: any) {
         });
       },
     });
+  }
+  // a file that is no regular one (a device, a pipe: /dev/zero has no end) is streamed in chunks as the reader asks, each pull one
+  // chunk (the backpressure), the descriptor closed at the end or when the stream is cancelled; a window (slice) ends it
+  if (r.kind === "path" || (r.kind === "fd" && r.fd > 2)) {
+    let st: any;
+    try {
+      st = r.kind === "fd" ? fs.fstatSync(r.fd) : fs.statSync(r.path);
+    } catch {}
+    if (st !== undefined && !st.isFile() && !st.isDirectory()) {
+      let sfd = -1;
+      let skipped = 0;
+      let given = 0;
+      const buf = new Uint8Array(64 * 1024);
+      const done = () => {
+        if (sfd >= 0 && r.kind === "path") fs.closeSync(sfd);
+        sfd = -1;
+      };
+      const dev = new ReadableStreamC({
+        type: "bytes",
+        pull(c: any) {
+          if (sfd < 0) sfd = r.kind === "fd" ? r.fd : fs.openSync(r.path, "r");
+          for (;;) {
+            const want = Math.min(buf.length, r.end === Infinity ? buf.length : r.end - r.start - given);
+            if (want <= 0) {
+              done();
+              c.close();
+              return;
+            }
+            const k = fsn.read(sfd, skipped < r.start ? buf.subarray(0, Math.min(buf.length, r.start - skipped)) : buf.subarray(0, want), -1);
+            if (k === 0) {
+              done();
+              c.close();
+              return;
+            }
+            if (skipped < r.start) {
+              skipped += k;
+              continue;
+            }
+            given += k;
+            c.enqueue(buf.slice(0, k));
+            return;
+          }
+        },
+        cancel() {
+          done();
+        },
+      });
+      $blob.fromStream(dev, this);
+      return dev;
+    }
   }
   let bytes: Uint8Array | null = null;
   let off = 0;

@@ -18,3 +18,20 @@ default, fd: ENOMEM -12 read ENOMEM: not enough memory, read
 default, Bun.file: ENOMEM ENOMEM: not enough memory, read '/dev/full'
 /dev/null: ok 0
 missing: ENOENT -2 open ENOENT: no such file or directory, open '/tmp/none'
+zero stat: true false 0 666 true
+zero dir: app,tmp ENOENT -2 scandir ENOENT: no such file or directory, scandir '/dev' EACCES -13 access EACCES: permission denied, access '/dev/zero'
+zero read: 100 true write: 50 fstat: true
+zero ftruncate: EINVAL -22 ftruncate EINVAL: invalid argument, ftruncate xcl: EEXIST -17 open EEXIST: file already exists, open '/dev/zero'
+zero fd closed: true
+zero write: ok undefined 4 ok undefined
+whole: ENOMEM -12 read ENOMEM: not enough memory, read '/dev/zero'
+whole hex: ENOMEM -12 read ENOMEM: not enough memory, read '/dev/zero'
+promises: ENOMEM ENOMEM: not enough memory, read '/dev/zero'
+Bun.file arrayBuffer: ENOMEM ENOMEM: not enough memory, read '/dev/zero'
+Bun.write from it: ENOMEM ENOMEM: not enough memory, read '/dev/zero'
+window: 70000 true
+createReadStream window: 90
+stream chunks: 196608 open: 1
+stream cancelled, open: 0
+createReadStream stopped: 196608 true
+child: child read true true 0

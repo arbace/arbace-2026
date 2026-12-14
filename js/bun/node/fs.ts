@@ -321,7 +321,7 @@ function enomem(path?: string): any {
   if (path !== undefined) e.path = path;
   return e;
 }
-function readSteps(fd: number, limit: number, path?: string): any {
+function readSteps(fd: number, limit: number, path?: string, upTo: number = Infinity): any {
   const cap = Math.min(limit, kReadCeiling);
   const chunks: any[] = [];
   let total = 0;
@@ -330,17 +330,21 @@ function readSteps(fd: number, limit: number, path?: string): any {
     const c = Buffer.alloc(size);
     const k = n.read(fd, c, -1);
     if (k === 0) break;
-    if (total + k > cap) throw enomem(path);
-    total += k;
-    chunks.push(k === size ? c : c.subarray(0, k));
+    // a window's end (a sliced Bun.file): the bytes up to it, the rest never read
+    const take = Math.min(k, upTo - total);
+    if (total + take > cap) throw enomem(path);
+    total += take;
+    chunks.push(take === size ? c : c.subarray(0, take));
+    if (total >= upTo) break;
     if (size < 1048576) size *= 2;
   }
   return Buffer.concat(chunks);
 }
 
-// readFileBounded(p, limit): readFileSync's bytes of a path or a descriptor (no encoding, flag "r"), refused past limit bytes
-export function readFileBounded(p: any, limit: number): any {
-  if (isFd(p)) return readSteps(p, limit);
+// readFileBounded(p, limit, upTo): readFileSync's bytes of a path or a descriptor (no encoding, flag "r"), refused past limit bytes;
+// upTo, a window's end: a file that is not a regular one (a device, a pipe) is read to it and no further
+export function readFileBounded(p: any, limit: number, upTo: number = Infinity): any {
+  if (isFd(p)) return readSteps(p, limit, undefined, upTo);
   const path = pathOf(p);
   let st: any;
   try {
@@ -354,7 +358,7 @@ export function readFileBounded(p: any, limit: number): any {
     if (kind !== 32768 && kind !== 16384) {
       const fd = openSync(path, "r");
       try {
-        return readSteps(fd, limit, path);
+        return readSteps(fd, limit, path, upTo);
       } finally {
         closeSync(fd);
       }
