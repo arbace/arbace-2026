@@ -1,63 +1,66 @@
 # Agenda
 
-Where the work stands, as of 2026-12-12, 17:00 UTC. This file is rewritten as things change. The history is in
-[JOURNAL.md](JOURNAL.md) and in the journals at the tags (list at the end). The agenda before this rewrite (as of 2026-12-10,
-13:45) is at commit `3889d1f6c`: `git show 3889d1f6c:doc/AGENDA.md`.
+Where the work stands, as of 2026-12-14, 17:45. This file is rewritten as things change. The history is in
+[JOURNAL.md](JOURNAL.md) and in the journals at the tags (list at the end). The agenda before this rewrite (as of 2026-12-12,
+17:00) is at commit `82f98f782`: `git show 82f98f782:doc/AGENDA.md`.
 
 ## The goal: `arbace-reaps-18-crops-v1`, the great-great milestone with the class-file and JavaScript crops at 100%
 
-The user's /goal (2026-12-11, widening that of 2026-12-09): the great-great milestone (doc/GREAT-GREAT-SURVEY.md, GGS1-GGS24
-(a)) with the JVM class-file crop and the JavaScript crop at 100%, every other crop staying at 100, tagged
-`arbace-reaps-18-crops-v1`: sixteen crops, the class files' row (JV9) and JavaScript's (JS12). **Stop before GG3** (the freeze)
-for the user's evaluation; every GitHub tag, upload or release asked first. GG1 and GG2 are built and on main.
+The user's /goal (2026-12-11): the great-great milestone (doc/GREAT-GREAT-SURVEY.md, GGS1-GGS24 (a)) with the JVM class-file crop and
+the JavaScript crop at 100%, every other crop staying at 100. **Stop before GG3** (the freeze) for the user's evaluation; every push,
+tag, upload or release on GitHub is asked first. GG1 and GG2 are built and on main.
 
-- **Main** is at `2e9583def` (window4-1212, the JavaScript integration, 2026-12-12). Its essential gate passed
-  (18:51-23:17, 265m44s); main pushed (origin; mac main and next).
-- **window4-1212** carries after it:
-  - LICENSE.md's new entries: the WHATWG encoding data, Node.js, Brotli;
-  - the core survey's 18-crop update;
-  - the evening's journal entry.
-  These land with the tag head.
-- **JS11.4**, Bun's pending rows, in slices merged by the Mac into js5-1211 (the JS line).
-  - Merged so far:
-    - from this host: assertutil, bunutil, buntest, other, encoding, nodefs-url (JSS82's sandbox), errstack (Error.stack and
-      Bun's printer), resolve, loaders;
-    - the Mac's: crypto, sqlite, HTTP, streams, WebAssembly, CLI and reporter, WHATWG and console, fetch and serve, the
-      repository preload.
-  - In progress: modules (engine: the selfcheck flake, builtin ESM lazy exports), zlib (compiled brotli/zstd, ready),
-    sweep-U, sweep-W.
-  - Then the Mac's quiet re-record of Bun's eval and AOT, the classes by the rulings, reap and crops-score over eighteen
-    crops, and the second essential gate at the tag head.
-
-## The crops' scores
-
-`bin/crops-score` on `258d6bc9c`: seventeen crops at 100/100/100. JavaScript is at 98.4% completeness (Bun's pending rows,
-until JS11.4), 89.0% maturity and 100% independence. 72 of 72 cells are checked, with no problem.
-
-## Rulings of 2026-12-11 and 12-12 (the user; the JS ones in doc/js/JS-SURVEY.md)
-
-- Java: t04608 (CheckSecurityProvider): java.xml.crypto and jdk.security.jgss built into the world, SunPCSC and SunPKCS11 as on a
-  host without the native libraries; judged on javac's tool at interp, n/a at compiled (`:xmldsig-provider-compiled`).
-  t05793 into `:exhaustive-loops`. The JVM class files' weekly check over the nine modules (`jvm-source-weekly`).
-- JavaScript: the read and strip rulings and JSS39-JSS56 (12-11), JSS68's licences (W3C's IDL and WGSL word lists with their
-  notice, webgpu-samples' BSD-3 subset, the npm dependencies by pin, read in place), JSS71-JSS79 (12-12, as recommended; bun
-  1.4.5's musl binary by pin for the oracle tier), JS8.2's own wasmimport bridge kept.
+- **This commit is the milestone's head:** JS11.4 finished (Bun's own tests, doc/js/JS-SURVEY.md §20), its whole selection recorded at
+  `38733c65b` (28,401 rows a level, none open; AOT with eval's verdict in every row), `bin/reap` 72 of 72 cells checked, `bin/crops-score`
+  18 crops at 100/100/100. The essential gate's last steps (the second of the two gates the user approved) passed at that commit.
+- **The tags** (the user, 2026-12-13): `arbace-2026-final` on this repository's last main commit, at GG3; `arbace-reaps-18-crops-v1` on
+  the fresh repository's proved commit, after GG5's clean run cloned from GitHub, in place of `arbace-great-great-v1`.
+- **The 100% hides nothing** (the user, several times): every row that does not pass is in a class with its evidence and a ruling;
+  the rows that are correct but slower than Bun's limit are counted apart with their seconds (JSS88); the files that never load, or end
+  early, are printed by the judge.
 
 ## Next, in rough order
 
-1. JS11.4's last slices merged, then the quiet re-record. JavaScript at 100/100/100; `bin/reap` and `bin/crops-score` over
-   eighteen crops; the second essential gate at the tag's head, in window4-1212's worktree (it has the C++ runtime now).
-2. **The user's rulings asked in the morning,** the rows kept in one pending class each:
-   - JSS8 (Intl/ECMA-402 parked, never ruled);
-   - unix sockets in the sandbox;
-   - a speed budget class;
-   - :bun-flaky's reading of JSS72 (c).
-3. **Stop before GG3**: the state brought to the user; the tag `arbace-reaps-18-crops-v1` and any GitHub step only on the user's
-   word. Then GG3-GG5 (the freeze, the cut and the trim, the clean run cloned from GitHub), GG6 after the cut.
-4. After the milestone (with the decisions above: the world caller's access rule, j2g's per-method refusal, K2's KDS20-KDS24):
-   the own native-ISA AOT (the long-term back end); the nine modules on Arbace; the kernel-demo's K2 (c2r;
-   KDS20-KDS24 to decide); RF14a phase 3 (Rust's front compiled); the refocus in the fresh repo (doc/CORE-SURVEY.md: the common
-   representation, CRS3-CRS24 open, with the inputs of 2026-12-12: Futamura's lessons, the memory worlds, MLIR's place among them).
+1. **The user's evaluation** of the milestone, then GG3 (the freeze of this repository as arbace-2026), GG4 (the fresh repository, cut and
+   trimmed; a local draft exists), GG5 (the clean run cloned from GitHub, the tag), GG6.
+2. **The core** (doc/CORE-SURVEY.md): one representation expressive enough for every crop within bounded time and space (the user's
+   challenge, 2026-12-13); CRS1 (c) and CRS2 (b) decided, CRS3-CRS24 open. Its first input measured elsewhere is go-whim's graph (its
+   last section). The survey on definition hashes as build keys (the user, 2026-12-13) starts there.
+3. **The own native-ISA back end**, the long-term goal after the milestone (2026-12-11).
+4. **The kernel-demo's K2** (c2r; KDS20-KDS24 adopted 2026-12-12); RF14a phase 3 (Rust's front compiled).
+5. **The nine modules** and java.base's completion (doc/go/JAVA-BASE-SURVEY.md) in spare capacity.
+
+## Left by JS11.4 for after the tag
+
+- **Engine:** an ArrayBuffer past 2^28 bytes (JSS102); a parser that recovers from several errors (JSS95); a waitForPromise loop inside a
+  matcher (JSS96); regular expression literals recompiled in loops; `new URL`'s cost; the start-up's (about 0.57 s of CPU); the layer's
+  frames in Error.stack.
+- **Bun's layer:** React elements in Bun.inspect (the user: after the tag, then port or rewrite); proxyInternals' hooks; a snapshot's counter
+  across tests of one name; /dev/null and /dev/full as character devices; path resolution by openat; a process limit per run; RSA-PSS
+  signing with an empty salt in constant time.
+- **Speed:** the 175 rows past Bun's limit (125 only with what runs beside them, on one thread); a directory listing withFileTypes in time
+  and memory; the start-up's 410 to 494 ms of a child (JSS107).
+- **Memory:** the resting heap (Go's live heap of 89 to 94 MB is the layer's lowered forms), the compiled program's own pages (JSS106).
+- **Checks:** jsi-bun-essential declares 0.5 GiB and takes 4.3 when it builds the driver (GTS215 caps an essential check at 3: build it in
+  a step of its own), and other declarations are below their recorded peaks (`bin/gate --mem-check`: java-check 5.0 against 3, suite-go
+  21.9 against 19, oi-, python-read- and rust-read-essential 4 to 4.7 against 3, ...): lanes-test fails on them once a new clean record
+  holds those peaks; `test/gate/crops/jvm.edn`'s bytecode-check fragment lacks its `:start-after` (harmless: the builds run first); no
+  `:crop-pins` line for the class-file and wasm crops; rotation-controls-test covers C, Go and Java alone; the guard on `--work` for the other crops' checks; the AOT classes that match nothing now (`:aot-unregistered`,
+  `:aot-godebug`, `:aot-memory`, `:aot-fixture`).
+- **Origins:** a deeper comparison of the files only the script looked at (`.tmp/origins-1214/REPORT.md`, 2026-12-14).
+- pyi's race check over its C libraries.
+
+## Rulings of 2026-12-12 to 12-14 (the user; the text in doc/js/JS-SURVEY.md)
+
+- **JSS8** (Intl and ECMA-402 parked), **JSS80-JSS86** (12-12: Bun's tests in the cells, the sandbox, rows that state Bun's own bug,
+  the million-iteration and memory rows), **JSS87-JSS100** (12-13), **JSS101-JSS103** (12-14, morning), **JSS104 (a)** (a simulated
+  /dev/zero) and **JSS105 (a)** (seven places that follow Bun's own code stay, credited; any further port asks first).
+- **JSS106 (a)** (fetch-backpressure's memory window in the memory budget at both levels), **JSS107 (a)** (three tests at very short limits
+  of their own count with the slow tests), **JSS108 (a)** (a test of Bun's private stream object n/a), **JSS109 (a)** (Bun's macros parked with
+  the bundler): 12-14, afternoon.
+- **No redundant tests** (12-14, three times): slices merge first, then one check of the merged head; what a later planned run covers has no
+  run of its own.
+- Public main's LICENSE.md was corrected at once (`3392c5744`).
 
 ## The Ghidra demo (as of 2026-12-06; re-judged after the tag)
 
@@ -68,32 +71,16 @@ build armed on 12-06. Decisions taken: GH4 (ii), GJ1, GJ2, GX1 (a), GY1 (a), G4'
 
 ## Decisions pending for the user
 
+- **The evaluation** of the milestone, and with it every step of GG3.
 - **The parts of the nine modules that make no sense on Arbace**, as they are measured (likely candidates: jlink and jmod making
   HotSpot runtime images, Unsafe's raw memory, the JVM's attach and launcher pieces).
-- **JS11.4's triage:** a pending Bun row goes to n/a or by design only under a ruling; new kinds come as questions.
-
-## Decided on 2026-12-12 (the user, each as recommended)
-
-- **Bun's tests in JavaScript's eval and AOT cells** before the tag: JS enters below 100, the tag waits for JS11.4 (the
-  catch-all pending triaged into ruled classes, the gaps filled).
-- **The JS integration now, two gates:** its window's essential gate tonight with JS below 100, a second at the tag's head
-  (JS11.4's changes are under crop paths, out of every key).
-- **JS8.4's browser probe here, once:** the pinned Chromium (bin/jsi chromium fetch, by SHA-256, into `.tmp`), one headless
-  request for a WebGPU adapter on a local page.
-- **World code reflecting on a program's private member** (unchecked at interp and compiled; the JDK refuses): recorded as a
-  known divergence, the JDK's rule after the milestone (doc/classes/JAVA-CONFORMANCE-SURVEY.md).
-- **j2g's refusal of a class absent from the world:** after the milestone, the method that names it refused alone (it throws
-  NoClassDefFoundError when called, as the JVM links lazily), the rest of the class translated.
-- **The kernel-demo's K2:** KDS20-KDS24 adopted (a compiled host for K1-scale reads, header units or a parse cache across units,
-  ci's checker over the kernel's units, stage 0's stack for deep nesting, a boot-level mutant control), after the milestone.
-- **doc/CORE-SURVEY.md** gains "Ownership is not garbage collection at compile time" (input to CRS3).
 
 ## Standing rules
 
 These are the user's rules that still govern the work, beyond what CLAUDE.md states.
 
-- **Priorities** (2026-12-08; the goal widened 2026-12-11): the milestone with the class files and JavaScript, then the kernel-demo,
-  then the core. The nine modules and java.base's completion fill spare capacity (2026-12-07). The Ghidra demo as capacity
+- **Priorities** (2026-12-08; the goal widened 2026-12-11): the milestone with the class files and JavaScript, then the core and the
+  kernel-demo. The nine modules and java.base's completion fill spare capacity (2026-12-07). The Ghidra demo as capacity
   allows.
 - **Gates.** No `bin/gate` without the user's word, but for the milestone gates the user decided. A consolidation gate never holds
   main: pass or fail, main fast-forwards and the faults are fixed in the next cycle (2026-11-25). Day merges go to next or to an
@@ -103,6 +90,7 @@ These are the user's rules that still govern the work, beyond what CLAUDE.md sta
 - **Heavy lock:** N slots (4 on this host), each job capped by cgroup at 125% of its declaration.
 - **Branches:** work branches go to `mac`; GitHub's origin holds only main and the frozen branches.
 - **The Mac:** the JavaScript crop (`mac/js*`); reviews and small tasks. The host writes the journal, the agenda and tags.
+- **Runs by hand** go through a cgroup with a memory and a process limit (since 2026-12-14, after a sample started itself without end).
 - **/root/alliin and /root/jdk26slim** are the user's to retire: nothing here touches them (2026-12-08).
 - **The Ghidra demo:** its own repo, Ghidra pinned and never edited; only general machinery goes into Arbace.
 

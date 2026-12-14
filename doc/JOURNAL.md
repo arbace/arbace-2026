@@ -1958,3 +1958,217 @@ subsets deferred; log `.tmp/runs/gate-essential-window4-2e9583def.log`).
 - unix sockets in the sandbox (about 34 rows);
 - a speed budget class (rows beyond Bun's 5 s test limit though compiled);
 - :bun-flaky's reading of JSS72 (c).
+
+## 2026-12-13: JavaScript's last rows (JS11.4), the user's rulings JSS8 and JSS87-JSS100, and the evaluation's preparation
+
+**The user's rulings today,** each as recommended (recorded on js5-1211 in doc/js/SPEC.md's "Ruled" and JS-SURVEY §10.2-§10.3):
+- **Morning:** JSS8 (a) Intl/ECMA-402 parked, n/a; JSS87 (a) unix sockets allowed inside the read-write mounts (work); JSS88 (a)
+  rows beyond Bun's time limits though correct are a budget class (:speed, each with its measured seconds); JSS89 (a)
+  load-dependent rows a budget class; JSS90 (a) `Bun.gc(true)` calls `debug.FreeOSMemory` after a full collection (the user's
+  word given in the Mac's session, where the edit lives); JSS91 (a) :bun-flaky stays n/a under JSS72 (c).
+- **JSS92 (a):** abstract-namespace unix sockets live in a namespace private to the sandboxed run (a per-run random prefix,
+  inherited by the run's child Bun processes; the host's abstract sockets unreachable, proved by a host probe and its control).
+- **JSS93 (a):** Go's TLS client cannot restrict its offered signature algorithms; a one-file std patch
+  (`bin/lib/jsi/go-overlay/crypto/tls/handshake_client.go`, TamaGo go1.27.1's file with its notice) exposes them, applied only
+  to the Bun driver's own go builds by `go build -overlay`; never overlay/go, gate_key unchanged (`c5de779db0ea`).
+- **JSS94 (a):** the sandbox emulates owner mode bits (every file of the mounts owned by the guest, uid/gid 1000; the owner's
+  bits applied by the host whatever its uid), so a chmod 000 refuses on every host: verdicts host-independent (this host runs as
+  root, the Mac's user does not). Amends JSS83's "mode bits that refuse" n/a.
+- **JSS95 (a):** inspect-error's second-load row (Bun's transpiler logs several errors for one mistake and wraps two or more in an
+  AggregateError; JSC's `duplicateError` re-throws it) is n/a under JSS84 as Bun transpiler internals; a recovering parser goes
+  on the after-tag list. Bun's sources were read for behaviour only (the files listed in the class's evidence), nothing ported.
+- **Bun's code in the repository:** the user allowed T2's port of Bun's diff (src/text_diff, printDiff, diff_format) into
+  js/bun/test.ts with LICENSE.md's Bun entry (MIT; diff-match-patch's passes Apache 2.0), asked in the Mac's session; any
+  further port needs the user's word first.
+- **The tags (amending GGS2 (a)):** `arbace-2026-final` on the old repository's last main commit at GG3;
+  `arbace-reaps-18-crops-v1` on the fresh repository's proved commit after GG5, in place of `arbace-great-great-v1`.
+
+**JS11.4's last slices** (this host's agents, merged by the Mac into js5-1211 with every Go package read back byte for byte):
+- **H** (stack positions, engine): a derived error class's frame at `new`; a TypeScript `throw new` at its closing parenthesis
+  (H2 narrowed it to throw operands after slice M found reportError's regression); external source maps through a new
+  `UnitCode.SourceMap` hook under StackJSC; BuildMessage for a module that fails to parse.
+- **U** (JSS87, JSS92): Bun.serve/listen/connect, fetch and node:net over AF_UNIX inside the read-write mounts; 29 of 39 rows,
+  the other 10 the read-only test tree (JSS83).
+- **R, T, K, M, S, G2, P, Z:** the resolver's notes and blob: require; bun:test's concurrent groups, colours, Bun's diff and
+  the waitForPromise-style await; fetch bodies, TLS sessions, ciphers, HTTP/2 refusals that settle at once; Node's inspect;
+  the server's direct streams, sendfile off the loop, node_tls's pipe close, ::1, cpuUsage; the timer list's dead tail (a real
+  leak) and rss from /proc/self/statm; the owner mode bits; the stat times' one formula (a real rounding bug), a cancel of an
+  unread fetch body, the stack-limit rejection.
+- **The preview whole run** at `5bf6e15ed` (917 s, 18,231 rows): 30 pending, 0 unclassed; it found two regressions and four rows
+  no slice owned, which slice Z took.
+
+**Found on the way and fixed:** GG2's own test broken since queue 638's root guard (`f8e606cf2`); the essential caches-table
+missing the JS line's `.tmp/jsi-ccomp` row (the Mac's); three big Bun files (fetch.test.ts, body-stream, fetch-leak) stopping at
+the default 120 s cap, given caps from solo timings.
+
+**The evaluation's preparation (the user's go-ahead):** GG4's trim drafted on the local branch gg4-trim-draft (never pushed):
+488 files out (box/, tamago/goos/, the box's scripts and records, 11 documents), CLAUDE.md as a 151-line contract with
+doc/LAYOUT.md, the journal's cut entry, the agenda; Arbace's purpose in the user's words (2026-12-13) in the fresh README and
+CLAUDE.md. Its open judgment calls are in the evaluation brief.
+
+**Notes at the user's request:** doc/CORE-SURVEY.md's "Values immutable, places explicit" (input to CRS2, CRS3, CRS6; nothing
+decided); the core survey's page republished; after the tag, a survey of definition hashes as build keys starting from go-whim's
+doc/GRAPH.md (pin `80c49bf5`); Unison noted as a possible crop.
+
+**The evening: the label `:bun-flaky` hid failures (JSS98 (a)).** A baseline of the whole selection at `3f065f6b8` (eval 1,581 s, 24,323
+rows, 10 pending; AOT 3,292 s, refused for 182 unclassed rows: traces cut short by load, random ports in row names) was not recorded:
+the Mac found that the class took every failing row of a file on Bun's own flaky list, 421 of whose rows failed in two runs out of
+two. The user's rulings, each as recommended:
+- **JSS96 (a):** rows where Bun's `expect(asyncFn).toThrow()` spins the event loop inside the matcher are n/a (JSS84).
+- **JSS97 (a):** a memory budget class for AOT alone, measured (`:aot-resident`).
+- **JSS98 (a):** `:bun-flaky` holds only rows that really vary; every other row fixed or classed by its own reason before the tag.
+- **JSS99 (a):** the guest's own `/proc/self/fd`, and `/dev/full`; nothing of the host's.
+- **JSS100 (a):** crypto/x509 loads the certificates with iPAddress names Go refuses, through JSS93's overlay
+  (`bin/lib/jsi/go-overlay/crypto/x509/parser.go`), the Bun driver's own build alone.
+
+Slices QA (FileSink, Bun.write, SIGPIPE), QC (server names as Bun matches them), QD (request framing, Content-Encoding, a body read whole
+in one buffer), DESC (a describe that throws is a failing row), BLOB (a Blob's stream keeps its bytes) here; QB, QE and the streams
+(streams.test.js 708 of 730) on the Mac. The class stands empty at `41fe38e11`.
+
+**Security defects found and fixed on the way:** requests with conflicting framing accepted (QD); two wrong certificates accepted through
+Go's host name check (QC); a name constraint passed by a mapped IP address (the Mac found it in QC's work, QC fixed it; on
+IPv4-only exclusions stricter than BoringSSL); two fetch bodies sharing one C library's memory (the Mac); SQLite's ATTACH and
+VACUUM INTO writing outside the sandbox (the Mac, `e7dd29fec`).
+
+## 2026-12-14: A runaway on main's host, the files that never loaded, and JSS101-JSS103
+
+**The runaway.** At 23:06 UTC on the 13th a samples run on main's host took `d57f475ee`, where `bun --hot` had begun to work while the
+sample bun-spawn/refusals still started itself with it: processes without end filled the host and ended the main session at about
+23:20; the user killed them by hand in the morning. Fixed in `7cf6907fb` (the sample) and `b19268d8c` (children start children eight
+deep at most, then EAGAIN). Since then every check by hand runs in a cgroup of its own with a memory and a process limit.
+
+**The user's rulings,** each as recommended: **JSS101 (a)** an open bun:sqlite database's files are in the guest's `/proc/self/fd`;
+**JSS102 (a)** fetch-gzip's 1 GiB row is a budget class at jsi's 2^28 ArrayBuffer bound (`:array-bound`); **JSS103 (a)** zstd's row that
+reads `/proc/cpuinfo` is the sandbox's, by design.
+
+**Files that never loaded.** 30 of the selection's 537 files (18 with a parked name, 11 with an npm import, one of Intl) gave one n/a row
+each and hid over a thousand tests: a missing imported name had parked the whole file. The final record was held again. A parked name
+now loads and refuses when used (`92872a3a8`), and the judge prints the files that never load or end early. From here:
+- **CR** (`b8d224282`): Web Crypto, 54 of 55 rows that a crash had hidden (97 of 98); RSA-PSS's saltLength 0 accepted any salt, at sign and
+  verify, since Go reads 0 as "automatic": now an empty salt (RFC 8017), signed over math/big, blinded and checked but not constant-time.
+- **STREAM** (`7cf9d1a4a`): node-stream.test.js 116 of 117, from not loading; process.stdin, stdout and stderr Node streams made on first
+  use (`0fa064421`, a commit that can be dropped); node:stream/iter partial, behind its flag; it found that a loop of setImmediates kept
+  every timer from firing, fixed by the Mac.
+- **UTIL** (`5670a0621`): util.test.js 51 of 52, from 28; the last row spawns the host's `node` (JSS83) and keeps about 80 generated rows
+  from existing; libuv's error table in js/bun/node/util.ts, with LICENSE.md's entry (`ad87f8aef`).
+- **STALL** (`51e36056c`): the two serve-static stress files whole in about 290 s each (5 rows in 1,800 s before), toEqual over buffers by
+  bytes; request-clone-leak.test.ts whole in 6,926 s (12 million Requests), kept in JSS86 (a)'s class; a dependent AbortSignal no longer
+  kept by its source; the driver turns transparent huge pages off for itself.
+
+**The second round,** from `a65cbe85f`:
+- **FILES** (`68aeddfd7`, then /dev/zero): createStatsForIno, memfd_create and the Windows hooks of bun:internal-for-testing; a whole read
+  stops at the allocation limit with ENOMEM, checked before each step.
+- **INSPECT** (`b2eadbdfe`): Bun.inspect and console as Bun's formatter prints them; import.meta's live accessors (`rt.MetaGetter`, the one
+  engine change, with its selfcheck); a Blob's type as Bun spells it, in the Bun host alone (three `:bun-bug` rows pass for it). The two
+  inspect files still give one load row in the record (strip-ansi's source and JSX are out of scope); over scratch copies 18 of 18 and 95 of
+  103 pass, eval and AOT alike.
+
+- **FILES** again (`3976328c6`): JSS104 (a)'s /dev/zero, and a child's stdin from a device, which had come out silently empty.
+- **NPM** (`3b075881c`): what files with an npm import would have tested, run over stand-ins written from the packages' behaviour (never
+  committed): Bun.stringWidth and stripANSI by Unicode's width tables (`tools/js/eaw-tables.py`), Glob.scan with a lazily built automaton
+  (2.5 s to 0.3 s over 8,900 entries), node:http's Agent as proxy agents subclass it.
+
+- **CHUNKS** (`9384cfa33`): a Content-Length is 1 to 18 ASCII digits on every side (fetch's and node:http's clients had taken lists and
+  Unicode blanks, node:http's server had rounded long ones); chunk extensions and trailers bounded; a socket's write returns what the
+  kernel took and "drain" follows; fetch pauses at 256 KiB unread; fs promises settle at a later turn (a loop of `await stat()` had
+  starved timers and sockets). fetch-backpressure.test.ts, which had never finished, runs in 38 s.
+
+The merges of this round and the one check of the merged head moved to main's host (branch `js5-round2-1214`), since the Mac was the only
+serial step left; the Mac kept the regression of its `ee2abc81b`.
+
+**Origins.** A read-only review of the whole Bun layer against Bun's tree and Node's lib (a script over 5,239 of our functions and 66,322
+of theirs, the close pairs read) found more that follows Node's code than LICENSE.md said, and seven places that follow Bun's own,
+written without the user's word that the rule asks for. **JSS105 (a)** (the user): they stay, named in each file's header and in
+LICENSE.md: `errprint.ae` and `bun.ae`'s githubAnnotation (VirtualMachine.rs), `load.ae`'s resolveMsg (ResolveMessage.rs), `node.ae`'s
+layerESM (ModuleLoader.cpp), `sqlite/wrapper.ae`'s Database (sqlite.ts; its transactions better-sqlite3's), `tls.ts`'s sniName and host name
+guard, `ccomp.ae`'s nextIsFrame (NativeZstd.rs). Public main's LICENSE.md was corrected at once for what main held (`3392c5744`, the same
+script run over main's files: streams, events, util and parts of others, the Database, wrap-ansi's wrapping, CityHash). The alternative, to
+rewrite the seven from the tests, would have cost a day or more. **JSS104 (a)**: a simulated /dev/zero beside /dev/full. Bun.inspect's
+printing of React elements, whose draft followed print_jsx, stays out until after the tag.
+
+The user again: no redundant tests. The four slices are merged first and checked once on the merged head; the whole selection runs only in
+the final record.
+
+- **The merge and the one check** (the user, three times today: no redundant tests; and: run things side by side). Round 2's four slices and
+  the Mac's `bd9582e46` (the one clock, bun:test's limits as Bun counts them, the collection shared by a loop turn, two fast paths in rt)
+  are merged here at `d093a9b8a`: the nine Go files both sides had changed as Go text (each side printed in the full layout, `git merge-file`
+  over `a65cbe85f`'s print, read back by `bin/repr-go read --full`). Two fixes of fetch-leak's signal row met: CHUNKS's kept, through the
+  Mac's `N.weakTarget`. Then one check of the merged head: selfcheck 11,698 of 11,698 with 506 controls; test262's eleven directories that the
+  fast paths and import.meta touch, 14,663 runs, all pass; the samples 390 of 390 with 674 controls (four of NPM's had stopped failing after
+  its last edits: their replacements point at the right lines again, and own/bun-ansi-width states CAN inside a control string and a C1 ST
+  beside another escape).
+- **The final record and gate #2 side by side:** the record (`.tmp/js114/final-record.sh`, 28 cores) on `df57164a1`, the essential gate on the
+  other 36 at `6c60ce013`; a gate's passes are kept by content, so only the steps that read the new records run again at the tag's head.
+  AOT stays after eval: its trace check reads eval's record.
+- **fetch-backpressure's "download-proxy memory window"** (the bound: 225 MB of resident memory): measured alone, three runs each on one
+  processor. Interpreted: 128 to 133 MB at rest, 221 to 235 at the peak. Compiled: 204 to 213 at rest, 315 to 316 at the peak: the program's file of
+  276 MB adds about 80 MB of resident pages. The growth, what the test guards, is 93 to 111 MB either way. Go's live heap is 89 to 94 MB (the
+  layer's lowered forms) and its goal twice that; with GOGC=50 the peaks are 155 and 246 MB for about a third more time. Alternatives: a lower
+  GC goal for every program (slower everywhere, and not enough when compiled); a smaller resting heap (after the tag).
+
+- **What the record found** (its rows read one by one, the late ones each run alone with a wide limit). Eval at `df57164a1`: 83 rows in no class.
+  78 gave the right answer late: 21 by themselves (7 to 140 s, one 520 s), 57 only with what the tests beside them compute. Two were defects
+  behind a plausible class, and were fixed rather than classed:
+  - serve.test.ts's "should allow use of custom timeout": the idle clock left out every turn of the loop over 100 ms, so beside busy tests a
+    connection was never idle. The row passes in its whole file with stalls counted (`--fault idle-counts-stalls`), no other row moving. Now a
+    stall counts for one sweep of 4 s at most, as Bun's usockets do (`179d91059`; own/bun-serve-busy-loop restated, a control on each side).
+  - import-meta.test.js's "a collected module does not leak its url" fails on Bun.plugin (parked), and hid that rt kept every module in a
+    table it never cleared: 200 dropped modules grew by 102.9 MiB, now by 3.2 (`2e2eef62f`: the compiled unit holds its module's record).
+  AOT at the same commit: 28,207 of 28,219 rows have eval's verdict; fs.test.ts ran out of memory before its last 182 rows. Each Dirent kept a
+  string of its own for its kind, a quarter of an entry (`0b67be914`).
+  The 73 files these three touch were run again at eval, with three more at AOT, and put in the place of the record's: the record is of two
+  engines, `df57164a1`'s for the other files. A second whole run was the alternative (75 minutes); the clean run at the fresh repository's
+  commit runs the whole selection on the final engine anyway.
+- **Gate #2** (the essential gate at `6c60ce013`, 87m35s): every step passed but `reap`, whose records were the old ones, and
+  `pyi-runtime-tables`. There musl's tarball was missing and its fetch asked for an empty address: the sed of `bin/pyi` and `bin/lib/ci/musl`
+  expected `:url` at the line's start, where the manifest has `{:url`. The main checkout's `.tmp/c1` had hidden it since November, until an agent
+  of this session ran `bin/jsi bun check --work .tmp/c1` in the main checkout (2026-12-13 11:27: `cd X && A & B` runs B where the shell stands),
+  which cleared the C crop's fetched tarballs. A fresh clone would have met the same. Fixed (`c8c5b7a79`), the tarballs restored and checked
+  against their pins; the jsi checks now refuse to clear a directory that is not a check's own (`bin/lib/jsi/workdir.bash`).
+
+- **The afternoon's reruns, and one more defect.** The record compiled, judged against eval's, left six rows. One (serve-direct-readable-stream's
+  "async generator body: client abort between yields", one failure in some 79 runs) looked like load and was not: 64 runs of it, eight to a
+  core, all passed. Between two rounds of immediates the loop slept 20 microseconds so that Go's poller runs; on one processor that could be over before
+  the scheduler reached the poller, all 64 pauses passed without a look, and a socket's bytes waited for the runtime's own look 10 ms later:
+  of 400 round trips beside a setImmediate loop, 3 to 5 took 39 to 1,505 turns, now none. `65056e6ae`: half a millisecond (the
+  poller's grain is one either way), then a look every 4 ms of the program's. The 47 files that use immediates and I/O were run again (5,245
+  rows: late rows only, no right answer lost), and the three compiled ones concerned. The Mac's own/bun-immediates-net fails on the old loop 8
+  runs of 8.
+- **Rows at their own limit** are classes that accept a pass and one wording of failure alone (`either?`, the Mac's `500acba53`, `d77e5b064`):
+  `:speed-edge` (the end by the limit; seven rows), `:speed-start` (a child given 500 ms, ours 410 to 494), `:speed-handshakes` (two TLS aborts
+  within 50 ms, ours to 62). Where a real defect would fail with the same words, a sample with a wide limit holds it (own/bun-immediates-net,
+  own/bun-tls-timeout). `:unstable`, which accepts any failure, was refused for them.
+- **The last three rulings** (the user, about 15:40 UTC, each as recommended): **JSS106 (a)** fetch-backpressure's memory window (225 MB and 30 s;
+  here 225 to 234 MB interpreted, 320 to 408 compiled) is in JSS97 (a)'s memory budget at both levels, for those two limits alone. **JSS107 (a)**
+  the three tests at very short limits of their own count with the slow tests. **JSS108 (a)** the test that waits for Bun's private native source
+  to call a method it plants is n/a; declined: an object of our own built for that one test.
+- **The label `:parked` read once more** (crops-score's rule: no listed row without its evidence). 94 rows were in it by name, 55 without a
+  written reason. Read against the pinned tests, 49 do need a parked API (a Worker, HTTP/3, S3, node:vm's timeout, HTMLRewriter, Bun.plugin,
+  the bundler, ...), and each now says which, in a class of its own (`:parked-listed`, 87 rows, 88 with the macro's). Six of build-error.test.ts do not: one passes,
+  five had been excused as "BuildMessage / Bun.build" though BuildMessage exists here. One is Bun's macros, parked by the
+  user on the same day (**JSS109 (a)**). The other four are fixed
+  by the Mac (`d011e7448`): an import statement beside `module.exports` is refused in the parser's words with its notes; an escaped identifier
+  is named whole; a name declared twice is reported each time, the loader asking for the list by a second parse only after such a failure
+  (JSS95's recovering parser not needed). Checking that refusal against Bun's source showed an older gap no selected test covers:
+  `if (require.main === module)` in a file with imports, which Bun takes for import.meta.main (its own test, test/cli/run/run-importmetamain.ts,
+  is outside the selection). Fixed at both levels (`a1d96959d`). The 13 files either change can touch were run again at both levels: those four
+  rows from fail to pass, nothing else of 368 moved.
+- **The gate's own tests** (`bin/gate-tests`, a step of `--full` alone) had last passed on 2026-11-18: run once today, 11 of 59 fail. Eight were stale tests of things changed
+  since (the libraries' refusal of a missing root, the platform's pin, JavaScript as a gated crop, six steps' older memory peaks, ...), and
+  three showed faults in the tables: bytecode-check needed javac's tool without waiting for it; five control subjects of Go's and Java's
+  rotated checks were not always run, so their controls were skipped on most nights; the step read 12 files it did not declare, which the
+  clean run's audit would have refused. The timing of three of the tests themselves was mended on the way (heavy-lock's fixed sleeps, cover's early signal, ...):
+  jobs wait on conditions, and the broken variants of the lock still fail. An agent's 12 commits (`gate-tests-1214`, `46a3e2f58`), reviewed
+  and merged; the gate key unmoved. On the merged head
+  (`d9ab5744c`) 58 of the 59 pass; the last, gate-tests-test, which runs the others again under strace, passed alone at `46a3e2f58`, between which
+  and the merged head only JavaScript's files, records and documents differ.
+
+**The final record and gate #2:** both hold at `38733c65b` (window4-1212).
+- **The record** (`test/js/check-bun.edn`, `check-bun-aot.edn`): 28,401 rows a level. Interpreted: 21,447 tests and 522 load rows pass, 334 skip
+  and 472 todo (Bun's own), 5,611 fail, every one in a class with its ruling, none open; 201 of them over a budget, 6,258 rows n/a in the
+  whole cell. Compiled: 21,449 tests pass and every row has the interpreter's verdict; no file fell back to the machine. Controls 11 of 11 and
+  14 of 14. The samples 396 of 396 with 686 controls. `bin/reap`: 72 of 72 cells, 0 problems (JavaScript: read 113,462, eval 114,556, AOT
+  114,558, print 119,117; the class files: 135,034, 2,758, 463, 88,528). `bin/crops-score --judge --strict`: 18 crops at 100/100/100.
+- **The gate** (the last steps of the second of the two the user approved, at `38733c65b`): passed in 29m24s. 31 steps run, 13 with a pass at
+  their key, 26 other crops' subsets deferred by the crops tier's rule (nothing of theirs changed); the clean run at the fresh repository's
+  commit runs everything.
