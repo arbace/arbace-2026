@@ -29,7 +29,7 @@
 // arrays of more than six entries, Node's column grouping (groupArrayElements below, after lib/internal/util/inspect.js of
 // nodejs/node; its notice is the one this file starts with).
 import un from "arbace:native/util";
-import { validateObject } from "arbace:layer/internal/errors";
+import { validateObject, kValidateObjectAllowArray } from "arbace:layer/internal/validators";
 
 export const custom = Symbol.for("nodejs.util.inspect.custom");
 
@@ -422,7 +422,15 @@ export function inspect(v: any, opts?: any): string {
   return fmt(ctx, v, 0, true);
 }
 inspect.custom = custom;
-inspect.defaultOptions = defaultOptions;
+// Node's accessor: the setter validates and merges into the one object every inspect reads
+Object.defineProperty(inspect, "defaultOptions", {
+  get() { return defaultOptions; },
+  set(options: any) {
+    validateObject(options, "options");
+    Object.assign(defaultOptions, options);
+  },
+  enumerable: true, configurable: true,
+});
 inspect.styles = styles;
 inspect.colors = colorCodes;
 
@@ -966,7 +974,7 @@ function hasBuiltInToString(v: any): boolean {
 }
 
 export function formatWithOptions(opts: any, ...args: any[]): string {
-  validateObject(opts, "inspectOptions");
+  validateObject(opts, "inspectOptions", kValidateObjectAllowArray);
   return formatInner(opts, ...args);
 }
 
