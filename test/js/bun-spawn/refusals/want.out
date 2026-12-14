@@ -18,7 +18,7 @@ timeout RangeError ERR_OUT_OF_RANGE The value of "timeout" is out of range. It m
 bun install: 1 error: Arbace's Bun driver does not provide bun install (JS10.9: bun FILE, bun -e CODE, bun run FILE, bun test FILE)
 bun build main.ts: 1 error: Arbace's Bun driver does not provide bun build (JS10.9: bun FILE, bun -e CODE, bun run FILE, bun test FILE)
 bun x cowsay: 1 error: Arbace's Bun driver does not provide bun x (JS10.9: bun FILE, bun -e CODE, bun run FILE, bun test FILE)
-bun --hot main.ts: 1 error: Arbace's Bun driver does not provide bun's --hot (JS10.9: bun FILE, bun -e CODE, bun run FILE, bun test FILE)
+bun --watch none.ts: 1 error: Arbace's Bun driver does not provide bun's --watch (JS10.9: bun FILE, bun -e CODE, bun run FILE, bun test FILE)
 bun test --coverage a.test.ts: 1 error: Arbace's Bun driver does not provide bun test's --coverage (JS10.9: bun test [--only-failures] [--timeout MS] FILE...)
 bun run: 1 error: Arbace's Bun driver runs a file, no package.json script (JS10.9: bun run FILE)
 kill object TypeError ERR_INVALID_ARG_TYPE
