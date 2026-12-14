@@ -1,7 +1,8 @@
 // JS11.4 STALL (js/bun/http/bun-serve-static-stress-*.test.ts): toEqual and toStrictEqual compare ArrayBuffers, DataViews and typed
 // arrays by their bytes at once (the host's bytesEqual), as Bun compares their raw bytes: toStrictEqual for every type (+0 and -0,
 // two NaN payloads apart), toEqual too but for the float arrays (element by element by ==: +0 equals -0, a NaN equals none but in
-// the same memory). A 4 MiB comparison took 6 to 9 s element by element.
+// the same memory; Bun's src/jsc/bindings/bindings.cpp, looseFloatContentsEqual at line 713, used at 1736-1749, the memory itself at
+// 1727). A 4 MiB comparison took 6 to 9 s element by element.
 import { describe, expect, test } from "bun:test";
 
 const MiB4 = 4 * 1024 * 1024;

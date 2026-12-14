@@ -76,3 +76,18 @@ for (let i = 0; i < N; i++) fetch(at + "/").then(res => { step(res.body!.getRead
 for (let k = 0; k < 50 && done.length < N + 2; k++) { Bun.gc(true); await Bun.sleep(20); }
 console.log("waited for:", done.filter(x => x.includes("text")).sort().join(" | "), "| reads", done.filter(x => x === "reads abcdef").length);
 slow.stop(true);
+// a transfer that has ended keeps neither its request nor its signal while its Response waits unread; the signal still aborts the body
+{
+  const { heapStats } = require("bun:jsc");
+  const signals = () => heapStats().objectTypeCounts.AbortSignal ?? 0;
+  await settle();
+  const before = signals();
+  const unread: Response[] = [];
+  await (async () => { for (let i = 0; i < 20; i++) unread.push(await fetch(server.url + "short", { signal: new AbortController().signal })); })();
+  const late = new AbortController();
+  const one = await fetch(server.url + "short", { signal: late.signal });
+  await settle();
+  console.log("unread: signals kept", signals() - before <= 2, "| read", (await Promise.all(unread.map(r => r.text()))).filter(t => t === "short body").length);
+  late.abort();
+  console.log("aborted after its end:", await one.text().then(() => "read", e => e.name));
+}

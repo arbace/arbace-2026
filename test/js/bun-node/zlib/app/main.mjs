@@ -10,8 +10,7 @@ const df = zlib.deflateSync(text, { level: 9 });
 console.log(df[0], zlib.inflateSync(df).toString(), zlib.unzipSync(df).toString(), zlib.inflateRawSync(zlib.deflateRawSync(text)).toString());
 console.log(zlib.deflateSync(Buffer.alloc(10000)).length < 100, zlib.crc32("hello"), zlib.crc32("world", zlib.crc32("hello ")), zlib.crc32(""));
 console.log((await promisify(zlib.gzip)("promised")).length > 10, (await promisify(zlib.gunzip)(gz)).toString().length);
-zlib.deflate("callback", (err, buf) => zlib.inflate(buf, (err2, out) => console.log("callback:", err, err2, out.toString())));
-await new Promise((r) => setTimeout(r, 1));
+await new Promise((r) => zlib.deflate("callback", (err, buf) => zlib.inflate(buf, (err2, out) => r(console.log("callback:", err, err2, out.toString())))));
 for (const f of [() => zlib.inflateSync(Buffer.from("garbage")), () => zlib.gunzipSync(gz.subarray(0, 10)), () => zlib.inflateSync(df.subarray(0, df.length - 1)), () => zlib.brotliDecompressSync(Buffer.from([2, 0, 0, 0])), () => zlib.zstdDecompressSync(Buffer.from("garbage!")), () => zlib.deflateSync("x", { level: 12 })]) {
   try { f(); console.log("no error") } catch (e) { console.log(e.code, e.errno, e.message) }
 }

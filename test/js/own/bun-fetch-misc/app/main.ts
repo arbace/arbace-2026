@@ -148,3 +148,11 @@ for (;;) {
 }
 const childCode = await child.exited;
 console.log("child rest", JSON.stringify(rest), childCode);
+// a redirect's Location with its protocol left out ("://host/path") goes to that host, not to a path of this one (fetch-gzip.test.ts)
+{
+  const asked: string[] = [];
+  using there = Bun.serve({ port: 0, fetch: (req) => (asked.push("there " + new URL(req.url).pathname), new Response("there")) });
+  using here = Bun.serve({ port: 0, fetch: (req) => (asked.push("here " + new URL(req.url).pathname), Response.redirect(`://${there.url.host}/r`)) });
+  const r = await fetch(here.url, { signal: AbortSignal.timeout(5000) });
+  console.log("redirect ://", await r.text(), r.redirected, new URL(r.url).port === String(there.port), asked.join(", "));
+}

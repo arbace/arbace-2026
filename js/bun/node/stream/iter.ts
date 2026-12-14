@@ -3,7 +3,9 @@
 // object with the streamable protocols) an iterable of batches of Uint8Array, and the consumers bytes, text, arrayBuffer and
 // array with their Sync twins, with the options signal (the async ones'), limit and encoding. The pipelines, push and duplex,
 // the sharing and the bridges to the classic streams are not provided: each refuses by name when called. Loading it warns once
-// that it is experimental. Arbace's own, from Node's documentation and Bun's behaviour.
+// that it is experimental. The consumers' checks of their options and their collecting follow Node's lib/internal/streams/iter/
+// consumers.js (Copyright Joyent, Inc. and other Node contributors, MIT: LICENSE.md, "Node.js"); the rest is Arbace's own, from
+// Node's documentation and Bun's behaviour.
 import { argType, nodeError, outOfRange, validateInteger, validateObject } from "arbace:layer/internal/errors";
 import { validateAbortSignal } from "arbace:layer/internal/stream/operators";
 

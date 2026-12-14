@@ -1,6 +1,7 @@
 // node:stream's Duplex.from and compose (stream.md's "stream.Duplex.from(src)", "stream.compose(...streams)"; JS11.4 STREAM):
-// one Duplex over a readable part and a writable part that other streams own. Arbace's own, from Node's documentation and the
-// tests' statements.
+// one Duplex over a readable part and a writable part that other streams own. It follows Node's lib/internal/streams/duplexify.js
+// and compose.js (Copyright Joyent, Inc. and other Node
+// contributors, MIT: LICENSE.md, "Node.js").
 import { AbortError, argType, argValue, nextTick, nodeError } from "arbace:layer/internal/errors";
 
 export interface Kit {

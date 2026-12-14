@@ -1,7 +1,8 @@
 // JS11.4 last-T round 2: an expect() failure whose message cannot be allocated under the synthetic allocation limit
 // (bun:internal-for-testing's setSyntheticAllocationLimitForTesting) is thrown as Bun throws it, an Error with the fallback
 // message "The error message exceeds the maximum string length" (error-message-string-length-limit.test.ts); a message under the
-// limit, an AssertionError with its own text.
+// limit, an AssertionError with its own text: the label in the signature's place, Expected and Received after it (Bun at
+// a7733435cf40: src/runtime/test_runner/expect.rs:752-756; its test expect-label.test.ts:14).
 import { setSyntheticAllocationLimitForTesting } from "bun:internal-for-testing";
 import { expect } from "bun:test";
 const show = (label: string, f: () => void) => {

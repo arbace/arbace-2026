@@ -11,6 +11,7 @@ test("an async function that rejects late satisfies toThrow", () => {
   expect(async () => { await wait(20); throw new Error("late"); }).toThrow("late");
 });
 
+// the failure's text, with "Received value": Bun at a7733435cf40, src/runtime/test_runner/expect/toThrow.rs:426
 test("an async function that does not throw fails its own test", () => {
   expect(async () => { await wait(20); }).toThrow("never thrown");
 });
@@ -19,3 +20,13 @@ test("the next test is not blamed", async () => {
   await wait(60);
   expect(ended).toBe(2);
 });
+
+// of tests that run at once, the one that ends first does not wait for an assertion that another test awaits
+test.concurrent("awaits an assertion that takes long", async () => {
+  await wait(5);
+  await expect(async () => { await wait(600); throw new Error("slow"); }).toThrow("slow");
+  await expect(wait(600).then(() => { throw new Error("slow too"); })).rejects.toThrow("slow too");
+});
+test.concurrent("ends before it, within its own limit", async () => {
+  await wait(30);
+}, 300);

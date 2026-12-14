@@ -6,3 +6,5 @@ held, then cancelled: aborted 1
 short: short body
 short, dropped after its end: aborted 0
 waited for: sized text abcdef | text abcdef | reads 10
+unread: signals kept true | read 20
+aborted after its end: AbortError

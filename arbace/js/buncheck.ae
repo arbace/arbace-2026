@@ -18,7 +18,9 @@
             expectations-ignored: the file expectations.txt takes out, run, must fail; expectations-honoured: it must be
             planned out). WORK/rows.tsv, WORK/summary.edn; MODE record: RECORD written from a whole run that holds; check: held
             to RECORD (with only: the rows of the files run alone; a row one side has not, in a file a cap stopped now or in
-            the recorded run, not held: how far a capped file gets depends on the load).
+            the recorded run, not held: how far a capped file gets depends on the load). The files that do not load, were stopped
+            before their end or had an error outside a test hide tests no row tells of: WORK/hidden.tsv lists them (KIND PATH
+            SHOWN WRITTEN), and the check and the record say how many there are.
 
   No engine and no Bun: the verdicts are the tests' own expect calls; Bun's runner's rules (scripts/runner.node.ts at the pin)
   read for expectations.txt alone."
@@ -142,22 +144,106 @@
 ;; ---------------------------------------------------------------------------------------------------------------
 ;; the record
 
+(defn- written
+  "how many test and it calls the file at PATH (under test/) of TREE writes at a line's start: what its run shows at least when it
+  loads and goes to its end (an each or a loop makes more of one)"
+  [tree path]
+  (let [f (str tree "/test/" path)]
+    (if (exists? f)
+      (count (re-seq #"(?m)^[ \t]*(?:test|it)(?:\.[A-Za-z]+(?:\([^()\n]*\))?)*\(" (slurp-text f)))
+      0)))
+
+(defn hidden
+  "the files of BY-FILE (PATH to rows) whose tests a run does not show, [KIND PATH SHOWN WRITTEN]: :unloaded, only a (load) row that
+  is no pass and not expectations.txt's; :capped, loaded, then stopped by a cap or a crash (a status but 0 and 1, or its memory);
+  :broken-off, an error outside a test, after which a describe's later tests may not exist"
+  [by-file tree work]
+  (vec (for [[p rows] (sort-by first by-file)
+             :let [load-id (str p " > (load)")
+                   [_ load-res why] (first (filter #(= load-id (first %)) rows))
+                   tests (remove #(= load-id (first %)) rows)
+                   dir (str work "/runs/" (file-id p))
+                   kind (cond
+                          (and (= load-res :skip) (.startsWith ^String why "expectations.txt: ")) nil
+                          (and (not= load-res :pass) (empty? tests)) :unloaded
+                          (or (not (#{"0" "1"} (run-status dir)))
+                              (some #(.contains ^String % "fatal error: out of memory") (lines (str dir "/err")))) :capped
+                          (some #(.contains ^String (first %) " > (unhandled error between tests)") tests) :broken-off)]
+             :when kind]
+         [kind p (count tests) (written tree p)])))
+
+(defn- hidden-text
+  "HIDDEN in one line a kind: the files, the tests they write that the run did not show"
+  [hs]
+  (for [[k say] [[:unloaded "files do not load"] [:capped "files were stopped before their end"]
+                 [:broken-off "files had an error outside a test"]]
+        :let [fs (filter #(= k (first %)) hs)
+              n (reduce + (map (fn [[_ _ shown made]] (max 0 (- made shown))) fs))]]
+    (str (count fs) " " say
+         (cond (empty? fs) "" (pos? n) (str " (" n " tests at least not shown, by the calls written)") :else " (how many tests that hides is not known)"))))
+
+(def ^:private refusal-met
+  "what begins the reason of a row that failed because a bare toThrow(), a toThrow(Error) or a test.failing met the layer's refusal of
+  an API it does not provide (js/bun/test.ts's REFUSAL_MET): until 2026-12-14 such a matcher took it for the error it waits for"
+  "a refusal, not the error waited for: ")
+
+(defn refusal-text
+  "how many of ROWS that rule fails, and how many of those the record before (RECORD-PATH's, when there is one) had as passing"
+  [rows record-path]
+  (let [rs (filter #(and (= :fail (second %)) (.startsWith ^String (nth % 2) ^String refusal-met)) rows)
+        before (when (exists? record-path) (into {} (map (juxt first second)) (read-string (slurp-text record-path))))]
+    (str (count rs) " rows fail because a bare toThrow(), a toThrow(Error) or a test.failing met a refusal of the layer, not the "
+         "error it waits for"
+         (when before (str " (" (count (filter #(= :pass (before (first %))) rs)) " of them passed in the record before)")))))
+
+(defn past-limit?
+  "a row whose test passed, but past the limit Bun's accounting gives it (js/bun/test.ts's PAST_LIMIT): the tests of a file that run at
+  once are each charged by Bun the whole of what they all compute; the check has them share it (the driver's --limits shared), so that each
+  comes to its own verdict, and the runner reports one that Bun had ended before. Never a pass (JSS88 (a), `:speed-group`)"
+  [[_ result reason]]
+  (and (= :fail result) (.startsWith (str reason) "past Bun's limit: ")))
+
+(defn past-limits
+  "ROWS' past-limit? ones with their times as the reports of WORK's runs have them (the record masks times): [ID LIMIT TOOK SHARE], s"
+  [rows work]
+  (let [ids (set (map first (filter past-limit? rows)))
+        secs (fn [^String ms] (format "%.1f" (/ (Double/parseDouble ms) 1000.0)))]
+    (vec (sort (for [p (distinct (map (fn [^String id] (subs id 0 (.indexOf id " > "))) ids))
+                     [id _ raw :as row] (file-rows p (str work "/runs/" (file-id p)))
+                     :when (and (ids id) (past-limit? row))
+                     :let [[_ took limit share] (re-find #"passed in (\d+) ms of its (\d+) ms, (\d+) ms its own share" raw)]
+                     :when took]
+                 [id (secs limit) (secs took) (secs share)])))))
+
+(defn past-text
+  "PAST (past-limits) in words: their number, then one a line after SEP"
+  [past sep]
+  (str (count past) " rows passed, but past the limit Bun gives one test, with what the tests beside them computed (not counted as passes: "
+       "JSS88 (a), :speed-group)"
+       (apply str (for [[id limit took share] past]
+                    (str sep id ": " took " s of " limit " s, " share " s its own share")))))
+
 (defn- class-of [classes [id result reason]]
   (or (some (fn [c] (when (some #{id} (:ids c)) (:id c))) classes)
       ;; (JSS80 (a), the user 2026-12-12: a class's :programs, when it has them, restrict its :match to those rows, as bin/reap's
       ;; classify does; a listed row that fails for another reason is not the class's)
+      ;; (:files restricts a :match to the rows of those files)
       (some (fn [c] (when (and (or (nil? (:programs c)) (some #{id} (:programs c)))
+                               (or (nil? (:files c)) (some #(.startsWith ^String id (str % " > ")) (:files c)))
                                (some #(re-find (re-pattern %) (str reason)) (:match c)))
                       (:id c)))
             classes)))
 
-(defn- record-text [rows]
+(defn- record-text [rows hs refusals past]
   (str ";; Bun's own tests at eval (doc/js/SPEC.md §17.2's JS11.1, §17.3; queue 663): JSS71 (a)'s selection of oven-sh/bun's test/ at\n"
        ";; bun-v1.4.5 (test/js/corpora.edn's :bun), each file run by `bun test` on Arbace's Bun driver in its sandbox, each test judged by\n"
        ";; its own expect calls through Arbace's bun:test: [ID RESULT REASON], ID the path under test/ and the test's describe path and\n"
        ";; name (a repeated name numbered, #2), one (load) row a file; RESULT :pass, :fail, :skip or :todo (a skip or todo the file's own,\n"
        ";; Bun's: n/a). Every row not :pass in a class of test/js/divergences-bun.edn (:scope :check-bun). Written by\n"
        ";; `bin/jsi bun check --record` from a whole run that holds. Read with the Clojure reader.\n"
+       ";; Tests this run does not show: " (str/join "; " (hidden-text hs)) ".\n"
+       ";; " refusals ".\n"
+       ";; " (past-text past "\n;;   ") "\n"
        ";; (verdict own)\n"
        "[\n" (apply str (for [[i r s] rows] (str "[" (pr-str i) " " r " " (pr-str s) "]\n"))) "]\n"))
 
@@ -214,7 +300,11 @@
                  :by-class (into (sorted-map) (frequencies (remove nil? (vals cls))))
                  :unclassed (count unclassed)
                  :controls (count ctl) :controls-held (count (filter #(= "held" (second %)) ctl))}
+        hs (hidden by-file tree work)
+        refusals (refusal-text rows record-path)
+        past (past-limits rows work)
         ok (and (empty? unclassed) (empty? broken) (zero? dup))]
+    (spit-text (str work "/hidden.tsv") (apply str (for [[k p shown made] hs] (str (name k) "\t" p "\t" shown "\t" made "\n"))))
     (spit-text (str work "/rows.tsv") (apply str (for [[i r s] rows] (str i "\t" (name r) "\t" s "\t" (or (cls i) "") "\n"))))
     (spit-text (str work "/summary.edn") (with-out-str (prn summary)))
     (doseq [r (take 30 unclassed)] (println (str "jsi bun check: UNCLASSED " (pr-str r))))
@@ -222,9 +312,12 @@
     (when (pos? dup) (println (str "jsi bun check: " dup " repeated row IDs")))
     (doseq [[cid h why] ctl] (println (str "jsi bun check: control " h " " cid ": " why)))
     (println (str "jsi bun check: " (pr-str summary)))
+    (println (str "jsi bun check: tests a run does not show: " (str/join "; " (hidden-text hs)) " (" work "/hidden.tsv)"))
+    (println (str "jsi bun check: " refusals))
+    (println (str "jsi bun check: " (past-text past "\njsi bun check:   ")))
     (cond
       record (if (and ok (nil? only))
-               (do (spit-text record-path (record-text rows)) (println (str "jsi bun check: recorded " record-path)))
+               (do (spit-text record-path (record-text rows hs refusals past)) (println (str "jsi bun check: recorded " record-path)))
                (do (println "jsi bun check: not recorded: the check fails (or the run is not whole)") (System/exit 1)))
       (not ok) (System/exit 1)
       (not (exists? record-path)) (do (println (str "jsi bun check: no record " record-path " (--record writes it)")) (System/exit 1))
@@ -236,9 +329,12 @@
             got rows
             ;; a row is held to its result and its class; its REASON (a message with times, sizes, ports, random bytes) is
             ;; reported when it differs, not held; a row of an :unstable class (a result that changes from run to run under jsi,
-            ;; JS10.10's to settle) is held to its presence alone
+            ;; JS10.10's to settle) is held to its presence alone; a row past Bun's limit in the files whose class says so is as good as a
+            ;; pass to the comparison, and the other way round (which rows are past it depends on the host's load), not to the counts
             unstable (set (mapcat :ids (filter :unstable classes)))
-            held (fn [[i r s :as row]] (if (unstable i) [i] [i r (when (not= :pass r) (class-of classes row))]))
+            held (fn [[i r s :as row]] (cond (unstable i) [i]
+                                             (and (past-limit? row) (class-of classes row)) [i :pass nil]
+                                             :else [i r (when (not= :pass r) (class-of classes row))]))
             w (into {} (map (juxt first identity) want)) g (into {} (map (juxt first identity) got))
             ids (sort (distinct (concat (keys w) (keys g))))
             ;; a row one side has not, in a file a cap stopped (now: this run's wall, CPU or memory cap; or then: the record

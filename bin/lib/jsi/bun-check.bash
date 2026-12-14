@@ -89,7 +89,8 @@ BUNC_GOMEMLIMIT=2560MiB; export BUNC_GOMEMLIMIT
 # NAME=VALUE words, by default FORCE_COLOR=1, the variable of the environment Bun's runner gives a test file (scripts/
 # runner.node.ts's spawnBun, with spawnBunTest's GITHUB_ACTIONS) that its tests' expectations depend on (snapshot's error
 # snapshots: C2's finding, 2026-12-13); BUNC_ENV= none. The rest of that environment is not given: its feature flags would
-# take tests out of their own skips
+# take tests out of their own skips. The tests that run at once share the time they compute (--limits shared: each comes to its own
+# verdict, one past the limit Bun's accounting gives it reported so, buncheck.ae's past-limit?)
 bunc_one() {
   local o=$1 p=$2 st=0 c e envs=(); shift 2
   for e in ${BUNC_ENV-FORCE_COLOR=1}; do envs+=(--env "$e"); done
@@ -97,7 +98,7 @@ bunc_one() {
   c=$(awk -F'\t' -v p="$p" '!/^#/ && $1 == p { c = $2 } END { print (c ? c : 120) }' "${BUNC_CAPS:-/dev/null}")
   echo "$c" > "$o/cap"
   ( ulimit -v 4194304; cd "$o" && GOMAXPROCS=1 GOMEMLIMIT="$BUNC_GOMEMLIMIT" exec /usr/bin/time -f '%e %M' -o "$o/time" timeout -k 5 $((c + 10)) "$BUNC_EXE" test \
-      --mount "$BUN_TREE_AT=$BUNC_TREE:ro" --mount /tmp=:tmp --mount /home/bun=:tmp --cwd "$BUN_TREE_AT" --wall "$c" --cpu "$c" --child-wall 60 --child-cpu 60 "${envs[@]}" "$@" \
+      --mount "$BUN_TREE_AT=$BUNC_TREE:ro" --mount /tmp=:tmp --mount /home/bun=:tmp --cwd "$BUN_TREE_AT" --wall "$c" --cpu "$c" --child-wall 60 --child-cpu 60 --limits shared "${envs[@]}" "$@" \
       --report "$o/report" "test/$p" ) > "$o/out" 2> "$o/err" < /dev/null || st=$?
   echo "$st" > "$o/status"
   [ -f "$o/report" ] || : > "$o/report"

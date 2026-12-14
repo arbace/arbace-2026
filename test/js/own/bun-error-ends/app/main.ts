@@ -10,7 +10,10 @@ process.on("uncaughtException", take);
 setTimeout(() => { throw new Error("one a listener takes"); }, 1);
 await Bun.sleep(20);
 process.off("uncaughtException", take);
-setTimeout(() => console.log("a timer after the error"), 2000);
+setTimeout(() => { // a run that goes on says so, and ends
+  console.log("a timer after the error");
+  process.exit(1);
+}, 500);
 setTimeout(() => {
   setImmediate(() => console.log("an immediate after the error"));
   throw new Error("the run's last");

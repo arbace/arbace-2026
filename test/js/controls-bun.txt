@@ -324,6 +324,7 @@ _control/nodefs-double-close own/bun-nodefs replace app/main.ts code(()%20=>%20f
 # dir-ims-inverted, a directory route's If-Modified-Since test inverted (the 304 and the 200 change places).
 _control/fill-doubling-shifted own/bun-fetch-misc layer-replace node/buffer.ts copyWithin.call(this,%20offset%20+%20f,%20offset, copyWithin.call(this,%20offset%20+%20f,%20offset%20+%201,
 _control/dir-ims-inverted own/bun-fetch-misc layer-replace bun/io.ts mtime%20<=%20ims mtime%20>%20ims
+_control/redirect-colon-path own/bun-fetch-misc fault redirect-colon-path
 _check/fetch-misc-self own/bun-fetch-misc self
 # JS11.4 errstack: Bun's error printer's deliberate faults (the driver's --fault): caret-off-by-one, the source excerpt's caret
 # a column right; drop-appended, the errors a property holds (the cause) not printed. Both must fail.
@@ -599,6 +600,7 @@ _control/own-test-diff-too-slow own/bun-test-diff replace app/main.ts took%20<%2
 _check/own-test-diff-self own/bun-test-diff self
 _control/test-pending-assert-passes	replace-text	pendingasserts.test.ts	expect(async () => { await wait(20); }).toThrow("never thrown");	expect(async () => { await wait(20); throw new Error("never thrown"); }).toThrow("never thrown");	pendingasserts.test.ts > an async function that does not throw fails its own test
 _control/test-pending-assert-count	replace-text	pendingasserts.test.ts	expect(ended).toBe(2);	expect(ended).toBe(3);	pendingasserts.test.ts > the next test is not blamed
+_control/test-pending-assert-own-limit	replace-text	pendingasserts.test.ts	await wait(30);	await wait(400);	pendingasserts.test.ts > ends before it, within its own limit
 _check/test-pending-assert-self	self	pendingasserts.test.ts > an async function that does not throw fails its own test
 _control/own-test-synth-limit-ignored own/bun-test-synth replace app/main.ts setSyntheticAllocationLimitForTesting(1024%20*%201024); setSyntheticAllocationLimitForTesting(64%20*%201024%20*%201024);
 _check/own-test-synth-self own/bun-test-synth self
@@ -645,6 +647,7 @@ _check/signal-dependents-self own/bun-signal-dependents self
 # not held while a read waits for its next chunk, so that pending reads are collected and never answered: each must fail
 _control/fetch-abandoned-kept own/bun-fetch-abandoned fault fetch-abandoned-kept
 _control/fetch-read-unheld own/bun-fetch-abandoned fault fetch-read-unheld
+_control/fetch-signal-held own/bun-fetch-abandoned fault fetch-signal-held
 _check/fetch-abandoned-self own/bun-fetch-abandoned self
 # JS11.4 STALL (own/bun-missing-paths): missing-paths-link-out-kept, the link out of the mounts made to stay inside (".." for
 # "../.."), so what lies past it is the mount's: must fail; missing-paths-no-parents, the directories not made, so the write
@@ -1028,6 +1031,7 @@ _check/fetch-proxy-rules-self own/bun-fetch-proxy-rules self
 # timers and the server going on after an error nothing handled; a label not shown; a call's arguments compared without their count; a
 # date and a weekday both asked of a cron expression that restricts both; a version 4 in a version 5 UUID.
 _control/loop-still-clock own/bun-loop-clock fault immediates-still-clock
+_control/timer-stale-start own/bun-loop-clock fault timer-stale-start
 _control/fake-zero-delay own/bun-fake-clock fault fake-zero-delay
 _control/error-run-on own/bun-error-ends fault run-after-error
 _control/expect-label-dropped own/bun-jest-expect layer-replace test.ts return%20label%20===%20""%20? return%20label%20!==%20null%20?
@@ -1159,3 +1163,25 @@ _control/chunks-fetch-kept own/bun-fetch-backpressure fault fetch-abandoned-kept
 _control/chunks-fetch-signal own/bun-fetch-backpressure fault fetch-signal-held
 _control/chunks-zstd-held own/bun-fetch-backpressure statement want.out flushed%20bytes:%20300000 flushed%20bytes:%20262144
 _check/chunks-fetch-self own/bun-fetch-backpressure self
+# JS11.4, the clock in real time (own/bun-clocks): clock-waits-only, the loop's waits alone counted on the program's clock, what it
+# computes between them dropped and nanoseconds' waits counted twice; date-each-answer, the Date of a response made for each.
+_control/clock-waits-only own/bun-clocks fault clock-waits-only
+_control/date-each-answer own/bun-clocks fault date-each-answer
+_check/clocks-self own/bun-clocks self
+# JS11.4: an expect() kept from a test file that ended (own/bun-kept-expect): its file not asked for, its snapshot taken for the next file's.
+_control/kept-expect-any-file own/bun-kept-expect layer-replace test.ts self.#madeIn%20!==%20file false
+_check/kept-expect-self own/bun-kept-expect self
+# JS11.4: a refusal of the layer taken for the error a test waits for (own/bun-refusal-no-pass), as it was.
+_control/refusal-passes own/bun-refusal-no-pass layer-replace test.ts return%20isError(e)%20&&%20e.code return%20false%20&&%20e.code
+_check/refusal-self own/bun-refusal-no-pass self
+# JS11.4: Bun.gc's collection shared by the calls of a turn (own/bun-gc-shared): one a call again (the 5000 calls take minutes: the loop gives
+# up after 4 s), and the wanted one never done (no look, no registry sees it).
+_control/gc-each-call own/bun-gc-shared fault gc-each-call
+_control/gc-unseen own/bun-gc-shared fault gc-unseen
+_check/gc-shared-self own/bun-gc-shared self
+# JS11.4: a test's limit among others: as Bun counts it (own/bun-limit-group), the same group under a limit nobody passes; and shared
+# (bun-apps/tests's limitshare.test.ts), a test under a limit that Bun's accounting does not pass either is a pass, not one past it.
+_control/limit-group-wide own/bun-limit-group replace app/group.test.ts compute(150),%20600) compute(150),%2060000)
+_check/limit-group-self own/bun-limit-group self
+_control/test-limit-shared-wide	replace-text	limitshare.test.ts	compute(150), 600)	compute(150), 60000)	limitshare.test.ts > at once > computes 3
+_check/test-limit-shared-self	self	limitshare.test.ts > at once > computes 3

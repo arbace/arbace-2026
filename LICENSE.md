@@ -1389,6 +1389,11 @@ Further files of MLIR's crop, each from the same pin and under the same license,
   - `js/bun/node/stream.ts`: Stream.pipe, Readable, Writable, Duplex, Transform, from, finished and pipeline after
     `lib/internal/streams/` (`legacy.js`, `readable.js`, `writable.js`, `duplex.js`, `transform.js`, `from.js`, `end-of-stream.js`,
     `pipeline.js`, `destroy.js`), the adapters to and from WHATWG streams after `lib/internal/webstreams/adapters.js`;
+  - `js/bun/internal/stream/operators.ts` after `lib/internal/streams/operators.js`; `js/bun/internal/stream/duplexify.ts`: Duplex.from
+    and compose after `duplexify.js` and `compose.js` there; `js/bun/internal/stream/duplexpair.ts` after its `duplexpair.js`;
+    `js/bun/node/stream/iter.ts`: the consumers' option checks and collecting after its `iter/consumers.js`;
+  - `js/bun/internal/fixed_queue.ts` after `lib/internal/fixed_queue.js`; `js/bun/internal/validators.ts`: validateObject after
+    `lib/internal/validators.js`;
   - `js/bun/node/events.ts`: the emitter and `on` after `lib/events.js`, addAbortListener after
     `lib/internal/events/abort_listener.js`;
   - `js/bun/node/assert.ts`: throws, rejects, ifError and match's checks after `lib/assert.js`;
