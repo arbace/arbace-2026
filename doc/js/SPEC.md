@@ -5370,12 +5370,21 @@ names a coding Bun does not know, or any after `chunked` (`UnsupportedTransferEn
 730 tests in half a minute: 708 pass; of the 22 others ten chains of 50,000 streams are correct in 6 to 10 s each (`:speed`),
 and the rest need bun:ffi, node:vm's timeout, JavaScriptCore's heap counts or /proc/self/mem. Own case bun-streams-str, with a
 fault for each rule. Found beside it, by fetch.stream.test.ts and serve-pending-promise-abort-leak.test.ts under load: a request's
-idle time is read on a clock of its server's that stands still while the program's loop gives no turn (`loopClock`, http/idle.ae:
-a turn asked each 100 ms, and at once after a late one), since a stream behind a busy loop was cut at 10 s; a compressed response
+idle time is read on a clock of its server's that counts one stall of the program's loop for 4 s at most (`loopClock`, http/idle.ae:
+a turn asked each 100 ms, and at once after a late one), since a stream behind a held loop was cut at 10 s; a compressed response
 is whole only at its framing's end, not at its decoder's; node:net calls back every write that a destroyed connection had not
 taken, before `close`; a fetched Response of no stated length is printed with the bytes that came so far; the development error
 page's renderer is a module of its own between the page's first two lines and the call (serve.test.ts). Own cases
 bun-serve-busy-loop and bun-net-write-cb.
+
+**As built: a stall counts as one sweep** (JS11.4, 2026-12-14). Bun looks at its sockets' timeouts once in 4 s of the world's time,
+between two turns of its loop (usockets' sweep), so a stall of any length costs a connection one look. Until that day `loopClock` left
+out every turn of over 100 ms whole: beside tests that computed more than 2 s in short turns, serve.test.ts's "should allow use of custom
+timeout" got the body that its idleTimeout of 8 s has to cut before a sleep of 10 s ends. Now a stall counts for its length, up to
+those 4 s. Nothing is closed while JavaScript runs: the server asks the loop for a turn first, and for one more when that came late,
+so that a piece whose timer fell due in the stall still goes out. The idle time itself stays exact, where Bun's is a multiple of its
+sweep. Own case bun-serve-busy-loop, its controls the faults idle-counts-stalls (a stall counts whole) and idle-leaves-stalls (the rule
+before).
 
 **As built: nested children** (JS11.4, 2026-12-14). Each child of Bun.spawn is the driver again, with CPU and wall caps of its own;
 the tree had none. test/js/bun-spawn/refusals, which tried `bun --hot main.ts` on itself as a refused command, started itself
