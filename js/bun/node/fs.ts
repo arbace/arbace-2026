@@ -1346,17 +1346,32 @@ function invalidState(what: string): any {
   return nodeError(Error, "ERR_INVALID_STATE", "Invalid state: " + what);
 }
 
+// A FileHandle collected without close(): its descriptor is closed, and the program told by an uncaught ERR_INVALID_STATE, as
+// Node ends DEP0137. Each error is thrown by a tick of its own: one that nothing catches must not keep the others' descriptors open.
+const droppedHandles = new FinalizationRegistry((held: { fd: number; path: any }) => {
+  try {
+    closeSync(held.fd);
+  } catch {}
+  const name = held.path === undefined ? "" : " (" + String(held.path) + ")";
+  const e = nodeError(Error, "ERR_INVALID_STATE", "A FileHandle object was closed during garbage collection. This used to be allowed with a deprecation warning but is now considered an error. Please close FileHandle objects explicitly. File descriptor: " + held.fd + name);
+  g.process.nextTick(() => {
+    throw e;
+  });
+});
+
 export class FileHandle extends EventEmitter {
   fd: number;
   #closing: Promise<void> | null = null;
-  constructor(fd: number) {
+  constructor(fd: number, path?: any) {
     super();
     this.fd = fd;
+    if (fd >= 0) droppedHandles.register(this, { fd, path: typeof path === "string" ? path : undefined }, this);
   }
   close(): Promise<void> {
     if (this.#closing) return this.#closing;
     const fd = this.fd;
     this.fd = -1;
+    droppedHandles.unregister(this);
     this.#closing = Promise.resolve().then(() => {
       if (fd >= 0) closeSync(fd);
       this.emit("close");
@@ -1371,7 +1386,12 @@ export class FileHandle extends EventEmitter {
   }
   async writeFile(data: any, options?: any): Promise<void> {
     const o = optionsOf(options, { encoding: "utf8" });
-    if (isIterable(data)) return writeIterable(this.fd, data, o);
+    if (isIterable(data)) {
+      await writeIterable(this.fd, data, o);
+      // the handle is used to the end: collected before, its descriptor would be closed under the writes
+      void this.fd;
+      return;
+    }
     writeAll(this.fd, bytesOf(data, o.encoding));
   }
   async appendFile(data: any, options?: any): Promise<void> {
@@ -1743,7 +1763,7 @@ export const promises: any = {
   mkdtemp: promiseForm(mkdtempSync),
   opendir: promiseForm(opendirSync),
   statfs: promiseForm(statfsSync),
-  open: async (p: any, flags?: any, mode?: any) => new FileHandle(openSync(p, flags, mode)),
+  open: async (p: any, flags?: any, mode?: any) => new FileHandle(openSync(p, flags, mode), p),
   watch: refused("fs.promises.watch"),
   constants,
   FileHandle,

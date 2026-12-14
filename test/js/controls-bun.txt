@@ -961,3 +961,10 @@ _control/sqlite-attach-outside own/bun-sqlite-paths statement want.out /etc/host
 _control/sqlite-host-path own/bun-sqlite-paths statement want.out rel=/tmp/a/rel.db rel=/mnt/a/rel.db
 _control/sqlite-vacuum-outside own/bun-sqlite-paths statement want.out outside:%20SQLITE_CANTOPEN outside:%20OK
 _check/sqlite-paths-self own/bun-sqlite-paths self
+# JS11.4 (own/bun-filehandle-dropped: a FileHandle collected without close()): filehandle-silent, the statement that nothing tells the
+# program; filehandle-leaked, that the descriptors stay open; filehandle-closed-under-write, that a writeFile under way loses its
+# descriptor: each must fail.
+_control/filehandle-silent own/bun-filehandle-dropped statement want.out closed:%200 closed:%205
+_control/filehandle-leaked own/bun-filehandle-dropped statement want.out /tmp/dropped4%20|%20descriptors%20left:%200 /tmp/dropped4%20|%20descriptors%20left:%205
+_control/filehandle-closed-under-write own/bun-filehandle-dropped statement want.out part4%20part5%20 part4%20
+_check/filehandle-dropped-self own/bun-filehandle-dropped self

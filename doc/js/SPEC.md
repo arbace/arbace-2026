@@ -5384,3 +5384,10 @@ go/arbace/js/bun/sqlite/vfs.ae replaces the calls of its unix VFS that take a pa
 mkdir, rmdir, getcwd) through `sqlite3_vfs.xSetSystemCall`, SQLite's own seam: each path goes through the mounts (HostFile, the
 owner's bits), outside them ENOENT, in a read-only one EROFS, journals, WAL and shared memory included. The C program and its
 runtime (arbace/clib, crt) are as they were. A thousand commits take as long as before. Own case bun-sqlite-paths.
+
+**As built: a FileHandle nobody closed** (JS11.4, 2026-12-14). A FileHandle of node:fs/promises collected without close() has its
+descriptor closed, and the program is told by an uncaught `ERR_INVALID_STATE` naming the descriptor and the path, as Node's (its
+DEP0137) and Bun's: a FinalizationRegistry in js/bun/node/fs.ts, close() taking the handle out of it. A handle the program dropped
+but that a stream, a writer, pull's iterable or a writeFile under way still uses stays open. The row of fs.test.ts that checks it
+stood in the class `:sandbox` for its use of /proc/self/fd; since JSS99 (a) gave that view, the class hid a gap of the layer. The
+class's other rows that only listed /proc/self/fd pass and are out of it. Own case bun-filehandle-dropped.
