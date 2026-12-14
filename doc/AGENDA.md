@@ -11,7 +11,7 @@ the JavaScript crop at 100%, every other crop staying at 100. **Stop before GG3*
 tag, upload or release on GitHub is asked first. GG1 and GG2 are built and on main.
 
 - **This commit is the milestone's head:** JS11.4 finished (Bun's own tests, doc/js/JS-SURVEY.md §20), its whole selection recorded at
-  `38733c65b` (28,401 rows a level, none open; AOT with eval's verdict in every row), `bin/reap` 72 of 72 cells checked, `bin/crops-score`
+  `38733c65b` (28,401 rows a level, none open; AOT as eval but for 18 rows at a time or memory limit, all in their classes), `bin/reap` 72 of 72 cells checked, `bin/crops-score`
   18 crops at 100/100/100. The essential gate's last steps (the second of the two gates the user approved) passed at that commit.
 - **The tags** (the user, 2026-12-13): `arbace-2026-final` on this repository's last main commit, at GG3; `arbace-reaps-18-crops-v1` on
   the fresh repository's proved commit, after GG5's clean run cloned from GitHub, in place of `arbace-great-great-v1`.

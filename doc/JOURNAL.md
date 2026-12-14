@@ -2172,3 +2172,15 @@ the final record.
 - **The gate** (the last steps of the second of the two the user approved, at `38733c65b`): passed in 29m24s. 31 steps run, 13 with a pass at
   their key, 26 other crops' subsets deferred by the crops tier's rule (nothing of theirs changed); the clean run at the fresh repository's
   commit runs everything.
+
+## 2026-12-14 (evening): two corrections to the final record's figures
+
+Found while checking the evaluation brief against the records; no record, class or verdict changes.
+- The interpreted counts of the entry above add up to 28,386 of the 28,401 rows: the other 15 are the (load) rows of the files that never
+  load (10 want an npm package, 3 node:quic, 1 Intl, 1 is JSX), each in its class. So 5,611 tests
+  and 15 loads fail interpreted, 5,609 and 15 compiled.
+- "Every row has the interpreter's verdict" is the judge's rule, which lets a budget class differ. Read row by row
+  (`test/js/check-bun.edn` against `check-bun-aot.edn`), 18 rows differ: 10 pass only compiled, 8 only interpreted. 16 are Bun's time limit
+  with the tests beside them (`:speed-group`); one is the limit itself (serve.test.ts, "should be able to stop in the middle of a file
+  response": 5.4 to 5.8 s interpreted and 5.7 to 6.2 s compiled of 5, `:speed-edge`, not a hang); one is the 225 MB bound
+  (`:resident-edge`, JSS107 (a)).
