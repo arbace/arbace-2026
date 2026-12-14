@@ -5388,6 +5388,19 @@ so that a piece whose timer fell due in the stall still goes out. The idle time 
 sweep. Own case bun-serve-busy-loop, its controls the faults idle-counts-stalls (a stall counts whole) and idle-leaves-stalls (the rule
 before).
 
+**As built: the errors of a file that does not load** (JS11.4, 2026-12-14; build-error.test.ts). A file that imports by a statement,
+exports nothing, awaits nothing at its top level and uses the free name `module` or `exports` is CommonJS to Bun's parser whatever its
+extension, and an import statement cannot stand there. It ran as a module until then ("module is not defined"); now import() and
+require() of it fail with the BuildMessage "Cannot use import statement with CommonJS-only features" at the import's specifier, its notes
+`Try require("./dep.js") instead` and which name was used. The names are asked of the lowered unit, so a name the file declares, a
+property or a string does not count, and TypeScript's imports of types alone are gone before. (Bun's two other reasons, a top-level
+`return` and `with`, are syntax errors of the module here.) An identifier whose escape gives a character that cannot stand there is named
+whole: `Invalid identifier: "0foo"`. Names declared twice are all reported, as Bun's parser goes on after one: an AggregateError
+"N errors building "PATH"" of their BuildMessages, 256 at most; one alone is thrown as itself, and so is the first when the text has
+another error too. The parser's own parse is unchanged: the loader asks for the list by a second one (`Options.Redeclared`), only after
+such a failure. An AggregateError's messages are printed with a blank line between. Own case bun-build-errors, its controls the faults
+mixed-module-runs and redeclared-first-only.
+
 **As built: nested children** (JS11.4, 2026-12-14). Each child of Bun.spawn is the driver again, with CPU and wall caps of its own;
 the tree had none. test/js/bun-spawn/refusals, which tried `bun --hot main.ts` on itself as a refused command, started itself
 without end once `--hot` was provided: over 600 processes and 59 GiB in two minutes. A driver now knows its depth
