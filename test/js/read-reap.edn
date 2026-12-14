@@ -5,6 +5,7 @@
 ;; on a difference. Read with the Clojure reader.
 [
 ["arbace-own" {:stated 5, :met 5, :by {}}]
+["bun" {:stated 2344, :met 2344, :by {}}]
 ["quickjs" {:stated 20, :met 20, :by {}}]
 ["test262" {:stated 99027, :met 99027, :by {}}]
 ["typescript" {:stated 14410, :met 14410, :by {}}]

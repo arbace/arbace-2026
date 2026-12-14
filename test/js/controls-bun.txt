@@ -1044,6 +1044,21 @@ _check/loop-clock-self own/bun-loop-clock self
 # JS11.4 (2026-12-14): a module the program drops is kept by its loader, as the engine's table kept every one: must fail.
 _control/dropped-module-kept own/bun-module-dropped fault dropped-module-kept
 _check/module-dropped-self own/bun-module-dropped self
+# JS11.4, what a late row of Bun's may not hide: a round of immediates without a look at the sockets (own/bun-immediates-net, the fault
+# immediates-without-io), a fetch over TLS that its signal does not end (own/bun-tls-timeout without the signal): each must fail.
+_control/immediates-net own/bun-immediates-net fault immediates-without-io
+_check/immediates-net-self own/bun-immediates-net self
+_control/tls-timeout-unheard own/bun-tls-timeout replace app/main.ts signal:%20AbortSignal.timeout(ms) signal:%20undefined
+_check/tls-timeout-self own/bun-tls-timeout self
+# JS11.4, the errors of a file that does not load (own/bun-build-errors): an import beside module.exports run as a module
+# (mixed-module-runs), a name declared twice reported alone (redeclared-first-only): each must fail.
+_control/build-errors-mixed own/bun-build-errors fault mixed-module-runs
+_control/build-errors-first own/bun-build-errors fault redeclared-first-only
+_check/build-errors-self own/bun-build-errors self
+# JS11.4, `require.main === module` in an ES module (own/bun-require-main): the comparison kept as it is written (require-main-kept),
+# the entry, which imports beside it, is refused: it must fail.
+_control/require-main-kept own/bun-require-main fault require-main-kept
+_check/require-main-self own/bun-require-main self
 _check/fake-clock-self own/bun-fake-clock self
 _check/jest-expect-self own/bun-jest-expect self
 _check/jest-mock-self own/bun-jest-mock self

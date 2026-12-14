@@ -5291,9 +5291,11 @@ its bytes, a proxied body is chunked unless a short one came whole, a HEAD's str
 upload is no error of the program's. An HTML import is taken as an object that names its file; as a route it is refused
 (parked). node:http's server has `reload()`, `Readable.toWeb` fails where its Readable does, `end()` on a reset connection is no
 error, and ports under 1024 are EACCES. The loop's own posts never wait for room in its queue, a socket reads at most four
-pieces ahead of the program, and rounds of immediates give the sockets a moment (64 rounds after an event, then once a
-millisecond). `JSON.parse` states its first-value faults in JavaScriptCore's words (jsonerr.ae). Own case bun-serve-qb2, with 13
-faults and its changed-sample and statement controls.
+pieces ahead of the program, and rounds of immediates give the sockets a moment (64 rounds after an event, then once every 4 ms of
+the program's; half a millisecond since 2026-12-14: 20 µs could be over on one processor before Go's poller had run, and a byte then
+waited hundreds of turns; own case bun-immediates-net, 400 round trips beside a loop of immediates, none over 30 turns, its control the
+fault immediates-without-io). `JSON.parse` states its first-value faults in JavaScriptCore's words (jsonerr.ae). Own case bun-serve-qb2,
+with 13 faults and its changed-sample and statement controls.
 
 **As built: JS11.4 QE** (queue 663, 2026-12-13; js114-flakyqe-1213 at 02384b8b5, the VM's slice, from js5-1211's 95d4a5696,
 merged at c786472a3). A child's standard streams may be open files. Bun.spawn's and spawnSync's `stdin`, `stdout` and `stderr`
@@ -5385,6 +5387,27 @@ those 4 s. Nothing is closed while JavaScript runs: the server asks the loop for
 so that a piece whose timer fell due in the stall still goes out. The idle time itself stays exact, where Bun's is a multiple of its
 sweep. Own case bun-serve-busy-loop, its controls the faults idle-counts-stalls (a stall counts whole) and idle-leaves-stalls (the rule
 before).
+
+**As built: the errors of a file that does not load** (JS11.4, 2026-12-14; build-error.test.ts). A file that imports by a statement,
+exports nothing, awaits nothing at its top level and uses the free name `module` or `exports` is CommonJS to Bun's parser whatever its
+extension, and an import statement cannot stand there. It ran as a module until then ("module is not defined"); now import() and
+require() of it fail with the BuildMessage "Cannot use import statement with CommonJS-only features" at the import's specifier, its notes
+`Try require("./dep.js") instead` and which name was used. The names are asked of the lowered unit, so a name the file declares, a
+property or a string does not count, and TypeScript's imports of types alone are gone before. (Bun's two other reasons, a top-level
+`return` and `with`, are syntax errors of the module here.) An identifier whose escape gives a character that cannot stand there is named
+whole: `Invalid identifier: "0foo"`. Names declared twice are all reported, as Bun's parser goes on after one: an AggregateError
+"N errors building "PATH"" of their BuildMessages, 256 at most; one alone is thrown as itself, and so is the first when the text has
+another error too. The parser's own parse is unchanged: the loader asks for the list by a second one (`Options.Redeclared`), only after
+such a failure. An AggregateError's messages are printed with a blank line between. Own case bun-build-errors, its controls the faults
+mixed-module-runs and redeclared-first-only.
+
+**As built: require.main === module in an ES module** (JS11.4, 2026-12-14). Bun's parser makes the comparison (`==`, `===`, `!=`, `!==`,
+either side first) import.meta.main or its negation, and the call `module.require(x)` `require(x)`; `module` is then not used there, and a
+file that imports beside it stays a module (it failed with "module is not defined" until then). `mainIdioms` (load.go) does both on the
+tree before it is lowered, for import.meta.main and import.meta.require, where both names are the module's own: the program lowered as it
+is written says which uses no scope declares. The host's load and the AOT level's `AOTLower` both call it, so a unit has one key and one
+shape at both levels. A CommonJS file keeps the comparison: it has both values. Own cases bun-require-main (its control the fault
+require-main-kept) and bun-require-main-cjs: the two programs of Bun's run-importmetamain.ts first.
 
 **As built: nested children** (JS11.4, 2026-12-14). Each child of Bun.spawn is the driver again, with CPU and wall caps of its own;
 the tree had none. test/js/bun-spawn/refusals, which tried `bun --hot main.ts` on itself as a refused command, started itself
@@ -5491,8 +5514,12 @@ files it lists alone (those two, and later that day fetch-backpressure.test.ts, 
 file it is an unfinished row. The comparison with the record takes a pass and this verdict of such a row as the same; the record's header
 lists the rows with both times. Its suite case is bun-apps/tests/limitshare.test.ts (a test that waits too long stays a timeout), its
 control the same group under a limit nobody passes. A test that runs alone and takes about as long as its limit ends on either side of it
-from run to run: the four such rows are in the budget class `:speed-edge`, where the comparison takes a pass and the end by the limit
+from run to run: the six such rows are in the budget class `:speed-edge`, where the comparison takes a pass and the end by the limit
 as the same, at both levels (`either?`, arbace/js/buncheck.ae), and nothing else, so that a leak such a test finds is still a failure.
+Two classes do the same for a time the test itself measures, each for its own words alone: `:speed-start` (setImmediate.test.js's child,
+500 ms to start and exit) and `:speed-handshakes` (fetch-tls-abortsignal-timeout.test.ts's timeout(0) and timeout(1), 50 ms beside six
+TLS handshakes). A real defect would fail there with the same words, so own cases hold what these tests are about: bun-immediates-net ends
+on an immediate, and bun-tls-timeout hears both aborts under a wide limit.
 
 **As built: a timer starts when it is set** (JS11.4, 2026-12-14). A timer's due time was counted from the loop's last look at the clock,
 so what the program had computed since was taken from its delay: a fetch's limit of 150 ms set after 600 ms of loading was over at

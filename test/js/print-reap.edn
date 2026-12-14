@@ -5,6 +5,7 @@
 ;; on a difference. Read with the Clojure reader.
 [
 ["roundtrip/arbace-own" {:stated 3, :met 3, :by {}}]
+["roundtrip/bun" {:stated 2344, :met 2344, :by {}}]
 ["roundtrip/quickjs" {:stated 20, :met 20, :by {}}]
 ["roundtrip/test262" {:stated 90536, :met 90536, :by {}}]
 ["roundtrip/typescript" {:stated 13724, :met 13724, :by {}}]

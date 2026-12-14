@@ -53,12 +53,13 @@
 
 (defn- id-norm
   "a test's name as its row's ID has it: an ephemeral loopback port masked (five digits, the run's own: fetch.test.ts names its
-  servers' URLs), a port the file itself names (:80, :3000) kept; the six random characters mkdtemp puts after a prefix's dash
-  masked (jest-extended.test.js names a file in its own temporary directory)"
+  servers' URLs), a port the file itself names (:80, :3000) kept; the six random characters mkdtemp puts after a prefix's dash,
+  or after the harness's bun.test., masked (jest-extended.test.js and serve-listen.test.ts name a file in their own temporary
+  directory)"
   ^String [^String s]
   (-> s
       (str/replace #"(127\.0\.0\.1|localhost|\[::1\]|0\.0\.0\.0):[1-6]\d{4}\b" "$1:PORT")
-      (str/replace #"(/tmp/[^/\s\"']*-)[A-Za-z0-9]{6}(?=[/\s\"']|$)" "$1XXXXXX")))
+      (str/replace #"(/tmp/(?:[^/\s\"']*-|bun\.test\.))[A-Za-z0-9]{6}(?=[/\s\"']|$)" "$1XXXXXX")))
 
 (defn- cap ^String [^String s] (if (> (count s) 240) (str (subs s 0 240) "...") s))
 
