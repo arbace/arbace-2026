@@ -536,20 +536,20 @@
     :classes []}
    {:name "bin/repr-js check typescript (TypeScript's compiler and conformance cases by unit, judged by their error baselines' verdict, JSS41 (a): read and round tripped, or rejected with a parse code), as bin/repr-js reap-rows gives it" :pass 14410 :not 71
     :classes [[:accept-grammar 49] [:accept-regex 14] [:jsdoc-type 2] [:manual 6]]}]}
- {:cell [:js :eval] :checked true :pass 114552 :design 0 :deferred 5 :na 6257 :budget 201 :pending 0
+ {:cell [:js :eval] :checked true :pass 114556 :design 0 :deferred 0 :na 6258 :budget 201 :pending 0
   :sources
   [{:name "bin/jsi check (test262's tests at eval in their goals, judged by their own metadata and harness asserts; QuickJS's tests by their own asserts; jsi's run cases; a later milestone's file planned and not run)" :pass 92587 :not 27
     :classes [[:caller-extension 23] [:quickjs-error-stack 1] [:quickjs-lastindex-trail 1] [:quickjs-line-column 1] [:quickjs-refcount 1]]}
    {:name "jsi selfcheck (rt's values, conversions, object protocol and realm, each case judged by its own EXPECTED, written from ECMA-262)" :pass 11698 :not 0
     :classes []}
-   {:name "bin/jsi bun check (JS11.1: Bun's own tests selected at eval, test/js/corpora.edn's :bun, each file run on Arbace's Bun driver and judged by bun:test's own verdicts)" :pass 21965 :not 6436
-    :classes [[:alloc-2gib 16] [:array-bound 1] [:bun-bug 14] [:bun-internal 1] [:bun-own 806] [:failing-passes 36] [:http2-refused 341] [:import-defer 14] [:intl402 101] [:jsc-internal 84] [:million 1] [:network 4] [:npm 17] [:parked 4588] [:parked-bundler 42] [:parked-listed 87] [:pending-js11.4 5] [:sandbox 65] [:spawns 30] [:speed 46] [:speed-edge 4] [:speed-group 125] [:unstable 8]]}]}
- {:cell [:js :aot] :checked true :pass 114554 :design 0 :deferred 5 :na 6257 :budget 199 :pending 0
+   {:name "bin/jsi bun check (JS11.1: Bun's own tests selected at eval, test/js/corpora.edn's :bun, each file run on Arbace's Bun driver and judged by bun:test's own verdicts)" :pass 21969 :not 6432
+    :classes [[:alloc-2gib 16] [:array-bound 1] [:bun-bug 14] [:bun-internal 1] [:bun-own 806] [:failing-passes 36] [:http2-refused 341] [:import-defer 14] [:intl402 101] [:jsc-internal 84] [:million 1] [:network 4] [:npm 17] [:parked 4588] [:parked-bundler 42] [:parked-listed 88] [:sandbox 65] [:spawns 30] [:speed 46] [:speed-edge 4] [:speed-group 125] [:unstable 8]]}]}
+ {:cell [:js :aot] :checked true :pass 114558 :design 0 :deferred 0 :na 6258 :budget 199 :pending 0
   :sources
   [{:name "bin/jsi check --aot (JS9: test262 at AOT, js2g's Go built by TamaGo's go, the same verdicts as eval case for case)" :pass 92587 :not 27
     :classes [[:caller-extension 23] [:quickjs-error-stack 1] [:quickjs-lastindex-trail 1] [:quickjs-line-column 1] [:quickjs-refcount 1]]}
-   {:name "bin/jsi bun check --aot (JS11.2: the same selection at AOT, the units each file loads built by js2g into the Bun driver's own programs, each row against eval's verdict)" :pass 21967 :not 6434
-    :classes [[:alloc-2gib 16] [:aot-load 2] [:array-bound 1] [:bun-bug 14] [:bun-internal 1] [:bun-own 806] [:failing-passes 36] [:http2-refused 341] [:import-defer 14] [:intl402 101] [:jsc-internal 84] [:million 1] [:network 4] [:npm 17] [:parked 4588] [:parked-bundler 42] [:parked-listed 87] [:pending-js11.4 5] [:resident-edge 1] [:sandbox 65] [:spawns 30] [:speed 44] [:speed-edge 4] [:speed-group 122] [:unstable 8]]}]}
+   {:name "bin/jsi bun check --aot (JS11.2: the same selection at AOT, the units each file loads built by js2g into the Bun driver's own programs, each row against eval's verdict)" :pass 21971 :not 6430
+    :classes [[:alloc-2gib 16] [:aot-load 2] [:array-bound 1] [:bun-bug 14] [:bun-internal 1] [:bun-own 806] [:failing-passes 36] [:http2-refused 341] [:import-defer 14] [:intl402 101] [:jsc-internal 84] [:million 1] [:network 4] [:npm 17] [:parked 4588] [:parked-bundler 42] [:parked-listed 88] [:resident-edge 1] [:sandbox 65] [:spawns 30] [:speed 44] [:speed-edge 4] [:speed-group 122] [:unstable 8]]}]}
  {:cell [:js :print] :checked true :pass 119117 :design 0 :deferred 0 :na 137 :budget 0 :pending 0
   :sources
   [{:name "bin/repr-js check's print side (every case read, test262's, QuickJS's, Arbace's own and TypeScript's, printed :full byte for byte and :lines read back to the same forms), as bin/repr-js reap-rows gives it" :pass 106627 :not 0
