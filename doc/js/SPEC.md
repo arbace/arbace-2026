@@ -5495,6 +5495,33 @@ that someone awaits. Suite case bun-apps/tests/pendingasserts.test.ts, its contr
 **As built: a static route's ETag** (JS11.4, 2026-12-14) is computed in Go: in JavaScript the hash of an 8 MiB body took longer than its
 test's limit (serve.test.ts's "static route (tryEnd tail)").
 
+**As built: a fetched body's pause and what holds it** (JS11.4 CHUNKS, 2026-12-14). The stream of a fetched body counts what it holds in
+bytes: with 256 KiB waiting the connection is read no further (N.fetchPause) until a read finds the stream empty, so a body nobody
+reads stops at that mark and at what the sockets between hold, and one under it is taken whole, its connection used again. A socket's
+reader is one read of at most 64 KiB ahead of the loop (readAhead), so that a pause comes in time when the program is busy. A Response
+collected with part of its body undelivered closes its connection, never pooled, also when every byte has come. The fetch's signal is held by the
+body's stream (bodySignals), and only weakly by the transfer: a listener of the signal does not keep the Response alive, an abort
+still errors a body not yet read, and at the transfer's end the stream lets the signal go. What a live zstd body has flushed comes
+whole, without waiting for a further packet. Own case bun-fetch-backpressure, its controls the faults fetch-unpaused,
+fetch-abandoned-kept and fetch-signal-held and the statement chunks-zstd-held.
+
+**As built: lengths and chunks read strictly** (JS11.4 CHUNKS, 2026-12-14). A Content-Length is 1 to 18 ASCII digits and nothing else: no
+sign, hex, blank inside, separator or list; several fields must be the same bytes. Any other value is refused and never read as some
+number: Bun.serve and node:http's server answer 400 and close, so that the bytes after the request are nobody's (no smuggled
+request), and fetch and node:http's client fail. The greatest length is 2^59-1 in http/reqframe.ae (servers and fetch), in node:http
+the greatest integer a number holds exactly; one past maxRequestBodySize is answered 413. A chunk's size has at most 14 hex digits after
+its leading zeros in Bun.serve, with no blank after it. A chunk's extensions are dropped and held to 16 KiB a chunk, else 413 and the
+connection closed, whatever the body's own limit; node:http also holds the trailer section to maxHeaderSize (431). Own cases
+bun-serve-lengths and bun-serve-chunk-ext, their controls `_control/chunks-length-*` and `_control/chunks-ext-*`.
+
+**As built: partial writes, and fs promises' turn** (JS11.4 CHUNKS, 2026-12-14). A plain socket of Bun.listen or Bun.connect buffers
+nothing, as Bun's: write() takes what the connection takes now and returns that count, and the drain handler is called when there is room again;
+end(data) sends the last bytes whole, and a TLS socket's write is whole. bun:internal-for-testing's setSocketOptions sets the kernel's
+send or receive buffer of the guest's own connections alone. A function of node:fs/promises (readFile and writeFile among them) settles
+at a later turn of the loop, its failures too, as Bun settles it from its thread pool: settled at once, a loop awaiting one after another
+starved the timers and the sockets. A due timer may so run between two of them. Own cases bun-socket-drain and
+bun-fetch-backpressure, their controls chunks-drain-blocks and chunks-fs-same-turn.
+
 **As built: integer keys and remainders** (JS11.4, 2026-12-14). A property key from an integer Number within the array indices is made
 without a string (ToPropertyKey), and `%` of two exact integers, the first above zero, is an integer's remainder: a loop that fills 64 Mi
 elements went from 50 s to 26 s at one processor (bun-write.test.js's file alone, measured on this host). Both give what the general path
