@@ -5401,6 +5401,14 @@ another error too. The parser's own parse is unchanged: the loader asks for the 
 such a failure. An AggregateError's messages are printed with a blank line between. Own case bun-build-errors, its controls the faults
 mixed-module-runs and redeclared-first-only.
 
+**As built: require.main === module in an ES module** (JS11.4, 2026-12-14). Bun's parser makes the comparison (`==`, `===`, `!=`, `!==`,
+either side first) import.meta.main or its negation, and the call `module.require(x)` `require(x)`; `module` is then not used there, and a
+file that imports beside it stays a module (it failed with "module is not defined" until then). `mainIdioms` (load.go) does both on the
+tree before it is lowered, for import.meta.main and import.meta.require, where both names are the module's own: the program lowered as it
+is written says which uses no scope declares. The host's load and the AOT level's `AOTLower` both call it, so a unit has one key and one
+shape at both levels. A CommonJS file keeps the comparison: it has both values. Own cases bun-require-main (its control the fault
+require-main-kept) and bun-require-main-cjs: the two programs of Bun's run-importmetamain.ts first.
+
 **As built: nested children** (JS11.4, 2026-12-14). Each child of Bun.spawn is the driver again, with CPU and wall caps of its own;
 the tree had none. test/js/bun-spawn/refusals, which tried `bun --hot main.ts` on itself as a refused command, started itself
 without end once `--hot` was provided: over 600 processes and 59 GiB in two minutes. A driver now knows its depth
