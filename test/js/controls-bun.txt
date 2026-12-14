@@ -996,3 +996,8 @@ _check/stream-ops-self own/bun-stream-ops self
 # JS11.4 STREAM (own/bun-stream-iter, node:stream/iter's consumers): stream-iter-no-limit, a source past its limit collected; it must fail.
 _control/stream-iter-no-limit own/bun-stream-iter layer-replace node/stream/iter.ts limit%20!==%20undefined%20&&%20total%20>%20limit false
 _check/stream-iter-self own/bun-stream-iter self
+# JS11.4 STREAM (own/bun-stdio-pipe, process's standard streams): stdio-short, a byte lost of each read of the standard input;
+# stdio-told-twice, a failed standard output that goes on failing: each must fail.
+_control/stdio-short own/bun-stdio-pipe layer-replace internal/stdio.ts bytes.byteOffset,%20bytes.byteLength) bytes.byteOffset,%20bytes.byteLength%20-%201)
+_control/stdio-told-twice own/bun-stdio-pipe layer-replace internal/stdio.ts if%20(!err)%20this._undestroy(); this._undestroy();
+_check/stdio-pipe-self own/bun-stdio-pipe self
