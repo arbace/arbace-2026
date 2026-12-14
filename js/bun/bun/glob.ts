@@ -392,7 +392,7 @@ function compileSeq(b: Builder, p: Pat, i: number, j: number, follow = false): F
 }
 
 // whole and prefix: the answers kept by input (a scan asks the same names again and again), emptied when they grow past a bound
-type Compiled = { m: Machine; neg: boolean; whole: Map<string, boolean>; prefix: Map<string, boolean>; plain: boolean };
+type Compiled = { m: Machine; neg: boolean; whole: Map<string, boolean>; prefix: Map<string, boolean>; plain: boolean; walks?: [Walk | null, Walk | null] };
 
 const CACHE_MAX = 4096;
 
@@ -741,7 +741,12 @@ function scan(pattern: string, o: any): string[] {
     fs.statSync(cwd); // a cwd that is not there is the caller's error
   }
   const strict = !dot && dotNamed;
-  const walk = c.plain ? new Walk(c.m, strict) : null;
+  // the automaton is a function of the machine alone, kept with it: a second scan of a pattern starts with the states the first made
+  let walk: Walk | null = null;
+  if (c.plain) {
+    const ws = c.walks ?? (c.walks = [null, null]);
+    walk = ws[strict ? 1 : 0] ?? (ws[strict ? 1 : 0] = new Walk(c.m, strict));
+  }
   // a last segment that names one entry (no wildcard, no globstar before it): the entry is looked at in each directory the rest of the
   // pattern reaches, not found in a listing, so that what keeps it from being seen (a directory one may not search) is an error
   const lit = !neg && !deep && segs.length > 0 && segs[segs.length - 1] !== "" && !/[*?[\]{}()!\\]/.test(segs[segs.length - 1]) ? segs[segs.length - 1] : null;
