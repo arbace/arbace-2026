@@ -49,3 +49,6 @@ try {
 } catch (e) {
   console.log("chain: " + e.name);
 }
+// an enumerable Symbol.toStringTag of its own is listed only when nothing else is; console.dir's depth as an int32, modulo 2^16
+console.log({ [Symbol.toStringTag]: "Tagged" }, { [Symbol.toStringTag]: "Tagged", a: 1 });
+for (const depth of [Infinity, -Infinity, NaN, 1.2]) console.dir({ 1: { 2: { 3: 3 } } }, { depth });

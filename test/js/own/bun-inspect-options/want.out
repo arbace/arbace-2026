@@ -107,3 +107,26 @@ cycle: {
 }
 custom: depth 2, { own: 1 }
 chain: RangeError
+Tagged {
+  [Symbol(Symbol.toStringTag)]: "Tagged",
+} Tagged {
+  a: 1,
+}
+{
+  "1": {
+    "2": {
+      "3": 3,
+    },
+  },
+}
+{
+  "1": [Object ...],
+}
+{
+  "1": [Object ...],
+}
+{
+  "1": {
+    "2": [Object ...],
+  },
+}
