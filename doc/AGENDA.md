@@ -1,16 +1,16 @@
 # Agenda
 
-Where the work stands, as of 2026-12-14, 17:45. This file is rewritten as things change. The history is in
+Where the work stands, as of 2026-12-14, 18:45 UTC. This file is rewritten as things change. The history is in
 [JOURNAL.md](JOURNAL.md) and in the journals at the tags (list at the end). The agenda before this rewrite (as of 2026-12-12,
 17:00) is at commit `82f98f782`: `git show 82f98f782:doc/AGENDA.md`.
 
 ## The goal: `arbace-reaps-18-crops-v1`, the great-great milestone with the class-file and JavaScript crops at 100%
 
 The user's /goal (2026-12-11): the great-great milestone (doc/GREAT-GREAT-SURVEY.md, GGS1-GGS24 (a)) with the JVM class-file crop and
-the JavaScript crop at 100%, every other crop staying at 100. **Stop before GG3** (the freeze) for the user's evaluation; every push,
-tag, upload or release on GitHub is asked first. GG1 and GG2 are built and on main.
+the JavaScript crop at 100%, every other crop staying at 100. The user read the evaluation on 2026-12-14 ("everything seems to be fine")
+and started GG3 in its shorter form (below). Every push, tag, upload or release on GitHub is asked first. GG1 and GG2 are built and on main.
 
-- **This commit is the milestone's head:** JS11.4 finished (Bun's own tests, doc/js/JS-SURVEY.md §20), its whole selection recorded at
+- **This is the last commit of this repository's main**, tagged `arbace-2026-final` (GG3). JS11.4 finished (Bun's own tests, doc/js/JS-SURVEY.md §20), its whole selection recorded at
   `38733c65b` (28,401 rows a level, none open; AOT as eval but for 18 rows at a time or memory limit, all in their classes), `bin/reap` 72 of 72 cells checked, `bin/crops-score`
   18 crops at 100/100/100. The essential gate's last steps (the second of the two gates the user approved) passed at that commit.
 - **The tags** (the user, 2026-12-13): `arbace-2026-final` on this repository's last main commit, at GG3; `arbace-reaps-18-crops-v1` on
@@ -21,8 +21,11 @@ tag, upload or release on GitHub is asked first. GG1 and GG2 are built and on ma
 
 ## Next, in rough order
 
-1. **The user's evaluation** of the milestone, then GG3 (the freeze of this repository as arbace-2026), GG4 (the fresh repository, cut and
-   trimmed; a local draft exists), GG5 (the clean run cloned from GitHub, the tag), GG6.
+1. **GG3's end, GG4, GG5, GG6**, with the shorter proof (the user, 2026-12-14: no redundant tests; doc/GREAT-GREAT-SURVEY.md §7.2): the
+   user's rename to arbace-2026; the fresh repository, cut and trimmed (a draft on the local branch `gg4-trim-draft`); the clean run
+   cloned from GitHub, the one whole run, then the tag. To decide at GG5: the clean run refuses an incomplete rotation (173 parts, no
+   nightly since about 2026-11-20), so `GATE_CLEAN_ROTATION=0` (the parts' subsets alone, said in the record; the host's recommendation)
+   or `GATE_CLEAN_WHOLE=1`.
 2. **The core** (doc/CORE-SURVEY.md): one representation expressive enough for every crop within bounded time and space (the user's
    challenge, 2026-12-13); CRS1 (c) and CRS2 (b) decided, CRS3-CRS24 open. Its first input measured elsewhere is go-whim's graph (its
    last section). The survey on definition hashes as build keys (the user, 2026-12-13) starts there.
@@ -71,7 +74,8 @@ build armed on 12-06. Decisions taken: GH4 (ii), GJ1, GJ2, GX1 (a), GY1 (a), G4'
 
 ## Decisions pending for the user
 
-- **The evaluation** of the milestone, and with it every step of GG3.
+- **The clean run's extent** in GG5 (above), the five questions of GG4's draft (the evaluation brief), and the branches to archive and
+  delete from `mac` (the six of F4 (a), `js114-sweepu-1212`'s held Intl, `js-row-1211`).
 - **The parts of the nine modules that make no sense on Arbace**, as they are measured (likely candidates: jlink and jmod making
   HotSpot runtime images, Unsafe's raw memory, the JVM's attach and launcher pieces).
 

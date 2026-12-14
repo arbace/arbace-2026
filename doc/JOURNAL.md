@@ -2184,3 +2184,17 @@ Found while checking the evaluation brief against the records; no record, class 
   with the tests beside them (`:speed-group`); one is the limit itself (serve.test.ts, "should be able to stop in the middle of a file
   response": 5.4 to 5.8 s interpreted and 5.7 to 6.2 s compiled of 5, `:speed-edge`, not a hang); one is the 225 MB bound
   (`:resident-edge`, JSS107 (a)).
+
+## 2026-12-14 (evening): the user's evaluation, and GG3 started in a shorter form
+
+- **The evaluation.** The user read the evaluation brief ("everything seems to be fine"), asked twice for the steps ahead, the second time
+  without redundant or unnecessary tests, and then approved: GG3 in the shorter form, and the push of main and of the tag
+  `arbace-2026-final` to GitHub. The rename to `arbace-2026` is the user's own step.
+- **The shorter proof** is doc/GREAT-GREAT-SURVEY.md §7.2. Alternatives: §7.1 as written (5 to 8 hours of builds for checks that all read
+  the old history through `frozen_clojure`), and an essential gate before the clean run, which repeats it.
+- **A fault in the plan, found on the way:** the clean run would have refused to start, its rotation's record being incomplete in 173
+  parts, and the 2 to 3 nights of the brief were too few (38 hours measured, 229 of 599 steps and parts without a measure). Both were
+  told to the user; the choice between the subsets alone and whole parts waits for GG5.
+- **doc/go/J2G-CACHE-SURVEY.md** lands from `j2g-cache-1210` (`mac`, queue 657; the user's rulings of 2026-12-10 in its §7.1), byte for byte,
+  so that the fresh repository has it: doc/go/J2G-SPEC.md cites it. The survey is write-ahead: nothing of it but the memory limit is built.
+- **The rotation's ancestors** (`test/gate/ancestors-arbace-2026.txt`) written again at the freeze, as GGS12 (a) says: the same 15 commits.

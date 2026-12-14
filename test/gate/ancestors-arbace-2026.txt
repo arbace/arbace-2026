@@ -1,6 +1,6 @@
 # GGS12 (a) (doc/GREAT-GREAT-SURVEY.md §3.1 H9, the user 2026-12-09): the commits of arbace-2026 whose rotation runs in the
 # store of passes count toward the rotation's record after the cut, as ancestors of HEAD (git rev-list HEAD has none
-# there); written by bin/arbace-2026 ancestors --write at 7e4142785597, again at the final tag (GG3).
+# there); written by bin/arbace-2026 ancestors --write at e9f10afe37c7, again at the final tag (GG3).
 # bin/lib/gate-run.bash's plan_inputs and bin/gate's rotation_check add these lines (but #) to git rev-list HEAD.
 1b381e60b9372de14ec68557a9cd84db8c4ae981
 265cab86a590d0b91149edf7da20b265bdd80f75

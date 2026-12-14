@@ -711,6 +711,20 @@ What failing looks like:
 A step that fails names its log, `.tmp/gate-clean/C.logs/gate/STEP.log`. A fix is a commit on main. GG3's tag then moves to the fix
 before anything is pushed to GitHub, and the rehearsal runs again.
 
+### 7.2 The shorter proof (the user, 2026-12-14)
+
+The user asked for no redundant or unnecessary tests and started GG3 in this form. It replaces the parts of §7 and §7.1 it names:
+- **The rehearsal** is §7.1's steps 1 to 5 and one call of `frozen_clojure` in the clone without history, in place of step 6's builds and
+  eight checks (5 to 8 hours): all seven H1 steps read the old history through that one function, and H6's fixtures are files of the
+  tree, whose test passed on 2026-12-14.
+- **No essential gate in place before the clean run** (§7's point 2): the clean run runs its steps, and the trim's move of `gate_key` would
+  cost a build of its own.
+- **No gate at the tag's tree.** The gate passed at `38733c65b`; after it came the gate's own tests and their tables and documents. The two
+  steps these key, claude-md and crops-score, passed by hand.
+- **The clean run's length** (§7's estimate of 1-2 nights, and the evaluation brief's 2 to 3) is too short: `bin/gate --full --costs` sums
+  38 hours over the 370 measured of 599 steps and parts. The rotation's record is incomplete (`bin/gate --rotation-status`: 173 parts; no
+  nightly run since about 2026-11-20), so the run needs `GATE_CLEAN_ROTATION=0` or `GATE_CLEAN_WHOLE=1`: the user's decision at GG5.
+
 ## 8. The plan
 
 | Milestone | Work | Exit criteria | Days |
