@@ -1355,6 +1355,33 @@ Further files of MLIR's crop, each from the same pin and under the same license,
   `NormalizationTest.txt` read by `jsi ucd-check`, not copied) and UCD 16.0.0's `DerivedNormalizationProps.txt`
   (https://www.unicode.org/Public/16.0.0/ucd/, pinned by SHA-256 in `test/scheme/ucd.edn`): Unicode License V3.
   `go/arbace/js/rt/lib_string_unicode.ae`, the generator and the file's code are Arbace's own.
+- Node.js (https://github.com/nodejs/node): MIT License, Copyright Joyent, Inc. and other Node contributors, Copyright Node.js
+  contributors (text below, "Node.js"). What follows Node's code in jsi's Bun layer, closely or function for function (compared
+  2026-12-14 with the copies Bun carries under its `src/js/` at the pinned bun corpus's `a7733435cf40`; the files' headers do not say
+  so yet):
+  - `js/bun/node/stream.ts`: Stream.pipe, Readable, Writable, Duplex, Transform, from, finished and pipeline after
+    `lib/internal/streams/` (`legacy.js`, `readable.js`, `writable.js`, `duplex.js`, `transform.js`, `from.js`, `end-of-stream.js`,
+    `pipeline.js`, `destroy.js`);
+  - `js/bun/node/events.ts`: the emitter after `lib/events.js`, addAbortListener after `lib/internal/events/abort_listener.js`;
+  - `js/bun/node/assert.ts`: ifError after `lib/assert.js`;
+  - `js/bun/node/util.ts`: promisify, callbackify, inherits and aborted after `lib/util.js` and `lib/internal/util.js`;
+  - `js/bun/node/path.ts`: posix.parse and posix.dirname from `lib/path.js`;
+  - `js/bun/node/querystring.ts`: escape and the primitives' conversion after `lib/querystring.js`;
+  - `js/bun/node/url.ts`: the Url object's fields from `lib/url.js`, urlToHttpOptions after `lib/internal/url.js`;
+  - `js/bun/node/tls.ts`: checkServerIdentity from `lib/tls.js`;
+  - `js/bun/internal/parse_args.ts`: tokenize after `lib/internal/util/parse_args/parse_args.js`;
+  - `js/bun/internal/errors.ts`: validateNumber and AbortError after `lib/internal/validators.js` and `lib/internal/errors.js`.
+- Bun (https://github.com/oven-sh/bun): `go/arbace/js/bun/sqlite/wrapper.ae`'s class Database (its constructor, query cache,
+  fileControl and transactions) follows `src/js/bun/sqlite.ts` at the pinned bun corpus's `a7733435cf40`, though the file's header
+  says "Not Bun's code", which is wrong: MIT License (text below, "Bun"). Its transactions are, through Bun's, better-sqlite3's
+  (https://github.com/WiseLibs/better-sqlite3, `lib/methods/transaction.js`): MIT License, Copyright (c) 2017 Joshua Wise.
+- Third-party code of the Bun layer: `js/bun/bun/ansi.ts`'s wrapLine and wrapWord after wrap-ansi
+  (https://github.com/chalk/wrap-ansi), MIT License, Copyright (c) Sindre Sorhus; `go/arbace/js/bun/bunhash.ae`'s CityHash after
+  `city.cc` of https://github.com/google/cityhash, MIT License, Copyright (c) 2011 Google, Inc. (the MIT License's text below,
+  "Node.js", under each one's own copyright line). bunhash.ae's other hashes are written from their published definitions: wyhash
+  (Wang Yi, public domain), rapidhash (Nicolas De Carli), xxHash (Yann Collet), MurmurHash (Austin Appleby, public domain).
+- The rest of `js/bun/` and `go/arbace/js/bun/` is Arbace's own (EPL 1.0), written after Bun's and Node's documentation and their
+  observable behaviour, as far as that comparison found.
 
 ### Unicode Character Database 16.0.0 data (Unicode License V3)
 
@@ -1948,6 +1975,57 @@ is the Apache License, Version 2.0, January 2004, whose text is given in full in
 2.0" above. Its `NOTICE.txt` gives the notices of the third parties it incorporates (DefinitelyTyped, the Unicode data, the
 Document Object Model, Web Background Synchronization and WebGL typings, xxh3, go-json-experiment and golang.org/x/sync); none
 of them pertains to `internal/parser`, `internal/scanner` or `internal/diagnostics`, the parts ported or held as data here.
+
+## Node.js: MIT License
+The notice of Node's `lib/url.js` (https://github.com/nodejs/node), as Bun's `src/js/node/url.ts` carries it at the pinned bun
+corpus, byte for byte but for the comment markers; the files of Node's that carry no notice of their own are under its `LICENSE`, the
+same terms, "Copyright Node.js contributors. All rights reserved.":
+
+Copyright Joyent, Inc. and other Node contributors.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included
+in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Bun: MIT License
+The MIT License as Bun's LICENSE.md grants it (https://github.com/oven-sh/bun at the pinned bun corpus's `a7733435cf40`: "Bun itself
+is MIT-licensed"), in its standard text; Bun's file names no copyright holder:
+
+Copyright: Bun's authors (oven-sh/bun)
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included
+in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## The WebAssembly specification's reference interpreter and testsuite: Apache License 2.0
 The WebAssembly specification, https://github.com/WebAssembly/spec (tag `wg-3.0`, commit
