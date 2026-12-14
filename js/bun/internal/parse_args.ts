@@ -1,9 +1,32 @@
+// tokenize below follows Node's lib/internal/util/parse_args/parse_args.js (argsToTokens) (nodejs/node), whose notice follows (LICENSE.md, "Node.js").
+/*
+ * Copyright Joyent, Inc. and other Node contributors.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sublicense, and/or sell copies of the Software, and to permit
+ * persons to whom the Software is furnished to do so, subject to the
+ * following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included
+ * in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+ * NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+ * USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
 // node:util's parseArgs (doc/js/SPEC.md §17.2's JS10.12), as Node's documentation states it (util.md, "util.parseArgs"):
 // the arguments split into tokens (long options with and without an inline value, lone short options, short option groups,
 // a short option with its value, the option terminator, positionals), then checked (strict: unknown options, a string option
 // without a value, a boolean option with one, an ambiguous value; positionals only when allowed) and stored (multiple options
 // collected, --no-NAME as false with allowNegative, the defaults last). The config's flags read as the config's own properties,
-// an absent or null one its default. Arbace's own, from the documentation.
+// an absent or null one its default. The rest is Arbace's own, from the documentation.
 import { argType, argValue, nodeError } from "arbace:layer/internal/errors";
 
 const own = (o: any, k: string) => (Object.hasOwn(o, k) ? o[k] : undefined);

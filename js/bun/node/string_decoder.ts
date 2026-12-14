@@ -1,10 +1,34 @@
+// decodeData and flushData below are ported from Node's src/string_decoder.cc (StringDecoder::DecodeData, FlushData)
+// (nodejs/node), whose notice follows (LICENSE.md, "Node.js").
+/*
+ * Copyright Joyent, Inc. and other Node contributors.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sublicense, and/or sell copies of the Software, and to permit
+ * persons to whom the Software is furnished to do so, subject to the
+ * following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included
+ * in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+ * NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+ * USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
 // node:string_decoder (doc/js/SPEC.md §17.2's JS10.4; JS11.4) as Node's documentation states it (string_decoder.md) and
 // as Node behaves: a decoder that keeps an incomplete character (UTF-8, UTF-16LE) or base64 group between writes in a
 // four-byte buffer (lastChar), with the bytes still missing (lastNeed) and those buffered (lastTotal less lastNeed); a UTF-8
 // character cut by a byte that is not a continuation is decoded as it stands; end() flushes what is buffered (UTF-16LE's
 // odd byte dropped) and leaves lastChar's bytes. StringDecoder is a function, so that it can be called without new (Node's
-// legacy callers: an object receiver initialized and returned, else a new decoder) and extended by a class. Arbace's own,
-// from the documentation and Node's observable behaviour.
+// legacy callers: an object receiver initialized and returned, else a new decoder) and extended by a class. The
+// class about them is Arbace's own, from the documentation and Node's observable behaviour.
 import bn from "arbace:native/buffer";
 import { normalizeEncoding } from "arbace:layer/internal/encoding";
 import { argType, nodeError } from "arbace:layer/internal/errors";

@@ -1,4 +1,5 @@
-// the color depth rules below (getColorDepth, hasColors) follow Node's lib/internal/tty.js (nodejs/node), whose notice follows (LICENSE.md, "Node.js").
+// the color depth rules below (getColorDepth, hasColors) follow Node's lib/internal/tty.js, _refreshSize lib/tty.js and the cursor functions
+// lib/internal/readline/callbacks.js (nodejs/node), whose notice follows (LICENSE.md, "Node.js").
 /*
  * Copyright Joyent, Inc. and other Node contributors.
  *

@@ -1,4 +1,6 @@
-// the legacy parser below is derived from Node's lib/url.js (nodejs/node), whose notice follows (LICENSE.md, "Node.js").
+// the legacy parser below is derived from Node's lib/url.js, and the file URL helpers (fileURLToPath, pathToFileURL,
+// urlToHttpOptions) follow lib/internal/url.js (nodejs/node), whose notice follows (LICENSE.md, "Node.js"); punycodeDecode follows
+// punycode.js (MIT, Mathias Bynens; LICENSE.md, "Third-party code of the Bun layer").
 /*
  * Copyright Joyent, Inc. and other Node contributors.
  *
