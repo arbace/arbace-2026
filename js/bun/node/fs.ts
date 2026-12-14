@@ -433,7 +433,8 @@ function readdirOf(dir: string, o: any): any[] {
   const walk = (d: string, rel: string) => {
     for (const [name, kind] of n.readdir(d) as [string, string][]) {
       const r = rel ? rel + "/" + name : name;
-      if (o.withFileTypes) out.push(new Dirent(nameAs(name, enc), kind, d));
+      // the program's own constant, not the host's string of this entry: a listing of many entries keeps one of each kind
+      if (o.withFileTypes) out.push(new Dirent(nameAs(name, enc), kind === "file" ? "file" : kind === "dir" ? "dir" : kind === "link" ? "link" : "other", d));
       else out.push(nameAs(r, enc));
       if (o.recursive && kind === "dir") walk(d + "/" + name, r);
       else if (o.recursive && kind === "link") {
