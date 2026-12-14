@@ -7,14 +7,16 @@ import web from "arbace:native/web";
 
 const BlobC = web.get("Blob");
 const ResponseC = web.get("Response");
+const StreamC = web.get("ReadableStream");
 // a Blob's stream not yet read is taken whole at once (JS11.4o: Bun's ByteBlobLoader, the WHATWG layer's seam), so its readers'
 // promises are already settled when they return
 const blobStreamBytes = web.get("$blobStreamBytes");
 const wholeNow = (s: any): Uint8Array | undefined => (typeof blobStreamBytes === "function" ? blobStreamBytes(s) : undefined);
 
-// a direct stream's pull() is called once by these consumers, the stream ending when its promise resolves (the WHATWG layer's
-// directWhole): through a plain reader an async pull() that never closes would be called again for ever
-const directWhole = web.get("$directWhole");
+// a stream's whole value (the WHATWG layer's $streamTo, JS11.4 STR): its queue taken at once, so that a body at hand fails at the
+// call; a direct stream's pull() called once, the stream ending when its promise resolves (through a plain reader an async pull()
+// that never closes would be called again for ever); an unusable stream a rejection
+const streamTo = web.get("$streamTo");
 
 const encoder = new TextEncoder();
 
@@ -138,7 +140,7 @@ export class ArrayBufferSink {
 // readableStreamTo*
 
 function isStream(s: any): boolean {
-  return s !== null && typeof s === "object" && typeof s.getReader === "function";
+  return s !== null && typeof s === "object" && s instanceof StreamC;
 }
 
 function needStream(s: any): void {
@@ -149,90 +151,43 @@ function needStream(s: any): void {
   }
 }
 
-export async function readableStreamToArray(stream: any): Promise<any[]> {
+export function readableStreamToArray(stream: any): Promise<any[]> {
   needStream(stream);
-  const reader = stream.getReader();
-  if (typeof directWhole === "function") directWhole(stream);
-  const out: any[] = [];
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      out.push(value);
-    }
-  } finally {
-    try {
-      reader.releaseLock();
-    } catch {}
-  }
-  return out;
+  return streamTo(stream, "array");
 }
 
-async function allBytes(stream: any): Promise<Uint8Array> {
-  const chunks = await readableStreamToArray(stream);
-  const parts: Uint8Array[] = [];
-  for (const c of chunks) {
-    const u = bytesOf(c);
-    if (u === undefined) throw new TypeError("ReadableStream chunk is not a string, ArrayBuffer, or ArrayBufferView");
-    parts.push(u);
-  }
-  return join(parts);
-}
-
-export async function readableStreamToBytes(stream: any): Promise<Uint8Array> {
+export function readableStreamToBytes(stream: any): Promise<Uint8Array> {
   needStream(stream);
   const w = wholeNow(stream);
-  if (w !== undefined) return w;
-  return allBytes(stream);
+  return w !== undefined ? Promise.resolve(w) : streamTo(stream, "bytes");
 }
 
-export async function readableStreamToArrayBuffer(stream: any): Promise<ArrayBuffer> {
+export function readableStreamToArrayBuffer(stream: any): Promise<ArrayBuffer> {
   needStream(stream);
   const w = wholeNow(stream);
-  if (w !== undefined) return w.buffer as ArrayBuffer;
-  return (await allBytes(stream)).buffer as ArrayBuffer;
+  return w !== undefined ? Promise.resolve(w.buffer as ArrayBuffer) : streamTo(stream, "arrayBuffer");
 }
 
-// the text of a stream's chunks as Bun gives it: the byte runs decoded by one UTF-8 decoder (its BOM at the start alone),
-// each string chunk kept as it is but one leading U+FEFF (JS10.16)
-async function allText(stream: any): Promise<string> {
-  const chunks = await readableStreamToArray(stream);
-  const dec = new TextDecoder();
-  let out = "";
-  for (const c of chunks) {
-    if (typeof c === "string") {
-      out += c.charCodeAt(0) === 0xfeff ? c.slice(1) : c;
-      continue;
-    }
-    const u = bytesOf(c);
-    if (u === undefined) throw new TypeError("ReadableStream chunk is not a string, ArrayBuffer, or ArrayBufferView");
-    out += dec.decode(u, { stream: true });
-  }
-  return out + dec.decode();
-}
-
-export async function readableStreamToText(stream: any): Promise<string> {
+export function readableStreamToText(stream: any): Promise<string> {
   needStream(stream);
   const w = wholeNow(stream);
-  if (w !== undefined) return new TextDecoder().decode(w);
-  return allText(stream);
+  return w !== undefined ? Promise.resolve(new TextDecoder().decode(w)) : streamTo(stream, "text");
 }
 
-export async function readableStreamToJSON(stream: any): Promise<any> {
+export function readableStreamToJSON(stream: any): Promise<any> {
   needStream(stream);
-  return JSON.parse(new TextDecoder().decode(await allBytes(stream)));
+  return streamTo(stream, "json");
 }
 
-export async function readableStreamToBlob(stream: any): Promise<any> {
+export function readableStreamToBlob(stream: any): Promise<any> {
   needStream(stream);
   const w = wholeNow(stream);
-  if (w !== undefined) return new BlobC([w]);
-  return new BlobC([await allBytes(stream)]);
+  return w !== undefined ? Promise.resolve(new BlobC([w])) : streamTo(stream, "bytes").then((b: Uint8Array) => new BlobC([b]));
 }
 
 export async function readableStreamToFormData(stream: any, boundary?: any): Promise<any> {
   needStream(stream);
-  const bytes = await allBytes(stream);
+  const bytes = await readableStreamToBytes(stream);
   let type = "application/x-www-form-urlencoded";
   if (boundary !== undefined) {
     const b = ArrayBuffer.isView(boundary) ? new TextDecoder().decode(boundary) : String(boundary);

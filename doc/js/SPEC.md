@@ -5333,3 +5333,31 @@ hot-keeps-modules.
 **As built: JS11.4, Bun's flaky list** (JSS98 (a), 2026-12-13). The judge no longer marks a failure by its file: a row of a file
 test/flaky-tests.txt names has its own reason and that reason's class, and `:bun-flaky` takes rows by name alone, each with a
 passing and a failing run measured, held to their presence.
+
+**As built: JS11.4 STR** (queue 663, 2026-12-14, on js5-1211). Bun's web streams, from the rows of its streams.test.js, whose
+behaviour was read from Bun's sources and written anew. A *direct* stream (`type: "direct"`) has one controller for three kinds of
+reader. A plain reader calls pull() for each read, unless a promise it returned is still pending: the read then waits, and pull()
+runs again once that promise resolves if a read still waits. One of Bun's own consumers (`Bun.readableStreamTo*`, a body's
+methods, `Bun.write`, a child's stdin) calls pull() once and the stream ends with its promise; it is closed and unlocked at
+end(), though pull() goes on. close() and end() called in pull()'s synchronous part take effect when it returns: what is called
+after them finds the controller closed, and a throw wins. The source's close(reason) hook runs once, with the error after the
+stream has failed, or with nothing before it closes. A child's stdin read a direct stream through a plain reader before, so that
+an async pull() that never closed was called for ever, all in microtasks, and no timer fired again: the file's hang. It now waits
+for the pipe, and cancels the stream when the child is gone; the stream stays locked, and a TransformStream's controller behind it
+has a null desiredSize. Bun's consumers take a queue at once (`$streamTo`), so a body at hand is settled, or its fault thrown, at
+the call; `readMany()` gives the queue synchronously. An unusable stream is refused in Bun's words ("Invalid state: ..."). Under
+the allocation limit that Bun's tests set, the queues, the waiting reads and a text's pieces refuse to grow where Bun's lists do.
+A Blob's stream comes in Bun's pieces (16 KiB, then a buffer from 256 KiB to 2 MiB). `getReader()` on a `Bun.file`'s stream throws
+the open's error. An error that a native callback made has no frame of its own and takes those of the async functions that await
+the iterator or the pipe. A constructor called with a `new.target` whose prototype is no object falls back to its class's. node:stream
+has `Writable.fromWeb`, `Writable.toWeb`, `Duplex.fromWeb` and `Duplex.toWeb`. `fetch` refuses a response whose Transfer-Encoding
+names a coding Bun does not know, or any after `chunked` (`UnsupportedTransferEncoding`). streams.test.js, which had hung, runs its
+730 tests in half a minute: 708 pass; of the 22 others ten chains of 50,000 streams are correct in 6 to 10 s each (`:speed`),
+and the rest need bun:ffi, node:vm's timeout, JavaScriptCore's heap counts or /proc/self/mem. Own case bun-streams-str, with a
+fault for each rule. Found beside it, by fetch.stream.test.ts and serve-pending-promise-abort-leak.test.ts under load: a request's
+idle time is read on a clock of its server's that stands still while the program's loop gives no turn (`loopClock`, http/idle.ae:
+a turn asked each 100 ms, and at once after a late one), since a stream behind a busy loop was cut at 10 s; a compressed response
+is whole only at its framing's end, not at its decoder's; node:net calls back every write that a destroyed connection had not
+taken, before `close`; a fetched Response of no stated length is printed with the bytes that came so far; the development error
+page's renderer is a module of its own between the page's first two lines and the call (serve.test.ts). Own cases
+bun-serve-busy-loop and bun-net-write-cb.

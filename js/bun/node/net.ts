@@ -314,7 +314,7 @@ function onEvent(sock: any, kind: string, a: any, b: any): void {
       touch(sock);
       const pend = sock._pendingData;
       sock._pendingData = null;
-      if (pend) for (const p of pend) p();
+      if (pend) for (const p of pend) p.go();
       if (sock._writableState.ending && !sock._writableState.finished && sock._finalPending) {
         const f = sock._finalPending;
         sock._finalPending = null;
@@ -370,7 +370,7 @@ SP._read = function (this: any) {
 
 SP._write = function (this: any, chunk: any, encoding: any, cb: any) {
   if (this.connecting || !this[kId]) {
-    (this._pendingData ??= []).push(() => this._write(chunk, encoding, cb));
+    (this._pendingData ??= []).push({ go: () => this._write(chunk, encoding, cb), cb });
     return;
   }
   const bytes = typeof chunk === "string" ? Buffer.from(chunk, encoding) : chunk;
@@ -403,9 +403,16 @@ SP._destroy = function (this: any, err: any, cb: any) {
   if (id) nn.destroy(id, !!this._reset);
   const srv = this._server;
   if (srv) srv._dropConnection(this);
+  const writes = this[kWrites], waiting = this._pendingData;
+  this[kWrites] = [];
+  this._pendingData = null;
   cb(err);
   const hadError = !!err || this._hadError;
   nextTick(() => {
+    // the writes the connection had not taken: each one's callback is called before 'close', as Node's are when the handle's
+    // close cancels them; a write that waited for a connection that never came is told so
+    for (const w of writes) if (w) w(null);
+    if (waiting) for (const w of waiting) w.cb(err ?? nodeError(Error, "ERR_SOCKET_CLOSED_BEFORE_CONNECTION", "Socket closed before the connection was established"));
     this.emit("close", hadError);
     if (srv) srv._maybeClosed();
   });
