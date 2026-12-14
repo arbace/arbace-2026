@@ -1032,3 +1032,11 @@ _check/stream-iter-self own/bun-stream-iter self
 _control/stdio-short own/bun-stdio-pipe layer-replace internal/stdio.ts bytes.byteOffset,%20bytes.byteLength) bytes.byteOffset,%20bytes.byteLength%20-%201)
 _control/stdio-told-twice own/bun-stdio-pipe layer-replace internal/stdio.ts if%20(!err)%20this._undestroy(); this._undestroy();
 _check/stdio-pipe-self own/bun-stdio-pipe self
+# JS11.4 UTIL (test/js/own/bun-js114-nodeutil): node:util's parseEnv comments, styleText's closing order, isError's tag test, libuv's
+# table and the validators' flags; each sample run on a layer whose file is changed: must fail.
+_control/js114-nodeutil-parseenv-comment own/bun-js114-nodeutil layer-replace node/util.ts if%20(hash%20>=%200)%20value if%20(hash%20>%2099999)%20value
+_control/js114-nodeutil-styletext-order own/bun-js114-nodeutil layer-replace node/util.ts right%20=%20close%20+%20right; right%20=%20right%20+%20close;
+_control/js114-nodeutil-iserror-tag own/bun-js114-nodeutil layer-replace node/util.ts "[object%20Error]" "[object%20Errorx]"
+_control/js114-nodeutil-errno-table own/bun-js114-nodeutil layer-replace node/util.ts [-3008,%20"EAI_NONAME" [-3008,%20"EAI_NONAMEx"
+_control/js114-nodeutil-validate-allow-array own/bun-js114-nodeutil layer-replace internal/validators.ts !(options%20&%20kValidateObjectAllowArray)%20&&%20Array.isArray false%20&&%20Array.isArray
+_check/js114-nodeutil-self own/bun-js114-nodeutil self
