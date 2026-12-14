@@ -1378,6 +1378,10 @@ Further files of MLIR's crop, each from the same pin and under the same license,
   `lib/internal/util/inspect.js`; the four files keep Node's notice: MIT License, Copyright Joyent, Inc. and other Node
   contributors (text below, "Node.js"). The rest of the Bun layer (`js/bun/`), but for those files and test.ts's diff, is Arbace's
   own, written after Bun's and Node's documentation.
+- libuv: the error table of `js/bun/node/util.ts` (`uvErrors`: names, Linux numbers and messages) is `UV_ERRNO_MAP` of libuv's
+  `include/uv.h` (https://github.com/libuv/libuv), written from memory and compared with the copy Bun carries as
+  `src/jsc/bindings/libuv/uv.h` at the pinned bun corpus's `a7733435cf40` (the same names and messages): MIT License, Copyright
+  Joyent, Inc. and other Node contributors (the notice of that file is the one below, "Node.js").
 - Bun: the line and character diff and `toEqual`'s failure printer in `js/bun/test.ts` are ported from Bun
   (https://github.com/oven-sh/bun at the pinned bun corpus's `a7733435cf40`: `src/text_diff/lib.rs`,
   `src/runtime/test_runner/diff/printDiff.rs`, `diff_format.rs`, and `src/runtime/test_runner/expect/toThrow.rs`'s waiting for a
