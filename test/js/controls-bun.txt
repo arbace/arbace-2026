@@ -984,3 +984,12 @@ _control/proxy-login-dropped own/bun-fetch-proxy-rules statement want.out proxy%
 _control/proxy-suffix own/bun-fetch-proxy-rules statement want.out "0.0.1"%20127.0.0.1%20proxy "0.0.1"%20127.0.0.1%20origin
 _control/proxy-socks-direct own/bun-fetch-proxy-rules statement want.out UnsupportedProxyProtocol origin
 _check/fetch-proxy-rules-self own/bun-fetch-proxy-rules self
+# JS11.4 STREAM (node:stream's duplexPair, operators, compose and adapters, own/bun-duplex-pair and own/bun-stream-ops): duplexpair-no-backpressure,
+# a write done before the other side has read on; duplexpair-error-twice, a side's error given to the other; stream-ops-unbounded, a
+# mapper run past its concurrency; stream-towrite-counts, Writable.toWeb's queue counting chunks and not bytes: each must fail.
+_control/duplexpair-no-backpressure own/bun-duplex-pair layer-replace internal/stream/duplexpair.ts peer.#waiting%20=%20done; done();
+_control/duplexpair-error-twice own/bun-duplex-pair layer-replace internal/stream/duplexpair.ts if%20(err)%20peer.destroy(); if%20(err)%20peer.destroy(err);
+_control/stream-ops-unbounded own/bun-stream-ops layer-replace internal/stream/operators.ts if%20(!over%20&&%20(running%20>=%20concurrency%20||%20results.length%20>=%20room)) if%20(!over%20&&%20false)
+_control/stream-towrite-counts own/bun-stream-ops layer-replace node/stream.ts new%20g.CountQueuingStrategy({%20highWaterMark%20})%20:%20{%20highWaterMark,%20size:%20byteSize%20} new%20g.CountQueuingStrategy({%20highWaterMark%20})%20:%20{%20highWaterMark%20}
+_check/duplex-pair-self own/bun-duplex-pair self
+_check/stream-ops-self own/bun-stream-ops self

@@ -618,7 +618,7 @@ RP.pipe = function (dest: any, opts?: any) {
   const src = this;
   const state = this._readableState;
   state.pipes.push(dest);
-  const doEnd = !opts || opts.end !== false;
+  const doEnd = (!opts || opts.end !== false) && !dest._isStdio;
   const endFn = doEnd ? onend : unpipe;
   if (state.endEmitted) nextTick(endFn);
   else src.once("end", endFn);
@@ -1456,8 +1456,10 @@ function onwrite(stream: any, er: any): void {
     if (sync) {
       if (state.afterWriteTickInfo !== null && state.afterWriteTickInfo.cb === cb) state.afterWriteTickInfo.count++;
       else {
-        state.afterWriteTickInfo = { count: 1, cb, stream, state };
-        nextTick(() => afterWriteTick(state.afterWriteTickInfo));
+        // each run of writes with the same callback its own tick (one begun after another leaves the first's as it is)
+        const info = { count: 1, cb, stream, state };
+        state.afterWriteTickInfo = info;
+        nextTick(() => afterWriteTick(info));
       }
     } else afterWrite(stream, state, 1, cb);
   }
@@ -1471,7 +1473,7 @@ function onwriteError(stream: any, state: any, er: any, cb: any): void {
 }
 
 function afterWriteTick(info: any): void {
-  info.state.afterWriteTickInfo = null;
+  if (info.state.afterWriteTickInfo === info) info.state.afterWriteTickInfo = null;
   afterWrite(info.stream, info.state, info.count, info.cb);
 }
 
