@@ -5473,15 +5473,15 @@ another test of the same file may take its snapshot. Own case bun-kept-expect, i
 loop's clock" above), what a program computes counts toward a test's time limit; until then only waits did, also in the eval record
 of 2026-12-13. Of tests that run at once (test.concurrent, 20 at a time) Bun charges each the whole of what they all compute, and so
 does `bun test` here (own case bun-limit-group). Bun's compiled code makes little of it; under the interpreter at one processor most
-tests of fetch.stream.test.ts, bun-write.test.js and fetch-backpressure.test.ts, trivial ones too, can pass their 5 s so, and which ones is
-the machine's load's.
+tests of fetch.stream.test.ts and bun-write.test.js, trivial ones too, pass their 5 s so, and which ones is the machine's load's.
 The corpus check therefore runs the driver with `--limits shared`: the tests that run at once share what they compute, each is charged the
 time the loop waited and an equal part, so that every test shows its own verdict. A test that passes only thanks to that is not
 counted as a pass: it is reported failing, "past Bun's limit: this test passed in X ms of its L ms, Y ms its own share of what the
-tests beside it computed too" (X what Bun's accounting gives it), and is in the budget class `:speed-group` (JSS88 (a)) in those three
-files alone; in any other file it is an unfinished row. The comparison with the record takes a pass and this verdict of such a row as the
-same; the record's header lists the rows with both times. Its suite case is bun-apps/tests/limitshare.test.ts (a test that waits too long
-stays a timeout), its control the same group under a limit nobody passes.
+tests beside it computed too" (X what Bun's accounting gives it), and is in the budget class `:speed-group` (JSS88 (a)) in the
+files it lists alone (those two, and later that day fetch-backpressure.test.ts, zstd.test.ts and serve-protocols.test.ts); in any other
+file it is an unfinished row. The comparison with the record takes a pass and this verdict of such a row as the same; the record's header
+lists the rows with both times. Its suite case is bun-apps/tests/limitshare.test.ts (a test that waits too long stays a timeout), its
+control the same group under a limit nobody passes.
 
 **As built: a timer starts when it is set** (JS11.4, 2026-12-14). A timer's due time was counted from the loop's last look at the clock,
 so what the program had computed since was taken from its delay: a fetch's limit of 150 ms set after 600 ms of loading was over at
