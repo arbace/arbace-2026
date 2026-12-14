@@ -69,7 +69,9 @@ else
   mkdir -p "$scratch/fakebin"
   cat > "$scratch/fakebin/strace" <<'F'
 #!/bin/bash
-# a fake strace: FAKE_STRACE_MODE none (writes no trace), empty (an empty one), nof (the real one without -f)
+# a fake strace: FAKE_STRACE_MODE none (writes no trace), empty (an empty one), nof (the real one without -f); for
+# gate-reads-test alone: the tests it runs find the real one (theirs failed on the fake, and the run on them, not on its trace)
+export PATH=${PATH#"${0%/*}:"}
 out= args=()
 while [ $# -gt 0 ]; do
   case $1 in
@@ -90,7 +92,8 @@ F
   for mode in none empty nof; do
     [ "$mode" = nof ] && { [ -n "$real" ] && [ "${traced:-0}" = 0 ] || continue; }
     out=$(PATH="$scratch/fakebin:$PATH" FAKE_STRACE_MODE=$mode FAKE_REAL_STRACE=$real GATE_READS_ASSUME_UNTRACED=1 "$src/test/gate/gate-reads-test.bash" 2>&1); st=$?
-    [ "$st" != 0 ] && ok "gate-reads-test fails on a trace that is $mode" || bad "gate-reads-test passed on a trace that is $mode: $out"
+    case $mode in nof) want='^FAIL: the reduced trace is empty\|^FAIL: no execve of .* in the trace' ;; *) want='^FAIL: strace wrote no trace' ;; esac
+    [ "$st" = 1 ] && grep -q "$want" <<< "$out" && ok "gate-reads-test fails on a trace that is $mode, for that" || bad "gate-reads-test on a trace that is $mode: status $st: $out"
   done
   if [ -n "$real" ] && [ "${traced:-0}" = 0 ]; then
     ln -s "$src" "$scratch/lnk"
