@@ -1072,13 +1072,13 @@ _control/chunks-length-digits own/bun-serve-lengths layer-replace node/http.ts /
 _control/chunks-length-sign own/bun-serve-lengths statement want.out refused%20"+5":%20Bun.serve%20400 refused%20"+5":%20Bun.serve%20200
 _control/chunks-length-smuggled own/bun-serve-lengths statement want.out seen:%20[] seen:%20["/smuggled"]
 _check/chunks-length-self own/bun-serve-lengths self
-_control/chunks-ext-node own/bun-serve-chunk-ext layer-replace node/http.ts MAX_CHUNK_EXT%20=%2016384 MAX_CHUNK_EXT%20=%20163840
+_control/chunks-ext-node own/bun-serve-chunk-ext layer-replace node/http.ts MAX_CHUNK_EXT%20=%2016384; MAX_CHUNK_EXT%20=%2016385;
 _control/chunks-ext-bun own/bun-serve-chunk-ext statement want.out 16%20KiB%20and%20a%20byte:%20Bun.serve%20413%20- 16%20KiB%20and%20a%20byte:%20Bun.serve%20200%20n=2
 _check/chunks-ext-self own/bun-serve-chunk-ext self
 _control/chunks-drain-blocks own/bun-socket-drain statement want.out the%20rest%20waits:%20true the%20rest%20waits:%20false
 _check/chunks-drain-self own/bun-socket-drain self
 _control/chunks-fs-same-turn own/bun-fetch-backpressure layer-replace node/fs.ts await%20turned(); ;
-_control/chunks-fetch-reads-on own/bun-fetch-backpressure fault read-ahead-unbounded
+_control/chunks-fetch-reads-on own/bun-fetch-backpressure fault fetch-unpaused
 _control/chunks-fetch-kept own/bun-fetch-backpressure fault fetch-abandoned-kept
 _control/chunks-fetch-signal own/bun-fetch-backpressure fault fetch-signal-held
 _control/chunks-zstd-held own/bun-fetch-backpressure statement want.out flushed%20bytes:%20300000 flushed%20bytes:%20262144
