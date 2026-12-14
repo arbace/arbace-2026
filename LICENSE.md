@@ -1376,10 +1376,11 @@ Further files of MLIR's crop, each from the same pin and under the same license,
   Node's `lib/internal/fs/streams.js`, and `js/bun/node/tty.ts`'s colour-depth rules (getColorDepth, hasColors) follow Node's
   `lib/internal/tty.js`, and `js/bun/internal/inspect.ts`'s column grouping of long arrays (groupArrayElements) follows Node's
   `lib/internal/util/inspect.js`, and node:stream's operators (`js/bun/internal/stream/operators.ts`), Duplex.from and compose
-  (`duplexify.ts` there), duplexPair (`duplexpair.ts` there), the fixed queue (`js/bun/internal/fixed_queue.ts`) and validateObject
-  (`js/bun/internal/validators.ts`) follow Node's `lib/internal/streams/{operators,duplexify,compose,duplexpair}.js`,
+  (`duplexify.ts` there), duplexPair (`duplexpair.ts` there), the fixed queue (`js/bun/internal/fixed_queue.ts`), validateObject
+  (`js/bun/internal/validators.ts`) and node:stream/iter's consumers (`js/bun/node/stream/iter.ts`: their options' checks and
+  their collecting) follow Node's `lib/internal/streams/{operators,duplexify,compose,duplexpair,iter/consumers}.js`,
   `lib/internal/fixed_queue.js` and `lib/internal/validators.js` (compared with the copies Bun carries under `src/js/internal/` at the
-  same commit); the nine files keep Node's notice: MIT License, Copyright Joyent, Inc. and other Node
+  same commit); the ten files keep Node's notice: MIT License, Copyright Joyent, Inc. and other Node
   contributors (text below, "Node.js"). The rest of the Bun layer (`js/bun/`), but for those files and test.ts's diff, is Arbace's
   own, written after Bun's and Node's documentation.
 - libuv: the error table of `js/bun/node/util.ts` (`uvErrors`: names, Linux numbers and messages) is `UV_ERRNO_MAP` of libuv's
