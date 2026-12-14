@@ -110,6 +110,7 @@
 ["own/bun-missing-paths" :pass ""]
 ["own/bun-mldsa-blob" :pass ""]
 ["own/bun-mode-bits" :pass ""]
+["own/bun-module-dropped" :pass ""]
 ["own/bun-module-resolve" :pass ""]
 ["own/bun-modules" :pass ""]
 ["own/bun-net-unread" :pass ""]
