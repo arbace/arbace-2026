@@ -1096,3 +1096,14 @@ _control/glob-null-byte own/bun-glob-scan layer-replace bun/glob.ts if%20(patter
 _control/glob-sync-throw own/bun-glob-scan layer-replace bun/glob.ts checkCwd(o,%20"scan",%20r.pattern); try%20{%20checkCwd(o,%20"scan",%20r.pattern);%20}%20catch%20{}
 _control/glob-walk-speed own/bun-glob-scan layer-replace bun/glob.ts const%20walk%20=%20c.plain%20?%20new%20Walk(c.m,%20strict)%20:%20null; const%20walk%20=%20null;
 _check/glob-scan-self own/bun-glob-scan self
+# JS11.4 slice NPM (own/bun-http-agent: node:http's Agent as http.md states it for the agents npm builds on it): createSocket overridden
+# (late, failing, handing the request to another agent), a socket that is not writable read from alone, a whole response before the peer's
+# end. Each must fail.
+_control/agent-create-socket own/bun-http-agent layer-replace node/http.ts else%20if%20(this.agent%20&&%20typeof%20this.agent.createSocket%20===%20"function")%20{ else%20if%20(false)%20{
+_control/agent-handoff own/bun-http-agent layer-replace node/http.ts if%20(sock%20instanceof%20Agent)%20return%20sock.addRequest(this,%20o); if%20(false)%20return;
+_control/agent-not-writable-pending own/bun-http-agent layer-replace node/http.ts if%20(this._noWrite)%20return%20false; if%20(false)%20return%20false;
+_control/agent-not-writable-flush own/bun-http-agent layer-replace node/http.ts if%20(this._noWrite)%20return; if%20(false)%20return;
+_control/socket-writable-option own/bun-http-agent layer-replace node/net.ts ...(options.writable%20===%20false%20?%20{%20writable:%20false%20}%20:%20null), ...null,
+_control/response-whole-before-end own/bun-http-agent layer-replace node/http.ts if%20(res%20&&%20res.complete)%20return; if%20(false)%20return;
+_control/agent-protocol-option own/bun-http-agent layer-replace node/http.ts protocol:%20this.protocol,%20host:%20this.host, host:%20this.host,
+_check/http-agent-self own/bun-http-agent self

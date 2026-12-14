@@ -933,6 +933,33 @@ Agent.prototype.getName = function (this: any, o: any = {}) {
 Agent.prototype.createConnection = function (this: any, o: any, cb?: any) {
   return net.createConnection(o, cb);
 };
+// createSocket(req, options, cb) and addRequest(req, options): Node's way into an agent as http.md documents it (written from that text,
+// no npm package's code), the one npm's agents override: createSocket hands cb(err, socket), or an agent that is to take the request on (a socket that is an
+// Agent: its addRequest follows); the default makes the connection createConnection gives
+Agent.prototype.createSocket = function (this: any, _req: any, options: any, cb: any) {
+  let s: any;
+  try {
+    s = this.createConnection(options);
+  } catch (e) {
+    return cb(e);
+  }
+  cb(null, s);
+};
+Agent.prototype.addRequest = function (this: any, req: any, options: any) {
+  const name = this.getName(options);
+  req._agentName = name;
+  const s = this._take(name);
+  if (s) {
+    req.reusedSocket = true;
+    return req._useSocket(s);
+  }
+  this.createSocket(req, { ...options, _agentKey: name }, (err: any, sock: any) => {
+    if (req.destroyed) return void (sock && !(sock instanceof Agent) && sock.destroy && sock.destroy());
+    if (err) return req.destroy(err);
+    if (sock instanceof Agent) return sock.addRequest(req, options);
+    req._useSocket(sock);
+  });
+};
 Agent.prototype.destroy = function (this: any) {
   for (const set of [this.freeSockets, this.sockets]) for (const k of Object.keys(set)) for (const s of set[k]) s.destroy();
 };
@@ -1047,6 +1074,7 @@ export function ClientRequest(this: any, input: any, options?: any, cb?: any): a
   }
   this._pending = [];
   this._raw = (b: Buffer, done?: any) => {
+    if (this._noWrite) return false; // a socket that is not writable is only read from (an agent's replay of a proxy's answer)
     if (this.socket && !this.socket.connecting) return this.socket.write(b, done);
     this._pending.push([b, done]);
     return false;
@@ -1067,10 +1095,25 @@ CR._connect = function (this: any, options: any) {
   let s = this.agent ? this.agent._take(this._agentName) : null;
   if (s) this.reusedSocket = true;
   else if (options.createConnection) s = options.createConnection({ host: this.host, port: this.port, path: this.socketPath });
-  else if (this.agent) s = this.agent.createConnection({ ...this._tlsOptions, host: this.host, port: this.port, path: this.socketPath, localAddress: options.localAddress, family: options.family });
+  else if (this.agent && typeof this.agent.createSocket === "function") {
+    // through the agent's createSocket, which a subclass overrides (npm's agents); one that answers later or hands the request
+    // to another agent is waited for
+    const o = { ...this._tlsOptions, protocol: this.protocol, host: this.host, port: this.port, path: this.socketPath, localAddress: options.localAddress, family: options.family, _agentKey: this._agentName };
+    this.agent.createSocket(this, o, (err: any, sock: any) => {
+      if (this.destroyed) return void (sock && !(sock instanceof Agent) && sock.destroy && sock.destroy());
+      if (err) return this.destroy(err);
+      if (sock instanceof Agent) return sock.addRequest(this, o);
+      this._useSocket(sock);
+    });
+    return;
+  } else if (this.agent) s = this.agent.createConnection({ ...this._tlsOptions, host: this.host, port: this.port, path: this.socketPath, localAddress: options.localAddress, family: options.family });
   else if (this._tlsOptions) s = this._defaultAgent.createConnection({ ...this._tlsOptions, host: this.host, port: this.port, path: this.socketPath });
   else s = net.createConnection({ host: this.host, port: this.port, path: this.socketPath, localAddress: options.localAddress, family: options.family });
+  this._useSocket(s);
+};
+CR._useSocket = function (this: any, s: any) {
   this.socket = s;
+  this._noWrite = s.writable === false && !s.destroyed;
   if (this.agent) {
     const l = (this.agent.sockets[this._agentName] ??= []);
     l.push(s);
@@ -1083,6 +1126,7 @@ CR._connect = function (this: any, options: any) {
   if (this.timeout) s.setTimeout(this.timeout, () => this.emit("timeout"));
   this.emit("socket", s);
   const flush = () => {
+    if (this._noWrite) return;
     for (const [b, done] of this._pending.splice(0)) s.write(b, done);
   };
   if (s.connecting) s.once("connect", flush);
@@ -1193,6 +1237,8 @@ CR._attach = function (this: any, s: any) {
       finish(false);
       return;
     }
+    // a response whole already, only its end event to come (finish follows it): the peer's end is no hang up
+    if (res && res.complete) return;
     this._fail(nodeError(Error, "ECONNRESET", "socket hang up"), s);
   };
   const onClose = () => {
