@@ -815,6 +815,19 @@ _control/qc-sni-zone-dropped own/bun-tls-names statement want.out ["fe80::1%br_l
 # client): must fail.
 _control/qc-nc-off own/bun-tls-names fault tls-nc-off
 _check/qc-self own/bun-tls-names self
+# JS11.4 CR (RSA-PSS's salt lengths, test/js/own/bun-crypto-cr): crypto-cr-pss-zero-any, Web Cryptography's saltLength 0 verified
+# as "any salt" (the fault pss-salt-zero-any; a signature with a 32-byte salt verifies under 0); crypto-cr-node-pss-zero-any,
+# node:crypto's saltLength 0 likewise (the natives' -2).
+_control/crypto-cr-pss-zero-any own/bun-crypto-cr fault pss-salt-zero-any
+_control/crypto-cr-node-pss-zero-any own/bun-crypto-cr layer-replace node/crypto.ts ck.verify("RSA-PSS",%20s.h,%20hash,%20salt, ck.verify("RSA-PSS",%20s.h,%20hash,%20salt%20||%20-2,
+# crypto-cr-kw-jwk-no-pad, a JWK wrapped by AES-KW without its padding (RFC 3394 refuses 117 bytes); crypto-cr-kem-bits-order,
+# encapsulateBits' result enumerated ciphertext first; crypto-cr-clone-key-plain, structuredClone making a CryptoKey a plain
+# object; crypto-cr-tocryptokey-cfb8, toCryptoKey taking Bun's AES-CFB-8 extension that Node's webcrypto has not.
+_control/crypto-cr-kw-jwk-no-pad own/bun-crypto-cr fault kw-jwk-no-pad
+_control/crypto-cr-kem-bits-order own/bun-crypto-cr fault kem-bits-order
+_control/crypto-cr-clone-key-plain own/bun-crypto-cr fault clone-key-plain
+_control/crypto-cr-tocryptokey-cfb8 own/bun-crypto-cr layer-replace node/crypto.ts name.toUpperCase().startsWith("AES-CFB") name.toUpperCase().startsWith("AES-CFB-X")
+_check/crypto-cr-self own/bun-crypto-cr self
 # JS11.4 QE (test/js/own/bun-spawn-fd: a child's standard streams that are the guest's open descriptors or the process's own;
 # bun-main-preload: bun:main and bun --preload): qe-inherit-relayed, an inherited output passed on by the parent as before (what is
 # written after its end is lost); qe-flush-number, a flush() of a full socket answered by a number, not the promise of the rest's

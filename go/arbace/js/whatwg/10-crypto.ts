@@ -6,7 +6,13 @@
 // OperationError).
 
 const algNames = ["SHA-1", "SHA-256", "SHA-384", "SHA-512", "SHA3-256", "SHA3-384", "SHA3-512", "HMAC", "AES-GCM", "AES-CBC", "AES-CTR", "AES-KW", "ECDSA", "ECDH", "Ed25519", "X25519",
-  "RSASSA-PKCS1-v1_5", "RSA-PSS", "RSA-OAEP", "PBKDF2", "HKDF", "ChaCha20-Poly1305", ...(host.bun ? ["AES-CFB-8"] : [])];
+  "RSASSA-PKCS1-v1_5", "RSA-PSS", "RSA-OAEP", "PBKDF2", "HKDF", "ChaCha20-Poly1305", ...(host.bun ? ["AES-CFB-8"] : []),
+  "ML-DSA-44", "ML-DSA-65", "ML-DSA-87", "ML-KEM-768", "ML-KEM-1024"];
+// JS11.4 CR: ML-DSA (FIPS 204) and ML-KEM (FIPS 203) as the Modern Algorithms draft has them (Bun's AKP keys: ML-KEM-512 is not
+// one, BoringSSL has none), over the natives' crypto/mldsa and crypto/mlkem: a private key its seed and its public key
+const mldsaNames = ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"];
+const mlkemNames = ["ML-KEM-768", "ML-KEM-1024"];
+const akpNames = [...mldsaNames, ...mlkemNames];
 // SHA-3 (FIPS 202) as the Modern Algorithms draft names it (JS11.4e): its keys' JWKs carry no alg.
 const hashNames = ["SHA-1", "SHA-256", "SHA-384", "SHA-512", "SHA3-256", "SHA3-384", "SHA3-512"];
 const rsaNames = ["RSASSA-PKCS1-v1_5", "RSA-PSS", "RSA-OAEP"];
@@ -35,11 +41,40 @@ const usagesFor: Record<string, [string[], string[], string[]]> = {
   "X25519": [[], [], ["deriveKey", "deriveBits"]],
   "PBKDF2": [["deriveKey", "deriveBits"], [], []],
   "HKDF": [["deriveKey", "deriveBits"], [], []],
+  "ML-DSA-44": [[], ["verify"], ["sign"]],
+  "ML-DSA-65": [[], ["verify"], ["sign"]],
+  "ML-DSA-87": [[], ["verify"], ["sign"]],
+  "ML-KEM-768": [[], ["encapsulateKey", "encapsulateBits"], ["decapsulateKey", "decapsulateBits"]],
+  "ML-KEM-1024": [[], ["encapsulateKey", "encapsulateBits"], ["decapsulateKey", "decapsulateBits"]],
 };
-const allUsages = ["encrypt", "decrypt", "sign", "verify", "deriveKey", "deriveBits", "wrapKey", "unwrapKey"];
+// KeyUsage in the enumeration's order (the Modern Algorithms draft adds the KEM usages after unwrapKey)
+const allUsages = ["encrypt", "decrypt", "sign", "verify", "deriveKey", "deriveBits", "wrapKey", "unwrapKey", "encapsulateKey", "encapsulateBits", "decapsulateKey", "decapsulateBits"];
 
 function notSupported(what: string): never {
   throw domException("Unrecognized or unsupported algorithm: " + what, "NotSupportedError");
+}
+
+// unrecognized (JS11.4 CR): the normalization's failure, an algorithm not registered for the operation, in Node's and Bun's
+// words; RSAES-PKCS1-v1_5 refused by name, as Bun refuses it
+function unrecognized(name?: string): never {
+  if (name !== undefined && name.toUpperCase() === "RSAES-PKCS1-V1_5") throw domException("RSAES-PKCS1-v1_5 support is deprecated", "NotSupportedError");
+  throw domException("Unrecognized algorithm name", "NotSupportedError");
+}
+
+// codeError: a TypeError with Node's code (Bun's SubtleCrypto takes Node's argument checks)
+function codeError(code: string, message: string): any {
+  const e: any = new $TypeError(message);
+  e.code = code;
+  return e;
+}
+
+// usageError: a usage the algorithm's key cannot have, in Bun's words (generateKey's RSA "a RSA key", importKey's the name)
+function usageError(name: string, op: string): any {
+  let what = "an " + name;
+  if (aesNames.includes(name)) what = "an AES";
+  else if (rsaNames.includes(name)) what = op === "generateKey" ? "a RSA" : "an " + name;
+  else if (name === "ChaCha20-Poly1305" || name === "PBKDF2" || name === "HKDF") what = "a " + name;
+  return domException("Unsupported key usage for " + what + " key", "SyntaxError");
 }
 
 function cryptoBytes(v: any, what: string): Uint8Array {
@@ -48,16 +83,17 @@ function cryptoBytes(v: any, what: string): Uint8Array {
 }
 
 function canonicalName(name: any): string {
-  const n = toDOMString(name).toUpperCase();
+  const s = toDOMString(name);
+  const n = s.toUpperCase();
   const found = algNames.find((a) => a.toUpperCase() === n);
-  if (found === undefined) notSupported(toDOMString(name));
+  if (found === undefined) unrecognized(s);
   return found;
 }
 
 function normalizeHash(h: any): string {
   if (h === undefined) throw new $TypeError("Algorithm: hash: Missing or not an AlgorithmIdentifier");
   const n = canonicalName(isObject(h) ? h.name : h);
-  if (!hashNames.includes(n)) notSupported(n + " as a hash");
+  if (!hashNames.includes(n)) unrecognized();
   return n;
 }
 
@@ -74,22 +110,26 @@ function normalize(alg: any, op: string): any {
   };
   const supported: Record<string, string[]> = {
     digest: hashNames,
-    sign: ["HMAC", "ECDSA", "Ed25519", "RSASSA-PKCS1-v1_5", "RSA-PSS"],
-    verify: ["HMAC", "ECDSA", "Ed25519", "RSASSA-PKCS1-v1_5", "RSA-PSS"],
+    sign: ["HMAC", "ECDSA", "Ed25519", "RSASSA-PKCS1-v1_5", "RSA-PSS", ...mldsaNames],
+    verify: ["HMAC", "ECDSA", "Ed25519", "RSASSA-PKCS1-v1_5", "RSA-PSS", ...mldsaNames],
     encrypt: [...cipherNames, "RSA-OAEP"],
     decrypt: [...cipherNames, "RSA-OAEP"],
-    generateKey: ["HMAC", ...aesNames, "ChaCha20-Poly1305", "ECDSA", "ECDH", "Ed25519", "X25519", ...rsaNames],
-    importKey: ["HMAC", ...aesNames, "ChaCha20-Poly1305", "ECDSA", "ECDH", "Ed25519", "X25519", ...rsaNames, "PBKDF2", "HKDF"],
+    generateKey: ["HMAC", ...aesNames, "ChaCha20-Poly1305", "ECDSA", "ECDH", "Ed25519", "X25519", ...rsaNames, ...akpNames],
+    importKey: ["HMAC", ...aesNames, "ChaCha20-Poly1305", "ECDSA", "ECDH", "Ed25519", "X25519", ...rsaNames, "PBKDF2", "HKDF", ...akpNames],
     deriveBits: ["ECDH", "X25519", "PBKDF2", "HKDF"],
-    "get key length": ["HMAC", ...aesNames, "ChaCha20-Poly1305"],
+    // the KDFs' keys have no length: deriveKey takes the whole derived secret (JS11.4 CR)
+    "get key length": ["HMAC", ...aesNames, "ChaCha20-Poly1305", "PBKDF2", "HKDF"],
+    encapsulate: mlkemNames,
+    decapsulate: mlkemNames,
     wrapKey: ["AES-KW", ...cipherNames, "RSA-OAEP"],
     unwrapKey: ["AES-KW", ...cipherNames, "RSA-OAEP"],
   };
-  if (!supported[op].includes(name)) notSupported(name + " for " + op);
+  if (!supported[op].includes(name)) unrecognized();
   switch (op) {
     case "sign": case "verify":
       if (name === "ECDSA") r.hash = normalizeHash(need("hash"));
       if (name === "RSA-PSS") r.saltLength = toUnsignedLong(need("saltLength"));
+      if (mldsaNames.includes(name) && alg.context !== undefined) r.context = cryptoBytes(alg.context, op);
       break;
     case "encrypt": case "decrypt": case "wrapKey": case "unwrapKey":
       if (name === "AES-GCM") {
@@ -154,6 +194,8 @@ function normalize(alg: any, op: string): any {
         if (alg.length !== undefined) r.length = toUnsignedLong(alg.length);
       } else if (name === "ChaCha20-Poly1305") {
         r.length = 256;
+      } else if (name === "PBKDF2" || name === "HKDF") {
+        r.length = null;
       } else {
         r.length = toUnsignedLong(need("length"));
       }
@@ -236,8 +278,8 @@ function checkUsages(usages: any): string[] {
   return out;
 }
 
-function allowed(usages: string[], ok: string[]) {
-  for (const u of usages) if (!ok.includes(u)) throw domException("Cannot create a key using the specified key usages.", "SyntaxError");
+function allowed(usages: string[], ok: string[], name: string, op: string) {
+  for (const u of usages) if (!ok.includes(u)) throw usageError(name, op);
 }
 
 function requireUsage(key: any, usage: string, name: string) {
@@ -253,6 +295,15 @@ function requireUsage(key: any, usage: string, name: string) {
 const $u8ToBase64 = ($Uint8Array.prototype as any).toBase64;
 function b64uEncode(b: Uint8Array): string {
   return $apply($u8ToBase64, b, [{ alphabet: "base64url", omitPadding: true }]);
+}
+
+// b64uDecodeLoose: an oct JWK's k as Node's and Bun's base64url decoder reads it: characters outside the alphabet skipped, a
+// final lone character dropped ("!!!" is no bytes, which the length checks refuse)
+function b64uDecodeLoose(s: any): Uint8Array {
+  if (typeof s !== "string") throw domException("Invalid keyData", "DataError");
+  let t = s.replace(/[^A-Za-z0-9_\-+/]/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  if (t.length % 4 === 1) t = t.slice(0, -1);
+  return b64uDecode(t);
 }
 
 function b64uDecode(s: any): Uint8Array {
@@ -297,23 +348,43 @@ function jwkAlgOf(name: string, a: any): string | undefined {
   return undefined;
 }
 
-function checkJwk(jwk: any, kty: string, alg: any, usages: string[], extractable: boolean) {
-  if (!isObject(jwk)) throw new $TypeError("Failed to execute 'importKey': the key data is not a JsonWebKey.");
-  // the JsonWebKey dictionary's conversion: key_ops is a sequence of KeyUsage, an entry beyond the enumeration a TypeError
-  if (Array.isArray(jwk.key_ops)) {
-    for (const u of jwk.key_ops) if (typeof u !== "string" || !allUsages.includes(u)) throw new $TypeError("value must be enumeration (string)");
+// jwkMembers: the JsonWebKey dictionary's members in their (lexicographic) order, each read once (a getter's error propagates);
+// key_ops a sequence of KeyUsage, an entry beyond the enumeration a TypeError (Bun's)
+const jwkMemberNames = ["alg", "crv", "d", "dp", "dq", "e", "ext", "k", "key_ops", "kty", "n", "oth", "p", "priv", "pub", "q", "qi", "use", "x", "y"];
+function jwkMembers(v: any): any {
+  if (!isObject(v)) throw new $TypeError("Failed to execute 'importKey': the key data is not a JsonWebKey.");
+  const out: any = {};
+  for (const m of jwkMemberNames) {
+    const x = v[m];
+    if (x !== undefined) out[m] = x;
   }
-  if (jwk.kty !== kty) throw domException("The JWK's kty is not " + kty, "DataError");
+  if (out.key_ops !== undefined) {
+    if (!isObject(out.key_ops) || typeof out.key_ops[$Symbol.iterator] !== "function") throw new $TypeError("key_ops is not a sequence");
+    const ops = [...out.key_ops];
+    for (const u of ops) if (typeof u !== "string" || !allUsages.includes(u)) throw new $TypeError("value must be enumeration (string)");
+    out.key_ops = ops;
+  }
+  return out;
+}
+
+// checkJwk: Bun's (Node's) checks of an imported JWK in their order: kty, use, key_ops (a repeated operation first, then the
+// usages), ext, alg
+function checkJwk(jwk: any, kty: string, alg: any, usages: string[], extractable: boolean) {
+  if (jwk.kty !== kty) throw domException(jwk.kty === undefined ? "Invalid keyData" : 'Invalid JWK "kty" Parameter', "DataError");
   if (usages.length > 0 && jwk.use !== undefined && jwk.use !== (usages.some((u) => u === "sign" || u === "verify") ? "sig" : "enc")) {
-    throw domException("The JWK's use does not allow the usages", "DataError");
+    throw domException('Invalid JWK "use" Parameter', "DataError");
   }
   if (jwk.key_ops !== undefined) {
-    if (!Array.isArray(jwk.key_ops)) throw domException("The JWK's key_ops is not a sequence", "DataError");
-    for (const u of usages) if (!jwk.key_ops.includes(u)) throw domException("The JWK's key_ops does not allow " + u, "DataError");
+    const seen = new Set<string>();
+    for (const u of jwk.key_ops) {
+      if (seen.has(u)) throw domException("Duplicate key operation", "DataError");
+      seen.add(u);
+    }
+    for (const u of usages) if (!jwk.key_ops.includes(u)) throw domException("Key operations and usage mismatch", "DataError");
   }
-  if (jwk.ext === false && extractable) throw domException("The JWK is not extractable", "DataError");
+  if (jwk.ext === false && extractable) throw domException('JWK "ext" Parameter and extractable mismatch', "DataError");
   const want = jwkAlgOf(alg.name, alg);
-  if (jwk.alg !== undefined && want !== undefined && jwk.alg !== want) throw domException("The JWK's alg is not " + want, "DataError");
+  if (jwk.alg !== undefined && want !== undefined && jwk.alg !== want) throw domException('JWK "alg" does not match the requested algorithm', "DataError");
 }
 
 // ---- the operations
@@ -374,45 +445,210 @@ function nativeKind(name: string): string {
   return rsaNames.includes(name) ? "RSA" : name;
 }
 
+// keyTypeOf: the algorithm family of an spki's or pkcs8's AlgorithmIdentifier (its OID), "" when the DER is not one or its
+// algorithm is not known here (the natives judge it)
+const keyOids: Record<string, string> = {
+  "2a864886f70d010101": "RSA", "2a864886f70d01010a": "RSA", "2a8648ce3d0201": "EC", "2b6570": "Ed25519", "2b656e": "X25519",
+  "608648016503040311": "ML-DSA-44", "608648016503040312": "ML-DSA-65", "608648016503040313": "ML-DSA-87",
+  "608648016503040402": "ML-KEM-768", "608648016503040403": "ML-KEM-1024",
+};
+function derAt(b: Uint8Array, i: number): { tag: number; start: number; end: number } {
+  if (i + 2 > b.length) throw domException("Invalid keyData", "DataError");
+  const tag = b[i];
+  let len = b[i + 1], at = i + 2;
+  if (len & 0x80) {
+    const n = len & 0x7f;
+    if (n === 0 || n > 3 || at + n > b.length) throw domException("Invalid keyData", "DataError");
+    len = 0;
+    for (let j = 0; j < n; j++) len = len * 256 + b[at + j];
+    at += n;
+  }
+  if (at + len > b.length) throw domException("Invalid keyData", "DataError");
+  return { tag, start: at, end: at + len };
+}
+function derTLV(tag: number, body: Uint8Array): Uint8Array {
+  const n = body.length;
+  const head = n < 128 ? [tag, n] : n < 256 ? [tag, 0x81, n] : n < 65536 ? [tag, 0x82, n >> 8, n & 0xff] : [tag, 0x83, n >> 16, (n >> 8) & 0xff, n & 0xff];
+  const out = new $Uint8Array(head.length + n);
+  out.set(head, 0);
+  out.set(body, head.length);
+  return out;
+}
+function derCat(...parts: Uint8Array[]): Uint8Array {
+  let n = 0;
+  for (const p of parts) n += p.length;
+  const out = new $Uint8Array(n);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+function keyTypeOf(format: string, der: Uint8Array): string {
+  try {
+    const seq = derAt(der, 0);
+    let e = derAt(der, seq.start);
+    if (format === "pkcs8") e = derAt(der, e.end);
+    const oid = derAt(der, e.start);
+    if (oid.tag !== 0x06) return "";
+    let hex = "";
+    for (let i = oid.start; i < oid.end; i++) hex += (der[i] < 16 ? "0" : "") + der[i].toString(16);
+    return keyOids[hex] || "";
+  } catch {
+    return "";
+  }
+}
+const familyOf = (name: string) => (rsaNames.includes(name) ? "RSA" : name === "ECDSA" || name === "ECDH" ? "EC" : name);
+
+// the AKP keys (JS11.4 CR): {seed, pub} (a public key's seed undefined), SPKI and PKCS#8 as RFC 9881 and
+// draft-ietf-lamps-kyber-certificates write them (the private key the seed, [0], as node:crypto's layer writes it too), JWK kty
+// AKP (pub, priv the seed), raw-public and raw-seed
+const akpOid = (name: string) => {
+  const hex = Object.keys(keyOids).find((o) => keyOids[o] === name)!;
+  const b = new $Uint8Array(hex.length / 2);
+  for (let i = 0; i < b.length; i++) b[i] = parseInt(hex.slice(2 * i, 2 * i + 2), 16);
+  return derTLV(0x06, b);
+};
+const akpSeedLength = (name: string) => (mldsaNames.includes(name) ? 32 : 64);
+const mldsaLevel = (name: string) => Number(name.slice(7));
+const mlkemBits = (name: string) => Number(name.slice(7));
+function akpFromSeed(name: string, seed: Uint8Array): any {
+  if (seed.length !== akpSeedLength(name)) throw domException("Invalid keyData", "DataError");
+  const [sd, pub] = nativeResult(mldsaNames.includes(name) ? native.mldsaKeys(mldsaLevel(name), seed) : native.mlkemKeys(mlkemBits(name), seed));
+  return { seed: sd, pub };
+}
+function akpFromPublic(name: string, pub: Uint8Array): any {
+  const none = new $Uint8Array(0);
+  try {
+    if (mldsaNames.includes(name)) nativeResult(native.mldsaVerify(mldsaLevel(name), pub, none, none, none));
+    else nativeResult(native.mlkemEncapsulate(mlkemBits(name), pub));
+  } catch {
+    throw domException("Invalid keyData", "DataError");
+  }
+  return { seed: undefined, pub };
+}
+function akpImport(name: string, format: string, data: any): any {
+  switch (format) {
+    case "raw-public": return akpFromPublic(name, data);
+    case "raw-seed": return akpFromSeed(name, data);
+    case "spki": {
+      if (keyTypeOf("spki", data) !== name) throw domException(keyTypeOf("spki", data) === "" ? "Invalid keyData" : "Invalid key type", "DataError");
+      const seq = derAt(data, 0), id = derAt(data, seq.start), bits = derAt(data, id.end);
+      if (bits.tag !== 0x03 || data[bits.start] !== 0) throw domException("Invalid keyData", "DataError");
+      return akpFromPublic(name, data.slice(bits.start + 1, bits.end));
+    }
+    case "pkcs8": {
+      if (keyTypeOf("pkcs8", data) !== name) throw domException(keyTypeOf("pkcs8", data) === "" ? "Invalid keyData" : "Invalid key type", "DataError");
+      const seq = derAt(data, 0), ver = derAt(data, seq.start), id = derAt(data, ver.end), body = derAt(data, id.end);
+      const inner = data.subarray(body.start, body.end), c = derAt(inner, 0);
+      let seed: Uint8Array | undefined;
+      if (c.tag === 0x80) seed = inner.slice(c.start, c.end);
+      else if (c.tag === 0x30) {
+        const x = derAt(inner, c.start);
+        if (x.tag === 0x04) seed = inner.slice(x.start, x.end);
+      }
+      if (seed === undefined) throw domException("Importing an " + name + " PKCS#8 key without a seed is not supported", "NotSupportedError");
+      return akpFromSeed(name, seed);
+    }
+    case "jwk": {
+      if (data.alg !== name) throw domException('JWK "alg" Parameter and algorithm name mismatch', "DataError");
+      if (typeof data.pub !== "string") throw domException("Invalid keyData", "DataError");
+      const pub = b64uDecode(data.pub);
+      if (data.priv === undefined) return akpFromPublic(name, pub);
+      const k = akpFromSeed(name, b64uDecode(data.priv));
+      if (k.pub.length !== pub.length || k.pub.some((x: number, i: number) => x !== pub[i])) throw domException("Invalid keyData", "DataError");
+      return k;
+    }
+  }
+  throw domException("Unable to import " + name + " using " + format + " format", "NotSupportedError");
+}
+function akpExport(name: string, type: string, m: any, format: string): any {
+  if (format === "raw-public" && type === "public") return new $Uint8Array(m.pub);
+  if (format === "raw-seed" && type === "private") return new $Uint8Array(m.seed);
+  if (format === "spki" && type === "public") return derTLV(0x30, derCat(derTLV(0x30, akpOid(name)), derTLV(0x03, derCat(new $Uint8Array([0]), m.pub))));
+  if (format === "pkcs8" && type === "private") {
+    return derTLV(0x30, derCat(new $Uint8Array([0x02, 0x01, 0x00]), derTLV(0x30, akpOid(name)), derTLV(0x04, derTLV(0x80, m.seed))));
+  }
+  if (format === "jwk") {
+    const jwk: any = { kty: "AKP", alg: name, pub: b64uEncode(m.pub) };
+    if (type === "private") jwk.priv = b64uEncode(m.seed);
+    return jwk;
+  }
+  throw domException("Unable to export " + name + " " + type + " key using " + format + " format", "NotSupportedError");
+}
+
+// the raw formats' aliases (Node's and Bun's): raw-public and raw-secret are raw for every algorithm that has a raw format
+function rawAlias(format: string, name: string): string {
+  if (akpNames.includes(name) || name === "ChaCha20-Poly1305") return format;
+  return format === "raw-public" || format === "raw-secret" ? "raw" : format;
+}
+
+function emptyUsages(type: string): any {
+  return domException("Usages cannot be empty when importing a " + type + " key.", "SyntaxError");
+}
+
 function importKeyNow(format: string, keyData: any, a: any, extractable: boolean, usages: string[]): any {
   const name = a.name;
   const [secretUses, pubUses, privUses] = usagesFor[name];
+  if (format === "jwk") keyData = jwkMembers(keyData);
   if (secretUses.length > 0) {
+    format = rawAlias(format, name);
     if (name === "PBKDF2" || name === "HKDF") {
-      if (format !== "raw" && format !== "raw-secret") notSupported("the format " + format + " for " + name);
+      if (format !== "raw") throw domException("Unable to import " + name + " using " + format + " format", "NotSupportedError");
       if (extractable) throw domException(name + " keys are not extractable", "SyntaxError");
-      allowed(usages, secretUses);
+      allowed(usages, secretUses, name, "importKey");
+      if (usages.length === 0) throw emptyUsages("secret");
       return newKey("secret", false, { name }, usages, cryptoBytes(keyData, "importKey"));
     }
-    allowed(usages, secretUses);
-    if (usages.length === 0) throw domException("Usages cannot be empty when creating a key.", "SyntaxError");
+    allowed(usages, secretUses, name, "importKey");
     let bytes: Uint8Array;
     if (format === "raw-secret" || (format === "raw" && name !== "ChaCha20-Poly1305")) bytes = cryptoBytes(keyData, "importKey");
     else if (format === "jwk") {
-      checkJwk(keyData, "oct", { ...a, length: keyData && typeof keyData.k === "string" ? b64uDecode(keyData.k).length * 8 : 0 }, usages, extractable);
-      bytes = b64uDecode(keyData.k);
-    } else notSupported("the format " + format + " for " + name);
+      checkJwk(keyData, "oct", { ...a, length: typeof keyData.k === "string" ? b64uDecodeLoose(keyData.k).length * 8 : 0 }, usages, extractable);
+      bytes = b64uDecodeLoose(keyData.k);
+      if (name === "HMAC" && bytes.length === 0) throw domException("Zero-length key is not supported", "DataError");
+    } else throw domException("Unable to import " + name + " using " + format + " format", "NotSupportedError");
+    if (usages.length === 0) throw emptyUsages("secret");
     return secretKey(name, a, bytes, extractable, usages);
   }
+  if (akpNames.includes(name)) {
+    if (format === "jwk") checkJwk(keyData, "AKP", a, usages, extractable);
+    const m = akpImport(name, format, format === "jwk" ? keyData : cryptoBytes(keyData, "importKey"));
+    const type = m.seed !== undefined ? "private" : "public";
+    allowed(usages, type === "private" ? privUses : pubUses, name, "importKey");
+    if (type === "private" && usages.length === 0) throw emptyUsages("private");
+    return newKey(type, extractable, { name }, usages, m);
+  }
+  format = rawAlias(format, name);
   let data: any;
   if (format === "jwk") {
     const kty = rsaNames.includes(name) ? "RSA" : name === "ECDSA" || name === "ECDH" ? "EC" : "OKP";
     checkJwk(keyData, kty, a, usages, extractable);
-    if (kty === "EC" && keyData.crv !== a.namedCurve) throw domException("The JWK's crv is not " + a.namedCurve, "DataError");
-    if (kty === "OKP" && keyData.crv !== name) throw domException("The JWK's crv is not " + name, "DataError");
+    if (kty === "EC" && keyData.crv !== a.namedCurve) throw domException('JWK "crv" does not match the requested algorithm', "DataError");
+    if (kty === "OKP" && keyData.crv !== name) throw domException('JWK "crv" Parameter and algorithm name mismatch', "DataError");
     data = keyData;
-  } else if (format === "raw-secret") {
-    notSupported("the format raw-secret for " + name);
+    // Ed25519's d may be the seed and its public key (64 bytes): the trailing half must be the key the seed derives
+    if (name === "Ed25519" && typeof data.d === "string") {
+      const d = b64uDecode(data.d);
+      if (d.length === 64) {
+        const [h] = nativeResult(native.importKey("Ed25519", "", "jwk", { ...data, d: b64uEncode(d.subarray(0, 32)) }));
+        const derived = b64uDecode(nativeResult(native.exportKey(h, "jwk")).x);
+        if (derived.some((x: number, i: number) => x !== d[32 + i])) throw domException("Invalid keyData", "DataError");
+        data = { ...data, d: b64uEncode(d.subarray(0, 32)) };
+      }
+    }
   } else if (format === "raw" || format === "spki" || format === "pkcs8") {
-    if (format === "raw" && rsaNames.includes(name)) notSupported("the format raw for " + name);
+    if (format === "raw" && rsaNames.includes(name)) throw domException("Unable to import " + name + " using raw format", "NotSupportedError");
     data = cryptoBytes(keyData, "importKey");
+    if (format !== "raw") {
+      const t = keyTypeOf(format, data);
+      if (t !== "" && t !== familyOf(name)) throw domException("Invalid key type", "DataError");
+    }
   } else {
-    throw new $TypeError("Failed to execute 'importKey' on 'SubtleCrypto': '" + format + "' is not a valid enum value of type KeyFormat.");
+    throw domException("Unable to import " + name + " using " + format + " format", "NotSupportedError");
   }
   const [handle, isPrivate] = nativeResult(native.importKey(nativeKind(name), a.namedCurve || "", format, data));
   const type = isPrivate ? "private" : "public";
-  allowed(usages, isPrivate ? privUses : pubUses);
-  if (isPrivate && usages.length === 0) throw domException("Usages cannot be empty when creating a key.", "SyntaxError");
+  allowed(usages, isPrivate ? privUses : pubUses, name, "importKey");
+  if (isPrivate && usages.length === 0) throw emptyUsages("private");
   return newKey(type, extractable, asymmetricAlg(a, handle), usages, handle);
 }
 
@@ -420,6 +656,14 @@ function exportKeyNow(format: string, key: any): any {
   const s = keyOf(key);
   if (!s.extractable) throw domException("key is not extractable", "InvalidAccessError");
   const name = s.algorithm.name;
+  if (akpNames.includes(name)) {
+    const v = akpExport(name, s.type, s.material, format);
+    if (format !== "jwk") return v.buffer;
+    v.key_ops = s.usages.slice();
+    v.ext = s.extractable;
+    return v;
+  }
+  format = rawAlias(format, name);
   if (s.type === "secret") {
     if (name === "PBKDF2" || name === "HKDF") notSupported("exporting " + name + " keys");
     if (format === "raw-secret" || (format === "raw" && name !== "ChaCha20-Poly1305")) return new $Uint8Array(s.material).buffer;
@@ -433,7 +677,10 @@ function exportKeyNow(format: string, key: any): any {
       jwk.ext = s.extractable;
       return jwk;
     }
-    notSupported("the format " + format + " for " + name);
+    throw domException("Unable to export " + name + " secret key using " + format + " format", "NotSupportedError");
+  }
+  if (format === "raw-seed" || format === "raw-private" || format === "raw-secret") {
+    throw domException("Unable to export " + name + " " + s.type + " key using " + format + " format", "NotSupportedError");
   }
   const v = nativeResult(native.exportKey(s.material, format));
   if (format === "jwk") {
@@ -450,7 +697,7 @@ function generateKeyNow(a: any, extractable: boolean, usages: string[]): any {
   const name = a.name;
   const [secretUses, pubUses, privUses] = usagesFor[name];
   if (secretUses.length > 0) {
-    allowed(usages, secretUses);
+    allowed(usages, secretUses, name, "generateKey");
     if (usages.length === 0) throw domException("Usages cannot be empty when creating a key.", "SyntaxError");
     let bits: number;
     if (name === "HMAC") bits = hmacLength(a);
@@ -463,12 +710,20 @@ function generateKeyNow(a: any, extractable: boolean, usages: string[]): any {
     if (name === "HMAC") alg.hash = a.hash;
     return newKey("secret", extractable, alg, usages, bytes);
   }
-  allowed(usages, [...pubUses, ...privUses]);
+  allowed(usages, [...pubUses, ...privUses], name, "generateKey");
+  const privUsages = usages.filter((u) => privUses.includes(u));
+  if (akpNames.includes(name)) {
+    if (privUsages.length === 0) throw domException("Usages cannot be empty when creating a key.", "SyntaxError");
+    const m = akpFromSeed(name, native.random(akpSeedLength(name)));
+    return {
+      publicKey: newKey("public", true, { name }, usages.filter((u) => pubUses.includes(u)), { seed: undefined, pub: m.pub }),
+      privateKey: newKey("private", extractable, { name }, privUsages, m),
+    };
+  }
   if (name === "ECDSA" || name === "ECDH") {
     if (!curveNames.includes(a.namedCurve)) notSupported("the curve " + a.namedCurve);
   }
   const [pub, priv] = nativeResult(native.generate(nativeKind(name), a.namedCurve || "", a.modulusLength || 0, a.publicExponent || new $Uint8Array(0)));
-  const privUsages = usages.filter((u) => privUses.includes(u));
   if (privUsages.length === 0) throw domException("Usages cannot be empty when creating a key.", "SyntaxError");
   const alg = asymmetricAlg(a, priv);
   return {
@@ -538,7 +793,7 @@ function cipherNow(enc: boolean, a: any, key: any, data: Uint8Array, usage: stri
       out = nativeResult(native.aes("AES-CFB-8", enc, s.material, a.iv, data, new $Uint8Array(0), 0));
       break;
     case "ChaCha20-Poly1305":
-      if (a.iv.length !== 12) throw domException("The IV must be 12 bytes", "OperationError");
+      if (a.iv.length !== 12) throw domException("algorithm.iv must contain exactly 12 bytes", "OperationError");
       if (a.tagLength !== undefined && a.tagLength !== 128) throw domException("The tag length is not valid", "OperationError");
       out = nativeResult(native.aes("ChaCha20-Poly1305", enc, s.material, a.iv, data, a.additionalData, 16));
       break;
@@ -560,12 +815,23 @@ function overBufferLimit(): any {
   return domException("The output is larger than the buffer limit", "OperationError");
 }
 
+// checkSaltLength (JS11.4 CR): RSA-PSS's saltLength is an unsigned long, but one beyond an int's range is no salt length a key
+// can hold (Bun's: OpenSSL's setter takes an int, whose negative values would select a length); the natives check the rest
+// against the key, and take 0 as an empty salt (RFC 8017 §9.1), not "any length"
+function checkSaltLength(a: any) {
+  if (a.name === "RSA-PSS" && a.saltLength > 0x7fffffff) throw domException("The salt length does not fit the key", "OperationError");
+}
+
 function signNow(a: any, key: any, data: Uint8Array): ArrayBuffer {
   requireUsage(key, "sign", a.name);
   const s = keyOf(key);
   if (a.name === "HMAC") return native.hmac(s.algorithm.hash, s.material, data).buffer;
   if (s.type !== "private") throw domException("The key is not a private key", "InvalidAccessError");
+  if (mldsaNames.includes(a.name)) {
+    return nativeResult(native.mldsaSign(mldsaLevel(a.name), s.material.seed, data, a.context || new $Uint8Array(0))).slice().buffer;
+  }
   const hash = a.name === "ECDSA" ? a.hash : s.algorithm.hash || "";
+  checkSaltLength(a);
   return nativeResult(native.sign(a.name, s.material, hash, a.saltLength || 0, data)).buffer;
 }
 
@@ -580,10 +846,15 @@ function verifyNow(a: any, key: any, sig: Uint8Array, data: Uint8Array): boolean
     return diff === 0;
   }
   if (s.type !== "public") throw domException("The key is not a public key", "InvalidAccessError");
-  // an unsigned long past an int is refused, as Bun refuses it; one that only does not fit the signature is a failed verification
-  if (a.name === "RSA-PSS" && a.saltLength > 0x7fffffff) throw domException("The salt length is too large", "OperationError");
+  if (mldsaNames.includes(a.name)) {
+    return nativeResult(native.mldsaVerify(mldsaLevel(a.name), s.material.pub, data, sig, a.context || new $Uint8Array(0)));
+  }
   const hash = a.name === "ECDSA" ? a.hash : s.algorithm.hash || "";
-  return nativeResult(native.verify(a.name, s.material, hash, a.saltLength || 0, sig, data));
+  checkSaltLength(a);
+  // the deliberate fault pss-salt-zero-any (the driver's --fault, a control's): saltLength 0 verified as "any salt" (the natives'
+  // -2), the defect JS11.4 CR fixed
+  const salt = a.saltLength === 0 && faults.has("pss-salt-zero-any") ? -2 : a.saltLength || 0;
+  return nativeResult(native.verify(a.name, s.material, hash, salt, sig, data));
 }
 
 function deriveBitsNow(a: any, key: any, length: number | null, usage: string): Uint8Array {
@@ -594,9 +865,8 @@ function deriveBitsNow(a: any, key: any, length: number | null, usage: string): 
     case "ECDH": case "X25519": {
       const p = keyOf(a.public);
       if (p.type !== "public") throw domException("The public member is not a public key", "InvalidAccessError");
-      if (p.algorithm.name !== a.name || (a.name === "ECDH" && p.algorithm.namedCurve !== s.algorithm.namedCurve)) {
-        throw domException("The public key's algorithm does not match", "InvalidAccessError");
-      }
+      if (p.algorithm.name !== a.name) throw domException("key algorithm mismatch", "InvalidAccessError");
+      if (a.name === "ECDH" && p.algorithm.namedCurve !== s.algorithm.namedCurve) throw domException("Named curve mismatch", "InvalidAccessError");
       if (s.type !== "private") throw domException("The base key is not a private key", "InvalidAccessError");
       bits = nativeResult(native.derive(s.material, p.material));
       if (length === null) return bits;
@@ -621,15 +891,19 @@ function deriveBitsNow(a: any, key: any, length: number | null, usage: string): 
 }
 
 function keyLengthOf(a: any): number | null {
+  if (a.name === "PBKDF2" || a.name === "HKDF") return null;
   if (a.name === "HMAC") return hmacLength(a);
   if (a.name === "ChaCha20-Poly1305") return 256;
   if (a.length !== 128 && a.length !== 192 && a.length !== 256) throw domException("AES key length must be 128, 192 or 256 bits", "OperationError");
   return a.length;
 }
 
+// KeyFormat with the Modern Algorithms draft's raw formats; a value beyond it Node's ERR_INVALID_ARG_VALUE (coerced once)
 function keyFormat(f: any): string {
   const s = toDOMString(f);
-  if (!["raw", "raw-secret", "spki", "pkcs8", "jwk"].includes(s)) throw new $TypeError("Failed to execute on 'SubtleCrypto': '" + s + "' is not a valid enum value of type KeyFormat.");
+  if (!["raw", "raw-secret", "raw-public", "raw-private", "raw-seed", "spki", "pkcs8", "jwk"].includes(s)) {
+    throw codeError("ERR_INVALID_ARG_VALUE", "Failed to execute on 'SubtleCrypto': '" + s + "' is not a valid enum value of type KeyFormat.");
+  }
   return s;
 }
 
@@ -678,8 +952,12 @@ class SubtleCrypto {
   importKey(format: any, keyData: any, algorithm: any, extractable: any, keyUsages: any) {
     return run(() => {
       const f = keyFormat(format);
-      if (f === "jwk" ? !isObject(keyData) || isBufferSource(keyData) : !isBufferSource(keyData)) {
+      if (f === "jwk" && (!isObject(keyData) || isBufferSource(keyData))) {
         throw new $TypeError("Failed to execute 'importKey' on 'SubtleCrypto': the key data does not match the format " + f + ".");
+      }
+      // a buffer format's key data is a BufferSource, never read as a dictionary (Node's argument check)
+      if (f !== "jwk" && !isBufferSource(keyData)) {
+        throw codeError("ERR_INVALID_ARG_TYPE", "Failed to execute 'importKey' on 'SubtleCrypto': 2nd argument is not instance of ArrayBuffer, Buffer, TypedArray, or DataView.");
       }
       return importKeyNow(f, keyData, normalize(algorithm, "importKey"), !!extractable, checkUsages(keyUsages));
     });
@@ -706,7 +984,15 @@ class SubtleCrypto {
       const a = normalize(wrapAlgorithm, "wrapKey");
       if (!keyOf(key).extractable) throw domException("key is not extractable", "InvalidAccessError");
       const exported = exportKeyNow(f, key);
-      const bytes = f === "jwk" ? jwkToBytes(exported) : new $Uint8Array(exported);
+      let bytes = f === "jwk" ? jwkToBytes(exported) : new $Uint8Array(exported);
+      // AES-KW (RFC 3394) wraps a multiple of 8 bytes: a JWK's JSON padded with spaces, as Node and Bun pad it (JSON.parse
+      // takes the trailing whitespace back); a raw key is not padded
+      // (the deliberate fault kw-jwk-no-pad, a control's: no padding)
+      if (f === "jwk" && a.name === "AES-KW" && bytes.length % 8 !== 0 && !faults.has("kw-jwk-no-pad")) {
+        const padded = new $Uint8Array(bytes.length + 8 - (bytes.length % 8)).fill(0x20);
+        padded.set(bytes, 0);
+        bytes = padded;
+      }
       if (bytes.length > allocationLimit()) throw overBufferLimit();
       return cipherNow(true, a, wrappingKey, bytes, "wrapKey");
     });
@@ -723,14 +1009,77 @@ class SubtleCrypto {
         try {
           data = JSON.parse(utf8Decode(bytes));
         } catch {
-          throw domException("The unwrapped key is not a JWK", "DataError");
+          throw domException("WrappedKey cannot be converted to a JSON object", "DataError");
         }
       }
       return importKeyNow(f, data, imp, !!extractable, usages);
     });
   }
+  // getPublicKey (the Modern Algorithms draft's): a private key's public key, extractable, with the usages asked
+  getPublicKey(key: any, keyUsages: any) {
+    return run(() => {
+      const s = keyOf(key);
+      const usages = checkUsages(keyUsages);
+      if (s.type !== "private") throw domException("key must be a private key", "InvalidAccessError");
+      const name = s.algorithm.name;
+      allowed(usages, usagesFor[name][1], name, "importKey");
+      let m: any;
+      if (akpNames.includes(name)) m = { seed: undefined, pub: s.material.pub };
+      else {
+        const jwk = nativeResult(native.exportKey(s.material, "jwk"));
+        for (const k of ["d", "p", "q", "dp", "dq", "qi"]) delete jwk[k];
+        [m] = nativeResult(native.importKey(nativeKind(name), s.algorithm.namedCurve || "", "jwk", jwk));
+      }
+      return newKey("public", true, s.algorithm, usages, m);
+    });
+  }
+  // the KEM operations (the Modern Algorithms draft's; ML-KEM): encapsulateBits' result sharedKey first, encapsulateKey's
+  // ciphertext first, as Node and Bun enumerate them
+  encapsulateBits(algorithm: any, encapsulationKey: any) {
+    return run(() => {
+      const [sharedKey, ciphertext] = encapsulateNow(normalize(algorithm, "encapsulate"), encapsulationKey, "encapsulateBits");
+      // (the deliberate fault kem-bits-order, a control's: the ciphertext enumerated first, as encapsulateKey's)
+      if (faults.has("kem-bits-order")) return { ciphertext: ciphertext.slice().buffer, sharedKey: sharedKey.slice().buffer };
+      return { sharedKey: sharedKey.slice().buffer, ciphertext: ciphertext.slice().buffer };
+    });
+  }
+  encapsulateKey(algorithm: any, encapsulationKey: any, sharedKeyAlgorithm: any, extractable: any, keyUsages: any) {
+    return run(() => {
+      const a = normalize(algorithm, "encapsulate");
+      const imp = normalize(sharedKeyAlgorithm, "importKey");
+      const usages = checkUsages(keyUsages);
+      const [sharedKey, ciphertext] = encapsulateNow(a, encapsulationKey, "encapsulateKey");
+      return { ciphertext: ciphertext.slice().buffer, sharedKey: importKeyNow("raw-secret", sharedKey, imp, !!extractable, usages) };
+    });
+  }
+  decapsulateBits(algorithm: any, decapsulationKey: any, ciphertext: any) {
+    return run(() => decapsulateNow(normalize(algorithm, "decapsulate"), decapsulationKey, cryptoBytes(ciphertext, "decapsulateBits"), "decapsulateBits").slice().buffer);
+  }
+  decapsulateKey(algorithm: any, decapsulationKey: any, ciphertext: any, sharedKeyAlgorithm: any, extractable: any, keyUsages: any) {
+    return run(() => {
+      const a = normalize(algorithm, "decapsulate");
+      const imp = normalize(sharedKeyAlgorithm, "importKey");
+      const usages = checkUsages(keyUsages);
+      const bits = decapsulateNow(a, decapsulationKey, cryptoBytes(ciphertext, "decapsulateKey"), "decapsulateKey");
+      return importKeyNow("raw-secret", bits, imp, !!extractable, usages);
+    });
+  }
 }
 idlEnumerable(SubtleCrypto);
+
+function encapsulateNow(a: any, key: any, usage: string): [Uint8Array, Uint8Array] {
+  requireUsage(key, usage, a.name);
+  const s = keyOf(key);
+  if (s.type !== "public") throw domException("Key must be a public key", "InvalidAccessError");
+  return nativeResult(native.mlkemEncapsulate(mlkemBits(a.name), s.material.pub));
+}
+
+function decapsulateNow(a: any, key: any, ct: Uint8Array, usage: string): Uint8Array {
+  requireUsage(key, usage, a.name);
+  const s = keyOf(key);
+  if (s.type !== "private") throw domException("Key must be a private key", "InvalidAccessError");
+  return nativeResult(native.mlkemDecapsulate(mlkemBits(a.name), s.material.seed, ct));
+}
 setToStringTag(SubtleCrypto, "SubtleCrypto");
 
 const integerArrayTags = ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "BigInt64Array", "BigUint64Array"];
@@ -747,7 +1096,7 @@ class Crypto {
   set subtle(_v: any) {}
   getRandomValues(array: any) {
     if (!isTypedArray(array) || !integerArrayTags.includes($apply($taTag, array, []))) {
-      throw domException("Failed to execute 'getRandomValues' on 'Crypto': The provided ArrayBufferView is not an integer array type.", "TypeMismatchError");
+      throw domException("The data argument must be an integer-type TypedArray", "TypeMismatchError");
     }
     const n = $apply($taByteLength, array, []);
     // Bun does not enforce the 65536-byte quota (its test/js/node/test/parallel/test-webcrypto-random.js says so; fetch.test.ts and
@@ -775,6 +1124,19 @@ exported("Crypto", Crypto);
 exported("crypto", crypto);
 // node:crypto's webcrypto and subtle (JS10.4 re-exports them): the same objects
 exported("$subtle", subtle);
+// JS11.4 CR: the CryptoKey seam: the Bun host's structuredClone (its prelude's) clones a CryptoKey as a new key with the same
+// internal slots (HTML's serializable CryptoKey: type, extractable, algorithm, usages, material); node:crypto's
+// KeyObject.toCryptoKey imports one synchronously, with SubtleCrypto.importKey's checks
+exported("$cryptoKey", {
+  // (the deliberate fault clone-key-plain, a control's: a CryptoKey cloned as a plain object, as before JS11.4 CR)
+  has: (v: any) => isObject(v) && keySlot.has(v) && !faults.has("clone-key-plain"),
+  clone: (v: any) => {
+    const s = keyOf(v);
+    return newKey(s.type, s.extractable, s.algorithm, s.usages, s.material);
+  },
+  importKey: (format: any, data: any, algorithm: any, extractable: any, usages: any) =>
+    importKeyNow(keyFormat(format), data, normalize(algorithm, "importKey"), !!extractable, checkUsages(usages)),
+});
 // node:crypto's KeyObjects on the Bun host (JS11.4a): the asymmetric keys' natives, each call's value or its DOMException.
 exported("$cryptoKeys", {
   generate: (kind: string, curve: string, bits: number, exp: Uint8Array) => nativeResult(native.generate(kind, curve, bits, exp)),

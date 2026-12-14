@@ -46,6 +46,7 @@
 ["own/bun-cli" :pass ""]
 ["own/bun-conditions" :pass ""]
 ["own/bun-console-request" :pass ""]
+["own/bun-crypto-cr" :pass ""]
 ["own/bun-crypto-kdf" :pass ""]
 ["own/bun-crypto-keys" :pass ""]
 ["own/bun-crypto-t" :pass ""]
