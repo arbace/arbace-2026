@@ -40,15 +40,37 @@ chmod +x "$scratch/fake"
 # mk DIR: a fabricated checkout whose committed files are what the fake writes
 mk() {
   local d=$1
-  mkdir -p "$d/bin/lib" "$d/arbace/lang/go" "$d/go/arbace/goi" "$d/go/arbace/jrt" "$d/test/goi" "$d/test/c2j" \
+  # (.git and root-guard.bash: queue 638, the libraries load in a checkout)
+  mkdir -p "$d/.git" "$d/jdk" "$d/bin/lib" "$d/arbace/lang/go" "$d/go/arbace/goi" "$d/go/arbace/jrt" "$d/test/goi" "$d/test/c2j" \
     "$d/go/arbace/repr/go/godump" "$d/go/arbace/repr/go/internal/syntax" "$d/go/arbace/repr/go/internal/gc/compile"
   echo gc > "$d/go/arbace/repr/go/internal/gc/compile/gc.ae"
-  cp "$src/bin/generated-check" "$d/bin/"; cp "$src/bin/lib/tmpdir.bash" "$src/bin/lib/gate-cache.bash" "$d/bin/lib/"
+  cp "$src/bin/generated-check" "$d/bin/"; cp "$src/bin/lib/tmpdir.bash" "$src/bin/lib/root-guard.bash" "$src/bin/lib/gate-cache.bash" "$d/bin/lib/"
   echo N > "$d/arbace/lang/go/CompilerNodes.ae"; echo F > "$d/arbace/lang/go/CompilerAOTFn.ae"
   echo ops > "$d/go/arbace/goi/ops.ae"; echo registry > "$d/go/arbace/goi/registry.ae"
   local r=$d/go/arbace/repr/go
   for f in godump.ae godump/dump.ae internal/syntax.ae internal/syntax/a.ae; do echo "$f" > "$r/$f"; done
-  printf '#!/bin/bash\n[ "${JRT_STALE:-}" = 1 ] && exit 1\nexit 0\n' > "$d/bin/jrt"; chmod +x "$d/bin/jrt"
+  # bin/jrt: JRT_STALE=1 its modules --check finds the table stale; provides --check as the real one, its output kept in
+  # .tmp/provides.txt.new (the control's input) and compared with jdk/provides.txt: JRT_PROVIDES=stale writes another file,
+  # =nofile keeps none, =short writes one less its last line and says it is current (a check that misses a lost provider)
+  printf '%s\n' '# provides' 'm s p1' 'm s p2' > "$d/jdk/provides.txt"
+  cat > "$d/bin/jrt" <<'J'
+#!/bin/bash
+cd "$(dirname "$0")/.." || exit 2
+case $1 in
+  modules) [ "${JRT_STALE:-}" = 1 ] && exit 1; exit 0 ;;
+  provides)
+    mkdir -p .tmp; new=.tmp/provides.txt.new
+    printf '%s\n' '# provides' 'm s p1' 'm s p2' > "$new"
+    case ${JRT_PROVIDES:-} in
+      stale) echo 'm s p3' >> "$new" ;;
+      nofile) rm -f "$new"; exit 0 ;;
+      short) sed -i '$d' "$new"; exit 0 ;;
+    esac
+    if [ "${2:-}" = --check ]; then cmp "$new" jdk/provides.txt; else mv "$new" jdk/provides.txt; fi ;;
+  *) echo "fake jrt: $*" >&2; exit 2 ;;
+esac
+J
+  chmod +x "$d/bin/jrt"
 }
 
 # expect NAME WANT_STATUS [VAR=VALUE...]: generated-check on a fresh tree with the fake
@@ -61,10 +83,22 @@ expect() {
   else echo "FAIL: $name: status $got, wanted $want"; sed 's/^/        /' "$scratch/$name.out"; fails=$((fails + 1)); fi
 }
 
+# said NAME ERE: the run's output says it (a status 1 for another reason is no pass)
+said() {
+  if grep -qE "$2" "$scratch/$1.out"; then echo "ok:   $1 says why"; else echo "FAIL: $1 does not say '$2':"; sed 's/^/        /' "$scratch/$1.out"; fails=$((fails + 1)); fi
+}
+
 expect faithful 0
+said faithful 'control provides: .*as required'
 expect goi-stale 1 MODE=goi-stale          # finding 2: goi's pair compared
 expect goi-nothing 1 MODE=goi-empty        # finding 2 and 6: a generator that writes nothing
 expect modules-stale 1 JRT_STALE=1         # finding 2: bin/jrt modules --check run
+expect provides-stale 1 JRT_PROVIDES=stale   # jdk/provides.txt compared (providers-fix-1212)
+said provides-stale 'jdk/provides.txt is stale'
+expect provides-nofile 1 JRT_PROVIDES=nofile # its control has nothing to read: not passed over
+said provides-nofile 'CONTROL provides: .* left no'
+expect provides-short 1 JRT_PROVIDES=short   # its control: a check that passes a file less a provider
+said provides-short 'CONTROL provides FAILED'
 expect outside-go 1 MODE=outside-go        # finding 6: the whole tree of repr/go compared
 expect nothing 1 MODE=nothing              # a generator that writes nothing
 expect gc-stale 1 MODE=gc-stale            # gc's renamed copy compared (2026-11-22)

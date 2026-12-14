@@ -107,8 +107,7 @@ cd "$src" || exit 1
 # declared inputs stay true (bin/gate --audit); the planner only checks that its rules match names
 git -C "$src" ls-files | LC_ALL=C sort | sed 's|^|0000000000000000000000000000000000000000000000000000000000000000  |' > "$scratch/logs/files.sha256"
 echo '{:gate "a" :javac "b" :prog-units "pending" :prog-rest "c" :javac-prog-units "pending" :javac-prog-rest "d" :stage0 "e" :frozen "f" :jdk "g" :go "h" :gcc "i"}' > "$scratch/logs/hosts.edn"
-. "$src/bin/lib/tools.bash"
-root=$src
+root=$src; . "$src/bin/lib/tools.bash" # ($root set first: queue 638, the libraries load in a checkout)
 # GT9 (GTS210 (a)): the table's :host-ids hosts beside (bin/gate's gate_host_ids adds those a step names)
 for h in $(arbace_tool -p "$src/test" -m gate.crops host-names "$src/test/gate/steps.edn"); do
   grep -q ":$h \"" "$scratch/logs/hosts.edn" || sed -i "\$ s/}\$/ :$h \"x\"}/" "$scratch/logs/hosts.edn"

@@ -20,8 +20,8 @@ ok() { echo "ok:   $1"; }
 bad() { echo "FAIL: $1"; fails=$((fails + 1)); }
 unset ARBACE_SEED_GO ARBACE_SEED_PIN ARBACE_SEED_URLS ARBACE_SEED_CACHE ARBACE_SEED_OFFLINE ARBACE_SEED_MIRROR ARBACE_HOST_EXE
 P=$T/root
-mkdir -p "$P/bin/lib" "$P/seed" "$T/goroot/src"
-cp "$src/bin/seed" "$P/bin/"; for f in tmpdir renamed-env seed-go version arbace2026; do cp "$src/bin/lib/$f.bash" "$P/bin/lib/"; done
+mkdir -p "$P/bin/lib" "$P/seed" "$P/.git" "$T/goroot/src" # (.git: queue 638, the libraries load in a checkout; git init below fills it)
+cp "$src/bin/seed" "$P/bin/"; for f in tmpdir renamed-env seed-go version arbace2026 root-guard; do cp "$src/bin/lib/$f.bash" "$P/bin/lib/"; done
 echo go1.27.1 > "$T/goroot/VERSION"; echo 'package x' > "$T/goroot/src/x.go"; export ARBACE_GOROOT=$T/goroot
 echo "$(root=$P bash -c ". '$P/bin/lib/seed-go.bash'; seed_go_goroot_hash '$T/goroot'")  go1.27.1" > "$P/seed/goroot.sha256"
 printf '.tmp/\ntarget/\n' > "$P/.gitignore"
