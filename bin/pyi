@@ -2272,7 +2272,7 @@ runtime_programs() {
 # bin/lib/ci/musl's place, the main checkout's C1 fetch, or fetched; its directory printed
 musl_src() {
   local d="$WORK/musl" m="$WORK/musl/musl-1.2.6" url sum tb cmain
-  url=$(sed -n '/:musl-1.2.6/,/:top/s/^ *:url "\(.*\)"/\1/p' "$root/test/c/corpora.edn")
+  url=$(sed -n '/:musl-1.2.6/,/:top/s/^ *{\{0,1\}:url "\(.*\)"/\1/p' "$root/test/c/corpora.edn")
   sum=$(sed -n '/:musl-1.2.6/,/:top/s/^ *:sha256 "\(.*\)"/\1/p' "$root/test/c/corpora.edn")
   [ -f "$m/.pinned" ] && [ "$(cat "$m/.pinned")" = "$sum" ] && { echo "$m"; return 0; }
   cmain=${root%%/.tmp/gate-clean/*}; cmain=${cmain%%/.tmp/worktrees/*}

@@ -317,7 +317,7 @@ bun_check() {
     [ "$work" != "$bun_dir/check" ] || work=$bun_dir/essential
   fi
   bun_build
-  rm -rf "$work"; mkdir -p "$work/runs"
+  jsi_work_clear "$work" || return 2; mkdir -p "$work/runs"
   if [ -n "$essential" ]; then
     bun_only=$root/test/js/essential-bun.txt
     record=essential

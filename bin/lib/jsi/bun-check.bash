@@ -230,7 +230,7 @@ bun_corpus_main() {
   BUNC_TREE=$(bunc_tree); bun_build; BUNC_EXE=$(bun_exe)
   t0=$(date -u +%s)
   if [ -z "$judge_only" ]; then
-    rm -rf "$work"; mkdir -p "$work"
+    jsi_work_clear "$work" || exit 2
     bunc_plan "$work" "$BUNC_TREE" "$only"
     echo "jsi bun check: $(grep -c . "$work/files.tsv") files planned, $(grep -vc $'\trun$' "$work/files.tsv") taken out by expectations.txt; $jobs at a time"
     bunc_run "$work" "$jobs"

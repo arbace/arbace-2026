@@ -291,7 +291,7 @@ jsi_wasm_check() {
   t0=$(date -u +%s)
   jsi_wasm_build; shim_build
   exe=$(jsi_exe); wasm=$(jsi_wasm); key=$(jsi_key); t262=$(jscorp_root test262)
-  rm -rf "$work"; mkdir -p "$work/ref/own"
+  jsi_work_clear "$work" || return 2; mkdir -p "$work/ref/own"
   jsi_wasm_check_plan "$work" || return 1
   # the page: every run in one jsi.wasm, the module's start paid once
   jsi_wasm_page "$work/page" "$wasm"

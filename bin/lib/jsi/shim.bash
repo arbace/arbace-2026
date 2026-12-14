@@ -223,7 +223,7 @@ shim_check() {
     [ -n "${only// /}" ] || { echo "jsi shim: the essential list names no js/ row" >&2; return 1; }
   fi
   shim_build
-  rm -rf "$work"; mkdir -p "$work/runs"
+  jsi_work_clear "$work" || return 2; mkdir -p "$work/runs"
   : > "$work/rows.tsv"; : > "$work/controls.tsv"
   while read -r n _; do
     case $n in ''|'#'*|shim) continue ;; esac
