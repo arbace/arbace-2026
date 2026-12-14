@@ -9,7 +9,8 @@ meant as the first step's material, not as a plan to start.
 Updated 2026-12-12 for the eighteen crops (the user's request): the section "Update, 2026-12-12: eighteen crops" after the summary,
 the four new rows of §1.1's table, and the word "crop" below. The rest of the survey is as of 2026-12-08, and its counts are as of
 `24aeb29ac`. Added 2026-12-13 (the user's request): the section "Values immutable, places explicit" at the end, an input to
-CRS2, CRS3 and CRS6; nothing in it is decided.
+CRS2, CRS3 and CRS6; nothing in it is decided. Added 2026-12-14 (the user's request): "The program as a graph: what go-whim
+measured", the last section, an input to CRS2, CRS13, CRS16, CRS20 and CRS21; nothing in it is decided either.
 
 Base: branch `core-survey-1208` from `main` `24aeb29ac`. The work was reading and light counting (`wc -l`, `grep`):
 
@@ -160,6 +161,8 @@ each new crop brought its own machine, and only MLIR came in the kernel's shape.
   - the memory worlds (managed, flat and a third);
   - where MLIR stands;
   - ownership as distinct from compile-time garbage collection.
+- **The inputs of 2026-12-13 and 2026-12-14**, also at the end: values immutable and places explicit; the program as a graph, from
+  go-whim's measurements.
 - **CRS3-CRS24 stay open.** The user's sequence: the milestone first (the eighteen crops at 100%, tagged), then the fresh
   repository's refocus on the common representation (doc/AGENDA.md, "after the milestone"). The own native-ISA back end (the long
   term) comes after that.
@@ -903,6 +906,8 @@ by step (§0). §6 orders them.
   - *Recommended: (b), then (c).* §1.6's numbers say where the time goes: two hour-long j2g runs in a 3 h 44 min build, because
     j2g's analysis needs the closed world. A per-unit summary of what j2g needs from a class (its edge, its reached methods) is
     what makes (b) possible; the core inherits the rule from its first stage instead of retrofitting it.
+    go-whim built and measured such a scheme, with stable ids as the identity and hashes as keys only: "The program as a graph"
+    below (2026-12-14).
 
 ### 4.7 Order and records
 
@@ -1001,6 +1006,9 @@ doc/mlir/MLIR-SURVEY.md; doc/js/JS-SURVEY.md; doc/classes/CLASSFILE-CROP-SURVEY.
 `go/arbace/clib/clib.ae`, `go/arbace/scm/eval.ae`, `overlay/go/runtime/`; `mac/kernel-demo-survey-1207:doc/KERNEL-DEMO-SURVEY.md`;
 `mac/rf14a-compiled-front:RF14A-NOTES.md`; `mac/asm-rv-1207`; `mac/mlir-1208`'s log; `jb5-host-1208`'s `.tmp/gate-build.log`
 and `.tmp/gate-exe/321c57ec093123cef791/amd64/` (2026-12-08).
+
+Added 2026-12-14: github.com/arbace/go-whim at `80c49bf53cd6340487ac623f3d6d135b77ac1db6`, `doc/GRAPH.md`, `doc/GRAPH-MIGRATION.md`
+and `doc/LISP-SANDBOX.md` (the tree `bin/go-whim fetch` fetches by its pin, `bin/lib/crops/gowhim.bash`).
 
 On the web: the URLs in §3, read on 2026-12-08. Pages that did not load (each claim from them marked **to verify**): Sulong's
 MANAGED.md (404), the Canonical ABI page (no text), webassembly.org's feature table, openjdk.org's JEP 444, JEP 401, Valhalla and
@@ -1270,3 +1278,105 @@ risk.
   contents, is what a unit refers to.
 - **The purpose (the user, 2026-12-13; the fresh repository's README, drafted for GG4):** values that hash, print and compare are
   what make the representation precise and reproducible; explicit places make every mutation visible to a tool, human or agent.
+
+## The program as a graph: what go-whim measured (input to CRS2, CRS13, CRS16, CRS20 and CRS21, the user's request, 2026-12-14)
+
+The user, 2026-12-13: go-whim's live, editable representation of a program was built so that its editor and its build could work on
+the program itself instead of passing text through pipelines of line edits; does it hold anything for Arbace, even as an idea? It
+does: it is a small core, built and measured. This section records it as input. Nothing is decided. The figures are go-whim's own
+(github.com/arbace/go-whim at `80c49bf53cd6`, `doc/GRAPH.md`, `doc/GRAPH-MIGRATION.md` and `doc/LISP-SANDBOX.md`, read in the
+copy `bin/go-whim fetch` pins); nothing was rerun here. "Expected" marks what is ours and not measured.
+
+### What it is
+
+go-whim turns vim's C, as one file, into whim, a smaller editor, in 104 phases. Each phase used to edit the text, and the text was parsed
+again after it. Now the program is imported once, every phase edits one graph, and C is printed at the end.
+
+- **Nodes have stable ids.** Every declaration, statement, expression, type and member is a node. Its id survives every edit around
+  it and is never given twice; a node that replaces others says which ids it supersedes.
+- **Edges have kinds.** *Contains* is the syntax, in order, and the one spanning tree a printer walks. *Refers* goes from each use
+  to its definition, members resolved by their type. *Typed* goes from an expression to its type, which is a node too. *Derived*
+  edges are what analyses find (calls, reads, writes), each kind named for the analysis that keeps it.
+- **Edits are checked where they are made.** An edit that breaks an invariant is refused and the broken edge is named. Deleting a
+  definition leaves dangling references, and rules close over them: a use of a deleted constant becomes its value, a call of a
+  deleted function goes, an emptied statement goes.
+- **Dead code is garbage collection** over the refers edges, from the program's roots.
+- **Text is a view.** A view is a root, the edge kinds that count as children, and where to stop: a whole file in C, every use of
+  one option, a function with its callers. It prints as Lisp with the ids, so an edit made in a view is an edit of the graph.
+
+### What was measured
+
+On a program of 2.1 to 4.8 MB of C (239,000 to 545,000 nodes):
+
+| | on text | on the graph |
+| --- | ---: | ---: |
+| the whole build, 104 phases in order | 451 s | 128 s (34 s in parallel) |
+| reading the program, median | 779 ms (parse and type check) | 40 ms (the stored Lisp, about 19 times faster) |
+| removing dead code, all phases (the import apart) | 134 s | 15 s |
+| the import, once | | 2.2 times the parse and check |
+| every use resolved to its definition (one version) | by name, 3,876 member uses ambiguous | all of them, by type |
+| the caller and use index after one edit | | 4.5 ms, against 25 to 43 ms made afresh |
+
+Identity and storage, over the 103 stored versions of the program (701 MB of Lisp):
+
+| | |
+| --- | ---: |
+| distinct nodes by content hash, of 26.1 million | 3.5% |
+| a store of nodes by content hash | 21.9% of the bytes |
+| a store of top-level units by their own bytes, with stable ids (what was built) | **10.3%** |
+| one struct member deleted: forms changed by content hash | 1,149 |
+| the same, with a type hashed by its name | 72 |
+| hashing a version | 85 to 210 ms |
+
+### What it settles, and what it leaves open
+
+1. **Names for identity, hashes for keys.** The content hash is Unison's: cycles hashed as one unit, equal nodes one hash. It was
+   built and tested, and then *not* made the identity. Through the types, one struct member re-identifies a fifth of the program,
+   while an id stays. The hash is computed at the end of a step, as the key of a cache. The smallest store came from the ids too: a
+   form that names a struct by its id does not change its bytes when the struct changes.
+2. **Two keys, for two questions.** A fact that depends on a type's layout must be keyed by the content hash. A fact that does not
+   may be keyed with types by name, and survives most edits. Choosing wrongly is either slow or unsound, so each analysis has to
+   say which it is.
+3. **The gain needs the whole chain.** go-whim's pilot put a tree beside the text and lost: a phase took 3.9 s against 2.4 to
+   3.2 s, because converting cost more than editing saved. The gain came only when every phase stood on the graph.
+4. **It is one program in one language.** A closed world, one file, C's nominal types, no macros that run, nothing redefined while it
+   runs. How a graph behaves over jdk26u's modules, over eighteen crops, or under a REPL that redefines, it does not say. Nor is its
+   3.5 times a forecast for Arbace: go-whim saved parsing, and j2g's hours go to whole-program analysis (§1.6).
+
+### How it meets the core
+
+The kernel chosen in CRS1 (c) and CRS2 (b), operations with regions, already is such a graph's spanning tree. SSA values are its
+refers edges inside a function. What go-whim adds is the rest: the same discipline for names, types and derived facts across the whole
+program, stable ids, edits that cannot leave the graph inconsistent, and text demoted to a view.
+
+- **CRS2 (the kernel's shape).** Regions give *contains* and SSA gives *refers* within a function. Between functions MLIR refers to
+  symbols by name; in memory those should be resolved edges, with the name left to the text.
+- **CRS13 (provenance).** The id rule with its record of superseded ids is provenance that passes keep by construction: an operation
+  a pass makes names those it replaces, back to the crop's form.
+- **CRS16 (printing).** A crop's printed text is one view among many. An editor, a reviewer or an agent can ask for another: the
+  callers of a function, every use of a field, what a change touched.
+- **CRS20 (the encoding).** One point for its sizes: go-whim's Lisp with ids is three times the C's bytes, and the same as EDN with
+  tagged ids half as long again and 1.8 times slower to read. The ids belong in the encoding, because they are what makes unchanged
+  units identical.
+- **CRS21 (caching per unit).** This is its design, measured: the unit is a top-level form; a content key and a by-name key; derived
+  facts kept up to date under edits within a process, and cached by digest between processes. j2g's reached methods and its edge's
+  answers would be derived facts of this kind (expected).
+- **The REPL in the sandbox.** `LISP-SANDBOX.md` sketches the far end: the graph in a content-addressed store instead of a file
+  system, and the editor written in the language it edits.
+
+### What Arbace has to add
+
+- **Late binding.** A Clojure var is a place ("Values immutable, places explicit", above): a use refers to the var, not to its
+  current value, and compiled code that assumes the value needs a derived edge saying so.
+- **Macros.** An expansion depends on the macro's definition and on what it read while it ran. Without that edge, a key by content is
+  wrong.
+- **Several crops in one graph.** A call from Python into C crosses a boundary (CRS4 to CRS6), and its edge should say which.
+- **Scale.** j2g translates 47,665 classes. Memory per node and the import's cost have to be measured at that size first.
+
+### What it suggests, for after the milestone
+
+A first measurement before any design, on material that exists: Arbace's own namespaces, or one jdk26u module's Java forms, imported
+as a graph. It would give the import's time, the memory per node, the read's time, and how many units one typical commit changes under
+each of the two keys. `bin/gate-unit-keys` already measures the last at the level of a namespace. The survey on definition hashes as
+build keys, which the user set for after the milestone (2026-12-13), starts from this section, and the two bounds of the user's
+challenge (every crop expressible, time and space bounded) are what it should be judged by.
