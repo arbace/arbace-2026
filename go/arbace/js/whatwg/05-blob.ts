@@ -73,14 +73,31 @@ function blobBytes(v: any): Uint8Array {
   return blobOf(v).bytes;
 }
 
-function normalizeBlobType(t: any): string {
+// interned: whether the type is one a program states (a multipart body's file keeps the type its part names)
+function normalizeBlobType(t: any, interned = true): string {
   const s = toDOMString(t);
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
     if (c < 0x20 || c > 0x7e) return "";
   }
+  // Bun's interned types, spelled as the argument is: a few stand for their canonical spelling (application/json is its
+  // application/json;charset=utf-8), so a Blob's type is that; any other is lowercased (the deliberate fault blob-type-as-stated)
+  if (host.bun && interned && bunBlobTypes[s] !== undefined && !faults.has("blob-type-as-stated")) return bunBlobTypes[s];
   return s.toLowerCase();
 }
+
+const bunBlobTypes: any = {
+  __proto__: null,
+  "application/webassembly": "application/wasm",
+  "application/javascript": "text/javascript;charset=utf-8",
+  "text/javascript": "text/javascript;charset=utf-8",
+  "text/jsx": "text/javascript;charset=utf-8",
+  "application/json": "application/json;charset=utf-8",
+  "application/x-www-form-urlencoded": "application/x-www-form-urlencoded;charset=UTF-8",
+  "text/css": "text/css;charset=utf-8",
+  "text/html": "text/html;charset=utf-8",
+  "text/plain": "text/plain;charset=utf-8",
+};
 
 function blobPartsBytes(parts: any, endings: string): Uint8Array {
   if (parts === undefined) return new $Uint8Array(0);

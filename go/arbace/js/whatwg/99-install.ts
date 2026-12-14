@@ -88,7 +88,7 @@ if (host.bun) {
         "url: " + bunInspect(this.url) + ",",
         "status: " + r.status + ",",
         "statusText: " + bunInspect(r.statusText) + ",",
-        "headers: " + indent(bunInspect(r.headersObj)) + ",",
+        "headers: " + indent(bunInspect(r.textType === null ? r.headersObj : newHeaders(r.headers.list.filter((x: any) => x !== r.textType), "none"))) + ",",
         "redirected: " + this.redirected + ",",
         "bodyUsed: " + used + (body === null || used ? "" : ","),
       ];

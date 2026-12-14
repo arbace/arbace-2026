@@ -1065,3 +1065,8 @@ _control/js114-nodeutil-iserror-tag own/bun-js114-nodeutil layer-replace node/ut
 _control/js114-nodeutil-errno-table own/bun-js114-nodeutil layer-replace node/util.ts [-3008,%20"EAI_NONAME" [-3008,%20"EAI_NONAMEx"
 _control/js114-nodeutil-validate-allow-array own/bun-js114-nodeutil layer-replace internal/validators.ts !(options%20&%20kValidateObjectAllowArray)%20&&%20Array.isArray false%20&&%20Array.isArray
 _check/js114-nodeutil-self own/bun-js114-nodeutil self
+# JS11.4 INSPECT: a Blob's interned types and a response's text body, whose type its headers do not print (own/bun-blob-types);
+# each must fail.
+_control/blob-type-as-stated own/bun-blob-types fault blob-type-as-stated
+_control/response-text-type-listed own/bun-blob-types fault response-text-type-listed
+_check/blob-types-self own/bun-blob-types self

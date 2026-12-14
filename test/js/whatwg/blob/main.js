@@ -31,7 +31,7 @@ const rejects = async (name, p, want) => {
   for await (const ch of new Blob(["xyz"]).stream()) chunks.push(...ch);
   eq("stream", chunks, [120, 121, 122]);
   const f = new File(["data"], "a.txt", { type: "text/plain", lastModified: 42 });
-  eq("File", [f.name, f.size, f.type, f.lastModified, f instanceof Blob, Object.prototype.toString.call(f)], ["a.txt", 4, "text/plain", 42, true, "[object File]"]);
+  eq("File", [f.name, f.size, f.type, f.lastModified, f instanceof Blob, Object.prototype.toString.call(f)], ["a.txt", 4, "text/plain;charset=utf-8", 42, true, "[object File]"]);
   eq("File lastModified default", typeof new File([], "x").lastModified, "number");
   throws("File needs a name", () => new File([]), "TypeError");
   const url = URL.createObjectURL(b);

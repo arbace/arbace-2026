@@ -21,7 +21,7 @@ const rejects = async (name, p, want) => {
   fd.append("f", new Blob(["content"], { type: "text/plain" }));
   fd.append("g", new Blob(["G"]), "g.bin");
   eq("get and getAll", [fd.get("a"), fd.getAll("a"), fd.has("b"), fd.get("none")], ["1", ["1", "2"], true, null]);
-  eq("Blob becomes File", [fd.get("f") instanceof File, fd.get("f").name, fd.get("g").name, fd.get("f").type], [true, "blob", "g.bin", "text/plain"]);
+  eq("Blob becomes File", [fd.get("f") instanceof File, fd.get("f").name, fd.get("g").name, fd.get("f").type], [true, "blob", "g.bin", "text/plain;charset=utf-8"]);
   fd.set("a", "3");
   eq("set", fd.getAll("a"), ["3"]);
   eq("keys in order", [...fd.keys()], ["a", "b", "f", "g"]);
@@ -32,7 +32,7 @@ const rejects = async (name, p, want) => {
   const ct = req.headers.get("content-type");
   eq("multipart type", ct.startsWith("multipart/form-data; boundary="), true);
   const back = await req.formData();
-  eq("multipart round trip", [back.get("a"), back.get("b"), back.get("f").name, back.get("f").type, await back.get("f").text()], ["3", "x\r\ny", "blob", "text/plain", "content"]);
+  eq("multipart round trip", [back.get("a"), back.get("b"), back.get("f").name, back.get("f").type, await back.get("f").text()], ["3", "x\r\ny", "blob", "text/plain;charset=utf-8", "content"]);
   const body = "--XX\r\nContent-Disposition: form-data; name=\"k\"\r\n\r\nv\r\n--XX\r\nContent-Disposition: form-data; name=\"up\"; filename=\"u.txt\"\r\nContent-Type: text/csv\r\n\r\n1,2\r\n--XX--\r\n";
   const parsed = await new Response(body, { headers: { "content-type": "multipart/form-data; boundary=XX" } }).formData();
   eq("multipart parse", [parsed.get("k"), parsed.get("up").name, parsed.get("up").type, await parsed.get("up").text()], ["v", "u.txt", "text/csv", "1,2"]);

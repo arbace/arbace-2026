@@ -841,7 +841,7 @@ function parseFormData(b: Uint8Array, type: string | null): any {
     }
     if (name === null) throw formDataError("Failed to parse body as FormData: a part has no name");
     const unescape = (s: string) => s.replace(/%0A/gi, "\n").replace(/%0D/gi, "\r").replace(/%22/g, "\"");
-    if (filename !== null) list.push([unescape(name), newFile(content, unescape(filename), normalizeBlobType(ctype), Date.now())]);
+    if (filename !== null) list.push([unescape(name), newFile(content, unescape(filename), normalizeBlobType(ctype, false), Date.now())]);
     else list.push([unescape(name), utf8Decode(content)]);
     pos = next + 2;
   }
@@ -961,8 +961,10 @@ const responseSlot = new WeakMap<object, any>();
 const nullBodyStatus = [101, 103, 204, 205, 304];
 const redirectStatus = [301, 302, 303, 307, 308];
 
+// textType is the entry of the headers that a response's text body gave it (null: none). The headers of Bun's Response do not
+// hold a text's type (a Blob's they do); a print leaves the entry out (99-install.ts)
 function newResponseRecord(obj: any): any {
-  const r = { type: "default", urlList: [] as string[], status: 200, statusText: "", headers: null as any, body: null as any, headersObj: null as any, aborted: false };
+  const r = { type: "default", urlList: [] as string[], status: 200, statusText: "", headers: null as any, body: null as any, headersObj: null as any, aborted: false, textType: null as any };
   responseSlot.set(obj, r);
   return r;
 }
@@ -984,7 +986,7 @@ function initializeResponse(r: any, init: any, body: [any, string | null] | null
     // body bytes for null body statuses"); the standard refuses it
     if (nullBodyStatus.includes(status) && !bunSpelling) throw new $TypeError("Response with null body status cannot have body");
     r.body = body[0];
-    if (body[1] !== null && headerListGet(r.headers.list, "content-type") === null) r.headers.list.push(["content-type", body[1]]);
+    if (body[1] !== null && headerListGet(r.headers.list, "content-type") === null) r.headers.list.push(r.textType = ["content-type", body[1]]);
   }
 }
 
@@ -995,6 +997,7 @@ class Response {
     r.headersObj = newHeaders([], "response");
     r.headers = headersSlot.get(r.headersObj);
     initializeResponse(r, init || {}, body === null || body === undefined ? null : extractBody(body));
+    if (typeof body !== "string" || !bunSpelling || faults.has("response-text-type-listed")) r.textType = null;
   }
   static error() {
     const o = Object.create(Response.prototype);
@@ -1046,6 +1049,7 @@ class Response {
     r.headersObj = newHeaders([], "response");
     r.headers = headersSlot.get(r.headersObj);
     initializeResponse(r, isObject(init) ? init : {}, [bodyFromBytes(utf8Encode(text)), jsonType]);
+    r.textType = null;
     if (bunSpelling && typeof init === "number") r.status = Math.max(0, Math.min(65535, init | 0));
     return o;
   }
@@ -1073,6 +1077,7 @@ class Response {
     c.statusText = r.statusText;
     c.headersObj = newHeaders(r.headers.list.map((x: any) => x.slice()), r.headers.guard);
     c.headers = headersSlot.get(c.headersObj);
+    c.textType = c.headers.list[r.headers.list.indexOf(r.textType)] ?? null;
     c.body = cloneBody(r.body);
     return o;
   }
