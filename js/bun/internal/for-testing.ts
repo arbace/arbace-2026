@@ -7,6 +7,7 @@
 import { highlightJavaScript, highlightJavaScriptRedacted } from "arbace:layer/bun/highlight";
 import { liveSinks } from "arbace:layer/bun/io";
 import fsn from "arbace:native/fs";
+import * as nodefs from "node:fs";
 import sub from "arbace:native/subprocess";
 import un from "arbace:native/util";
 import sq from "arbace:native/sqlite";
@@ -140,6 +141,42 @@ export function setSyntheticAllocationLimitForTesting(n: any): number {
   const v = n === undefined ? Infinity : Number(n);
   Object.defineProperty(globalThis, SYNTH, { value: v, writable: true, configurable: true, enumerable: false });
   return syntheticLimit(v);
+}
+
+// createStatsForIno(ino, bigint): a Stats (BigIntStats when bigint) whose other fields are zero and whose ino is the unsigned
+// 64-bit value as Node's stat has it from libuv: a double for Stats (static_cast<double>(uint64_t), no clamp to INT64_MAX),
+// the int64 with the same bits for BigIntStats (static_cast<int64_t>(uint64_t)), 2^63 and above negative
+export function createStatsForIno(ino: any, bigint?: any): any {
+  const u = BigInt.asUintN(64, BigInt(ino));
+  if (bigint) {
+    const o: any = {};
+    for (const k of ["dev", "mode", "nlink", "uid", "gid", "rdev", "blksize", "size", "blocks", "atimeMs", "mtimeMs", "ctimeMs", "birthtimeMs"]) o[k] = 0;
+    o.ino = BigInt.asIntN(64, u);
+    return new (nodefs as any).BigIntStats(o);
+  }
+  return new (nodefs as any).Stats(0, 0, 0, 0, 0, 0, 0, Number(u), 0, 0, 0, 0, 0, 0);
+}
+
+// memfd_create(size): the descriptor of an anonymous file of that many bytes, read and write, held by no name: Linux's memfd as
+// the guest has it, a file of the guest's temporary directory made, opened and unlinked at once (its bytes go with the
+// descriptor), so no path of the guest or the host stays
+let memfdCount = 0;
+export function memfd_create(size?: any): number {
+  const dir = (globalThis as any).process.env.TMPDIR || "/tmp";
+  const path = dir + "/.memfd-" + (globalThis as any).process.pid + "-" + ++memfdCount + "-" + Math.floor(Math.random() * 1e9);
+  const fd = nodefs.openSync(path, "wx+");
+  nodefs.unlinkSync(path);
+  if (size > 0) nodefs.ftruncateSync(fd, Number(size));
+  return fd;
+}
+
+// translateUVErrorToE(code) and translateNtStatusToE(status): libuv's and NT's error tables are Windows' alone; on any other
+// system they answer undefined, as Bun's hooks do
+export function translateUVErrorToE(_code: any): undefined {
+  return undefined;
+}
+export function translateNtStatusToE(_status: any): undefined {
+  return undefined;
 }
 
 export const stringsInternals = {
@@ -328,18 +365,18 @@ function parked(name: string): any {
 }
 const parkedHooks = Object.fromEntries(`
   Dequeue SQL addBlockedSPKIForTesting arrayBufferViewHasBuffer bindgen bundlerWorkerLiveCount byteStreamInternals
-  bytecodeOrderNames canonicalizeIP clearBlockedSPKIsForTesting createStatsForIno cssInternals dgramInternals
+  bytecodeOrderNames canonicalizeIP clearBlockedSPKIsForTesting cssInternals dgramInternals
   dnsCacheSeed dnsGetaddrinfoError dnsIsAllLoopbackOfOneFamily dnsIsLocalhostName duplexTLSInternals emitMemoryPressure
   escapePowershell fetchH2Internals fetchH3Internals frameworkRouterInternals getCounters
   getDevServerDeinitCount getEventLoopStats getWebStreamState hostedGitInfo iniInternals install_test_helpers
   internalModuleBytecode internalModulesLoadedFromBytecode internalSourceMap isArchitectureMatch
   isMemoryPressureWatcherInstalled isModuleResolveFilenameSlowPathEnabled isOperatingSystemMatch
-  isolatedModuleCacheSourceType linearFifoOrderedRemoveProbe memfd_create memoryPressurePsiFilter
+  isolatedModuleCacheSourceType linearFifoOrderedRemoveProbe memoryPressurePsiFilter
   memoryPressurePsiTrigger memoryPressureWatcherHasOsBackend namedPipeInternals napiThreadsafeFunctionLiveCount
   nativeFrameForTesting noOpForTesting npm_manifest_test_helpers patchInternals proxyInternals readTarball
   semverIntersects setMaxMarkdownBlockBytesForTesting setSocketOptions shellInternals sigactionLayout
   sourceHasLineStarts spawnThreadsForTesting sslCtxLiveCount structuredCloneAdvanced
-  translateNtStatusToE translateUVErrorToE upgrade_test_helpers
+  upgrade_test_helpers
 `.trim().split(/\s+/).map(name => [name, parked(name)]));
 
 export default {
@@ -358,6 +395,7 @@ export default {
   decodeURIComponentSIMD,
   lowercaseHeaderNameSIMD,
   setSyntheticAllocationLimitForTesting,
+  createStatsForIno, memfd_create, translateUVErrorToE, translateNtStatusToE,
   stringsInternals,
   socketFaultInjection,
   fileSinkInternals,

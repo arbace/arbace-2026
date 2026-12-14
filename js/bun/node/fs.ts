@@ -30,7 +30,7 @@
 import n0 from "arbace:native/fs";
 import bn from "arbace:native/buffer";
 import { Buffer } from "node:buffer";
-import { argType, argValue, nodeError, validateFunction, validateBoolean, validateInteger, outOfRange, AbortError } from "arbace:layer/internal/errors";
+import { argType, argValue, nodeError, validateFunction, validateBoolean, validateInteger, outOfRange, AbortError, getSyntheticLimit } from "arbace:layer/internal/errors";
 import { EventEmitter } from "node:events";
 import { normalizeEncoding } from "arbace:layer/internal/encoding";
 import { Glob } from "arbace:layer/bun/glob";
@@ -307,21 +307,71 @@ export function fstatSync(fd: number, options?: any): any {
   return statsOf(n.fstat(fd), options);
 }
 
+// What a whole read refuses past (Bun's allocator, bun:internal-for-testing's setSyntheticAllocationLimitForTesting; 2^32 - 1 bytes
+// unset) fails as Bun's read does, ENOMEM from "read" (the path in the message when the read was of a path); a file of unknown
+// length (a device, a pipe, a descriptor's rest) is read in steps whose size doubles up to a MiB, the limit checked before each
+// is kept, so an endless one ends at the limit and never allocates up to it first; jsi's own bound on one data block (2^28 bytes)
+// is the limit's ceiling there, past which no read could be held either.
+const kReadCeiling = 2 ** 28;
+function enomem(path?: string): any {
+  const e: any = new Error("ENOMEM: not enough memory, read" + (path === undefined ? "" : " '" + path + "'"));
+  e.errno = -12;
+  e.code = "ENOMEM";
+  e.syscall = "read";
+  if (path !== undefined) e.path = path;
+  return e;
+}
+function readSteps(fd: number, limit: number, path?: string): any {
+  const cap = Math.min(limit, kReadCeiling);
+  const chunks: any[] = [];
+  let total = 0;
+  let size = 65536;
+  for (;;) {
+    const c = Buffer.alloc(size);
+    const k = n.read(fd, c, -1);
+    if (k === 0) break;
+    if (total + k > cap) throw enomem(path);
+    total += k;
+    chunks.push(k === size ? c : c.subarray(0, k));
+    if (size < 1048576) size *= 2;
+  }
+  return Buffer.concat(chunks);
+}
+
+// readFileBounded(p, limit): readFileSync's bytes of a path or a descriptor (no encoding, flag "r"), refused past limit bytes
+export function readFileBounded(p: any, limit: number): any {
+  if (isFd(p)) return readSteps(p, limit);
+  const path = pathOf(p);
+  let st: any;
+  try {
+    st = n.stat(path, true);
+  } catch {
+    // the open's own error is the read's (a missing path, a refused directory)
+  }
+  if (st !== undefined) {
+    if (st.size > limit) throw enomem(path);
+    const kind = Number(st.mode) & S_IFMT;
+    if (kind !== 32768 && kind !== 16384) {
+      const fd = openSync(path, "r");
+      try {
+        return readSteps(fd, limit, path);
+      } finally {
+        closeSync(fd);
+      }
+    }
+  }
+  return Buffer.from(n.readFile(path));
+}
+
 export function readFileSync(p: any, options?: any): any {
   if (!isFd(p)) p = pathOf(p);
   const o = optionsOf(options, { flag: "r" });
   const enc = encodingOf(o.encoding);
   if (typeof o.flag !== "number") flagsOf(o.flag);
+  const limit = Math.min(getSyntheticLimit(), 4294967295);
   let b: any;
   if (isFd(p)) {
-    const chunks: any[] = [];
-    for (;;) {
-      const c = Buffer.alloc(65536);
-      const k = n.read(p, c, -1);
-      if (k === 0) break;
-      chunks.push(c.subarray(0, k));
-    }
-    b = Buffer.concat(chunks);
+    b = readSteps(p, limit);
   } else if (typeof o.flag === "string" && o.flag !== "r" && o.flag !== "rs" && o.flag !== "sr" && o.flag !== "r+" && o.flag !== "rs+" && o.flag !== "sr+") {
     // a flag that opens for writing: a write-only one cannot read (EBADF), the others create the file as open does
     if (/^(a|ax|xa|as|sa|w|wx|xw)$/.test(o.flag)) {
@@ -333,18 +383,11 @@ export function readFileSync(p: any, options?: any): any {
     }
     const fd = openSync(p, o.flag);
     try {
-      const chunks: any[] = [];
-      for (;;) {
-        const c = Buffer.alloc(65536);
-        const k = n.read(fd, c, -1);
-        if (k === 0) break;
-        chunks.push(c.subarray(0, k));
-      }
-      b = Buffer.concat(chunks);
+      b = readSteps(fd, limit, p);
     } finally {
       closeSync(fd);
     }
-  } else b = Buffer.from(n.readFile(pathOf(p)));
+  } else b = readFileBounded(p, limit);
   return decodeAs(b, enc);
 }
 

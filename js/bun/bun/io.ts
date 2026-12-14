@@ -6,6 +6,7 @@
 // system is node:fs's over the mounts (JS10.4): a path outside them is refused, a write to a read-only mount is EROFS.
 // Arbace's own, from the documentation.
 import * as fs from "node:fs";
+import { readFileBounded } from "arbace:layer/node/fs";
 import * as pathMod from "node:path";
 import { Buffer } from "node:buffer";
 import web from "arbace:native/web";
@@ -100,15 +101,18 @@ function statToRead(path: string): any {
 }
 
 // readWhole: the bytes of r's file (the standard input's are read through Bun.stdin, asynchronously: none here)
+// Bun.file's whole read refuses what a file of 2^32 bytes or more is (ReadFileUV's ENOMEM), the synthetic limit not its bound: text,
+// json and bytes judge the bytes by it after the read, arrayBuffer not at all
+const bunReadLimit = 2 ** 32 - 1;
 function readWhole(r: Rec): Uint8Array {
   let b: Uint8Array;
   if (r.kind === "fd") {
     if (r.fd === 0) b = new Uint8Array(0);
     else if (r.fd === 1 || r.fd === 2) b = new Uint8Array(0);
-    else b = fs.readFileSync(r.fd);
+    else b = readFileBounded(r.fd, bunReadLimit);
   } else {
     if (statToRead(r.path).isDirectory()) throw fileError("EISDIR", "read", r.path);
-    b = fs.readFileSync(r.path);
+    b = readFileBounded(r.path, bunReadLimit);
   }
   const n = b.length;
   const s = Math.min(r.start, n);

@@ -1,0 +1,20 @@
+number ino: true,true,true,true,true,true,true
+bigint ino: true,true,true,true,true,true,true
+kinds: number bigint bigint true false
+windows hooks: undefined undefined
+memfd size: 3145728
+fd, limit 1 MiB: ENOMEM -12 read ENOMEM: not enough memory, read
+fd utf8: ENOMEM -12 read ENOMEM: not enough memory, read
+fd, no limit: ok 3145728
+path, limit 1 MiB: ENOMEM -12 read ENOMEM: not enough memory, read '/tmp/three.bin'
+path hex: ENOMEM -12 read ENOMEM: not enough memory, read '/tmp/three.bin'
+Bun.file arrayBuffer: 3145728
+Bun.file text: ERR_STRING_TOO_LONG
+/dev/full, limit 1 MiB: ENOMEM -12 read ENOMEM: not enough memory, read '/dev/full'
+/dev/full hex: ENOMEM -12 read ENOMEM: not enough memory, read '/dev/full'
+/dev/full fd: ENOMEM -12 read ENOMEM: not enough memory, read
+default, path: ENOMEM -12 read ENOMEM: not enough memory, read '/dev/full'
+default, fd: ENOMEM -12 read ENOMEM: not enough memory, read
+default, Bun.file: ENOMEM ENOMEM: not enough memory, read '/dev/full'
+/dev/null: ok 0
+missing: ENOENT -2 open ENOENT: no such file or directory, open '/tmp/none'

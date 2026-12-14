@@ -1065,3 +1065,15 @@ _control/js114-nodeutil-iserror-tag own/bun-js114-nodeutil layer-replace node/ut
 _control/js114-nodeutil-errno-table own/bun-js114-nodeutil layer-replace node/util.ts [-3008,%20"EAI_NONAME" [-3008,%20"EAI_NONAMEx"
 _control/js114-nodeutil-validate-allow-array own/bun-js114-nodeutil layer-replace internal/validators.ts !(options%20&%20kValidateObjectAllowArray)%20&&%20Array.isArray false%20&&%20Array.isArray
 _check/js114-nodeutil-self own/bun-js114-nodeutil self
+# JS11.4 FILES (own/bun-fs-files; fs-stats-truncate.test.ts, fs-oom.test.ts, the Windows files of js/node/fs): files-ino-number-signed, the
+# number path's ino read as the int64 (2^63 and above negative); files-ino-bigint-unsigned, the bigint path's kept unsigned; files-limit-
+# ignored, a whole read's limit left at jsi's block bound (the synthetic limit no refusal); files-size-unchecked, a regular file's size
+# not compared with the limit before the read; files-bunfile-default-small, Bun.file's whole read refused past a KiB; files-win-hook-
+# defined, translateUVErrorToE answering a name off Windows. Each must fail.
+_control/files-ino-number-signed own/bun-fs-files layer-replace internal/for-testing.ts Number(u), Number(BigInt.asIntN(64,%20u)),
+_control/files-ino-bigint-unsigned own/bun-fs-files layer-replace internal/for-testing.ts o.ino%20=%20BigInt.asIntN(64,%20u); o.ino%20=%20u;
+_control/files-limit-ignored own/bun-fs-files layer-replace node/fs.ts Math.min(limit,%20kReadCeiling) kReadCeiling
+_control/files-size-unchecked own/bun-fs-files layer-replace node/fs.ts if%20(st.size%20>%20limit)%20throw%20enomem(path); ;
+_control/files-bunfile-default-small own/bun-fs-files layer-replace bun/io.ts const%20bunReadLimit%20=%202%20**%2032%20-%201; const%20bunReadLimit%20=%201024;
+_control/files-win-hook-defined own/bun-fs-files layer-replace internal/for-testing.ts translateUVErrorToE(_code:%20any):%20undefined%20{ translateUVErrorToE(_code:%20any):%20any%20{%20return%20"ENOENT";
+_check/files-self own/bun-fs-files self
