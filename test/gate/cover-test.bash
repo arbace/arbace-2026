@@ -119,13 +119,17 @@ if (cd "$t/toy" && env -u GOOS -u GOARCH GOROOT="$tg" GOFLAGS= GOTOOLCHAIN=local
   # SIGTERM in its start, under strace's slowdown, found no handler of the program's and the hook took it for one; gate
   # 13d's hang, 2026-11-15); its status in st, its output in $t/out. Capped: no ready line in 30 s, or no end 30 s after
   # the signal, is SIGKILLed and st is "hung" (or "no-ready"), which every check below reports as a failure
-  # (term MODE DELAY early: no wait for the line, the end capped at 5 s)
+  # (term MODE DELAY early: no wait for the line, only for the program itself, the end capped at 5 s)
   # The output emptied before the run starts: the run's own redirection empties it only when its process is scheduled, and
   # the first look could find the last run's "ready", the next none, a "no-ready" of no program's (under strace, 2026-12-14)
+  # runs PID: the process PID is the toy (its exec done), 30 s at most. Before that it is this shell's fork, and a SIGTERM runs
+  # this test's EXIT trap there, which removed the test's own directory (the next runs' statuses 1; under strace on three
+  # cores, 2026-12-14). No fork in the loop: the toy's start is what is early
+  runs() { local e=$((SECONDS + 30)); until [ "/proc/$1/exe" -ef "$toy" ]; do kill -0 "$1" 2>"$t/kill.err" && [ "$SECONDS" -lt "$e" ] || return 1; done; }
   term() {
     : > "$t/out"
     GOCOVERDIR=$t/cov "$toy" "$1" > "$t/out" 2>&1 & local p=$! k=0 cap=300
-    if [ "${3:-}" = early ]; then cap=50
+    if [ "${3:-}" = early ]; then cap=50; runs "$p" || { { kill -KILL "$p"; wait "$p"; } 2>"$t/kill.err"; st=no-start; return; }
     else
       while ! grep -qx ready "$t/out" && kill -0 "$p" 2>"$t/kill.err" && [ "$k" -lt 600 ]; do sleep 0.05; k=$((k + 1)); done
       if ! grep -qx ready "$t/out"; then { kill -KILL "$p"; wait "$p"; } 2>"$t/kill.err"; st=no-ready; return; fi
@@ -155,7 +159,7 @@ if (cd "$t/toy" && env -u GOOS -u GOARCH GOROOT="$tg" GOFLAGS= GOTOOLCHAIN=local
   if [ "$bad20" = 0 ]; then ok "a SIGTERM early in the start: 20 runs ended (status 0 or 143), none hung"; else no "a SIGTERM early in the start: statuses $sts"; fi
   # (L3) SIGHUP ignored at the start (nohup) stays ignored
   fresh; (trap '' HUP; GOCOVERDIR=$t/cov exec "$toy" loop) > "$t/out" 2>&1 & p=$!
-  sleep 0.3; kill -HUP "$p"; sleep 1.5
+  runs "$p"; sleep 0.3; kill -HUP "$p"; sleep 1.5
   if kill -0 "$p" 2>"$t/kill.err"; then ok "an ignored SIGHUP (nohup) stays ignored"; { kill -KILL "$p"; wait "$p"; } 2>"$t/kill.err"; else wait "$p"; no "an ignored SIGHUP ended the program: status $?"; fi
 
   # (L2) a deadlock is one: Go's message and status 2 at once, the counters written (the hook's signal thread and flush
