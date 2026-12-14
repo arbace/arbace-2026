@@ -9,6 +9,7 @@ import EventEmitter from "node:events";
 import { Buffer } from "node:buffer";
 import { StringDecoder } from "node:string_decoder";
 import { argType, nodeError, nextTick, AbortError, validateFunction } from "arbace:layer/internal/errors";
+import { makeDuplexPair } from "arbace:layer/internal/stream/duplexpair";
 import web from "arbace:native/web";
 
 // a WHATWG ReadableStream's state (JS10.16: isReadable, isErrored and isDisturbed report it as Node does)
@@ -1674,6 +1675,8 @@ webAdapters();
   throw argType("body", "of type Blob, ReadableStream, WritableStream, Stream, Iterable, AsyncIterable, Function, {readable, writable} pair, or Promise", body);
 };
 
+export const duplexPair = makeDuplexPair(Duplex);
+
 // Transform and PassThrough
 
 const kCallback = Symbol("kCallback");
@@ -1970,7 +1973,7 @@ export const promises = {
 
 const S: any = Stream;
 Object.assign(S, {
-  Stream, Readable, Writable, Duplex, Transform, PassThrough, finished, pipeline, addAbortSignal, promises,
+  Stream, Readable, Writable, Duplex, Transform, PassThrough, duplexPair, finished, pipeline, addAbortSignal, promises,
   isReadable, isWritable, isErrored, isDisturbed, getDefaultHighWaterMark, setDefaultHighWaterMark,
   _isUint8Array: (v: any) => v instanceof Uint8Array,
   _uint8ArrayToBuffer: (v: Uint8Array) => Buffer.from(v.buffer, v.byteOffset, v.byteLength),
