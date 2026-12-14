@@ -9,16 +9,18 @@ import * as fs from "node:fs";
 import * as pathMod from "node:path";
 
 const CHAR = 0, SPLIT = 1, MATCH = 2, NEG = 3;
-type State = { t: number; f: ((c: number) => boolean) | null; o: State | null; o2: State | null; id: number; sub?: Machine };
+type State = { t: number; f: ((c: number) => boolean) | null; o: State | null; o2: State | null; id: number; sub?: Machine; wild?: boolean };
 type Machine = { start: State; size: number };
 type Out = [State, "o" | "o2"];
 type Frag = { start: State; outs: Out[] };
 
-const SLASH = 0x2f;
+const SLASH = 0x2f, DOT = 0x2e;
 
 class Builder {
   n = 0;
+  hasNeg = false;
   state(t: number, f: ((c: number) => boolean) | null = null): State {
+    if (t === NEG) this.hasNeg = true;
     return { t, f, o: null, o2: null, id: this.n++ };
   }
   patch(outs: Out[], s: State) {
@@ -28,8 +30,10 @@ class Builder {
     const s = this.state(SPLIT);
     return { start: s, outs: [[s, "o"]] };
   }
-  char(f: (c: number) => boolean): Frag {
+  // wild: a wildcard's character (*, ?, a class, a globstar's): when dot is off it does not take a period that begins a segment
+  char(f: (c: number) => boolean, wild = false): Frag {
     const s = this.state(CHAR, f);
+    if (wild) s.wild = true;
     return { start: s, outs: [[s, "o"]] };
   }
   seq(frags: Frag[]): Frag {
@@ -306,27 +310,27 @@ function compileSeq(b: Builder, p: Pat, i: number, j: number, follow = false): F
         if (e === j) {
           // a trailing globstar: anything, slashes too; before the slash that follows its group: the group's alternative
           // takes the slash with it (see the group's case)
-          frags.push(b.star(b.char(anyChar)));
+          frags.push(b.star(b.char(anyChar, true)));
           k = e - 1;
         } else {
           // a globstar segment with its slash: none or more whole segments, each with its slash
-          frags.push(b.star(b.seq([b.star(b.char(notSlash)), b.char(isSlash)])));
+          frags.push(b.star(b.seq([b.star(b.char(notSlash, true)), b.char(isSlash)])));
           k = e;
         }
         continue;
       }
       // a star that is the last segment after a globstar segment is not empty (`a/**/*` does not match `a/`)
       const whole = e === j && j === cs.length && k >= 3 && cs[k - 1] === SLASH && cs[k - 2] === 0x2a && cs[k - 3] === 0x2a && (k === 3 || cs[k - 4] === SLASH);
-      frags.push(whole ? b.plus(b.char(notSlash)) : b.star(b.char(notSlash)));
+      frags.push(whole ? b.plus(b.char(notSlash, true)) : b.star(b.char(notSlash, true)));
       k = e - 1;
       continue;
     }
     if (c === 0x3f) {
-      frags.push(b.char(notSlash));
+      frags.push(b.char(notSlash, true));
       continue;
     }
     if (c === 0x5b && p.classEnd[k] > 0) {
-      frags.push(b.char(classPredicate(cs, k, p.classEnd[k])));
+      frags.push(b.char(classPredicate(cs, k, p.classEnd[k]), true));
       k = p.classEnd[k];
       continue;
     }
@@ -369,7 +373,7 @@ function compileSeq(b: Builder, p: Pat, i: number, j: number, follow = false): F
             if (r === 0) return b.seq([compileSeq(b, p, x, y, true), compileSeq(b, p, e + 1, j, follow)]);
             return b.seq([
               compileSeq(b, p, x, y - r, true),
-              b.star(b.seq([b.star(b.char(notSlash)), b.char(isSlash)])),
+              b.star(b.seq([b.star(b.char(notSlash, true)), b.char(isSlash)])),
               compileSeq(b, p, e + 2, j, follow),
             ]);
           });
@@ -388,19 +392,20 @@ function compileSeq(b: Builder, p: Pat, i: number, j: number, follow = false): F
 }
 
 // whole and prefix: the answers kept by input (a scan asks the same names again and again), emptied when they grow past a bound
-type Compiled = { m: Machine; neg: boolean; whole: Map<string, boolean>; prefix: Map<string, boolean> };
+type Compiled = { m: Machine; neg: boolean; whole: Map<string, boolean>; prefix: Map<string, boolean>; plain: boolean };
 
 const CACHE_MAX = 4096;
 
 // matches: whether the machine of c accepts text (whole), or still has a state alive at its end (a prefix, for a directory)
-function matches(c: Compiled, text: string, whole: boolean): boolean {
+function matches(c: Compiled, text: string, whole: boolean, strict = false): boolean {
   const cache = whole ? c.whole : c.prefix;
-  let r = cache.get(text);
+  const key = strict ? "\0" + text : text;
+  let r = cache.get(key);
   if (r === undefined) {
     const input = codePoints(text);
-    r = run(c.m, input, 0, input.length, whole);
+    r = run(c.m, input, 0, input.length, whole, strict);
     if (cache.size >= CACHE_MAX) cache.clear();
-    cache.set(text, r);
+    cache.set(key, r);
   }
   return r;
 }
@@ -429,14 +434,14 @@ function compile(pattern: string): Compiled {
   const f = compileSeq(b, p, 0, p.cs.length);
   const m = b.state(MATCH);
   b.patch(f.outs, m);
-  return { m: { start: f.start, size: b.n }, neg, whole: new Map(), prefix: new Map() };
+  return { m: { start: f.start, size: b.n }, neg, whole: new Map(), prefix: new Map(), plain: !b.hasNeg };
 }
 
 // simulate: the machine m run over input from i towards j as a set of states, step(pos, states) told before each code point
 // (and at j) and stopping the run when it returns false; true when every state died before j. A !(...) state, reached at
 // pos, goes on at each later e of its segment where its own machine does not accept input[pos:e] (its prefixes' answers
 // from one run of that machine), and once that machine dies, through its tail (any more of the segment) at once.
-function simulate(m: Machine, input: number[], i: number, j: number, step: (pos: number, cur: State[]) => boolean): boolean {
+function simulate(m: Machine, input: number[], i: number, j: number, step: (pos: number, cur: State[]) => boolean, strict = false): boolean {
   const mark = new Int32Array(m.size).fill(-1);
   const pending = new Map<number, State[]>();
   const later = (e: number, s: State) => {
@@ -462,7 +467,7 @@ function simulate(m: Machine, input: number[], i: number, j: number, step: (pos:
             return false;
           }
           return true;
-        });
+        }, strict);
         for (let k = 0; k < acc.length; k++) {
           if (acc[k]) continue;
           if (k === 0) stack.push(s.o);
@@ -479,7 +484,9 @@ function simulate(m: Machine, input: number[], i: number, j: number, step: (pos:
     if (!step(pos, cur) || pos === j) return false;
     const c = input[pos];
     const next: State[] = [];
-    for (const s of cur) if (s.t === CHAR && s.f!(c)) add(s.o, pos + 1, next);
+    // strict: a wildcard does not take the period that begins a segment (dot off, a pattern that names a dot segment itself)
+    const hidden = strict && c === DOT && (pos === 0 || input[pos - 1] === SLASH);
+    for (const s of cur) if (s.t === CHAR && s.f!(c) && !(hidden && s.wild)) add(s.o, pos + 1, next);
     const l = pending.get(pos + 1);
     if (l) {
       pending.delete(pos + 1);
@@ -491,13 +498,77 @@ function simulate(m: Machine, input: number[], i: number, j: number, step: (pos:
 }
 
 // run: whether the machine m accepts input[i:j]; with whole false, whether a state is still alive at j (a prefix's test)
-function run(m: Machine, input: number[], i: number, j: number, whole = true): boolean {
+function run(m: Machine, input: number[], i: number, j: number, whole = true, strict = false): boolean {
   let answer = false;
   simulate(m, input, i, j, (pos, cur) => {
     if (pos === j) answer = whole ? cur.some(s => s.t === MATCH) : cur.length > 0;
     return true;
-  });
+  }, strict);
   return answer;
+}
+
+// A walk of a directory tree carries the states of a machine with no !(...) in it down the tree, as a lazily built deterministic
+// automaton (a node is a set of the machine's states, its moves by code point made when first asked and kept): Walk.over(node, name)
+// is the node after name, the entry costs its name's length, not its path's. Its answers are run's.
+interface DNode { states: State[]; match: boolean; dead: boolean; seg: boolean; next: Map<number, DNode> }
+class Walk {
+  private mark: Int32Array;
+  private gen = 0;
+  private nodes = new Map<string, DNode>();
+  readonly root: DNode;
+  constructor(private m: Machine, private strict: boolean) {
+    this.mark = new Int32Array(m.size).fill(-1);
+    this.root = this.node(this.close([m.start]), true);
+  }
+  private close(seeds: (State | null)[]): State[] {
+    const out: State[] = [];
+    const mark = this.mark;
+    const g = ++this.gen;
+    const stack: (State | null)[] = seeds.slice().reverse();
+    while (stack.length > 0) {
+      const st = stack.pop();
+      if (!st || mark[st.id] === g) continue;
+      mark[st.id] = g;
+      if (st.t === SPLIT) stack.push(st.o2, st.o);
+      else out.push(st);
+    }
+    return out;
+  }
+  private node(states: State[], seg: boolean): DNode {
+    const k = (seg ? "/" : "") + states.map(st => st.id).sort((x, y) => x - y).join(",");
+    let n = this.nodes.get(k);
+    if (n === undefined) {
+      n = { states, match: states.some(st => st.t === MATCH), dead: states.length === 0, seg, next: new Map() };
+      if (this.nodes.size >= 20000) this.nodes.clear();
+      this.nodes.set(k, n);
+    }
+    return n;
+  }
+  move(n: DNode, c: number): DNode {
+    let r = n.next.get(c);
+    if (r === undefined) {
+      const seeds: State[] = [];
+      const hidden = this.strict && n.seg && c === DOT;
+      for (const st of n.states) if (st.t === CHAR && st.f!(c) && !(hidden && st.wild)) seeds.push(st.o!);
+      r = this.node(this.close(seeds), c === SLASH);
+      n.next.set(c, r);
+    }
+    return r;
+  }
+  over(n: DNode, name: string): DNode {
+    for (let i = 0; i < name.length && !n.dead; i++) {
+      let c = name.charCodeAt(i);
+      if (c >= 0xd800 && c < 0xdc00 && i + 1 < name.length) {
+        const d = name.charCodeAt(i + 1);
+        if (d >= 0xdc00 && d < 0xe000) {
+          c = ((c - 0xd800) << 10) + (d - 0xdc00) + 0x10000;
+          i++;
+        }
+      }
+      n = this.move(n, c);
+    }
+    return n;
+  }
 }
 
 const codePoints = (s: string) => Array.from(s, ch => ch.codePointAt(0)!);
@@ -530,16 +601,16 @@ export class Glob {
   scanSync(opts?: any): IterableIterator<string> {
     const r = globOf(this);
     const o = checkOptions(opts);
-    checkCwd(o, "scanSync");
+    checkCwd(o, "scanSync", r.pattern);
     return scan(r.pattern, o)[Symbol.iterator]();
   }
   scan(opts?: any): AsyncIterableIterator<string> {
     const r = globOf(this);
     const o = checkOptions(opts);
+    checkCwd(o, "scan", r.pattern);
     let items: string[] = [];
     let err: any = null;
     try {
-      checkCwd(o, "scan");
       items = scan(r.pattern, o);
     } catch (e) {
       err = e;
@@ -602,7 +673,15 @@ function checkOptions(opts: any): any {
   return o;
 }
 
-function checkCwd(o: any, method: string): void {
+function nullByte(what: string): any {
+  const e: any = new TypeError("The argument '" + what + "' must be a string without null bytes");
+  e.code = "ERR_INVALID_ARG_VALUE";
+  return e;
+}
+
+function checkCwd(o: any, method: string, pattern: string): void {
+  if (o.cwd !== undefined && o.cwd.includes("\0")) throw nullByte("cwd");
+  if (pattern.includes("\0")) throw nullByte("pattern");
   if (o.cwd !== undefined && Buffer.byteLength(o.cwd) >= MAX_PATH_BYTES) {
     throw new Error(method + ": invalid `cwd`, longer than " + MAX_PATH_BYTES + " bytes");
   }
@@ -637,6 +716,7 @@ function scan(pattern: string, o: any): string[] {
   for (;;) {
     if (p.startsWith("./")) {
       p = p.slice(2);
+      prefix += "./"; // the paths keep the pattern's own leading ./ (as a shell's would)
       dotBytes += 2;
     } else if (p.startsWith("../")) {
       prefix += "../";
@@ -658,21 +738,39 @@ function scan(pattern: string, o: any): string[] {
   const out: string[] = [];
   const viaLinks = new Set<string>();
   if (o.cwd !== undefined) {
-    try {
-      fs.statSync(cwd);
-    } catch (e: any) {
-      if (e && e.code === "ENOENT") return [];
-      throw e;
-    }
+    fs.statSync(cwd); // a cwd that is not there is the caller's error
   }
-  const visit = (dir: string, rel: string, depth: number) => {
+  const strict = !dot && dotNamed;
+  const walk = c.plain ? new Walk(c.m, strict) : null;
+  // a last segment that names one entry (no wildcard, no globstar before it): the entry is looked at in each directory the rest of the
+  // pattern reaches, not found in a listing, so that what keeps it from being seen (a directory one may not search) is an error
+  const lit = !neg && !deep && segs.length > 0 && segs[segs.length - 1] !== "" && !/[*?[\]{}()!\\]/.test(segs[segs.length - 1]) ? segs[segs.length - 1] : null;
+  const visit = (dir: string, rel: string, depth: number, cur: DNode | null) => {
     let ents: any[];
-    try {
-      ents = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
+    if (lit !== null && depth === segs.length - 1) {
+      const full = dir === "/" ? "/" + lit : dir + "/" + lit;
+      try {
+        const st = fs.lstatSync(full);
+        ents = [{ name: lit, isDirectory: () => st.isDirectory(), isFile: () => st.isFile(), isSymbolicLink: () => st.isSymbolicLink() }];
+      } catch (err: any) {
+        if (err && (err.code === "ENOENT" || err.code === "ENOTDIR")) return;
+        const rr = rel === "" ? lit : rel + "/" + lit;
+        const shown = abs ? pathMod.join(cwd, base + rr) : prefix + base + rr;
+        const e: any = new Error(`${err.code}: ${err.message ? String(err.message).replace(/^[A-Z]+: /, "").replace(/,.*$/, "") : "stat failed"}, fstatat '${shown}'`);
+        e.errno = err.errno;
+        e.code = err.code;
+        e.syscall = "fstatat";
+        e.path = shown;
+        throw e;
+      }
+    } else {
+      try {
+        ents = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      ents.sort((a: any, b: any) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     }
-    ents.sort((a: any, b: any) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const e of ents) {
       const name = e.name;
       if (!dot && !dotNamed && name[0] === ".") continue;
@@ -696,21 +794,23 @@ function scan(pattern: string, o: any): string[] {
           isDir = false;
         }
       }
-      if ((matches(c, r, true) !== neg) && (isFile || (!onlyFiles && isDir))) {
+      const w = walk ? walk.over(cur!, name) : null;
+      if (((w ? w.match : matches(c, r, true, strict)) !== neg) && (isFile || (!onlyFiles && isDir))) {
         out.push(abs ? pathMod.join(cwd, base + r) : prefix + base + r);
       }
       // a directory symlink is entered once along a path: one that resolves to a directory entered through a symlink above (or to
       // the one it is in) ends the walk there, so a symlink to "." gives its own entry and one nested visit
       if (isDir && depth + 1 < maxDepth && (linked === null || !viaLinks.has(linked))) {
-        if (neg || matches(c, r + "/", false)) {
+        const down = w ? walk!.move(w, SLASH) : null;
+        if (neg || (down ? !down.dead : matches(c, r + "/", false, strict))) {
           if (linked !== null) viaLinks.add(linked);
-          visit(full, r, depth + 1);
+          visit(full, r, depth + 1, down);
           if (linked !== null) viaLinks.delete(linked);
         }
       }
     }
   };
-  visit(pathMod.join(root, base), "", 0);
+  visit(pathMod.join(root, base), "", 0, walk ? walk.root : null);
   return out;
 }
 

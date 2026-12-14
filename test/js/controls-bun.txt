@@ -376,7 +376,7 @@ _check/sweepw-self own/bun-sweepw self
 # second declared parameter). A _check line passes.
 _control/ttywrap-color-depth own/bun-tty-wrap layer-replace node/tty.ts case%20"3":%20return%2024; case%20"3":%20return%208;
 _control/ttywrap-bold-close own/bun-tty-wrap layer-replace bun/ansi.ts if%20(code%20===%201%20||%20code%20===%202)%20return%2022; if%20(code%20===%202)%20return%2022;
-_control/ttywrap-prepend-modifier own/bun-tty-wrap layer-replace bun/ansi.ts cps[m]%20<=%200x1f3ff)%20w%20+=%202; cps[m]%20<=%200x1f3ff)%20w%20+=%200;
+_control/ttywrap-prepend-modifier own/bun-tty-wrap layer-replace bun/ansi.ts add%20=%20k%20>%200%20?%202%20:%200; add%20=%200;
 _control/ttywrap-hash-length own/bun-tty-wrap layer-replace bun/hash.ts seed:%20any%20=%20undefined) seed?:%20any)
 _check/ttywrap-self own/bun-tty-wrap self
 # JS11.4m (Bun.FetchSession, wss:, a client's hang-up in Bun.serve, test/js/own/bun-fetch-session): fetch-session-shared, every
@@ -1065,3 +1065,34 @@ _control/js114-nodeutil-iserror-tag own/bun-js114-nodeutil layer-replace node/ut
 _control/js114-nodeutil-errno-table own/bun-js114-nodeutil layer-replace node/util.ts [-3008,%20"EAI_NONAME" [-3008,%20"EAI_NONAMEx"
 _control/js114-nodeutil-validate-allow-array own/bun-js114-nodeutil layer-replace internal/validators.ts !(options%20&%20kValidateObjectAllowArray)%20&&%20Array.isArray false%20&&%20Array.isArray
 _check/js114-nodeutil-self own/bun-js114-nodeutil self
+# JS11.4 slice NPM (own/bun-ansi-width: Bun.stringWidth and Bun.stripANSI as Bun's own tests state them, the npm packages they were
+# compared with written out as statements): the combining blocks whole, Unicode 16's trigrams and the 17.0 emoji and Tangut additions in
+# the Wide table, the ambiguous option, the leading-consonant jamo, a ZWJ join, VS16, the keycap mark, a spacing mark on its base, lone
+# surrogates, the options read without Object.prototype's, CAN consumed and an nF escape one byte long, a standalone C1 ST kept by
+# stripANSI. Each must fail.
+_control/npm-width-combining-blocks own/bun-ansi-width layer-replace bun/ansi.ts cp%20<=%200x1aff cp%20<=%200x1ace
+_control/npm-width-uni16-trigrams own/bun-ansi-width layer-replace bun/ansi.ts 0x2630,%200x2637, 0x2615,%200x2615,
+_control/npm-width-uni17-emoji own/bun-ansi-width layer-replace bun/ansi.ts 0x1f6d8,%200x1f6dc, 0x1f6d9,%200x1f6dc,
+_control/npm-width-uni17-tangut own/bun-ansi-width layer-replace bun/ansi.ts 0x18d80,%200x18df2 0x18d81,%200x18df2
+_control/npm-width-ambiguous own/bun-ansi-width layer-replace bun/ansi.ts if%20(!ambiguousNarrow%20&&%20isAmbiguous(cp))%20return%202; if%20(!ambiguousNarrow%20&&%20isAmbiguous(cp))%20return%201;
+_control/npm-width-jamo-filler own/bun-ansi-width layer-replace bun/ansi.ts if%20(cp%20===%200x115f)%20return%202; if%20(cp%20===%200x115f)%20return%200;
+_control/npm-width-zwj-join own/bun-ansi-width layer-replace bun/ansi.ts }%20else%20if%20(afterZwj%20&&%20isPict(cp))%20{ }%20else%20if%20(false%20&&%20isPict(cp))%20{
+_control/npm-width-vs16 own/bun-ansi-width layer-replace bun/ansi.ts isEmojiBase(cps[m%20-%201])%20?%201%20:%200 isEmojiBase(cps[m%20-%201])%20?%200%20:%200
+_control/npm-width-keycap own/bun-ansi-width layer-replace bun/ansi.ts add%20=%20m%20===%200%20||%20w%20===%201%20?%201%20:%200; add%20=%200;
+_control/npm-width-spacing-mark own/bun-ansi-width layer-replace bun/ansi.ts else%20if%20(m%20>%20k%20&&%20isSpacingMark(cp))%20add%20=%200; else%20if%20(false)%20add%20=%200;
+_control/npm-width-surrogates own/bun-ansi-width layer-replace bun/ansi.ts \p{Cf}\p{Cs} \p{Cf}
+_control/npm-width-options-proto own/bun-ansi-width layer-replace bun/ansi.ts o%20!==%20Object.prototype o%20!==%20null
+_control/npm-escape-can-consumed own/bun-ansi-width layer-replace bun/ansi.ts if%20(c%20===%200x18%20||%20c%20===%200x1a)%20return%20[k%20+%201,%20""]; if%20(c%20===%200x18%20||%20c%20===%200x1a)%20return%20[k,%20""];
+_control/npm-escape-nf-one-byte own/bun-ansi-width layer-replace bun/ansi.ts if%20(k%20<%20n%20&&%20s.charCodeAt(k)%20!==%20ESC)%20k++; while%20(k%20<%20n%20&&%20s.charCodeAt(k)%20>=%200x20%20&&%20s.charCodeAt(k)%20<=%200x2f)%20k++;
+_control/npm-strip-c1-st-kept own/bun-ansi-width layer-replace bun/ansi.ts ||%20t.j%20-%20t.i%20===%201%20&&%20s.charCodeAt(t.i)%20===%200x9c ||%20false
+_check/npm-ansi-width-self own/bun-ansi-width self
+# JS11.4 slice NPM (own/bun-glob-scan: Bun.Glob's scan as scan.test.ts states it): the paths' leading ./, a wildcard and a period that
+# begins a name, a last segment stat'ed in each directory, a missing cwd, a null byte, the call that throws, the walk's speed. Each must fail.
+_control/glob-leading-dot-slash own/bun-glob-scan layer-replace bun/glob.ts prefix%20+=%20"./"; prefix%20+=%20"";
+_control/glob-strict-dot own/bun-glob-scan layer-replace bun/glob.ts const%20strict%20=%20!dot%20&&%20dotNamed; const%20strict%20=%20false;
+_control/glob-literal-stat own/bun-glob-scan layer-replace bun/glob.ts if%20(lit%20!==%20null%20&&%20depth%20===%20segs.length%20-%201)%20{ if%20(false%20&&%20lit%20!==%20null%20&&%20depth%20===%20segs.length%20-%201)%20{
+_control/glob-missing-cwd own/bun-glob-scan layer-replace bun/glob.ts fs.statSync(cwd);%20//%20a%20cwd%20that%20is%20not%20there%20is%20the%20caller's%20error try%20{%20fs.statSync(cwd);%20}%20catch%20{%20return%20[];%20}
+_control/glob-null-byte own/bun-glob-scan layer-replace bun/glob.ts if%20(pattern.includes("\0"))%20throw%20nullByte("pattern"); if%20(false)%20throw%20nullByte("pattern");
+_control/glob-sync-throw own/bun-glob-scan layer-replace bun/glob.ts checkCwd(o,%20"scan",%20r.pattern); try%20{%20checkCwd(o,%20"scan",%20r.pattern);%20}%20catch%20{}
+_control/glob-walk-speed own/bun-glob-scan layer-replace bun/glob.ts const%20walk%20=%20c.plain%20?%20new%20Walk(c.m,%20strict)%20:%20null; const%20walk%20=%20null;
+_check/glob-scan-self own/bun-glob-scan self
