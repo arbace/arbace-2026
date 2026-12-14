@@ -278,6 +278,7 @@ const uvErrors: [number, string, string][] = [
   [-25, "ENOTTY", "inappropriate ioctl for device"], [-4028, "EFTYPE", "inappropriate file type or format"],
   [-84, "EILSEQ", "illegal byte sequence"], [-94, "ESOCKTNOSUPPORT", "socket type not supported"], [-61, "ENODATA", "no data available"],
   [-49, "EUNATCH", "protocol driver not attached"],
+  [-8, "ENOEXEC", "exec format error"],
 ];
 const errnoNames: any = Object.fromEntries(uvErrors.map(([n, name]) => [String(n), name]));
 export function getSystemErrorName(n: number): string {
