@@ -34,6 +34,10 @@ const $dvByteOffset = Object.getOwnPropertyDescriptor(DataView.prototype, "byteO
 const $dvByteLength = Object.getOwnPropertyDescriptor(DataView.prototype, "byteLength").get;
 const $setTimeout = (host.global as any).setTimeout;
 const $clearTimeout = (host.global as any).clearTimeout;
+// the host's own way to set a timer (whatwg.go's Options.Timer), undefined where it has none
+const $timer = (host as any).timer;
+// a weak reference that does not keep its target until the job ends, as a WeakRef does (whatwg.go)
+const $weak = (host as any).weak, $target = (host as any).target;
 
 const exportsObject: any = Object.create(null);
 
@@ -83,7 +87,9 @@ function queueTask(f: () => void) {
 
 // a macrotask (the host's timer queue, at the clock's present)
 function queueMacrotask(f: () => void) {
-  if (typeof $setTimeout === "function") {
+  if ($timer) {
+    $timer(0, f, true);
+  } else if (typeof $setTimeout === "function") {
     $setTimeout(f, 0);
   } else {
     queueTask(f);

@@ -40,6 +40,15 @@ export const jscInternals = {
   },
 };
 
+// timerInternals: the clock the timers are set by (a test's fake one while it is in use), the real one, and the next timer's id
+export const timerInternals = {
+  timerClockMs: (): number => un.timerClockMs(),
+  monotonicNowMs: (): number => un.monotonicNowMs(),
+  setNextTimerId(id: number): void {
+    un.setNextTimerId(id);
+  },
+};
+
 // escapeRegExp: the pattern metacharacters backslashed and "-" as \x2d (so a class may hold the result)
 export function escapeRegExp(s: any): string {
   return String(s).replace(/[\\^$*+?.()|{}\[\]]/g, "\\$&").replace(/-/g, "\\x2d");
@@ -328,7 +337,7 @@ const parkedHooks = Object.fromEntries(`
   memoryPressurePsiTrigger memoryPressureWatcherHasOsBackend namedPipeInternals napiThreadsafeFunctionLiveCount
   nativeFrameForTesting noOpForTesting npm_manifest_test_helpers patchInternals proxyInternals readTarball
   semverIntersects setMaxMarkdownBlockBytesForTesting setSocketOptions shellInternals sigactionLayout
-  sourceHasLineStarts spawnThreadsForTesting sslCtxLiveCount structuredCloneAdvanced timerInternals
+  sourceHasLineStarts spawnThreadsForTesting sslCtxLiveCount structuredCloneAdvanced
   translateNtStatusToE translateUVErrorToE upgrade_test_helpers
 `.trim().split(/\s+/).map(name => [name, parked(name)]));
 
@@ -337,6 +346,7 @@ export default {
   isASANEnabled,
   crash_handler,
   jscInternals,
+  timerInternals,
   escapeRegExp,
   escapeRegExpForPackageNameMatching,
   xxHash3ForTesting,

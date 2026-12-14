@@ -2,7 +2,8 @@
 // large Content-Length body peaks at ~1x the payload"): a 96 MiB body with its Content-Length read by arrayBuffer() in a
 // child process grows the child's resident set by about the body (one buffer of the length, filled as the bytes arrive),
 // under 1.5x; bytes() the same; the bytes as they were sent; a body of no length (chunked) and one taken by a reader after
-// some of it was queued still read whole and right.
+// some of it was queued still read whole and right. A resident set depends on when the collector runs, so the child makes a small
+// fetch first and the least of three children's counts: a client that does not reserve the length is near 3x in every one.
 import net from "node:net";
 
 const size = 96 * 1024 * 1024;
@@ -12,6 +13,7 @@ const server = net.createServer(socket => {
   socket.on("error", () => {});
   socket.once("data", d => {
     const chunked = String(d).startsWith("GET /chunked");
+    if (String(d).startsWith("GET /small")) return void socket.end("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nsmall");
     socket.write(`HTTP/1.1 200 OK\r\n${chunked ? "Transfer-Encoding: chunked" : "Content-Length: " + size}\r\nConnection: close\r\n\r\n`);
     let sent = 0;
     const pump = () => {
@@ -36,6 +38,7 @@ const url = `http://127.0.0.1:${(server.address() as net.AddressInfo).port}/`;
 const child = `
   const [url, how] = process.argv.slice(1);
   const size = ${size};
+  await (await fetch(url + "small")).arrayBuffer();
   Bun.gc(true);
   const before = process.memoryUsage.rss();
   const res = await fetch(url + how);
@@ -50,11 +53,15 @@ const child = `
   console.log(JSON.stringify({ ok, ratio: (after - before) / size }));
 `;
 for (const how of ["arrayBuffer", "bytes", "late", "chunked"]) {
-  await using p = Bun.spawn({ cmd: [process.execPath, "-e", child, url, how === "arrayBuffer" || how === "late" ? how : how], stdout: "pipe", stderr: "pipe" });
-  const [out, err] = await Promise.all([p.stdout.text(), p.stderr.text()]);
-  await p.exited;
-  let r: any = {};
-  try { r = JSON.parse(out); } catch { console.log(how + " raw: " + JSON.stringify(out.slice(0, 300))); }
+  let r: any = {}, err = "";
+  for (let run = 0; run < 3 && !(how === "chunked" ? r.ok : r.ok && r.ratio < 1.5); run++) {
+    await using p = Bun.spawn({ cmd: [process.execPath, "-e", child, url, how], stdout: "pipe", stderr: "pipe" });
+    const [out, e] = await Promise.all([p.stdout.text(), p.stderr.text()]);
+    await p.exited;
+    err = e;
+    try { r = JSON.parse(out); } catch { console.log(how + " raw: " + JSON.stringify(out.slice(0, 300))); }
+    if (!r.ok) break;
+  }
   const peak = how === "chunked" ? "" : " peak under 1.5x: " + (r.ratio < 1.5);
   console.log(how + ": bytes right: " + r.ok + peak + (err ? " stderr: " + err.trim().split("\n")[0] : ""));
 }

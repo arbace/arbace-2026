@@ -235,7 +235,11 @@ function inspect(v, depth = 0, top = true, seen = []) {
 // rules: the asymmetric matchers on either side, Object.is for primitives, dates by time, regular expressions by source and
 // flags, errors by name and message, arrays by their indices (toEqual: a hole equals undefined), maps and sets by their
 // entries in any order, typed arrays and buffers by their elements, other objects by their own enumerable keys (toEqual: a
-// key whose value is undefined equals a missing one; toStrictEqual: the prototypes too).
+// key whose value is undefined equals a missing one; toStrictEqual: the prototypes too). A URL is compared by its href, a
+// URLSearchParams and a Headers by their entries too, a boxed string by its class and text, a detached ArrayBuffer equals none but
+// itself, a pair already being compared only itself (the same circularity on both sides).
+const BRANDED = new Set(["Array", "Boolean", "Number", "String", "Symbol", "BigInt", "Date", "RegExp", "Error", "Map", "Set", "ArrayBuffer",
+  "SharedArrayBuffer", "DataView", "Function", "URL", "URLSearchParams", "Headers"]);
 function equals(a, b, strict = false, testers = customTesters, aStack = [], bStack = []) {
   // two primitives, the values most comparisons end in: no matcher, no tag
   if (testers.length === 0 && !isObj(a) && !isObj(b)) return Object.is(a, b);
@@ -248,32 +252,35 @@ function equals(a, b, strict = false, testers = customTesters, aStack = [], bSta
   if (Object.is(a, b)) return true;
   if (!isObj(a) || !isObj(b)) return false;
   if (typeof a === "function" || typeof b === "function") return false;
-  // a module namespace object (toStringTag "Module", a null prototype) is compared as an ordinary object by toEqual, by its own
-  // enumerable string keys, as Bun does (an empty module equals {}); toStrictEqual keeps the tag and the prototype apart
+  // toEqual compares an object of no kind of its own (a module namespace object, a class with a toStringTag) as an ordinary
+  // object, by its own enumerable keys, as Bun does (an empty module equals {}); toStrictEqual keeps the tag and the prototype apart
   let ta = tagOf(a), tb = tagOf(b);
-  if (!strict && ta === "Module") ta = "Object";
-  if (!strict && tb === "Module") tb = "Object";
+  if (!strict && !BRANDED.has(ta) && !isTyped(a)) ta = "Object";
+  if (!strict && !BRANDED.has(tb) && !isTyped(b)) tb = "Object";
   if (ta !== tb) return false;
   if (strict && Object.getPrototypeOf(a) !== Object.getPrototypeOf(b) && !bufferAndBytes(a, b)) return false;
   switch (ta) {
-    case "Number": case "String": case "Boolean": case "BigInt": case "Symbol":
+    case "Number": case "Boolean": case "BigInt": case "Symbol":
       if (!Object.is(a.valueOf(), b.valueOf())) return false;
       break;
-    case "Date": {
-      const x = a.getTime(), y = b.getTime();
-      if (!(x === y || (x !== x && y !== y))) return false;
+    case "String":
+      if (ctorName(a) !== ctorName(b) || String(a) !== String(b)) return false;
+      if (!strict) return true;
       break;
-    }
+    case "Date":
+      return Object.is(a.getTime(), b.getTime());
     case "RegExp":
       return a.source === b.source && a.flags === b.flags;
   }
   if ((ta === "Error" || a instanceof Error) && (tb === "Error" || b instanceof Error)) {
     if (a.name !== b.name || a.message !== b.message) return false;
-    if (strict && !equals(a.cause, b.cause, strict, testers, aStack, bStack)) return false;
+    if (strict && ("cause" in a) !== ("cause" in b)) return false;
+    if (!equals(a.cause, b.cause, strict, testers, aStack, bStack)) return false;
   }
   let i = aStack.length;
   while (i--) {
     if (aStack[i] === a) return bStack[i] === b;
+    if (bStack[i] === b) return false;
   }
   aStack.push(a);
   bStack.push(b);
@@ -297,21 +304,45 @@ function bufferAndBytes(a, b) {
 function equalsObjects(a, b, tag, strict, testers, aStack, bStack) {
   const eq = (x, y) => equals(x, y, strict, testers, aStack, bStack);
   if (Array.isArray(a)) {
-    if (!Array.isArray(b) || a.length !== b.length) return false;
-    const plain = testers.length === 0;
-    for (let i = 0; i < a.length; i++) {
+    if (!Array.isArray(b) || (strict && a.length !== b.length)) return false;
+    const plain = testers.length === 0, n = Math.max(a.length, b.length);
+    for (let i = 0; i < n; i++) {
       if (strict && (i in a) !== (i in b)) return false;
       const x = a[i], y = b[i];
-      if (plain && typeof x === "string" && typeof y === "string" ? x !== y : !eq(x, y)) return false;
+      if (plain && typeof x === "string" && typeof y === "string") {
+        if (x !== y) return false;
+      } else if (!eq(x, y)) {
+        // an element that is an accessor counts as a hole, not by what its getter gives
+        const gx = isAccessor(a, i), gy = isAccessor(b, i);
+        if (!gx && !gy) return false;
+        if (!eq(gx ? undefined : x, gy ? undefined : y) || (strict && gx !== gy)) return false;
+      }
+    }
+    // the own enumerable symbol keys (toEqual: the first array's, each in the second), never the string ones
+    const sa = enumerableSymbols(a);
+    if (strict && sa.length !== enumerableSymbols(b).length) return false;
+    for (const k of sa) {
+      const v = a[k];
+      if (!(k in b) && (strict || v !== undefined)) return false;
+      if (!eq(v, b[k])) return false;
     }
     return true;
   }
   if (isTyped(a)) {
     if (a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i]) && a[i] !== b[i]) return false;
+    // toEqual compares floats by ==, where a NaN equals none; toStrictEqual by their bytes
+    const float = !strict && tag.startsWith("Float");
+    for (let i = 0; i < a.length; i++) if (float ? a[i] !== b[i] : !Object.is(a[i], b[i])) return false;
     return true;
   }
+  if (tag === "URL" && a.href !== b.href) return false;
+  if (tag === "URLSearchParams" || tag === "Headers") {
+    const ea = [...a], eb = [...b];
+    if (ea.length !== eb.length) return false;
+    for (const [k, v] of ea) if (b.get(k) !== v) return false;
+  }
   if (tag === "ArrayBuffer" || tag === "SharedArrayBuffer" || tag === "DataView") {
+    if (a.detached || b.detached) return false;
     const x = tag === "DataView" ? new Uint8Array(a.buffer, a.byteOffset, a.byteLength) : new Uint8Array(a);
     const y = tag === "DataView" ? new Uint8Array(b.buffer, b.byteOffset, b.byteLength) : new Uint8Array(b);
     if (x.length !== y.length) return false;
@@ -320,11 +351,15 @@ function equalsObjects(a, b, tag, strict, testers, aStack, bStack) {
   }
   if (tag === "Map") {
     if (a.size !== b.size) return false;
+    // the entry at the same place is tried first: two maps filled alike take one pass, not one search an entry
+    const beside = b.entries();
     for (const [k, v] of a) {
+      const at = beside.next().value;
       if (b.has(k)) {
         if (!eq(v, b.get(k))) return false;
         continue;
       }
+      if (at && eq(k, at[0]) && eq(v, at[1])) continue;
       let found = false;
       for (const [k2, v2] of b) {
         if (eq(k, k2) && eq(v, v2)) {
@@ -338,8 +373,11 @@ function equalsObjects(a, b, tag, strict, testers, aStack, bStack) {
   }
   if (tag === "Set") {
     if (a.size !== b.size) return false;
+    const beside = b.values();
     for (const v of a) {
+      const at = beside.next();
       if (b.has(v)) continue;
+      if (!at.done && eq(v, at.value)) continue;
       let found = false;
       for (const w of b) {
         if (eq(v, w)) {
@@ -351,7 +389,6 @@ function equalsObjects(a, b, tag, strict, testers, aStack, bStack) {
     }
     return true;
   }
-  if (tag === "WeakMap" || tag === "WeakSet" || tag === "Promise") return false;
   // each property read once (Bun's deepEquals: a getter runs once a comparison, toHaveReturnedWith.test.ts)
   const ea = ownEntries(a, strict), eb = ownEntries(b, strict);
   if (ea.length !== eb.length) return false;
@@ -378,6 +415,15 @@ function equalsObjects(a, b, tag, strict, testers, aStack, bStack) {
     if (!eq(v, b[k])) return false;
   }
   return true;
+}
+
+function isAccessor(o, i) {
+  const d = getOwnPropertyDescriptor(o, i);
+  return d !== undefined && !("value" in d);
+}
+
+function enumerableSymbols(o) {
+  return Object.getOwnPropertySymbols(o).filter(k => getOwnPropertyDescriptor(o, k).enumerable);
 }
 
 // ownEntries: ownKeys' keys, each followed by its value, read once (toEqual: the keys whose value is undefined left out)
@@ -409,8 +455,7 @@ function subsetEquals(obj, sub, seen = new WeakMap()) {
   if (isAsym(sub)) return sub.asymmetricMatch(obj);
   if (!isObj(sub) || !isObj(obj)) return equals(obj, sub);
   if (Array.isArray(sub)) {
-    if (!Array.isArray(obj) || obj.length !== sub.length) return false;
-    return sub.every((x, i) => subsetEquals(obj[i], x, seen));
+    if (!Array.isArray(obj) || obj.length !== sub.length || ownKeys(obj, true).length !== ownKeys(sub, true).length) return false;
   }
   const tag = tagOf(sub);
   if (tag === "Date" || tag === "RegExp" || tag === "Map" || tag === "Set" || isTyped(sub) || isError(sub)) {
@@ -426,11 +471,38 @@ const testerContext = { equals: (a, b, t) => equals(a, b, false, t || customTest
 
 // ------------------------------------------------------------------------------------------------ asymmetric matchers
 
+// Waiting is thrown by a matcher inside an equality whose promise waits for a timer or I/O (expect.resolvesTo, rejectsTo, an async
+// custom matcher): the matcher that compares is run again once it settles, its result a promise meanwhile (runMatcher)
+class Waiting {
+  constructor(promise) {
+    this.promise = promise;
+  }
+}
+
+// An Asymmetric tests a value (test), what the value's promise resolves or rejects to when promise says so (a promise of the other
+// outcome, or no promise, does not pass), its verdict turned by inverse (expect.not)
 class Asymmetric {
-  constructor(sample, inverse = false) {
+  constructor(sample, inverse = false, promise = "") {
     this.sample = sample;
     this.inverse = inverse;
+    this.promise = promise;
     this[ASYM] = true;
+  }
+  asymmetricMatch(v) {
+    let pass = true;
+    if (this.promise) {
+      const p = v;
+      pass = p instanceof PromiseOf;
+      if (pass) {
+        runnerThen.call(p, noop, noop);
+        const st = host.settle(p);
+        if (st === "pending") throw new Waiting(p);
+        pass = st === (this.promise === "resolves" ? "fulfilled" : "rejected");
+        v = host.promiseResult(p);
+      }
+    }
+    pass = pass && !!this.test(v);
+    return this.inverse ? !pass : pass;
   }
   $$typeof() {
     return Symbol.for("jest.asymmetricMatcher");
@@ -438,13 +510,13 @@ class Asymmetric {
 }
 
 class AnyM extends Asymmetric {
-  constructor(c) {
+  constructor(c, inverse, promise) {
     if (typeof c !== "function") {
       throw new TypeError("expect.any() expects to be passed a constructor function. Please pass one or use anything() to match any object.");
     }
-    super(c);
+    super(c, inverse, promise);
   }
-  asymmetricMatch(v) {
+  test(v) {
     const c = this.sample;
     if (c === String) return typeof v === "string" || v instanceof String;
     if (c === Number) return typeof v === "number" || v instanceof Number;
@@ -452,7 +524,8 @@ class AnyM extends Asymmetric {
     if (c === BigInt) return typeof v === "bigint" || v instanceof BigInt;
     if (c === Symbol) return typeof v === "symbol" || v instanceof Symbol;
     if (c === Function) return typeof v === "function" || v instanceof Function;
-    if (c === Object) return isObj(v);
+    if (c === Array) return Array.isArray(v);
+    if (c === Object) return typeof v === "object";
     return v instanceof c;
   }
   toAsymmetricMatcher() {
@@ -461,7 +534,7 @@ class AnyM extends Asymmetric {
 }
 
 class AnythingM extends Asymmetric {
-  asymmetricMatch(v) {
+  test(v) {
     return v !== null && v !== undefined;
   }
   toAsymmetricMatcher() {
@@ -470,13 +543,12 @@ class AnythingM extends Asymmetric {
 }
 
 class ArrayContainingM extends Asymmetric {
-  constructor(sample, inverse) {
+  constructor(sample, inverse, promise) {
     if (!Array.isArray(sample)) throw new TypeError("You must provide an array to ArrayContaining, not '" + typeof sample + "'.");
-    super(sample, inverse);
+    super(sample, inverse, promise);
   }
-  asymmetricMatch(v) {
-    const r = Array.isArray(v) && this.sample.every(x => v.some(y => equals(y, x)));
-    return this.inverse ? !r : r;
+  test(v) {
+    return Array.isArray(v) && this.sample.every(x => v.some(y => equals(y, x)));
   }
   toAsymmetricMatcher(p) {
     return "Array" + (this.inverse ? "Not" : "") + "Containing " + p(this.sample);
@@ -484,21 +556,12 @@ class ArrayContainingM extends Asymmetric {
 }
 
 class ObjectContainingM extends Asymmetric {
-  constructor(sample, inverse) {
+  constructor(sample, inverse, promise) {
     if (!isObj(sample)) throw new TypeError("You must provide an object to ObjectContaining, not '" + typeof sample + "'.");
-    super(sample, inverse);
+    super(sample, inverse, promise);
   }
-  asymmetricMatch(v) {
-    let r = isObj(v);
-    if (r) {
-      for (const k of ownKeys(this.sample, true)) {
-        if (!(k in v) || !equals(v[k], this.sample[k])) {
-          r = false;
-          break;
-        }
-      }
-    }
-    return this.inverse ? !r : r;
+  test(v) {
+    return isObj(v) && ownKeys(this.sample, true).every(k => k in v && equals(v[k], this.sample[k]));
   }
   toAsymmetricMatcher(p) {
     return "Object" + (this.inverse ? "Not" : "") + "Containing " + p(this.sample);
@@ -506,13 +569,12 @@ class ObjectContainingM extends Asymmetric {
 }
 
 class StringContainingM extends Asymmetric {
-  constructor(sample, inverse) {
+  constructor(sample, inverse, promise) {
     if (typeof sample !== "string" && !(sample instanceof String)) throw new TypeError("Expected is not a string");
-    super(String(sample), inverse);
+    super(String(sample), inverse, promise);
   }
-  asymmetricMatch(v) {
-    const r = typeof v === "string" && v.includes(this.sample);
-    return this.inverse ? !r : r;
+  test(v) {
+    return typeof v === "string" && v.includes(this.sample);
   }
   toAsymmetricMatcher() {
     return "String" + (this.inverse ? "Not" : "") + "Containing " + JSON.stringify(this.sample);
@@ -520,16 +582,16 @@ class StringContainingM extends Asymmetric {
 }
 
 class StringMatchingM extends Asymmetric {
-  constructor(sample, inverse) {
+  constructor(sample, inverse, promise) {
     if (typeof sample !== "string" && !(sample instanceof String) && !(sample instanceof RegExp)) {
       throw new TypeError("Expected is not a String or a RegExp");
     }
-    super(sample instanceof RegExp ? sample : new RegExp(String(sample)), inverse);
+    super(sample instanceof RegExp ? sample : new RegExp(String(sample)), inverse, promise);
   }
-  asymmetricMatch(v) {
+  test(v) {
     const r = typeof v === "string" && this.sample.test(v);
     this.sample.lastIndex = 0;
-    return this.inverse ? !r : r;
+    return r;
   }
   toAsymmetricMatcher() {
     return "String" + (this.inverse ? "Not" : "") + "Matching " + String(this.sample);
@@ -537,20 +599,19 @@ class StringMatchingM extends Asymmetric {
 }
 
 class CloseToM extends Asymmetric {
-  constructor(sample, digits = 2, inverse) {
+  constructor(sample, digits = 2, inverse, promise) {
     if (typeof sample !== "number") throw new TypeError("Expected is not a Number");
     if (typeof digits !== "number") throw new TypeError("Precision is not a Number");
-    super(sample, inverse);
+    super(sample, inverse, promise);
     this.digits = digits;
   }
+  // a value that is not a number is neither close nor, under expect.not, not close
   asymmetricMatch(v) {
-    let r = false;
-    if (typeof v === "number") {
-      if (v === Infinity && this.sample === Infinity) r = true;
-      else if (v === -Infinity && this.sample === -Infinity) r = true;
-      else r = Math.abs(this.sample - v) < Math.pow(10, -this.digits) / 2;
-    }
-    return this.inverse ? !r : r;
+    return (this.promise || typeof v === "number") && super.asymmetricMatch(v);
+  }
+  test(v) {
+    if (typeof v !== "number") return this.inverse;
+    return v === this.sample || Math.abs(this.sample - v) < Math.pow(10, -this.digits) / 2;
   }
   toAsymmetricMatcher() {
     return "Number" + (this.inverse ? "Not" : "") + "CloseTo " + pfNum(this.sample) + " (" + this.digits + " digit" +
@@ -560,15 +621,16 @@ class CloseToM extends Asymmetric {
 
 // a custom matcher of expect.extend used asymmetrically (expect.myMatcher(...))
 class CustomM extends Asymmetric {
-  constructor(name, fn, args, inverse) {
-    super(args, inverse);
+  constructor(name, fn, args, inverse, promise) {
+    super(args, inverse, promise);
     this.name = name;
     this.fn = fn;
   }
-  asymmetricMatch(v) {
-    const res = this.fn.call(matcherContext(this.inverse, ""), v, ...this.sample);
-    const pass = !!(res && res.pass);
-    return this.inverse ? !pass : pass;
+  test(v) {
+    const name = typeof this.fn.name === "string" ? this.fn.name : this.name;
+    const res = customResult(name, this.fn.call(matcherContext(this.inverse, this.promise), v, ...this.sample));
+    if (res.pending) throw new Waiting(res.pending);
+    return customVerdict(name, res.value).pass;
   }
   toAsymmetricMatcher(p) {
     return this.name + "<" + this.sample.map(x => p(x)).join(", ") + ">";
@@ -1791,7 +1853,7 @@ simple("toBeString", r => typeof r === "string" || r instanceof String, "type of
 simple("toBeNumber", r => typeof r === "number" || r instanceof Number, "type of \"number\"");
 simple("toBeSymbol", r => typeof r === "symbol" || r instanceof Symbol, "type of \"symbol\"");
 simple("toBeFunction", r => typeof r === "function", "type of \"function\"");
-simple("toBeObject", r => isObj(r) && typeof r !== "function", "type of \"object\"");
+simple("toBeObject", r => isObj(r), "type of \"object\"");
 simple("toBeArray", r => Array.isArray(r), "type of \"array\"");
 simple("toBeDate", r => tagOf(r) === "Date", "type of \"date\"");
 simple("toBeValidDate", r => tagOf(r) === "Date" && !isNaN(r.getTime()), "valid date");
@@ -1801,7 +1863,7 @@ simple("toBePositive", r => typeof r === "number" && r > 0 && Number.isFinite(r)
 simple("toBeNegative", r => typeof r === "number" && r < 0 && Number.isFinite(r), "negative");
 simple("toBeEven", r => (typeof r === "number" && Number.isInteger(r) && r % 2 === 0) || (typeof r === "bigint" && r % 2n === 0n), "even");
 simple("toBeOdd", r => (typeof r === "number" && Number.isInteger(r) && Math.abs(r % 2) === 1) || (typeof r === "bigint" && r % 2n !== 0n), "odd");
-simple("toBeEmptyObject", r => isObj(r) && Object.keys(r).length === 0 && Object.getOwnPropertySymbols(r).length === 0, "{}");
+simple("toBeEmptyObject", r => isObj(r) && !["Map", "Set", "RegExp", "Date"].includes(tagOf(r)) && Object.keys(r).length === 0, "{}");
 simple("toBeEmpty", r => {
   if (typeof r === "string" || r instanceof String) return String(r).length === 0;
   if (Array.isArray(r) || isTyped(r)) return r.length === 0;
@@ -1894,8 +1956,12 @@ function lengthOf(r) {
   if (r === null || r === undefined) return undefined;
   if (r instanceof Map || r instanceof Set) return r.size;
   if (r instanceof ArrayBuffer || (typeof SharedArrayBuffer === "function" && r instanceof SharedArrayBuffer)) return r.byteLength;
-  if (typeof Blob === "function" && r instanceof Blob) return r.size;
+  if (r instanceof WeakMap) return host.weakSize(r);
+  // a Bun.file of no file has no length, not 0
+  if (typeof Blob === "function" && r instanceof Blob) return r.size === 0 && typeof r.exists === "function" && !fileExists(r) ? Infinity : r.size;
   if (typeof Headers === "function" && r instanceof Headers) return [...r.keys()].length;
+  if (typeof URLSearchParams === "function" && r instanceof URLSearchParams) return r.size;
+  if (isFormData(r)) return [...r.keys()].length;
   const n = r.length;
   return typeof n === "number" ? n : undefined;
 }
@@ -1918,8 +1984,19 @@ function iterableContains(received, expected, eq) {
   return false;
 }
 
+function fileExists(f) {
+  try {
+    const fs = globalThis.process.getBuiltinModule("fs");
+    (typeof f.name === "string" ? fs.statSync(f.name) : fs.fstatSync(f.name));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 matchers.toContain = function (received, expected) {
-  const r = iterableContains(received, expected, (a, b) => a === b || Object.is(a, b));
+  // ===, as Array.prototype.indexOf: [NaN] does not contain NaN, [-0] contains 0
+  const r = iterableContains(received, expected, (a, b) => a === b);
   if (r === undefined) {
     if (isObj(received) && !(Symbol.iterator in received)) {
       throw new AssertionError(msg(hdr("toContain", this.isNot, this.promise), "Matcher error: received value must not be null nor undefined", "", "Received: " + pr(received)));
@@ -1930,7 +2007,10 @@ matchers.toContain = function (received, expected) {
 };
 
 matchers.toContainEqual = function (received, expected) {
-  const r = iterableContains(received, expected, (a, b) => equals(a, b));
+  // a string is the list of its characters here, not a text searched for another
+  const chars = typeof received === "string" || received instanceof String;
+  const r = chars ? (typeof expected === "string" || expected instanceof String ? [...String(received)].some(c => equals(c, expected)) : false) :
+    iterableContains(received, expected, (a, b) => equals(a, b));
   if (r === undefined) throw new AssertionError(msg(hdr("toContainEqual", this.isNot, this.promise), "Matcher error: received value must be an array-like or iterable", "", "Received: " + pr(received)));
   return { pass: r, message: () => msg(hdr("toContainEqual", this.isNot, this.promise), "Expected to " + (this.isNot ? "not " : "") + "contain: " + pr(expected), "Received: " + pr(received)) };
 };
@@ -1973,23 +2053,32 @@ matchers.toMatch = function (received, expected) {
   return { pass, message: () => msg(hdr("toMatch", this.isNot, this.promise), (typeof expected === "string" ? "Expected substring: " : "Expected pattern: ") + (this.isNot ? "not " : "") + pr(expected), "Received string: " + pr(received)) };
 };
 
+// propPath: the keys a path names, null for a path that names none. An array's items are the keys; a string is not checked to be
+// well formed (Jest's rule): its brackets only separate names, and a dot at its start or end, or after a dot, names the key ""
 function propPath(p) {
-  if (Array.isArray(p)) return p.map(String);
+  if (Array.isArray(p)) return p.every(k => typeof k === "string" || typeof k === "number") ? p.map(String) : null;
   if (typeof p !== "string") return [String(p)];
-  const out = [];
-  p.replace(/\[([^\]]*)\]|([^.[\]]+)/g, (_, a, b) => {
-    out.push(a !== undefined ? a : b);
-    return "";
-  });
   if (p === "") return [""];
+  const out = p[0] === "." ? [""] : [];
+  let named = false;
+  for (const part of p.match(/[^.[\]]+|[.[\]]+/g)) {
+    if (!/^[.[\]]/.test(part)) {
+      out.push(part);
+      named = true;
+    } else {
+      for (let i = 1; i < part.length; i++) if (part[i - 1] === "." && part[i] === ".") out.push("");
+    }
+  }
+  if (p.endsWith(".")) out.push("");
+  else if (!named) return null;
   return out;
 }
 
 matchers.toHaveProperty = function (received, path, ...rest) {
   if (received === null || received === undefined) throw new AssertionError(msg(hdr("toHaveProperty", this.isNot, this.promise, "path"), "Matcher error: received value must not be null nor undefined", "", "Received: " + pr(received)));
   const keys = propPath(path);
-  let obj = received, found = true;
-  for (const k of keys) {
+  let obj = received, found = keys !== null;
+  for (const k of keys || []) {
     if (obj === null || obj === undefined || !(k in Object(obj))) {
       found = false;
       break;
@@ -2015,11 +2104,12 @@ function valuesOf(o) {
 }
 
 matchers.toContainKey = function (r, k) {
-  const pass = isObj(r) && hasOwn(r, k);
+  if (!isObj(r)) throw new TypeError("Expected value must be an object\nReceived: " + pr(r));
+  const pass = hasOwn(r, k);
   return { pass, message: () => msg(hdr("toContainKey", this.isNot, this.promise), "Expected to " + (this.isNot ? "not " : "") + "contain: " + pr(k), "Received: " + pr(r)) };
 };
 matchers.toContainKeys = function (r, ks) {
-  const pass = isObj(r) && ks.every(k => hasOwn(r, k));
+  const pass = isObj(r) ? ks.every(k => hasOwn(r, k)) : ks.length === 0;
   return { pass, message: () => msg(hdr("toContainKeys", this.isNot, this.promise), "Expected to " + (this.isNot ? "not " : "") + "contain: " + pr(ks), "Received: " + pr(r)) };
 };
 matchers.toContainAllKeys = function (r, ks) {
@@ -2056,25 +2146,25 @@ matchers.toContainAnyValues = function (r, vs) {
 // expect waits for it: the matcher's result is then a promise, the judgment made when it settles), or the thrown value
 // itself under rejects
 function thrown(ctx, received, name) {
-  if (ctx.promise === "rejects") return { threw: true, value: received };
-  if (ctx.promise === "resolves") return { threw: false };
   if (typeof received !== "function") {
+    if (ctx.promise) return { threw: true, value: received };
     throw new AssertionError(msg(hdr(name, ctx.isNot, ctx.promise), "Matcher error: received value must be a function", "", "Received: " + pr(received)));
   }
+  let r;
   try {
-    const r = received();
-    if (r instanceof Promise && host.promiseState(r) === "pending") return { threw: false, pending: r };
-    if (r instanceof Promise && host.promiseState(r) === "rejected") {
-      let v;
-      r.catch(e => {
-        v = e;
-      });
-      return { threw: true, value: host.promiseResult(r) };
-    }
+    r = received();
   } catch (e) {
+    if (e instanceof PromiseOf) runnerThen.call(e, noop, noop);
     return { threw: true, value: e };
   }
-  return { threw: false };
+  if (r instanceof PromiseOf) {
+    runnerThen.call(r, noop, noop);
+    const st = host.settle(r);
+    if (st === "pending") return { threw: false, pending: r };
+    return st === "rejected" ? { threw: true, value: host.promiseResult(r) } : { threw: false, returned: r };
+  }
+  // a function that returns an error counts as one that threw it
+  return isError(r) ? { threw: true, value: r } : { threw: false, returned: r };
 }
 
 function messageOf(e) {
@@ -2085,7 +2175,7 @@ function messageOf(e) {
 function throwMatcher(name) {
   matchers[name] = function (received, expected) {
     const t0 = thrown(this, received, name);
-    if (t0.pending) return t0.pending.then(() => judge.call(this, { threw: false }, expected), e => judge.call(this, { threw: true, value: e }, expected));
+    if (t0.pending) return t0.pending.then(() => judge.call(this, { threw: false, returned: t0.pending }, expected), e => judge.call(this, { threw: true, value: e }, expected));
     return judge.call(this, t0, expected);
   };
   function judge(t, expected) {
@@ -2093,8 +2183,9 @@ function throwMatcher(name) {
     if (expected === undefined) {
       return {
         pass: t.threw,
-        message: () => this.isNot ? msg(H, "Error name: " + pr(isObj(t.value) ? t.value.name : undefined), "Error message: " + pr(messageOf(t.value))) :
-          msg(H, "Received function did not throw"),
+        message: () => !this.isNot ? msg(H, "Received function did not throw", "Received value: " + pr(t.returned)) :
+          isError(t.value) ? msg(H, "Error name: " + pr(t.value.name), "Error message: " + pr(messageOf(t.value))) :
+          msg(H, "Thrown value: " + pr(t.value)),
       };
     }
     let pass;
@@ -2120,7 +2211,13 @@ function throwMatcher(name) {
     }
     return {
       pass,
-      message: () => t.threw ? msg(H, what, "Received message: " + pr(messageOf(t.value))) : msg(H, what, "", "Received function did not throw"),
+      message: () => {
+        if (!t.threw) return msg(H, what, "", "Received function did not throw", "Received value: " + pr(t.returned));
+        const ctor = typeof expected === "function", bare = isObj(t.value) ? !("message" in t.value) : ctor && this.isNot;
+        const got = bare ? "Received value: " + pr(t.value) : "Received message: " + pr(messageOf(t.value));
+        if (!ctor) return msg(H, what, got);
+        return this.isNot ? msg(H, what, "", got) : msg(H, what, "Received constructor: " + ctorName(t.value), "", got);
+      },
     };
   }
 }
@@ -2139,9 +2236,21 @@ function callsText(calls) {
   return calls.map((c, i) => "  " + (i + 1) + ": " + c.map(pr).join(", ")).join("\n");
 }
 
+function invalidArgument(message) {
+  const e = new TypeError(message);
+  e.code = "ERR_INVALID_ARG_TYPE";
+  return e;
+}
+
+// countArg: the count a matcher takes, a non-negative integer of 32 bits
+function countArg(name, n) {
+  if (typeof n !== "number" || n >>> 0 !== n) throw invalidArgument(name + "() requires 1 non-negative integer argument");
+}
+
 function calledMatchers(prefix) {
-  matchers[prefix] = function (received) {
+  matchers[prefix] = function (received, arg) {
     const m = mockOf(this, received, prefix, "");
+    if (arg !== undefined) throw invalidArgument(prefix + "() must not have an argument");
     const pass = m.calls.length > 0;
     return { pass, message: () => msg(hdr(prefix, this.isNot, this.promise, ""), "Expected number of calls: " + (this.isNot ? "0" : ">= 1"), "Received number of calls: " + m.calls.length) };
   };
@@ -2152,6 +2261,7 @@ calledMatchers("toBeCalled");
 function calledTimes(name) {
   matchers[name] = function (received, n) {
     const m = mockOf(this, received, name);
+    countArg(name, n);
     const pass = m.calls.length === n;
     return { pass, message: () => msg(hdr(name, this.isNot, this.promise), "Expected number of calls: " + (this.isNot ? "not " : "") + n, "Received number of calls: " + m.calls.length) };
   };
@@ -2173,10 +2283,12 @@ function calledWith(name, pick) {
     }
     const m = mockOf(this, received, name, "...expected");
     const calls = m.calls;
+    // as many arguments, trailing undefined ones counted, each equal as toEqual has it
+    const sameArgs = c => c.length === args.length && args.every((x, i) => equals(c[i], x));
     let pass;
-    if (pick === "any") pass = calls.some(c => equals(c, args));
-    else if (pick === "last") pass = calls.length > 0 && equals(calls[calls.length - 1], args);
-    else pass = calls.length >= n && equals(calls[n - 1], args);
+    if (pick === "any") pass = calls.some(sameArgs);
+    else if (pick === "last") pass = calls.length > 0 && sameArgs(calls[calls.length - 1]);
+    else pass = calls.length >= n && sameArgs(calls[n - 1]);
     return {
       pass,
       message: () => msg(hdr(name, this.isNot, this.promise, pick === "nth" ? "n, ...expected" : "...expected"), "Expected: " + (this.isNot ? "not " : "") + args.map(pr).join(", "),
@@ -2191,9 +2303,22 @@ calledWith("lastCalledWith", "last");
 calledWith("toHaveBeenNthCalledWith", "nth");
 calledWith("nthCalledWith", "nth");
 
-matchers.toHaveReturned = function (received) {
+// returnsOf: how many of a mock's calls returned; its results are the program's to change, so each must still be one
+function returnsOf(m) {
+  let n = 0;
+  for (let i = 0; i < m.results.length; i++) {
+    const r = m.results[i];
+    const type = isObj(r) ? r.type : undefined;
+    if (type !== "return" && type !== "throw" && type !== "incomplete") throw new Error("Expected value must be a mock function with returns: " + pr(r));
+    if (type === "return") n++;
+  }
+  return n;
+}
+
+matchers.toHaveReturned = function (received, arg) {
   const m = mockOf(this, received, "toHaveReturned");
-  const n = m.results.filter(r => r.type === "return").length;
+  if (arg !== undefined) throw invalidArgument("toHaveReturned() must not have an argument");
+  const n = returnsOf(m);
   const pass = n > 0;
   return {
     pass,
@@ -2203,7 +2328,8 @@ matchers.toHaveReturned = function (received) {
 };
 matchers.toHaveReturnedTimes = function (received, times) {
   const m = mockOf(this, received, "toHaveReturnedTimes");
-  const n = m.results.filter(r => r.type === "return").length;
+  countArg("toHaveReturnedTimes", times);
+  const n = returnsOf(m);
   const pass = n === times;
   return { pass, message: () => msg(hdr("toHaveReturnedTimes", this.isNot, this.promise), "Expected number of succesful returns: " + (this.isNot ? "not " : "") + times, "Received number of succesful returns: " + n) };
 };
@@ -2746,19 +2872,104 @@ function parseSnapshots(text) {
 
 const matcherProtoCache = new Map();
 
-function runMatcher(name, fn, ctx, received, args, customMessage) {
+// customMatchers are the names expect.extend gave: a custom matcher's result is checked and its failure worded as Bun's (runCustom)
+const customMatchers = new Set();
+const noop = () => {};
+
+// customResult is what a custom matcher gave, a promise of it waited for where the matcher is called, as Bun waits: {value}, or
+// {pending} when it waits for a timer or I/O, which the caller must await here
+function customResult(name, res) {
+  if (!(res instanceof PromiseOf)) return { value: res };
+  runnerThen.call(res, noop, noop);
+  const st = host.settle(res);
+  if (st === "pending") return { pending: res };
+  const value = host.promiseResult(res);
+  if (st === "rejected") {
+    // the reason is shown, not carried: the error is the matcher's own
+    try {
+      console.error(value);
+    } catch {}
+    throw new Error("Matcher `" + name + "` returned a promise that rejected");
+  }
+  return { value };
+}
+
+// customVerdict checks a custom matcher's result: {pass, message}, the message a string, a function or absent
+function customVerdict(name, r) {
+  const pass = isObj(r) ? r.pass : undefined;
+  const message = pass === undefined ? undefined : r.message;
+  if (pass === undefined || (message !== undefined && typeof message !== "string" && typeof message !== "function")) {
+    const e = new Error("Unexpected return from matcher function `" + name + "`.\nMatcher functions should return an object in the following format:\n  {message?: string | function, pass: boolean}\n'" + pr(r) + "' was returned");
+    e.name = "InvalidMatcherError";
+    throw e;
+  }
+  return { pass: !!pass, message };
+}
+
+// customParams are the parameters a custom matcher's source names after the received value, for its failure's signature (the text
+// between its first parenthesis and the next closing one, as Bun reads it)
+function customParams(fn) {
+  const src = Function.prototype.toString.call(fn);
+  const open = src.indexOf("("), close = open < 0 ? -1 : src.indexOf(")", open);
+  if (close < 0 || src.includes("[native code]")) return "...args";
+  return src.slice(open + 1, close).split(",").slice(1).map((p, i) => p.trim() || "arg" + i).join(", ");
+}
+
+function runCustom(key, fn, ctx, received, args) {
   assertionCount++;
   const rec = current;
   if (current) current.assertions++;
-  const res = fn.call(ctx, received, ...args);
+  const name = typeof fn.name === "string" ? fn.name : key;
   const finish = r => {
-    if (!isObj(r) || typeof r.pass !== "boolean") {
-      throw new AssertionError("Unexpected return from a matcher function.\nMatcher functions should return an object in the following format:\n  {message?: string | function, pass: boolean}\n'" + pr(r) + "' was returned");
-    }
+    const { pass, message } = customVerdict(name, r);
+    if (pass !== ctx.isNot) return;
+    const m = message === undefined ? "No message was specified for this matcher." : typeof message === "function" ? String(message()) : message;
+    throw new AssertionError(hdr(name, false, "", customParams(fn)) + "\n\n" + m);
+  };
+  const res = customResult(name, fn.call(ctx, received, ...args));
+  if (!res.pending) {
+    finish(res.value);
+    return undefined;
+  }
+  const p = runnerThen.call(res.pending, finish, () => {
+    throw new Error("Matcher `" + name + "` returned a promise that rejected");
+  });
+  if (!ctx.promise && rec) {
+    (rec.pendingAsserts ??= []).push(p);
+    p.catch(noop);
+  }
+  return p;
+}
+
+// labelled is a failure's message under expect(value, label)'s label, which stands in the signature's place
+function labelled(m, label) {
+  const at = m.indexOf("\n\n");
+  return label === "" ? m : label + (at < 0 ? "\n\n" + m : m.slice(at));
+}
+
+// judged runs a matcher's function, again once the promise of a matcher inside its equality settles (Waiting): a promise of the
+// result then
+function judged(fn, ctx, received, args) {
+  try {
+    return fn.call(ctx, received, ...args);
+  } catch (e) {
+    if (!(e instanceof Waiting)) throw e;
+    const again = () => judged(fn, ctx, received, args);
+    return runnerThen.call(e.promise, again, again);
+  }
+}
+
+function runMatcher(name, fn, ctx, received, args, customMessage) {
+  if (customMatchers.has(name)) return runCustom(name, fn, ctx, received, args);
+  assertionCount++;
+  const rec = current;
+  if (current) current.assertions++;
+  const res = judged(fn, ctx, received, args);
+  const finish = r => {
     if (r.pass === ctx.isNot) {
       let m = typeof r.message === "function" ? r.message() : r.message;
       if (m === undefined) m = "No message was specified for this matcher.";
-      if (customMessage !== undefined) m = String(customMessage);
+      m = labelled(m, customMessage);
       // a message that cannot be allocated under the synthetic allocation limit (bun:internal-for-testing's
       // setSyntheticAllocationLimitForTesting, the global's symbol; the string's own bytes and its 16-byte header at least the
       // limit) is Bun's fallback, an Error (error-message-string-length-limit.test.ts)
@@ -2781,82 +2992,128 @@ function runMatcher(name, fn, ctx, received, args, customMessage) {
   return undefined;
 }
 
-function makeMatchers(received, isNot, promise, customMessage) {
-  const o = {};
-  const ctx = matcherContext(isNot, promise);
-  for (const name of Object.keys(matchers)) {
-    const fn = matchers[name];
-    o[name] = function (...args) {
-      if (promise) {
-        return settle(received, promise, name).then(v => runMatcher(name, fn, ctx, v, args, customMessage));
-      }
-      return runMatcher(name, fn, ctx, received, args, customMessage);
-    };
+// Expect is what expect(value) gives: the matchers are its prototype's methods (addMatcher), made once and not for each call
+class Expect {
+  #received;
+  #isNot;
+  #promise;
+  #message;
+  constructor(received, isNot, promise, customMessage) {
+    this.#received = received;
+    this.#isNot = isNot;
+    this.#promise = promise;
+    this.#message = customMessage;
   }
-  return o;
+  // `not` toggles, as many times as it is read (Bun's expect().not.not)
+  get not() {
+    return new Expect(this.#received, !this.#isNot, this.#promise, this.#message);
+  }
+  get resolves() {
+    if (this.#promise === "rejects") throw new Error("Cannot chain .resolves() after .rejects()");
+    return new Expect(this.#received, this.#isNot, "resolves", this.#message);
+  }
+  get rejects() {
+    if (this.#promise === "resolves") throw new Error("Cannot chain .rejects() after .resolves()");
+    return new Expect(this.#received, this.#isNot, "rejects", this.#message);
+  }
+  static run(self, name, fn, args) {
+    if (!isObj(self) || !(#received in self)) {
+      const e = new TypeError("Expected this to be instanceof Expect");
+      e.code = "ERR_INVALID_THIS";
+      throw e;
+    }
+    const received = self.#received, promise = self.#promise, customMessage = self.#message;
+    const ctx = matcherContext(self.#isNot, promise);
+    if (!promise) return runMatcher(name, fn, ctx, received, args, customMessage);
+    // a promise the jobs and ticks settle is waited for here, as Bun waits, and the matcher gives undefined; one that waits for a
+    // timer or I/O gives a promise of the verdict
+    const p = settle(received, promise, name, customMessage);
+    if (!(p instanceof PromiseOf)) return runMatcher(name, fn, ctx, p.value, args, customMessage);
+    const rec = current;
+    const r = runnerThen.call(p, v => runMatcher(name, fn, ctx, v, args, customMessage));
+    if (rec) {
+      (rec.pendingAsserts ??= []).push(r);
+      runnerThen.call(r, noop, noop);
+    }
+    return r;
+  }
 }
+const runExpect = Expect.run;
+delete Expect.run;
 
-// settle is the value resolves or rejects applies a matcher to: the promise (or a function's returned promise) awaited
-function settle(received, promise, name) {
+function addMatcher(name, fn) {
+  matchers[name] = fn;
+  Object.defineProperty(Expect.prototype, name, {
+    value: { [name](...args) {
+      return runExpect(this, name, fn, args);
+    } }[name],
+    writable: true, enumerable: true, configurable: true,
+  });
+}
+for (const name of Object.keys(matchers)) addMatcher(name, matchers[name]);
+
+// settle is the value resolves or rejects applies a matcher to, {value}: the promise (or a function's returned promise) waited for
+// in place, or a promise of the value when it waits for a timer or I/O
+function settle(received, promise, name, customMessage) {
   let p = received;
   if (typeof p === "function") p = p();
+  const fail = (...lines) => {
+    throw new AssertionError(labelled(msg(hdr(name, false, promise), ...lines), customMessage));
+  };
   if (!isPromiseLike(p)) {
     assertionCount++;
     if (current) current.assertions++;
-    return Promise.reject(new AssertionError(msg(hdr(name, false, promise), "Matcher error: received value must be a promise or a function returning a promise", "", "Received: " + pr(received))));
+    fail("Matcher error: received value must be a promise or a function returning a promise", "", "Received: " + pr(received));
   }
-  return Promise.resolve(p).then(
-    v => {
-      if (promise === "rejects") {
-        throw new AssertionError(msg(hdr(name, false, promise), "Received promise resolved instead of rejected", "Resolved to value: " + pr(v)));
-      }
-      return v;
-    },
-    e => {
-      if (promise === "resolves") {
-        throw new AssertionError(msg(hdr(name, false, promise), "Received promise rejected instead of resolved", "Rejected to value: " + pr(e)));
-      }
-      return e;
-    },
-  );
+  const resolved = v => (promise === "rejects" ? fail("Received promise resolved instead of rejected", "Resolved to value: " + pr(v)) : v);
+  const rejected = e => (promise === "resolves" ? fail("Received promise rejected instead of resolved", "Rejected to value: " + pr(e)) : e);
+  if (!(p instanceof PromiseOf)) p = resolvedWith(p);
+  runnerThen.call(p, noop, noop);
+  const st = host.settle(p);
+  if (st === "pending") {
+    // the promise's own then, once (a subclass's)
+    const q = p.then(resolved, rejected);
+    return q instanceof PromiseOf ? q : resolvedWith(q);
+  }
+  return { value: (st === "rejected" ? rejected : resolved)(host.promiseResult(p)) };
 }
 
-// withNot is the matchers with a `not` that toggles them, as many times as it is read (Bun's expect().not.not)
-function withNot(received, isNot, promise, customMessage) {
-  const m = makeMatchers(received, isNot, promise, customMessage);
-  Object.defineProperty(m, "not", { get: () => withNot(received, !isNot, promise, customMessage), enumerable: false });
-  return m;
+// expect(value, label): the label a string, or an object's whose toString is its own; another value is no label
+function expect(received, label) {
+  const l = typeof label === "string" ? label : isObj(label) && typeof label.toString === "function" && label.toString !== Object.prototype.toString ? String(label) : "";
+  return new Expect(received, false, "", l);
 }
 
-function expect(received, customMessage) {
-  const m = withNot(received, false, "", customMessage);
-  Object.defineProperty(m, "resolves", { get: () => withNot(received, false, "resolves", customMessage) });
-  Object.defineProperty(m, "rejects", { get: () => withNot(received, false, "rejects", customMessage) });
-  return m;
+// asymmetric: the asymmetric matchers of expect, expect.not (inverse) and their resolvesTo and rejectsTo (promise), on o; a custom
+// matcher of expect.extend is put on each
+const asymmetric = [];
+function asymmetricOn(o, inverse, promise) {
+  asymmetric.push({ o, inverse, promise });
+  return Object.assign(o, {
+    any: c => new AnyM(c, inverse, promise),
+    anything: () => new AnythingM(undefined, inverse, promise),
+    arrayContaining: a => new ArrayContainingM(a, inverse, promise),
+    objectContaining: x => new ObjectContainingM(x, inverse, promise),
+    stringContaining: s => new StringContainingM(s, inverse, promise),
+    stringMatching: s => new StringMatchingM(s, inverse, promise),
+    closeTo: (n, d) => new CloseToM(n, d, inverse, promise),
+  }, promise ? {} : { resolvesTo: asymmetricOn({}, inverse, "resolves"), rejectsTo: asymmetricOn({}, inverse, "rejects") });
 }
-
-expect.any = c => new AnyM(c);
-expect.anything = () => new AnythingM();
-expect.arrayContaining = a => new ArrayContainingM(a);
-expect.objectContaining = o => new ObjectContainingM(o);
-expect.stringContaining = s => new StringContainingM(s);
-expect.stringMatching = s => new StringMatchingM(s);
-expect.closeTo = (n, d) => new CloseToM(n, d);
-expect.not = {
-  arrayContaining: a => new ArrayContainingM(a, true),
-  objectContaining: o => new ObjectContainingM(o, true),
-  stringContaining: s => new StringContainingM(s, true),
-  stringMatching: s => new StringMatchingM(s, true),
-  closeTo: (n, d) => new CloseToM(n, d, true),
-};
+asymmetricOn(expect, false, "");
+expect.not = asymmetricOn({}, true, "");
 expect.extend = function (obj) {
   if (!isObj(obj)) throw new TypeError("expect.extend: matchers must be an object");
-  for (const name of Object.keys(obj)) {
+  // the object's own names and those it inherits (a prototype's, a class's methods)
+  const names = new Set();
+  for (let o = obj; o && o !== Object.prototype && o !== Function.prototype; o = getPrototypeOf(o)) {
+    for (const name of Object.getOwnPropertyNames(o)) if (o === obj || name !== "constructor") names.add(name);
+  }
+  for (const name of names) {
     const fn = obj[name];
-    if (typeof fn !== "function") throw new TypeError("expect.extend: `" + name + "` is not a valid matcher. Must be a function, is \"" + typeof fn + "\"");
-    matchers[name] = fn;
-    expect[name] = (...args) => new CustomM(name, fn, args, false);
-    expect.not[name] = (...args) => new CustomM(name, fn, args, true);
+    if (typeof fn !== "function") throw new TypeError("expect.extend: `" + name + "` is not a valid matcher. Must be a function, is \"" + (fn === null ? "null" : typeof fn) + "\"");
+    customMatchers.add(name);
+    addMatcher(name, fn);
+    for (const { o, inverse, promise } of asymmetric) o[name] = (...args) => new CustomM(name, fn, args, inverse, promise);
   }
 };
 expect.addEqualityTesters = function (ts) {
@@ -2896,136 +3153,257 @@ function expectTypeOf() {
 
 // --------------------------------------------------------------------------------------------------------------- mocks
 
-const MOCK = Symbol.for("arbace.bun.test.mock");
+// A mock function is a function whose prototype is mockProto (Bun's Mock.prototype, over Function.prototype): its state is
+// kept here by function, so a method taken off it and called on something else is refused (ERR_INVALID_THIS).
+// The state: what a call does (impl, after the queued once), its name, its record (mock), and for a spy what puts the
+// original back. An implementation is {k: "call" | "value" | "this" | "reject", v}.
+const mockStates = new WeakMap();
 const allMocks = new Set();
-const isMock = f => typeof f === "function" && f[MOCK] === true;
+const activeSpies = new Set();
+const isMock = f => typeof f === "function" && mockStates.has(f);
+let mockOrder = 0;
+// taken before a test can patch them
+const { defineProperty, getOwnPropertyDescriptor, getPrototypeOf } = Object;
+const PromiseOf = Promise, resolvedWith = Promise.resolve.bind(Promise), rejectedWith = Promise.reject.bind(Promise);
 
-function mock(impl) {
-  if (impl !== undefined && typeof impl !== "function") throw new TypeError("mock(fn) expects a function");
-  const state = { impl, once: [], name: "mock", original: undefined, restore: undefined };
-  const m = { calls: [], results: [], instances: [], contexts: [], invocationCallOrder: [], lastCall: undefined };
-  const f = function (...args) {
-    m.calls.push(args);
-    m.contexts.push(this);
-    m.instances.push(new.target ? this : undefined);
-    m.lastCall = args;
-    m.invocationCallOrder.push(++mockOrder);
-    const res = { type: "incomplete", value: undefined };
-    m.results.push(res);
-    const fn = state.once.length ? state.once.shift() : state.impl;
+// mockRecordProto is a record's prototype (fn.mock's): lastCall is read off the record it is asked of
+const mockRecordProto = {};
+defineProperty(mockRecordProto, "lastCall", {
+  get: function lastCall() {
+    const calls = isObj(this) ? this.calls : undefined;
+    return Array.isArray(calls) && calls.length > 0 ? calls[calls.length - 1] : undefined;
+  },
+  enumerable: true, configurable: false,
+});
+function newRecord() {
+  const r = Object.create(mockRecordProto);
+  for (const k of ["calls", "contexts", "instances", "results", "invocationCallOrder"]) {
+    defineProperty(r, k, { value: [], writable: false, enumerable: true, configurable: false });
+  }
+  return r;
+}
+
+function stateOf(f) {
+  const st = typeof f === "function" ? mockStates.get(f) : undefined;
+  if (st) return st;
+  const e = new TypeError("Expected this to be instanceof Mock");
+  e.code = "ERR_INVALID_THIS";
+  throw e;
+}
+
+function setMockName(f, st, name) {
+  st.name = name;
+  defineProperty(f, "name", { value: name, writable: false, enumerable: false, configurable: true });
+}
+
+// copyNameAndLength gives a mock its implementation's name and length (what a getter of its length throws is the caller's)
+function copyNameAndLength(f, st, impl) {
+  let name = "";
+  if (isMock(impl)) {
+    name = String(impl.name);
+  } else {
+    const d = getOwnPropertyDescriptor(impl, "name");
+    if (d && typeof d.value === "string") name = d.value;
+    const length = impl.length;
+    if (typeof length === "number") defineProperty(f, "length", { value: length, writable: false, enumerable: false, configurable: true });
+  }
+  setMockName(f, st, name);
+}
+
+const callOf = fn => (fn ? { k: "call", v: fn } : { k: "value", v: undefined });
+
+function clearMock(st) {
+  st.record = undefined;
+}
+function resetMock(st) {
+  clearMock(st);
+  st.impl = undefined;
+  st.once = [];
+}
+function restoreMock(st) {
+  resetMock(st);
+  const back = st.restore;
+  st.restore = undefined;
+  if (back) back();
+}
+
+// mockProto's members: each method checks its receiver and, but for the readers, answers it
+const mockProto = Object.create(Function.prototype);
+{
+  const method = (name, fn) => defineProperty(mockProto, name, { value: fn, writable: false, enumerable: true, configurable: false });
+  const chain = (name, fn) => method(name, { [name](...args) {
+    fn(stateOf(this), ...args);
+    return this;
+  } }[name]);
+  const always = (name, make) => chain(name, (st, v) => {
+    st.impl = make(v);
+  });
+  const once = (name, make) => chain(name, (st, v) => {
+    st.once.push(make(v));
+  });
+  defineProperty(mockProto, "mock", {
+    get: function mock() {
+      const st = stateOf(this);
+      return (st.record ??= newRecord());
+    },
+    enumerable: true, configurable: false,
+  });
+  method("getMockImplementation", function getMockImplementation() {
+    const st = stateOf(this), im = st.once.length ? st.once[0] : st.impl;
+    return im && im.k === "call" ? im.v : undefined;
+  });
+  method("getMockName", function getMockName() {
+    return stateOf(this).name;
+  });
+  chain("mockClear", clearMock);
+  chain("mockReset", resetMock);
+  chain("mockRestore", restoreMock);
+  always("mockImplementation", callOf);
+  once("mockImplementationOnce", callOf);
+  always("mockReturnValue", v => ({ k: "value", v }));
+  once("mockReturnValueOnce", v => ({ k: "value", v }));
+  always("mockReturnThis", () => ({ k: "this" }));
+  // the value is wrapped in a promise here, once: every call gives that promise
+  always("mockResolvedValue", v => ({ k: "value", v: resolvedWith(v) }));
+  once("mockResolvedValueOnce", v => ({ k: "value", v: resolvedWith(v) }));
+  // a rejected one is made by each call, so a mock never called leaves no unhandled rejection
+  always("mockRejectedValue", v => ({ k: "reject", v }));
+  once("mockRejectedValueOnce", v => ({ k: "reject", v }));
+  // an empty name leaves the mock's as it is
+  method("mockName", function mockName(name) {
+    const st = stateOf(this);
+    if (name) setMockName(this, st, String(name));
+    return this;
+  });
+  // withImplementation(fn, callback): fn is the implementation while the callback runs, and until the promise it returns
+  // settles; the implementations queued before wait meanwhile
+  method("withImplementation", function withImplementation(fn, callback) {
+    const st = stateOf(this);
+    if (typeof callback !== "function") throw new TypeError("Expected mock implementation to be callable");
+    const { impl, once: queued } = st;
+    const back = () => {
+      st.impl = impl;
+      st.once = queued;
+    };
+    st.impl = { k: "call", v: fn };
+    st.once = [];
+    let r;
     try {
-      let v;
-      if (fn === undefined) v = undefined;
-      else if (new.target) v = Reflect.construct(fn, args, new.target);
-      else v = fn.apply(this, args);
-      res.type = "return";
-      res.value = v;
-      return v;
+      r = callback();
     } catch (e) {
-      res.type = "throw";
-      res.value = e;
+      back();
       throw e;
     }
-  };
-  Object.defineProperty(f, MOCK, { value: true });
-  Object.defineProperty(f, "mock", { get: () => m, enumerable: false, configurable: true });
-  if (impl && impl.name) Object.defineProperty(f, "name", { value: impl.name, configurable: true });
-  const self = (fn) => fn;
-  const api = {
-    getMockName: () => state.name,
-    mockName: n => {
-      state.name = n;
-      return f;
-    },
-    mockClear: () => {
-      m.calls.length = 0;
-      m.results.length = 0;
-      m.instances.length = 0;
-      m.contexts.length = 0;
-      m.invocationCallOrder.length = 0;
-      m.lastCall = undefined;
-      return f;
-    },
-    mockReset: () => {
-      api.mockClear();
-      state.impl = undefined;
-      state.once.length = 0;
-      return f;
-    },
-    mockRestore: () => {
-      api.mockReset();
-      if (state.restore) state.restore();
-      return f;
-    },
-    mockImplementation: fn => {
-      state.impl = fn;
-      return f;
-    },
-    mockImplementationOnce: fn => {
-      state.once.push(fn);
-      return f;
-    },
-    mockReturnValue: v => api.mockImplementation(() => v),
-    mockReturnValueOnce: v => api.mockImplementationOnce(() => v),
-    mockResolvedValue: v => api.mockImplementation(() => Promise.resolve(v)),
-    mockResolvedValueOnce: v => api.mockImplementationOnce(() => Promise.resolve(v)),
-    mockRejectedValue: v => api.mockImplementation(() => Promise.reject(v)),
-    mockRejectedValueOnce: v => api.mockImplementationOnce(() => Promise.reject(v)),
-    mockReturnThis: () => api.mockImplementation(function () {
-      return this;
-    }),
-    getMockImplementation: () => state.impl,
-    withImplementation: (fn, cb) => {
-      const prev = state.impl;
-      state.impl = fn;
-      let r;
-      try {
-        r = cb();
-      } catch (e) {
-        state.impl = prev;
-        throw e;
-      }
-      if (isPromiseLike(r)) {
-        return Promise.resolve(r).finally(() => {
-          state.impl = prev;
-        });
-      }
-      state.impl = prev;
+    if (r instanceof PromiseOf) {
+      runnerThen.call(r, back, back);
       return r;
-    },
+    }
+    back();
+    return undefined;
+  });
+  defineProperty(mockProto, "_isMockFunction", { value: true, writable: true, enumerable: true, configurable: true });
+  defineProperty(mockProto, Symbol.dispose, { value: mockProto.mockRestore, writable: true, enumerable: false, configurable: true });
+  defineProperty(mockProto, Symbol.toStringTag, { value: "Mock", writable: false, enumerable: false, configurable: true });
+}
+
+// newMock is a mock function that does nothing yet
+function newMock() {
+  const st = { impl: undefined, once: [], name: "mockedFunction", record: undefined, restore: undefined };
+  const f = function (...args) {
+    const m = (st.record ??= newRecord());
+    m.calls.push(args);
+    m.contexts.push(this);
+    if (new.target) m.instances.push(this);
+    m.invocationCallOrder.push(++mockOrder);
+    const im = st.once.length ? st.once.shift() : st.impl;
+    const ret = v => {
+      m.results.push({ type: "return", value: v });
+      return v;
+    };
+    switch (im ? im.k : "value") {
+      case "value":
+        return ret(im ? im.v : undefined);
+      case "this":
+        return ret(this);
+      case "reject":
+        return ret(rejectedWith(im.v));
+    }
+    if (typeof im.v !== "function") throw new TypeError("Expected mock implementation to be callable");
+    const at = m.results.push({ type: "incomplete", value: undefined }) - 1;
+    let v;
+    try {
+      v = new.target ? Reflect.construct(im.v, args, new.target) : im.v.apply(this, args);
+    } catch (e) {
+      m.results[at] = { type: "throw", value: e };
+      throw e;
+    }
+    m.results[at] = { type: "return", value: v };
+    return v;
   };
-  for (const k of Object.keys(api)) Object.defineProperty(f, k, { value: api[k], writable: true, configurable: true });
-  f[Symbol.dispose] = () => api.mockRestore();
-  f._state = undefined;
-  delete f._state;
-  Object.defineProperty(f, "__arbaceState", { value: state });
+  // its own name and length are its implementation's (Function.prototype's without one)
+  delete f.name;
+  delete f.length;
+  Object.setPrototypeOf(f, mockProto);
+  mockStates.set(f, st);
+  return { f, st };
+}
+
+// mock(fn), jest.fn and vi.fn; a value that is not a function is what the mock returns
+function mock(...given) {
+  const { f, st } = newMock();
+  if (given.length > 0 && typeof given[0] === "function") {
+    copyNameAndLength(f, st, given[0]);
+    st.impl = { k: "call", v: given[0] };
+  } else {
+    if (given.length > 0) st.impl = { k: "value", v: given[0] };
+    setMockName(f, st, "mockConstructor");
+  }
   allMocks.add(f);
-  void self;
   return f;
 }
-let mockOrder = 0;
 
-function spyOn(obj, key) {
-  if (!isObj(obj)) throw new TypeError("spyOn(target, prop) expects a target object, got " + pr(obj));
-  let desc, owner = obj;
-  while (owner && !(desc = Object.getOwnPropertyDescriptor(owner, key))) owner = Object.getPrototypeOf(owner);
-  const original = desc && "value" in desc ? desc.value : desc && desc.get ? desc.get.call(obj) : undefined;
-  if (isMock(original)) return original;
-  const f = mock(typeof original === "function" ? function (...args) {
-    return new.target ? Reflect.construct(original, args, new.target) : original.apply(this, args);
-  } : () => original);
-  if (typeof original === "function" && original.name) Object.defineProperty(f, "name", { value: original.name, configurable: true });
-  const ownDesc = Object.getOwnPropertyDescriptor(obj, key);
-  // a module namespace's export: its live binding set, as Bun's spyOn does (the module's importers see the spy)
-  if (tagOf(obj) === "Module" && ownDesc && host.setExport(obj, key, f)) {
-    f.__arbaceState.restore = () => host.setExport(obj, key, original);
-    return f;
+// spyOn(target, key): a function is replaced by a mock that calls it; another value (a missing property's undefined) by an
+// accessor whose getter and setter are both the mock, which gives the value. mockRestore writes the original back as a data
+// property of the target, with the attributes it was found with.
+function spyOn(...given) {
+  const [obj, k] = given;
+  if (given.length < 2 || !isObj(obj)) throw new Error("spyOn(target, prop) expects a target object and a property key");
+  const key = typeof k === "symbol" ? k : typeof k === "object" || typeof k === "function" ? Reflect.ownKeys({ [k]: 0 })[0] : String(k);
+  if (host.isWasmObject(obj)) throw new TypeError("spyOn(target, prop) does not support WebAssembly GC objects");
+  let d, owner = obj;
+  while (owner && !(d = getOwnPropertyDescriptor(owner, key))) owner = getPrototypeOf(owner);
+  let original;
+  if (d && "value" in d) {
+    original = d.value;
+  } else if (d) {
+    // Bun refuses an accessor; some of its own objects' data properties (Bun's, the process's) are the host's getters here, so a
+    // getter of the host's is read and spied on as the value it gives
+    if (isMock(d.get) || !d.get || !Function.prototype.toString.call(d.get).includes("[native code]")) {
+      throw new Error("spyOn(target, prop) does not support accessor properties yet");
+    }
+    original = d.get.call(obj);
   }
-  Object.defineProperty(obj, key, { value: f, writable: true, configurable: true, enumerable: ownDesc ? ownDesc.enumerable : true });
-  f.__arbaceState.restore = () => {
-    if (ownDesc) Object.defineProperty(obj, key, ownDesc);
-    else delete obj[key];
-  };
+  if (isMock(original)) return original;
+  const { f, st } = newMock();
+  const isFn = typeof original === "function";
+  const attrs = { enumerable: d ? d.enumerable : true, configurable: d ? d.configurable : true };
+  const data = value => ({ value, writable: d && "value" in d ? d.writable : true, ...attrs });
+  if (isFn) copyNameAndLength(f, st, original);
+  st.impl = isFn ? { k: "call", v: original } : { k: "value", v: original };
+  // a module namespace's export: its live binding set, as Bun's spyOn does (the module's importers see the spy)
+  if (tagOf(obj) === "Module" && d && host.setExport(obj, key, f)) {
+    st.restore = () => host.setExport(obj, key, original);
+  } else {
+    if (isFn) {
+      defineProperty(obj, key, data(f));
+    } else {
+      if (key === "prototype" && typeof obj === "function") throw new Error("Cannot spy on the `prototype` property because it is not a function");
+      defineProperty(obj, key, { get: f, set: f, ...attrs });
+    }
+    st.restore = () => defineProperty(obj, key, data(original));
+  }
+  allMocks.add(f);
+  activeSpies.add(f);
   return f;
 }
 
@@ -3036,230 +3414,92 @@ mock.module = (spec, factory) => {
   if (typeof factory !== "function") throw new TypeError("mock(module, fn) requires a function");
   return host.mockModule(spec, file ? file.guest : "/", factory);
 };
+// mock.restore restores every spy made since the last one, as its mockRestore does; a mock that is no spy keeps what it does
 mock.restore = () => {
-  for (const f of allMocks) {
-    const st = f.__arbaceState;
-    if (st.restore) {
-      st.restore();
-      st.restore = undefined;
-    }
-  }
+  const spies = [...activeSpies];
+  activeSpies.clear();
+  for (const f of spies) restoreMock(stateOf(f));
 };
 mock.clearAllMocks = () => {
-  for (const f of allMocks) f.mockClear();
+  for (const f of allMocks) clearMock(stateOf(f));
 };
 mock.resetAllMocks = () => {
-  for (const f of allMocks) f.mockReset();
+  for (const f of allMocks) resetMock(stateOf(f));
 };
 
 // ------------------------------------------------------------------------------------------------ fake timers (JS10.14)
-// jest.useFakeTimers and vi.useFakeTimers, as Bun's documentation describes them (docs/test/time.mdx) and Jest's documents its
-// modern fake timers: setTimeout, setInterval and their clears replaced by timers on a clock of the test's own, which only
-// advanceTimersByTime, advanceTimersToNextTimer, runAllTimers and runOnlyPendingTimers move (each callback run at its time,
-// in order); Date's clock, process.hrtime and performance.now follow it (Date.now() the clock floored, hrtime its
-// nanoseconds since the install, performance.now its value at the install plus the time advanced); useRealTimers puts the
-// real ones back. A fake timer's handle is a Timeout's (ref, unref, hasRef, refresh, close, [Symbol.toPrimitive]).
-// The runner's own timeouts keep the real timers (taken here, before any test runs).
-const realTimers = {
-  setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout,
-  setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval,
-};
-const runnerSetTimeout = realTimers.setTimeout, runnerClearTimeout = realTimers.clearTimeout;
-// the runner's own promise plumbing keeps the original Promise.resolve and then (taken before any test runs): a test that patches
+// jest.useFakeTimers and vi.useFakeTimers, as Bun's documentation describes them (docs/test/time.mdx): the timers a test sets go to a
+// clock of its own (the host's, fake.go), which starts at 0 and which only advanceTimersByTime, advanceTimersToNextTimer,
+// runAllTimers and runOnlyPendingTimers move (each callback run at its time, in order); Date, performance.now and process.hrtime
+// follow it; useRealTimers drops them and puts the real clock back. setTimeout has a property `clock` meanwhile, by which other
+// libraries know. The runner's own time limits are the host's (ownTimeout), which no test's clock holds.
+// The runner's own promise plumbing keeps the original Promise.resolve and then (taken before any test runs): a test that patches
 // Promise.prototype.then does not see the runner wait on it (Bun's runner is native and calls no JavaScript then)
 const runnerPromiseResolve = Promise.resolve.bind(Promise), runnerThen = Promise.prototype.then;
 const runnerWait = (r, ok, bad) => runnerThen.call(runnerPromiseResolve(r), ok, bad);
-let fake = null;
 
-class FakeTimeout {
-  #t;
-  constructor(t) {
-    this.#t = t;
-  }
-  ref() {
-    this.#t.ref = true;
-    return this;
-  }
-  unref() {
-    this.#t.ref = false;
-    return this;
-  }
-  hasRef() {
-    return this.#t.ref;
-  }
-  refresh() {
-    const t = this.#t;
-    if (fake && fake.timers === t.owner && !t.cleared) {
-      t.at = fake.off + t.delay;
-      t.seq = ++fake.seq;
-      fake.timers.set(t.id, t);
-    }
-    return this;
-  }
-  close() {
-    fakeClear(this);
-    return this;
-  }
-  [Symbol.toPrimitive]() {
-    return this.#t.id;
-  }
-  static idOf(h) {
-    return h instanceof FakeTimeout ? h.#t.id : undefined;
-  }
-}
-
-function fakeAdd(fn, delay, args, interval) {
-  if (typeof fn !== "function") {
-    const e = new TypeError('The "callback" argument must be of type function. Received ' + (fn === null ? "null" : typeof fn));
-    e.code = "ERR_INVALID_ARG_TYPE";
-    throw e;
-  }
-  let d = Number(delay);
-  if (!(d > 0)) d = 0;
-  if (interval && d < 1) d = 1;
-  const t = { id: ++fake.nextId, at: fake.off + d, seq: ++fake.seq, delay: d, fn, args, interval, ref: true, cleared: false, owner: fake.timers };
-  fake.timers.set(t.id, t);
-  return new FakeTimeout(t);
-}
-
-function fakeClear(h) {
-  if (!fake) return;
-  const id = h instanceof FakeTimeout ? FakeTimeout.idOf(h) : typeof h === "string" && /^[1-9][0-9]*$/.test(h) ? Number(h) : h;
-  const t = fake.timers.get(id);
-  if (t) {
-    t.cleared = true;
-    fake.timers.delete(id);
-  }
-}
-
-function fakeSyncClock() {
-  host.setSystemTime(Math.floor(fake.start + fake.off));
-}
-
-// fakeNext: the next timer due at or before limit (by time, then by the order set), or undefined
-function fakeNext(limit) {
-  let best;
-  for (const t of fake.timers.values()) {
-    if (t.at <= limit && (!best || t.at < best.at || (t.at === best.at && t.seq < best.seq))) best = t;
-  }
-  return best;
-}
-
-function fakeRun(t) {
-  if (t.at > fake.off) fake.off = t.at;
-  if (t.interval) {
-    t.at += t.delay;
-    t.seq = ++fake.seq;
-  } else fake.timers.delete(t.id);
-  fakeSyncClock();
-  t.fn.apply(undefined, t.args);
-}
-
-function fakeAdvance(ms) {
-  const target = fake.off + Number(ms);
-  for (;;) {
-    const t = fakeNext(target);
-    if (!t) break;
-    fakeRun(t);
-  }
-  if (target > fake.off) fake.off = target;
-  fakeSyncClock();
-}
-
-function useFakeTimers(opts) {
-  if (fake) useRealTimers();
-  let now = opts?.now;
-  if (now instanceof Date) now = now.getTime();
-  now = now === undefined || now === null ? Date.now() : Number(now);
-  const p = globalThis.process;
-  fake = { start: now, off: 0, nextId: 0, seq: 0, timers: new Map(), hrtime: p?.hrtime };
-  globalThis.setTimeout = function setTimeout(fn, delay, ...args) { return fakeAdd(fn, delay, args, false); };
-  globalThis.setInterval = function setInterval(fn, delay, ...args) { return fakeAdd(fn, delay, args, true); };
-  globalThis.clearTimeout = function clearTimeout(h) { fakeClear(h); };
-  globalThis.clearInterval = function clearInterval(h) { fakeClear(h); };
-  // util.promisify of a fake timer is the real one's custom promise form, as the real timer's is
-  const custom = Symbol.for("nodejs.util.promisify.custom");
-  for (const k of ["setTimeout", "setInterval"]) Object.defineProperty(globalThis[k], custom, { get: () => realTimers[k][custom], enumerable: true });
-  if (p && fake.hrtime) {
-    const hrtime = function hrtime(prev) {
-      const ns = Math.floor(fake.off * 1e6);
-      let s = Math.floor(ns / 1e9), n = ns - s * 1e9;
-      if (prev !== undefined) {
-        s -= prev[0];
-        n -= prev[1];
-        if (n < 0) {
-          s--;
-          n += 1e9;
-        }
-      }
-      return [s, n];
-    };
-    hrtime.bigint = () => BigInt(Math.floor(fake.off * 1e6));
-    p.hrtime = hrtime;
-  }
-  // performance.now follows the fake clock too (from its value at the install), so that Date, hrtime and performance agree
-  const perf = globalThis.performance;
-  if (perf && typeof perf.now === "function") {
-    const base = perf.now();
-    fake.perf = { own: Object.getOwnPropertyDescriptor(perf, "now") };
-    Object.defineProperty(perf, "now", { value: function now() { return base + fake.off; }, writable: true, configurable: true });
-  }
-  fakeSyncClock();
-  return this;
-}
-
-function useRealTimers() {
-  if (fake) {
-    Object.assign(globalThis, realTimers);
-    const p = globalThis.process;
-    if (p && fake.hrtime) p.hrtime = fake.hrtime;
-    const perf = globalThis.performance;
-    if (perf && fake.perf) {
-      if (fake.perf.own) Object.defineProperty(perf, "now", fake.perf.own);
-      else delete perf.now;
-    }
-    fake = null;
-    host.setSystemTime(undefined);
-  }
-  return this;
+function needFake() {
+  if (!host.fakeActive()) throw new Error("Fake timers are not active. Call useFakeTimers() first.");
 }
 
 const fakeTimersApi = {
-  useFakeTimers,
-  useRealTimers,
-  advanceTimersByTime(ms) {
-    if (fake) fakeAdvance(ms);
+  useFakeTimers(opts) {
+    let now;
+    if (opts !== undefined && typeof opts !== "string") {
+      if (!isObj(opts)) throw invalidArgument("useFakeTimers() expects an options object");
+      now = opts.now;
+      if (now !== undefined) {
+        if (now instanceof Date) now = now.getTime();
+        else if (typeof now !== "number") throw invalidArgument("'now' must be a number or Date");
+        if (!Number.isFinite(now)) throw invalidArgument("'now' must be a finite number or a valid Date");
+      }
+    }
+    // a setTimeout that takes no property (frozen, a WebAssembly object) goes without
+    const marked = globalThis.setTimeout;
+    if (isObj(marked) && !host.isWasmObject(marked)) Reflect.defineProperty(marked, "clock", { value: true, writable: true, enumerable: true, configurable: true });
+    host.fakeStart(now);
     return this;
   },
-  advanceTimersToNextTimer(steps = 1) {
-    for (let k = 0; fake && k < steps; k++) {
-      const t = fakeNext(Infinity);
-      if (!t) break;
-      fakeRun(t);
+  useRealTimers() {
+    host.fakeStop();
+    const marked = globalThis.setTimeout;
+    if (isObj(marked) && !host.isWasmObject(marked)) Reflect.deleteProperty(marked, "clock");
+    return this;
+  },
+  advanceTimersByTime(ms) {
+    needFake();
+    if (typeof ms !== "number") throw invalidArgument("advanceTimersByTime() expects a number of milliseconds");
+    if (!(ms >= 0 && ms <= 4294967295)) {
+      throw invalidArgument("advanceTimersByTime() ms is out of range. It must be >= 0 and <= 4294967295. Received " + (Number.isFinite(ms) ? ms.toFixed(0) : ms !== ms ? "NaN" : ms < 0 ? "-inf" : "inf"));
     }
+    host.fakeAdvance(ms);
+    return this;
+  },
+  advanceTimersToNextTimer() {
+    needFake();
+    host.fakeNext();
     return this;
   },
   runAllTimers() {
-    for (let k = 0; fake && k < 100000; k++) {
-      const t = fakeNext(Infinity);
-      if (!t) break;
-      fakeRun(t);
-    }
+    needFake();
+    host.fakeAll();
     return this;
   },
   runOnlyPendingTimers() {
-    if (fake) {
-      const pending = [...fake.timers.values()].sort((a, b) => a.at - b.at || a.seq - b.seq);
-      for (const t of pending) if (fake.timers.get(t.id) === t) fakeRun(t);
-    }
+    needFake();
+    host.fakePending();
     return this;
   },
-  getTimerCount: () => (fake ? fake.timers.size : 0),
+  getTimerCount() {
+    needFake();
+    return host.fakeCount();
+  },
   clearAllTimers() {
-    if (fake) fake.timers.clear();
+    needFake();
+    host.fakeClear();
     return this;
   },
-  isFakeTimers: () => fake !== null,
+  isFakeTimers: () => host.fakeActive(),
 };
 
 function notProvided(name) {
@@ -3284,7 +3524,7 @@ const jest = {
     setSystemTime(t);
     return this;
   },
-  now: () => (fake ? Math.floor(fake.start + fake.off) : Date.now()),
+  now: () => Date.now(),
   ...fakeTimersApi,
   requireActual: notProvided("jest.requireActual"),
 };
@@ -3309,16 +3549,11 @@ const vi = {
   isFakeTimers: jest.isFakeTimers,
 };
 
+// setSystemTime(time): what Date gives from now on, a number or a Date; anything else, or no time, its clock again
 function setSystemTime(t) {
-  if (fake) {
-    // no time: the real clock's present (Date's own clock while no system time is set)
-    if (t === undefined || t === null) host.setSystemTime(undefined);
-    fake.start = (t === undefined || t === null ? Date.now() : t instanceof Date ? t.getTime() : Number(t)) - fake.off;
-    fakeSyncClock();
-    return;
-  }
-  if (t === undefined || t === null) host.setSystemTime(undefined);
-  else host.setSystemTime(t instanceof Date ? t.getTime() : Number(t));
+  const ms = t instanceof Date ? t.getTime() : typeof t === "number" ? t : NaN;
+  if (ms === Infinity || ms === -Infinity) throw invalidArgument("setSystemTime() expects a finite number or a Date");
+  host.setSystemTime(ms);
 }
 
 // ------------------------------------------------------------------------------------------------ collecting tests
@@ -3659,7 +3894,7 @@ function call(fn, args, ms, what, park) {
     const finish = (err, failed) => {
       if (settled) return;
       settled = true;
-      if (timer !== undefined) runnerClearTimeout(timer);
+      if (timer !== undefined) host.ownClear(timer);
       const i = stoppers.indexOf(stop);
       if (i >= 0) stoppers.splice(i, 1);
       stopCurrent = stoppers.length ? stoppers[stoppers.length - 1] : null;
@@ -3674,7 +3909,7 @@ function call(fn, args, ms, what, park) {
     stop.hook = what !== "this test";
     stoppers.push(stop);
     stopCurrent = stop;
-    if (ms > 0 && ms !== Infinity) timer = runnerSetTimeout(() => finish(new TimeoutError(ms, what), true), ms);
+    if (ms > 0 && ms !== Infinity) timer = host.ownTimeout(() => finish(new TimeoutError(ms, what), true), ms);
     try {
       if (fn.length > args.length) {
         const done = err => {
@@ -4014,14 +4249,14 @@ async function runOnce(t, path, park) {
     for (const p of rec.pendingAsserts) {
       try {
         await new Promise((resolve, reject) => {
-          const timer = ms > 0 && ms !== Infinity ? runnerSetTimeout(() => reject(new TimeoutError(ms, "this test")), ms) : undefined;
+          const timer = ms > 0 && ms !== Infinity ? host.ownTimeout(() => reject(new TimeoutError(ms, "this test")), ms) : undefined;
           p.then(
             v => {
-              if (timer !== undefined) runnerClearTimeout(timer);
+              if (timer !== undefined) host.ownClear(timer);
               resolve(v);
             },
             e => {
-              if (timer !== undefined) runnerClearTimeout(timer);
+              if (timer !== undefined) host.ownClear(timer);
               reject(e);
             },
           );

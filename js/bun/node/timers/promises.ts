@@ -3,6 +3,8 @@
 // rejecting with an AbortError; scheduler.wait and scheduler.yield. Arbace's own, from the documentation.
 import { AbortError, argType } from "arbace:layer/internal/errors";
 const g: any = globalThis;
+// an abort is heard whatever another of the signal's listeners stops (Node's kResistStopPropagation, events.ts)
+const observed: any = { once: true, [Symbol.for("nodejs.kResistStopPropagation")]: true };
 
 function checkOptions(options: any): any {
   if (options === undefined) return {};
@@ -30,7 +32,7 @@ function later(arm: (done: () => void) => any, disarm: (id: any) => void, value:
       signal?.removeEventListener?.("abort", onAbort);
       resolve(value);
     });
-    signal?.addEventListener?.("abort", onAbort, { once: true });
+    signal?.addEventListener?.("abort", onAbort, observed);
   });
 }
 
@@ -70,7 +72,7 @@ export function setInterval(delay?: number, value?: any, options?: any): AsyncIt
     }
   };
   if (signal?.aborted) onAbort();
-  else signal?.addEventListener?.("abort", onAbort, { once: true });
+  else signal?.addEventListener?.("abort", onAbort, observed);
   const it: any = {
     async next() {
       if (ticks === 0 && !done && !failed) await new Promise<void>((r) => (wake = r));

@@ -349,6 +349,7 @@ function defineHandler(c: any, name: string) {
 
 // AbortSignal's state: aborted, reason, the algorithms, the dependents (AbortSignal.any's)
 const signalState = new WeakMap<object, any>();
+(host as any).signals = signalState;
 let constructingSignal = false;
 
 function isAbortSignal(v: any): boolean {
@@ -501,12 +502,13 @@ class AbortSignal extends EventTarget {
     const t = enforceRange(ms, Number.MAX_SAFE_INTEGER, "The 'milliseconds' argument");
     const sig = newSignal();
     // the timer holds the signal weakly while nothing observes it (pinSignal), and is cleared when the signal is collected
-    const timer: any = { ref: new WeakRef(sig), strong: null as any };
-    const handle = $setTimeout(() => {
-      const x = timer.ref.deref();
+    const timer: any = { ref: $weak(sig), strong: null as any };
+    const due = () => {
+      const x = $target(timer.ref);
       timer.strong = null;
       if (x) signalAbort(x, domException("The operation timed out.", "TimeoutError"));
-    }, t);
+    };
+    const handle = $timer ? $timer(t, due, false) : $setTimeout(due, t);
     signalOf(sig).timer = timer;
     timeoutTimers.register(sig, handle);
     return sig;

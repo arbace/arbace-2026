@@ -1401,7 +1401,7 @@
               ^{:go/pos {:lparen [1401 9] :rparen [1401 10]}} (^{:go/pos {:name-pos [1401 4]}} check)
               ^{:go/pos {:tok-pos [1402 4]}} (continue))
 
-            ^{:go/pos {:if [1404 3] :lbrace [1404 16] :rbrace [1409 3]}} (when ^{:go/pos {:op-pos [1404 6]}} (not ^{:go/pos {:dot [1404 8] :lparen [1404 13] :name-pos [1404 9] :rparen [1404 14]}} (.step ^{:go/pos {:name-pos [1404 7]}} h))
+            ^{:go/pos {:if [1404 3] :lbrace [1404 30] :rbrace [1409 3]}} (when ^{:go/pos {:op-pos [1404 17]}} (or ^{:go/pos {:dot [1404 7] :lparen [1404 14] :name-pos [1404 8] :rparen [1404 15]}} (.failed ^{:go/pos {:name-pos [1404 6]}} h) ^{:go/pos {:op-pos [1404 20]}} (not ^{:go/pos {:dot [1404 22] :lparen [1404 27] :name-pos [1404 23] :rparen [1404 28]}} (.step ^{:go/pos {:name-pos [1404 21]}} h)))
               ^{:go/pos {:if [1405 4] :lbrace [1405 37] :rbrace [1407 4]}} (when ^{:go/pos {:op-pos [1405 22]}} (or ^{:go/pos {:dot [1405 8] :lparen [1405 19] :name-pos [1405 9] :rparen [1405 20]}} (.beforeExit ^{:go/pos {:name-pos [1405 7]}} h) ^{:go/pos {:dot [1405 26] :lparen [1405 34] :name-pos [1405 27] :rparen [1405 35]}} (.hotWait ^{:go/pos {:name-pos [1405 25]}} h))
                 ^{:go/pos {:tok-pos [1406 5]}} (continue))
 
