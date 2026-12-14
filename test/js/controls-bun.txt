@@ -1110,7 +1110,7 @@ _control/files-zero-stream-open own/bun-fs-files layer-replace bun/io.ts if%20(s
 # stripANSI. Each must fail.
 _control/npm-width-combining-blocks own/bun-ansi-width layer-replace bun/ansi.ts cp%20<=%200x1aff cp%20<=%200x1ace
 _control/npm-width-uni16-trigrams own/bun-ansi-width layer-replace bun/ansi.ts 0x2630,%200x2637, 0x2615,%200x2615,
-_control/npm-width-uni17-emoji own/bun-ansi-width layer-replace bun/ansi.ts 0x1f6d8,%200x1f6dc, 0x1f6d9,%200x1f6dc,
+_control/npm-width-uni17-emoji own/bun-ansi-width layer-replace bun/ansi.ts 0x1f6d8,%200x1f6dc, 0x1f6d7,%200x1f6dc,
 _control/npm-width-uni17-tangut own/bun-ansi-width layer-replace bun/ansi.ts 0x18d80,%200x18df2 0x18d81,%200x18df2
 _control/npm-width-ambiguous own/bun-ansi-width layer-replace bun/ansi.ts if%20(!ambiguousNarrow%20&&%20isAmbiguous(cp))%20return%202; if%20(!ambiguousNarrow%20&&%20isAmbiguous(cp))%20return%201;
 _control/npm-width-jamo-filler own/bun-ansi-width layer-replace bun/ansi.ts if%20(cp%20===%200x115f)%20return%202; if%20(cp%20===%200x115f)%20return%200;
@@ -1132,7 +1132,7 @@ _control/glob-literal-stat own/bun-glob-scan layer-replace bun/glob.ts if%20(lit
 _control/glob-missing-cwd own/bun-glob-scan layer-replace bun/glob.ts fs.statSync(cwd);%20//%20a%20cwd%20that%20is%20not%20there%20is%20the%20caller's%20error try%20{%20fs.statSync(cwd);%20}%20catch%20{%20return%20[];%20}
 _control/glob-null-byte own/bun-glob-scan layer-replace bun/glob.ts if%20(pattern.includes("\0"))%20throw%20nullByte("pattern"); if%20(false)%20throw%20nullByte("pattern");
 _control/glob-sync-throw own/bun-glob-scan layer-replace bun/glob.ts checkCwd(o,%20"scan",%20r.pattern); try%20{%20checkCwd(o,%20"scan",%20r.pattern);%20}%20catch%20{}
-_control/glob-walk-speed own/bun-glob-scan layer-replace bun/glob.ts const%20walk%20=%20c.plain%20?%20new%20Walk(c.m,%20strict)%20:%20null; const%20walk%20=%20null;
+_control/glob-walk-speed own/bun-glob-scan layer-replace bun/glob.ts if%20(c.plain)%20{ if%20(false)%20{
 _check/glob-scan-self own/bun-glob-scan self
 # JS11.4 slice NPM (own/bun-http-agent: node:http's Agent as http.md states it for the agents npm builds on it): createSocket overridden
 # (late, failing, handing the request to another agent), a socket that is not writable read from alone, a whole response before the peer's

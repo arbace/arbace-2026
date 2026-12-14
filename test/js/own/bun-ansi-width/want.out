@@ -19,7 +19,7 @@ polluted: [5,1,6,6]
 long: [40000,40000,60000]
 long is quick: true
 strip nF: ["abcd","()#;?31mtext","abd"]
-strip aborts: ["abmcd","abmcd","ab","textmore","text"]
-strip C1 ST: [true,true,true,true]
+strip aborts: ["abmcd","abmcd","ab","textmore","text","ab"]
+strip C1 ST: [true,true,true,true,true]
 strip same object: true
 strip width: true

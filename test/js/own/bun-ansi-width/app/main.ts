@@ -50,8 +50,8 @@ say("long is quick", Date.now() - t0 < 3000);
 // stripANSI: the escapes' grammar, a standalone C1 ST kept
 const s = (x: string) => Bun.stripANSI(x);
 say("strip nF", [s("ab\x1b(Bcd"), s("\x1b()()#;?31mtext"), s("ab\x1b#8d")]);
-say("strip aborts", [s("ab\x1b[31\x18mcd"), s("ab\x1b[31\x9cmcd"), s("a\x1b\x9cb"), s("text\x1b[3\x1b[0mmore"), s("\x1b]0;t\x1b[31mtext")]);
-say("strip C1 ST", [s("abc\x9c") === "abc\x9c", s("a\x9cb") === "a\x9cb", s("\x9ctext") === "\x9ctext", s("\x9b31mhi") === "hi"]);
+say("strip aborts", [s("ab\x1b[31\x18mcd"), s("ab\x1b[31\x9cmcd"), s("a\x1b\x9cb"), s("text\x1b[3\x1b[0mmore"), s("\x1b]0;t\x1b[31mtext"), s("a\x1bP q\x18b")]);
+say("strip C1 ST", [s("abc\x9c") === "abc\x9c", s("a\x9cb") === "a\x9cb", s("\x9ctext") === "\x9ctext", s("\x9b31mhi") === "hi", s("a\x1b(Bb\x9cc") === "ab\x9cc"]);
 say("strip same object", s("hello world") === "hello world");
 say("strip width", w("a\x1b(Bb\x9cc") === w(s("a\x1b(Bb\x9cc")));
 
