@@ -5391,3 +5391,9 @@ DEP0137) and Bun's: a FinalizationRegistry in js/bun/node/fs.ts, close() taking 
 but that a stream, a writer, pull's iterable or a writeFile under way still uses stays open. The row of fs.test.ts that checks it
 stood in the class `:sandbox` for its use of /proc/self/fd; since JSS99 (a) gave that view, the class hid a gap of the layer. The
 class's other rows that only listed /proc/self/fd pass and are out of it. Own case bun-filehandle-dropped.
+
+**As built: a timer's this** (JS11.4, 2026-12-14). setTimeout's, setInterval's and setImmediate's callback is called on its handle,
+the Timeout or Immediate, as Node's and Bun's are; it was called with this undefined. setInterval-leak-fixture.js sets a member of
+this in its callback: it threw on every tick, the loop went on as Bun's does, and its parent, setInterval.test.js, gathered the
+errors until it ran out of memory (status 2, its last four rows never run). The host picks the next timer by one pass over the live
+ones, where it sorted them at every step. The file ends in 26 s, its leak row passing. Own case bun-timer-this.

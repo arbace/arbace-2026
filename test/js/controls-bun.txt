@@ -968,3 +968,8 @@ _control/filehandle-silent own/bun-filehandle-dropped statement want.out closed:
 _control/filehandle-leaked own/bun-filehandle-dropped statement want.out /tmp/dropped4%20|%20descriptors%20left:%200 /tmp/dropped4%20|%20descriptors%20left:%205
 _control/filehandle-closed-under-write own/bun-filehandle-dropped statement want.out part4%20part5%20 part4%20
 _check/filehandle-dropped-self own/bun-filehandle-dropped self
+# JS11.4 (own/bun-timer-this: a timer callback is called on its handle): timer-this-undefined, the statement that this is not the
+# Timeout; timer-order, that 300 timers fire out of order: each must fail.
+_control/timer-this-undefined own/bun-timer-this statement want.out timeout%20true%20Timeout timeout%20false%20Object
+_control/timer-order own/bun-timer-this statement want.out in%20order:%20true in%20order:%20false
+_check/timer-this-self own/bun-timer-this self
