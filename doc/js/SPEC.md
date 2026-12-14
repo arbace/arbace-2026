@@ -5493,6 +5493,12 @@ before the test ends; of tests that run at once it was laid to the one started l
 (serve.test.ts's "#20283": done after 30 ms, held 8 s by the idle timeout's test beside it). A test among others leaves out an assertion
 that someone awaits. Suite case bun-apps/tests/pendingasserts.test.ts, its control test-pending-assert-own-limit.
 
+**As built: a dropped module is collected** (JS11.4, 2026-12-14). A compiled unit holds its module's record (rt's `UnitCode.mod`, which
+ModuleOf reads). Until then a table of the agent went from the unit to the record and was never cleared, so every module that a program
+dropped with `delete require.cache[...]` stayed for the life of the process with its functions, its import.meta and its URL: 512 KB a
+load in a copy of import-meta.test.js's leak fixture that names its long URL by a query instead of Bun.plugin (parked). 200 loads grew the
+resident set by 103 MiB where the test allows 40; now by 3. Own case bun-module-dropped, its control the fault dropped-module-kept.
+
 **As built: a static route's ETag** (JS11.4, 2026-12-14) is computed in Go: in JavaScript the hash of an 8 MiB body took longer than its
 test's limit (serve.test.ts's "static route (tryEnd tail)").
 

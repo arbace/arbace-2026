@@ -1039,6 +1039,9 @@ _control/mock-args-uncounted own/bun-jest-mock layer-replace test.ts c.length%20
 _control/cron-both-days own/bun-cron layer-replace bun/cron.ts s.either%20?%20date%20||%20day%20: s.either%20?%20date%20&&%20day%20:
 _control/uuid-v5-version own/bun-cron layer-replace bun/misc.ts 0x0f)%20|%200x50 0x0f)%20|%200x40
 _check/loop-clock-self own/bun-loop-clock self
+# JS11.4 (2026-12-14): a module the program drops is kept by its loader, as the engine's table kept every one: must fail.
+_control/dropped-module-kept own/bun-module-dropped fault dropped-module-kept
+_check/module-dropped-self own/bun-module-dropped self
 _check/fake-clock-self own/bun-fake-clock self
 _check/jest-expect-self own/bun-jest-expect self
 _check/jest-mock-self own/bun-jest-mock self

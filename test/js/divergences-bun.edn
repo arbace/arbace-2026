@@ -93,7 +93,8 @@
           #"^SyntaxError: The requested module 'bun' does not provide an export named 'S3Client'"
           #"No such built-in module: node:quic"
           #"Expected: \"\" \| Received: \"[^\"]*TypeError: Bun\.serve: HTTP/3 is not provided \(QUIC and HTTP/3 are out of reach"]
-  :ids ["js/bun/resolve/import-meta.test.js > import.meta.main follows a Bun.main override but not an own path property, is readable from a vm context, and is false in workers"
+  :ids ["js/bun/resolve/import-meta.test.js > import.meta of a collected module does not leak its url"
+              "js/bun/resolve/import-meta.test.js > import.meta.main follows a Bun.main override but not an own path property, is readable from a vm context, and is false in workers"
               "js/web/fetch/fetch.stream.test.ts > buffer action consumed re-entrantly during on_data(Err) settles text() instead of crashing"
               "js/bun/test/fake-timers/fake-timers.test.ts > workers with fake timers don't share a clock"
               "js/bun/test/mock-fn.test.js > spyOn > spyOn works on Bun.SQL"
@@ -186,7 +187,8 @@
         "js/web/fetch/fetch.tls.test.ts > fetch-tls > delete process.env.NODE_TLS_REJECT_UNAUTHORIZED restores certificate verification (SHARE_ENV worker)"
         "js/web/encoding/text-decoder.test.js > decodes a stable snapshot of a Uint8Array over a SharedArrayBuffer while another thread writes to it"
         "js/web/timers/timer-heap-race.test.ts > timer heap survives cross-thread Atomics.waitAsync timeout cancellation"]
-  :reasons {"js/bun/resolve/import-meta.test.js > import.meta.main follows a Bun.main override but not an own path property, is readable from a vm context, and is false in workers" "its child makes a Worker of node:worker_threads, parked (JSS81 (a)), its sole reason: the same program without the Worker prints the row's four other answers (before, vmContext, after, ownPath; the VM, 2026-12-14)"
+  :reasons {"js/bun/resolve/import-meta.test.js > import.meta of a collected module does not leak its url" "its child gives the 512 KB module name by Bun.plugin, parked (the survey's §10.2; JSS81 (a)), its sole reason since the engine lets a dropped module go (doc/js/SPEC.md, \"a dropped module is collected\"): the same loop with the name in a query string grew by 3.2 MiB over the 200 loads where the row allows 40 (the VM, 2026-12-14; 102.9 MiB before)"
+            "js/bun/resolve/import-meta.test.js > import.meta.main follows a Bun.main override but not an own path property, is readable from a vm context, and is false in workers" "its child makes a Worker of node:worker_threads, parked (JSS81 (a)), its sole reason: the same program without the Worker prints the row's four other answers (before, vmContext, after, ownPath; the VM, 2026-12-14)"
             "js/web/fetch/fetch.stream.test.ts > buffer action consumed re-entrantly during on_data(Err) settles text() instead of crashing" "its fixture calls bun:internal-for-testing's byteStreamInternals.cancelOnDrain, Bun's own internals: refused by name (parked), behind the fixture's code frame in the reason"
             "js/bun/test/fake-timers/fake-timers.test.ts > workers with fake timers don't share a clock" "its child makes workers of node:worker_threads, parked (JSS81 (a)); the child's refusal is the test's unexpected stderr"
             "js/bun/test/mock-fn.test.js > spyOn > spyOn works on Bun.SQL" "spies on Bun.SQL, parked (the survey's §10.2, SQL): the global Bun has no such function to replace"
