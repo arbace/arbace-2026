@@ -1,7 +1,8 @@
 // the runtime's queue of fixed segments (bun:internal-for-testing's exposedInternals["internal/fixed_queue"], JS11.4 STREAM): a
 // list of rings of 2,048 places, so that a push and a shift never move what is queued. A ring's places are all there from the
 // start (an engine keeps a list without holes in its dense form: test-fixed-queue.js's statement); one place is kept free, so a
-// ring whose top meets its bottom is empty. Arbace's own.
+// ring whose top meets its bottom is empty. It follows Node's lib/internal/fixed_queue.js (Copyright Joyent, Inc. and other Node
+// contributors, MIT: LICENSE.md, "Node.js").
 const places = 2048;
 
 class Ring {

@@ -1,8 +1,9 @@
 // the stream operators of node:stream's Readable (stream.md's "Readable streams' operators": map, filter, flatMap, take, drop,
 // forEach, some, every, find, reduce, toArray; JS11.4 STREAM): those that give a stream check their arguments at the call and
 // return a Readable over a generator of their results; those that give a promise reject with the failed check. A mapper's
-// results come out in the order of their items, at most `concurrency` of them running and `highWaterMark` waiting. Arbace's
-// own, from Node's documentation and the tests' statements.
+// results come out in the order of their items, at most `concurrency` of them running and `highWaterMark` waiting. It follows
+// Node's lib/internal/streams/operators.js (Copyright Joyent, Inc. and other Node
+// contributors, MIT: LICENSE.md, "Node.js").
 import { AbortError, argType, nodeError, outOfRange, validateFunction, validateInteger, validateObject } from "arbace:layer/internal/errors";
 
 export function validateAbortSignal(signal: any, name: string): void {

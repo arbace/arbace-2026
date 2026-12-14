@@ -1,6 +1,7 @@
 // The layer's validators that take flags (Node's lib/internal/validators.js's documented behaviour, as its tests state it):
 // validateObject with kValidateObject*, shared by node:util and bun:internal-for-testing's exposedInternals["internal/validators"].
-// Arbace's own, from the statements of the tests.
+// It follows that file's validateObject (Copyright Joyent, Inc. and other Node
+// contributors, MIT: LICENSE.md, "Node.js").
 import { argType } from "arbace:layer/internal/errors";
 
 export const kValidateObjectNone = 0;

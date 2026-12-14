@@ -1,8 +1,9 @@
 // node:stream's duplexPair (stream.md's "stream.duplexPair([options])"; JS11.4 STREAM): two Duplex streams, what is written to
 // one read from the other. A write is done when the other side has asked for more, so the writer sees the reader's backpressure;
 // a side's end() is the other's 'end', and its 'finish' waits for the other side to have read to it; a side destroyed with an
-// error destroys the other without it, one destroyed without an error ends the other's reading. Arbace's own, from Node's
-// documentation and the tests' statements.
+// error destroys the other without it, one destroyed without an error ends the other's reading. It follows Node's
+// lib/internal/streams/duplexpair.js (Copyright Joyent, Inc. and other Node
+// contributors, MIT: LICENSE.md, "Node.js").
 import { nextTick } from "arbace:layer/internal/errors";
 
 export function makeDuplexPair(Duplex: any): (options?: any) => [any, any] {
