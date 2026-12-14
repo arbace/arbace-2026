@@ -5291,9 +5291,11 @@ its bytes, a proxied body is chunked unless a short one came whole, a HEAD's str
 upload is no error of the program's. An HTML import is taken as an object that names its file; as a route it is refused
 (parked). node:http's server has `reload()`, `Readable.toWeb` fails where its Readable does, `end()` on a reset connection is no
 error, and ports under 1024 are EACCES. The loop's own posts never wait for room in its queue, a socket reads at most four
-pieces ahead of the program, and rounds of immediates give the sockets a moment (64 rounds after an event, then once a
-millisecond). `JSON.parse` states its first-value faults in JavaScriptCore's words (jsonerr.ae). Own case bun-serve-qb2, with 13
-faults and its changed-sample and statement controls.
+pieces ahead of the program, and rounds of immediates give the sockets a moment (64 rounds after an event, then once every 4 ms of
+the program's; half a millisecond since 2026-12-14: 20 µs could be over on one processor before Go's poller had run, and a byte then
+waited hundreds of turns; own case bun-immediates-net, 400 round trips beside a loop of immediates, none over 30 turns, its control the
+fault immediates-without-io). `JSON.parse` states its first-value faults in JavaScriptCore's words (jsonerr.ae). Own case bun-serve-qb2,
+with 13 faults and its changed-sample and statement controls.
 
 **As built: JS11.4 QE** (queue 663, 2026-12-13; js114-flakyqe-1213 at 02384b8b5, the VM's slice, from js5-1211's 95d4a5696,
 merged at c786472a3). A child's standard streams may be open files. Bun.spawn's and spawnSync's `stdin`, `stdout` and `stderr`
@@ -5491,8 +5493,12 @@ files it lists alone (those two, and later that day fetch-backpressure.test.ts, 
 file it is an unfinished row. The comparison with the record takes a pass and this verdict of such a row as the same; the record's header
 lists the rows with both times. Its suite case is bun-apps/tests/limitshare.test.ts (a test that waits too long stays a timeout), its
 control the same group under a limit nobody passes. A test that runs alone and takes about as long as its limit ends on either side of it
-from run to run: the four such rows are in the budget class `:speed-edge`, where the comparison takes a pass and the end by the limit
+from run to run: the six such rows are in the budget class `:speed-edge`, where the comparison takes a pass and the end by the limit
 as the same, at both levels (`either?`, arbace/js/buncheck.ae), and nothing else, so that a leak such a test finds is still a failure.
+Two classes do the same for a time the test itself measures, each for its own words alone: `:speed-start` (setImmediate.test.js's child,
+500 ms to start and exit) and `:speed-handshakes` (fetch-tls-abortsignal-timeout.test.ts's timeout(0) and timeout(1), 50 ms beside six
+TLS handshakes). A real defect would fail there with the same words, so own cases hold what these tests are about: bun-immediates-net ends
+on an immediate, and bun-tls-timeout hears both aborts under a wide limit.
 
 **As built: a timer starts when it is set** (JS11.4, 2026-12-14). A timer's due time was counted from the loop's last look at the clock,
 so what the program had computed since was taken from its delay: a fetch's limit of 150 ms set after 600 ms of loading was over at
