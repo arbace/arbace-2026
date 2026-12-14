@@ -5492,6 +5492,10 @@ before the test ends; of tests that run at once it was laid to the one started l
 (serve.test.ts's "#20283": done after 30 ms, held 8 s by the idle timeout's test beside it). A test among others leaves out an assertion
 that someone awaits. Suite case bun-apps/tests/pendingasserts.test.ts, its control test-pending-assert-own-limit.
 
+**As built: a transfer's signal** (JS11.4, 2026-12-14). A fetch's connection keeps its request and its signal only while the transfer
+runs: once it has ended they are dropped, an unread Response holding neither, and the signal, held weakly, still aborts a body not yet read
+(fetch-leak.test.ts's AbortSignal row; own case bun-fetch-abandoned, its control the fault fetch-signal-held).
+
 **As built: a static route's ETag** (JS11.4, 2026-12-14) is computed in Go: in JavaScript the hash of an 8 MiB body took longer than its
 test's limit (serve.test.ts's "static route (tryEnd tail)").
 

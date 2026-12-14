@@ -647,6 +647,7 @@ _check/signal-dependents-self own/bun-signal-dependents self
 # not held while a read waits for its next chunk, so that pending reads are collected and never answered: each must fail
 _control/fetch-abandoned-kept own/bun-fetch-abandoned fault fetch-abandoned-kept
 _control/fetch-read-unheld own/bun-fetch-abandoned fault fetch-read-unheld
+_control/fetch-signal-held own/bun-fetch-abandoned fault fetch-signal-held
 _check/fetch-abandoned-self own/bun-fetch-abandoned self
 # JS11.4 STALL (own/bun-missing-paths): missing-paths-link-out-kept, the link out of the mounts made to stay inside (".." for
 # "../.."), so what lies past it is the mount's: must fail; missing-paths-no-parents, the directories not made, so the write
