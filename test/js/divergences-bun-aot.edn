@@ -40,12 +40,6 @@
             "js/web/fetch/fetch-args.test.ts > does not send a request when > body on GET" 0.3
             "js/web/fetch/fetch-args.test.ts > does not send a request when > get \"body\" throws (url, 1st arg)" 0.2
             "js/web/fetch/fetch-args.test.ts > does not send a request when > proxy and unix" 0.3}}
- {:id :aot-collection :kind :pending :unstable true
-  :title "a test of the collector that eval's run fails and the AOT run passes: when a finalizer runs differs between the levels"
-  :why "sqlite's deserialized Database given back when collected, pipeTo's abandoned pipe swept: both pass at AOT at 18:36 and 18:40 and fail in eval's record; the collection a test waits for comes sooner under the AOT programs"
-  :decided "doc/js/SPEC.md §17.2's JS11.2 (queue 663, the coordinator's, 2026-12-12)"
-  :ids ["js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a deserialized Database that is never closed gives its image back when collected"
-        "js/web/streams/pipeTo-shutdown-gc.test.ts > abandoned pipeTo over a faulting native body does not re-enter a swept pipe graph"]}
  {:id :aot-unregistered :kind :pending
   :title "a file that enters a function of a unit known at build the machine has not registered: the AOT rule fails it where eval passes"
   :why "crypto.key-objects.test.ts loads at eval since node:vm's refusal left its path (JS10.x); at AOT one function of a unit is interpreted (\"1 functions of a unit not registered on the machine\"), at 18:36 and 18:40: a gap of the AOT build, JS11.4's"

@@ -146,7 +146,7 @@
  ;; and the Bun sandbox's own /tmp (a fresh directory of the run mounted at /tmp, not the host's), as arbace.js.buncheck masks
  ;; its paths ("/tmp/..."), and the paths Bun's tests write under it (test/js/check-bun.edn, check-bun-aot.edn)
  :abs-path-allow [#"\"/tmp/unlimited\""
-                  #"/tmp/(\.\.\.|fs-glob|test\.txt|test/dir/?|test/file\.txt)(?![A-Za-z0-9_./-])"]
+                  #"/tmp/(\.\.\.|fs-glob|test\.txt|test/dir/?|test/file\.txt|jest-extended-XXXXXX/empty\.txt|bun\.test\.XXXXXX/unix\.sock)(?![A-Za-z0-9_./-])"]
  :crops
  [{:id :clojure :name "Clojure" :steps #"^(suite-|oracle-go|diffcheck|repr-clojure)" :branches #"^mac/clojure-"
    :controls [{:source #"^Clojure's suite" :file "test/clojure/controls.edn" :match #":subject"}

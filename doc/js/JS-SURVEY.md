@@ -644,6 +644,12 @@ Seven pieces of the Bun driver follow Bun's own code and stay, as code from Bun 
 and in LICENSE.md (the user, 2026-12-14, JSS105 (a): doc/js/SPEC.md names them); any further port needs the user's yes first.
 Printing React elements in Bun.inspect waits until after the tag (the user, 2026-12-14).
 
+Three more rulings of 2026-12-14 (the user, on the final record's last rows; the classes in test/js/divergences-bun.edn):
+**JSS106 (a)**: fetch-backpressure.test.ts's memory window (225 MB, 30 s) is in the memory budget of JSS97 (a) at both levels, for those two
+limits alone (`:resident-edge`). **JSS107 (a)**: three tests with very short limits of their own (a child's 500 ms, two TLS aborts' 50 ms) count
+with the slow tests of JSS88 (a), their times listed (`:speed-start`, `:speed-handshakes`). **JSS108 (a)**: the test that waits for Bun's
+private native source to call a method it plants is n/a (`:bun-internal`); the alternative, an object of our own built for that test, declined.
+
 ### 10.4 `bun:test`
 
 Arbace's own module in TypeScript (`arbace/js/bun/test.ts`): `describe`/`test`/`it` (with `.skip`, `.only`, `.todo`, `.each`,
