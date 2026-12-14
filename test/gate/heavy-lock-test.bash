@@ -41,12 +41,16 @@ export HEAVY_LOCK_POLL=0.1
 unset ARBACE_HEAVY_HELD ARBACE_HEAVY_CMD HEAVY_LOCK_WAITS HEAVY_MEM_GIB HEAVY_LOCK_SLOTS HEAVY_LOCK_SMALL_GIB HEAVY_LOCK_BACKFILL
 G=1048576
 
-# a job: NAME's start and end (nanoseconds), its slot and the slot files it holds open in $T/N/log
+# a job: NAME's start and end (nanoseconds), its slot and the slot files it holds open in $T/N/log; it runs SECONDS, or with
+# until:OTHER until OTHER's end is in the log, at most 60 s (a holder that outlasts its waiters however slow the host)
 cat > "$T/job" <<'EOF'
 #!/bin/bash
 fds=$(ls -l /proc/$$/fd 2>/dev/null | grep -cE 'big\.lock(\.[0-9]+)?$')
 echo "$1 start $(date +%s%N) ${ARBACE_HEAVY_SLOT:-0} ${ARBACE_HEAVY_HELD:-} $fds" >> "$LOG"
-sleep "$2"
+case $2 in
+  until:*) for _ in $(seq 600); do grep -q "^${2#until:} end " "$LOG" && break; sleep 0.1; done ;;
+  *) sleep "$2" ;;
+esac
 echo "$1 end $(date +%s%N)" >> "$LOG"
 EOF
 chmod +x "$T/job"
@@ -55,7 +59,7 @@ slot() { awk -v n="$1" '$1 == n && $2 == "start" {print $4}' "$LOG"; }
 lockfds() { awk -v n="$1" '$1 == n && $2 == "start" {print $6}' "$LOG"; }
 before() { local a b; a=$(at "$1" "$2"); b=$(at "$3" "$4"); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -le "$b" ]; }
 case_dir() { D=$T/$1; mkdir -p "$D"; export LOG=$D/log ARBACE_HEAVY_LOCK=$D/big.lock; : > "$LOG"; }
-run() {  # run NAME SECONDS NEED [heavy-lock]: in the background
+run() {  # run NAME SECONDS|until:OTHER NEED [heavy-lock]: in the background
   local hl=${4:-$HL}
   HEAVY_MEM_GIB=$3 "$hl" "$T/job" "$1" "$2" 2>> "$D/stderr" &
 }
@@ -225,9 +229,10 @@ else
 fi
 
 # 13. FIFO at four slots with room for one job beside two holders: A, B (1 GiB) hold slots 1, 2 with 7.5 available; one
-#     2 GiB job fits beside them (3.5 at 100%, 3 at 125%), two do not; W1-W5 run in order, one at a time, beside them
+#     2 GiB job fits beside them (3.5 at 100%, 3 at 125%), two do not; W1-W5 run in order, one at a time, beside them. A and
+#     B hold until W5 ends: held 4 s, under strace on a busy host they ended before W3 started, and two then fit (2026-12-14)
 case_dir fifo4; export HEAVY_LOCK_MEMAVAIL_KIB=$((15 * G / 2)); echo 4 > "$D/big.lock.slots"
-run A 4 1; sleep 0.3; run B 4 1; sleep 0.3
+run A until:W5 1; sleep 0.3; run B until:W5 1; sleep 0.3
 for n in W1 W2 W3 W4 W5; do run $n 0.3 2; sleep 0.15; done
 wait
 order=$(awk '$2 == "start" && $1 ~ /^W/ {print $1}' "$LOG" | tr '\n' ' ')
@@ -235,7 +240,7 @@ order=$(awk '$2 == "start" && $1 ~ /^W/ {print $1}' "$LOG" | tr '\n' ' ')
 # one at a time (the room), each beside A and B in slot 3 or 4 (slot 3 while its last holder's waiter exits)
 seq_ok=1; for i in 1 2 3 4; do before W$i end W$((i + 1)) start || seq_ok=; done
 [ -n "$seq_ok" ] && ok "13: one at a time (room for one)" || bad "13: two ran at once: $(cat "$LOG")"
-[ -z "$(for n in W1 W2 W3 W4 W5; do case $(slot $n) in 3|4) ;; *) echo x ;; esac; done)" ] && before W1 start A end \
+[ -z "$(for n in W1 W2 W3 W4 W5; do case $(slot $n) in 3|4) ;; *) echo x ;; esac; done)" ] && before W5 end A end && before W5 end B end \
   && ok "13: each beside A and B (slot 3 or 4)" || bad "13: slots $(slot W1) $(slot W2) $(slot W3) $(slot W4) $(slot W5): $(cat "$LOG")"
 
 # 14. the two-slot version's waiters
