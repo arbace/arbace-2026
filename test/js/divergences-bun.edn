@@ -1441,21 +1441,23 @@
              "js/bun/http/tls-keepalive.test.ts > TLS custom config memory leak detection > repeated fetches with same custom TLS config do not leak memory" 74.7}
    :match [#""]}
  {:id :speed-edge :scope :check-bun :kind :budget :unstable true
-  :title "a test that takes about as long as its own limit, and so ends on either side of it from run to run"
-  :why "each passes alone with its limit widened (main's host, 2026-12-14 14:06 UTC, the interpreted driver of 2802c3622, GOMAXPROCS=1; the seconds include the file's load): fetch.test.ts's forwarded req.body 5.7 s of 5, server-response-stream-leak.test.ts's proxy server 6.4 to 7.2 s of 5 (four runs) and fetch-leak.test.ts's readable stream 6.5 to 7.6 s of 5 (four runs), both of which passed in the eval record and failed in the next run, serve.test.ts's aborted sendfile 11.7 s of 10; later that day, each alone on the same host, interpreted and compiled: serve.test.ts's stop in the middle of a file 5.4 to 5.8 s and 5.7 to 6.2 s of 5, timer-gc-roots.test.ts's any() of a timeout 15.4 to 15.9 s and 15.9 to 16.0 s of 15 (until then in :jsc-internal and :speed, but it can pass: the heapStats() count it reads may be none). Only the end by the limit is the class's (:match): the leak or the memory such a test looks for, found, is not"
+  :title "a correct test whose verdict at its own limit changes from run to run: about as long as the limit, or past it in one wording or the other"
+  :why "each passes alone with its limit widened (main's host, 2026-12-14 14:06 UTC, the interpreted driver of 2802c3622, GOMAXPROCS=1; the seconds include the file's load): fetch.test.ts's forwarded req.body 5.7 s of 5, server-response-stream-leak.test.ts's proxy server 6.4 to 7.2 s of 5 (four runs) and fetch-leak.test.ts's readable stream 6.5 to 7.6 s of 5 (four runs), both of which passed in the eval record and failed in the next run, serve.test.ts's aborted sendfile 11.7 s of 10; later that day, each alone on the same host, interpreted and compiled: serve.test.ts's stop in the middle of a file 5.4 to 5.8 s and 5.7 to 6.2 s of 5, timer-gc-roots.test.ts's any() of a timeout 15.4 to 15.9 s and 15.9 to 16.0 s of 15 (until then in :jsc-internal and :speed, but it can pass: the heapStats() count it reads may be none); fetch.stream.test.ts's brotli body in several parts 14.4 to 15.5 s of 5 alone (three runs, all right), which in its whole file ends by the limit or, when the tests beside it took the time, past it (:speed-group), from run to run. Only the end by the limit is the class's (:match): the leak or the memory such a test looks for, found, is not"
   :match [#"^TimeoutError: this test timed out"]
   :programs ["js/web/fetch/fetch.test.ts > fetch should allow duplex > bounds memory when a handler forwards req.body to a stalled target"
              "js/web/fetch/server-response-stream-leak.test.ts > Bun.serve response stream leak > proxy server forwarding streaming response should not leak"
              "js/web/fetch/fetch-leak.test.ts > should not leak using readable stream"
              "js/bun/http/serve.test.ts > should be able to abort a sendfile response and streams"
              "js/bun/http/serve.test.ts > should be able to stop in the middle of a file response"
-             "js/web/timers/timer-gc-roots.test.ts > AbortSignal.timeout is released when its wrapper is collected > AbortSignal.any([timeout, controller.signal]).abort releases the timeout"]
+             "js/web/timers/timer-gc-roots.test.ts > AbortSignal.timeout is released when its wrapper is collected > AbortSignal.any([timeout, controller.signal]).abort releases the timeout"
+             "js/web/fetch/fetch.stream.test.ts > fetch() with streaming > Content-Length response works (multiple parts) with br compression"]
   :seconds {"js/web/fetch/fetch.test.ts > fetch should allow duplex > bounds memory when a handler forwards req.body to a stalled target" 5.7
             "js/web/fetch/server-response-stream-leak.test.ts > Bun.serve response stream leak > proxy server forwarding streaming response should not leak" 7.2
             "js/web/fetch/fetch-leak.test.ts > should not leak using readable stream" 7.6
             "js/bun/http/serve.test.ts > should be able to abort a sendfile response and streams" 11.7
             "js/bun/http/serve.test.ts > should be able to stop in the middle of a file response" 6.2
-            "js/web/timers/timer-gc-roots.test.ts > AbortSignal.timeout is released when its wrapper is collected > AbortSignal.any([timeout, controller.signal]).abort releases the timeout" 16.0}
+            "js/web/timers/timer-gc-roots.test.ts > AbortSignal.timeout is released when its wrapper is collected > AbortSignal.any([timeout, controller.signal]).abort releases the timeout" 16.0
+            "js/web/fetch/fetch.stream.test.ts > fetch() with streaming > Content-Length response works (multiple parts) with br compression" 15.5}
   :decided "JSS88 (a) (the user, 2026-12-13: rows correct but slower than Bun's 5 s timeout under the interpreter are a budget class outside the denominator, with their measured seconds); either a pass or this class holds (main, 2026-12-14)"}
  {:id :speed-start :scope :check-bun :kind :budget :unstable true
   :title "a program that starts and ends in about the 500 ms its test gives it, and so ends on either side of them from run to run"
