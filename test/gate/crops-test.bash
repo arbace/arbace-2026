@@ -36,8 +36,32 @@ crops host-recipes "$src/test/gate/steps.edn" "$w/none.edn" > "$w/all.tsv" 2>&1 
 # (steps.edn's own steps name :gcc: its recipe is printed when hosts.edn lacks it)
 awk -F'\t' '$1 == "gcc" { sub(/^[^\t]*\t/, ""); print }' "$w/all.tsv" > "$w/gcc.tsv"
 [ -s "$w/gcc.tsv" ] && ok ":gcc's recipe printed (a step names it, hosts.edn lacks it)" || bad "no :gcc recipe: $(cat "$w/all.tsv")"
-a=$(gate_host_id "$w/gcc.tsv"); b=$(gate_gcc_id)
-[ "$a" = "$b" ] && ok ":gcc from the table is gate_gcc_id's identity ($(echo "$a" | cut -c1-12))" || bad ":gcc from the table $a, gate_gcc_id $b"
+# on a fabricated gcc, its cc1 and two of test/c/host/headers.sha256's headers (the rest missing): the host's gcc, until 2026-12-14, was a
+# run the step gate-tests does not declare (its audit's host :gcc), and none on a host without one
+mkdir -p "$w/gcc/bin" "$w/gcc/root"
+cat > "$w/gcc/bin/gcc" <<'F'
+#!/bin/sh
+case $1 in --version) echo "gcc (fabricated) 15.2.0"; echo "second line" ;; -print-prog-name=cc1) echo "$FAKE_CC1" ;; esac
+F
+chmod +x "$w/gcc/bin/gcc"; echo cc1 > "$w/gcc/cc1"; export FAKE_CC1=$w/gcc/cc1
+headers=$(awk '{print $2}' "$src/test/c/host/headers.sha256" | head -2)
+for h in $headers; do mkdir -p "$w/gcc/root$(dirname "$h")"; echo "$h" > "$w/gcc/root$h"; done
+# gcc_ids [NAME=VALUE...]: the two identities, the PATH's gcc the fabricated one
+gcc_ids() { ( unset ARBACE_GCC ARBACE_GCC_BIN; export PATH=$w/gcc/bin:$PATH ARBACE_GCC_ROOT=$w/gcc/root "$@"; echo "$(gate_host_id "$w/gcc.tsv") $(gate_gcc_id)" ); }
+same() {  # same WHAT IDS OTHER...: both identities one SHA-256, and none of the OTHERs'
+  local what=$1 a=${2% *} b=${2#* } o; shift 2
+  [ "$a" = "$b" ] && [ ${#a} = 64 ] || { bad ":gcc from the table, $what: $a, gate_gcc_id $b"; return; }
+  for o in "$@"; do [ "${o% *}" != "$a" ] || { bad ":gcc, $what: the identity $a unchanged"; return; }; done
+  ok ":gcc from the table is gate_gcc_id's identity: $what ($(echo "$a" | cut -c1-12))"
+}
+g1=$(gcc_ids); same "a gcc on the PATH" "$g1"
+cp -r "$w/gcc/bin" "$w/gcc/pin"; mv "$w/gcc/pin/gcc" "$w/gcc/pin/wrapped"
+g2=$(gcc_ids ARBACE_GCC="$w/gcc/pin/wrapped" ARBACE_GCC_BIN="$w/gcc/pin/wrapped"); [ "$g2" = "$g1" ] && ok ":gcc by ARBACE_GCC and ARBACE_GCC_BIN (the pin's), the same bytes: the same identity" || bad ":gcc by ARBACE_GCC: $g2, not $g1"
+echo '# changed' >> "$w/gcc/bin/gcc"; g3=$(gcc_ids); same "its driver changed" "$g3" "$g1"
+echo changed >> "$w/gcc/cc1"; g4=$(gcc_ids); same "its cc1 changed" "$g4" "$g1" "$g3"
+g5=$(gcc_ids FAKE_CC1=cc1); same "no cc1" "$g5" "$g1" "$g3" "$g4"
+for h in $headers; do echo changed >> "$w/gcc/root$h"; done; g6=$(gcc_ids); same "its headers changed" "$g6" "$g1" "$g3" "$g4" "$g5"
+g7=$(gcc_ids ARBACE_GCC=no-such-gcc-gt9 ARBACE_GCC_BIN=no-such-gcc-gt9); [ "$g7" = "none none" ] && ok "no gcc: none from both" || bad "no gcc: $g7"
 
 # ---- a fabricated host
 mkdir -p "$w/bin" "$w/lib" "$w/root/test"
@@ -110,7 +134,7 @@ gate_crop_pins_list "$w/pins.edn" > "$w/pins-awk.tsv"; crops pins "$w/pins.edn" 
 cmp -s "$w/pins-awk.tsv" "$w/pins-ae.tsv" && [ "$(cut -f1 "$w/pins-awk.tsv" | LC_ALL=C sort | tr '\n' ' ')" = "$(cut -f1 "$w/pins0.tsv" | LC_ALL=C sort | tr '\n' ' ')" ] \
   && ok "the gated crops' pins (steps.edn's; not :zz-test's empty entry), awk and gate.crops alike" \
   || { bad "the pins differ or are wrong"; diff "$w/pins-awk.tsv" "$w/pins-ae.tsv"; cat "$w/pins-awk.tsv"; }
-cmp -s "$w/pins0.tsv" "$w/pins0-ae.tsv" && [ "$(cut -f1 "$w/pins0.tsv" | LC_ALL=C sort | tr '\n' ' ')" = "asm-amd64 asm-arm64 asm-riscv64 cpp haskell llvm mlir ocaml python rust scheme " ] && ok "steps.edn gates C++, Haskell, LLVM IR, OCaml, Rust and Scheme (merge plan batches 1-2), the two assembly crops (AX10), Python (queue 317), riscv64 assembly (RV9) and MLIR (ML11): --pins checks their pins" || bad "steps.edn's crop pins: $(cat "$w/pins0.tsv")"
+cmp -s "$w/pins0.tsv" "$w/pins0-ae.tsv" && [ "$(cut -f1 "$w/pins0.tsv" | LC_ALL=C sort | tr '\n' ' ')" = "asm-amd64 asm-arm64 asm-riscv64 cpp haskell js llvm mlir ocaml python rust scheme " ] && ok "steps.edn gates C++, Haskell, LLVM IR, OCaml, Rust and Scheme (merge plan batches 1-2), the two assembly crops (AX10), Python (queue 317), riscv64 assembly (RV9), MLIR (ML11) and JavaScript (JS12, 69a3e54f9): --pins checks their pins" || bad "steps.edn's crop pins: $(cat "$w/pins0.tsv")"
 
 # ---- GTS216 (a)'s chains
 cat > "$w/cc.edn" <<'F'

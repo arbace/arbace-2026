@@ -107,5 +107,7 @@ else bad "outer checkout: status $st: $out"; fi
 out=$(cd "$o/.tmp/arch" && J2G_EDGE_WORK=$o/.tmp/arch/.tmp/w FAKE_LOG=$scratch/fake.log bin/j2g-edge verify --jvm 2>&1); st=$?
 if [ "$st" = 1 ] && ! grep -q "not its root" <<< "$out"; then ok "an archive under another checkout: its own .tmp accepted"; else bad "archive .tmp: status $st: $out"; fi
 
+# a passing run's own scratch removed (until 2026-12-14 left, its fabricated jdk/bin/java a JDK's run to the step's audit)
+[ "$fails" = 0 ] && [ -z "${1:-}" ] && rm -rf "$scratch"
 [ "$fails" = 0 ] && echo "frozen-test: passed" || echo "frozen-test: $fails failed"
 exit $((fails > 0))
