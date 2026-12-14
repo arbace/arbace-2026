@@ -4712,6 +4712,14 @@ jsi's 2^28-byte ArrayBuffer bound: measured, it rejects in 15.05 s; alone under 
 Raising the bound comes after the tag.
 **JSS103 (a)** (the user, 2026-12-14, through main): zstd.test.ts's "asks CPUID once, not for each context" reads `/proc/cpuinfo`
 and is `:sandbox` under JSS83 (a); the sandbox gets no synthetic file.
+**JSS104 (a)** (the user, 2026-12-14, through main), amending JSS83 (a) for this one alone, as JSS99 (a) did: the sandbox gains a
+simulated `/dev/zero` beside `/dev/full`: its zeros are made by Arbace's own code, the host's device is never opened, and no other
+device is added. fs-oom.test.ts's rows that read it are run, not classed.
+**JSS105 (a)** (the user, 2026-12-14, through main): seven pieces that follow Bun's own code stay, as code from Bun under its MIT
+license, named in each file's header and in LICENSE.md: errprint.ae, bun.ae's githubAnnotation, load.ae's resolveMsg, node.ae's
+layerESM, sqlite/wrapper.ae's Database, tls.ts's sniName and host name guard, ccomp.ae's nextIsFrame. It covers these seven only: any
+further port of Bun's code is the user's to allow first. Printing React elements in Bun.inspect waits until after the tag (the same
+day).
 
 **As built: JS11.4a** (queue 663, 2026-12-12; js114a-1212 at 68222b18f, merged with JS11.4e 785d46fa4). node:crypto's keys and
 signatures (`js/bun/node/crypto.ts`). KeyObject's constructor takes only the layer's token. A secret KeyObject (createSecretKey,
@@ -5449,3 +5457,54 @@ answers of one burst share it over a second's turn. Own case bun-clocks; its con
 holds. `bin/jsi bun check` counts now the files that do not load, were stopped before their end or had an error outside a test, and the
 test and it calls they write that no row tells of (a least number: an each or a loop makes more), in its last line, in WORK/hidden.tsv
 and in the record's header.
+
+**As built: a refusal is no pass** (JS11.4, 2026-12-14). The layer refuses an API it does not provide by name, with an Error of the code
+ERR_BUILTIN_NOT_PROVIDED. A bare `toThrow()`, a `toThrow(Error)` and a `test.failing` took that refusal for the error they wait for, so
+six rows of password.test.ts passed without Bun.password being there. They fail with the refusal now, and are judged by its class; a test
+that asks for the refusal by its text or code passes as before. What a program catches itself, or reads as a child's status, is not
+covered. Own case bun-refusal-no-pass, its control _control/refusal-passes. Such a row's reason begins "a refusal, not the error waited
+for: ", and both judges print how many there are and how many of them passed in the record before (the eval record's header too).
+
+**As built: an expect() and its file** (JS11.4, 2026-12-14). An `expect()` kept from a test file that has ended refuses the snapshot
+matchers ("Snapshot matchers cannot be used outside of a test", bun_test.test.ts's "cross-file safety"), its other matchers work, and
+another test of the same file may take its snapshot. Own case bun-kept-expect, its control _control/kept-expect-any-file.
+
+**As built: a test's limit among others** (JS11.4, 2026-12-14; the form agreed with main). Since the loop reads the real clock ("the
+loop's clock" above), what a program computes counts toward a test's time limit; until then only waits did, also in the eval record
+of 2026-12-13. Of tests that run at once (test.concurrent, 20 at a time) Bun charges each the whole of what they all compute, and so
+does `bun test` here (own case bun-limit-group). Bun's compiled code makes little of it; under the interpreter at one processor most
+tests of fetch.stream.test.ts and bun-write.test.js, trivial ones too, pass their 5 s so, and which ones is the machine's load's.
+The corpus check therefore runs the driver with `--limits shared`: the tests that run at once share what they compute, each is charged the
+time the loop waited and an equal part, so that every test shows its own verdict. A test that passes only thanks to that is not
+counted as a pass: it is reported failing, "past Bun's limit: this test passed in X ms of its L ms, Y ms its own share of what the
+tests beside it computed too" (X what Bun's accounting gives it), and is in the budget class `:speed-group` (JSS88 (a)) in those two
+files alone; in any other file it is an unfinished row. The comparison with the record takes a pass and this verdict of such a row as the
+same; the record's header lists the rows with both times. Its suite case is bun-apps/tests/limitshare.test.ts (a test that waits too long
+stays a timeout), its control the same group under a limit nobody passes.
+
+**As built: a timer starts when it is set** (JS11.4, 2026-12-14). A timer's due time was counted from the loop's last look at the clock,
+so what the program had computed since was taken from its delay: a fetch's limit of 150 ms set after 600 ms of loading was over at
+once (fetch.test.ts's "should allow to follow redirect if connection is closed…"). Setting a timer reads the clock now. Own case
+bun-loop-clock, its control the fault timer-stale-start.
+
+**As built: an assertion another test awaits** (JS11.4, 2026-12-14). An assertion on a promise that its test does not await is judged
+before the test ends; of tests that run at once it was laid to the one started last, which then waited for an assertion of another test's
+(serve.test.ts's "#20283": done after 30 ms, held 8 s by the idle timeout's test beside it). A test among others leaves out an assertion
+that someone awaits. Suite case bun-apps/tests/pendingasserts.test.ts, its control test-pending-assert-own-limit.
+
+**As built: a static route's ETag** (JS11.4, 2026-12-14) is computed in Go: in JavaScript the hash of an 8 MiB body took longer than its
+test's limit (serve.test.ts's "static route (tryEnd tail)").
+
+**As built: integer keys and remainders** (JS11.4, 2026-12-14). A property key from an integer Number within the array indices is made
+without a string (ToPropertyKey), and `%` of two exact integers, the first above zero, is an integer's remainder: a loop that fills 64 Mi
+elements went from 50 s to 26 s at one processor (bun-write.test.js's file alone, measured on this host). Both give what the general path
+gives.
+
+**As built: a collection shared** (JS11.4, 2026-12-14). `Bun.gc()` asks for a collection that is done once for all who ask in the same
+turn of the loop, and before the program can see whether it was done: at a WeakRef's deref, at a figure of the memory (process.memoryUsage,
+bun:jsc's heapStats), before the loop runs a timer set after the first call, waits or ends, and after 100 ms of other events. So
+`Bun.gc(true); await Bun.sleep(0)` sees its collection, and twenty tests that force one each in a turn pay for one
+(fetch.stream.test.ts: 57 collections for 719 calls). A call of bun:sqlite is such a look when a collected object
+could show in it: a statement in the middle of its rows, an open transaction, or deserialized images of more than 4 MiB together.
+bun:jsc's gc and fullGC collect at the call. A full collection gives the freed heap back to the system, a second collection in Go,
+only when more than 4 MiB of it waits. Own case bun-gc-shared, its controls the faults gc-each-call and gc-unseen.

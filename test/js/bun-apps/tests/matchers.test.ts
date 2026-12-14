@@ -197,7 +197,8 @@ describe("asymmetric", () => {
     (expect(10) as any).toBeDivisibleBy(5);
     (expect(10) as any).not.toBeDivisibleBy(3);
     expect({ n: 9 }).toEqual({ n: (expect as any).toBeDivisibleBy(3) });
-    expect(msg(() => (expect(7) as any).toBeDivisibleBy(2))).toBe("expected 7 to be divisible by 2");
+    // the signature before the matcher's message: Bun at a7733435cf40, src/runtime/test_runner/expect.rs:1536 and 345-367
+    expect(msg(() => (expect(7) as any).toBeDivisibleBy(2))).toBe("expect(received).toBeDivisibleBy(d: number)\n\nexpected 7 to be divisible by 2");
   });
   test("assertions", () => {
     expect.assertions(2);

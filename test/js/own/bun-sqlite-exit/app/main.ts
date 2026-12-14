@@ -108,7 +108,7 @@ for (const [label, body] of [
     process.on("exit", code => console.log("exit", code));`;
   const alone = await run(`${prelude}
     console.log(JSON.stringify(db.run("INSERT INTO t VALUES (1)")));
-    setTimeout(() => console.log("not reached"), 0);`);
+    setImmediate(() => console.log("not reached"));`);
   show("hook throws, nothing listens", alone);
   const heard = await run(`${prelude}
     process.on("uncaughtException", e => console.log("caught", e.message));

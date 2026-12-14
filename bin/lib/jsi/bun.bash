@@ -7,10 +7,11 @@
 #   bun run [--mount GUEST=HOST[:ro]|GUEST=:tmp]... [--cwd GUEST] [--conditions NAME]... [--layer DIR] FILE [ARG...]
 #                                    one run of the driver (its usage: go/arbace/jsi/bun's header); without --mount FILE's
 #                                    directory is mounted at /app
-#   bun test [--mount GUEST=HOST[:ro]|GUEST=:tmp]... [--cwd GUEST] [--conditions NAME]... [--layer DIR] [--report FILE] [--timeout MS] FILE...
+#   bun test [--mount GUEST=HOST[:ro]|GUEST=:tmp]... [--cwd GUEST] [--conditions NAME]... [--layer DIR] [--report FILE] [--timeout MS] [--limits shared] FILE...
 #                                    the test files run by bun:test (JS10.2, js/bun/test.ts), a report line a test (PATH >
 #                                    describe > name, pass|fail|skip|todo, the reason); without --mount the working directory
-#                                    is mounted at /app
+#                                    is mounted at /app; --limits shared: tests that run at once share what they compute, one that
+#                                    passes only so reported past Bun's limit (SPEC, "a test's limit among others")
 #   bun --check [--record] [--work DIR]
 #                                    the Bun samples: test/js/bun-apps/NAME (rows app/NAME) and jsi's own Bun cases
 #                                    test/js/own/bun-NAME (rows own/bun-NAME), each run from its directory with its args file
@@ -224,7 +225,7 @@ bun_control() {
 bun_tests_run() {
   local d=$1 o=$2 st=0
   rm -rf "$o"; mkdir -p "$o"
-  (cd "$d" && ulimit -v 4194304 && exec timeout "${JSI_BUN_TIMEOUT:-300}" "$(bun_exe)" test --report "$o/report" \
+  (cd "$d" && ulimit -v 4194304 && exec timeout "${JSI_BUN_TIMEOUT:-300}" "$(bun_exe)" test --limits shared --report "$o/report" \
      $(ls *.test.ts | LC_ALL=C sort)) > "$o/out" 2> "$o/err" < /dev/null || st=$?
   echo "$st" > "$o/status"
   [ -f "$o/report" ] || : > "$o/report"
@@ -235,7 +236,9 @@ bun_tests_run() {
 bun_tests_rows() {
   awk -F'\t' -v only="${3:-}" -v other="${4:-}" '
     function cut(s) { sub(/\t/, ": ", s); return length(s) > 300 ? substr(s, 1, 300) "..." : s }
-    NR == FNR { got[$1] = $2 "\t" $3; order[++n] = $1; next }
+    # a test past the limit of Bun'"'"'s accounting (limitshare.test.ts) is stated without the two times it took
+    NR == FNR { if ($3 ~ /^past Bun.s limit: /) { sub(/ passed in [0-9]+ ms/, " passed in N ms", $3); sub(/ ms, [0-9]+ ms its own/, " ms, N ms its own", $3) }
+      got[$1] = $2 "\t" $3; order[++n] = $1; next }
     { want[$1] = $2 "\t" $3; if (!($1 in stated)) { stated[$1] = 1; worder[++m] = $1 } }
     END {
       if (only != "") {

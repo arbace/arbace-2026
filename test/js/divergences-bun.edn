@@ -10,7 +10,7 @@
 [
  {:id :unstable :scope :check-bun :kind :budget :unstable true
   :title "a test whose result changes from run to run under jsi (a timing or a timer), held to its presence alone"
-  :why "seen passing in one whole run and failing in another at the same commit (2026-12-12, JS11.1's two runs after JS10.5); JS10.10 examines each; bun-server.test.ts's sendfile across stop() failed 2 runs of 6 at eval on main's host (slices A and B, 2026-12-13), a race on a bodiless GET, and passed at AOT in the re-record; measured 2026-12-13 13:17-13:18 UTC on the VM, each alone with its test selected (GOMAXPROCS=2, ulimit -v 4 GiB, the driver of js5-1211 at 659e1012d), for main's slice M's rows: glob/leak.test.ts's scan and scanSync passed in 20.3 and 18.8 s against the file's 60 s timeout (scan timed out in the whole run of 2026-12-13, scanSync passed there), sqlite.test.js's two rows of a Database's connection released passed twice each in 2.7-2.8 and 3.3 s against Bun's 5 s (one timed out in that whole run, the other passed)"
+  :why "seen passing in one whole run and failing in another at the same commit (2026-12-12, JS11.1's two runs after JS10.5); JS10.10 examines each; bun-server.test.ts's sendfile across stop() failed 2 runs of 6 at eval on main's host (slices A and B, 2026-12-13), a race on a bodiless GET, and passed at AOT in the re-record; measured 2026-12-13 13:17-13:18 UTC on the VM, each alone with its test selected (GOMAXPROCS=2, ulimit -v 4 GiB, the driver of js5-1211 at 659e1012d), for main's slice M's rows: glob/leak.test.ts's scan and scanSync passed in 20.3 and 18.8 s against the file's 60 s timeout (scan timed out in the whole run of 2026-12-13, scanSync passed there), sqlite.test.js's two rows of a Database's connection released passed twice each in 2.7-2.8 and 3.3 s against Bun's 5 s (one timed out in that whole run, the other passed); three rows with short limits, measured 2026-12-14 on the VM at one processor: fetch.tls.test.ts's timeout on tls (its answer due within 350 ms) passed alone in 3 runs of 3 and in its whole file in 1 of 3 (408 and 517 ms otherwise, the file's other tests computing beside it), fetch.test.ts's redirect after a closed connection (a limit of 150 ms) alone in 2 of 3 and in its file in 1 of 2, setInterval.test.js's leak row (a child, 30 s its limit) alone in 26.6 s, past it beside four other files"
   :decided "doc/js/SPEC.md §17.2's JS10.10; JSS89 (a) (the user, 2026-12-13: rows whose result depends on the host's load are a budget class, each listed with its measured time and cap; measured 2026-12-13 07:00 UTC on the VM, each alone with its test selected: the sendfile-across-stop() row failed twice at 1.0 s on its resolvedEarly race, the ReadableStream row passed twice at 0.5 s)"
   :ids ["js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body"
         "js/bun/http/bun-server.test.ts > server.stop() drain promise counts open connections > in-flight Bun.file (sendfile) response completes across stop(), then its connection is closed"
@@ -18,21 +18,30 @@
         "js/bun/glob/leak.test.ts > leaks > scan"
         "js/bun/glob/leak.test.ts > leaks > scanSync"
         "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a Database that only its own serialize() call still uses is not closed under that call"
-        "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a deserialized Database that is never closed gives its image back when collected"]
+        "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a deserialized Database that is never closed gives its image back when collected"
+        "js/web/fetch/fetch.tls.test.ts > fetch-tls > fetch timeout works on tls"
+        "js/web/fetch/fetch.test.ts > should allow to follow redirect if connection is closed, abort should work even if the socket was closed before the redirect"
+        "js/web/timers/setInterval.test.js > setInterval doesn't leak memory"]
   :programs ["js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body"
              "js/bun/http/bun-server.test.ts > server.stop() drain promise counts open connections > in-flight Bun.file (sendfile) response completes across stop(), then its connection is closed"
              "js/bun/util/sliceAnsi-fuzz.test.ts > sliceAnsi adversarial > many SGR codes don't overflow or quadratic-slow"
              "js/bun/glob/leak.test.ts > leaks > scan"
              "js/bun/glob/leak.test.ts > leaks > scanSync"
              "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a Database that only its own serialize() call still uses is not closed under that call"
-             "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a deserialized Database that is never closed gives its image back when collected"]
+             "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a deserialized Database that is never closed gives its image back when collected"
+             "js/web/fetch/fetch.tls.test.ts > fetch-tls > fetch timeout works on tls"
+             "js/web/fetch/fetch.test.ts > should allow to follow redirect if connection is closed, abort should work even if the socket was closed before the redirect"
+             "js/web/timers/setInterval.test.js > setInterval doesn't leak memory"]
   :seconds {"js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body" 0.5
             "js/bun/http/bun-server.test.ts > server.stop() drain promise counts open connections > in-flight Bun.file (sendfile) response completes across stop(), then its connection is closed" 1.0
             "js/bun/util/sliceAnsi-fuzz.test.ts > sliceAnsi adversarial > many SGR codes don't overflow or quadratic-slow" 2.4
             "js/bun/glob/leak.test.ts > leaks > scan" 20.3
             "js/bun/glob/leak.test.ts > leaks > scanSync" 18.8
             "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a Database that only its own serialize() call still uses is not closed under that call" 2.8
-            "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a deserialized Database that is never closed gives its image back when collected" 3.3}}
+            "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a deserialized Database that is never closed gives its image back when collected" 3.3
+            "js/web/fetch/fetch.tls.test.ts > fetch-tls > fetch timeout works on tls" 0.5
+            "js/web/fetch/fetch.test.ts > should allow to follow redirect if connection is closed, abort should work even if the socket was closed before the redirect" 0.8
+            "js/web/timers/setInterval.test.js > setInterval doesn't leak memory" 26.6}}
  {:id :bun-own :scope :check-bun :kind :na
   :title "a test the file skips or marks todo by its own condition, or a file test/expectations.txt takes out of a Linux run"
   :why "Bun's verdicts are in the files (doc/js/SPEC.md §17.3): test.skip, skipIf, todoIf, describeWithContainer without Docker; recorded, not run; and Bun's runner's own list (scripts/runner.node.ts's getRelevantTests)"
@@ -65,7 +74,7 @@
   :title "a child process other than Bun's driver"
   :why "no child but Arbace's Bun driver (bunExe()); every other executable is missing (ENOENT)"
   :decided "JSS75 (a), JSS76 (c) (the user, 2026-12-12: no child but Arbace's Bun driver)"
-  :match [#"Executable not found in \$PATH"]}
+  :match [#"Executable not found in \$PATH" #"^ENOENT: no such file or directory, posix_spawn '/bin/sh'"]}
  {:id :parked :scope :check-bun :kind :na
   :title "an API parked by the survey's §10.2 (with JSS81 (a)'s: HTTP/2, HTTP/3 and QUIC, node:http2, node:cluster, node:inspector, node:vm, Bun.password, worker_threads) or by JS10.9"
   :why "bun:ffi, Node-API (--no-addons), Bun.build (bun build), $, Worker, HTMLRewriter, bun:internal-for-testing, JSX, IPC...: the layer and the driver refuse each by name, the reason naming the parking. JSS81 (a) (the user, 2026-12-12, for the tag, revisited after the milestone): HTTP/2, HTTP/3 and QUIC, node:http2, node:cluster, node:inspector, node:vm, Bun.password and worker_threads parked too, only a row whose sole reason is one of them (HTTP/3's refusal at the reason's start, or a child server that refused it; a builtin module of theirs the registry refuses; the module bun without password): a row that also fails for an in-scope reason (an argument check before the refusal, bun-serve-args.test.ts's) stays pending"
@@ -81,7 +90,18 @@
           #"^SyntaxError: The requested module 'bun' does not provide an export named 'S3Client'"
           #"No such built-in module: node:quic"
           #"Expected: \"\" \| Received: \"[^\"]*TypeError: Bun\.serve: HTTP/3 is not provided \(QUIC and HTTP/3 are out of reach"]
-  :ids ["js/bun/http/serve.test.ts > requests pipelined in one read > share one send() until a handler runs JavaScript"
+  :ids ["js/web/fetch/fetch.stream.test.ts > buffer action consumed re-entrantly during on_data(Err) settles text() instead of crashing"
+              "js/bun/test/fake-timers/fake-timers.test.ts > workers with fake timers don't share a clock"
+              "js/bun/test/mock-fn.test.js > spyOn > spyOn works on Bun.SQL"
+              "js/bun/test/mock-fn.test.js > spyOn > spyOn works on Bun.postgres"
+              "js/bun/test/mock-fn.test.js > spyOn > spyOn works on Bun.sql"
+              "js/bun/util/password.test.ts > does not leak > hash"
+              "js/bun/util/password.test.ts > does not leak > hashSync"
+              "js/bun/util/password.test.ts > hash > arguments parsing > password is required"
+              "js/bun/util/password.test.ts > hash > arguments parsing > password is required #2"
+              "js/bun/util/password.test.ts > verify > arguments parsing > minimum args"
+              "js/bun/util/password.test.ts > verify > arguments parsing > minimum args #2"
+              "js/bun/http/serve.test.ts > requests pipelined in one read > share one send() until a handler runs JavaScript"
               "js/bun/http/serve-stream-body-error.test.ts > rewriter-mid-stream-throw in production mode: reported, and the body is not terminated as complete"
               "js/bun/http/serve-stream-body-error.test.ts > rewriter-mid-stream-reject in production mode: reported, and the body is not terminated as complete"
               "js/bun/http/serve-stream-body-error.test.ts > rewriter-mid-stream-throw in development mode: reported, and the body is not terminated as complete"
@@ -162,7 +182,18 @@
         "js/web/fetch/fetch.tls.test.ts > fetch-tls > delete process.env.NODE_TLS_REJECT_UNAUTHORIZED restores certificate verification (SHARE_ENV worker)"
         "js/web/encoding/text-decoder.test.js > decodes a stable snapshot of a Uint8Array over a SharedArrayBuffer while another thread writes to it"
         "js/web/timers/timer-heap-race.test.ts > timer heap survives cross-thread Atomics.waitAsync timeout cancellation"]
-  :reasons {"js/bun/http/serve.test.ts > requests pipelined in one read > share one send() until a handler runs JavaScript" "its program reads TCP_INFO by dlopen of libc through bun:ffi, parked by the survey's §10.2: failed in every run"
+  :reasons {"js/web/fetch/fetch.stream.test.ts > buffer action consumed re-entrantly during on_data(Err) settles text() instead of crashing" "its fixture calls bun:internal-for-testing's byteStreamInternals.cancelOnDrain, Bun's own internals: refused by name (parked), behind the fixture's code frame in the reason"
+            "js/bun/test/fake-timers/fake-timers.test.ts > workers with fake timers don't share a clock" "its child makes workers of node:worker_threads, parked (JSS81 (a)); the child's refusal is the test's unexpected stderr"
+            "js/bun/test/mock-fn.test.js > spyOn > spyOn works on Bun.SQL" "spies on Bun.SQL, parked (the survey's §10.2, SQL): the global Bun has no such function to replace"
+            "js/bun/test/mock-fn.test.js > spyOn > spyOn works on Bun.postgres" "spies on Bun.postgres, parked (the survey's §10.2, SQL)"
+            "js/bun/test/mock-fn.test.js > spyOn > spyOn works on Bun.sql" "spies on Bun.sql, parked (the survey's §10.2, SQL)"
+            "js/bun/util/password.test.ts > does not leak > hash" "its child calls Bun.password.hash, parked (JSS81 (a))"
+            "js/bun/util/password.test.ts > does not leak > hashSync" "its child calls Bun.password.hashSync, parked (JSS81 (a))"
+            "js/bun/util/password.test.ts > hash > arguments parsing > password is required" "Bun.password.hash's own argument errors, parked with it (JSS81 (a)); no API in scope is asked"
+            "js/bun/util/password.test.ts > hash > arguments parsing > password is required #2" "Bun.password.hashSync's own argument errors, parked with it (JSS81 (a))"
+            "js/bun/util/password.test.ts > verify > arguments parsing > minimum args" "Bun.password.verify's own argument errors, parked with it (JSS81 (a))"
+            "js/bun/util/password.test.ts > verify > arguments parsing > minimum args #2" "Bun.password.verifySync's own argument errors, parked with it (JSS81 (a))"
+            "js/bun/http/serve.test.ts > requests pipelined in one read > share one send() until a handler runs JavaScript" "its program reads TCP_INFO by dlopen of libc through bun:ffi, parked by the survey's §10.2: failed in every run"
             "js/bun/http/serve-stream-body-error.test.ts > rewriter-mid-stream-throw in production mode: reported, and the body is not terminated as complete" "its program transforms the body with HTMLRewriter, parked (survey §10.2): failed in every run"
             "js/bun/http/serve-stream-body-error.test.ts > rewriter-mid-stream-reject in production mode: reported, and the body is not terminated as complete" "its program transforms the body with HTMLRewriter, parked (survey §10.2): failed in every run"
             "js/bun/http/serve-stream-body-error.test.ts > rewriter-mid-stream-throw in development mode: reported, and the body is not terminated as complete" "its program transforms the body with HTMLRewriter, parked (survey §10.2): failed in every run"
@@ -914,9 +945,6 @@
               "js/node/url/url-parse-ipv6.test.ts > Valid spot checks > Parsing 'http://[::F]' succeeds"
               "js/node/url/url-parse-ipv6.test.ts > Valid spot checks > Parsing '[0:0:0:1:2:3:4:5]' succeeds"
               "js/web/timers/setInterval.test.js > setInterval doesn't run when cancelled after being scheduled"
-              "js/web/fetch/client-fetch.test.ts > should set type of blob object to the value of the `Content-Type` header from response"
-              "js/bun/http/bun-serve-static.test.ts > static route Content-Type > does not depend on whether .headers was read first"
-              "js/bun/http/bun-serve-static.test.ts > static route Content-Type > is stable across registrations: typed Blob body"
               "js/bun/http/fetch-header-count-limit.test.ts > fetch with many headers does not crash"
               "js/web/fetch/fetch-abort-stream-body.test.ts > aborting mid-body fails every reader of res.body with signal.reason > Readable.fromWeb(res.body) that has not read yet fails with an AbortError"
               "js/web/fetch/blob.test.ts > new Blob([], { type: \"application/vnd.api+json\" }).slice().type"
@@ -926,10 +954,7 @@
               "js/node/zlib/zlib.test.js > zlib > memLevel and strategy > an output longer than deflateBound() is whole"
               "js/bun/test/bun_test.test.ts > describe/test"
               "js/node/fs/fs.test.ts > kernel32 long path conversion does not mangle \"../../path\" into \"path\" > accessSync (existing)"]
-  :reasons {"js/web/fetch/client-fetch.test.ts > should set type of blob object to the value of the `Content-Type` header from response" "expects (await response.blob()).type to be \"application/json;charset=utf-8\" for a response whose Content-Type is \"application/json\": the Fetch standard's blob() gives a Blob whose type is the body's MIME type, \"application/json\" (Body mixin, blob(); extract a MIME type), which Node's fetch (undici) gives, and which Arbace gives; the charset is Bun's addition (JSS84 (a))"
-            "js/bun/http/bun-serve-static.test.ts > static route Content-Type > does not depend on whether .headers was read first" "expects a static route serving new Response(new Blob([...], { type: \"text/html\" })) to answer Content-Type \"text/html;charset=utf-8\": the Fetch standard's extract a body sets the Content-Type to a Blob's type unchanged, \"text/html\", which Node's Response gives, and which Arbace serves; the charset is Bun's addition (the file's string-body row, \"text/plain;charset=utf-8\", the standard's own, passes) (JSS84 (a))"
-            "js/bun/http/bun-serve-static.test.ts > static route Content-Type > is stable across registrations: typed Blob body" "expects \"text/html;charset=utf-8\" for a Blob of type \"text/html\": the Fetch standard's extract a body gives the Blob's type unchanged, \"text/html\", which Node gives and Arbace serves (the same Bun addition as the row above) (JSS84 (a))"
-            "js/bun/http/fetch-header-count-limit.test.ts > fetch with many headers does not crash" "expects fetch with 300 headers to send 250 (\"Excess headers beyond the internal cap (250 user headers) are silently dropped\", the test's own comment: Bun's fixed buffer): the Fetch standard sends a request's whole header list, and Node's fetch (undici) sends all 300, which Arbace sends (Received: 300) (JSS84 (a))"
+  :reasons {"js/bun/http/fetch-header-count-limit.test.ts > fetch with many headers does not crash" "expects fetch with 300 headers to send 250 (\"Excess headers beyond the internal cap (250 user headers) are silently dropped\", the test's own comment: Bun's fixed buffer): the Fetch standard sends a request's whole header list, and Node's fetch (undici) sends all 300, which Arbace sends (Received: 300) (JSS84 (a))"
             "js/web/fetch/fetch-abort-stream-body.test.ts > aborting mid-body fails every reader of res.body with signal.reason > Readable.fromWeb(res.body) that has not read yet fails with an AbortError" "expects an AbortError after controller.abort(new Error(\"custom\")): the Fetch standard's abort the fetch() call errors the response's body with the signal's abort reason, the Error \"custom\" (the same describe's rows expect toBe(reason), and Node's Readable.fromWeb destroys the readable with the stream's error), which Arbace gives (Received: \"Error\"); AbortError is Bun's, which does not keep the reason natively (the test's comment) (JSS84 (a))"
 "js/node/util/node-inspect-tests/parallel/util-inspect.test.js > no assertion failures 2" "expects inspect() of a Float32Array whose length is redefined to -1 to print \"Float32Array(2) [ 0n, 0n ]\": a Float32Array holds Numbers (ECMA-262 §23.2, Float32 element type), never BigInts; the 0n is an artefact of Node's formatter, not a value the array holds (JSS84 (a), named there)"
             "js/node/url/url-parse-ipv6.test.ts > Valid spot checks > Parsing 'http://[::1]:1' succeeds" "expects url.parse(\"http://[::1]:1\") to give host \"[::1]\" and href \"http://[::1]/\"; Node's url.parse gives host \"[::1]:1\", port \"1\", href \"http://[::1]:1/\" (lib/url.js keeps the port in host and href), which Arbace gives (JSS84 (a))"
@@ -1002,7 +1027,6 @@
               "js/bun/util/heap-snapshot.test.ts > Native types report their size correctly > Response"
               "js/web/streams/streams.test.js > multi-chunk consumers produce exactly the concatenated bytes > the per-global Web Streams state is not a GC cell"
               "js/node/fs/abort-signal-leak-read-write-file.test.ts > should not leak memory with already aborted signals"
-              "js/web/timers/setInterval.test.js > setInterval doesn't leak memory"
               "js/node/zlib/leak.test.ts > zlib compression does not leak memory > brotliCompress"
               "js/node/zlib/leak.test.ts > zlib compression does not leak memory > brotliCompressSync"
               "js/node/zlib/leak.test.ts > zlib compression does not leak memory > deflate"
@@ -1089,7 +1113,6 @@
             "js/bun/util/heap-snapshot.test.ts > Native types report their size correctly > Response" "reads the sizes JavaScriptCore's heap snapshot (Bun.generateHeapSnapshot()) and estimateShallowMemoryUsageOf report for native types (JSS84 (a))"
             "js/web/streams/streams.test.js > multi-chunk consumers produce exactly the concatenated bytes > the per-global Web Streams state is not a GC cell" "looks for a GC cell in JavaScriptCore's heap snapshot (Bun.generateHeapSnapshot()) (JSS84 (a))"
             "js/node/fs/abort-signal-leak-read-write-file.test.ts > should not leak memory with already aborted signals" "its fixture (100,000 rounds) ends by reading bun:jsc's heapStats().objectTypeCounts.AbortSignal before the resident memory: a reader of JavaScriptCore's heap API is JSS84's (JSS86 (a), named there)"
-            "js/web/timers/setInterval.test.js > setInterval doesn't leak memory" "its fixture reads bun:jsc's heapStats().objectTypeCounts: JavaScriptCore's heap (JSS84 (a), JSS86 (a))"
             "js/node/zlib/leak.test.ts > zlib compression does not leak memory > brotliCompress" "leak-fixture.ts samples bun:jsc's heapSize() beside the resident memory (1,000 calls a method), and the test bounds the heap's growth: JavaScriptCore's heap (JSS86 (a), named there: the one or the other by what it reads)"
             "js/node/zlib/leak.test.ts > zlib compression does not leak memory > brotliCompressSync" "leak-fixture.ts samples bun:jsc's heapSize() beside the resident memory (1,000 calls a method), and the test bounds the heap's growth: JavaScriptCore's heap (JSS86 (a), named there: the one or the other by what it reads)"
             "js/node/zlib/leak.test.ts > zlib compression does not leak memory > deflate" "leak-fixture.ts samples bun:jsc's heapSize() beside the resident memory (1,000 calls a method), and the test bounds the heap's growth: JavaScriptCore's heap (JSS86 (a), named there: the one or the other by what it reads)"
@@ -1320,7 +1343,8 @@
    :title "a test that passes on Arbace given time, but not within Bun's 5 s test timeout or the file's cap"
    :why "zlib's GC-during-stream fixture for brotli and the zstd compressor with workers and a dictionary: correct, slower than the test's timeout under the interpreter (main's finding, JS11.4); listed (:ids); also (the re-record of 2026-12-13, the classing pass): three loops that check a bounded resident memory over tens of thousands of iterations, below JSS86 (a)'s millions (serve-response-stream-sink-leak 50,000 requests and fetch-redirect's 65 chains of 11 hops, stopped by the 60 s child cap; tls-keepalive 25,000 TLS fetches), and path.test's 48 full collections within its 5 s timeout; and (JS11.4s, 2026-12-13) streams.test.js's ten 50,000-deep chains of natively linked streams, each a child within 5,000 ms, about 10 s and 1.8 to 2.8 GB alone (0.2 ms and 36 to 56 KB a link; the default stream's tee past the 4 GiB cap); each row listed (:programs, which restrict :match) with its measured seconds (:seconds: its file run alone with only that test, bun cli -- test -t, at a 300 s timeout, 2026-12-13 06:50-07:07 UTC on the VM; for a loop that its own 60 s timeout stops, a projection: its iterations times a measured iteration). tls-keepalive's same-config row, listed before, fails on its resident memory when given time (301 MB against 30): work, not speed; also (the VM, 2026-12-13 13:38 UTC, alone, a copy of the file with setDefaultTimeout raised, GOMAXPROCS=2): tls-keepalive.test.ts's same-config row, 20,000 TLS fetches after 5,000 of warm-up on one kept connection, passed in 74.7 s with 13.8 MB of growth against the file's 30 s (main's slice S, round 2)"
    :decided "JSS88 (a) (the user, 2026-12-13: rows correct but slower than Bun's 5 s timeout or the file's cap under the interpreter are a budget class outside the denominator, each row listed with its measured seconds, revisited with Arbace's own native back end)"
-   :programs ["js/web/fetch/fetch-leak.test.ts > fetch() compress option does not leak bodies or compressor state"
+   :programs ["js/web/fetch/fetch.test.ts > should allow very long redirect URLS"
+              "js/web/fetch/fetch-leak.test.ts > fetch() compress option does not leak bodies or compressor state"
               "js/node/zlib/zlib-estimated-size-gc.test.ts > brotli: estimatedSize during GC while a stream is live exits cleanly"
               "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on destroy() while a job is running"
               "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on reset() and the next frame while a job is running"
@@ -1345,7 +1369,8 @@
               "js/bun/http/bun-server.test.ts > Server > should not crash with big formData"
               "js/web/timers/timer-gc-roots.test.ts > AbortSignal.timeout is released when its wrapper is collected > AbortSignal.any([timeout, controller.signal]).abort releases the timeout"
               "js/bun/http/tls-keepalive.test.ts > TLS custom config memory leak detection > repeated fetches with same custom TLS config do not leak memory"]
-   :seconds {"js/web/fetch/fetch-leak.test.ts > fetch() compress option does not leak bodies or compressor state" 134.0
+   :seconds {"js/web/fetch/fetch.test.ts > should allow very long redirect URLS" 22.2
+             "js/web/fetch/fetch-leak.test.ts > fetch() compress option does not leak bodies or compressor state" 134.0
              "js/node/zlib/zlib-estimated-size-gc.test.ts > brotli: estimatedSize during GC while a stream is live exits cleanly" 8.3
              "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on destroy() while a job is running" 3.3
              "js/node/zlib/zlib-handle-bounds-check.test.ts > zstd compressor with workers and a dictionary > doesn't crash on reset() and the next frame while a job is running" 4.1
@@ -1371,6 +1396,12 @@
              "js/web/timers/timer-gc-roots.test.ts > AbortSignal.timeout is released when its wrapper is collected > AbortSignal.any([timeout, controller.signal]).abort releases the timeout" 16.0
              "js/bun/http/tls-keepalive.test.ts > TLS custom config memory leak detection > repeated fetches with same custom TLS config do not leak memory" 74.7}
    :match [#""]}
+ {:id :speed-group :scope :check-bun :kind :budget
+  :title "a test that passes on Arbace, but past Bun's 5 s test timeout, with what the tests that run beside it compute"
+  :why "Bun charges each test of a file that run at once the whole of what they all compute: in bun-write.test.js a loop that fills 64 Mi elements, in fetch.stream.test.ts the compression and the collections of a hundred tests, each past 5 s under the interpreter at one processor; which of the tests beside them are then past their limit changes from run to run. The check has the tests share that time (the driver's --limits shared, doc/js/SPEC.md, \"a test's limit among others\"), so that each comes to its own verdict, and a test that passes past the limit Bun's accounting gives it is this class's, never a pass, its times in the record's header; one that fails for any other reason is not"
+  :decided "JSS88 (a) (the user, 2026-12-13: rows correct but slower than Bun's 5 s timeout under the interpreter are a budget class outside the denominator, with their measured seconds), these two files alone; either a pass or this class holds (main, 2026-12-14)"
+  :files ["js/web/fetch/fetch.stream.test.ts" "js/bun/io/bun-write.test.js"]
+  :match [#"^past Bun's limit: "]}
  {:id :pending-js11.4 :scope :check-bun :kind :pending
   :title "JS11.4: every other gap a test reaches in the layer, the driver or the engine"
   :why "JS10's slices (JS10.1 to JS10.16) provided what they reached; JS11's exit examines each failing test left and provides what it needs or moves it to a class of its own; the REASON names the missing piece (a builtin, a member, an export, a cap) or the expect that failed"

@@ -634,9 +634,15 @@ Two parts of the guest's own are in the sandbox though no mount holds them (the 
 `/proc/self/fd`, the guest's virtual descriptors with the guest's paths and nothing of the host, no other `/proc` existing
 (bun:sqlite's open files among them, by guest path alone, and no synthetic `/proc/cpuinfo`: the user, 2026-12-14, JSS101 (a),
 JSS103 (a)); and `/dev/full` beside `/dev/null`, a write to it failing with ENOSPC.
+A simulated `/dev/zero` stands beside them, its zeros made by Arbace's own code, the host's device never opened and no other
+device added (the user, 2026-12-14, JSS104 (a)).
 
 A certificate BoringSSL loads and Go's crypto/x509 refuses for its iPAddress names (an IPv4-mapped IPv6, 5 bytes) loads in the
 Bun driver (the user, 2026-12-13, JSS100 (a)): a patch of Go's crypto/x509 in the Bun driver's build alone, as JSS93 (a)'s.
+
+Seven pieces of the Bun driver follow Bun's own code and stay, as code from Bun under its MIT license, named in their files' headers
+and in LICENSE.md (the user, 2026-12-14, JSS105 (a): doc/js/SPEC.md names them); any further port needs the user's yes first.
+Printing React elements in Bun.inspect waits until after the tag (the user, 2026-12-14).
 
 ### 10.4 `bun:test`
 

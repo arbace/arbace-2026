@@ -56,3 +56,4 @@ raw /static/a%00.txt true 404 -
 raw http://x/static/data.bin true 200 -
 child first "ready\n"
 child rest "got x\nend\n" 0
+redirect :// there true true here /, there /r

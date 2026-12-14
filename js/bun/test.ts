@@ -1776,7 +1776,6 @@ function matcherContext(isNot, promise) {
     expand: false,
     customTesters,
     currentTestName: current ? current.fullName : undefined,
-    owner: current,
   };
 }
 
@@ -2206,6 +2205,15 @@ function thrown(ctx, received, name) {
   return isError(r) ? { threw: true, value: r } : { threw: false, returned: r };
 }
 
+// isRefusal: the layer's refusal, by name, of an API it does not provide (parked: the survey's §10.2): it says nothing of how that
+// API fails, so it is not the error a bare toThrow(), a toThrow(Error) or a test.failing waits for
+function isRefusal(e) {
+  return isError(e) && e.code === "ERR_BUILTIN_NOT_PROVIDED";
+}
+// refusalsMet: those such a matcher or test.failing met: the report's reason says so (REFUSAL_MET), for the check to count its rows
+const refusalsMet = new WeakSet();
+const REFUSAL_MET = "a refusal, not the error waited for: ";
+
 function messageOf(e) {
   if (isObj(e) && typeof e.message === "string") return e.message;
   return String(e);
@@ -2218,6 +2226,11 @@ function throwMatcher(name) {
     return judge.call(this, t0, expected);
   };
   function judge(t, expected) {
+    // any error would do, but what was thrown is this layer's refusal of an API it does not provide: the test fails with it
+    if (t.threw && !this.isNot && isRefusal(t.value) && (expected === undefined || typeof expected === "function")) {
+      refusalsMet.add(t.value);
+      throw t.value;
+    }
     const H = hdr(name, this.isNot, this.promise, expected === undefined ? "" : "expected");
     if (expected === undefined) {
       return {
@@ -2457,7 +2470,6 @@ matchers.toMatchSnapshot = function (received, a, b) {
     props = a;
     hint = b;
   }
-  sameTest(this);
   if (this.isNot) throw new AssertionError("Snapshot matchers cannot be used with not");
   const r = snapshotCheck(received, props, hint, "toMatchSnapshot");
   return r;
@@ -2474,7 +2486,6 @@ matchers.toMatchInlineSnapshot = function (received, a, b) {
   return inlineCheck(received, props, snap, "toMatchInlineSnapshot");
 };
 matchers.toThrowErrorMatchingSnapshot = function (received, hint) {
-  sameTest(this);
   const t = thrown(this, received, "toThrowErrorMatchingSnapshot");
   if (!t.threw) return { pass: false, message: () => msg(hdr("toThrowErrorMatchingSnapshot", false, this.promise, ""), "Matcher error: Received function did not throw") };
   return snapshotCheck(thrownMessage(t.value), undefined, hint, "toThrowErrorMatchingSnapshot");
@@ -2511,14 +2522,6 @@ function mergeProps(v, props) {
     out[k] = isAsym(props[k]) ? props[k] : mergeProps(v[k], props[k]);
   }
   return out;
-}
-
-// sameTest: a snapshot matcher of an expect() made in a test that ended (another file's, cross-file-safety) or outside any
-// test, called in a test, is refused as Bun refuses it (a concurrent test's, still running, is not)
-function sameTest(ctx) {
-  if (current && ctx.owner !== current && (ctx.owner === null || !running.includes(ctx.owner))) {
-    throw new Error("Snapshot matchers cannot be used outside of a test");
-  }
 }
 
 function snapshotCheck(received, props, hint, name) {
@@ -3037,29 +3040,35 @@ class Expect {
   #isNot;
   #promise;
   #message;
-  constructor(received, isNot, promise, customMessage) {
+  #madeIn; // the test file that ran when expect() was called
+  constructor(received, isNot, promise, customMessage, madeIn) {
     this.#received = received;
     this.#isNot = isNot;
     this.#promise = promise;
     this.#message = customMessage;
+    this.#madeIn = madeIn;
   }
   // `not` toggles, as many times as it is read (Bun's expect().not.not)
   get not() {
-    return new Expect(this.#received, !this.#isNot, this.#promise, this.#message);
+    return new Expect(this.#received, !this.#isNot, this.#promise, this.#message, this.#madeIn);
   }
   get resolves() {
     if (this.#promise === "rejects") throw new Error("Cannot chain .resolves() after .rejects()");
-    return new Expect(this.#received, this.#isNot, "resolves", this.#message);
+    return new Expect(this.#received, this.#isNot, "resolves", this.#message, this.#madeIn);
   }
   get rejects() {
     if (this.#promise === "resolves") throw new Error("Cannot chain .rejects() after .resolves()");
-    return new Expect(this.#received, this.#isNot, "rejects", this.#message);
+    return new Expect(this.#received, this.#isNot, "rejects", this.#message, this.#madeIn);
   }
   static run(self, name, fn, args) {
     if (!isObj(self) || !(#received in self)) {
       const e = new TypeError("Expected this to be instanceof Expect");
       e.code = "ERR_INVALID_THIS";
       throw e;
+    }
+    // an expect() kept from a test file that ended has no test whose snapshot it could be (cross-file-safety)
+    if (self.#madeIn !== file && (name === "toMatchSnapshot" || name === "toThrowErrorMatchingSnapshot")) {
+      throw new Error("Snapshot matchers cannot be used outside of a test");
     }
     const received = self.#received, promise = self.#promise, customMessage = self.#message;
     const ctx = matcherContext(self.#isNot, promise);
@@ -3120,7 +3129,7 @@ function settle(received, promise, name, customMessage) {
 // expect(value, label): the label a string, or an object's whose toString is its own; another value is no label
 function expect(received, label) {
   const l = typeof label === "string" ? label : isObj(label) && typeof label.toString === "function" && label.toString !== Object.prototype.toString ? String(label) : "";
-  return new Expect(received, false, "", l);
+  return new Expect(received, false, "", l, file);
 }
 
 // asymmetric: the asymmetric matchers of expect, expect.not (inverse) and their resolvesTo and rejectsTo (promise), on o; a custom
@@ -3923,7 +3932,13 @@ function runTicksNow() {
 }
 
 // call runs fn (a test body or a hook) to its end: its returned promise, or its done callback when it takes one; bounded
-// by the timeout on the layer's clock (0 or Infinity: none); an error uncaught meanwhile fails it
+// by the timeout on the layer's clock (0 or Infinity: none); an error uncaught meanwhile fails it. It resolves with undefined, or with what
+// PAST_LIMIT says of it when Bun's accounting had ended it before (the host's ownPast, of a run with shared limits alone)
+const PAST_LIMIT = "past Bun's limit: ";
+function pastLimit(timer, ms, what) {
+  const p = timer === undefined || host.ownPast === undefined ? undefined : host.ownPast(timer, ms);
+  return p && PAST_LIMIT + what + " passed in " + p[0] + " ms of its " + ms + " ms, " + p[1] + " ms its own share of what the tests beside it computed too";
+}
 function call(fn, args, ms, what, park) {
   return new Promise((resolve, reject) => {
     let timer;
@@ -3933,6 +3948,7 @@ function call(fn, args, ms, what, park) {
     const finish = (err, failed) => {
       if (settled) return;
       settled = true;
+      const past = failed ? undefined : pastLimit(timer, ms, what);
       if (timer !== undefined) host.ownClear(timer);
       const i = stoppers.indexOf(stop);
       if (i >= 0) stoppers.splice(i, 1);
@@ -3940,7 +3956,7 @@ function call(fn, args, ms, what, park) {
       if (spawnedNow === spawned) spawnedNow = null;
       if (err instanceof TimeoutError) killSpawned(spawned);
       if (failed) reject(err);
-      else resolve();
+      else resolve(past);
     };
     const stop = e => finish(e, true);
     // a hook's: an error uncaught while it runs is not the hook's (Bun reports it as an error between tests and the hook
@@ -3989,7 +4005,7 @@ function printOf(e) {
 // (Bun prints what it can and goes on: failure-skip.test.ts)
 function reasonOf(e) {
   try {
-    return reasonOf1(e);
+    return (refusalsMet.has(e) ? REFUSAL_MET : "") + reasonOf1(e);
   } catch {
     let name = "Error";
     try {
@@ -4100,7 +4116,13 @@ function allTests(scope, out = []) {
 }
 
 async function runHooks(list, what, park) {
-  for (const h of list) await call(h.fn, [], h.timeout ?? defaultTimeout, what, park);
+  let past;
+  for (const h of list) {
+    // (the call first: `past ??= await call(...)` would not call the hooks after the first one past its limit)
+    const p = await call(h.fn, [], h.timeout ?? defaultTimeout, what, park);
+    past ??= p;
+  }
+  return past;
 }
 
 // reportDescribeErrors: a describe whose callback threw is, in Bun, an error between tests (collection.rs's
@@ -4205,6 +4227,7 @@ async function runTest(t, failure, emit = report, park) {
   const attempts = 1 + (t.retry || runOpts.retry || 0);
   const runs = runOpts.rerunEach > 0 ? runOpts.rerunEach : 1 + (t.repeats || 0);
   let err, tries = 1;
+  t.past = undefined;
   for (let r = 0; r < runs; r++) {
     for (let a = 0; a < attempts; a++) {
       err = await runOnce(t, path, park);
@@ -4215,9 +4238,14 @@ async function runTest(t, failure, emit = report, park) {
   }
   if (eff.failing) {
     if (err === undefined) return emit(path, "fail", "this test is marked as failing but it passed. Remove `.failing` if tested behavior now works");
+    if (isRefusal(err)) {
+      refusalsMet.add(err);
+      return emit(path, "fail", reasonOf(err), err);
+    }
     return emit(path, "pass", "");
   }
   if (err !== undefined) return emit(path, "fail", reasonOf(err), err);
+  if (t.past !== undefined) return emit(path, "fail", t.past);
   // a pass after retries: its attempt for the reporter of a `bun test` command line (Bun's "(attempt N)")
   emit(path, "pass", tries > 1 && runOpts.files !== undefined ? "(attempt " + tries + ")" : "");
 }
@@ -4278,19 +4306,23 @@ async function runOnce(t, path, park) {
   let err;
   const ms = t.timeout ?? defaultTimeout;
   try {
-    await runHooks(eachHooks(t, "beforeEach"), "beforeEach hook", park);
-    await call(t.fn, [], ms, "this test", park);
+    const before = await runHooks(eachHooks(t, "beforeEach"), "beforeEach hook", park);
+    const body = await call(t.fn, [], ms, "this test", park);
+    t.past ??= before ?? body;
   } catch (e) {
     err = e;
   }
   if (rec.pendingAsserts !== undefined && err === undefined) {
     // the assertions on promises that the test did not await: each judged here, the first failure the test's
     for (const p of rec.pendingAsserts) {
+      // made while tests ran at once it may be another test's, which waits for it itself
+      if (rec.concurrent && host.promiseWaits(p) > 1) continue;
       try {
         await new Promise((resolve, reject) => {
           const timer = ms > 0 && ms !== Infinity ? host.ownTimeout(() => reject(new TimeoutError(ms, "this test")), ms) : undefined;
           p.then(
             v => {
+              t.past ??= pastLimit(timer, ms, "this test");
               if (timer !== undefined) host.ownClear(timer);
               resolve(v);
             },
@@ -4313,7 +4345,8 @@ async function runOnce(t, path, park) {
     }
   }
   try {
-    await runHooks(eachHooks(t, "afterEach"), "afterEach hook", park);
+    const after = await runHooks(eachHooks(t, "afterEach"), "afterEach hook", park);
+    t.past ??= after;
   } catch (e) {
     if (err === undefined) err = e;
   }
