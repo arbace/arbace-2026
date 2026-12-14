@@ -5436,3 +5436,16 @@ and runs a job in the process, in UTC alone: another zone is refused by name (th
 system's scheduler, which the sandbox has not (bun-cron, with Bun.randomUUIDv5). rt holds a host's weak reference (WeakRefTo) for
 AbortSignal.timeout, whose signal nobody keeps is not kept by its timer. `--layer DIR` takes bun:test's module from DIR too, so a
 control can change a matcher.
+
+**As built: one clock** (JS11.4, 2026-12-14). While a server or another resource held the loop, the loop added to the program's clock
+the time it waited and dropped what the program had computed since the clock was last read, so Date.now() and performance.now() fell
+behind the real time, by 0.6 s in a second of work; Bun.nanoseconds and process.hrtime counted each wait twice. The loop reads the clock
+before and after it waits now, as does a child run to its end (spawnSync), and the clock starts with the process. With nothing held the
+clock still moves to the next timer at once (§17.4). bun-serve-date.test.ts's row, whose Date header came out later than Date.now(),
+failed 7 runs of 32 before and none of 48 after. The Date of a response is made at most once a second, as Bun's servers have it, so the
+answers of one burst share it over a second's turn. Own case bun-clocks; its controls, the faults clock-waits-only and date-each-answer.
+
+**As built: the tests a run does not show** (JS11.4, 2026-12-14). A file that does not load is one failing row however many tests it
+holds. `bin/jsi bun check` counts now the files that do not load, were stopped before their end or had an error outside a test, and the
+test and it calls they write that no row tells of (a least number: an each or a loop makes more), in its last line, in WORK/hidden.tsv
+and in the record's header.

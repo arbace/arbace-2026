@@ -1065,3 +1065,8 @@ _control/js114-nodeutil-iserror-tag own/bun-js114-nodeutil layer-replace node/ut
 _control/js114-nodeutil-errno-table own/bun-js114-nodeutil layer-replace node/util.ts [-3008,%20"EAI_NONAME" [-3008,%20"EAI_NONAMEx"
 _control/js114-nodeutil-validate-allow-array own/bun-js114-nodeutil layer-replace internal/validators.ts !(options%20&%20kValidateObjectAllowArray)%20&&%20Array.isArray false%20&&%20Array.isArray
 _check/js114-nodeutil-self own/bun-js114-nodeutil self
+# JS11.4, the clock in real time (own/bun-clocks): clock-waits-only, the loop's waits alone counted on the program's clock, what it
+# computes between them dropped and nanoseconds' waits counted twice; date-each-answer, the Date of a response made for each.
+_control/clock-waits-only own/bun-clocks fault clock-waits-only
+_control/date-each-answer own/bun-clocks fault date-each-answer
+_check/clocks-self own/bun-clocks self

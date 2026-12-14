@@ -11,25 +11,22 @@
  {:id :unstable :scope :check-bun :kind :budget :unstable true
   :title "a test whose result changes from run to run under jsi (a timing or a timer), held to its presence alone"
   :why "seen passing in one whole run and failing in another at the same commit (2026-12-12, JS11.1's two runs after JS10.5); JS10.10 examines each; bun-server.test.ts's sendfile across stop() failed 2 runs of 6 at eval on main's host (slices A and B, 2026-12-13), a race on a bodiless GET, and passed at AOT in the re-record; measured 2026-12-13 13:17-13:18 UTC on the VM, each alone with its test selected (GOMAXPROCS=2, ulimit -v 4 GiB, the driver of js5-1211 at 659e1012d), for main's slice M's rows: glob/leak.test.ts's scan and scanSync passed in 20.3 and 18.8 s against the file's 60 s timeout (scan timed out in the whole run of 2026-12-13, scanSync passed there), sqlite.test.js's two rows of a Database's connection released passed twice each in 2.7-2.8 and 3.3 s against Bun's 5 s (one timed out in that whole run, the other passed)"
-  :decided "doc/js/SPEC.md §17.2's JS10.10; JSS89 (a) (the user, 2026-12-13: rows whose result depends on the host's load are a budget class, each listed with its measured time and cap; measured 2026-12-13 07:00 UTC on the VM, each alone with its test selected: the Date row passed once and failed once at 1.6 s, the sendfile-across-stop() row failed twice at 1.0 s on its resolvedEarly race, the ReadableStream row passed twice at 0.5 s)"
-  :ids ["js/bun/http/bun-serve-date.test.ts > Date header is not updated every request"
-        "js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body"
+  :decided "doc/js/SPEC.md §17.2's JS10.10; JSS89 (a) (the user, 2026-12-13: rows whose result depends on the host's load are a budget class, each listed with its measured time and cap; measured 2026-12-13 07:00 UTC on the VM, each alone with its test selected: the sendfile-across-stop() row failed twice at 1.0 s on its resolvedEarly race, the ReadableStream row passed twice at 0.5 s)"
+  :ids ["js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body"
         "js/bun/http/bun-server.test.ts > server.stop() drain promise counts open connections > in-flight Bun.file (sendfile) response completes across stop(), then its connection is closed"
         "js/bun/util/sliceAnsi-fuzz.test.ts > sliceAnsi adversarial > many SGR codes don't overflow or quadratic-slow"
         "js/bun/glob/leak.test.ts > leaks > scan"
         "js/bun/glob/leak.test.ts > leaks > scanSync"
         "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a Database that only its own serialize() call still uses is not closed under that call"
         "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a deserialized Database that is never closed gives its image back when collected"]
-  :programs ["js/bun/http/bun-serve-date.test.ts > Date header is not updated every request"
-             "js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body"
+  :programs ["js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body"
              "js/bun/http/bun-server.test.ts > server.stop() drain promise counts open connections > in-flight Bun.file (sendfile) response completes across stop(), then its connection is closed"
              "js/bun/util/sliceAnsi-fuzz.test.ts > sliceAnsi adversarial > many SGR codes don't overflow or quadratic-slow"
              "js/bun/glob/leak.test.ts > leaks > scan"
              "js/bun/glob/leak.test.ts > leaks > scanSync"
              "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a Database that only its own serialize() call still uses is not closed under that call"
              "js/bun/sqlite/sqlite.test.js > the connection of a Database is released with the Database > a deserialized Database that is never closed gives its image back when collected"]
-  :seconds {"js/bun/http/bun-serve-date.test.ts > Date header is not updated every request" 1.6
-            "js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body" 0.5
+  :seconds {"js/bun/http/serve-protocols.test.ts > Bun.serve over http/1.1 > ReadableStream response body" 0.5
             "js/bun/http/bun-server.test.ts > server.stop() drain promise counts open connections > in-flight Bun.file (sendfile) response completes across stop(), then its connection is closed" 1.0
             "js/bun/util/sliceAnsi-fuzz.test.ts > sliceAnsi adversarial > many SGR codes don't overflow or quadratic-slow" 2.4
             "js/bun/glob/leak.test.ts > leaks > scan" 20.3
@@ -1014,9 +1011,6 @@
               "js/node/zlib/leak.test.ts > zlib compression does not leak memory > gzipSync"
               "js/node/zlib/leak.test.ts > zlib compression does not leak memory > zstdCompress"
               "js/node/zlib/leak.test.ts > zlib compression does not leak memory > zstdCompressSync"
-              "js/web/fetch/fetch-stream-cancel-leak.test.ts > an abandoned fetch body stream is collected and its fetch is aborted > dropped while a reader holds the lock"
-              "js/web/fetch/fetch-stream-cancel-leak.test.ts > an abandoned fetch body stream is collected and its fetch is aborted > one read(), then releaseLock()"
-              "js/web/fetch/fetch-stream-cancel-leak.test.ts > an abandoned fetch body stream is collected and its fetch is aborted > res.body touched"
               "js/bun/http/serve-stream-reject-flush-leak.test.ts > handleRejectStream unprotects pending_flush (no Promise GC-root leak)"
               "js/web/abort/abort.test.ts > AbortSignal.timeout() still fires after its observers go away > after its wrapper was collected while a Request still held the signal"
               "js/node/fs/fs.test.ts > stat > async calls do not keep a Buffer path alive after they complete"
@@ -1104,9 +1098,6 @@
             "js/node/zlib/leak.test.ts > zlib compression does not leak memory > gzipSync" "leak-fixture.ts samples bun:jsc's heapSize() beside the resident memory (1,000 calls a method), and the test bounds the heap's growth: JavaScriptCore's heap (JSS86 (a), named there: the one or the other by what it reads)"
             "js/node/zlib/leak.test.ts > zlib compression does not leak memory > zstdCompress" "leak-fixture.ts samples bun:jsc's heapSize() beside the resident memory (1,000 calls a method), and the test bounds the heap's growth: JavaScriptCore's heap (JSS86 (a), named there: the one or the other by what it reads)"
             "js/node/zlib/leak.test.ts > zlib compression does not leak memory > zstdCompressSync" "leak-fixture.ts samples bun:jsc's heapSize() beside the resident memory (1,000 calls a method), and the test bounds the heap's growth: JavaScriptCore's heap (JSS86 (a), named there: the one or the other by what it reads)"
-            "js/web/fetch/fetch-stream-cancel-leak.test.ts > an abandoned fetch body stream is collected and its fetch is aborted > dropped while a reader holds the lock" "counts ReadableStream cells by bun:jsc's heapStats().objectTypeCounts.ReadableStream: JavaScriptCore's heap (JSS84 (a))"
-            "js/web/fetch/fetch-stream-cancel-leak.test.ts > an abandoned fetch body stream is collected and its fetch is aborted > one read(), then releaseLock()" "counts ReadableStream cells by bun:jsc's heapStats().objectTypeCounts.ReadableStream: JavaScriptCore's heap (JSS84 (a))"
-            "js/web/fetch/fetch-stream-cancel-leak.test.ts > an abandoned fetch body stream is collected and its fetch is aborted > res.body touched" "counts ReadableStream cells by bun:jsc's heapStats().objectTypeCounts.ReadableStream: JavaScriptCore's heap (JSS84 (a))"
             "js/bun/http/serve-stream-reject-flush-leak.test.ts > handleRejectStream unprotects pending_flush (no Promise GC-root leak)" "its verdict is serve-stream-reject-flush-leak-fixture.ts's delta of bun:jsc's heapStats().protectedObjectTypeCounts.Promise (JavaScriptCore's protected GC roots) over 10 rejected direct streams: JavaScriptCore's heap (JSS84 (a), JSS86 (a): a row that reads the heap API)"
             "js/web/abort/abort.test.ts > AbortSignal.timeout() still fires after its observers go away > after its wrapper was collected while a Request still held the signal" "its first verdict is the count of collected AbortSignal wrappers by bun:jsc's heapStats().objectTypeCounts.AbortSignal (expects >= 28 of 32; the stub's 0 gives Received: 0): JavaScriptCore's heap (JSS84 (a))"
             "js/node/fs/fs.test.ts > stat > async calls do not keep a Buffer path alive after they complete"
@@ -1241,7 +1232,7 @@
   :match [#"^expect\(received\)\.toEqual\(expected\) [^\x00]*RangeError: Array bu"]}
  {:id :million :scope :check-bun :kind :budget
   :title "a test that constructs objects by the million and checks that the resident memory stays bounded, which an interpreter cannot finish within the cap"
-  :why "each row listed (:programs, which restrict :match) with its projected seconds (:seconds): its iterations times the measured time of one, measured 2026-12-13 01:32-01:36 UTC on the driver of js5-1211 at 94d59bff8 (one test file timing each loop's body, cls/bench/test/bench{,2}.test.ts, under taskset -c 0-3 and GOMAXPROCS=2); request-clone-leak.test.ts's file reaches the run's wall cap, so its rows may be absent from a record; revisited once Arbace's own native back end exists"
+  :why "each row listed (:programs, which restrict :match) with its projected seconds (:seconds): its iterations times the measured time of one, measured 2026-12-13 01:32-01:36 UTC on the driver of js5-1211 at 94d59bff8 (one test file timing each loop's body, cls/bench/test/bench{,2}.test.ts, under taskset -c 0-3 and GOMAXPROCS=2); request-clone-leak.test.ts's file reaches the run's wall cap, so its rows may be absent from a record; its rows' seconds measured again 2026-12-14 by slice STALL on main's host (js114-stall-1213 at 51e36056c, GOMAXPROCS=1, 30 outer iterations a row, scaled): the whole file passes there, 13 of 13, in 6,926 s; revisited once Arbace's own native back end exists"
   :decided "JSS86 (a) (the user, 2026-12-12: rows that construct objects by the million and check bounded resident memory are a budget class outside the denominator, each row listed with its iteration count and the measured time an iteration)"
   :programs ["js/web/request/request-clone-leak.test.ts > new Request(test #0)"
               "js/web/request/request-clone-leak.test.ts > request.clone(test #0)"
@@ -1256,31 +1247,31 @@
               "js/web/request/request-clone-leak.test.ts > new Request(test #5)"
               "js/web/request/request-clone-leak.test.ts > request.clone(test #5)"
               "js/node/url/pathToFileURL.test.ts > pathToFileURL doesn't leak memory"]
-  ;; js/web/request/request-clone-leak.test.ts > new Request(test #0): 1001000 iterations (new Request(args #0)) x 51.7 us = 52 s
-  ;; js/web/request/request-clone-leak.test.ts > request.clone(test #0): 1001000 iterations (new Request(args #0).clone()) x 86.1 us = 86 s
-  ;; js/web/request/request-clone-leak.test.ts > new Request(test #1): 1001000 iterations (new Request(args #1)) x 198.2 us = 198 s
-  ;; js/web/request/request-clone-leak.test.ts > request.clone(test #1): 1001000 iterations (new Request(args #1).clone()) x 236.6 us = 237 s
-  ;; js/web/request/request-clone-leak.test.ts > new Request(test #2): 1001000 iterations (new Request(args #2)) x 208.3 us = 209 s
-  ;; js/web/request/request-clone-leak.test.ts > request.clone(test #2): 1001000 iterations (new Request(args #2).clone()) x 247.9 us = 248 s
-  ;; js/web/request/request-clone-leak.test.ts > new Request(test #3): 1001000 iterations (new Request(args #3)) x 56.2 us = 56 s
-  ;; js/web/request/request-clone-leak.test.ts > request.clone(test #3): 1001000 iterations (new Request(args #3).clone()) x 97.5 us = 98 s
-  ;; js/web/request/request-clone-leak.test.ts > new Request(test #4): 1001000 iterations (new Request(args #4)) x 255.1 us = 255 s
-  ;; js/web/request/request-clone-leak.test.ts > request.clone(test #4): 1001000 iterations (new Request(args #4).clone()) x 290.9 us = 291 s
-  ;; js/web/request/request-clone-leak.test.ts > new Request(test #5): 1001000 iterations (new Request(args #5)) x 260.9 us = 261 s
-  ;; js/web/request/request-clone-leak.test.ts > request.clone(test #5): 1001000 iterations (new Request(args #5).clone()) x 318.6 us = 319 s
+  ;; js/web/request/request-clone-leak.test.ts > new Request(test #0): 1001000 iterations (new Request(args #0)) x 145 us = 145 s
+  ;; js/web/request/request-clone-leak.test.ts > request.clone(test #0): 1001000 iterations (new Request(args #0).clone()) x 281 us = 281 s
+  ;; js/web/request/request-clone-leak.test.ts > new Request(test #1): 1001000 iterations (new Request(args #1)) x 572 us = 573 s
+  ;; js/web/request/request-clone-leak.test.ts > request.clone(test #1): 1001000 iterations (new Request(args #1).clone()) x 689 us = 690 s
+  ;; js/web/request/request-clone-leak.test.ts > new Request(test #2): 1001000 iterations (new Request(args #2)) x 586 us = 587 s
+  ;; js/web/request/request-clone-leak.test.ts > request.clone(test #2): 1001000 iterations (new Request(args #2).clone()) x 735 us = 736 s
+  ;; js/web/request/request-clone-leak.test.ts > new Request(test #3): 1001000 iterations (new Request(args #3)) x 148 us = 148 s
+  ;; js/web/request/request-clone-leak.test.ts > request.clone(test #3): 1001000 iterations (new Request(args #3).clone()) x 280 us = 280 s
+  ;; js/web/request/request-clone-leak.test.ts > new Request(test #4): 1001000 iterations (new Request(args #4)) x 741 us = 742 s
+  ;; js/web/request/request-clone-leak.test.ts > request.clone(test #4): 1001000 iterations (new Request(args #4).clone()) x 826 us = 827 s
+  ;; js/web/request/request-clone-leak.test.ts > new Request(test #5): 1001000 iterations (new Request(args #5)) x 777 us = 778 s
+  ;; js/web/request/request-clone-leak.test.ts > request.clone(test #5): 1001000 iterations (new Request(args #5).clone()) x 874 us = 875 s
   ;; js/node/url/pathToFileURL.test.ts > pathToFileURL doesn't leak memory: 262144 iterations (pathToFileURL of a 1,021-character path) x 6138.6 us = 1609 s
-  :seconds {"js/web/request/request-clone-leak.test.ts > new Request(test #0)" 52
-            "js/web/request/request-clone-leak.test.ts > request.clone(test #0)" 86
-            "js/web/request/request-clone-leak.test.ts > new Request(test #1)" 198
-            "js/web/request/request-clone-leak.test.ts > request.clone(test #1)" 237
-            "js/web/request/request-clone-leak.test.ts > new Request(test #2)" 209
-            "js/web/request/request-clone-leak.test.ts > request.clone(test #2)" 248
-            "js/web/request/request-clone-leak.test.ts > new Request(test #3)" 56
-            "js/web/request/request-clone-leak.test.ts > request.clone(test #3)" 98
-            "js/web/request/request-clone-leak.test.ts > new Request(test #4)" 255
-            "js/web/request/request-clone-leak.test.ts > request.clone(test #4)" 291
-            "js/web/request/request-clone-leak.test.ts > new Request(test #5)" 261
-            "js/web/request/request-clone-leak.test.ts > request.clone(test #5)" 319
+  :seconds {"js/web/request/request-clone-leak.test.ts > new Request(test #0)" 145
+            "js/web/request/request-clone-leak.test.ts > request.clone(test #0)" 281
+            "js/web/request/request-clone-leak.test.ts > new Request(test #1)" 573
+            "js/web/request/request-clone-leak.test.ts > request.clone(test #1)" 690
+            "js/web/request/request-clone-leak.test.ts > new Request(test #2)" 587
+            "js/web/request/request-clone-leak.test.ts > request.clone(test #2)" 736
+            "js/web/request/request-clone-leak.test.ts > new Request(test #3)" 148
+            "js/web/request/request-clone-leak.test.ts > request.clone(test #3)" 280
+            "js/web/request/request-clone-leak.test.ts > new Request(test #4)" 742
+            "js/web/request/request-clone-leak.test.ts > request.clone(test #4)" 827
+            "js/web/request/request-clone-leak.test.ts > new Request(test #5)" 778
+            "js/web/request/request-clone-leak.test.ts > request.clone(test #5)" 875
             "js/node/url/pathToFileURL.test.ts > pathToFileURL doesn't leak memory" 1609}
   :match [#"^TimeoutError: this test timed out"
           #"Expected: 0 \| Received: 124"

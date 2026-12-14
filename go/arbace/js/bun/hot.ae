@@ -119,9 +119,9 @@
   ^{:go/pos {:if [119 2] :lbrace [119 18] :rbrace [121 2]}} (when ^{:go/apos {2 [119 14]} :go/pos {:op-pos [119 11]}} (== ^{:go/pos {:dot [119 6] :name-pos [119 7]}} (.-hot ^{:go/pos {:name-pos [119 5]}} h) nil)
     ^{:go/apos {1 [120 10]} :go/pos {:return [120 3]}} (return false))
 
-  ^{:go/apos {4 [126 9]}} (let [^{:go/pos {:name-pos [122 2] :tok-pos [122 8]}} start ^{:go/pos {:lparen [122 19] :rparen [122 20]}} (^{:go/pos {:dot [122 15] :name-pos [122 16] :x-pos [122 11]}} time/Now)
-      ^{:go/pos {:name-pos [123 2] :tok-pos [123 5]}} fn ^{:go/pos {:op-pos [123 8]}} (<! ^{:go/pos {:dot [123 11] :name-pos [123 12]}} (.-events ^{:go/pos {:name-pos [123 10]}} h))]
-    ^{:go/pos {:tok-pos [124 10]}} (set! ^{:go/pos {:dot [124 3] :name-pos [124 4]}} (.-nowMs ^{:go/pos {:name-pos [124 2]}} h) + ^{:go/pos {:op-pos [124 40]}} (/ ^{:go/pos {:lparen [124 20] :rparen [124 38]}} (conv ^{:go/pos {:name-pos [124 13]}} float64 ^{:go/pos {:lparen [124 31] :rparen [124 37]}} (^{:go/pos {:dot [124 25] :name-pos [124 26] :x-pos [124 21]}} time/Since ^{:go/pos {:name-pos [124 32]}} start)) ^{:go/pos {:lparen [124 49] :rparen [124 66]}} (conv ^{:go/pos {:name-pos [124 42]}} float64 ^{:go/pos {:dot [124 54] :name-pos [124 55] :x-pos [124 50]}} time/Millisecond)))
+  ^{:go/pos {:dot [122 3] :lparen [122 11] :name-pos [122 4] :rparen [122 12]}} (.realNow ^{:go/pos {:name-pos [122 2]}} h)
+  ^{:go/apos {4 [126 9]}} (let [^{:go/pos {:name-pos [123 2] :tok-pos [123 5]}} fn ^{:go/pos {:op-pos [123 8]}} (<! ^{:go/pos {:dot [123 11] :name-pos [123 12]}} (.-events ^{:go/pos {:name-pos [123 10]}} h))]
+    ^{:go/pos {:dot [124 3] :lparen [124 11] :name-pos [124 4] :rparen [124 12]}} (.realNow ^{:go/pos {:name-pos [124 2]}} h)
     ^{:go/pos {:dot [125 3] :lparen [125 8] :name-pos [125 4] :rparen [125 11]}} (.Task ^{:go/pos {:name-pos [125 2]}} h ^{:go/pos {:name-pos [125 9]}} fn)
     true))
 
