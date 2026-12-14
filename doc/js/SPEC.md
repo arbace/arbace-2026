@@ -5397,3 +5397,10 @@ the Timeout or Immediate, as Node's and Bun's are; it was called with this undef
 this in its callback: it threw on every tick, the loop went on as Bun's does, and its parent, setInterval.test.js, gathered the
 errors until it ran out of memory (status 2, its last four rows never run). The host picks the next timer by one pass over the live
 ones, where it sorted them at every step. The file ends in 26 s, its leak row passing. Own case bun-timer-this.
+
+**As built: a refused request's answer** (JS11.4, 2026-12-14). The server that refuses a request while its client still sends it (413
+past maxRequestBodySize, 400 for a malformed head or chunk) ends its own side of the connection first, reads and drops what still
+comes until the client closes, at most 2 s, then closes (RFC 9112 §9.6; go/arbace/js/bun/http's linger). It closed at once, so the
+connection was reset and the client could lose the answer: serve-pending-promise-abort-leak.test.ts's 413 was lost in one run of
+five. The server lets go of the connection first, so stop() does not wait for it. Own case bun-serve-refused-linger, where every
+answer was lost before; its control, the fault serve-refused-at-once.

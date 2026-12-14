@@ -953,7 +953,7 @@
             "JSS84: the test asserts null where Node documents undefined for accessSync (main's slice M)"}
   :match [#"Float32Array\(2\) \[ 0n, 0n \]"
           #"^expect\(received\)\.toMatchObject\(expected\)"
-          #"Module not found \"/bun/test/js/web/timers/setInterval-cancel-fixture\.js\""
+          #"Module not found \"/(?:work/)?bun/test/js/web/timers/setInterval-cancel-fixture\.js\""
           #"^expect\(received\)\.(toBe|toEqual)\(expected\) "
           #"^expect\(received\)\.toBeGreaterThan\(expected\) \| Expected: > 189112323 \| Received: 168182779"
           #"^expect\(received\)\.toMatchInlineSnapshot\(\) \| \{ \| \"exitCode\": 1, \| \"stderr\":"]}
