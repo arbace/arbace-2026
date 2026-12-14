@@ -160,3 +160,5 @@ pendingasserts.test.ts > (load)	pass
 pendingasserts.test.ts > an async function that rejects late satisfies toThrow	pass	
 pendingasserts.test.ts > an async function that does not throw fails its own test	fail	expect(received).toThrow(expected)\n\nExpected substring: "never thrown"\n\nReceived function did not throw\n
 pendingasserts.test.ts > the next test is not blamed	pass	
+throwpos.test.ts > (load)	pass	
+throwpos.test.ts > a throw in a TypeScript test file is placed at its closing parenthesis	pass	

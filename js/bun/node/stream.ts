@@ -882,28 +882,106 @@ for (const [name, get] of Object.entries({
   if (webStreamState(readableStream) === undefined) throw argType("readableStream", "an instance of ReadableStream", readableStream);
   if (options !== undefined && (options === null || typeof options !== "object")) throw argType("options", "of type object", options);
   const { highWaterMark, encoding, objectMode = false, signal } = options ?? {};
-  const reader = readableStream.getReader();
-  let closed = false;
+  const half = webReadHalf(readableStream, () => r);
   const r = new (Readable as any)({
     highWaterMark, encoding, objectMode, signal,
-    read() {
-      reader.read().then(({ done, value }: any) => {
-        if (done) r.push(null);
-        else r.push(value);
-      }, (e: any) => r.destroy(e));
-    },
+    read: half.read,
     destroy(err: any, cb: any) {
-      if (closed) return cb(err);
-      reader.cancel(err).then(() => cb(err), (e: any) => cb(e ?? err));
+      half.leave(err).then(() => cb(err), (e: any) => cb(e ?? err));
     },
   });
+  return r;
+};
+
+// webReadHalf, webWriteHalf: a Node stream's readable side over a ReadableStream's reader, its writable side over a WritableStream's
+// writer; GET is the Node stream, destroyed by an error of the web stream; leave(ERR) gives the web stream up (cancel, or abort
+// with ERR, else close), a promise
+function webReadHalf(stream: any, get: () => any) {
+  const reader = stream.getReader();
+  let closed = false;
   reader.closed.then(() => {
     closed = true;
   }, (e: any) => {
     closed = true;
-    r.destroy(e);
+    get().destroy(e);
   });
-  return r;
+  return {
+    read() {
+      reader.read().then(({ done, value }: any) => {
+        if (done) get().push(null);
+        else get().push(value);
+      }, (e: any) => get().destroy(e));
+    },
+    leave: (err: any): Promise<any> => (closed ? Promise.resolve() : reader.cancel(err)),
+  };
+}
+
+function webWriteHalf(stream: any, get: () => any) {
+  const writer = stream.getWriter();
+  let closed = false, closing = false;
+  writer.closed.then(() => {
+    closed = true;
+  }, (e: any) => {
+    closed = true;
+    get().destroy(e);
+  });
+  const close = () => {
+    if (closed || closing) return Promise.resolve();
+    closing = true;
+    return writer.close();
+  };
+  return {
+    write(chunk: any, _encoding: any, cb: any) {
+      writer.ready.then(() => writer.write(chunk)).then(() => cb(), (e: any) => cb(e));
+    },
+    final(cb: any) {
+      close().then(() => cb(), (e: any) => cb(e));
+    },
+    leave: (err: any): Promise<any> => (closed ? Promise.resolve() : err !== null && err !== undefined ? writer.abort(err) : close()),
+  };
+}
+
+// Readable.toWeb (webstreams.md's "stream.Readable.toWeb"): a ReadableStream over a Readable, its chunks enqueued as they are read
+// (a Buffer as a Uint8Array of its own), the Readable paused while the stream's queue is full and resumed by its pull, the
+// stream's cancel the Readable's destroy, the Readable's error the stream's
+(Readable as any).toWeb = function toWeb(readable: any, options?: any) {
+  if (typeof readable?._readableState !== "object") throw argType("streamReadable", "an instance of stream.Readable", readable);
+  const objectMode = !!readable.readableObjectMode;
+  const highWaterMark = readable.readableHighWaterMark;
+  const strategy = options?.strategy ?? (objectMode ? new (globalThis as any).CountQueuingStrategy({ highWaterMark })
+    : { highWaterMark, size: (c: any) => c?.byteLength ?? c?.length ?? 1 });
+  const ended = new Promise<void>((resolve, reject) => {
+    if (readable.destroyed || readable.readableEnded) {
+      if (readable.errored) reject(readable.errored);
+      else resolve();
+    } else eos(readable, { writable: false }, (e: any) => (e ? reject(e) : resolve()));
+  });
+  let over = false;
+  return new (globalThis as any).ReadableStream({
+    start(c: any) {
+      readable.pause();
+      readable.on("data", (chunk: any) => {
+        if (over) return;
+        c.enqueue(chunk instanceof Uint8Array && !objectMode ? new Uint8Array(chunk) : chunk);
+        if (c.desiredSize <= 0) readable.pause();
+      });
+      ended.then(() => {
+        if (!over) c.close();
+        over = true;
+      }, (e: any) => {
+        if (!over) c.error(e);
+        over = true;
+      });
+    },
+    pull() {
+      readable.resume();
+    },
+    cancel(reason: any) {
+      over = true;
+      readable.on("error", () => {});
+      readable.destroy(reason);
+    },
+  }, strategy);
 };
 
 (Readable as any).isDisturbed = function (s: any) {
@@ -912,6 +990,109 @@ for (const [name, get] of Object.entries({
   return !!(s?._readableState?.dataEmitted || s?._readableState?.endEmitted || s?.destroyed);
 };
 (Readable as any).ReadableState = ReadableState;
+
+// Writable.fromWeb, Writable.toWeb, Duplex.fromWeb and Duplex.toWeb (JS11.4 STR; webstreams.md's and stream.md's), defined once the
+// classes are: a Writable over a WritableStream's writer, each write waiting for the writer; a WritableStream over a Writable,
+// a write that fills it waiting for its "drain", close its end() to "finish", abort its destroy; a Duplex over a pair {readable,
+// writable}, and a pair over a Duplex, a side it does not have closed
+function webAdapters() {
+  const g: any = globalThis;
+  (Writable as any).fromWeb = function fromWeb(writableStream: any, options?: any) {
+    if (!(writableStream instanceof g.WritableStream)) throw argType("writableStream", "an instance of WritableStream", writableStream);
+    if (options !== undefined && (options === null || typeof options !== "object")) throw argType("options", "of type object", options);
+    const { highWaterMark, decodeStrings = true, objectMode = false, signal } = options ?? {};
+    const half = webWriteHalf(writableStream, () => w);
+    const w = new (Writable as any)({
+      highWaterMark, objectMode, decodeStrings, signal,
+      write: half.write,
+      final: half.final,
+      destroy(err: any, cb: any) {
+        half.leave(err).then(() => cb(err), (e: any) => cb(e ?? err));
+      },
+    });
+    return w;
+  };
+  (Writable as any).toWeb = function toWeb(writable: any) {
+    if (typeof writable?._writableState !== "object") throw argType("streamWritable", "an instance of stream.Writable", writable);
+    if (writable.destroyed || writable.writableEnded) {
+      const s = new g.WritableStream();
+      s.close();
+      return s;
+    }
+    const highWaterMark = writable.writableHighWaterMark;
+    const strategy = writable.writableObjectMode ? new g.CountQueuingStrategy({ highWaterMark }) : { highWaterMark };
+    let controller: any, room: any, end: any, over = false;
+    const drained = () => {
+      room = Promise.withResolvers();
+      return room.promise;
+    };
+    eos(writable, { readable: false }, (e: any) => {
+      over = true;
+      if (e) writable.on("error", () => {});
+      const err = e ?? (end === undefined ? new AbortError() : undefined);
+      if (room !== undefined && err !== undefined) room.reject(err);
+      if (end !== undefined) {
+        if (err !== undefined) end.reject(err);
+        else end.resolve();
+      } else controller.error(err);
+    });
+    writable.on("drain", () => room?.resolve());
+    return new g.WritableStream({
+      start(c: any) {
+        controller = c;
+      },
+      async write(chunk: any) {
+        if (writable.writableNeedDrain) await drained();
+        if (chunk instanceof ArrayBuffer) chunk = new Uint8Array(chunk);
+        if (!writable.write(chunk) && !over) await drained();
+      },
+      abort(reason: any) {
+        writable.destroy(reason);
+      },
+      close() {
+        if (over) return;
+        end = Promise.withResolvers();
+        writable.end();
+        return end.promise;
+      },
+    }, strategy);
+  };
+  (Duplex as any).fromWeb = function fromWeb(pair: any, options?: any) {
+    if (pair === null || typeof pair !== "object") throw argType("pair", "of type object", pair);
+    if (webStreamState(pair.readable) === undefined || !(pair.readable instanceof g.ReadableStream)) throw argType("pair.readable", "an instance of ReadableStream", pair.readable);
+    if (!(pair.writable instanceof g.WritableStream)) throw argType("pair.writable", "an instance of WritableStream", pair.writable);
+    if (options !== undefined && (options === null || typeof options !== "object")) throw argType("options", "of type object", options);
+    const { allowHalfOpen = false, objectMode = false, encoding, decodeStrings = true, highWaterMark, signal } = options ?? {};
+    const out = webWriteHalf(pair.writable, () => d), from = webReadHalf(pair.readable, () => d);
+    const d = new (Duplex as any)({
+      allowHalfOpen, highWaterMark, objectMode, encoding, decodeStrings, signal,
+      read: from.read,
+      write: out.write,
+      final: out.final,
+      destroy(err: any, cb: any) {
+        Promise.all([out.leave(err), from.leave(err)]).then(() => cb(err), (e: any) => cb(e ?? err));
+      },
+    });
+    return d;
+  };
+  (Duplex as any).toWeb = function toWeb(duplex: any, options?: any) {
+    if (typeof duplex?._writableState !== "object" || typeof duplex?._readableState !== "object") throw argType("duplex", "an instance of stream.Duplex", duplex);
+    const shut = duplex.destroyed;
+    let readable: any;
+    if (!shut && duplex.readable) readable = (Readable as any).toWeb(duplex, options);
+    else {
+      readable = new g.ReadableStream({ type: options?.type });
+      readable.cancel();
+    }
+    let writable: any;
+    if (!shut && duplex.writable) writable = (Writable as any).toWeb(duplex);
+    else {
+      writable = new g.WritableStream();
+      writable.close();
+    }
+    return { readable, writable };
+  };
+}
 
 // Writable
 
@@ -1445,6 +1626,8 @@ DP.on = function (ev: any, fn: any) {
   return RP.on.call(this, ev, fn);
 };
 DP.addListener = DP.on;
+
+webAdapters();
 
 (Duplex as any).from = function (body: any): any {
   if (body instanceof Duplex) return body;

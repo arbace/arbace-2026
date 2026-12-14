@@ -45,7 +45,6 @@
 
 (def ^:private classify @#'arbace.js.buncheck/classify)
 (def ^:private npm-deps @#'arbace.js.buncheck/npm-deps)
-(def ^:private flaky @#'arbace.js.buncheck/flaky)
 (def ^:private class-of @#'arbace.js.buncheck/class-of)
 
 ;; ---------------------------------------------------------------------------------------------------------------
@@ -139,11 +138,10 @@
         record (= mode "record")
         files (map tsv (lines (str work "/files.tsv")))
         deps (npm-deps tree)
-        flakes (flaky tree)
         short (set (lines (str work "/trace/short.txt")))
         rows-of (fn [path dir]
                   (aot-rule (vec (for [[id res reason] (bc/file-rows path dir)]
-                                   [id res (classify deps flakes path res reason)]))
+                                   [id res (classify deps res reason)]))
                             (counts-of dir) (short path)))
         counts (into {} (for [[p state] files :when (= state "run")] [p (counts-of (str work "/runs/" (file-id p)))]))
         by-file (into {} (for [[p state] files]

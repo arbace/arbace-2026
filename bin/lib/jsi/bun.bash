@@ -64,7 +64,9 @@ bun_key() {
 
 # bun_go_overlay: the -overlay option of the Bun driver's go builds (the driver, its AOT programs, a Bun program's): bin/lib/jsi
 # go-overlay's files over TamaGo's GOROOT/src (JSS93 (a), the user, 2026-12-13: crypto/tls's ClientHello offering the signature
-# algorithms node:tls's sigalgs names, a one-file patch of go1.27.1's handshake_client.go), each file applied only over the
+# algorithms node:tls's sigalgs names, a one-file patch of go1.27.1's handshake_client.go; JSS100 (a), the user, 2026-12-13:
+# crypto/x509's parser.go loading an IPv4-mapped IPv6 or malformed iPAddress SAN as BoringSSL does, and handshake_client.go's
+# SNI sent for a zoned host whose zone id is not Node's), each file applied only over the
 # GOROOT file its .base.sha256 names (else a refusal); the JSON in .tmp/jsi/bun/overlay.json. No other build takes it (never
 # overlay/go, never anything in gate_key: bin/lib/jsi is among arbace_crop_paths' libraries)
 bun_go_overlay() {

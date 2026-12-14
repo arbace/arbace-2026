@@ -67,3 +67,20 @@ csi ip "::1.2.3.0%lo" match
 csi ip "5.6.7.8" match
 csi ip "::ffff:5.6.7.8" no
 csi ip "5.6.7.8%lo" no
+mapped san IP Address:0:0:0:0:0:FFFF:102:304, IP Address:<invalid> ::ffff:1.2.3.4 undefined
+mapped "::ffff:1.2.3.4" fetch: ok csi: match
+mapped "::ffff:102:304" fetch: ok csi: match
+mapped "::ffff:1.2.3.4%lo" fetch: ok csi: match
+mapped "1.2.3.4" fetch: ERR_TLS_CERT_ALTNAME_INVALID csi: no
+mapped "::1.2.3.4" fetch: ERR_TLS_CERT_ALTNAME_INVALID csi: no
+mapped "1.2.3.4.5" fetch: ERR_TLS_CERT_ALTNAME_INVALID csi: no
+mapped "1.2.3.4%lo" fetch: ERR_TLS_CERT_ALTNAME_INVALID csi: no
+message "1.2.3.4" Hostname/IP does not match certificate's altnames: IP: 1.2.3.4 is not in the cert's list: ::ffff:1.2.3.4
+sni ["ok","ok","ok","ERR_TLS_CERT_ALTNAME_INVALID","ERR_TLS_CERT_ALTNAME_INVALID","ERR_TLS_CERT_ALTNAME_INVALID"] ["fe80::1%br_lan","fe80::1%","name.test"]
+nc-excl-all mapped EXCLUDED_VIOLATION malformed EXCLUDED_VIOLATION db8 CERT_UNTRUSTED dns ok
+nc-excl-v4 mapped EXCLUDED_VIOLATION malformed EXCLUDED_VIOLATION db8 ok dns ok
+nc-perm-db8 mapped CERT_UNTRUSTED malformed CERT_UNTRUSTED db8 ok dns ok
+nc-perm-v4 mapped CERT_UNTRUSTED malformed CERT_UNTRUSTED db8 CERT_UNTRUSTED dns ok
+nc-none mapped ok malformed ok db8 ok dns ok
+client cert nc-excl-all refused refused ok
+client cert nc-none ok ok ok

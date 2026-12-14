@@ -1,0 +1,2 @@
+a stream behind a held loop: first;second;third
+a stream that gives nothing: ECONNRESET at its idle time told

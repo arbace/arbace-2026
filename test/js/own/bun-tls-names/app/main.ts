@@ -5,6 +5,7 @@
 // checkHost as OpenSSL's X509_check_host. Both directions: the names a certificate holds are accepted, every other refused.
 import crypto from "node:crypto";
 import tls from "node:tls";
+import { once } from "node:events";
 
 const der = (tag: number, body: Buffer) => {
   const n = body.length;
@@ -115,3 +116,104 @@ await message(ips, "fe80::1%eth0");
 await message(wild, "other.test");
 await message(mint("cn.a.test", []), "other.a.test");
 for (const h of ["::1", "fe80::1%eth0", "fe80::1%a/b", "::1.2.3.0%lo", "5.6.7.8", "::ffff:5.6.7.8", "5.6.7.8%lo"]) console.log("csi ip", JSON.stringify(h), csi(ips, h));
+
+// JSS100 (a): iPAddress entries BoringSSL loads and Go's parser refused (the Bun driver's crypto/x509 overlay): an IPv4-mapped
+// IPv6 address (16 octets: ::ffff:1.2.3.4 is not 1.2.3.4) and a malformed one of 5 octets (printed <invalid>, no host's)
+const mapped = mint("x", [[IP, v6(0, 0, 0, 0, 0, 0xffff, 0x0102, 0x0304)], [IP, "1.2.3.4.5"]]);
+console.log("mapped san", mapped.x509.subjectAltName, mapped.x509.checkIP("::ffff:1.2.3.4"), mapped.x509.checkIP("1.2.3.4"));
+await rows("mapped", mapped, ["::ffff:1.2.3.4", "::ffff:102:304", "::ffff:1.2.3.4%lo", "1.2.3.4", "::1.2.3.4", "1.2.3.4.5", "1.2.3.4%lo"]);
+await message(mapped, "1.2.3.4");
+
+// SNI for what the name check takes for a name alone: never an address (a zone id of Node's characters kept with it), a
+// zoned host whose zone id is not one (or empty) is a name and is sent (JSS100 (a): the Bun driver's crypto/tls overlay)
+{
+  const names: string[] = [];
+  const server = tls.createServer({ key: ips.key, cert: ips.cert, SNICallback(n: string, done: any) { names.push(n); done(null); } }, (s: any) => {
+    s.on("error", () => {});
+    s.end("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+  });
+  server.on("tlsClientError", () => {});
+  const conns = new Set<any>();
+  server.on("connection", (c: any) => conns.add(c));
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const url = `https://127.0.0.1:${(server.address() as any).port}/`;
+  const got: string[] = [];
+  for (const serverName of ["fe80::1%eth0", "::1", "5.6.7.8", "fe80::1%br_lan", "fe80::1%", "name.test"]) {
+    got.push(await fetch(url, { tls: { ca: ips.cert, serverName }, keepalive: false }).then(r => r.text(), e => e.code));
+  }
+  console.log("sni", JSON.stringify(got), JSON.stringify(names));
+  server.close();
+  for (const c of conns) c.destroy();
+}
+
+// JS11.4 QC round 3: a CA's IP name constraints hold for the entries the overlay loads, conservatively (an IPv4-mapped
+// address read as its 16 octets under an IPv6 range and as its IPv4 address under an IPv4 range, excluded by either, permitted
+// only by a range of a reading's family; a malformed entry refused under any IP constraint); a leaf the CA may issue passes
+function issued(ca: any, leafSans: San[]) {
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const enc = ([tag, v]: San) => der(tag, tag === 0x87 ? Buffer.from(v.split(".").map(Number)) : Buffer.from(v));
+  const ext = der(0xa3, sq(sq(oid("551d11"), der(0x04, sq(...leafSans.map(enc))))));
+  const tbs = sq(der(0xa0, der(0x02, Buffer.from([2]))), der(0x02, Buffer.from([8])), sigAlg, name(ca.cn),
+    sq(der(0x17, Buffer.from("250101000000Z")), der(0x17, Buffer.from("450101000000Z"))), name("leaf"),
+    publicKey.export({ type: "spki", format: "der" }) as Buffer, ext);
+  const sig = der(0x03, Buffer.concat([Buffer.from([0]), crypto.sign("sha256", tbs, ca.key)]));
+  return { cert: pemOf(sq(tbs, sigAlg, sig)), key: privateKey.export({ type: "pkcs8", format: "pem" }) as string };
+}
+function pemOf(d: Buffer) {
+  return "-----BEGIN CERTIFICATE-----\n" + d.toString("base64").match(/.{1,64}/g)!.join("\n") + "\n-----END CERTIFICATE-----\n";
+}
+// a CA whose nameConstraints are the given iPAddress subtrees ([octets of the address and the mask] each)
+function constrainedCA(cn: string, permitted: number[][], excluded: number[][]) {
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const subtrees = (tag: number, xs: number[][]) => (xs.length ? der(tag, Buffer.concat(xs.map(x => sq(der(0x87, Buffer.from(x)))))) : Buffer.alloc(0));
+  const exts = [sq(oid("551d13"), der(0x01, Buffer.from([0xff])), der(0x04, sq(der(0x01, Buffer.from([0xff])))))];
+  if (permitted.length || excluded.length) {
+    exts.push(sq(oid("551d1e"), der(0x01, Buffer.from([0xff])), der(0x04, sq(subtrees(0xa0, permitted), subtrees(0xa1, excluded)))));
+  }
+  const tbs = sq(der(0xa0, der(0x02, Buffer.from([2]))), der(0x02, Buffer.from([5])), sigAlg, name(cn),
+    sq(der(0x17, Buffer.from("250101000000Z")), der(0x17, Buffer.from("450101000000Z"))), name(cn),
+    publicKey.export({ type: "spki", format: "der" }) as Buffer, der(0xa3, sq(...exts)));
+  const sig = der(0x03, Buffer.concat([Buffer.from([0]), crypto.sign("sha256", tbs, privateKey)]));
+  return { cn, key: privateKey, cert: pemOf(sq(tbs, sigAlg, sig)) };
+}
+async function viaCA(ca: any, leaf: any, host: string): Promise<string> {
+  await using s = Bun.serve({ port: 0, tls: { cert: leaf.cert, key: leaf.key }, fetch: () => new Response("ok") });
+  try {
+    return await (await fetch(`https://127.0.0.1:${s.port}/`, { tls: { ca: ca.cert, serverName: host }, keepalive: false })).text();
+  } catch (e: any) {
+    return e.code ?? e.message;
+  }
+}
+const zeros = (n: number) => new Array(n).fill(0);
+const any6 = [...zeros(16), ...zeros(16)], any4 = [...zeros(4), ...zeros(4)];
+const db8 = [0x20, 0x01, 0x0d, 0xb8, ...zeros(12), 0xff, 0xff, 0xff, 0xff, ...zeros(12)];
+const mappedSan: San = [IP, v6(0, 0, 0, 0, 0, 0xffff, 0x0102, 0x0304)], db8San: San = [IP, v6(0x2001, 0xdb8, 0, 0, 0, 0, 0, 1)];
+const odd: San[] = [[IP, "1.2.3.4.5"], [DNS, "ok.test"]];
+for (const [label, ca] of [
+  ["nc-excl-all", constrainedCA("nc excludes every address", [], [any6, any4])],
+  ["nc-excl-v4", constrainedCA("nc excludes IPv4", [], [any4])],
+  ["nc-perm-db8", constrainedCA("nc permits 2001:db8::/32", [db8], [])],
+  // an IPv4 range never permits a mapped address (BoringSSL's reading; Go's net.IPNet lets it)
+  ["nc-perm-v4", constrainedCA("nc permits 1.2.3.0/24", [[1, 2, 3, 0, 255, 255, 255, 0]], [])],
+  ["nc-none", constrainedCA("no constraints", [], [])],
+] as [string, any][]) {
+  console.log(label, "mapped", await viaCA(ca, issued(ca, [mappedSan]), "::ffff:1.2.3.4"),
+    "malformed", await viaCA(ca, issued(ca, odd), "ok.test"),
+    "db8", await viaCA(ca, issued(ca, [db8San]), "2001:db8::1"),
+    "dns", await viaCA(ca, issued(ca, [[DNS, "ok.test"]]), "ok.test"));
+}
+// the same constraints on a client's certificate, verified by Bun.serve's requestCert against its ca
+{
+  const serverCA = constrainedCA("server CA", [], []), serverLeaf = issued(serverCA, [[DNS, "ok.test"]]);
+  for (const [label, clientCA] of [["nc-excl-all", constrainedCA("client CA excludes every address", [], [any6, any4])], ["nc-none", constrainedCA("client CA", [], [])]] as [string, any][]) {
+    const out: string[] = [];
+    for (const sans of [[mappedSan], odd, [[DNS, "client.test"]]] as San[][]) {
+      const client = issued(clientCA, sans);
+      await using s = Bun.serve({ port: 0, tls: { cert: serverLeaf.cert, key: serverLeaf.key, ca: clientCA.cert, requestCert: true }, fetch: () => new Response("ok") });
+      out.push(await fetch(`https://127.0.0.1:${s.port}/`, { tls: { ca: serverCA.cert, serverName: "ok.test", cert: client.cert, key: client.key }, keepalive: false })
+        .then(r => r.text(), e => "refused"));
+    }
+    console.log("client cert", label, out.join(" "));
+  }
+}

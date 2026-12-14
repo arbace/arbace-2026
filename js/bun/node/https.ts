@@ -7,6 +7,7 @@
 import http from "node:http";
 import net from "node:net";
 import tls from "node:tls";
+import nn from "arbace:native/nodenet";
 
 const H: any = (http.Server as any)[Symbol.for("arbace.http.internal")];
 
@@ -82,6 +83,7 @@ export function Server(this: any, options?: any, listener?: any): any {
   options = { ...(options || {}) };
   if (!options.ALPNProtocols) options.ALPNProtocols = ["http/1.1"];
   (tls.Server as any).call(this, options);
+  this._hotRun = nn.hotRun();
   this.timeout = 0;
   this.keepAliveTimeout = 5000;
   this.headersTimeout = 60000;

@@ -1322,7 +1322,19 @@ func hostnameInSNI(name string) string {
 		host = host[1 : len(host)-1]
 	}
 	if i := strings.LastIndex(host, "%"); i > 0 {
+		// Arbace's patch (JSS100 (a), as JSS93's above): a zone id is an address's only when it is one as Node's net.isIP
+		// takes it (one or more letters, digits, "-", "." and ":"); with another, the name is not an address and is sent, as Bun sends
+		// what its name check takes for a name (fetch.tls.wildcard.test.ts: "fe80::1%br_lan")
+		zone := host[i+1:]
 		host = host[:i]
+		if zone == "" {
+			host = ""
+		}
+		for _, c := range zone {
+			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '.' || c == ':') {
+				host = "" // not an address: the name is sent
+			}
+		}
 	}
 	if net.ParseIP(host) != nil {
 		return ""

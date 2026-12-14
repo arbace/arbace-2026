@@ -3735,8 +3735,8 @@ already has `URL`, `URLSearchParams`, `fetch` over mounts with `Response` (`ok`,
   a file for its load (`FILE > (load)`: a file that does not load fails every test in it, and its reason is the load's). Bun's
   verdict is the test's `expect` calls; a `skip` or `todo` is the file's own and counts as Bun's (recorded, not a failure, outside
   the denominator as n/a, Bun's own ruling); `expectations.txt`'s `[ LINUX ]` and unconditioned lines take the file out by Bun's
-  own rule (its rows `skip`, REASON the line); a file of `flaky-tests.txt` that fails is classed `:bun-flaky` with the list's
-  reason (Bun's own, so not counted against jsi), one that passes passes.
+  own rule (its rows `skip`, REASON the line); a file of `flaky-tests.txt` is judged as any other, and `:bun-flaky` takes by name
+  a row of such a file that really varies here (JSS98 (a)).
 - `test/js/divergences-bun.edn` (goi's format): `:parked` by API (`bun:ffi`, napi, `Bun.build`, `$`, `Worker`, `HTMLRewriter`,
   `bun:internal-for-testing`, JSX... by survey §10.2 and JSS19's rulings: n/a), `:spawns` (a child other than JSS76 allows),
   `:network` (a host outside the machine, JSS75), `:container` (Docker), `:npm` (JSS77), `:bun-flaky`, `:engine-extension`
@@ -4392,7 +4392,7 @@ bun`): 537 eval files (JSS71) and 2,347 read files (every `*.test.*` under `test
 read-only at `/bun`, 4 at a time, 120 s and 4 GiB each, `GOMAXPROCS=1`, with `expectations.txt`'s lines for a Linux release build
 honoured as `scripts/runner.node.ts` reads them (none touches the selection). `arbace.js.check bun` (`arbace/js/buncheck.ae`)
 gives a row to each test, judged by its own expect calls through Arbace's bun:test, and a `(load)` row to each file; a failing
-file of `flaky-tests.txt` is `:bun-flaky`, a missing package of `test/package.json` `:npm`, skip and todo `:bun-own`, every other
+file of `flaky-tests.txt` is `:bun-flaky` (until JSS98 (a): by name alone since), a missing package of `test/package.json` `:npm`, skip and todo `:bun-own`, every other
 non-pass in a class of `divergences-bun.edn` (`:scope :check-bun`, which the samples' judge leaves out); a check holds each row to
 its result and class, its reason reported, not held; `--record` writes from a whole run alone, `--only LIST` holds the files run,
 `--judge` judges the last run again. Whole runs take 630 to 740 s wall (about 2,800 s of files) and peak at 2.97 GiB in one file.
@@ -5232,3 +5232,168 @@ F.3.7's CFB8-AES128; P-224's SPKI header; the limit at 4 KiB), controls `cryptot
 aaa0e675c → now: crypto.test.ts, crypto.key-objects.test.ts and web-crypto.test.ts 499 → 502 passing of 540, the 41 files of
 node/web/deno crypto, the console and util.inspect 1,359 → 1,362, none lost. Left: key-objects' worker.terminate() row (a
 Worker, parked) and crypto.test.ts's shake128 2^31 row (Bun.spawn's ipc, parked).
+
+**As built: JS11.4 QB1** (queue 663, 2026-12-13; js114-flakyqb1-1213 at 804baa761, the VM's slice, from js5-1211's 85b0eeab7).
+Bun.serve's files, routes object and responses without content. The serve glue takes two parts of its own files, spliced in at a
+marker line (`serveSource`): serve_file.ae and serve_route.ae. A Bun.file as a route (itself, as a Response's body or as its
+unread stream) is opened for each request through a hook on the BunFile (io.ts, `arbace.bunfile.serve`): Last-Modified is the
+file's time unless the route names one; a GET or a HEAD of a 200 is held to RFC 9110 §13.2.2's preconditions in their order
+(If-Match strongly, else If-Unmodified-Since, then If-None-Match weakly, else If-Modified-Since, dates to the second in any of
+§5.6.7's three forms), then to a single byte range (§14) with If-Range, answered 206 or 416, several ranges or a malformed one
+passed over; a file that is not there leaves the request to the next route or the fetch handler. A handler's Bun.file answers a
+Range likewise but has no Last-Modified, a slice is a 206 with its own Content-Range when the handler gave no header, and a file
+that cannot be read goes to the error handler. Files past 1 MiB are written a chunk at a time as the connection drains, and
+closed when the client goes. The routes object is checked as Bun checks it, with its messages (values, paths, parameter names, a
+Response of status 0), before a reload takes anything; `false` hands a path to the fetch handler, a method that a narrower route
+lacks goes to the next one that fits, GET answers HEAD, and a reload naming no routes object keeps the function routes alone. A
+routed request's clone has its params copied and a CookieMap of its own. The statuses 101, 103, 204, 205 and 304 send their head
+alone, a stream body cancelled: no framing field but a 205's Content-Length: 0 and a 304's decimal Content-Length as the program
+gave it; elsewhere the body's own framing replaces the handler's Content-Length and Transfer-Encoding, except on a HEAD's
+response without a body. Bun's Response alone takes status 101 (`bunSpelling`; the web shim refuses it as Fetch does), and a
+fetched Response's headers are the program's to change. Own cases bun-serve-files and bun-serve-routes, each status followed by
+another request on its connection; 13 controls. bun-serve-file.test.ts, stopped at its 120 s cap with 60 rows before, runs its
+181 in 39 s: 168 pass, the 9 that fail need bun:ffi's dlopen (parked).
+
+**As built: JS11.4, concurrent decoding** (queue 663, 2026-12-13; js114-brlock-1213 at 19f2886eb, the VM's, merged at
+c71dcd8e6). Brotli and zstd run on the translated C libraries, whose allocator and globals are one thread's; several response
+bodies decoded at once crashed the driver or cut a body short without an error (one row of the proxy files failed only under
+load). ccomp.ae holds one lock a library over each step (init, a parameter, the work, the close), never while JavaScript runs.
+The text of a body in several chunks is decoded by the host's UTF-8 decoder (`Utf8State` in 00-base.ts, on every host) in place
+of a loop in script: 64 responses of 64 KiB read at once by text() took 6.5 s, now 0.21 s. Own cases bun-decode-concurrent
+(fails on the driver before in every run at GOMAXPROCS 8 and 2) and bun-text-pieces (malformed and split sequences, the same
+text as before), with their controls.
+
+**As built: JS11.4 QB2** (queue 663, 2026-12-13; js114-flakyqb2-1213 at 85ca04c25, the VM's slice, from js5-1211's 85b0eeab7,
+merged at c9597bd62). Bun.serve's error paths. A streamed response's head waits for the body's first bytes or the loop's next
+turn, so a body that fails at once has put nothing on the wire. `error()` receives what a handler threw, a status no status line
+carries (`Response.error()`'s 0), a locked or used body and a proxied body that failed before it was read. A value that is no
+Response is said on standard error and answered 204 in production, else with a page that says so. Development mode, the default
+unless `development: false` or `NODE_ENV=production`, answers an unhandled error with Arbace's own page (serve_page.ae), all it
+embeds escaped, and `/bun:info` with the server's account, for a loopback client and a local Host alone. The idle timeout holds
+for a request in flight (http/idle.ae): a handler that hangs, a client that reads nothing and a TLS client that never speaks are
+closed, a stream that sends is not. A stream's framing is the server's (`unframed`, QB1's): a body of bytes' stream is sent as
+its bytes, a proxied body is chunked unless a short one came whole, a HEAD's stream is cancelled. A client's hang-up in its own
+upload is no error of the program's. An HTML import is taken as an object that names its file; as a route it is refused
+(parked). node:http's server has `reload()`, `Readable.toWeb` fails where its Readable does, `end()` on a reset connection is no
+error, and ports under 1024 are EACCES. The loop's own posts never wait for room in its queue, a socket reads at most four
+pieces ahead of the program, and rounds of immediates give the sockets a moment (64 rounds after an event, then once a
+millisecond). `JSON.parse` states its first-value faults in JavaScriptCore's words (jsonerr.ae). Own case bun-serve-qb2, with 13
+faults and its changed-sample and statement controls.
+
+**As built: JS11.4 QE** (queue 663, 2026-12-13; js114-flakyqe-1213 at 02384b8b5, the VM's slice, from js5-1211's 95d4a5696,
+merged at c786472a3). A child's standard streams may be open files. Bun.spawn's and spawnSync's `stdin`, `stdout` and `stderr`
+take a number, looked up in the guest's own descriptor table alone (spawn_fd.ae): the child gets that open file, with the access
+it was opened with and its position, shared from then on, and nothing else. A number the table does not hold is EBADF, never the
+host's descriptor of that number. `"inherit"` gives the child the stream itself where it is an open file, so an unref'd child's
+output outlives its parent; `bun test --dots` still relays it. A FileSink over a socket answers `flush()` and `end()` with
+promises while the socket is full, and `Bun.file(fd)` reads a socket to its end. A child's exit is told once its pipes have
+ended, or, when a grandchild holds one, once no read has come for 100 ms; what comes later is still delivered.
+`import("bun:main")` is a wrapper module that imports the entry, not the entry's own namespace; `--preload`, `-r`, `--require`
+and `--import` load modules before the entry (preload.ae), each awaited, for `bun run`, `-e`, a file and `bun test`, and one not
+found ends the run with status 1. Own cases bun-spawn-fd and bun-main-preload, nine controls. Not provided: a child's `stdout:
+Bun.file(path)`, bunfig.toml's top-level `preload` for `bun run`, `injectStdioReadError`.
+
+**As built: JS11.4, the integration's own** (queue 663, 2026-12-13, on js5-1211). bun:test queues its describe callbacks and
+runs them one at a time after the file's load, an async one awaited, so a test made after an await belongs to its group
+(asyncdescribe.test.ts; 32b28a493). A test file's run has GOMEMLIMIT 2560 MiB under its 4 GiB address space: fs.test.ts's 1,200
+recursive listings ended it at 452 of its 637 rows with the collector still waiting. `bunc_early` names each file whose run
+ended at its cap or in a crash, with the rows it reached (WORK/early.tsv): the rows past that point are in no row, only fewer;
+bun-caps.tsv holds the long files' caps, two to three times what each takes alone. The URL parser takes what a state only
+appends in runs, percent-encoding passes over what its set does not hold, percent-decoding and forgiving-base64 go to the
+engine's own decoders: a `data:` URL of 240 KB is fetched in 60 ms, not 7 s, with the same results on 13,000 seeded cases
+(own/bun-url-runs). An RSA-PSS salt past what the key holds is an OperationError, not a crash (aaff81507). A node:net connection
+both ends have finished no longer keeps the program running when nobody read it (own/bun-net-unread).
+
+**As built: JS11.4 QC** (queue 663, 2026-12-13; js114-flakyqc-1213 at 9e5cae4fe, main's slice, merged at abbcc5b59). A server's
+name as Bun matches it, for fetch, Bun.connect, WebSocket and node:tls (`serverIdentity`, tls.ae): Node's rule on each dNSName,
+the subject's common names only when there is none, an address against the iPAddress entries alone, octet for octet; a host with
+a byte outside letters, digits, "-", "_" and "." matches no name, a non-ASCII one is matched on its ASCII form. JSS100 (a)'s
+overlay over TamaGo's Go (bin/lib/jsi/go-overlay, the Bun driver's build alone, each file applied only over the GOROOT file its
+`.base.sha256` names): crypto/x509's parser.go loads an iPAddress as BoringSSL does, an IPv4-mapped one and one of another
+length too, and crypto/tls's handshake_client.go sends as the server name a host whose zone id is none as Node reads it. What
+the overlay lets in, Go's constraint check misreads (net.IPNet shortens a mapped address), so a CA that excludes every address
+could have issued ::ffff:1.2.3.4 (found at the merge of round 2): `oddIPConstraints` holds each such entry against every CA
+above it, over the chains Go's Verify built and for a server's client certificates too: excluded when either reading of a mapped
+address is, permitted by an IPv6 range alone, a malformed entry refused under any address constraint. It refuses one leaf
+BoringSSL accepts, a mapped address under a CA that excludes IPv4 ranges alone, on purpose: a socket reads that address as the
+IPv4 one the CA may not name. fetch.tls.wildcard.test.ts passes whole (235 rows). Own case bun-tls-names, its control tls-nc-off
+among them.
+
+**As built: JS11.4, bun --hot** (queue 663, 2026-12-13, 23539176a). No ruling parks it, and two rows need it. `bun --hot FILE`
+(before or after `run`; `--no-clear-screen` taken, no screen cleared; `--watch` and `bun --hot test` refused by name) runs the
+program again in its process when a source file it imported changes, node_modules' left out (hot.ae): the ES module registry and
+require.cache emptied, the builtins kept, the entry run from its changed text; globalThis, the timers and the connections stay.
+A Bun.serve at the id of a server a run before left listening (`options.id`, else its address; `id: null` never) reloads that
+one; a node:http or node:https server that listens where one did takes its listener over, the connections it holds too. A change
+waits for the entry's top-level await; the files are looked at each 10 ms, and a change is taken once two looks in a row find
+the same. The program does not end when its loop empties, nor by an error: an error stops its run's timers, and the next run
+starts without them. Bun makes two servers of one run at one id one server; here they are two. Own case bun-hot, its control
+hot-keeps-modules.
+
+**As built: JS11.4, Bun's flaky list** (JSS98 (a), 2026-12-13). The judge no longer marks a failure by its file: a row of a file
+test/flaky-tests.txt names has its own reason and that reason's class, and `:bun-flaky` takes rows by name alone, each with a
+passing and a failing run measured, held to their presence.
+
+**As built: JS11.4 STR** (queue 663, 2026-12-14, on js5-1211). Bun's web streams, from the rows of its streams.test.js, whose
+behaviour was read from Bun's sources and written anew. A *direct* stream (`type: "direct"`) has one controller for three kinds of
+reader. A plain reader calls pull() for each read, unless a promise it returned is still pending: the read then waits, and pull()
+runs again once that promise resolves if a read still waits. One of Bun's own consumers (`Bun.readableStreamTo*`, a body's
+methods, `Bun.write`, a child's stdin) calls pull() once and the stream ends with its promise; it is closed and unlocked at
+end(), though pull() goes on. close() and end() called in pull()'s synchronous part take effect when it returns: what is called
+after them finds the controller closed, and a throw wins. The source's close(reason) hook runs once, with the error after the
+stream has failed, or with nothing before it closes. A child's stdin read a direct stream through a plain reader before, so that
+an async pull() that never closed was called for ever, all in microtasks, and no timer fired again: the file's hang. It now waits
+for the pipe, and cancels the stream when the child is gone; the stream stays locked, and a TransformStream's controller behind it
+has a null desiredSize. Bun's consumers take a queue at once (`$streamTo`), so a body at hand is settled, or its fault thrown, at
+the call; `readMany()` gives the queue synchronously. An unusable stream is refused in Bun's words ("Invalid state: ..."). Under
+the allocation limit that Bun's tests set, the queues, the waiting reads and a text's pieces refuse to grow where Bun's lists do.
+A Blob's stream comes in Bun's pieces (16 KiB, then a buffer from 256 KiB to 2 MiB). `getReader()` on a `Bun.file`'s stream throws
+the open's error. An error that a native callback made has no frame of its own and takes those of the async functions that await
+the iterator or the pipe. A constructor called with a `new.target` whose prototype is no object falls back to its class's. node:stream
+has `Writable.fromWeb`, `Writable.toWeb`, `Duplex.fromWeb` and `Duplex.toWeb`. `fetch` refuses a response whose Transfer-Encoding
+names a coding Bun does not know, or any after `chunked` (`UnsupportedTransferEncoding`). streams.test.js, which had hung, runs its
+730 tests in half a minute: 708 pass; of the 22 others ten chains of 50,000 streams are correct in 6 to 10 s each (`:speed`),
+and the rest need bun:ffi, node:vm's timeout, JavaScriptCore's heap counts or /proc/self/mem. Own case bun-streams-str, with a
+fault for each rule. Found beside it, by fetch.stream.test.ts and serve-pending-promise-abort-leak.test.ts under load: a request's
+idle time is read on a clock of its server's that stands still while the program's loop gives no turn (`loopClock`, http/idle.ae:
+a turn asked each 100 ms, and at once after a late one), since a stream behind a busy loop was cut at 10 s; a compressed response
+is whole only at its framing's end, not at its decoder's; node:net calls back every write that a destroyed connection had not
+taken, before `close`; a fetched Response of no stated length is printed with the bytes that came so far; the development error
+page's renderer is a module of its own between the page's first two lines and the call (serve.test.ts). Own cases
+bun-serve-busy-loop and bun-net-write-cb.
+
+**As built: nested children** (JS11.4, 2026-12-14). Each child of Bun.spawn is the driver again, with CPU and wall caps of its own;
+the tree had none. test/js/bun-spawn/refusals, which tried `bun --hot main.ts` on itself as a refused command, started itself
+without end once `--hot` was provided: over 600 processes and 59 GiB in two minutes. A driver now knows its depth
+(`JSI_BUN_DEPTH`, the driver's own environment, never the guest's), and past eight a spawn fails with EAGAIN, as where no process
+can be made. Bun's tests go three deep. Breadth is not bounded. Own case bun-spawn-depth, its fault `spawn-depth-unbounded`.
+
+**As built: a database's descriptors** (JS11.4, 2026-12-14; its own commit, for the user to rule on). JSS99 (a) gives the guest's
+`/proc/self/fd` as node_fs's descriptor table. SQLite opens its files itself, so the table does not hold them, and sqlite.test.js's
+"db.prepare() whose binding throws leaves no statement that keeps the file open after close()" read 0 where it must read 1. The view
+now lists too the databases the program opened through bun:sqlite, and their `-wal`, `-shm` and `-journal`, while the process holds
+them: each a link to the guest's path, numbered in order from 65,536. No other file of the process is listed, and neither its
+path nor its number on the host. Without the user's word for it, the commit goes and the row is `:sandbox` again. Own case
+bun-sqlite-fds, its fault `own-fds-hidden`.
+
+**As built: SQLite's files** (JS11.4, 2026-12-14). The glue gave SQLite the host's path of the file a Database opens; the files SQL
+names went to the host as they were written. `ATTACH 'x.db'` and `VACUUM INTO 'x.db'` opened and made files in the driver's own
+working directory, an absolute path any file of the host, and `PRAGMA database_list` told the host's paths: a way out of the
+sandbox, found by the `attached.db` that sqlite.test.js left in the checkout. SQLite now sees the guest's paths alone.
+go/arbace/js/bun/sqlite/vfs.ae replaces the calls of its unix VFS that take a path (open, access, stat, lstat, readlink, unlink,
+mkdir, rmdir, getcwd) through `sqlite3_vfs.xSetSystemCall`, SQLite's own seam: each path goes through the mounts (HostFile, the
+owner's bits), outside them ENOENT, in a read-only one EROFS, journals, WAL and shared memory included. The C program and its
+runtime (arbace/clib, crt) are as they were. A thousand commits take as long as before. Own case bun-sqlite-paths.
+
+**As built: a FileHandle nobody closed** (JS11.4, 2026-12-14). A FileHandle of node:fs/promises collected without close() has its
+descriptor closed, and the program is told by an uncaught `ERR_INVALID_STATE` naming the descriptor and the path, as Node's (its
+DEP0137) and Bun's: a FinalizationRegistry in js/bun/node/fs.ts, close() taking the handle out of it. A handle the program dropped
+but that a stream, a writer, pull's iterable or a writeFile under way still uses stays open. The row of fs.test.ts that checks it
+stood in the class `:sandbox` for its use of /proc/self/fd; since JSS99 (a) gave that view, the class hid a gap of the layer. The
+class's other rows that only listed /proc/self/fd pass and are out of it. Own case bun-filehandle-dropped.
+
+**As built: a timer's this** (JS11.4, 2026-12-14). setTimeout's, setInterval's and setImmediate's callback is called on its handle,
+the Timeout or Immediate, as Node's and Bun's are; it was called with this undefined. setInterval-leak-fixture.js sets a member of
+this in its callback: it threw on every tick, the loop went on as Bun's does, and its parent, setInterval.test.js, gathered the
+errors until it ran out of memory (status 2, its last four rows never run). The host picks the next timer by one pass over the live
+ones, where it sorted them at every step. The file ends in 26 s, its leak row passing. Own case bun-timer-this.

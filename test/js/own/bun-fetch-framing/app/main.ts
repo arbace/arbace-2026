@@ -11,6 +11,7 @@
 // - a file body past 16 MiB is read as it is sent, behind the file's size (never read whole);
 // - a graceful stop spares a connection whose next request's bytes have arrived, unread.
 import net from "node:net";
+import { deflateSync } from "node:zlib";
 
 type Seen = { line: string; framing: string[]; body: string };
 const seen: Seen[] = [];
@@ -142,3 +143,42 @@ console.log("303:", r303.status, r303.redirected, await r303.text(), (await wait
   console.log("mid-request at stop:", spared ? "spared" : "closed", "| second served", (buf.match(/\r\nok/g) || []).length === 2);
 }
 origin.close();
+
+// a response's Transfer-Encoding as Bun's client reads it: chunked last, after codings it knows; anything else refuses the response
+for (const te of ["gzip, chunked", "Chunked", "chunked, gzip", "foobar"]) {
+  const server = net.createServer(sock => {
+    sock.on("error", () => {});
+    sock.once("data", () => sock.end(`HTTP/1.1 200 OK\r\nTransfer-Encoding: ${te}\r\nConnection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n`));
+  });
+  await new Promise<void>(r => server.listen(0, "127.0.0.1", () => r()));
+  const at = `http://127.0.0.1:${(server.address() as any).port}/`;
+  console.log(`Transfer-Encoding: ${te}:`, await fetch(at).then(r => r.text(), e => `${e.code} ${e.message.replace(at, "URL")}`));
+  server.close();
+}
+
+// a compressed response whose connection goes after the coding's end but before its framing's is cut, not whole; and a fetched
+// Response of no stated length is printed with the bytes that came so far
+{
+  const body = deflateSync("hello"), whole = { value: false };
+  const server = net.createServer(sock => {
+    sock.on("error", () => {});
+    sock.once("data", () => {
+      sock.write(`HTTP/1.1 200 OK\r\nContent-Encoding: deflate\r\nContent-Length: ${body.length + (whole.value ? 0 : 10)}\r\nConnection: close\r\n\r\n`);
+      sock.end(body);
+    });
+  });
+  await new Promise<void>(r => server.listen(0, "127.0.0.1", () => r()));
+  const at = `http://127.0.0.1:${(server.address() as any).port}/`;
+  const cut = await fetch(at).then(r => r.text(), e => e).catch(e => e.code);
+  whole.value = true;
+  console.log("cut after the coding's end:", cut, "| whole:", await fetch(at).then(r => r.text()));
+  server.close();
+  let go: () => void = () => {};
+  using app = Bun.serve({ port: 0, fetch: () => new Response(new ReadableStream({ async start(c) { c.enqueue("abcd"); await new Promise<void>(r => (go = r)); c.enqueue("ef"); c.close(); } })) });
+  const r = await fetch(app.url), reader = r.body!.getReader(), size = () => Bun.inspect(r, { depth: 0 }).split(" {")[0];
+  await reader.read();
+  const first = size();
+  go();
+  while (!(await reader.read()).done);
+  console.log("printed while it comes:", first, "then", size());
+}

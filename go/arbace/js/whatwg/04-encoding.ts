@@ -118,40 +118,37 @@ idlEnumerable(TextDecoder);
 setToStringTag(TextDecoder, "TextDecoder");
 
 // HTML's forgiving-base64
-const b64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const $fromBase64 = ($Uint8Array as any).fromBase64, $toBase64 = ($Uint8Array.prototype as any).toBase64;
+const $fromCharCode = $String.fromCharCode;
 
 function btoa(data: any) {
   if (arguments.length === 0) throw new $TypeError("btoa requires 1 argument (a string)");
   const s = toDOMString(data);
-  for (let i = 0; i < s.length; i++) {
-    if (s.charCodeAt(i) > 255) throw domException("Invalid character", "InvalidCharacterError");
+  if (/[^\x00-\xff]/.test(s)) throw domException("Invalid character", "InvalidCharacterError");
+  // an ASCII string's bytes are its UTF-8
+  let b = /[^\x00-\x7f]/.test(s) ? null : utf8Encode(s);
+  if (b === null) {
+    b = new $Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
   }
-  let out = "";
-  for (let i = 0; i < s.length; i += 3) {
-    const a = s.charCodeAt(i), b = s.charCodeAt(i + 1), c = s.charCodeAt(i + 2);
-    out += b64chars[a >> 2] + b64chars[((a & 3) << 4) | (i + 1 < s.length ? b >> 4 : 0)];
-    out += i + 1 < s.length ? b64chars[((b & 15) << 2) | (i + 2 < s.length ? c >> 6 : 0)] : "=";
-    out += i + 2 < s.length ? b64chars[c & 63] : "=";
-  }
-  return out;
+  return $apply($toBase64, b, []);
+}
+
+// forgivingBase64(S): HTML's forgiving-base64 decode of S, its bytes; null when it fails
+function forgivingBase64(s: string): Uint8Array | null {
+  s = s.replace(/[\t\n\f\r ]/g, "");
+  if (s.length % 4 === 0) s = s.replace(/==?$/, "");
+  if (s.length % 4 === 1 || /[^A-Za-z0-9+/]/.test(s)) return null;
+  // loose: the last group may be short, its spare bits dropped
+  return $apply($fromBase64, $Uint8Array, [s, { lastChunkHandling: "loose" }]);
 }
 
 function atob(data: any) {
   if (arguments.length === 0) throw new $TypeError("atob requires 1 argument (a string)");
-  let s = toDOMString(data).replace(/[\t\n\f\r ]/g, "");
-  if (s.length % 4 === 0) s = s.replace(/==?$/, "");
-  if (s.length % 4 === 1 || /[^A-Za-z0-9+/]/.test(s)) {
-    throw domException("The string contains invalid characters.", "InvalidCharacterError");
-  }
-  let out = "", buf = 0, bits = 0;
-  for (let i = 0; i < s.length; i++) {
-    buf = (buf << 6) | b64chars.indexOf(s[i]);
-    bits += 6;
-    if (bits >= 8) {
-      bits -= 8;
-      out += $String.fromCharCode((buf >> bits) & 255);
-    }
-  }
+  const b = forgivingBase64(toDOMString(data));
+  if (b === null) throw domException("The string contains invalid characters.", "InvalidCharacterError");
+  let out = "";
+  for (let i = 0; i < b.length; i += 4096) out += $apply($fromCharCode, $String, b.subarray(i, i + 4096));
   return out;
 }
 

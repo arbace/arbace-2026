@@ -314,7 +314,7 @@ function onEvent(sock: any, kind: string, a: any, b: any): void {
       touch(sock);
       const pend = sock._pendingData;
       sock._pendingData = null;
-      if (pend) for (const p of pend) p();
+      if (pend) for (const p of pend) p.go();
       if (sock._writableState.ending && !sock._writableState.finished && sock._finalPending) {
         const f = sock._finalPending;
         sock._finalPending = null;
@@ -334,6 +334,8 @@ function onEvent(sock: any, kind: string, a: any, b: any): void {
     }
     case "end":
       sock.push(null);
+      // as Node's onStreamRead does: a socket nobody reads, with nothing buffered, ends at once (and closes)
+      sock.read(0);
       break;
     case "error":
       sock.connecting = false;
@@ -368,7 +370,7 @@ SP._read = function (this: any) {
 
 SP._write = function (this: any, chunk: any, encoding: any, cb: any) {
   if (this.connecting || !this[kId]) {
-    (this._pendingData ??= []).push(() => this._write(chunk, encoding, cb));
+    (this._pendingData ??= []).push({ go: () => this._write(chunk, encoding, cb), cb });
     return;
   }
   const bytes = typeof chunk === "string" ? Buffer.from(chunk, encoding) : chunk;
@@ -401,9 +403,16 @@ SP._destroy = function (this: any, err: any, cb: any) {
   if (id) nn.destroy(id, !!this._reset);
   const srv = this._server;
   if (srv) srv._dropConnection(this);
+  const writes = this[kWrites], waiting = this._pendingData;
+  this[kWrites] = [];
+  this._pendingData = null;
   cb(err);
   const hadError = !!err || this._hadError;
   nextTick(() => {
+    // the writes the connection had not taken: each one's callback is called before 'close', as Node's are when the handle's
+    // close cancels them; a write that waited for a connection that never came is told so
+    for (const w of writes) if (w) w(null);
+    if (waiting) for (const w of waiting) w.cb(err ?? nodeError(Error, "ERR_SOCKET_CLOSED_BEFORE_CONNECTION", "Socket closed before the connection was established"));
     this.emit("close", hadError);
     if (srv) srv._maybeClosed();
   });
@@ -575,6 +584,28 @@ const VP: any = Server.prototype;
 Object.defineProperty(VP, "listening", { get(this: any) { return this._ids.length > 0; }, configurable: true });
 Object.defineProperty(VP, "connections", { get(this: any) { return this._conns.size; }, configurable: true });
 
+// Under bun --hot (doc/js/SPEC.md §17.2, hot.go) a node:http or node:https server that listens where one of a run before it still
+// does takes its listeners over, connections from then on its own (Bun's hot map; a plain node:net server is not in it).
+const hotServers = new Map<string, any>();
+function takeOver(server: any, at: string): boolean {
+  if (!server._hotRun) return false;
+  const was = hotServers.get(at);
+  hotServers.set(at, server);
+  if (was === undefined || was === server || was._hotRun >= server._hotRun || !was._ids.length) return false;
+  server._ids = was._ids;
+  server._addr = was._addr;
+  was._ids = [];
+  was._heir = server;
+  for (const id of server._ids) nn.refServer(id, !server._unref);
+  nextTick(() => server._emitListening());
+  return true;
+}
+// acceptOn: a listener's connections go to the server that holds it now
+const acceptOn = (server: any) => (id: number) => {
+  while (server._heir) server = server._heir;
+  server._accept(id);
+};
+
 VP.listen = function (this: any, ...args: any[]) {
   let cb: any;
   if (args.length && typeof args[args.length - 1] === "function") cb = args.pop();
@@ -602,9 +633,10 @@ VP.listen = function (this: any, ...args: any[]) {
   // ENOENT outside them; address() the path, as Node's
   if (path !== undefined) {
     const p = String(path);
+    if (takeOver(this, "unix:" + p)) return this;
     let r: any;
     try {
-      r = nn.listen("", 0, (id: number) => this._accept(id), p);
+      r = nn.listen("", 0, acceptOn(this), p);
     } catch (e: any) {
       nextTick(() => this.emit("error", e));
       return this;
@@ -626,7 +658,8 @@ VP.listen = function (this: any, ...args: any[]) {
     nextTick(() => this.emit("error", errAccess(bindHost)));
     return this;
   }
-  const onConn = (id: number) => this._accept(id);
+  if (takeOver(this, h + ":" + p)) return this;
+  const onConn = acceptOn(this);
   let r: any;
   try {
     r = nn.listen(bindHost, p, onConn);

@@ -12,3 +12,9 @@ file body: Content-Length: 20000000000
 locked reader: TypeError ERR_INVALID_STATE Invalid state: ReadableStream is locked
 direct write parked: true writes bounded: true
 mid-request at stop: spared | second served true
+Transfer-Encoding: gzip, chunked: hello
+Transfer-Encoding: Chunked: hello
+Transfer-Encoding: chunked, gzip: UnsupportedTransferEncoding UnsupportedTransferEncoding fetching "URL". For more information, pass `verbose: true` in the second argument to fetch()
+Transfer-Encoding: foobar: UnsupportedTransferEncoding UnsupportedTransferEncoding fetching "URL". For more information, pass `verbose: true` in the second argument to fetch()
+cut after the coding's end: ECONNRESET | whole: hello
+printed while it comes: Response (4 bytes) then Response (6 bytes)
