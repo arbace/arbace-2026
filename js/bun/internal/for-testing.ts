@@ -301,7 +301,39 @@ export function setSQLiteColumnNameTransform(statement: any, fn: any): void {
 
 export { highlightJavaScript, highlightJavaScriptRedacted };
 
+// The hooks with no counterpart here (Bun's bundler, shell, installer, CSS, HTTP/2 and HTTP/3 clients, its module cache, its timer
+// heap, Windows's errors): a test file that imports one loads, and what uses it refuses by name, so the file's other tests run
+// (JS11.4). Its value stands for a function and for an object of functions alike: a member read off it refuses in its turn.
+function parked(name: string): any {
+  const refuse = (): never => {
+    const e: any = new Error("Arbace's Bun layer does not provide bun:internal-for-testing's " + name + " (parked: Bun's own internals)");
+    e.code = "ERR_BUILTIN_NOT_PROVIDED";
+    throw e;
+  };
+  return new Proxy(function () {}, {
+    get: (t: any, k) => (typeof k === "symbol" || k === "then" || k in t ? t[k] : parked(name + "." + k)),
+    apply: refuse,
+    construct: refuse,
+  });
+}
+const parkedHooks = Object.fromEntries(`
+  Dequeue SQL addBlockedSPKIForTesting arrayBufferViewHasBuffer bindgen bundlerWorkerLiveCount byteStreamInternals
+  bytecodeOrderNames canonicalizeIP clearBlockedSPKIsForTesting createStatsForIno cssInternals dgramInternals
+  dnsCacheSeed dnsGetaddrinfoError dnsIsAllLoopbackOfOneFamily dnsIsLocalhostName duplexTLSInternals emitMemoryPressure
+  escapePowershell exposedInternals fetchH2Internals fetchH3Internals frameworkRouterInternals getCounters
+  getDevServerDeinitCount getEventLoopStats getWebStreamState hostedGitInfo iniInternals install_test_helpers
+  internalModuleBytecode internalModulesLoadedFromBytecode internalSourceMap isArchitectureMatch
+  isMemoryPressureWatcherInstalled isModuleResolveFilenameSlowPathEnabled isOperatingSystemMatch
+  isolatedModuleCacheSourceType linearFifoOrderedRemoveProbe memfd_create memoryPressurePsiFilter
+  memoryPressurePsiTrigger memoryPressureWatcherHasOsBackend namedPipeInternals napiThreadsafeFunctionLiveCount
+  nativeFrameForTesting noOpForTesting npm_manifest_test_helpers patchInternals proxyInternals readTarball
+  semverIntersects setMaxMarkdownBlockBytesForTesting setSocketOptions shellInternals sigactionLayout
+  sourceHasLineStarts spawnThreadsForTesting sslCtxLiveCount structuredCloneAdvanced timerInternals
+  translateNtStatusToE translateUVErrorToE upgrade_test_helpers
+`.trim().split(/\s+/).map(name => [name, parked(name)]));
+
 export default {
+  ...parkedHooks,
   isASANEnabled,
   crash_handler,
   jscInternals,
