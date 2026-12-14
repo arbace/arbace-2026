@@ -11,6 +11,7 @@ import sub from "arbace:native/subprocess";
 import un from "arbace:native/util";
 import sq from "arbace:native/sqlite";
 import web from "arbace:native/web";
+import { exposedInternals } from "arbace:layer/internal/exposed";
 
 function notProvided(name: string): any {
   const f = function (..._args: any[]): never {
@@ -320,7 +321,7 @@ const parkedHooks = Object.fromEntries(`
   Dequeue SQL addBlockedSPKIForTesting arrayBufferViewHasBuffer bindgen bundlerWorkerLiveCount byteStreamInternals
   bytecodeOrderNames canonicalizeIP clearBlockedSPKIsForTesting createStatsForIno cssInternals dgramInternals
   dnsCacheSeed dnsGetaddrinfoError dnsIsAllLoopbackOfOneFamily dnsIsLocalhostName duplexTLSInternals emitMemoryPressure
-  escapePowershell exposedInternals fetchH2Internals fetchH3Internals frameworkRouterInternals getCounters
+  escapePowershell fetchH2Internals fetchH3Internals frameworkRouterInternals getCounters
   getDevServerDeinitCount getEventLoopStats getWebStreamState hostedGitInfo iniInternals install_test_helpers
   internalModuleBytecode internalModulesLoadedFromBytecode internalSourceMap isArchitectureMatch
   isMemoryPressureWatcherInstalled isModuleResolveFilenameSlowPathEnabled isOperatingSystemMatch
@@ -334,6 +335,7 @@ const parkedHooks = Object.fromEntries(`
 
 export default {
   ...parkedHooks,
+  exposedInternals,
   isASANEnabled,
   crash_handler,
   jscInternals,
