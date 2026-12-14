@@ -535,10 +535,16 @@
                               ;; java-false-passes-test (queue 485) copies bin/build-go (its print cache's lock)
                               "bin/build-go"
                               ;; java-timeouts-test: the committed data it checks, and the test itself
-                              "test/java/timeouts-test.bash" "test/java/check-interp.edn" "test/java/divergences.edn"
+                              "test/java/timeouts-test.bash" "test/java/check-interp.edn" "test/java/divergences.edn" "test/java/speed-measured.tsv"
                               ;; java-corpora-test (GT8): the judgment's files it copies
                               "test/java/corpora-test.bash" "test/java/check.ae" "test/java/ref-jdk26.edn" "test/java/corpora.edn"
-                              "test/java/controls.edn" "test/java/levels-known.edn" "test/java/verdicts.edn"
+                              "test/java/controls.edn" "test/java/levels-known.edn" "test/java/verdicts.edn" "test/java/sources.edn"
+                              ;; gate-reads-test's 11 undeclared reads of 2026-12-14 (not seen since 2026-11-18, the step's last pass):
+                              ;; heavy-lock-test and javac-platform-test (bin/javac-vendor's functions and the known file), the seed's
+                              ;; tests (Go's pin), cpp-runtime-key-test (the host's record, clang's and gcc's pins)
+                              "bin/heavy-lock" "bin/javac-vendor" "test/javac-platform/ctsym.bash" "test/javac-platform/gensrc.bash"
+                              "test/javac-platform/own.bash" "jdk/javac/platform-own-known.edn" "seed/goroot.sha256"
+                              "test/cpp/host/host.edn" "tools/gcc/gcc-apks.sha256" "tools/llvm/llvm-apks.sha256"
                               ;; rotation-controls-test (queue 193): the families' controls and the rotated steps' records;
                               ;; cover-test: bin/cover, the hook's files (built into its toy), the reducer (bin/cover subset) and
                               ;; test/cover/classes.ae (bin/cover classes)
@@ -1478,7 +1484,7 @@
    :inputs [:lib-tools :tools :java-run "bin/lib/limit.bash" "test/java/timeouts.txt" "test/java/check-interp.edn"
             "bin/repr-java" "bin/javac-vendor" "bin/lib/host.bash"]
    :parts [{:part jdk-run :mem-gib 16} {:part jdk-other :mem-gib 4} {:part langtools-run :mem-gib 3} {:part hotspot-compiler :mem-gib 7} {:part hotspot-runtime :mem-gib 5} {:part jls :mem-gib 3}]
-   :rotate {:only "--list {list}" :universe "test/java/ref-jdk26.edn" :subset "test/java/corpora.edn" :subset-key :subset-interp :always ["t03208" "t06443" "t04488"]
+   :rotate {:only "--list {list}" :universe "test/java/ref-jdk26.edn" :subset "test/java/corpora.edn" :subset-key :subset-interp :always ["t03208" "t06443" "t04488" "t04608"]
             :id-re "^ \\{:id \"(t[0-9]+)\" :test \"[^\"]*\" :corpus :([a-z-]+) :category :[a-z-]+ :jdk :pass " :failed-re "^   regression: (t[0-9]+) .*$"}
    :summary ["^java-check:" 2]}
   {:name java-classes :mem-gib 4 :phase :full :chain java :needs [javac-tool] :outputs true
@@ -1669,7 +1675,7 @@
    :hosts [:prog :stage0 :go] :never-loads [arbace.j2g.access arbace.j2g.checks arbace.j2g.code arbace.j2g.decls arbace.j2g.dyn arbace.j2g.dyncf arbace.j2g.edge arbace.j2g.embed arbace.j2g.fromfn arbace.j2g.jrt arbace.j2g.jvm arbace.j2g.main arbace.j2g.model arbace.j2g.names arbace.j2g.out arbace.j2g.reach arbace.j2g.split arbace.j2g.start arbace.j2g.vh arbace.j2g.world] :pins ["seed/goroot.sha256" "seed/goroot-test.sha256"] :inputs [:lib-tools :tools :goi :repr-go "bin/lib/limit.bash"]
    :parts [{:part linux-amd64}]
    :rotate {:only "--list {list}" :universe "test/goi/check-linux-amd64.edn" :id-re "^\\s*\\[\"([^\"]+)\"" :subset "test/goi/subsets.edn"
-            :always ["helloworld.go" "append1.go" "typeparam/dedup.go"] :failed-re "^   failing: (.+)$"}
+            :always ["helloworld.go" "append1.go" "typeparam/dedup.go" "prove.go" "live2.go" "fixedbugs/issue52697.go" "escape_unique.go"] :failed-re "^   failing: (.+)$"}
    :summary ["^goi check( --aot)?:|regression|no reference|^goi divergences: (linux|essential)" 3]}
   ;; under the audit (GATE_AUDITED) Go's asynchronous preemption off: its SIGURGs, a thread's signal stop as another
   ;; thread of the process exits, made strace 7.2 take a group stop and abort (ptrace(PTRACE_LISTEN): I/O error), three
@@ -3355,7 +3361,7 @@
   ;; t2's stated ones). Seconds, under 1 GB (its header); its class files made from committed sources when absent (javac on Arbace,
   ;; jdk26u's verifier bytes). In no cell: the cells count the 900 by the same record (jvmi-check's bytecode corpus, jvm-checks'
   ;; :recorded). Its inputs hold the record (:jvm's test/jvm/) and test/bytecode/'s files
-  {:name bytecode-check :mem-gib 1.5 :phase :full :chain jvm-full :needs [javac-tool]
+  {:name bytecode-check :mem-gib 1.5 :phase :full :chain jvm-full :start-after javac-tool :needs [javac-tool]
    :cmd "env REPR_JAVA_EXE=\"$GATE_JAVAC\" bin/bytecode-check \"$GATE_EXE\""
    :hosts [:prog :stage0 :javac-prog :jdk26u] :never-loads [arbace.j2g] :pins ["test/jvm/bytecode-classes.sha256"]
    :inputs [:lib-tools :tools :jvm]
