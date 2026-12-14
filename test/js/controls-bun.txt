@@ -486,7 +486,7 @@ _check/blob-js114s-self own/bun-blob-js114s self
 _control/c1-closed-handle-libuv-text own/bun-c1 layer-replace node/fs.ts new%20Error("Bad%20file%20descriptor") new%20Error("EBADF:%20bad%20file%20descriptor,%20"%20+%20sys)
 _control/c1-dns-no-localhost own/bun-c1 layer-replace node/dns.ts h%20===%20"localhost" h%20===%20"nolocalhost"
 _control/c1-class-tag-dropped own/bun-c1 layer-replace internal/inspect.ts if%20(ctag%20!==%20""%20&&%20cctor%20!==%20ctag) if%20(false)
-_control/c1-stream-whole-read own/bun-c1 layer-replace node/stream.ts if%20(state.length%20&&%20!state.decoder)%20return if%20(false)%20return
+_control/c1-stream-whole-read own/bun-c1 layer-replace node/stream.ts if%20(state.length%20&&%20(!state.decoder%20||%20state.flowing))%20return if%20(false)%20return
 _control/c1-argon2-no-limit own/bun-c1 layer-replace node/crypto.ts const%20failed%20=%20memory%20*%201024%20>%20limit%20||%20tagLength%20>%20limit; const%20failed%20=%20false;
 _control/c1-io-error-sync-stack own/bun-c1 layer-replace bun/io.ts (Error%20as%20any).captureStackTrace(e); void%20e;
 _control/c1-iskeyobject-false own/bun-c1 layer-replace node/util.ts typeof%20K%20===%20"function"%20&&%20v%20instanceof%20K false
@@ -887,7 +887,7 @@ _control/qb2-info-production own/bun-serve-qb2 replace app/main.ts using%20dev%2
 _control/qb2-error-unhandled own/bun-serve-qb2 replace app/main.ts error(e)%20{%20seen.push(msg(e));%20return error_(e)%20{%20seen.push(msg(e));%20return
 _control/qb2-node-reload own/bun-serve-qb2 layer-replace node/http.ts this._fetchHandler%20=%20options.fetch; void%200;
 _control/qb2-node-destroyed own/bun-serve-qb2 layer-replace node/http.ts !conn.upgraded%20&&%20!socket.destroyed)%20{ !conn.upgraded)%20{
-_control/qb2-toweb-error own/bun-serve-qb2 layer-replace node/stream.ts if%20(!over)%20c.error(e); if%20(!over)%20c.close();
+_control/qb2-toweb-error own/bun-serve-qb2 layer-replace node/stream.ts c.error(webError(e)); c.close();
 _control/qb2-net-end own/bun-serve-qb2 layer-replace node/net.ts sock.read(0); void%200;
 # The sample as it is against its statement with one line changed, each must fail: the JSON error's words, the answer to a value that
 # is no Response in production, an error handler's own network error, an object chunk's text, the HTML import, a TLS client of a server
