@@ -1372,6 +1372,9 @@ function inspectURLSearchParams(p: any, depth: any, breakLength: number): string
 
 $defineProperty(URL.prototype, kInspect, {
   value: function (this: any, depth: any, opts: any) {
+    // a receiver that is not a URL (its prototype, another object, none) gets itself back (Bun's inspect.test.js, "native
+    // inspect.custom functions return undefined when called without a receiver")
+    if (!isObject(this) || !urlSlot.has(this)) return this;
     const u = urlOf(this);
     if (typeof depth === "number" && depth < 0) return this;
     const bl = opts && typeof opts.breakLength === "number" ? opts.breakLength : 80;
@@ -1395,6 +1398,7 @@ $defineProperty(URL.prototype, kInspect, {
 
 $defineProperty(URLSearchParams.prototype, kInspect, {
   value: function (this: any, depth: any, opts: any) {
+    if (!isObject(this) || !paramsSlot.has(this)) return this;
     return inspectURLSearchParams(paramsOf(this), depth, opts && typeof opts.breakLength === "number" ? opts.breakLength : 80);
   },
   writable: true, configurable: true, enumerable: false,

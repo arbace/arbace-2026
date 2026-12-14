@@ -240,6 +240,15 @@ class CryptoKey {
 }
 idlEnumerable(CryptoKey);
 setToStringTag(CryptoKey, "CryptoKey");
+// Node's inspection of a key (the Bun host's alone, JS11.4 INSPECT)
+if (host.bun) {
+  $defineProperty(CryptoKey.prototype, $Symbol.for("nodejs.util.inspect.custom"), {
+    value: function (this: any, depth: any, options: any, inspect: any) {
+      return inspectData(this, "CryptoKey", depth, options, inspect, () => ({ type: this.type, extractable: this.extractable, algorithm: this.algorithm, usages: this.usages }));
+    },
+    writable: true, configurable: true,
+  });
+}
 
 function algorithmObject(a: any): any {
   const o: any = { name: a.name };

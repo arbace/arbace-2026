@@ -1070,3 +1070,13 @@ _check/js114-nodeutil-self own/bun-js114-nodeutil self
 _control/blob-type-as-stated own/bun-blob-types fault blob-type-as-stated
 _control/response-text-type-listed own/bun-blob-types fault response-text-type-listed
 _check/blob-types-self own/bun-blob-types self
+# JS11.4 INSPECT: Bun.inspect's options (own/bun-inspect-options: a depth read as the default), import.meta.main and Bun.main
+# (bun-import-meta-main: the entry's alone), node:module's resolution (bun-module-resolve: Module._resolveFilename's replacement
+# never asked, a required file's query dropped); each must fail.
+_control/inspect-depth-ignored own/bun-inspect-options fault inspect-depth-ignored
+_control/import-meta-main-fixed own/bun-import-meta-main fault import-meta-main-fixed
+_control/resolve-override-ignored own/bun-module-resolve fault resolve-override-ignored
+_control/require-query-dropped own/bun-module-resolve fault require-query-dropped
+_check/inspect-options-self own/bun-inspect-options self
+_check/import-meta-main-self own/bun-import-meta-main self
+_check/module-resolve-self own/bun-module-resolve self

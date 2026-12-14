@@ -3450,6 +3450,13 @@ if (host.bun) {
   for (const [C, n] of [[ByteLengthQueuingStrategy, "ByteLengthQueuingStrategy"], [CountQueuingStrategy, "CountQueuingStrategy"]] as any[]) {
     define(C, n, (o) => ({ highWaterMark: o.highWaterMark }));
   }
+  // the two readable controllers show no member, as Node's do
+  for (const [C, n, kind] of [[ReadableStreamDefaultController, "ReadableStreamDefaultController", "default"], [ReadableByteStreamController, "ReadableByteStreamController", "byte"]] as any[]) {
+    define(C, n, (o) => {
+      const c = controllerSlot.get(o);
+      return c && c.kind === kind ? {} : undefined;
+    });
+  }
 }
 // Bun's consumers on ReadableStream itself (the Bun host's alone, JS10.16; Bun's docs/runtime/streams.mdx): text, json,
 // bytes, arrayBuffer and blob read the stream to its end; a stream already locked or disturbed is a rejection,

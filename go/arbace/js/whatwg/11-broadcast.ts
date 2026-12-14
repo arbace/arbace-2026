@@ -44,6 +44,74 @@ class MessageEvent extends Event {
 idlEnumerable(MessageEvent);
 setToStringTag(MessageEvent, "MessageEvent");
 
+// the WebSocket's CloseEvent and HTML's ErrorEvent (the Bun host's alone, JS11.4 INSPECT)
+class CloseEvent extends Event {
+  #wasClean: boolean;
+  #code: number;
+  #reason: string;
+  constructor(type: any, init: any = undefined) {
+    if (arguments.length === 0) throw new $TypeError("Failed to construct 'CloseEvent': 1 argument required, but only 0 present.");
+    super(type, init);
+    const i = init || {};
+    this.#wasClean = !!i.wasClean;
+    this.#code = i.code === undefined ? 0 : Number(i.code) & 0xffff;
+    this.#reason = i.reason === undefined ? "" : toUSVString(i.reason);
+  }
+  get wasClean() {
+    if (!(#code in this)) illegal("CloseEvent");
+    return this.#wasClean;
+  }
+  get code() {
+    if (!(#code in this)) illegal("CloseEvent");
+    return this.#code;
+  }
+  get reason() {
+    if (!(#code in this)) illegal("CloseEvent");
+    return this.#reason;
+  }
+}
+class ErrorEvent extends Event {
+  #message: string;
+  #filename: string;
+  #lineno: number;
+  #colno: number;
+  #error: any;
+  constructor(type: any, init: any = undefined) {
+    if (arguments.length === 0) throw new $TypeError("Failed to construct 'ErrorEvent': 1 argument required, but only 0 present.");
+    super(type, init);
+    const i = init || {};
+    this.#message = i.message === undefined ? "" : toDOMString(i.message);
+    this.#filename = i.filename === undefined ? "" : toUSVString(i.filename);
+    this.#lineno = i.lineno === undefined ? 0 : Number(i.lineno) >>> 0;
+    this.#colno = i.colno === undefined ? 0 : Number(i.colno) >>> 0;
+    this.#error = i.error === undefined ? null : i.error;
+  }
+  get message() {
+    if (!(#message in this)) illegal("ErrorEvent");
+    return this.#message;
+  }
+  get filename() {
+    if (!(#message in this)) illegal("ErrorEvent");
+    return this.#filename;
+  }
+  get lineno() {
+    if (!(#message in this)) illegal("ErrorEvent");
+    return this.#lineno;
+  }
+  get colno() {
+    if (!(#message in this)) illegal("ErrorEvent");
+    return this.#colno;
+  }
+  get error() {
+    if (!(#message in this)) illegal("ErrorEvent");
+    return this.#error;
+  }
+}
+for (const [C, n] of [[CloseEvent, "CloseEvent"], [ErrorEvent, "ErrorEvent"]] as [any, string][]) {
+  idlEnumerable(C);
+  setToStringTag(C, n);
+}
+
 // the channels of the process in creation order: {obj, name, closed}
 const channels: any[] = [];
 const channelSlot = new WeakMap<object, any>();
@@ -229,6 +297,10 @@ idlEnumerable(MessageChannel);
 setToStringTag(MessageChannel, "MessageChannel");
 
 exported("MessageEvent", MessageEvent);
+if (host.bun) {
+  exported("CloseEvent", CloseEvent);
+  exported("ErrorEvent", ErrorEvent);
+}
 exported("BroadcastChannel", BroadcastChannel);
 exported("MessagePort", MessagePort);
 exported("MessageChannel", MessageChannel);

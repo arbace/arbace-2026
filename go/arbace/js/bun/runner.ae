@@ -875,7 +875,7 @@
                     ^{:go/pos {:return [875 5]}} (return))
 
                   ^{:go/pos {:if [877 4] :lbrace [877 35] :rbrace [880 4]}} (when ^{:go/pos {:dot [877 8] :lparen [877 14] :name-pos [877 9] :rparen [877 33]}} (.isCJS ^{:go/pos {:name-pos [877 7]}} l ^{:go/pos {:name-pos [877 15]}} p ^{:go/pos {:name-pos [877 18]}} src ^{:go/apos {2 [877 29]} :go/pos {:op-pos [877 26]}} (== ^{:go/pos {:name-pos [877 23]}} ld "ts"))
-                    ^{:go/pos {:dot [878 6] :lparen [878 17] :name-pos [878 7] :rparen [878 40]}} (.requireCJS ^{:go/pos {:name-pos [878 5]}} l ^{:go/pos {:name-pos [878 18]}} ag ^{:go/pos {:name-pos [878 22]}} p ^{:go/pos {:name-pos [878 25]}} src ^{:go/apos {2 [878 36]} :go/pos {:op-pos [878 33]}} (== ^{:go/pos {:name-pos [878 30]}} ld "ts"))
+                    ^{:go/apos {4 [878 25]} :go/pos {:dot [878 6] :lparen [878 17] :name-pos [878 7] :rparen [878 44]}} (.requireCJS ^{:go/pos {:name-pos [878 5]}} l ^{:go/pos {:name-pos [878 18]}} ag ^{:go/pos {:name-pos [878 22]}} p "" ^{:go/pos {:name-pos [878 29]}} src ^{:go/apos {2 [878 40]} :go/pos {:op-pos [878 37]}} (== ^{:go/pos {:name-pos [878 34]}} ld "ts"))
                     ^{:go/pos {:return [879 5]}} (return))))
 
 

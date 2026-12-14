@@ -50,7 +50,6 @@ Bar {
 }
 Tagged {
   v: 1,
-  [Symbol(Symbol.toStringTag)]: "Tagged",
 }
 custom text
 {
@@ -82,8 +81,8 @@ Set(2) {
   "a",
   1,
 }
-WeakMap { <items unknown> }
-WeakSet { <items unknown> }
+WeakMap {}
+WeakSet {}
 Uint8Array(3) [ 1, 2, 3 ]
 Float64Array(0) []
 ArrayBuffer(2) [ 0, 0 ]
@@ -94,17 +93,8 @@ Invalid Date
 [Number: 3]
 [Boolean: false]
 [BigInt: 5n]
-Promise { 1 }
-Promise { <rejected> 4 | const holes = [1, , , 4];
-5 | holes.extra = "x";
-6 | const tagged = { [Symbol.toStringTag]: "Tagged", v: 1 };
-7 | const custom = { [Bun.inspect.custom]: () => "custom text" };
-8 | const getters = { get g() { return 1; }, set s(v) {}, get gs() { return 1; }, set gs(v) {} };
-9 | const rejected = Promise.reject(new Error("r"));
-                                        ^
-error: r
-      at /app/main.js:9:37
- }
+Promise { <resolved> }
+Promise { <rejected> }
 Promise { <pending> }
 17 |   tagged, custom, getters, circular,
 18 |   function named() {}, () => {}, async function af() {}, function* gf() {}, async function* agf() {}, Foo, Bar, class {},

@@ -89,40 +89,42 @@ class Event {
     eventState.set(this, {
       type: toDOMString(type), target: null, currentTarget: null, phase: 0, stop: false, stopNow: false, canceled: false,
       inPassive: false, bubbles: !!i.bubbles, cancelable: !!i.cancelable, composed: !!i.composed, initialized: true,
-      dispatching: false, timeStamp: typeof performance !== "undefined" ? performance.now() : Date.now(),
+      dispatching: false, timeStamp: host.bun ? 0 : typeof performance !== "undefined" ? performance.now() : Date.now(),
     });
     $defineProperty(this, "isTrusted", isTrustedDesc);
   }
+  // the members in the order Bun.inspect lists them (Bun's inspect.test.js, "CustomEvent"), the attributes first; Bun's timeStamp
+  // is 0
   get type() { return eventOf(this).type; }
   get target() { return eventOf(this).target; }
-  get srcElement() { return eventOf(this).target; }
   get currentTarget() { return eventOf(this).currentTarget; }
-  composedPath() {
-    const s = eventOf(this);
-    return s.currentTarget ? [s.currentTarget] : [];
-  }
   get eventPhase() { return eventOf(this).phase; }
-  stopPropagation() { eventOf(this).stop = true; }
   get cancelBubble() { return eventOf(this).stop; }
   set cancelBubble(v) { if (v) eventOf(this).stop = true; }
-  stopImmediatePropagation() {
-    const s = eventOf(this);
-    s.stop = s.stopNow = true;
-  }
   get bubbles() { return eventOf(this).bubbles; }
   get cancelable() { return eventOf(this).cancelable; }
+  get defaultPrevented() { return eventOf(this).canceled; }
+  get composed() { return eventOf(this).composed; }
+  get timeStamp() { return eventOf(this).timeStamp; }
+  get srcElement() { return eventOf(this).target; }
   get returnValue() { return !eventOf(this).canceled; }
   set returnValue(v) {
     const s = eventOf(this);
     if (!v && s.cancelable && !s.inPassive) s.canceled = true;
   }
+  composedPath() {
+    const s = eventOf(this);
+    return s.currentTarget ? [s.currentTarget] : [];
+  }
+  stopPropagation() { eventOf(this).stop = true; }
+  stopImmediatePropagation() {
+    const s = eventOf(this);
+    s.stop = s.stopNow = true;
+  }
   preventDefault() {
     const s = eventOf(this);
     if (s.cancelable && !s.inPassive) s.canceled = true;
   }
-  get defaultPrevented() { return eventOf(this).canceled; }
-  get composed() { return eventOf(this).composed; }
-  get timeStamp() { return eventOf(this).timeStamp; }
   initEvent(type: any, bubbles = false, cancelable = false) {
     const s = eventOf(this);
     if (s.dispatching) return;

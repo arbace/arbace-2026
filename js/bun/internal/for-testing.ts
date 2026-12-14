@@ -128,6 +128,11 @@ export function lowercaseHeaderNameSIMD(name: any): string {
   return String(name).replace(/[A-Z]+/g, (m: string) => m.toLowerCase());
 }
 
+// isModuleResolveFilenameSlowPathEnabled(): whether a function of the program's stands in place of Module._resolveFilename
+export function isModuleResolveFilenameSlowPathEnabled(): boolean {
+  return un.resolveFilenameReplaced();
+}
+
 // setSyntheticAllocationLimitForTesting(n): the limit in bytes past which an allocation fails as at the real limits, one value
 // held in two places and set in both: the global object's (a symbol key, not enumerable), which the layer's own allocating
 // functions read (Bun.wrapAnsi's rows and output, errors' checkAllocation, the URL layer's IDNA buffer), and the WHATWG
@@ -333,7 +338,7 @@ const parkedHooks = Object.fromEntries(`
   escapePowershell fetchH2Internals fetchH3Internals frameworkRouterInternals getCounters
   getDevServerDeinitCount getEventLoopStats getWebStreamState hostedGitInfo iniInternals install_test_helpers
   internalModuleBytecode internalModulesLoadedFromBytecode internalSourceMap isArchitectureMatch
-  isMemoryPressureWatcherInstalled isModuleResolveFilenameSlowPathEnabled isOperatingSystemMatch
+  isMemoryPressureWatcherInstalled isOperatingSystemMatch
   isolatedModuleCacheSourceType linearFifoOrderedRemoveProbe memfd_create memoryPressurePsiFilter
   memoryPressurePsiTrigger memoryPressureWatcherHasOsBackend namedPipeInternals napiThreadsafeFunctionLiveCount
   nativeFrameForTesting noOpForTesting npm_manifest_test_helpers patchInternals proxyInternals readTarball
@@ -358,6 +363,7 @@ export default {
   decodeURIComponentSIMD,
   lowercaseHeaderNameSIMD,
   setSyntheticAllocationLimitForTesting,
+  isModuleResolveFilenameSlowPathEnabled,
   stringsInternals,
   socketFaultInjection,
   fileSinkInternals,

@@ -817,6 +817,20 @@ method("slice", function (this: any, begin?: any, end?: any, type?: any) {
   return makeFile({ ...r, start: r.start + s, end: e === Infinity ? Infinity : r.start + Math.max(s, e), type: typeof type === "string" ? (blobType(type) ?? "") : r.type });
 });
 Object.defineProperty(BunFileProto, Symbol.toStringTag, { value: "Blob", configurable: true });
+// JS11.4 INSPECT: whether the BunFile has a size to print in an inspected Response or Request: not a file that is not there, nor
+// a directory
+Object.defineProperty(BunFileProto, Symbol.for("arbace.bunfile.sized"), {
+  value: function (this: any) {
+    const r = recs.get(this);
+    if (!r || r.kind !== "path") return true;
+    try {
+      return !fs.statSync(r.path).isDirectory();
+    } catch {
+      return false;
+    }
+  },
+  configurable: true,
+});
 // JS10.15: fetch's check of a BunFile body (the serve glue's bunFileCheck): the ENOENT a missing file's open gives, else null,
 // so that fetch rejects before the request and the network, as Bun's does
 Object.defineProperty(BunFileProto, Symbol.for("arbace.bunfile.check"), {

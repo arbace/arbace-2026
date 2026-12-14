@@ -5,7 +5,7 @@ if (host.bun) {
   $defineProperty(URLSearchParams.prototype, $Symbol.for("nodejs.util.inspect.custom"), {
     value: function (this: any, depth: any, options: any, inspect: any) {
       const p = isObject(this) ? paramsSlot.get(this) : undefined;
-      if (!p) throw new $TypeError("Value of \"this\" must be of type URLSearchParams");
+      if (!p) return this;
       if (typeof inspect !== "function") return this;
       if (typeof depth === "number" && depth < 0) return options && options.stylize ? options.stylize("[Object]", "special") : "[Object]";
       const inner: any = { ...options };
@@ -40,13 +40,26 @@ if (host.bun) {
     const name = b.name;
     return typeof name === "number" ? "(fd: " + name + ")" : "(" + JSON.stringify(String(name)) + ")";
   };
-  const typeBlock = (type: string, ind: string): string => (type === "" ? "" : " {\n" + ind + "  type: " + JSON.stringify(type) + "\n" + ind + "}");
   const blobText = (b: any, ind: string): string => {
     const ref = fileRefOf(b);
     const type = String(b.type);
     if (ref !== undefined) return "FileRef " + ref + " {\n" + ind + "  type: " + JSON.stringify(type) + "\n" + ind + "}";
-    return (blobSlot.get(b).name !== undefined ? "File" : "Blob") + " (" + sizeText(blobSlot.get(b).bytes.length) + ")" + typeBlock(type, ind);
+    // a File's name, type (when it has one) and lastModified; a Blob's name when one was set on it (inspect.test.js, "console.log
+    // on a Blob shows name", "empty Blob and File inspect as zero-byte")
+    const file = blobSlot.get(b).name !== undefined;
+    const lines: string[] = [];
+    if (typeof b.name === "string") lines.push("name: " + JSON.stringify(b.name));
+    if (type !== "") lines.push("type: " + JSON.stringify(type));
+    if (file) lines.push("lastModified: " + b.lastModified);
+    return (file ? "File" : "Blob") + " (" + sizeText(blobSlot.get(b).bytes.length) + ")" +
+      (lines.length === 0 ? "" : " {\n" + ind + "  " + lines.join(",\n" + ind + "  ") + "\n" + ind + "}");
   };
+  // Bun's File takes a new name (a string; another value is ignored)
+  const fileName = Object.getOwnPropertyDescriptor(File.prototype, "name")!;
+  $defineProperty(File.prototype, "name", {
+    get: fileName.get, set(this: any, v: any) { if (typeof v === "string" && blobOf(this).name !== undefined) blobSlot.get(this).name = v; },
+    enumerable: true, configurable: true,
+  });
   const custom = $Symbol.for("nodejs.util.inspect.custom");
   $defineProperty(Blob.prototype, custom, {
     value: function (this: any, depth: any, options: any, inspect: any) {
@@ -58,9 +71,9 @@ if (host.bun) {
   const bodySize = (b: any): number | undefined => {
     if (b === null) return undefined;
     if (b.src !== undefined) {
-      // a file that is not there has no size to print (Bun prints "Response {")
-      const chk = b.src[$Symbol.for("arbace.bunfile.check")];
-      if (typeof chk === "function" && Reflect.apply(chk, b.src, []) !== null) return null as any;
+      // a file that is not there, and a directory, has no size to print (Bun prints "Response {")
+      const sized = b.src[$Symbol.for("arbace.bunfile.sized")];
+      if (typeof sized === "function" && !Reflect.apply(sized, b.src, [])) return null as any;
       return Number(b.src.size);
     }
     if (b.stream === null) return b.bytes.length;
@@ -155,6 +168,8 @@ if (host.bun) {
   }
   exported("Worker", Worker);
 }
+// whether an object is an interface's prototype, for the host's inspection: its attributes print their values
+if (host.bun) exported("$isInterfacePrototype", (p: any) => interfacePrototypes.has(p));
 {
   const skip = new Set(host.skip);
   for (const name of Object.keys(exportsObject)) {

@@ -278,7 +278,10 @@ function setToStringTag(c: any, name: string) {
 }
 
 // Web IDL's interface members are enumerable: the classes' accessors and methods made so
+// the interfaces' prototypes, whose attributes the Bun host's inspection reads ($isInterfacePrototype, 99-install.ts)
+const interfacePrototypes = new WeakSet<object>();
 function idlEnumerable(c: any) {
+  interfacePrototypes.add(c.prototype);
   for (const k of Reflect.ownKeys(c.prototype)) {
     if (k === "constructor" || typeof k === "symbol") {
       continue;
