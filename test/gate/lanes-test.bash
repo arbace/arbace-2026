@@ -6,7 +6,8 @@
 #     never at once, the declared sum never over the budget, a dead entry pruned
 #  3. the runner: bin/lib/gate-run.bash's step under GATE_LANES admits through bin/gate-lane, ARBACE_HEAVY_HELD=1 inside
 #  4. the declarations: gate.lanes mem-check on a made-up table and records (a peak over the margin fails, a step without
-#     :mem-gib fails, a parted step's whole run held to its parts' largest, a declaration far above only listed), then on
+#     :mem-gib fails, a parted step's whole run held to its parts' largest, a declaration far above only listed; the peaks
+#     measured before a step's command changed, test/gate/mem-since.edn, passed over and only those), then on
 #     test/gate/steps.edn and the committed clean records (test/gate/clean-*.edn): every step declares one and holds them
 #  5. the planner: a step of 16 GiB or more without :heavy refused
 #  6. the view: a made-up plan simulated (the lanes, the wall), and bin/gate's options (--concurrent with --only refused)
@@ -165,6 +166,34 @@ sed 's/{:name a :mem-gib 4 /{:name a /' "$m/steps.edn" > "$m/steps2.edn"
 GATE_STEPS=$m/steps2.edn GATE_ALL_PARTS=1 lanes mem-check "$m" - > "$t/mc4.txt" 2>&1; st=$?
 if [ $st = 1 ] && grep -q 'NO :mem-gib  a' "$t/mc4.txt" && ! grep -q 'NO :mem-gib  pre1' "$t/mc4.txt"; then ok "mem-check: a step without :mem-gib fails (a :pre step need not)"
 else no "mem-check without a declaration: status $st: $(cat "$t/mc4.txt")"; fi
+# the peaks measured before a step's command changed (test/gate/mem-since.edn): passed over by date, the later ones judged
+mkdir -p "$m/store2/a"
+printf '{:step "a" :key "o1" :commit "c" :date "2026-11-04T10:00:00Z" :maxrss-kib 9437184}\n' > "$m/store2/a/o1.edn"   # 9 GiB of 4, before
+printf '{:step "a" :key "n1" :commit "c" :date "2026-11-06T10:00:00Z" :maxrss-kib 2097152}\n' > "$m/store2/a/n1.edn"   # 2 GiB, after
+ms() { GATE_MEM_SINCE=$m/since.edn mc "$@"; }
+echo '{"a" {:since "2026-11-05T00:00:00Z" :commit "abcdef0" :peak 2 :why "changed"}}' > "$m/since.edn"
+mc "$m/store2" > "$t/ms0.txt" 2>&1; s0=$?; ms "$m/store2" > "$t/ms1.txt" 2>&1; st=$?
+if [ $s0 = 1 ] && grep -q 'UNDER  a: declared 4 GiB, recorded 9.0 GiB' "$t/ms0.txt" && [ $st = 0 ] && grep -q '1 peaks passed over.*: a$' "$t/ms1.txt" && grep -q ' 1 recorded peaks ' "$t/ms1.txt"; then
+  ok "mem-since: a peak before its step's change passed over (without the entry it fails)"
+else no "mem-since: status $s0 and $st: $(cat "$t/ms0.txt" "$t/ms1.txt")"; fi
+printf '{:step "a" :key "n2" :commit "c" :date "2026-11-06T11:00:00Z" :maxrss-kib 6291456}\n' > "$m/store2/a/n2.edn"   # 6 GiB, after
+ms "$m/store2" > "$t/ms2.txt" 2>&1; st=$?; rm "$m/store2/a/n2.edn"
+if [ $st = 1 ] && grep -q 'UNDER  a: declared 4 GiB, recorded 6.0 GiB' "$t/ms2.txt" && ! grep -q '9.0 GiB' "$t/ms2.txt"; then ok "mem-since: a peak over the margin after the change fails"
+else no "mem-since, a later peak: status $st: $(cat "$t/ms2.txt")"; fi
+echo '{:tag "t" :steps [{:step "a" :maxrss-kib 9437184}]}' > "$m/rec-undated.edn"; ms - "$m/rec-undated.edn" > "$t/ms3.txt" 2>&1; st=$?
+if [ $st = 1 ] && grep -q 'recorded 9.0 GiB (rec-undated.edn)' "$t/ms3.txt"; then ok "mem-since: a peak with no date is judged"; else no "mem-since, undated: status $st: $(cat "$t/ms3.txt")"; fi
+refused() {  # refused ENTRY TEXT: the entry fails the check with TEXT
+  echo "$1" > "$m/since.edn"; ms "$m/store" > "$t/ms4.txt" 2>&1
+  [ $? = 1 ] && grep -q "SINCE  $2" "$t/ms4.txt" || echo "$1: $(cat "$t/ms4.txt")"
+}
+unrefused=$(refused '{"gone" {:since "2026-11-05T00:00:00Z" :commit "abcdef0" :peak 2 :why "changed"}}' 'gone: no such step or part'
+      refused '{"a" {:since "2026-11-05" :commit "abcdef0" :peak 2 :why "changed"}}' 'a: its :since'
+      refused '{"a" {:since "2026-11-05T00:00:00Z" :peak 2 :why "changed"}}' 'a: its :commit'
+      refused '{"a" {:since "2026-11-05T00:00:00Z" :commit "abcdef0" :why "changed"}}' 'a: no :peak'
+      refused '{"a" {:since "2026-11-05T00:00:00Z" :commit "abcdef0" :peak 2}}' 'a: no :why'
+      refused '{"a" {:since "2026-11-05T00:00:00Z" :commit "abcdef0" :peak 5.5 :why "changed"}}' 'a: declared 4 GiB, measured 5.5 GiB')
+if [ -z "$unrefused" ]; then ok "mem-since: an entry for no step, without its date, commit, measured peak or reason, or whose measured peak is over the margin fails"
+else no "mem-since, refused entries: $unrefused"; fi
 # the table itself against the committed clean records: every declaration true
 (cd "$here" && GATE_ALL_PARTS=1 arbace_tool -p "$here/test" -m gate.lanes mem-check "$here" - "$here"/test/gate/clean-*.edn) > "$t/mc-real.txt" 2>&1; st=$?
 if [ $st = 0 ]; then ok "test/gate/steps.edn: $(head -1 "$t/mc-real.txt" | cut -c12-)"

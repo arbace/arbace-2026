@@ -8,8 +8,12 @@
       margin: peak > :mem-gib x 1.1 + 0.5 GiB fails. A peak: the larger of :maxrss-kib and :tree-peak-kib of a pass in
       STORE (STORE/NAME/KEY.edn; - none) or of a step of a clean record (test/gate/clean-TAG.edn's :steps); a record's
       step that is a parted step's whole run (an older table's) is held to its parts' largest declaration; a name the
-      table does not know is passed over. A declaration far above its peaks (over twice the largest and 2 GiB) is
-      listed, not failed. Exit 1 on a problem.
+      table does not know is passed over. A peak measured before the step's command changed says nothing of the step as it
+      is: ROOT/test/gate/mem-since.edn (GATE_MEM_SINCE; none for another table, GATE_STEPS, unless it names one) gives,
+      per step or part, {:since DATE :commit SHA :peak GIB :why TEXT}: a peak dated before DATE is passed over (counted in
+      the output), every later one judged, and :peak, what the changed command was measured at, must itself hold the
+      declaration; an entry that is not whole or names no step or part fails. A declaration far above its peaks (over twice
+      the largest and 2 GiB) is listed, not failed. Exit 1 on a problem.
   -main view LOGS STORE BUDGET BIG RECORD...
       the plan of LOGS/plan.tsv in the lanes: each step's lane (1: :mem-gib at least BIG; 2: the rest) and a schedule
       simulated by bin/gate-lane's rule (decide, below) with the gate's order of work (the pre steps and the builds one
@@ -89,6 +93,23 @@
 (defn- table [root]
   (:steps (read-file (or (System/getenv "GATE_STEPS") (str root "/test/gate/steps.edn")))))
 
+(def since-file "test/gate/mem-since.edn")
+
+(defn- read-since [root]
+  (let [f (or (System/getenv "GATE_MEM_SINCE") (when-not (System/getenv "GATE_STEPS") (str root "/" since-file)))]
+    (if (and f (or (System/getenv "GATE_MEM_SINCE") (.isFile (File. ^String f)))) (read-file f) {})))
+
+(defn- since-problem
+  "why a mem-since entry is refused (DECLARED its step's or part's GiB), or nil"
+  [declared {:keys [since commit peak why]}]
+  (cond
+    (not (number? declared)) "no such step or part"
+    (not (and (string? since) (re-matches #"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ" since))) (str "its :since " (pr-str since) " is no date YYYY-MM-DDTHH:MM:SSZ")
+    (not (and (string? commit) (re-matches #"[0-9a-f]{7,40}" commit))) (str "its :commit " (pr-str commit) " is no commit")
+    (or (not (string? why)) (str/blank? why)) "no :why"
+    (not (number? peak)) "no :peak, the changed command's measured GiB"
+    (> peak (+ (* declared 1.1) 0.5)) (format "declared %s GiB, measured %s GiB (%s)" declared peak commit)))
+
 (defn mem-check [root store records]
   (let [raw (table root)
         steps (plan/expand-parts raw)
@@ -103,11 +124,17 @@
         declared (fn [nm] (if-let [s (decl nm)] (:mem-gib s) (when-let [p (parted nm)] (max p (get own nm 0)))))
         from-store (when (and store (not= store "-"))
                      (for [nm (concat (keys decl) (keys parted)) p (costs/passes store nm)]
-                       {:name nm :kib (peak-of p) :src (str "the store's pass of " (:date p))}))
+                       {:name nm :kib (peak-of p) :date (:date p) :src (str "the store's pass of " (:date p))}))
         from-records (for [f records :let [r (try (read-file f) (catch Throwable _ nil))] :when (map? r)
                            e (:steps r) :when (map? e)]
-                       {:name (:step e) :kib (peak-of e) :src (.getName (File. ^String f))})
-        samples (filter #(number? (declared (:name %))) (concat from-store from-records))
+                       {:name (:step e) :kib (peak-of e) :date (:date r) :src (.getName (File. ^String f))})
+        ;; (a peak with no date is judged)
+        since (read-since root)
+        old? (fn [{:keys [name date]}] (when-let [d (:since (get since (str name)))] (and (string? date) (string? d) (neg? (compare date d)))))
+        known (filter #(number? (declared (:name %))) (concat from-store from-records))
+        samples (remove old? known)
+        superseded (filter old? known)
+        bad-since (for [[nm e] (sort-by key since) :let [p (since-problem (declared nm) e)] :when p] (str nm ": " p))
         under (for [{:keys [name kib src]} samples :let [d (declared name) g (gib kib)]
                     :when (> g (+ (* d 1.1) 0.5))]
                 (format "%s: declared %s GiB, recorded %.1f GiB (%s)" name d g src))
@@ -117,10 +144,14 @@
     (println (format "mem-check: %d steps and parts, %d recorded peaks (%d of the store's passes, %d of %d clean records); margin 10%% and 0.5 GiB"
                      (count steps) (count samples) (count (filter #(str/starts-with? (:src %) "the store") samples))
                      (count (remove #(str/starts-with? (:src %) "the store") samples)) (count records)))
+    (when (seq superseded)
+      (println (str "   " (count superseded) " peaks passed over, measured before the step's command changed (" since-file "): "
+                    (str/join ", " (sort (distinct (map :name superseded)))))))
     (doseq [m missing] (println (str "   NO :mem-gib  " m)))
+    (doseq [b bad-since] (println (str "   SINCE  " b)))
     (doseq [u (distinct under)] (println (str "   UNDER  " u)))
     (doseq [o over] (println (str "   (far above its peaks: " o ")")))
-    (if (or (seq missing) (seq under))
+    (if (or (seq missing) (seq under) (seq bad-since))
       (do (println "mem-check: FAILED") (System/exit 1))
       (println "mem-check: every declaration holds its recorded peaks"))))
 
