@@ -5361,3 +5361,9 @@ is whole only at its framing's end, not at its decoder's; node:net calls back ev
 taken, before `close`; a fetched Response of no stated length is printed with the bytes that came so far; the development error
 page's renderer is a module of its own between the page's first two lines and the call (serve.test.ts). Own cases
 bun-serve-busy-loop and bun-net-write-cb.
+
+**As built: nested children** (JS11.4, 2026-12-14). Each child of Bun.spawn is the driver again, with CPU and wall caps of its own;
+the tree had none. test/js/bun-spawn/refusals, which tried `bun --hot main.ts` on itself as a refused command, started itself
+without end once `--hot` was provided: over 600 processes and 59 GiB in two minutes. A driver now knows its depth
+(`JSI_BUN_DEPTH`, the driver's own environment, never the guest's), and past eight a spawn fails with EAGAIN, as where no process
+can be made. Bun's tests go three deep. Breadth is not bounded. Own case bun-spawn-depth, its fault `spawn-depth-unbounded`.

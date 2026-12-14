@@ -946,3 +946,7 @@ _check/busy-loop-self own/bun-serve-busy-loop self
 # must fail.
 _control/net-write-cb-lost own/bun-net-write-cb statement want.out destroyed%20here:%2064/64 destroyed%20here:%203/64
 _check/net-write-cb-self own/bun-net-write-cb self
+# JS11.4 (own/bun-spawn-depth: children start children eight deep, then EAGAIN): the bound taken away (the fault
+# spawn-depth-unbounded), the sample goes on to the twelve where it stops by itself: must fail.
+_control/spawn-depth-unbounded own/bun-spawn-depth fault spawn-depth-unbounded
+_check/spawn-depth-self own/bun-spawn-depth self
