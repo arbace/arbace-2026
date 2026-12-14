@@ -1416,6 +1416,12 @@ Further files of MLIR's crop, each from the same pin and under the same license,
   License, Copyright (c) 2011 Google, Inc. (the MIT License's text below, "Node.js", under each one's own copyright line). Its other
   hashes are written from their published definitions: wyhash (Wang Yi, public domain), rapidhash (Nicolas De Carli), xxHash (Yann
   Collet), MurmurHash (Austin Appleby, public domain).
+- Unicode data: the width ranges of `js/bun/bun/ansi.ts` (`wideRanges`, `ambiguousRanges`), made by `tools/js/eaw-tables.py`
+  (Arbace's own) from the Unicode Character Database 16.0.0's `EastAsianWidth.txt` as CPython 3.14.10's `unicodedata` holds it
+  (https://www.unicode.org/Public/16.0.0/ucd/EastAsianWidth.txt), 17.0.0's `emoji-data.txt` as jdk26u at `baf63fb` holds it
+  (`src/java.base/share/data/unicodedata/emoji/emoji-data.txt`, SHA-256
+  `2cb2bb9455cda83e8481541ecf5b6dfda66a3bb89efa3fa7c5297eccf607b72b`) and UAX #11's Tangut ranges: Unicode License V3 (text below,
+  "The Unicode Character Database 16.0.0 (repr/scheme's Unicode data)").
 - libuv: the error table of `js/bun/node/util.ts` (`uvErrors`: names, Linux numbers and messages) is `UV_ERRNO_MAP` of libuv's
   `include/uv.h` (https://github.com/libuv/libuv), written from memory and compared with the copy Bun carries as
   `src/jsc/bindings/libuv/uv.h` at the pinned bun corpus's `a7733435cf40` (the same names and messages): MIT License, Copyright

@@ -247,6 +247,10 @@ export function Socket(this: any, options?: any): any {
     highWaterMark: options.highWaterMark,
     readableHighWaterMark: options.readableHighWaterMark,
     writableHighWaterMark: options.writableHighWaterMark,
+    // a socket made not readable or not writable (Node's net.Socket takes them as the Duplex does; an agent that replays a proxy's
+    // answer into a detached `new net.Socket({ writable: false })` relies on it)
+    ...(options.readable === false ? { readable: false } : null),
+    ...(options.writable === false ? { writable: false } : null),
   });
   this.allowHalfOpen = halfOpen;
   this[kId] = 0;
