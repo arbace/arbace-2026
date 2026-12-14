@@ -104,6 +104,7 @@
 ["own/bun-serve-framing" :pass ""]
 ["own/bun-serve-lasts" :pass ""]
 ["own/bun-serve-qb2" :pass ""]
+["own/bun-serve-refused-linger" :pass ""]
 ["own/bun-serve-routes" :pass ""]
 ["own/bun-serve-upload" :pass ""]
 ["own/bun-sigpipe" :pass ""]
