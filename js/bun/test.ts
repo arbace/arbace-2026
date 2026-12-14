@@ -298,6 +298,35 @@ function equals(a, b, strict = false, testers = customTesters, aStack = [], bSta
 
 // bufferAndBytes: a Buffer and a Uint8Array, whose prototypes alone differ (in Bun both are JSUint8Array, and toStrictEqual
 // takes them as one type: zstd.test.ts's Buffer against a Uint8Array); any other two typed arrays still differ by type
+// bytesEqual: whether two ArrayBuffers, SharedArrayBuffers, DataViews or typed arrays of one kind hold the same bytes, compared by
+// the host (host.bytesEqual) over the ranges the intrinsic getters give (taken when bun:test loads: a test that redefines
+// byteOffset on a prototype does not move them); undefined when the host cannot (a detached buffer), for the element loop
+const getterOf = (o, k) => Object.getOwnPropertyDescriptor(o, k).get;
+const taOffset = getterOf(Object.getPrototypeOf(Uint8Array.prototype), "byteOffset");
+const taBytes = getterOf(Object.getPrototypeOf(Uint8Array.prototype), "byteLength");
+const dvOffset = getterOf(DataView.prototype, "byteOffset");
+const dvBytes = getterOf(DataView.prototype, "byteLength");
+const abBytes = getterOf(ArrayBuffer.prototype, "byteLength");
+const sabBytes = typeof SharedArrayBuffer === "function" ? getterOf(SharedArrayBuffer.prototype, "byteLength") : null;
+const isFloatTag = tag => tag === "Float16Array" || tag === "Float32Array" || tag === "Float64Array";
+function byteRange(v, tag) {
+  if (tag === "ArrayBuffer") return [v, 0, abBytes.call(v)];
+  if (tag === "SharedArrayBuffer") return [v, 0, sabBytes.call(v)];
+  if (tag === "DataView") return [v, dvOffset.call(v), dvBytes.call(v)];
+  return [v, taOffset.call(v), taBytes.call(v)];
+}
+function bytesEqual(a, b, tag) {
+  let x, y;
+  try {
+    x = byteRange(a, tag);
+    y = byteRange(b, tag);
+  } catch {
+    return undefined;
+  }
+  if (x[2] !== y[2]) return false;
+  return host.bytesEqual(x[0], x[1], x[2], y[0], y[1], y[2]);
+}
+
 function bufferAndBytes(a, b) {
   const B = globalThis.Buffer;
   if (typeof B !== "function" || !(a instanceof Uint8Array) || !(b instanceof Uint8Array)) return false;
@@ -334,8 +363,12 @@ function equalsObjects(a, b, tag, strict, testers, aStack, bStack) {
   }
   if (isTyped(a)) {
     if (a.length !== b.length) return false;
-    // toEqual compares floats by ==, where a NaN equals none; toStrictEqual by their bytes
-    const float = !strict && tag.startsWith("Float");
+    // toEqual compares floats by ==, where a NaN equals none (but two views of the same memory are equal); toStrictEqual and the
+    // other arrays by their bytes, at once in the host (+0 and -0 or two NaN payloads apart)
+    const float = !strict && isFloatTag(tag);
+    if (float && a.buffer === b.buffer && a.byteOffset === b.byteOffset) return true;
+    const same = float ? undefined : bytesEqual(a, b, tag);
+    if (same !== undefined) return same;
     for (let i = 0; i < a.length; i++) if (float ? a[i] !== b[i] : !Object.is(a[i], b[i])) return false;
     return true;
   }
@@ -347,6 +380,8 @@ function equalsObjects(a, b, tag, strict, testers, aStack, bStack) {
   }
   if (tag === "ArrayBuffer" || tag === "SharedArrayBuffer" || tag === "DataView") {
     if (a.detached || b.detached) return false;
+    const same = bytesEqual(a, b, tag);
+    if (same !== undefined) return same;
     const x = tag === "DataView" ? new Uint8Array(a.buffer, a.byteOffset, a.byteLength) : new Uint8Array(a);
     const y = tag === "DataView" ? new Uint8Array(b.buffer, b.byteOffset, b.byteLength) : new Uint8Array(b);
     if (x.length !== y.length) return false;

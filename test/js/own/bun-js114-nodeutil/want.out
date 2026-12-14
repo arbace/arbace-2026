@@ -15,4 +15,4 @@ isError revoked: TypeError undefined: Proxy has already been revoked. No more op
 defaultOptions: { a: [Object] } TypeError ERR_INVALID_ARG_TYPE: The "options" argument must be of type object. Received an instance of Array | TypeError ERR_INVALID_ARG_TYPE: The "inspectOptions" argument must be of type object. Received null | 1
 errors: true ["ENOENT","no such file or directory"] ["EAI_NONAME","unknown node or service"] EOF Unknown system error -4034  Received -0
 validateObject: TypeError ERR_INVALID_ARG_TYPE: The "foo" argument must be of type object. Received an instance of Array | TypeError ERR_INVALID_ARG_TYPE: The "foo" argument must be of type object. Received null | TypeError ERR_INVALID_ARG_TYPE: The "foo" argument must be of type object. Received function fn | TypeError ERR_INVALID_ARG_TYPE: The "foo" argument must be of type object. Received an instance of Array
-validateObject allowed: 3 internal/validators
+validateObject allowed: 3 internal/validators,internal/fixed_queue

@@ -347,10 +347,12 @@ function defineHandler(c: any, name: string) {
   });
 }
 
-// AbortSignal's state: aborted, reason, the algorithms, the dependents (AbortSignal.any's)
+// AbortSignal's state: aborted, reason, the algorithms, the dependents (AbortSignal.any's: those something observes, held), the
+// sources (a dependent's, held by it), seq (the order of the aborts: a dependent takes the reason of its source aborted first)
 const signalState = new WeakMap<object, any>();
 (host as any).signals = signalState;
 let constructingSignal = false;
+let abortSeq = 0;
 
 function isAbortSignal(v: any): boolean {
   return isObject(v) && signalState.has(v);
@@ -359,7 +361,26 @@ function isAbortSignal(v: any): boolean {
 function signalOf(v: any): any {
   const s = signalState.get(v);
   if (!s) illegal("AbortSignal");
+  if (s.dependent && !s.aborted && !s.held) syncDependent(s);
   return s;
+}
+
+// syncDependent: a dependent signal that nothing observes is not among its sources' dependents (a source that outlives a million
+// of them, one request's signal behind a million clones, holds none): it learns of their aborts when it is read, the reason of
+// the source aborted first, as the standard's signal abort would have given it
+function syncDependent(s: any) {
+  const srcs = s.sources;
+  if (!srcs) return;
+  let first: any = null;
+  for (let i = 0; i < srcs.length; i++) {
+    const ss = signalState.get(srcs[i]);
+    if (ss.aborted && (first === null || ss.seq < first.seq)) first = ss;
+  }
+  if (first === null) return;
+  s.aborted = true;
+  s.reason = first.reason;
+  s.seq = first.seq;
+  s.sources = null;
 }
 
 function newSignal(): any {
@@ -370,56 +391,67 @@ function newSignal(): any {
   return sig;
 }
 
-// pinSignal: a signal made by AbortSignal.timeout that something observes (an abort listener or algorithm, a dependent signal) is
-// held by its timer until it fires; one nothing observes is held weakly there (the DOM standard's garbage collection of
-// signals: it can be collected, and its timer freed with it)
+// pinSignal: a signal that something observes (an abort listener or algorithm, a dependent signal that is observed) is kept: a
+// timeout's (made by AbortSignal.timeout) by its timer until it fires, one nothing observes held weakly there (the DOM standard's
+// garbage collection of signals: it can be collected, and its timer freed with it); a dependent's (AbortSignal.any's) by its
+// sources, among their dependents, while they can still abort it (the standard's: "A non-aborted dependent AbortSignal object
+// must not be garbage collected while its source signal list is non-empty and it has registered event listeners for its abort
+// event or its abort algorithms is non-empty"), its sources pinned in turn
 function pinSignal(signal: any) {
   const s = signalState.get(signal);
-  if (s && s.timer) s.timer.strong = signal;
+  if (!s) return;
+  if (s.timer) s.timer.strong = signal;
+  if (!s.dependent || s.held) return;
+  if (!s.aborted) syncDependent(s);
+  if (s.aborted || !s.sources) return;
+  s.held = true;
+  for (let i = 0; i < s.sources.length; i++) {
+    const src = s.sources[i];
+    (signalState.get(src).dependents ||= []).push(signal);
+    pinSignal(src);
+  }
 }
 
-// unpinSignal: a timeout's signal that nothing observes any more (no abort listener, no abort algorithm, no dependent that can
-// still abort) is held weakly by its timer again, so that it can be collected and its timer cleared with it (Bun's
-// AbortSignal.timeout: the timer is released when the wrapper is collected)
+// unpinSignal: a signal that nothing observes any more (no abort listener, no abort algorithm, and for a timeout's no observed
+// dependent) is let go: a timeout's held weakly by its timer again, so that it can be collected and its timer cleared with it
+// (Bun's AbortSignal.timeout: the timer is released when the wrapper is collected); a dependent's dropped from its sources'
+// dependents (it holds them still, and reads their aborts when it is read), which are unpinned in turn
 function unpinSignal(signal: any) {
   const s = signalState.get(signal);
-  if (!s || !s.timer || !s.timer.strong) return;
+  if (!s) return;
+  const timed = s.timer && s.timer.strong;
+  if (!timed && !s.held) return;
   if (s.algorithms && s.algorithms.size > 0) return;
   const ls = targetListeners.get(signal);
   if (ls) for (let i = 0; i < ls.length; i++) if (ls[i].type === "abort") return;
-  const deps = s.dependents;
-  if (deps) for (let i = 0; i < deps.length; i++) {
-    const d = deps[i].deref();
-    if (d && !signalOf(d).aborted) return;
-  }
+  if (s.held) leaveSources(signal, s);
+  if (!timed) return;
+  if (s.dependents && s.dependents.length > 0) return;
   s.timer.strong = null;
 }
 
-// detachDependent: an aborted dependent signal (AbortSignal.any's) is dropped from its sources' dependents, which no longer
-// keep it alive nor are kept by it
-function detachDependent(d: any) {
-  const ds = signalOf(d);
-  if (!ds.sources) return;
-  for (let n = 0; n < ds.sources.length; n++) {
-    const src = ds.sources[n].deref();
-    if (!src) continue;
-    const ss = signalOf(src);
-    const deps = ss.dependents;
+// leaveSources: a held dependent signal dropped from its sources' dependents, each source unpinned
+function leaveSources(d: any, ds: any) {
+  ds.held = false;
+  const srcs = ds.sources;
+  if (!srcs) return;
+  for (let n = 0; n < srcs.length; n++) {
+    const src = srcs[n];
+    const deps = signalState.get(src).dependents;
     if (deps) {
-      let k = 0;
-      for (let i = 0; i < deps.length; i++) {
-        const y = deps[i].deref();
-        if (y && y !== d) deps[k++] = deps[i];
-      }
-      deps.length = k;
-    }
-    const keep = ss.keep;
-    if (keep) {
-      const i = keep.indexOf(d);
-      if (i >= 0) keep.splice(i, 1);
+      const i = deps.indexOf(d);
+      if (i >= 0) deps.splice(i, 1);
     }
     unpinSignal(src);
   }
+}
+
+// detachDependent: an aborted dependent signal (AbortSignal.any's) leaves its sources, which no longer keep it alive nor are kept
+// by it
+function detachDependent(d: any) {
+  const ds = signalState.get(d);
+  leaveSources(d, ds);
+  ds.sources = null;
 }
 
 function addAbortAlgorithm(signal: any, f: () => void) {
@@ -445,21 +477,22 @@ function signalAbort(signal: any, reason: any) {
   const s = signalOf(signal);
   if (s.aborted) return;
   s.aborted = true;
+  s.seq = ++abortSeq;
   s.reason = abortReason(reason);
   const deps: any[] = [];
   const dependents = s.dependents;
   if (dependents) for (let i = 0; i < dependents.length; i++) {
-    const d = dependents[i].deref();
-    if (d && !signalOf(d).aborted) {
-      const ds = signalOf(d);
+    const d = dependents[i];
+    const ds = signalState.get(d);
+    if (!ds.aborted) {
       ds.aborted = true;
       ds.reason = s.reason;
+      ds.seq = s.seq;
       deps.push(d);
     }
   }
   // an aborted signal propagates no more: its dependents are dropped, and each aborted dependent leaves its other sources
   s.dependents = null;
-  s.keep = null;
   for (let i = 0; i < deps.length; i++) detachDependent(deps[i]);
   runAbortSteps(signal);
   for (let i = 0; i < deps.length; i++) runAbortSteps(deps[i]);
@@ -483,7 +516,7 @@ class AbortSignal extends EventTarget {
   constructor() {
     if (!constructingSignal) throw new $TypeError("Illegal constructor");
     super();
-    signalState.set(this, { aborted: false, reason: undefined, algorithms: null, dependents: null, sources: null, dependent: false });
+    signalState.set(this, { aborted: false, reason: undefined, algorithms: null, dependents: null, sources: null, dependent: false, held: false, seq: 0 });
   }
   get aborted() { return signalOf(this).aborted; }
   get reason() { return signalOf(this).reason; }
@@ -495,6 +528,7 @@ class AbortSignal extends EventTarget {
     const sig = newSignal();
     const s = signalOf(sig);
     s.aborted = true;
+    s.seq = ++abortSeq;
     s.reason = abortReason(reason);
     return sig;
   }
@@ -528,16 +562,16 @@ class AbortSignal extends EventTarget {
     const sig = newSignal();
     const s = signalOf(sig);
     for (let i = 0; i < list.length; i++) {
-      const x = list[i];
-      if (signalOf(x).aborted) {
+      const xs = signalOf(list[i]);
+      if (xs.aborted) {
         s.aborted = true;
-        s.reason = signalOf(x).reason;
+        s.reason = xs.reason;
+        s.seq = xs.seq;
         return sig;
       }
     }
-    s.dependent = true;
-    s.sources = [];
-    // the sources, each once: a dependent signal's own sources in its place
+    // the sources, each once: a dependent signal's own sources in its place. The new signal holds them; they hold it (among
+    // their dependents) once something observes it (pinSignal, from its first abort listener or algorithm)
     const srcs: any[] = [];
     for (let i = 0; i < list.length; i++) {
       const x = list[i];
@@ -547,21 +581,10 @@ class AbortSignal extends EventTarget {
         continue;
       }
       const rs = xs.sources || [];
-      for (let j = 0; j < rs.length; j++) {
-        const y = rs[j].deref();
-        if (y && srcs.indexOf(y) < 0) srcs.push(y);
-      }
+      for (let j = 0; j < rs.length; j++) if (srcs.indexOf(rs[j]) < 0) srcs.push(rs[j]);
     }
-    const self = new WeakRef(sig);
-    for (let i = 0; i < srcs.length; i++) {
-      const src = srcs[i];
-      const ss = signalOf(src);
-      s.sources.push(new WeakRef(src));
-      (ss.dependents ||= []).push(self);
-      pinSignal(src);
-      // a dependent signal is kept alive by its sources (WeakRef's held: the sources' strong list keeps it)
-      (ss.keep ||= []).push(sig);
-    }
+    s.dependent = true;
+    s.sources = srcs;
     return sig;
   }
 }

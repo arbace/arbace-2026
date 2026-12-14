@@ -635,6 +635,31 @@ _check/lastk3-self own/bun-fetch-lastk3 self
 _control/timer-release-handles-kept own/bun-timer-release replace app/main.ts clearTimeout(h); clearTimeout(h);%20kept.push(h);
 _control/timer-release-any-not-aborted own/bun-timer-release replace app/main.ts c.abort(); void%200;
 _check/timer-release-self own/bun-timer-release self
+# JS11.4 STALL (own/bun-signal-dependents): signal-dependents-observed-kept, the listener never removed, so the dependents stay
+# observed and their source keeps them: must fail; signal-dependents-heard-none, the source never aborted, so the observed
+# dependents hear nothing: must fail.
+_control/signal-dependents-observed-kept own/bun-signal-dependents replace app/main.ts s.removeEventListener("abort",%20f); void%200;
+_control/signal-dependents-heard-none own/bun-signal-dependents replace app/main.ts source.abort("source%20aborted"); void%200;
+_check/signal-dependents-self own/bun-signal-dependents self
+# JS11.4 STALL (own/bun-fetch-abandoned): fetch-abandoned-kept, a collected body's transfer not aborted; fetch-read-unheld, a body
+# not held while a read waits for its next chunk, so that pending reads are collected and never answered: each must fail
+_control/fetch-abandoned-kept own/bun-fetch-abandoned fault fetch-abandoned-kept
+_control/fetch-read-unheld own/bun-fetch-abandoned fault fetch-read-unheld
+_check/fetch-abandoned-self own/bun-fetch-abandoned self
+# JS11.4 STALL (own/bun-missing-paths): missing-paths-link-out-kept, the link out of the mounts made to stay inside (".." for
+# "../.."), so what lies past it is the mount's: must fail; missing-paths-no-parents, the directories not made, so the write
+# through the link fails: must fail.
+_control/missing-paths-link-out-kept own/bun-missing-paths replace app/main.ts fs.symlinkSync("../..", fs.symlinkSync("..",
+_control/missing-paths-no-parents own/bun-missing-paths replace app/main.ts {%20recursive:%20true%20} {%20recursive:%20false%20}
+_check/missing-paths-self own/bun-missing-paths self
+# JS11.4 STALL (test/js/bun-apps/tests/bytes.test.ts: buffers and typed arrays compared by their bytes at once): test-bytes-one-byte-equal,
+# the last byte left equal, so the comparison that must tell them apart finds them equal; test-bytes-negzero-strict-equal, -0 made
+# +0, so toStrictEqual finds the two equal; test-bytes-nan-payload-same, the payload's low word 0, the canonical NaN, so the two
+# NaNs' bytes are one: each must fail
+_control/test-bytes-one-byte-equal	replace-text	bytes.test.ts	b[MiB4 - 1] = 8;	b[MiB4 - 1] = 7;	bytes.test.ts > bytes > one byte apart, the last
+_control/test-bytes-negzero-strict-equal	replace-text	bytes.test.ts	new Float64Array([0])).not.toStrictEqual(new Float64Array([-0]))	new Float64Array([0])).not.toStrictEqual(new Float64Array([0]))	bytes.test.ts > bytes > +0 and -0
+_control/test-bytes-nan-payload-same	replace-text	bytes.test.ts	v.setUint32(0, 1, true);	v.setUint32(0, 0, true);	bytes.test.ts > bytes > NaN payloads
+_check/test-bytes-self	self	bytes.test.ts > bytes > NaN payloads
 # JS11.4 last-S (Bun.serve's response sink and TLS sockets; test/js/own/bun-serve-lasts): direct-sink-off, a direct stream's
 # response without its transport (every body chunked, end() never parked, a pull that throws answered with a head): must fail
 _control/serve-lasts-direct-sink-off own/bun-serve-lasts fault direct-sink-off
