@@ -993,3 +993,6 @@ _control/stream-ops-unbounded own/bun-stream-ops layer-replace internal/stream/o
 _control/stream-towrite-counts own/bun-stream-ops layer-replace node/stream.ts new%20g.CountQueuingStrategy({%20highWaterMark%20})%20:%20{%20highWaterMark,%20size:%20byteSize%20} new%20g.CountQueuingStrategy({%20highWaterMark%20})%20:%20{%20highWaterMark%20}
 _check/duplex-pair-self own/bun-duplex-pair self
 _check/stream-ops-self own/bun-stream-ops self
+# JS11.4 STREAM (own/bun-stream-iter, node:stream/iter's consumers): stream-iter-no-limit, a source past its limit collected; it must fail.
+_control/stream-iter-no-limit own/bun-stream-iter layer-replace node/stream/iter.ts limit%20!==%20undefined%20&&%20total%20>%20limit false
+_check/stream-iter-self own/bun-stream-iter self
