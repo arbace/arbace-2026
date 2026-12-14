@@ -41,6 +41,7 @@ rv64i/env.bash      sets root itself, from its own path
 rv64i/go-check.bash an executable (rv64i's verb), its root from env.bash
 rv64i/goroot-check.bash an executable (rv64i's verb), its root from env.bash
 rv64i/guest-goroot.bash an executable taking ROOT, which it checks with arbace_root_guard
+jsi/ccomp.bash      an executable (the Bun host's C libraries), which sets root itself, from its own path
 root-guard.bash     the guard itself
 "
 guard_re='^\. "\$\{BASH_SOURCE\[0\]%/\*\}/(\.\./)*root-guard\.bash" && arbace_root_guard \|\| return 1'
