@@ -489,6 +489,12 @@ SP.setKeepAlive = function (this: any, on = false, delay = 0) {
   return this;
 };
 
+// the socket's buffers in the kernel, as bun:internal-for-testing's setSocketOptions sets them (net.go's connBuffer)
+Object.defineProperty(SP, Symbol.for("arbace.socket.buffer"), {
+  value(this: any, option: number, size: number): boolean { return !!this[kId] && !this.connecting && nn.setBuffer(this[kId], option, size); },
+  writable: true, configurable: true,
+});
+
 SP.address = function (this: any) {
   const a = this._addrs;
   if (!a) return {};

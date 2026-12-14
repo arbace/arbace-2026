@@ -139,6 +139,14 @@ function parseHead(text: string, response: boolean): Parsed | string {
   return p;
 }
 
+// lengthValue: the one reading of a Content-Length's value, a request's and a response's: 1 to 18 ASCII digits and nothing else
+// (no sign, hex, blank, separator or list), a length a number holds exactly; -1 for anything else (http/reqframe.go's
+// lengthValue, with the bound the number's own)
+function lengthValue(v: string): number {
+  const n = /^[0-9]{1,18}$/.test(v) ? Number(v) : -1;
+  return Number.isSafeInteger(n) ? n : -1;
+}
+
 // framing of a parsed message's body: ["length", n], ["chunked"], ["close"] (a response's to the end), or an error's text
 function framing(p: Parsed, response: boolean, noBody: boolean): any[] | string {
   if (noBody) return ["length", 0];
@@ -148,17 +156,16 @@ function framing(p: Parsed, response: boolean, noBody: boolean): any[] | string 
   for (let i = 0; i < p.raw.length; i += 2) if (p.raw[i].toLowerCase() === "content-length") cls.push(p.raw[i + 1]);
   if (te !== undefined) {
     if (cls.length) return "Parse Error: Transfer-Encoding can't be present with Content-Length";
-    const codings = String(te).toLowerCase().split(",").map(s => s.trim());
+    const codings = String(te).toLowerCase().split(",").map(s => s.replace(/^[ \t]+|[ \t]+$/g, ""));
     if (codings[codings.length - 1] === "chunked") return ["chunked"];
     if (!response) return "Parse Error: Request has invalid `Transfer-Encoding`";
     return ["close"];
   }
   if (cls.length) {
-    const vals = new Set(cls.flatMap(v => v.split(",").map(s => s.trim())));
-    if (vals.size !== 1) return "Parse Error: Duplicate Content-Length";
-    const v = [...vals][0];
-    if (!/^\d+$/.test(v)) return "Parse Error: Invalid character in Content-Length";
-    return ["length", +v];
+    if (cls.some(v => v !== cls[0])) return "Parse Error: Duplicate Content-Length";
+    const n = lengthValue(cls[0]);
+    if (n < 0) return "Parse Error: Invalid character in Content-Length";
+    return ["length", n];
   }
   return response ? ["close"] : ["length", 0];
 }
@@ -201,14 +208,20 @@ function requestFraming(p: Parsed): any[] | string {
     return ["chunked"];
   }
   if (cl !== null) {
-    if (!/^\d{1,18}$/.test(cl)) return "Parse Error: Invalid character in Content-Length";
-    return ["length", +cl];
+    const n = lengthValue(cl);
+    if (n < 0) return "Parse Error: Invalid character in Content-Length";
+    return ["length", n];
   }
   return ["length", 0];
 }
 
+// MAX_CHUNK_EXT: the bytes of extensions one chunk's line may carry (node's kMaxChunkExtensionsSize), else 413
+const MAX_CHUNK_EXT = 16384;
+const CHUNK_EXT_OVERFLOW = "Parse Error: Chunk extensions overflow", TRAILER_OVERFLOW = "Header overflow";
+
 // BodyReader takes a body's bytes by its framing: feed(buf) -> [consumed, done], the data passed to push
 class BodyReader {
+  trailerBytes = 0;
   kind: string;
   left: number;
   state = "size";
@@ -235,11 +248,15 @@ class BodyReader {
     for (;;) {
       if (this.state === "size") {
         const e = buf.indexOf("\r\n", off);
-        if (e < 0) return buf.length - off > 1024 ? "Parse Error: Invalid character in chunk size" : [off, false];
+        const end = e < 0 ? buf.length : e, semi = buf.subarray(off, end).indexOf(59);
+        if (semi >= 0 && end - off - semi > MAX_CHUNK_EXT) return CHUNK_EXT_OVERFLOW;
+        if ((semi < 0 ? end - off : semi) > 1024) return "Parse Error: Invalid character in chunk size";
+        if (e < 0) return [off, false];
         const line = buf.toString("latin1", off, e);
         const m = /^([0-9A-Fa-f]+)[ \t]*(;.*)?$/.exec(line);
         if (!m) return "Parse Error: Invalid character in chunk size";
         this.left = parseInt(m[1], 16);
+        if (!Number.isSafeInteger(this.left)) return "Parse Error: Chunk size overflow";
         off = e + 2;
         this.state = this.left === 0 ? "trailers" : "data";
       } else if (this.state === "data") {
@@ -256,8 +273,11 @@ class BodyReader {
         this.state = "size";
       } else {
         const e = buf.indexOf("\r\n", off);
+        // the trailer section is held to the header section's size
+        if (this.trailerBytes + (e < 0 ? buf.length : e) - off > maxHeaderSize) return TRAILER_OVERFLOW;
         if (e < 0) return [off, false];
         const line = buf.toString("latin1", off, e);
+        this.trailerBytes += e + 2 - off;
         off = e + 2;
         if (line === "") return [off, true];
         this.trailers.push(line);
@@ -735,19 +755,25 @@ function serveConnection(server: any, socket: any): void {
     err.code = text.includes("Duplicate") || text.includes("Content-Length") || text.includes("Transfer-Encoding")
       ? "HPE_UNEXPECTED_CONTENT_LENGTH" : code === 431 ? "HPE_HEADER_OVERFLOW" : "HPE_INVALID_HEADER_TOKEN";
     if (text.includes("request line")) err.code = "HPE_INVALID_METHOD";
-    if (text.includes("chunk")) err.code = "HPE_INVALID_CHUNK_SIZE";
+    if (text.includes("chunk") || text.includes("Chunk size")) err.code = "HPE_INVALID_CHUNK_SIZE";
+    if (text === CHUNK_EXT_OVERFLOW) err.code = "HPE_CHUNK_EXTENSIONS_OVERFLOW";
     err.bytesParsed = 0;
     err.rawPacket = conn.buf;
     conn.buf = Buffer.alloc(0);
     conn.dead = true;
-    if (conn.req && !conn.req.complete) {
-      conn.req.destroy(err);
-    }
+    const abandon = () => {
+      if (conn.req && !conn.req.complete) conn.req.destroy(err);
+    };
     if (server.listenerCount("clientError") > 0) {
+      abandon();
       server.emit("clientError", err, socket);
-    } else if (socket.writable && conn.queue.length === 0) {
+    } else if (socket.writable && (conn.queue.length === 0 || !conn.queue[0].res.headersSent)) {
+      // answered as long as nothing of the response in turn has gone out, the failed request's own body among them (Node's
+      // socketOnError)
       socket.end(`HTTP/1.1 ${code} ${STATUS_CODES[code]}\r\nConnection: close\r\n\r\n`);
+      abandon();
     } else {
+      abandon();
       socket.destroy();
     }
   };
@@ -756,7 +782,7 @@ function serveConnection(server: any, socket: any): void {
       if (conn.body) {
         if (conn.buf.length === 0) return;
         const r = conn.body.feed(conn.buf);
-        if (typeof r === "string") return fail(r);
+        if (typeof r === "string") return fail(r, r === CHUNK_EXT_OVERFLOW ? 413 : r === TRAILER_OVERFLOW ? 431 : 400);
         conn.buf = conn.buf.subarray(r[0]);
         if (r[1]) {
           const req = conn.req;
@@ -1198,7 +1224,11 @@ CR._attach = function (this: any, s: any) {
         return;
       }
       const f = framing(p, true, this.method === "HEAD" || p.status === 204 || p.status === 304);
-      if (typeof f === "string") return this._fail(nodeError(Error, "HPE_UNEXPECTED_CONTENT_LENGTH", f), s);
+      if (typeof f === "string") {
+        // the response was announced to nobody: the failure is the request's alone
+        this.res = null;
+        return this._fail(nodeError(Error, "HPE_UNEXPECTED_CONTENT_LENGTH", f), s);
+      }
       res._keepAlive = f[0] !== "close" && (p.minor >= 1
         ? !/\bclose\b/i.test(String(p.headers.connection ?? ""))
         : /\bkeep-alive\b/i.test(String(p.headers.connection ?? ""))) && this.shouldKeepAlive;

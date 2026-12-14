@@ -1622,6 +1622,11 @@ async function writeIterable(fd: number, data: any, o: any): Promise<void> {
   }
 }
 
+// A promise form is settled at a later turn of the loop, as Bun settles it from its thread pool: a program that awaits one after
+// another (a loop until an event) would starve the loop's timers and sockets were they settled at once.
+const loopTurn = g.setImmediate;
+const turned = (): Promise<void> => new Promise((resolve) => loopTurn(resolve));
+
 // The promise forms: the operation after the call has returned (a microtask), so that an abort signal raised at once is seen.
 function promiseForm(sync: (...a: any[]) => any, takesSignal = false): any {
   return async function (...args: any[]) {
@@ -1632,7 +1637,11 @@ function promiseForm(sync: (...a: any[]) => any, takesSignal = false): any {
       const ab2 = abortOf(args[args.length - 1]);
       if (ab2) throw ab2;
     }
-    return sync(...args);
+    try {
+      return sync(...args);
+    } finally {
+      await turned();
+    }
   };
 }
 
@@ -1667,6 +1676,7 @@ async function writeFilePromise(p: any, data: any, options: any, flag: string): 
     return flag === "a" ? appendFileSync(p, data, options) : writeFileSync(p, data, options);
   } finally {
     release();
+    await turned();
   }
 }
 
@@ -1773,7 +1783,7 @@ Object.defineProperty(globPromise, "name", { value: "glob" });
 export const promises: any = {
   glob: globPromise,
   access: promiseForm(accessSync),
-  exists: async (p: any) => existsSync(p),
+  exists: promiseForm(existsSync),
   fsync: promiseForm(fsyncSync),
   fdatasync: promiseForm(fdatasyncSync),
   stat: promiseForm(statSync),
@@ -1785,7 +1795,11 @@ export const promises: any = {
     await null;
     const ab2 = abortOf(options);
     if (ab2) throw ab2;
-    return readFileSync(p, options);
+    try {
+      return readFileSync(p, options);
+    } finally {
+      await turned();
+    }
   },
   writeFile: (p: any, data: any, options?: any) => writeFilePromise(p, data, options, "w"),
   appendFile: (p: any, data: any, options?: any) => (p instanceof FileHandle ? p.appendFile(data, options) : writeFilePromise(p, data, options, "a")),
@@ -1811,7 +1825,7 @@ export const promises: any = {
   mkdtemp: promiseForm(mkdtempSync),
   opendir: promiseForm(opendirSync),
   statfs: promiseForm(statfsSync),
-  open: async (p: any, flags?: any, mode?: any) => new FileHandle(openSync(p, flags, mode), p),
+  open: promiseForm((p: any, flags?: any, mode?: any) => new FileHandle(openSync(p, flags, mode), p)),
   watch: refused("fs.promises.watch"),
   constants,
   FileHandle,

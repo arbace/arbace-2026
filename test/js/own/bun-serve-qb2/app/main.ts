@@ -319,7 +319,7 @@ for (const development of [true, false]) {
 // --- a client that is not read takes in little while the program runs
 {
   // (a write that waits on the loop itself is another matter: its peer in the same process reads on, or neither would move)
-  const echo = Bun.listen({ port: 0, hostname: "127.0.0.1", socket: { open(s) { setTimeout(() => { s.write(Buffer.alloc(16 << 20)); s.end(); }, 50); }, data() {} } });
+  const echo = Bun.listen({ port: 0, hostname: "127.0.0.1", socket: { open(s) { setTimeout(() => { s.end(Buffer.alloc(16 << 20)); }, 50); }, data() {} } });
   let got = 0;
   const reader = connect(echo.port, "127.0.0.1");
   reader.on("data", d => (got += d.length));

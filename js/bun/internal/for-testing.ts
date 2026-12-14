@@ -216,6 +216,17 @@ export const subprocessInternals = {
 // createSocketPair(): a connected pair of non-blocking Unix stream sockets, two descriptors of the guest's own ([a, b])
 export const createSocketPair = (): [number, number] => fsn.socketPair();
 
+// setSocketOptions(socket, 1 | 2, size): the size of the send (1) or the receive buffer (2) the kernel keeps for a connection of
+// the guest's own: a socket of Bun.connect or Bun.listen, a ServerWebSocket, a WebSocket, a node:net socket (a node:http request's
+// among them), or a WebSocket of the ws package by its stream
+export function setSocketOptions(socket: any, option: any, size: any): void {
+  if (arguments.length < 3) throw new TypeError("setSocketOptions takes a socket, 1 or 2, and a size");
+  const s = socket?._socket ?? socket;
+  const set = s?.[Symbol.for("arbace.socket.buffer")];
+  if (option !== 1 && option !== 2) throw new TypeError("setSocketOptions: the option is 1 (the send buffer) or 2 (the receive buffer)");
+  if (typeof set !== "function" || !set.call(s, option, size | 0)) throw new Error("setSocketOptions: not a connected socket");
+}
+
 // highwayStringsForTesting(name, haystack, ...): the byte-search kernels of the string library, by name. Positions are in
 // bytes (code units for the 16-bit ones); an absent byte is the haystack's length, an absent needle -1.
 const hwKernels: Record<string, (h: Uint8Array, a: any, b?: any) => number> = {
@@ -379,7 +390,7 @@ const parkedHooks = Object.fromEntries(`
   isolatedModuleCacheSourceType linearFifoOrderedRemoveProbe memoryPressurePsiFilter
   memoryPressurePsiTrigger memoryPressureWatcherHasOsBackend namedPipeInternals napiThreadsafeFunctionLiveCount
   nativeFrameForTesting noOpForTesting npm_manifest_test_helpers patchInternals proxyInternals readTarball
-  semverIntersects setMaxMarkdownBlockBytesForTesting setSocketOptions shellInternals sigactionLayout
+  semverIntersects setMaxMarkdownBlockBytesForTesting shellInternals sigactionLayout
   sourceHasLineStarts spawnThreadsForTesting sslCtxLiveCount structuredCloneAdvanced
   upgrade_test_helpers
 `.trim().split(/\s+/).map(name => [name, parked(name)]));
@@ -403,6 +414,7 @@ export default {
   isModuleResolveFilenameSlowPathEnabled,
   createStatsForIno, memfd_create, translateUVErrorToE, translateNtStatusToE,
   stringsInternals,
+  setSocketOptions,
   socketFaultInjection,
   fileSinkInternals,
   createSocketPair, subprocessInternals,
