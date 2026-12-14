@@ -78,10 +78,25 @@ tt=$R/test/java/timeouts.txt
 # gate 13c's three :speed tests (t03459, t03897, t08163; the user, 2026-11-14, round 38)
 # and 26 since gate 13e's two (t05123, t05214: 185 and 188 s of CPU alone, 2026-11-15)
 # and 41 since the wall-clock line of MessageDigest's ThreadSafetyTest (t05291; the user's decision of 2026-11-22, JD6)
-check "timeouts.txt's lines" "$(grep -vc '^#' "$tt" 2>/dev/null)" "41"
+# and 47 since trains 10, 12 and 14 (db69445e5, t05714 22, t05716 23, t05718 140; 73168ca83, t04494 154, t04620 251; 3a061df24,
+# t04656 269: each measured by bin/java-speed record under the 8-CPU cap, the user's 612-1 (b) and 612-2 (b)): 14 + 32 measured + 1 wall
+check "timeouts.txt's lines" "$(grep -vc '^#' "$tt" 2>/dev/null)" "47"
 check "the wall-clock lines (test_wall)" "$(grep -v '^#' "$tt" 2>/dev/null | awk '$3 == "wall" { print $1 }' | paste -sd' ')" "jdk/java/security/MessageDigest/ThreadSafetyTest.java"
 check "the audit-only lines at 60" "$(grep -v '^#' "$tt" 2>/dev/null | awk '$2 == 60' | wc -l)" "14"
-check "java-speed's lines above 60" "$(grep -v '^#' "$tt" 2>/dev/null | awk '$2 > 60 && $3 != "wall"' | wc -l)" "26"
+check "java-speed's lines above 60" "$(grep -v '^#' "$tt" 2>/dev/null | awk '$2 > 60 && $3 != "wall"' | wc -l)" "30"
+check "java-speed's lines below 60 (train 10's two, above the default's 20)" "$(grep -v '^#' "$tt" 2>/dev/null | awk '$2 < 60 { print $1, $2 }' | paste -sd' ')" "jdk/java/util/concurrent/atomic/DoubleAdderDemo.java 22 jdk/java/util/concurrent/atomic/LongAdderDemo.java 23"
+# every line that is neither the audit's 60 nor a wall-clock one is its test's measured limit, the larger of its levels that passed
+# within 600 s of CPU (GTS208 (a); test/java/speed-measured.tsv: ID LEVEL STATUS CPU LIMIT VERDICT): its problems, then the number of lines held
+measured() { # TIMEOUTS MEASURED CHECK-INTERP
+  awk -v tt="$1" -v ms="$2" '
+    FILENAME == ms { if ($0 !~ /^#/) { split($0, f, "\t"); if (f[4] < 600 && f[6] == "pass" && f[5] + 0 > lim[f[1]] + 0) lim[f[1]] = f[5] }; next }
+    FILENAME == tt { if ($0 !~ /^#/ && NF && $2 != 60 && $3 != "wall") want[$1] = $2; next }
+    match($0, /"t[0-9]+" "[^"]+"/) { split(substr($0, RSTART, RLENGTH), q, "\""); id[q[4]] = q[2] }
+    END { for (n in want) { c++; if (lim[id[n]] != want[n]) print n, want[n], "measured", (lim[id[n]] ? lim[id[n]] : "never") }; print c + 0, "held" }' "$2" "$1" "$3"
+}
+check "each measured line is speed-measured.tsv's limit" "$(measured "$tt" "$R/test/java/speed-measured.tsv" "$R/test/java/check-interp.edn" | paste -sd' ')" "32 held"
+sed 's/^\(jdk.*Integrate.java\) 140$/\1 141/' "$tt" > "$T/tt-control"
+check "control: a line that is not its measured limit" "$(measured "$T/tt-control" "$R/test/java/speed-measured.tsv" "$R/test/java/check-interp.edn" | paste -sd' ')" "jdk/java/util/concurrent/forkjoin/Integrate.java 141 measured 140 32 held"
 want=$(for id in t03235 t03314 t03513 t03627 t03628 t03720 t03744 t03756 t03796 t03797 t03798 t03836 t04819 t03686; do
   grep -o "\[\"$id\" \"[^\"]*\"" "$R/test/java/check-interp.edn" | sed 's/.* "//; s/"$//'; done | LC_ALL=C sort)
 check "the 14 held tests' names, as check-interp.edn" "$(grep -v '^#' "$tt" 2>/dev/null | awk '$2 == 60 { print $1 }' | LC_ALL=C sort | md5sum)" "$(md5sum <<< "$want")"
