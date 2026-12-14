@@ -1050,6 +1050,11 @@ _control/immediates-net own/bun-immediates-net fault immediates-without-io
 _check/immediates-net-self own/bun-immediates-net self
 _control/tls-timeout-unheard own/bun-tls-timeout replace app/main.ts signal:%20AbortSignal.timeout(ms) signal:%20undefined
 _check/tls-timeout-self own/bun-tls-timeout self
+# JS11.4, the errors of a file that does not load (own/bun-build-errors): an import beside module.exports run as a module
+# (mixed-module-runs), a name declared twice reported alone (redeclared-first-only): each must fail.
+_control/build-errors-mixed own/bun-build-errors fault mixed-module-runs
+_control/build-errors-first own/bun-build-errors fault redeclared-first-only
+_check/build-errors-self own/bun-build-errors self
 _check/fake-clock-self own/bun-fake-clock self
 _check/jest-expect-self own/bun-jest-expect self
 _check/jest-mock-self own/bun-jest-mock self

@@ -123,7 +123,7 @@
 ^{:go/pos {:func [123 1] :lbrace [123 45] :rbrace [123 96] :return [123 47]}} (go/method ^{:go/pos {:name-pos [123 18]}} treatFunctionsAsVar ^{:tag ^{:go/pos {:name-pos [123 40]}} bool :go/pos {:closing [123 38] :opening [123 37] :recv-closing [123 16] :recv-opening [123 6]}} [^{:tag ^{:go/pos {:star [123 9]}} (* ^{:go/pos {:name-pos [123 10]}} Parser) :go/pos {:name-pos [123 7]}} p] ^{:go/pos {:dot [123 55] :lparen [123 77] :name-pos [123 56] :rparen [123 94]}} (.treatFunctionsAsVarIn ^{:go/pos {:name-pos [123 54]}} p ^{:go/pos {:dot [123 79] :lparen [123 92] :name-pos [123 80] :rparen [123 93]}} (.currentScope ^{:go/pos {:name-pos [123 78]}} p)))
 
 
-^{:go/pos {:doc [125 1] :func [126 1] :lbrace [126 57] :rbrace [164 1]}} (go/method ^{:go/pos {:name-pos [126 18]}} declareName "declareName declares name in the current scope by its binding type\n" ^{:go/pos {:closing [126 55] :opening [126 29] :recv-closing [126 16] :recv-opening [126 6]}} [^{:tag ^{:go/pos {:star [126 9]}} (* ^{:go/pos {:name-pos [126 10]}} Parser) :go/pos {:name-pos [126 7]}} p ^{:tag ^{:go/pos {:star [126 33]}} (* ^{:go/pos {:name-pos [126 34]}} Node) :go/pos {:name-pos [126 30]}} id ^{:tag ^{:go/pos {:name-pos [126 52]}} int :go/pos {:name-pos [126 40]}} bindingType]
+^{:go/pos {:doc [125 1] :func [126 1] :lbrace [126 57] :rbrace [169 1]}} (go/method ^{:go/pos {:name-pos [126 18]}} declareName "declareName declares name in the current scope by its binding type\n" ^{:go/pos {:closing [126 55] :opening [126 29] :recv-closing [126 16] :recv-opening [126 6]}} [^{:tag ^{:go/pos {:star [126 9]}} (* ^{:go/pos {:name-pos [126 10]}} Parser) :go/pos {:name-pos [126 7]}} p ^{:tag ^{:go/pos {:star [126 33]}} (* ^{:go/pos {:name-pos [126 34]}} Node) :go/pos {:name-pos [126 30]}} id ^{:tag ^{:go/pos {:name-pos [126 52]}} int :go/pos {:name-pos [126 40]}} bindingType]
   ^{:go/pos {:if [127 2] :lbrace [127 10] :rbrace [129 2]}} (when ^{:go/pos {:dot [127 6] :name-pos [127 7]}} (.-ts ^{:go/pos {:name-pos [127 5]}} p)
     ^{:go/pos {:return [128 3]}} (return))
 
@@ -158,5 +158,10 @@
 
 
 
-    ^{:go/pos {:if [161 2] :lbrace [161 16] :rbrace [163 2]}} (when ^{:go/pos {:name-pos [161 5]}} redeclared
-      ^{:go/pos {:dot [162 4] :lparen [162 12] :name-pos [162 5] :rparen [162 66]}} (.raiseAt ^{:go/pos {:name-pos [162 3]}} p ^{:go/pos {:name-pos [162 13]}} id ^{:go/apos {1 [162 17] 3 [162 37]} :go/ops [[162 31] [162 36]] :go/pos {:op-pos [162 36]}} (+ "Identifier '" ^{:go/pos {:name-pos [162 32]}} name "' has already been declared")))))
+    ^{:go/pos {:if [161 2] :lbrace [161 16] :rbrace [168 2]}} (when ^{:go/pos {:name-pos [161 5]}} redeclared
+      (let [^{:go/pos {:name-pos [162 3] :tok-pos [162 7]}} msg ^{:go/apos {1 [162 10] 3 [162 34]} :go/ops [[162 25] [162 32]] :go/pos {:op-pos [162 32]}} (+ "Identifier '" ^{:go/pos {:name-pos [162 27]}} name "' has already been declared")]
+        ^{:go/pos {:if [163 3] :lbrace [163 26] :rbrace [166 3]}} (when ^{:go/apos {2 [163 22]} :go/pos {:op-pos [163 19]}} (!= ^{:go/pos {:dot [163 7] :name-pos [163 8]}} (.-redeclared ^{:go/pos {:name-pos [163 6]}} p) nil)
+          ^{:go/pos {:tok-pos [164 18]}} (set! ^{:go/pos {:star [164 4]}} @^{:go/pos {:dot [164 6] :name-pos [164 7]}} (.-redeclared ^{:go/pos {:name-pos [164 5]}} p) ^{:go/pos {:lparen [164 26] :rparen [164 109]}} (^{:go/pos {:name-pos [164 20]}} append ^{:go/pos {:star [164 27]}} @^{:go/pos {:dot [164 29] :name-pos [164 30]}} (.-redeclared ^{:go/pos {:name-pos [164 28]}} p) ^{:go/pos {:op-pos [164 42]}} (addr ^{:go/acolon {2 [164 53] 4 [164 73] 6 [164 85] 8 [164 100]} :go/apos {2 [164 49] 3 [164 55] 4 [164 70] 6 [164 80] 8 [164 97]} :go/pos {:lbrace [164 48] :rbrace [164 108]}} (lit ^{:go/pos {:name-pos [164 43]}} Error :Ctor "SyntaxError" :Msg ^{:go/pos {:name-pos [164 75]}} msg :Start ^{:go/pos {:dot [164 89] :name-pos [164 90]}} (.-Start ^{:go/pos {:name-pos [164 87]}} id) :End ^{:go/pos {:dot [164 104] :name-pos [164 105]}} (.-End ^{:go/pos {:name-pos [164 102]}} id)))))
+          ^{:go/pos {:return [165 4]}} (return))
+
+        ^{:go/pos {:dot [167 4] :lparen [167 12] :name-pos [167 5] :rparen [167 20]}} (.raiseAt ^{:go/pos {:name-pos [167 3]}} p ^{:go/pos {:name-pos [167 13]}} id ^{:go/pos {:name-pos [167 17]}} msg)))))
