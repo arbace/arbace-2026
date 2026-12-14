@@ -641,6 +641,11 @@ _check/timer-release-self own/bun-timer-release self
 _control/signal-dependents-observed-kept own/bun-signal-dependents replace app/main.ts s.removeEventListener("abort",%20f); void%200;
 _control/signal-dependents-heard-none own/bun-signal-dependents replace app/main.ts source.abort("source%20aborted"); void%200;
 _check/signal-dependents-self own/bun-signal-dependents self
+# JS11.4 STALL (own/bun-fetch-abandoned): fetch-abandoned-kept, a collected body's transfer not aborted; fetch-read-unheld, a body
+# not held while a read waits for its next chunk, so that pending reads are collected and never answered: each must fail
+_control/fetch-abandoned-kept own/bun-fetch-abandoned fault fetch-abandoned-kept
+_control/fetch-read-unheld own/bun-fetch-abandoned fault fetch-read-unheld
+_check/fetch-abandoned-self own/bun-fetch-abandoned self
 # JS11.4 STALL (own/bun-missing-paths): missing-paths-link-out-kept, the link out of the mounts made to stay inside (".." for
 # "../.."), so what lies past it is the mount's: must fail; missing-paths-no-parents, the directories not made, so the write
 # through the link fails: must fail.
