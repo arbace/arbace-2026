@@ -147,7 +147,8 @@ export function createSecureContext(options?: any): any {
 }
 
 // sniName: SNI is a C string, so as in Node.js it ends at a NUL (the native configuration refuses a NUL in its server name);
-// checkServerIdentity still gets the whole servername
+// checkServerIdentity still gets the whole servername. This and checkServerIdentity's host name guard follow Bun's
+// src/js/node/tls.ts (oven-sh/bun at a7733435cf40; MIT: LICENSE.md, "Bun")
 function sniName(n: any): any {
   if (typeof n !== "string") return n;
   const i = n.indexOf("\0");
