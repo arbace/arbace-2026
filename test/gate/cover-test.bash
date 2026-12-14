@@ -120,7 +120,10 @@ if (cd "$t/toy" && env -u GOOS -u GOARCH GOROOT="$tg" GOFLAGS= GOTOOLCHAIN=local
   # 13d's hang, 2026-11-15); its status in st, its output in $t/out. Capped: no ready line in 30 s, or no end 30 s after
   # the signal, is SIGKILLed and st is "hung" (or "no-ready"), which every check below reports as a failure
   # (term MODE DELAY early: no wait for the line, the end capped at 5 s)
+  # The output emptied before the run starts: the run's own redirection empties it only when its process is scheduled, and
+  # the first look could find the last run's "ready", the next none, a "no-ready" of no program's (under strace, 2026-12-14)
   term() {
+    : > "$t/out"
     GOCOVERDIR=$t/cov "$toy" "$1" > "$t/out" 2>&1 & local p=$! k=0 cap=300
     if [ "${3:-}" = early ]; then cap=50
     else
