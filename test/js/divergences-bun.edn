@@ -1444,6 +1444,19 @@
              "js/web/timers/timer-gc-roots.test.ts > AbortSignal.timeout is released when its wrapper is collected > AbortSignal.any([timeout, controller.signal]).abort releases the timeout" 16.0
              "js/bun/http/tls-keepalive.test.ts > TLS custom config memory leak detection > repeated fetches with same custom TLS config do not leak memory" 74.7}
    :match [#""]}
+ {:id :speed-edge :scope :check-bun :kind :budget :unstable true
+  :title "a test that takes about as long as its own limit, and so ends on either side of it from run to run"
+  :why "each passes alone with its limit widened (main's host, 2026-12-14 14:06 UTC, the interpreted driver of 2802c3622, GOMAXPROCS=1; the seconds include the file's load): fetch.test.ts's forwarded req.body 5.7 s of 5, server-response-stream-leak.test.ts's proxy server 6.4 to 7.2 s of 5 (four runs) and fetch-leak.test.ts's readable stream 6.5 to 7.6 s of 5 (four runs), both of which passed in the eval record and failed in the next run, serve.test.ts's aborted sendfile 11.7 s of 10. Only the end by the limit is the class's (:match): the leak or the memory such a test looks for, found, is not"
+  :match [#"^TimeoutError: this test timed out"]
+  :programs ["js/web/fetch/fetch.test.ts > fetch should allow duplex > bounds memory when a handler forwards req.body to a stalled target"
+             "js/web/fetch/server-response-stream-leak.test.ts > Bun.serve response stream leak > proxy server forwarding streaming response should not leak"
+             "js/web/fetch/fetch-leak.test.ts > should not leak using readable stream"
+             "js/bun/http/serve.test.ts > should be able to abort a sendfile response and streams"]
+  :seconds {"js/web/fetch/fetch.test.ts > fetch should allow duplex > bounds memory when a handler forwards req.body to a stalled target" 5.7
+            "js/web/fetch/server-response-stream-leak.test.ts > Bun.serve response stream leak > proxy server forwarding streaming response should not leak" 7.2
+            "js/web/fetch/fetch-leak.test.ts > should not leak using readable stream" 7.6
+            "js/bun/http/serve.test.ts > should be able to abort a sendfile response and streams" 11.7}
+  :decided "JSS88 (a) (the user, 2026-12-13: rows correct but slower than Bun's 5 s timeout under the interpreter are a budget class outside the denominator, with their measured seconds); either a pass or this class holds (main, 2026-12-14)"}
  {:id :speed-group :scope :check-bun :kind :budget
   :title "a test that passes on Arbace, but past Bun's 5 s test timeout, with what the tests that run beside it compute"
   :why "Bun charges each test of a file that run at once the whole of what they all compute: in bun-write.test.js a loop that fills 64 Mi elements, in fetch.stream.test.ts the compression and the collections of a hundred tests, each past 5 s under the interpreter at one processor, in fetch-backpressure.test.ts the bodies of 16 MiB that many of its tests send and read and the 256 MiB that one of them compresses with brotli (main's AOT run of 2026-12-14: 19 rows passed so, \"stalled getReader() drains the full body\" at 16.4 s with 0.9 s its own share), in zstd.test.ts the compression of three bodies at the levels 1 to 22 (main's eval run of 2026-12-14: 51 rows), in serve-protocols.test.ts the tests that each start a server in a child process (the same run: 6 rows, 5.92 to 6.01 s with about 1.08 s their own share); which of the tests beside them are then past their limit changes from run to run. The check has the tests share that time (the driver's --limits shared, doc/js/SPEC.md, \"a test's limit among others\"), so that each comes to its own verdict, and a test that passes past the limit Bun's accounting gives it is this class's, never a pass, its times in the record's header; one that fails for any other reason is not"

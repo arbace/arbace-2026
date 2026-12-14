@@ -234,6 +234,13 @@
                       (:id c)))
             classes)))
 
+(defn either?
+  "whether ROW, not a pass, is as good as one to a comparison: its class in CLASSES holds it past Bun's limit, or is :unstable (for the
+  reasons of its :match when it has one, so that the same test failing for another reason is not let through)"
+  [classes row]
+  (when-let [id (class-of classes row)]
+    (or (past-limit? row) (boolean (some #(and (= id (:id %)) (:unstable %)) classes)))))
+
 (defn- record-text [rows hs refusals past]
   (str ";; Bun's own tests at eval (doc/js/SPEC.md §17.2's JS11.1, §17.3; queue 663): JSS71 (a)'s selection of oven-sh/bun's test/ at\n"
        ";; bun-v1.4.5 (test/js/corpora.edn's :bun), each file run by `bun test` on Arbace's Bun driver in its sandbox, each test judged by\n"
@@ -333,7 +340,7 @@
             ;; pass to the comparison, and the other way round (which rows are past it depends on the host's load), not to the counts
             unstable (set (mapcat :ids (filter :unstable classes)))
             held (fn [[i r s :as row]] (cond (unstable i) [i]
-                                             (and (past-limit? row) (class-of classes row)) [i :pass nil]
+                                             (and (not= :pass r) (either? classes row)) [i :pass nil]
                                              :else [i r (when (not= :pass r) (class-of classes row))]))
             w (into {} (map (juxt first identity) want)) g (into {} (map (juxt first identity) got))
             ids (sort (distinct (concat (keys w) (keys g))))

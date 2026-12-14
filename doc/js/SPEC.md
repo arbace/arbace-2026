@@ -5490,7 +5490,9 @@ tests beside it computed too" (X what Bun's accounting gives it), and is in the 
 files it lists alone (those two, and later that day fetch-backpressure.test.ts, zstd.test.ts and serve-protocols.test.ts); in any other
 file it is an unfinished row. The comparison with the record takes a pass and this verdict of such a row as the same; the record's header
 lists the rows with both times. Its suite case is bun-apps/tests/limitshare.test.ts (a test that waits too long stays a timeout), its
-control the same group under a limit nobody passes.
+control the same group under a limit nobody passes. A test that runs alone and takes about as long as its limit ends on either side of it
+from run to run: the four such rows are in the budget class `:speed-edge`, where the comparison takes a pass and the end by the limit
+as the same, at both levels (`either?`, arbace/js/buncheck.ae), and nothing else, so that a leak such a test finds is still a failure.
 
 **As built: a timer starts when it is set** (JS11.4, 2026-12-14). A timer's due time was counted from the loop's last look at the clock,
 so what the program had computed since was taken from its delay: a fetch's limit of 150 ms set after 600 ms of loading was over at

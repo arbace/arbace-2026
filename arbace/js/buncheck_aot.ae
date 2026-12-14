@@ -166,7 +166,7 @@
         id-file (fn [^String id] (subs id 0 (.indexOf id " > ")))
         ;; a pass, or one past Bun's limit in a file whose class (eval's) says so: the same verdict at both levels, as which of them
         ;; is past it depends on the host's load
-        passes (fn [[_ r :as row]] (or (= :pass r) (and (bc/past-limit? row) (class-of eclasses row))))
+        passes (fn [[_ r :as row]] (or (= :pass r) (bc/either? eclasses row)))
         judged (vec (for [[i r s :as row] rows
                           :let [e (erows i)
                                 same (and e (or (unstable i) (= r (second e)) (and (passes row) (passes e))))]]
