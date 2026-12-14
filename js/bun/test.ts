@@ -12,7 +12,11 @@
 // text (undefined when it cannot be read), register(api) takes the runner's entry points (beginFile, runFile, uncaught,
 // stall), mockModule(spec, from, factory) overrides a module (mock.module: its value), mockWaits() takes the pending factories'
 // waits, setExport(ns, name, v) sets a module namespace's export binding, promiseState(p) a promise's state
-// ("pending", "fulfilled", "rejected"), setSystemTime(ms) moves Date's clock (undefined: back to the run's clock).
+// ("pending", "fulfilled", "rejected") and promiseResult(p) its value or reason, settle(p) runs the event loop until p settles,
+// runTicks() the ticks and jobs there are, setSystemTime(ms) moves Date's clock (undefined: back to the run's clock),
+// errorPrint(e) an error as an uncaught one prints, isWasmObject(v) and weakSize(v) what equality cannot see from here.
+// The fake timers' clock is the host's (go/arbace/js/bun/fake.go): fakeStart, fakeStop, fakeActive, fakeAdvance, fakeNext,
+// fakePending, fakeAll, fakeClear, fakeCount; ownTimeout and ownClear are a timer of the runner's own, never on that clock.
 //
 // The report: a line a test, `PATH > describe > name<TAB>pass|fail|skip|todo<TAB>REASON`, a repeated name numbered in its
 // file's order (` #2`), and a line a file for its load (`PATH > (load)`); tabs, newlines and backslashes in a name or a reason

@@ -5421,3 +5421,18 @@ all_proxy's is left alone. NO_PROXY matches addresses as addresses (IPv6 and map
 name's end. An https proxy whose host is an address written otherwise (0x7f.1) is a name to TLS. A certificate, key or CA of fetch's
 tls that does not parse gives Bun's FailedToOpenSocket, the parser's error its cause, and nothing over http:. Own case
 bun-fetch-proxy-rules. Bun.serve refuses `http1: false` with neither http2 nor http3 in its place (own/bun-http2-parked).
+
+**As built: the loop's clock, a test's clock, a run's end** (JS11.4, 2026-12-14). The loop read the real clock only when it waited, so a
+program that loops on setImmediate until a timer fires never ended, and a test file with such a loop ran to its cap, its later tests
+unseen: each round of immediates reads it now (own case bun-loop-clock, its fault immediates-still-clock). bun:test's fake timers
+are a clock in the host (go/arbace/js/bun/fake.go) that only the test moves: setTimeout and setInterval under any name a program kept
+them by, Bun.sleep, AbortSignal.timeout, Date, performance.now and process.hrtime are on it, immediates and what the runtime times for
+itself are not (bun-fake-clock). An error nothing handles ends the run with status 1 once the immediates are over, without its other
+timers and its server, as Bun's loop does; a server's handler's error is not one (bun-error-ends, run-after-error). The mocks and
+matchers of bun:test are written anew after Bun's and Jest's documentation and what Bun's tests state (bun-jest-mock, bun-jest-expect):
+expect.test.js, expect-label.test.ts and fake-timers' sinonjs.test.ts pass whole. process.emitWarning gives its listeners an Error, on a
+later tick, and the print on standard error is a listener of "warning" itself, as Node documents it. Bun.cron parses the five fields
+and runs a job in the process, in UTC alone: another zone is refused by name (the zones are ECMA-402's, parked), as are the jobs of the
+system's scheduler, which the sandbox has not (bun-cron, with Bun.randomUUIDv5). rt holds a host's weak reference (WeakRefTo) for
+AbortSignal.timeout, whose signal nobody keeps is not kept by its timer. `--layer DIR` takes bun:test's module from DIR too, so a
+control can change a matcher.

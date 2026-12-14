@@ -997,3 +997,21 @@ _control/proxy-login-dropped own/bun-fetch-proxy-rules statement want.out proxy%
 _control/proxy-suffix own/bun-fetch-proxy-rules statement want.out "0.0.1"%20127.0.0.1%20proxy "0.0.1"%20127.0.0.1%20origin
 _control/proxy-socks-direct own/bun-fetch-proxy-rules statement want.out UnsupportedProxyProtocol origin
 _check/fetch-proxy-rules-self own/bun-fetch-proxy-rules self
+# JS11.4, the timers' clock in the host, bun:test's mocks and matchers, the run's end (own/bun-loop-clock, bun-fake-clock, bun-jest-expect,
+# bun-jest-mock, bun-error-ends, bun-cron): immediates-still-clock, the loop's clock not read between two rounds of immediates (a loop of
+# immediates never sees its timer due); fake-zero-delay, a delay of 0 due at once on a test's clock, not after 1 ms; run-after-error, the
+# timers and the server going on after an error nothing handled; a label not shown; a call's arguments compared without their count; a
+# date and a weekday both asked of a cron expression that restricts both; a version 4 in a version 5 UUID.
+_control/loop-still-clock own/bun-loop-clock fault immediates-still-clock
+_control/fake-zero-delay own/bun-fake-clock fault fake-zero-delay
+_control/error-run-on own/bun-error-ends fault run-after-error
+_control/expect-label-dropped own/bun-jest-expect layer-replace test.ts return%20label%20===%20""%20? return%20label%20!==%20null%20?
+_control/mock-args-uncounted own/bun-jest-mock layer-replace test.ts c.length%20===%20args.length%20&&%20args.every args.every
+_control/cron-both-days own/bun-cron layer-replace bun/cron.ts s.either%20?%20date%20||%20day%20: s.either%20?%20date%20&&%20day%20:
+_control/uuid-v5-version own/bun-cron layer-replace bun/misc.ts 0x0f)%20|%200x50 0x0f)%20|%200x40
+_check/loop-clock-self own/bun-loop-clock self
+_check/fake-clock-self own/bun-fake-clock self
+_check/jest-expect-self own/bun-jest-expect self
+_check/jest-mock-self own/bun-jest-mock self
+_check/error-ends-self own/bun-error-ends self
+_check/bun-cron-self own/bun-cron self
