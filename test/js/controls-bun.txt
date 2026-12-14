@@ -1065,3 +1065,21 @@ _control/js114-nodeutil-iserror-tag own/bun-js114-nodeutil layer-replace node/ut
 _control/js114-nodeutil-errno-table own/bun-js114-nodeutil layer-replace node/util.ts [-3008,%20"EAI_NONAME" [-3008,%20"EAI_NONAMEx"
 _control/js114-nodeutil-validate-allow-array own/bun-js114-nodeutil layer-replace internal/validators.ts !(options%20&%20kValidateObjectAllowArray)%20&&%20Array.isArray false%20&&%20Array.isArray
 _check/js114-nodeutil-self own/bun-js114-nodeutil self
+# JS11.4 CHUNKS (test/js/own/bun-serve-lengths, bun-serve-chunk-ext, bun-socket-drain, bun-fetch-backpressure): a Content-Length of
+# any number of digits, chunk extensions past 16 KiB, fs promises settled in the same turn, a fetch that reads on past its pause, one
+# whose collected body keeps its connection and one whose transfer holds its signal (and the Response by its listener); and the statements with a refusal, the second request or a byte count changed: must fail.
+_control/chunks-length-digits own/bun-serve-lengths layer-replace node/http.ts /^[0-9]{1,18}$/ /^[0-9]+$/
+_control/chunks-length-sign own/bun-serve-lengths statement want.out refused%20"+5":%20Bun.serve%20400 refused%20"+5":%20Bun.serve%20200
+_control/chunks-length-smuggled own/bun-serve-lengths statement want.out seen:%20[] seen:%20["/smuggled"]
+_check/chunks-length-self own/bun-serve-lengths self
+_control/chunks-ext-node own/bun-serve-chunk-ext layer-replace node/http.ts MAX_CHUNK_EXT%20=%2016384 MAX_CHUNK_EXT%20=%20163840
+_control/chunks-ext-bun own/bun-serve-chunk-ext statement want.out 16%20KiB%20and%20a%20byte:%20Bun.serve%20413%20- 16%20KiB%20and%20a%20byte:%20Bun.serve%20200%20n=2
+_check/chunks-ext-self own/bun-serve-chunk-ext self
+_control/chunks-drain-blocks own/bun-socket-drain statement want.out the%20rest%20waits:%20true the%20rest%20waits:%20false
+_check/chunks-drain-self own/bun-socket-drain self
+_control/chunks-fs-same-turn own/bun-fetch-backpressure layer-replace node/fs.ts await%20turned(); ;
+_control/chunks-fetch-reads-on own/bun-fetch-backpressure fault read-ahead-unbounded
+_control/chunks-fetch-kept own/bun-fetch-backpressure fault fetch-abandoned-kept
+_control/chunks-fetch-signal own/bun-fetch-backpressure fault fetch-signal-held
+_control/chunks-zstd-held own/bun-fetch-backpressure statement want.out flushed%20bytes:%20300000 flushed%20bytes:%20262144
+_check/chunks-fetch-self own/bun-fetch-backpressure self

@@ -5,7 +5,8 @@
   :path "arbace/js/bun/http"
   :config {:goos "linux" :goarch "amd64" :goamd64 "v1" :toolchain "go1.27.1" :lang "go1.27" :tags [] :goexperiment "" :cgo false :compiler "gc"}
   :files ["client.go" "common.go" "decode.go" "idle.go" "reqframe.go" "server.go" "wire.go" "ws.go"]
-  :init-order [ErrNotLoopback commonNames commonIndex days months Now errSevered DefaultLimits ErrLineTooLong]
+  :test-files ["http_test.go" "idle_test.go"]
+  :init-order [ErrNotLoopback commonNames commonIndex days months Now errSevered DefaultLimits ErrLineTooLong ErrChunkExt]
   :positions :full)
 
 (load "http/client")
@@ -16,3 +17,5 @@
 (load "http/server")
 (load "http/wire")
 (load "http/ws")
+(load "http/http_test")
+(load "http/idle_test")
