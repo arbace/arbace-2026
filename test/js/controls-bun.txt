@@ -950,3 +950,7 @@ _check/net-write-cb-self own/bun-net-write-cb self
 # spawn-depth-unbounded), the sample goes on to the twelve where it stops by itself: must fail.
 _control/spawn-depth-unbounded own/bun-spawn-depth fault spawn-depth-unbounded
 _check/spawn-depth-self own/bun-spawn-depth self
+# JS11.4 (own/bun-sqlite-fds: the descriptors SQLite holds on the program's databases in the guest's /proc/self/fd): taken out of
+# the view (the fault own-fds-hidden), an open database shows none: must fail.
+_control/own-fds-hidden own/bun-sqlite-fds fault own-fds-hidden
+_check/sqlite-fds-self own/bun-sqlite-fds self

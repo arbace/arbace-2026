@@ -5367,3 +5367,11 @@ the tree had none. test/js/bun-spawn/refusals, which tried `bun --hot main.ts` o
 without end once `--hot` was provided: over 600 processes and 59 GiB in two minutes. A driver now knows its depth
 (`JSI_BUN_DEPTH`, the driver's own environment, never the guest's), and past eight a spawn fails with EAGAIN, as where no process
 can be made. Bun's tests go three deep. Breadth is not bounded. Own case bun-spawn-depth, its fault `spawn-depth-unbounded`.
+
+**As built: a database's descriptors** (JS11.4, 2026-12-14; its own commit, for the user to rule on). JSS99 (a) gives the guest's
+`/proc/self/fd` as node_fs's descriptor table. SQLite opens its files itself, so the table does not hold them, and sqlite.test.js's
+"db.prepare() whose binding throws leaves no statement that keeps the file open after close()" read 0 where it must read 1. The view
+now lists too the databases the program opened through bun:sqlite, and their `-wal`, `-shm` and `-journal`, while the process holds
+them: each a link to the guest's path, numbered in order from 65,536. No other file of the process is listed, and neither its
+path nor its number on the host. Without the user's word for it, the commit goes and the row is `:sandbox` again. Own case
+bun-sqlite-fds, its fault `own-fds-hidden`.
