@@ -1,6 +1,30 @@
+// posix.parse, posix.dirname, format and win32.relative below are ported from Node's lib/path.js
+// (nodejs/node), whose notice follows (LICENSE.md, "Node.js").
+/*
+ * Copyright Joyent, Inc. and other Node contributors.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sublicense, and/or sell copies of the Software, and to permit
+ * persons to whom the Software is furnished to do so, subject to the
+ * following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included
+ * in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+ * NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+ * USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
 // node:path (doc/js/SPEC.md §17.2's JS10.4): Node's path module as its documentation states it (path.md): the POSIX
 // functions (the module itself, path.posix) and the Windows ones (path.win32), each written here from the documented
-// behaviour; the working directory resolve starts from is the Bun host's. Arbace's own; no engine's or runtime's code.
+// behaviour; the working directory resolve starts from is the Bun host's. The rest is Arbace's own.
 import { validateString } from "arbace:layer/internal/errors";
 import fsn from "arbace:native/fs";
 

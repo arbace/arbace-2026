@@ -1,4 +1,6 @@
-// the column grouping of long arrays below (groupArrayElements) is derived from Node's lib/internal/util/inspect.js (nodejs/node), whose notice follows (LICENSE.md, "Node.js").
+// the column grouping of long arrays below (groupArrayElements), the stack's marks (markCwd, markNodeModules), the colours, the class
+// and constructor labels, the property lines, the prototypes' entries, formatWithOptions and the width of a character are derived from
+// Node's lib/internal/util/inspect.js (nodejs/node), whose notice follows (LICENSE.md, "Node.js").
 /*
  * Copyright Joyent, Inc. and other Node contributors.
  *
@@ -23,7 +25,7 @@
  */
 // util.inspect and util.format (doc/js/SPEC.md §17.2's JS10.4) as Node's util documentation states them (util.md:
 // util.inspect's options depth, colors, showHidden, breakLength, compact, sorted, maxArrayLength, maxStringLength,
-// getters, numericSeparator; util.inspect.custom; util.format's %s %d %i %f %j %o %O %c %%): the walk is Arbace's own.
+// getters, numericSeparator; util.inspect.custom; util.format's %s %d %i %f %j %o %O %c %%): the walk is Arbace's own but for the functions named above.
 // A value's text follows Node's documented shapes ("{ a: 1 }", "[ 1, 2 ]", "Map(1) { 'a' => 1 }", "[Function: f]",
 // "<ref *1>" and "[Circular *1]"); the layout is the one-line-or-one-entry-a-line rule (breakLength 80, compact 3), and, for
 // arrays of more than six entries, Node's column grouping (groupArrayElements below, after lib/internal/util/inspect.js of

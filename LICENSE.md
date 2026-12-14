@@ -365,6 +365,8 @@ Copyright (C) 1995-2026 Jean-loup Gailly and Mark Adler (https://zlib.net), and 
 - `go/arbace/py/zlib_zutil.ae`, `zlib_deflate.ae`, `zlib_trees.ae`, `zlib_inflate.ae` (pyi's module `zlib`): zlib 1.3.2 ported to
   Go from the two Java ports and, for the paths they leave out (deflate_rle, Z_FIXED, the gzip wrapper, inflate's gzip header),
   zlib's C (deflate.c, trees.c, inflate.c, inftrees.c).
+- `go/arbace/js/bun/zlibdeflate.ae` and `zlibinflate.ae` (node:zlib on the Bun host): zlib 1.3's `deflate.c`, `trees.c`, `inflate.c`
+  and `inftrees.c` ported to Go.
 
 ### C libraries compiled for pyi (`go/arbace/clib/`)
 
@@ -1369,15 +1371,51 @@ Further files of MLIR's crop, each from the same pin and under the same license,
   below, "Brotli"). `go/arbace/js/bun/zstdc/` (`aot.ae`, `aot/prog.ae`) is zstd 1.5.7 compiled by cf2g from
   `go/arbace/clib/zstd`'s node program (the zstd entry above; text below, "zstd"). Arbace's own: `tools/pyi/clib/brotli/lib.conf`,
   `tools/pyi/clib/brotli/bunbrotli.c`, `bin/lib/jsi/ccomp.bash`, `ccomp-nodes.py`, `ccomp-aot.ae` (a copy of
-  `tools/pyi/clib/aot_forms.ae` with another package path) and `go/arbace/js/bun/ccomp/`.
-- Node.js: `js/bun/node/url.ts`'s legacy URL parser (parse, format, resolve, resolveObject and their host, escape and resolve
-  rules) is derived from Node's `lib/url.js` (https://github.com/nodejs/node; Bun carries the same file with its edits as
-  `src/js/node/url.ts`, at the pinned bun corpus's `a7733435cf40`), and `js/bun/node/fs.ts`'s ReadStream and WriteStream follow
-  Node's `lib/internal/fs/streams.js`, and `js/bun/node/tty.ts`'s colour-depth rules (getColorDepth, hasColors) follow Node's
-  `lib/internal/tty.js`, and `js/bun/internal/inspect.ts`'s column grouping of long arrays (groupArrayElements) follows Node's
-  `lib/internal/util/inspect.js`; the four files keep Node's notice: MIT License, Copyright Joyent, Inc. and other Node
-  contributors (text below, "Node.js"). The rest of the Bun layer (`js/bun/`), but for those files and test.ts's diff, is Arbace's
-  own, written after Bun's and Node's documentation.
+  `tools/pyi/clib/aot_forms.ae` with another package path) and `go/arbace/js/bun/ccomp/`, but for its contexts' steps and error codes
+  (Node's: the Node.js entry below).
+- Node.js (https://github.com/nodejs/node; Bun carries most of these files with its edits under `src/js/`, at the pinned bun corpus's
+  `a7733435cf40`, the copy compared): MIT License, Copyright Joyent, Inc. and other Node contributors, Copyright Node.js contributors
+  (text below, "Node.js"); each file keeps Node's notice. What follows Node's code, function for function or closely:
+  - `js/bun/node/url.ts`: the legacy URL parser (parse, format, resolve, resolveObject and their host, escape and resolve rules) from
+    `lib/url.js`; fileURLToPath, pathToFileURL and urlToHttpOptions after `lib/internal/url.js`;
+  - `js/bun/node/fs.ts`: ReadStream and WriteStream after `lib/internal/fs/streams.js`;
+  - `js/bun/node/tty.ts`: getColorDepth and hasColors after `lib/internal/tty.js`, _refreshSize after `lib/tty.js`, the cursor
+    functions after `lib/internal/readline/callbacks.js`;
+  - `js/bun/internal/inspect.ts`: groupArrayElements, markCwd, markNodeModules, the colour table, the class and constructor labels,
+    prop, protoEntries, hasBuiltInToString, formatInner and the character widths after `lib/internal/util/inspect.js`;
+  - `js/bun/node/zlib.ts`: ZlibBase, Zlib, Brotli, Zstd, processChunk, processChunkSync, processCallback, flush, params and the
+    one-shot functions, a port of `lib/zlib.js`; `go/arbace/js/bun/node_zlib.ae` and `go/arbace/js/bun/ccomp/ccomp.ae`: the contexts'
+    steps and error codes, ports of `src/node_zlib.cc`;
+  - `js/bun/node/stream.ts`: Stream.pipe, Readable, Writable, Duplex, Transform, from, finished and pipeline after
+    `lib/internal/streams/` (`legacy.js`, `readable.js`, `writable.js`, `duplex.js`, `transform.js`, `from.js`, `end-of-stream.js`,
+    `pipeline.js`, `destroy.js`), the adapters to and from WHATWG streams after `lib/internal/webstreams/adapters.js`;
+  - `js/bun/node/events.ts`: the emitter and `on` after `lib/events.js`, addAbortListener after
+    `lib/internal/events/abort_listener.js`;
+  - `js/bun/node/assert.ts`: throws, rejects, ifError and match's checks after `lib/assert.js`;
+  - `js/bun/node/util.ts`: promisify, callbackify, inherits, _extend, deprecate and aborted after `lib/util.js` and
+    `lib/internal/util.js`, shouldColorize after `lib/internal/util/colors.js`;
+  - `js/bun/node/path.ts`: posix.parse, posix.dirname, format and win32.relative from `lib/path.js`;
+  - `js/bun/node/querystring.ts`: escape, unescape and the primitives' conversion after `lib/querystring.js`;
+  - `js/bun/node/readline.ts`: the cursor functions after `lib/internal/readline/callbacks.js`, Readline after
+    `lib/internal/readline/promises.js`, question after `lib/readline/promises.js`;
+  - `js/bun/node/tls.ts`: checkServerIdentity and its check from `lib/tls.js`;
+  - `js/bun/node/string_decoder.ts`: decodeData and flushData from `src/string_decoder.cc`;
+  - `js/bun/node/trace_events.ts`: Tracing after `lib/trace_events.js`;
+  - `js/bun/internal/mime.ts` after `lib/internal/mime.js`; `js/bun/internal/parse_args.ts`'s tokenize after
+    `lib/internal/util/parse_args/parse_args.js`; `js/bun/internal/errors.ts`'s validateNumber and AbortError after
+    `lib/internal/validators.js` and `lib/internal/errors.js`.
+  The rest of `js/bun/` and `go/arbace/js/bun/` was written after Bun's and Node's documentation and their observable behaviour, and is
+  Arbace's own as far as the comparison of 2026-12-14 with the pinned corpus's sources found (by a script over every file, the close
+  pairs read), but for what the Bun entry below names.
+- Third-party code of the Bun layer: `js/bun/node/url.ts`'s punycodeDecode after punycode.js (https://github.com/mathiasbynens/punycode.js),
+  MIT License, Copyright Mathias Bynens; `js/bun/node/util.ts`'s escape sequence pattern, ansi-regex's
+  (https://github.com/chalk/ansi-regex), and `js/bun/bun/ansi.ts`'s wrapLine, wrapWord and trimRight after wrap-ansi
+  (https://github.com/chalk/wrap-ansi), MIT License, Copyright (c) Sindre Sorhus; `js/bun/node/fs.ts`'s Utf8Stream after SonicBoom
+  (https://github.com/pinojs/sonic-boom), as Node's `lib/internal/streams/fast-utf8-stream.js` carries it, MIT License, Copyright
+  (c) 2017 Matteo Collina; `go/arbace/js/bun/bunhash.ae`'s CityHash after `city.cc` of https://github.com/google/cityhash, MIT
+  License, Copyright (c) 2011 Google, Inc. (the MIT License's text below, "Node.js", under each one's own copyright line). Its other
+  hashes are written from their published definitions: wyhash (Wang Yi, public domain), rapidhash (Nicolas De Carli), xxHash (Yann
+  Collet), MurmurHash (Austin Appleby, public domain).
 - libuv: the error table of `js/bun/node/util.ts` (`uvErrors`: names, Linux numbers and messages) is `UV_ERRNO_MAP` of libuv's
   `include/uv.h` (https://github.com/libuv/libuv), written from memory and compared with the copy Bun carries as
   `src/jsc/bindings/libuv/uv.h` at the pinned bun corpus's `a7733435cf40` (the same names and messages): MIT License, Copyright
@@ -1385,8 +1423,15 @@ Further files of MLIR's crop, each from the same pin and under the same license,
 - Bun: the line and character diff and `toEqual`'s failure printer in `js/bun/test.ts` are ported from Bun
   (https://github.com/oven-sh/bun at the pinned bun corpus's `a7733435cf40`: `src/text_diff/lib.rs`,
   `src/runtime/test_runner/diff/printDiff.rs`, `diff_format.rs`, and `src/runtime/test_runner/expect/toThrow.rs`'s waiting for a
-  returned promise): MIT License (Bun's LICENSE.md: "Bun itself is MIT-licensed"; it names no copyright holder) (text below,
-  "Bun"). text_diff's cleanup passes are diff-match-patch's (Copyright 2018 The diff-match-patch Authors): Apache License 2.0
+  returned promise). JSS105 (a) (the user, 2026-12-14): `go/arbace/js/bun/errprint.ae` is ported from `src/jsc/VirtualMachine.rs`
+  (print_errorlike_object to print_stack_trace), `go/arbace/js/bun/bun.ae`'s githubAnnotation from the same file's
+  print_github_annotation; `go/arbace/js/bun/load.ae`'s resolveMsg and its helpers follow `src/jsc/ResolveMessage.rs`,
+  `go/arbace/js/bun/node.ae`'s layerESM `src/jsc/bindings/ModuleLoader.cpp`, `go/arbace/js/bun/sqlite/wrapper.ae`'s class Database
+  `src/js/bun/sqlite.ts`, `go/arbace/js/bun/ccomp/ccomp.ae`'s nextIsFrame `src/runtime/node/zlib/NativeZstd.rs`, and
+  `js/bun/node/tls.ts`'s sniName and checkServerIdentity's host name guard `src/js/node/tls.ts`; each file's header says so. MIT
+  License (Bun's LICENSE.md: "Bun itself is MIT-licensed"; it names no copyright holder) (text below, "Bun"). The Database's
+  transactions are, through Bun's, better-sqlite3's (https://github.com/WiseLibs/better-sqlite3, `lib/methods/transaction.js`): MIT
+  License, Copyright (c) 2017 Joshua Wise (the MIT License's text below, "Node.js", under that copyright line). text_diff's cleanup passes are diff-match-patch's (Copyright 2018 The diff-match-patch Authors): Apache License 2.0
   (text below, "Murmur3 (Guava)").
 - The WHATWG Encoding Standard's data: `go/arbace/js/whatwg/encoding-indexes.txt` is generated by `bin/jsi encoding gen`
   (`tools/whatwgenc`, Arbace's own) from `encodings.json` and the `index-*.txt` files of https://github.com/whatwg/encoding at
@@ -2012,9 +2057,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-## Node.js (lib/url.js, lib/internal/fs/streams.js): MIT License
+## Node.js: MIT License
 The notice of Node's `lib/url.js` (https://github.com/nodejs/node), as Bun's `src/js/node/url.ts` carries it at the pinned bun
-corpus, byte for byte but for the comment markers:
+corpus, byte for byte but for the comment markers; the files of Node's that carry no notice of their own are under its `LICENSE`, the
+same terms, "Copyright Node.js contributors. All rights reserved.":
 
 Copyright Joyent, Inc. and other Node contributors.
 

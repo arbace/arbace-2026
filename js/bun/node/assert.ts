@@ -1,10 +1,35 @@
+// the checks of throws, rejects, doesNotThrow, ifError and match below (getActual, checkError, expectsError, expectsNoError,
+// ifError) follow Node's lib/assert.js (nodejs/node), whose notice follows (LICENSE.md, "Node.js").
+/*
+ * Copyright Joyent, Inc. and other Node contributors.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sublicense, and/or sell copies of the Software, and to permit
+ * persons to whom the Software is furnished to do so, subject to the
+ * following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included
+ * in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+ * NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+ * USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
 // node:assert (doc/js/SPEC.md §17.2's JS10.4) as Node's documentation states it (assert.md): assert and ok, equal,
 // notEqual, strictEqual, notStrictEqual, deepEqual, notDeepEqual, deepStrictEqual, notDeepStrictEqual,
 // partialDeepStrictEqual, throws, doesNotThrow, rejects, doesNotReject, match, doesNotMatch, ifError, fail; AssertionError
 // (code ERR_ASSERTION, actual, expected, operator, generatedMessage); assert.strict, whose equal and deepEqual are the
 // strict ones. The generated messages take Node's documented heads ("Expected values to be strictly equal:") with the values
 // as util.inspect shows them, a line diff ("+ actual - expected") when they span lines; the source text of a failing
-// assert.ok's argument is not read (its inspected value stands in). Arbace's own, from the documentation.
+// assert.ok's argument is not read (its inspected value stands in). AssertionError and the diff are Arbace's
+// own, from the documentation.
 import { inspect } from "arbace:layer/internal/inspect";
 import { deepEqual as compareDeep } from "arbace:layer/internal/compare";
 import { argType, nodeError } from "arbace:layer/internal/errors";

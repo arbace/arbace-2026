@@ -1,8 +1,32 @@
+// the cursor functions below follow Node's lib/internal/readline/callbacks.js, the Readline class of node:readline/promises
+// lib/internal/readline/promises.js, its question lib/readline/promises.js (nodejs/node), whose notice follows (LICENSE.md, "Node.js").
+/*
+ * Copyright Joyent, Inc. and other Node contributors.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sublicense, and/or sell copies of the Software, and to permit
+ * persons to whom the Software is furnished to do so, subject to the
+ * following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included
+ * in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+ * NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+ * USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
 // node:readline (doc/js/SPEC.md §17.4's JS11.4; readline.md): an Interface over a readable input, line by line (the lines of
 // the input split on \n, \r and \r\n, the last one unterminated), question, prompt, pause, resume, write, close, the async
 // iterator, and the cursor functions (clearLine, clearScreenDown, cursorTo, moveCursor) as the ANSI sequences Node writes.
 // The terminal's line editor (keys, history, completion) is not part of it: a terminal Interface reads lines as a plain one
-// does. Arbace's own, from the documentation.
+// does. The Interface is Arbace's own, from the documentation.
 import { EventEmitter } from "node:events";
 import { StringDecoder } from "node:string_decoder";
 import { argType, nodeError, validateFunction, validateString, AbortError } from "arbace:layer/internal/errors";

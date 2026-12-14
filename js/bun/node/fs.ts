@@ -1,4 +1,5 @@
-// its ReadStream and WriteStream follow Node's lib/internal/fs/streams.js (nodejs/node), whose notice follows (LICENSE.md, "Node.js").
+// its ReadStream and WriteStream follow Node's lib/internal/fs/streams.js (nodejs/node), whose notice follows (LICENSE.md, "Node.js");
+// its Utf8Stream follows lib/internal/streams/fast-utf8-stream.js, which is SonicBoom (MIT, Matteo Collina; LICENSE.md, "Third-party code of the Bun layer").
 /*
  * Copyright Joyent, Inc. and other Node contributors.
  *

@@ -2,7 +2,8 @@
 // packages/bun-types/bun.d.ts) and its tests expect them: Bun.stringWidth, Bun.stripANSI, Bun.sliceAnsi and Bun.wrapAnsi over
 // one recognizer of ECMA-48's escape sequences and one segmenter of extended grapheme clusters (UAX #29's rules, the
 // properties by the RegExp engine's Unicode tables), so that the four agree on what is visible and how wide it is. Arbace's own,
-// from the documentation, ECMA-48 and Unicode's UAX #29 and #11; wrapAnsi follows the wrap-ansi package's documented rules.
+// from the documentation, ECMA-48 and Unicode's UAX #29 and #11; wrapAnsi's wrapLine,
+// wrapWord and trimRight follow the wrap-ansi package's index.js (MIT, Sindre Sorhus; LICENSE.md, "Third-party code of the Bun layer").
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The recognizer: a string as text code points and escape sequences
