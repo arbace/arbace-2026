@@ -3,6 +3,7 @@
 // of its own below so a slice that provides another adds its block and its line in `exposedInternals` without touching these.
 // Arbace's own, from the statements of the tests that read them (Node's lib/internal/validators.js's documented behaviour).
 import { argType } from "arbace:layer/internal/errors";
+import { FixedQueue } from "arbace:layer/internal/fixed_queue";
 
 // ---- internal/validators ----
 const kValidateObjectNone = 0;
@@ -38,4 +39,5 @@ const validators = {
 // ---- the table ----
 export const exposedInternals: any = {
   "internal/validators": validators,
+  "internal/fixed_queue": FixedQueue,
 };
