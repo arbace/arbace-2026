@@ -24,3 +24,4 @@ js/node/util/node-inspect-tests/parallel/util-inspect-long-running.test.mjs	1500
 js/web/fetch/fetch-stream-cancel-leak.test.ts	450	180 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 12 rows against 6 at 120 s
 js/web/fetch/fetch.stream.test.ts	400	162 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 122 rows
 js/web/request/request-method-getter.test.ts	1200	502 s alone (main's host, 2026-12-13, js5-1211 at d7eddbe74, GOMAXPROCS=1), 7 rows against 3 at 120 s
+js/web/fetch/fetch-tcp-stress.test.ts	600	211 s alone (the arm64 VM, 2026-12-14, GOMAXPROCS=1), 5 rows, all pass

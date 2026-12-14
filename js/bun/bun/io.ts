@@ -88,6 +88,17 @@ function toPath(p: any): string {
 
 type Rec = { kind: "path" | "fd"; path: string; fd: number; start: number; end: number; type: string; file: true; lastModified?: number };
 
+// statToRead: a path's status as it is opened to be read: what keeps it from being opened is the open's error (JS11.4 STR), as Bun,
+// which opens the file, has it
+function statToRead(path: string): any {
+  try {
+    return fs.statSync(path);
+  } catch (e: any) {
+    if (e?.code === "ENOENT" || e?.code === "ENOTDIR" || e?.code === "EACCES") throw fileError(e.code, "open", path);
+    throw e;
+  }
+}
+
 // readWhole: the bytes of r's file (the standard input's are read through Bun.stdin, asynchronously: none here)
 function readWhole(r: Rec): Uint8Array {
   let b: Uint8Array;
@@ -96,13 +107,7 @@ function readWhole(r: Rec): Uint8Array {
     else if (r.fd === 1 || r.fd === 2) b = new Uint8Array(0);
     else b = fs.readFileSync(r.fd);
   } else {
-    let st: any;
-    try {
-      st = fs.statSync(r.path);
-    } catch (e) {
-      throw e;
-    }
-    if (st.isDirectory()) throw fileError("EISDIR", "read", r.path);
+    if (statToRead(r.path).isDirectory()) throw fileError("EISDIR", "read", r.path);
     b = fs.readFileSync(r.path);
   }
   const n = b.length;
@@ -728,6 +733,8 @@ method("stream", function (this: any) {
       off += n;
     },
   });
+  // a path that cannot be opened is getReader()'s error (streams.test.js, "ReadableStream for File errors")
+  if (r.kind === "path") streamOpens(out, () => void statToRead(r.path));
   // the stream is this file's: a body over it keeps the file's type (fetch's bodies, the server's Content-Type)
   $blob.fromStream(out, this);
   return out;
@@ -1106,6 +1113,7 @@ function bodyUsed(): any {
 }
 
 const directSink = web.get("$directSink");
+const streamOpens = web.get("$streamOpens");
 
 // socketPut: BYTES written to the socket FD, a write that would wait resumed at its next writable turn
 function socketPut(fd: number, bytes: Uint8Array): Promise<void> {
@@ -1185,6 +1193,8 @@ function pumpBody(rec: Rec, data: any, createPath: boolean, mode: any, limit: nu
     finish();
     return Promise.resolve(0);
   }
+  // a file's stream that cannot be opened fails in the first read here, not in getReader() (web-stream-state.test.ts: errored, locked)
+  streamOpens(stream, undefined);
   // a direct stream's controller is the file's sink (Bun's FileSink): its writes go to the file, a write after it ended throws
   let failed: any = undefined;
   if (typeof directSink === "function") {

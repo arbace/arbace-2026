@@ -75,7 +75,10 @@ if (host.bun) {
       let size = bodySize(body);
       if (size === null) size = undefined;
       else if (size === undefined && body !== null) {
-        const n = Number(headerListGet(r.headers.list, "content-length"));
+        // a fetched body of no stated length is as long as what has come of it (Bun's; fetch.stream.test.ts, "response inspected
+        // size should reflect stream state")
+        const stated = headerListGet(r.headers.list, "content-length");
+        const n = stated === null && body.stream !== null && wholeReaders.has(body.stream) ? body.stream.received : Number(stated);
         if (Number.isInteger(n) && n >= 0) size = n;
       }
       const used = bodyUsed(body);

@@ -163,7 +163,7 @@ class Blob {
   }
   stream() {
     const b = blobOf(this);
-    const out = blobStream(b.bytes);
+    const out = blobStream(b.bytes, host.bun ? arguments[0] : undefined);
     streamSources.set(out, streamSource(this, b));
     return out;
   }
@@ -216,7 +216,9 @@ if (host.bun) {
 }
 
 // blobStream: a byte stream of the bytes, a chunk of at most 64 KiB a pull; each kept with its position for the Bun host's
-// whole read ($blobStreamBytes)
+// whole read ($blobStreamBytes). On the Bun host in Bun's pieces (JS11.4 STR): at most 16 KiB first, then a buffer's, which
+// begins at the CHUNK asked for (at least 256 KiB, at most 2 MiB; none asked: 2 MiB) and doubles once, when a pull fills it; the
+// deliberate fault blob-stream-64k: the other hosts' pieces
 const blobStreams = new WeakMap<object, { bytes: Uint8Array; off: number }>();
 // streamSources: what a stream keeps of the Blob it was made from (Blob.stream(), a Bun.file's, through $blob.fromStream); a body
 // over such a stream keeps the Blob's type for its blob() and a server's Content-Type (JS11.4 K2: body-clone.test.ts), and a
@@ -230,8 +232,11 @@ function streamSource(o: any, b: any): any {
   if (b.file || faults.has("blob-stream-keeps-blob")) return o;
   return { type: b.type };
 }
-function blobStream(bytes: Uint8Array): any {
+function blobStream(bytes: Uint8Array, chunk: any = undefined): any {
   const st = { bytes, off: 0 };
+  const most = 2 * 1024 * 1024;
+  let piece = 65536, first = host.bun && !faults.has("blob-stream-64k"), grows = first;
+  if (first) piece = chunk === undefined || chunk === null ? most : Math.min(most, Math.max(256 * 1024, Math.trunc(Number(chunk)) || 0));
   let s: any;
   s = createReadableByteStream(() => undefined, () => {
     const c = s.controller;
@@ -240,7 +245,12 @@ function blobStream(bytes: Uint8Array): any {
       if (c.pendingPullIntos.length > 0) readableByteStreamControllerRespond(c, 0);
       return resolvedWith(undefined);
     }
-    const n = Math.min(65536, bytes.length - st.off);
+    const n = Math.min(first ? 16384 : piece, bytes.length - st.off);
+    if (first) first = false;
+    else if (grows && n === piece) {
+      piece = Math.min(most, 2 * piece);
+      grows = false;
+    }
     readableByteStreamControllerEnqueue(c, bytes.slice(st.off, st.off + n));
     st.off += n;
     return resolvedWith(undefined);

@@ -925,3 +925,64 @@ _check/net-unread-self own/bun-net-unread self
 # (the fault hot-keeps-modules) runs nothing again, and the sample stops itself: must fail.
 _control/hot-keeps-modules own/bun-hot fault hot-keeps-modules
 _check/hot-self own/bun-hot self
+# JS11.4 (test/js/own/bun-streams-whole: Bun.readableStreamTo* takes a direct stream by one pull()): read as a reader reads it (the
+# fault direct-whole-off), pull() is called until the source closes by itself: must fail.
+_control/streams-whole-off own/bun-streams-whole fault direct-whole-off
+_check/streams-whole-self own/bun-streams-whole self
+# JS11.4 STR (test/js/own/bun-streams-str: direct streams, Bun's own consumers, the lists' limits, a Blob's pieces, node:stream's
+# adapters). Each fault takes one rule away and must fail: str-hook-clean, the close(reason) hook told nothing of an error;
+# str-close-in-pull, close() in pull()'s synchronous part taken at once; str-lists-unbounded, the queues and waiting reads past the
+# limit a test sets; str-used-allowed, a used stream read again; str-sink-gone-kept, a TransformStream's desiredSize once its child is
+# gone; str-no-async-frames, an error of a native callback without the functions that wait for it; str-state-standard, the standard's
+# words for an unusable stream; str-first-read-late, a pipe's first read a turn later; str-blob-64k, a Blob's stream in 64 KiB pieces.
+_control/str-hook-clean own/bun-streams-str fault direct-close-hook-clean
+_control/str-close-in-pull own/bun-streams-str fault direct-close-in-pull
+_control/str-lists-unbounded own/bun-streams-str fault stream-lists-unbounded
+_control/str-used-allowed own/bun-streams-str fault stream-used-allowed
+_control/str-sink-gone-kept own/bun-streams-str fault sink-gone-kept
+_control/str-no-async-frames own/bun-streams-str fault stream-no-async-frames
+_control/str-state-standard own/bun-streams-str fault stream-state-standard
+_control/str-first-read-late own/bun-streams-str fault pipe-first-read-late
+_control/str-blob-64k own/bun-streams-str fault blob-stream-64k
+_check/streams-str-self own/bun-streams-str self
+# JS11.4 STR, fetch (own/bun-fetch-framing): te-codes-lost, a refused Transfer-Encoding told as a socket's error; fetch-cut-whole, a
+# compressed response cut after its coding's end taken for whole; fetch-size-unread, the statement that a Response is printed with a
+# size it has not received: each must fail.
+_control/te-codes-lost own/bun-fetch-framing fault fetch-codes-lost
+_control/fetch-cut-whole own/bun-fetch-framing fault fetch-decoded-cut-whole
+_control/fetch-size-unread own/bun-fetch-framing statement want.out Response%20(4%20bytes)%20then Response%20(6%20bytes)%20then
+# JS11.4 STR, the idle time (own/bun-serve-busy-loop): the stalls of the program's loop counted as its connections' idleness (the fault
+# idle-counts-stalls), a stream behind them is cut: must fail.
+_control/idle-counts-stalls own/bun-serve-busy-loop fault idle-counts-stalls
+_check/busy-loop-self own/bun-serve-busy-loop self
+# JS11.4 STR, node:net (own/bun-net-write-cb): the statement that the writes a destroyed connection had not taken are never called back:
+# must fail.
+_control/net-write-cb-lost own/bun-net-write-cb statement want.out destroyed%20here:%2064/64 destroyed%20here:%203/64
+_check/net-write-cb-self own/bun-net-write-cb self
+# JS11.4 (own/bun-spawn-depth: children start children eight deep, then EAGAIN): the bound taken away (the fault
+# spawn-depth-unbounded), the sample goes on to the twelve where it stops by itself: must fail.
+_control/spawn-depth-unbounded own/bun-spawn-depth fault spawn-depth-unbounded
+_check/spawn-depth-self own/bun-spawn-depth self
+# JS11.4 (own/bun-sqlite-fds: the descriptors SQLite holds on the program's databases in the guest's /proc/self/fd): taken out of
+# the view (the fault own-fds-hidden), an open database shows none: must fail.
+_control/own-fds-hidden own/bun-sqlite-fds fault own-fds-hidden
+_check/sqlite-fds-self own/bun-sqlite-fds self
+# JS11.4 (own/bun-sqlite-paths: the files SQL names, by ATTACH and VACUUM INTO, are the guest's): sqlite-attach-outside, the statement
+# that a path outside the mounts opens; sqlite-host-path, that PRAGMA database_list tells another path than the guest's;
+# sqlite-vacuum-outside, that VACUUM INTO writes outside the mounts: each must fail.
+_control/sqlite-attach-outside own/bun-sqlite-paths statement want.out /etc/hostname:%20SQLITE_CANTOPEN%20unable%20to%20open%20database:%20/etc/hostname /etc/hostname:%20SQLITE_NOTADB%20file%20is%20not%20a%20database
+_control/sqlite-host-path own/bun-sqlite-paths statement want.out rel=/tmp/a/rel.db rel=/mnt/a/rel.db
+_control/sqlite-vacuum-outside own/bun-sqlite-paths statement want.out outside:%20SQLITE_CANTOPEN outside:%20OK
+_check/sqlite-paths-self own/bun-sqlite-paths self
+# JS11.4 (own/bun-filehandle-dropped: a FileHandle collected without close()): filehandle-silent, the statement that nothing tells the
+# program; filehandle-leaked, that the descriptors stay open; filehandle-closed-under-write, that a writeFile under way loses its
+# descriptor: each must fail.
+_control/filehandle-silent own/bun-filehandle-dropped statement want.out closed:%200 closed:%205
+_control/filehandle-leaked own/bun-filehandle-dropped statement want.out /tmp/dropped4%20|%20descriptors%20left:%200 /tmp/dropped4%20|%20descriptors%20left:%205
+_control/filehandle-closed-under-write own/bun-filehandle-dropped statement want.out part4%20part5%20 part4%20
+_check/filehandle-dropped-self own/bun-filehandle-dropped self
+# JS11.4 (own/bun-timer-this: a timer callback is called on its handle): timer-this-undefined, the statement that this is not the
+# Timeout; timer-order, that 300 timers fire out of order: each must fail.
+_control/timer-this-undefined own/bun-timer-this statement want.out timeout%20true%20Timeout timeout%20false%20Object
+_control/timer-order own/bun-timer-this statement want.out in%20order:%20true in%20order:%20false
+_check/timer-this-self own/bun-timer-this self
