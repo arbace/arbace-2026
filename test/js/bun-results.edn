@@ -65,6 +65,7 @@
 ["own/bun-fetch-misc" :pass ""]
 ["own/bun-fetch-peak" :pass ""]
 ["own/bun-fetch-proxy" :pass ""]
+["own/bun-fetch-proxy-rules" :pass ""]
 ["own/bun-fetch-session" :pass ""]
 ["own/bun-filehandle-dropped" :pass ""]
 ["own/bun-filesink-qa" :pass ""]
