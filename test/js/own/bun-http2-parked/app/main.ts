@@ -40,6 +40,15 @@ try {
 } catch (e) {
   console.log("serve http2: threw", parked(e));
 }
+// HTTP/1.1 switched off with nothing in its place is the caller's error, not the parked protocol's
+for (const opts of [{ http1: false }, { http1: false, http2: true }]) {
+  try {
+    Bun.serve({ port: 0, ...opts, fetch: () => new Response("x") } as any);
+    console.log("serve", JSON.stringify(opts) + ": served");
+  } catch (e) {
+    console.log("serve", JSON.stringify(opts) + ":", (e as any).code === "ERR_BUILTIN_NOT_PROVIDED" ? "parked" : String(e));
+  }
+}
 const plain = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("h1") });
 const secure = Bun.serve({ port: 0, hostname: "127.0.0.1", tls: { key: validKey, cert: validCert }, fetch: () => new Response("h1 over tls") });
 console.log("protocol http2:", await show(fetch(plain.url, { protocol: "http2" } as any)));

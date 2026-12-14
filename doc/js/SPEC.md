@@ -5410,3 +5410,14 @@ comes until the client closes, at most 2 s, then closes (RFC 9112 §9.6; go/arba
 connection was reset and the client could lose the answer: serve-pending-promise-abort-leak.test.ts's 413 was lost in one run of
 five. The server lets go of the connection first, so stop() does not wait for it. Own case bun-serve-refused-linger, where every
 answer was lost before; its control, the fault serve-refused-at-once.
+
+**As built: the environment's proxy** (JS11.4, 2026-12-14). proxy.test.ts imports npm's axios, so it does not load (`:npm`), and its one
+row hid what fetch read otherwise than Bun in http_proxy, https_proxy, all_proxy and NO_PROXY. A copy without its npm and internal
+imports passes 85 of its tests before and 93 after; the 10 left need axios, https-proxy-agent, S3, a Worker or
+bun:internal-for-testing, whose tables of NO_PROXY's grammar and of the variable chosen the glue's functions pass too. A variable is
+read as it is written, not as the URL standard reads a URL: the login ends at the last @, a `\` in it is its own (CORP\ann), one
+with no user is sent. A scheme's own variable that names a proxy of another kind fails the fetch (UnsupportedProxyProtocol);
+all_proxy's is left alone. NO_PROXY matches addresses as addresses (IPv6 and mapped ones, blocks of both families), never by a
+name's end. An https proxy whose host is an address written otherwise (0x7f.1) is a name to TLS. A certificate, key or CA of fetch's
+tls that does not parse gives Bun's FailedToOpenSocket, the parser's error its cause, and nothing over http:. Own case
+bun-fetch-proxy-rules. Bun.serve refuses `http1: false` with neither http2 nor http3 in its place (own/bun-http2-parked).

@@ -1,4 +1,6 @@
 serve http2: threw ERR_BUILTIN_NOT_PROVIDED true
+serve {"http1":false}: TypeError: Cannot disable http1 without enabling http2 or http3
+serve {"http1":false,"http2":true}: parked
 protocol http2: rejected ERR_BUILTIN_NOT_PROVIDED true
 protocol h2: rejected HTTP2Unsupported false
 protocol http1.1: ok 200 h1

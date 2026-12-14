@@ -977,3 +977,10 @@ _check/timer-this-self own/bun-timer-this self
 # connection closed at once, as before: the answers are lost; it must fail.
 _control/serve-refused-at-once own/bun-serve-refused-linger fault serve-refused-at-once
 _check/serve-refused-linger-self own/bun-serve-refused-linger self
+# JS11.4 (own/bun-fetch-proxy-rules: the environment's proxy, its login, NO_PROXY, its name to TLS): proxy-login-dropped, the statement
+# that a login without a user is not sent; proxy-suffix, that an address is exempt by its end; proxy-socks-direct, that a proxy fetch
+# cannot speak to is passed by: each must fail.
+_control/proxy-login-dropped own/bun-fetch-proxy-rules statement want.out proxy%20:pw proxy%20none
+_control/proxy-suffix own/bun-fetch-proxy-rules statement want.out "0.0.1"%20127.0.0.1%20proxy "0.0.1"%20127.0.0.1%20origin
+_control/proxy-socks-direct own/bun-fetch-proxy-rules statement want.out UnsupportedProxyProtocol origin
+_check/fetch-proxy-rules-self own/bun-fetch-proxy-rules self
