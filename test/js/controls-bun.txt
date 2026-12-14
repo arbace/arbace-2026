@@ -979,9 +979,11 @@ _check/streams-str-self own/bun-streams-str self
 _control/te-codes-lost own/bun-fetch-framing fault fetch-codes-lost
 _control/fetch-cut-whole own/bun-fetch-framing fault fetch-decoded-cut-whole
 _control/fetch-size-unread own/bun-fetch-framing statement want.out Response%20(4%20bytes)%20then Response%20(6%20bytes)%20then
-# JS11.4 STR, the idle time (own/bun-serve-busy-loop): the stalls of the program's loop counted as its connections' idleness (the fault
-# idle-counts-stalls), a stream behind them is cut: must fail.
+# JS11.4 STR, the idle time (own/bun-serve-busy-loop): a long stall of the program's loop counted whole as its connections' idleness (the
+# fault idle-counts-stalls), so a stream behind it is cut; a stall that does not count at all, however short (idle-leaves-stalls, the rule
+# until 2026-12-14), so a stream that gives nothing beside a busy loop is not: each must fail.
 _control/idle-counts-stalls own/bun-serve-busy-loop fault idle-counts-stalls
+_control/idle-leaves-stalls own/bun-serve-busy-loop fault idle-leaves-stalls
 _check/busy-loop-self own/bun-serve-busy-loop self
 # JS11.4 STR, node:net (own/bun-net-write-cb): the statement that the writes a destroyed connection had not taken are never called back:
 # must fail.
