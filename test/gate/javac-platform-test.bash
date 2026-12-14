@@ -93,14 +93,17 @@ cat > "$t/audit.ae" <<EOF
       d (fn [f] (= f "jdk/javac/platform.sha256"))]
   (println "banned" (count (a/outside-problems ops "/none" "$t/jdk" "$t/jdk/build/x/images/jdk" d [:jdk] true)))
   (println "allowed" (count (a/outside-problems ops "/none" "$t/jdk" "$t/jdk/build/x/images/jdk" d [:jdk] false)))
-  (println "own" (a/own-pin? "$r") (a/own-pin? "$root")))
+  (println "own" (a/own-pin? "$r") (a/own-pin? "$t/bpin") (a/own-pin? "$t/none") (a/own-pin? "$root")))
 EOF
 cp "$t/out/platform.sha256" "$r/jdk/javac/platform.sha256"
+mkdir -p "$t/bpin/jdk/javac"; printf '# a build pin\n%064d  java.base\n' 0 > "$t/bpin/jdk/javac/platform.sha256"
 root=$here
 out=$(ARBACE_PATH=$root/test:$root "${ARBACE_HOST_EXE:?}" "$t/audit.ae" 2>&1)
 echo "$out" | grep -qx 'banned 1' && ok "audit: the build tree's class file read fails with the own pin (the frozen JVM's image and src/ do not)" || no "audit, banned: $out"
 echo "$out" | grep -qx 'allowed 0' && ok "audit: nothing fails with the build pin or in the oracle tier" || no "audit, allowed: $out"
-echo "$out" | grep -qx 'own true false' && ok "audit: own-pin? reads the pin's kind" || no "audit, own-pin?: $out"
+# the fabricated own pin, the fabricated build pin (the control), no pin, and the checkout's: the own platform's since 2026-11-19
+# (39806d6a7, JOP4 (a)), so that the rule above is in force for the gate's steps
+echo "$out" | grep -qx 'own true false false true' && ok "audit: own-pin? reads the pin's kind (an own pin, a build pin, none, the checkout's own one)" || no "audit, own-pin?: $out"
 
 # 8. JO1 (doc/JDK-OPTIONAL-SURVEY.md): with the gate's tree another than the local checkout, a read under the local checkout fails
 mkdir -p "$t/local/src" "$t/fetched/src"; touch "$t/local/src/a.java" "$t/fetched/src/a.java"
