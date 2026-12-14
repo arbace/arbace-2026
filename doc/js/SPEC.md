@@ -4705,6 +4705,13 @@ IPv4-mapped IPv6 or a 5-byte iPAddress subject alternative name (48 rows of fetc
 driver: a patch of crypto/x509, and what crypto/tls needs of it, through JSS93 (a)'s `go build -overlay`, for the Bun driver's
 build alone (no other build and no gate key moves). Main's slice QC round 2 builds it; what a name matches stays
 serverIdentity's.
+**JSS101 (a)** (the user, 2026-12-14, through main), extending JSS99 (a) to these descriptors and nothing else: the guest's
+`/proc/self/fd` lists too the files bun:sqlite holds open, by guest path alone ("As built: a database's descriptors").
+**JSS102 (a)** (the user, 2026-12-14, through main): fetch-gzip.test.ts's row of a gzip response past 1 GiB is a budget class, at
+jsi's 2^28-byte ArrayBuffer bound: measured, it rejects in 15.05 s; alone under 12 GiB its peak is 1.77 GB and the gunzip 8.6 s.
+Raising the bound comes after the tag.
+**JSS103 (a)** (the user, 2026-12-14, through main): zstd.test.ts's "asks CPUID once, not for each context" reads `/proc/cpuinfo`
+and is `:sandbox` under JSS83 (a); the sandbox gets no synthetic file.
 
 **As built: JS11.4a** (queue 663, 2026-12-12; js114a-1212 at 68222b18f, merged with JS11.4e 785d46fa4). node:crypto's keys and
 signatures (`js/bun/node/crypto.ts`). KeyObject's constructor takes only the layer's token. A secret KeyObject (createSecretKey,
@@ -5368,13 +5375,12 @@ without end once `--hot` was provided: over 600 processes and 59 GiB in two minu
 (`JSI_BUN_DEPTH`, the driver's own environment, never the guest's), and past eight a spawn fails with EAGAIN, as where no process
 can be made. Bun's tests go three deep. Breadth is not bounded. Own case bun-spawn-depth, its fault `spawn-depth-unbounded`.
 
-**As built: a database's descriptors** (JS11.4, 2026-12-14; its own commit, for the user to rule on). JSS99 (a) gives the guest's
+**As built: a database's descriptors** (JS11.4, 2026-12-14; its own commit, kept by JSS101 (a)). JSS99 (a) gives the guest's
 `/proc/self/fd` as node_fs's descriptor table. SQLite opens its files itself, so the table does not hold them, and sqlite.test.js's
 "db.prepare() whose binding throws leaves no statement that keeps the file open after close()" read 0 where it must read 1. The view
 now lists too the databases the program opened through bun:sqlite, and their `-wal`, `-shm` and `-journal`, while the process holds
 them: each a link to the guest's path, numbered in order from 65,536. No other file of the process is listed, and neither its
-path nor its number on the host. Without the user's word for it, the commit goes and the row is `:sandbox` again. Own case
-bun-sqlite-fds, its fault `own-fds-hidden`.
+path nor its number on the host. Own case bun-sqlite-fds, its fault `own-fds-hidden`.
 
 **As built: SQLite's files** (JS11.4, 2026-12-14). The glue gave SQLite the host's path of the file a Database opens; the files SQL
 names went to the host as they were written. `ATTACH 'x.db'` and `VACUUM INTO 'x.db'` opened and made files in the driver's own

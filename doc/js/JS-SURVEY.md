@@ -631,8 +631,9 @@ create, unlink, rename and exec, whatever the host's uid; EROFS still wins in a 
 host that runs as root and on one that does not; it amends JSS83 (a)'s n/a for mode bits that refuse (main's slice P).
 
 Two parts of the guest's own are in the sandbox though no mount holds them (the user, 2026-12-13, JSS99 (a), amending JSS83 (a)):
-`/proc/self/fd`, the guest's virtual descriptors with the guest's paths and nothing of the host, no other `/proc` existing; and
-`/dev/full` beside `/dev/null`, a write to it failing with ENOSPC.
+`/proc/self/fd`, the guest's virtual descriptors with the guest's paths and nothing of the host, no other `/proc` existing
+(bun:sqlite's open files among them, by guest path alone, and no synthetic `/proc/cpuinfo`: the user, 2026-12-14, JSS101 (a),
+JSS103 (a)); and `/dev/full` beside `/dev/null`, a write to it failing with ENOSPC.
 
 A certificate BoringSSL loads and Go's crypto/x509 refuses for its iPAddress names (an IPv4-mapped IPv6, 5 bytes) loads in the
 Bun driver (the user, 2026-12-13, JSS100 (a)): a patch of Go's crypto/x509 in the Bun driver's build alone, as JSS93 (a)'s.

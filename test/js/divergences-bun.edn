@@ -780,13 +780,15 @@
               "js/bun/resolve/resolve.test.ts > does not find a file whose folder fits a path buffer and whose own path does not"
               "js/bun/test/snapshot-tests/snapshots/snapshot.test.ts > snapshot file path longer than PATH_MAX fails the test instead of crashing"
               "js/node/fs/fs.test.ts > realpath reports ENAMETOOLONG when cwd plus the path exceeds the system path limit"]
-  :ids ["js/web/streams/streams.test.js > Bun.file().stream() surfaces read() errors > for await rejects with the read error"
+  :ids ["js/bun/util/zstd.test.ts > zstd context setup > asks CPUID once, not for each context"
+              "js/web/streams/streams.test.js > Bun.file().stream() surfaces read() errors > for await rejects with the read error"
         "js/web/streams/streams.test.js > Bun.file().stream() surfaces read() errors > pipeTo() rejects with the read error"
         "js/web/streams/streams.test.js > Bun.file().stream() surfaces read() errors > Bun.file().text() reports the same read error"
         "js/bun/util/filesink.test.ts > start() on an open writer > a TTY writer still writes synchronously after start({ path }) fails in epoll_ctl"
         "js/bun/util/filesink.test.ts > start() on an open writer > a TTY writer still writes synchronously after start({ path }) fails in open"
         "js/bun/util/filesink.test.ts > start() on an open writer > start({ path }) moves a writer from a TTY to a regular file"]
-  :reasons {"js/web/streams/streams.test.js > Bun.file().stream() surfaces read() errors > for await rejects with the read error" "reads /proc/self/mem, whose read(2) at address 0 gives EIO: the sandbox's /proc is /proc/self/fd alone (JSS83 (a), JSS99 (a)); ENOENT at the open"
+  :reasons {"js/bun/util/zstd.test.ts > zstd context setup > asks CPUID once, not for each context" "reads /proc/cpuinfo (JSS103 (a)): the sandbox has no /proc but /proc/self/fd; skipped by Bun itself on arm64"
+            "js/web/streams/streams.test.js > Bun.file().stream() surfaces read() errors > for await rejects with the read error" "reads /proc/self/mem, whose read(2) at address 0 gives EIO: the sandbox's /proc is /proc/self/fd alone (JSS83 (a), JSS99 (a)); ENOENT at the open"
             "js/web/streams/streams.test.js > Bun.file().stream() surfaces read() errors > pipeTo() rejects with the read error" "reads /proc/self/mem, whose read(2) at address 0 gives EIO: the sandbox's /proc is /proc/self/fd alone (JSS83 (a), JSS99 (a)); ENOENT at the open"
             "js/web/streams/streams.test.js > Bun.file().stream() surfaces read() errors > Bun.file().text() reports the same read error" "reads /proc/self/mem, whose read(2) at address 0 gives EIO: the sandbox's /proc is /proc/self/fd alone (JSS83 (a), JSS99 (a)); ENOENT at the open"
             "js/bun/http/serve.test.ts > (unhandled error between tests)" "JSS83: the file writes fetch.js.txt.big beside itself when it loads; Bun's tree is mounted read-only (EROFS): failed in every run"
@@ -1230,6 +1232,13 @@
             "js/bun/util/zstd.test.ts > sync compression argument handling > gunzipSync({library:'libdeflate'}) decompresses output larger than 1 GiB" 9.6}
   :match [#"^expect\(received\)\.(toBe|toEqual)\(expected\) "
           #"^TimeoutError: this test timed out"]}
+ {:id :array-bound :scope :check-bun :kind :budget
+  :title "a test whose one buffer passes jsi's 2^28-byte ArrayBuffer bound, though below 2 GiB"
+  :why "the row listed with the wall seconds of its run (:seconds) and its memory, measured on main's host (2026-12-14): it rejects with the bound's RangeError in 15.05 s; alone under 12 GiB the peak is 1.77 GB, the gunzip itself 8.6 s. Raising the bound is on the list for after the tag"
+  :decided "JSS102 (a) (the user, 2026-12-14, through main)"
+  :programs ["js/web/fetch/fetch-gzip.test.ts > fetch() with a buffered gzip response whose decompressed size exceeds 1 GiB works"]
+  :seconds {"js/web/fetch/fetch-gzip.test.ts > fetch() with a buffered gzip response whose decompressed size exceeds 1 GiB works" 15.05}
+  :match [#"^expect\(received\)\.toEqual\(expected\) [^\x00]*RangeError: Array bu"]}
  {:id :million :scope :check-bun :kind :budget
   :title "a test that constructs objects by the million and checks that the resident memory stays bounded, which an interpreter cannot finish within the cap"
   :why "each row listed (:programs, which restrict :match) with its projected seconds (:seconds): its iterations times the measured time of one, measured 2026-12-13 01:32-01:36 UTC on the driver of js5-1211 at 94d59bff8 (one test file timing each loop's body, cls/bench/test/bench{,2}.test.ts, under taskset -c 0-3 and GOMAXPROCS=2); request-clone-leak.test.ts's file reaches the run's wall cap, so its rows may be absent from a record; revisited once Arbace's own native back end exists"
