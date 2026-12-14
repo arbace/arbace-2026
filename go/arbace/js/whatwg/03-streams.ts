@@ -2588,6 +2588,7 @@ function writableStreamFinishInFlightClose(s: any) {
     }
   }
   s.state = "closed";
+  if (s.watchers !== undefined) settleWatchers(s);
   const w = s.writer;
   if (w !== undefined) w.closed.resolve(undefined);
 }
@@ -2624,6 +2625,7 @@ function writableStreamRejectCloseAndClosedPromiseIfNeeded(s: any) {
     s.closeRequest.reject(s.storedError);
     s.closeRequest = undefined;
   }
+  if (s.watchers !== undefined) settleWatchers(s);
   const w = s.writer;
   if (w !== undefined) {
     w.closed.reject(s.storedError);
@@ -3359,6 +3361,12 @@ exported("$readableStreamWatch", (o: any, cb: any) => {
     return;
   }
   (s.watchers ??= []).push(cb);
+});
+// the same of a WritableStream (node:stream's finished()): told when it is closed or errored (a closed promise's own times)
+exported("$writableStreamWatch", (o: any, cb: any) => {
+  const s = wsSlot.get(o);
+  (s.watchers ??= []).push(cb);
+  if (s.state === "closed" || s.state === "errored") settleWatchers(s);
 });
 exported("$readableStreamState", (o: any) => {
   const s = isObject(o) ? rsSlot.get(o) : undefined;

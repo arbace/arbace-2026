@@ -33,6 +33,8 @@ function wrap(fn: any): any {
 const G: any = globalThis;
 if (!G.__arbaceAsyncHooks) {
   G.__arbaceAsyncHooks = true;
+  // node:stream's finished() binds its callback by this (it does not load this module: without it there is no context)
+  Object.defineProperty(G, Symbol.for("arbace.bindAsyncContext"), { value: wrap, configurable: true });
   for (const name of ["setTimeout", "setInterval", "setImmediate", "queueMicrotask"]) {
     const orig = G[name];
     if (typeof orig !== "function") continue;
